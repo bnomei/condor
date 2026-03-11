@@ -8,7 +8,7 @@ use std::{
 
 use condor::{
     AStar, Bfs, BidirectionalBfs, JumpPointSearch, Pathfinder, RectangularSymmetryReduction,
-    SearchRequest, SearchResult,
+    SearchRequest, SearchResult, benchmark_capture::resolve_estimate_coverage,
 };
 use serde::{Deserialize, Serialize};
 
@@ -84,13 +84,22 @@ fn main() -> Result<(), Box<dyn Error>> {
         .into());
     }
 
+    let benchmark_ids = pack
+        .scenarios
+        .iter()
+        .map(|scenario| scenario.benchmark_id(algorithm.name()))
+        .collect::<Vec<_>>();
+    let resolved_estimates =
+        resolve_estimate_coverage(&criterion_root(), algorithm.name(), benchmark_ids)?;
+
     let scenarios = pack
         .scenarios
         .iter()
-        .map(|scenario| {
-            let benchmark_id = scenario.benchmark_id(algorithm.name());
+        .zip(resolved_estimates.iter())
+        .map(|(scenario, resolved_benchmark)| {
+            let benchmark_id = resolved_benchmark.benchmark_id.clone();
             let result = algorithm.search(&scenario.grid, scenario.request);
-            let estimates = load_estimates(&benchmark_id)?;
+            let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
             let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
 
             Ok(ScenarioReport {
@@ -155,9 +164,8 @@ fn algorithm_and_output_path_from_args(
     }
 }
 
-fn load_estimates(benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
-    let path = criterion_estimates_path(benchmark_id)?;
-    let raw = fs::read_to_string(&path).map_err(|error| {
+fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
+    let raw = fs::read_to_string(path).map_err(|error| {
         format!(
             "failed to read Criterion estimates for '{benchmark_id}' at '{}': {error}",
             path.display()
@@ -173,49 +181,10 @@ fn load_estimates(benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Erro
     })
 }
 
-fn criterion_estimates_path(benchmark_id: &str) -> Result<PathBuf, Box<dyn Error>> {
-    let criterion_root = Path::new("target").join("criterion");
-    let expected_name = criterion_directory_name(benchmark_id);
-    let exact_path = criterion_root
-        .join(&expected_name)
-        .join("new")
-        .join("estimates.json");
-    if exact_path.exists() {
-        return Ok(exact_path);
-    }
-
-    let mut matches = Vec::new();
-    for entry in fs::read_dir(&criterion_root)? {
-        let entry = entry?;
-        if !entry.file_type()?.is_dir() {
-            continue;
-        }
-
-        let directory_name = entry.file_name();
-        let directory_name = directory_name.to_string_lossy();
-        if !expected_name.starts_with(directory_name.as_ref()) {
-            continue;
-        }
-
-        let candidate_path = entry.path().join("new").join("estimates.json");
-        if candidate_path.exists() {
-            matches.push(candidate_path);
-        }
-    }
-
-    match matches.len() {
-        1 => Ok(matches.remove(0)),
-        0 => Err(format!(
-            "failed to resolve Criterion estimates directory for '{benchmark_id}' under '{}'",
-            criterion_root.display()
-        )
-        .into()),
-        _ => Err(format!(
-            "resolved multiple Criterion estimate directories for '{benchmark_id}' under '{}'",
-            criterion_root.display()
-        )
-        .into()),
-    }
+fn criterion_root() -> PathBuf {
+    env::var_os("CONDOR_CRITERION_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new("target").join("criterion"))
 }
 
 fn write_report(path: &Path, report: &BenchmarkReport) -> Result<(), Box<dyn Error>> {
@@ -226,10 +195,6 @@ fn write_report(path: &Path, report: &BenchmarkReport) -> Result<(), Box<dyn Err
     let json = serde_json::to_string_pretty(report)?;
     fs::write(path, json)?;
     Ok(())
-}
-
-fn criterion_directory_name(benchmark_id: &str) -> String {
-    benchmark_id.replace('/', "_")
 }
 
 #[derive(Debug, Clone, Copy)]

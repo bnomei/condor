@@ -1,9 +1,9 @@
 # Program handoff
 
-Last updated: 2026-03-11T18:41:37Z
+Last updated: 2026-03-11T19:37:54Z
 
 ## Current focus
-- No spec tasks are currently reserved. `jump-point-search-cardinal-pruning-v0` is now implemented and validated as a kept portfolio baseline. `rectangular-symmetry-reduction-materialization-v0` remains the only ready residual implementation packet, and the older broad `jump-point-search-v0` spec remains superseded by the narrower descendant.
+- No spec tasks are currently reserved. `benchmark-capture-reliability-v0` is now implemented and validated after `pathfinding-algorithm-bakeoff/C029`. `jump-point-search-cardinal-pruning-v0` remains a kept portfolio baseline, and `rectangular-symmetry-reduction-materialization-v0` is again the next ready residual specialist packet.
 - Execution mode: adaptive (cap: 1, bundle depth: 1)
 
 ## Reservations
@@ -51,6 +51,10 @@ Last updated: 2026-03-11T18:41:37Z
   - Covers: R001, R003, R004, R007
 - `jump-point-search-cardinal-pruning-v0/T003`: mayor verification passed
   - Covers: R006, R007
+- `benchmark-capture-reliability-v0/T001`: mayor verification passed
+  - Covers: R001, R004, R005
+- `benchmark-capture-reliability-v0/T002`: mayor verification passed
+  - Covers: R002, R003, R006
 
 ## Blockers
 - (none)
@@ -71,3 +75,5 @@ Last updated: 2026-03-11T18:41:37Z
 - `jump-point-search-cardinal-pruning-v0` was emitted from `pathfinding-algorithm-bakeoff/C024` and is now implemented and validated through `src/algorithms/jump_point_search.rs`, the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`, and the canonical report artifact `artifacts/benchmark-reports/jump-point-search-scenario-pack-v0-alpha.json`.
 - `rectangular-symmetry-reduction-v0` is implemented and validated through `src/algorithms/rectangular_symmetry_reduction.rs`, the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`, and the canonical report artifact `artifacts/benchmark-reports/rectangular-symmetry-reduction-scenario-pack-v0-alpha.json`.
 - `rectangular-symmetry-reduction-materialization-v0` was emitted from `pathfinding-algorithm-bakeoff/C016` after the kept hot-path refactor proved the remaining loss is dominated by repeated room-structure work rather than search-shape failure; `C017` reverted eager full-graph materialization, `C019` rejected broader decomposition-side precompute, `C020` and `C021` rejected emitter-level rewrites, `C022` rejected touched-room materialization, and `C023` kept only the inserted-endpoint adapter subset.
+- `benchmark-capture-reliability-v0` was emitted from `pathfinding-algorithm-bakeoff/C029` to harden benchmark report capture after the earlier full-suite recapture left BFS without the expected Criterion directories and required a targeted rerun.
+- `benchmark-capture-reliability-v0` is now implemented and validated through `src/benchmark_capture.rs`, the hardened `examples/capture_benchmark_report.rs`, and the deterministic verification in `tests/benchmark_capture_reliability_v0.rs`.

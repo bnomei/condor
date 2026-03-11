@@ -41,12 +41,14 @@ Meta:
 - `C026` keeps the JPS diagnostics tooling after confirming that the current bounded stop rule collapses jump length to roughly one step on rooms, warehouse, and gap-wall alike, leaving rooms slow because heuristic search still spreads over a large branch-heavy surface in `loops/pathfinding-algorithm-bakeoff/artifacts/C026-jump-point-search-rooms-diagnostics-keep.md`
 - `C027` reverts the first less conservative JPS stop-rule candidate after it recovered large jump segments and slashed visited-node counts, but broke the frozen rooms shortest-path contract by returning path cost `472` instead of `400` in `loops/pathfinding-algorithm-bakeoff/artifacts/C027-jump-point-search-stop-rule-revert.md`
 - `C028` keeps the new shortest-path surface diagnostics after proving that the frozen rooms shortest-path surface is itself almost entirely branch cells, so broad branch-skipping is structurally unsafe under the current 4-way contract in `loops/pathfinding-algorithm-bakeoff/artifacts/C028-jump-point-search-shortest-path-surface-keep.md`
+- `C029` keeps the post-JPS selection cycle and emits `benchmark-capture-reliability-v0` as the next bounded packet because harness reliability now has higher portfolio leverage than more speculative JPS rule work or the residual RSR materialization branch in `loops/pathfinding-algorithm-bakeoff/artifacts/C029-post-jps-selection-keep.md`
+- `C030` keeps the post-harness selection cycle and re-promotes `rectangular-symmetry-reduction-materialization-v0` as the best ready bounded implementation branch now that the harness packet is implemented and validated in `loops/pathfinding-algorithm-bakeoff/artifacts/C030-post-harness-selection-keep.md`
 
 ## Best known result
 - `C025`: `JumpPointSearch` now joins the portfolio as a kept online-pruning baseline after winning `4/5` slices against each current canonical competitor, but rooms remains too weak to justify any default-promotion claim yet
 
 ## Active hypothesis
-- The current JPS packet already proves its value on density, warehouse, chokepoint, and comb, but `C027` and `C028` show that broad stop-rule relaxation is attacking cells that belong to the frozen optimal surface itself. The next high-information move is now a post-JPS selection cycle, not another blind relaxation of the same rule.
+- The current JPS packet already proves its value on density, warehouse, chokepoint, and comb, but `C027` and `C028` show that broad stop-rule relaxation is attacking cells that belong to the frozen optimal surface itself. The highest-leverage next branch is now harness reliability hardening, because every future portfolio wave depends on trustworthy capture.
 
 ## In Flight
 - (none)
@@ -55,7 +57,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Run a post-JPS selection cycle to choose the next highest-leverage branch after `C028`: either a much narrower theorem-backed JPS rule, benchmark-harness hardening, or a return to `rectangular-symmetry-reduction-materialization-v0`.
+- Implement `rectangular-symmetry-reduction-materialization-v0/T001`, then close out the remaining RSR packet tasks and refresh the comparison artifacts before reopening the next family-selection question.
 
 ## Spec candidates
 - (none committed yet)
@@ -75,3 +77,7 @@ Meta:
   - Status: superseded
   - Location: `specs/jump-point-search-v0/`
   - Reason: it remains the broader ancestor spec, but `C024` supersedes it with a narrower descendant that better fits the current 4-way contract
+- `benchmark-capture-reliability-v0`
+  - Status: emitted
+  - Location: `specs/benchmark-capture-reliability-v0/`
+  - Reason: `C025` exposed a concrete benchmark capture brittleness issue during full-suite recapture, and `C029` promotes harness reliability above more speculative algorithm work because it improves the trustworthiness of every future comparison wave

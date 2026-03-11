@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod algorithms;
+pub mod benchmark_capture;
 pub mod grid;
 pub mod path;
 pub mod point;

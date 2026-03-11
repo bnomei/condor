@@ -1,9 +1,9 @@
 # Loop handoff
 
-Last updated: 2026-03-11T19:13:01Z
+Last updated: 2026-03-11T19:39:08Z
 
 ## Current focus
-- `pathfinding-algorithm-bakeoff`: `C027` reverted the first less conservative JPS stop-rule candidate after it broke the frozen rooms contract, and `C028` kept shortest-path-surface diagnostics after proving that the rooms optimal surface is itself almost entirely branch cells; the next clean move is now a post-JPS selection cycle rather than another blind stop-rule relaxation
+- `pathfinding-algorithm-bakeoff`: `C030` kept the post-harness selection cycle and re-promoted `rectangular-symmetry-reduction-materialization-v0` as the best ready bounded implementation branch after the harness packet closed cleanly
 - `benchmark-harness-foundation`: the harness now supports canonical report capture and pairwise comparisons across BFS, A*, bidirectional-BFS, JumpPointSearch, and rectangular-symmetry-reduction on the frozen `v0` pack
 - `correctness-oracle-matrix`: `C002` kept shared path-validation helpers and closed `path-validation-helpers-v0`; the next clean move is manifest-aware correctness expansion or a later weighted-fixture packet
 - `map-corpus-excavation`: the next bounded follow-up is choosing whether to emit a broader fixture-manifest packet beyond the scenario pack
@@ -16,7 +16,7 @@ Last updated: 2026-03-11T19:13:01Z
 - `map-corpus-excavation`: ready; C001 closed with `docs/map-corpus-v0.md`
 - `correctness-oracle-matrix`: ready; `C001` and `C002` are closed, and shared correctness helpers now exist under `tests/support/`
 - `benchmark-harness-foundation`: ready; the benchmark lane now supports canonical multi-algorithm capture and pairwise comparison artifacts on the frozen `v0` pack
-- `pathfinding-algorithm-bakeoff`: ready; `C008` through `C028` are closed, `JumpPointSearch` is implemented, and the next clean move is a post-JPS selection cycle rather than another broad stop-rule experiment
+- `pathfinding-algorithm-bakeoff`: ready; `C008` through `C030` are closed, `JumpPointSearch` is implemented, and the immediate next move is `rectangular-symmetry-reduction-materialization-v0/T001`
 
 ## Blockers
 - (none)
@@ -65,6 +65,8 @@ Last updated: 2026-03-11T19:13:01Z
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C026-jump-point-search-rooms-diagnostics-keep.md` captures the first JPS diagnostics wave and shows that the current bounded stop rule collapses jump length on branch-heavy maps, leaving rooms slow because the heuristic still spreads over a large search surface.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C027-jump-point-search-stop-rule-revert.md` captures the reverted less conservative JPS stop-rule candidate and shows that recovering long jumps is not enough if the rooms path cost regresses from `400` to `472`.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C028-jump-point-search-shortest-path-surface-keep.md` captures the shortest-path-surface diagnostics wave and shows that the frozen optimal surfaces are themselves overwhelmingly branch-dominated under the current 4-way classifier.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C029-post-jps-selection-keep.md` captures the post-JPS selection cycle and emits `specs/benchmark-capture-reliability-v0/` as the next bounded implementation packet.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C030-post-harness-selection-keep.md` captures the next selection step after harness hardening and points the loop back at `specs/rectangular-symmetry-reduction-materialization-v0/`.
 - `specs/bidirectional-bfs-v0/` is implemented and validated.
 - `specs/jump-point-search-v0/` remains as the broader ancestor spec, but it is now superseded for the current 4-way contract by `specs/jump-point-search-cardinal-pruning-v0/`.
 - `specs/jump-point-search-cardinal-pruning-v0/` is implemented and validated.
