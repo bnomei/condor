@@ -1,0 +1,143 @@
+use std::collections::VecDeque;
+
+use crate::{
+    grid::Grid,
+    path::Path,
+    search::{Pathfinder, SearchRequest, SearchResult},
+};
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Bfs;
+
+impl Pathfinder for Bfs {
+    fn name(&self) -> &'static str {
+        "bfs"
+    }
+
+    fn search(&self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        let Some(start_index) = grid.index_of(request.start) else {
+            return SearchResult::not_found(0);
+        };
+        let Some(goal_index) = grid.index_of(request.goal) else {
+            return SearchResult::not_found(0);
+        };
+
+        if !grid.is_walkable(request.start) || !grid.is_walkable(request.goal) {
+            return SearchResult::not_found(0);
+        }
+
+        if request.start == request.goal {
+            return SearchResult::found(Path::from_steps(vec![request.start]), 1);
+        }
+
+        let mut frontier = VecDeque::from([start_index]);
+        let mut discovered = vec![false; grid.cell_count()];
+        let mut parents = vec![None; grid.cell_count()];
+        let mut visited_nodes = 0;
+
+        discovered[start_index] = true;
+
+        while let Some(current_index) = frontier.pop_front() {
+            visited_nodes += 1;
+
+            if current_index == goal_index {
+                break;
+            }
+
+            let current = grid.point_from_index(current_index);
+            for neighbor in grid.neighbors4(current) {
+                let neighbor_index = grid
+                    .index_of(neighbor)
+                    .expect("walkable neighbors must exist inside the grid");
+
+                if discovered[neighbor_index] {
+                    continue;
+                }
+
+                discovered[neighbor_index] = true;
+                parents[neighbor_index] = Some(current_index);
+                frontier.push_back(neighbor_index);
+            }
+        }
+
+        if !discovered[goal_index] {
+            return SearchResult::not_found(visited_nodes);
+        }
+
+        SearchResult::found(
+            reconstruct_path(grid, &parents, start_index, goal_index),
+            visited_nodes,
+        )
+    }
+}
+
+fn reconstruct_path(
+    grid: &Grid,
+    parents: &[Option<usize>],
+    start_index: usize,
+    goal_index: usize,
+) -> Path {
+    let mut current_index = goal_index;
+    let mut steps = vec![grid.point_from_index(goal_index)];
+
+    while current_index != start_index {
+        current_index =
+            parents[current_index].expect("a discovered goal must have a complete parent chain");
+        steps.push(grid.point_from_index(current_index));
+    }
+
+    steps.reverse();
+    Path::from_steps(steps)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        algorithms::bfs::Bfs,
+        grid::{Cell, Grid},
+        point::Point,
+        search::{Pathfinder, SearchRequest},
+    };
+
+    #[test]
+    fn finds_a_shortest_path_through_the_only_gap() {
+        let mut grid = Grid::new(5, 5);
+        for y in 0..5 {
+            if y != 2 {
+                assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
+            }
+        }
+
+        let bfs = Bfs;
+        let result = bfs.search(
+            &grid,
+            SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
+        );
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(8));
+
+        let path = result.path.expect("path should exist");
+        assert_eq!(path.start(), Point::new(0, 0));
+        assert_eq!(path.goal(), Point::new(4, 4));
+        assert!(path.steps().contains(&Point::new(2, 2)));
+    }
+
+    #[test]
+    fn reports_when_no_path_exists() {
+        let mut grid = Grid::new(3, 3);
+        for x in 0..3 {
+            assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
+        }
+
+        let bfs = Bfs;
+        let result = bfs.search(
+            &grid,
+            SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
+        );
+
+        assert!(!result.is_found());
+        assert_eq!(result.stats.path_cost, None);
+        assert!(result.stats.visited_nodes > 0);
+    }
+}

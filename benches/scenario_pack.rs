@@ -1,0 +1,295 @@
+use std::error::Error;
+
+use condor::{Bfs, Cell, Grid, Pathfinder, Point, SearchRequest};
+use serde::Deserialize;
+
+const MANIFEST: &str = include_str!("../fixtures/benchmark_scenario_pack_v0.toml");
+
+#[derive(Debug)]
+pub struct BenchmarkScenarioPack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub scenarios: Vec<BenchmarkScenario>,
+}
+
+#[derive(Debug)]
+pub struct BenchmarkScenario {
+    benchmark_path: String,
+    pub scenario_id: String,
+    pub family: String,
+    pub slice: String,
+    pub width: usize,
+    pub height: usize,
+    pub movement_model: String,
+    pub cost_model: String,
+    pub benchmark_reason: String,
+    pub grid: Grid,
+    pub request: SearchRequest,
+}
+
+impl BenchmarkScenario {
+    #[must_use]
+    pub fn benchmark_id(&self, algorithm: &str) -> String {
+        format!("{algorithm}/{}", self.benchmark_path)
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct ScenarioPackManifest {
+    pack_id: String,
+    format_version: u32,
+    scenarios: Vec<ScenarioSpec>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct ScenarioSpec {
+    scenario_id: String,
+    family: String,
+    slice: String,
+    generator: GeneratorKind,
+    width: usize,
+    height: usize,
+    start: [usize; 2],
+    goal: [usize; 2],
+    movement_model: String,
+    cost_model: String,
+    benchmark_reason: String,
+    seed: Option<u64>,
+    block_modulus: Option<u32>,
+    block_threshold: Option<u32>,
+    partition_spacing: Option<usize>,
+    gap_width: Option<usize>,
+    aisle_spacing: Option<usize>,
+    cross_aisle_spacing: Option<usize>,
+    gap_x: Option<usize>,
+    gap_y: Option<usize>,
+    tooth_spacing: Option<usize>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum GeneratorKind {
+    DensityScatter,
+    RoomsAndCorridors,
+    WarehouseAisles,
+    GapWall,
+    CombTeeth,
+}
+
+pub fn load_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    let pack: ScenarioPackManifest = toml::from_str(MANIFEST)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected benchmark scenario-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+
+    if pack.pack_id.trim().is_empty() {
+        return Err("benchmark scenario-pack id must not be empty".into());
+    }
+
+    let scenarios = pack
+        .scenarios
+        .into_iter()
+        .map(build_scenario)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(BenchmarkScenarioPack {
+        pack_id: pack.pack_id,
+        format_version: pack.format_version,
+        scenarios,
+    })
+}
+
+fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error>> {
+    if spec.movement_model != "4-way" {
+        return Err(format!(
+            "scenario '{}' uses unsupported movement model '{}'",
+            spec.scenario_id, spec.movement_model
+        )
+        .into());
+    }
+
+    if spec.cost_model != "uniform" {
+        return Err(format!(
+            "scenario '{}' uses unsupported cost model '{}'",
+            spec.scenario_id, spec.cost_model
+        )
+        .into());
+    }
+
+    if spec.benchmark_reason.trim().is_empty() {
+        return Err(format!(
+            "scenario '{}' is missing a benchmark reason",
+            spec.scenario_id
+        )
+        .into());
+    }
+
+    let start = point(spec.start);
+    let goal = point(spec.goal);
+    let mut grid = Grid::new(spec.width, spec.height);
+
+    match spec.generator {
+        GeneratorKind::DensityScatter => build_density_scatter(&mut grid, &spec, start, goal)?,
+        GeneratorKind::RoomsAndCorridors => build_rooms_and_corridors(&mut grid, &spec)?,
+        GeneratorKind::WarehouseAisles => build_warehouse_aisles(&mut grid, &spec)?,
+        GeneratorKind::GapWall => build_gap_wall(&mut grid, &spec)?,
+        GeneratorKind::CombTeeth => build_comb_teeth(&mut grid, &spec)?,
+    }
+
+    let request = SearchRequest::new(start, goal);
+    let result = Bfs.search(&grid, request);
+    if !result.is_found() {
+        return Err(format!(
+            "scenario '{}' should be reachable for the benchmark pack",
+            spec.scenario_id
+        )
+        .into());
+    }
+
+    Ok(BenchmarkScenario {
+        benchmark_path: format!("{}/{}/{}", spec.slice, spec.family, spec.scenario_id),
+        scenario_id: spec.scenario_id,
+        family: spec.family,
+        slice: spec.slice,
+        width: spec.width,
+        height: spec.height,
+        movement_model: spec.movement_model,
+        cost_model: spec.cost_model,
+        benchmark_reason: spec.benchmark_reason,
+        grid,
+        request,
+    })
+}
+
+fn build_density_scatter(
+    grid: &mut Grid,
+    spec: &ScenarioSpec,
+    start: Point,
+    goal: Point,
+) -> Result<(), Box<dyn Error>> {
+    let seed = expect_param(spec.seed, "seed", &spec.scenario_id)?;
+    let modulus = u64::from(expect_param(
+        spec.block_modulus,
+        "block_modulus",
+        &spec.scenario_id,
+    )?);
+    let threshold = u64::from(expect_param(
+        spec.block_threshold,
+        "block_threshold",
+        &spec.scenario_id,
+    )?);
+
+    for y in 0..spec.height {
+        for x in 0..spec.width {
+            let point = Point::new(x, y);
+            if point == start || point == goal || y == 0 || x + 1 == spec.width {
+                continue;
+            }
+
+            let noise = ((x as u64 * 73_856_093) ^ (y as u64 * 19_349_663) ^ seed) % modulus;
+            if noise < threshold {
+                set_blocked(grid, point)?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn build_rooms_and_corridors(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {
+    let spacing = expect_param(
+        spec.partition_spacing,
+        "partition_spacing",
+        &spec.scenario_id,
+    )?;
+    let gap_width = expect_param(spec.gap_width, "gap_width", &spec.scenario_id)?;
+
+    for wall_x in (spacing..spec.width.saturating_sub(1)).step_by(spacing) {
+        let wall_index = wall_x / spacing;
+        let gap_start = if wall_index.is_multiple_of(2) {
+            spacing / 2
+        } else {
+            spec.height.saturating_sub((spacing / 2) + gap_width)
+        };
+
+        for y in 0..spec.height {
+            if (gap_start..gap_start + gap_width).contains(&y) {
+                continue;
+            }
+            set_blocked(grid, Point::new(wall_x, y))?;
+        }
+    }
+
+    Ok(())
+}
+
+fn build_warehouse_aisles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {
+    let aisle_spacing = expect_param(spec.aisle_spacing, "aisle_spacing", &spec.scenario_id)?;
+    let cross_aisle_spacing = expect_param(
+        spec.cross_aisle_spacing,
+        "cross_aisle_spacing",
+        &spec.scenario_id,
+    )?;
+
+    for shelf_x in (aisle_spacing..spec.width.saturating_sub(1)).step_by(aisle_spacing) {
+        for y in 0..spec.height {
+            if y % cross_aisle_spacing == 0 || y + 1 == spec.height {
+                continue;
+            }
+            set_blocked(grid, Point::new(shelf_x, y))?;
+        }
+    }
+
+    Ok(())
+}
+
+fn build_gap_wall(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {
+    let gap_x = expect_param(spec.gap_x, "gap_x", &spec.scenario_id)?;
+    let gap_y = expect_param(spec.gap_y, "gap_y", &spec.scenario_id)?;
+
+    for y in 0..spec.height {
+        if y != gap_y {
+            set_blocked(grid, Point::new(gap_x, y))?;
+        }
+    }
+
+    Ok(())
+}
+
+fn build_comb_teeth(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {
+    let tooth_spacing = expect_param(spec.tooth_spacing, "tooth_spacing", &spec.scenario_id)?;
+
+    for tooth_x in (2..spec.width.saturating_sub(1)).step_by(tooth_spacing) {
+        for y in 1..spec.height {
+            if y + 1 == spec.height {
+                continue;
+            }
+            set_blocked(grid, Point::new(tooth_x, y))?;
+        }
+    }
+
+    Ok(())
+}
+
+fn point(raw: [usize; 2]) -> Point {
+    Point::new(raw[0], raw[1])
+}
+
+fn set_blocked(grid: &mut Grid, point: Point) -> Result<(), Box<dyn Error>> {
+    if !grid.set_cell(point, Cell::Blocked) {
+        return Err(format!("point ({}, {}) is outside the grid", point.x, point.y).into());
+    }
+    Ok(())
+}
+
+fn expect_param<T: Copy>(
+    value: Option<T>,
+    name: &str,
+    scenario_id: &str,
+) -> Result<T, Box<dyn Error>> {
+    value.ok_or_else(|| format!("scenario '{scenario_id}' is missing '{name}'").into())
+}

@@ -1,0 +1,77 @@
+pack_id = "scenario-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "corpus-density-96"
+family = "synthetic-density"
+slice = "corpus"
+generator = "density-scatter"
+width = 96
+height = 96
+start = [0, 0]
+goal = [95, 95]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Density-driven Tier 1 synthetic comparison case"
+seed = 17
+block_modulus = 10
+block_threshold = 3
+
+[[scenarios]]
+scenario_id = "corpus-rooms-84x60"
+family = "synthetic-rooms"
+slice = "corpus"
+generator = "rooms-and-corridors"
+width = 84
+height = 60
+start = [0, 0]
+goal = [83, 59]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Structural Tier 1 rooms-and-corridors case"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "corpus-warehouse-96x64"
+family = "structured-warehouse"
+slice = "corpus"
+generator = "warehouse-aisles"
+width = 96
+height = 64
+start = [0, 0]
+goal = [95, 63]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Tier 2 structured synthetic warehouse case"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "corpus-gap-wall-128"
+family = "synthetic-chokepoint"
+slice = "corpus"
+generator = "gap-wall"
+width = 128
+height = 128
+start = [0, 0]
+goal = [127, 127]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Preserve the existing bootstrap choke-point benchmark"
+gap_x = 63
+gap_y = 64
+
+[[scenarios]]
+scenario_id = "stress-comb-80x48"
+family = "adversarial-comb"
+slice = "stress"
+generator = "comb-teeth"
+width = 80
+height = 48
+start = [0, 0]
+goal = [79, 0]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Tier 4 adversarial dead-end comb case"
+tooth_spacing = 4
