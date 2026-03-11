@@ -6,7 +6,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use condor::{AStar, Bfs, Pathfinder, SearchRequest, SearchResult};
+use condor::{AStar, Bfs, BidirectionalBfs, Pathfinder, SearchRequest, SearchResult};
 use serde::{Deserialize, Serialize};
 
 #[path = "../benches/scenario_pack.rs"]
@@ -146,14 +146,13 @@ fn algorithm_and_output_path_from_args(
             PathBuf::from(output_path),
         )),
         _ => Err(
-            "usage: cargo run --example capture_benchmark_report -- [bfs|astar] [output-path]"
-                .into(),
+            "usage: cargo run --example capture_benchmark_report -- [bfs|astar|bidirectional-bfs] [output-path]".into(),
         ),
     }
 }
 
 fn load_estimates(benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
-    let path = criterion_estimates_path(benchmark_id);
+    let path = criterion_estimates_path(benchmark_id)?;
     let raw = fs::read_to_string(&path).map_err(|error| {
         format!(
             "failed to read Criterion estimates for '{benchmark_id}' at '{}': {error}",
@@ -170,12 +169,49 @@ fn load_estimates(benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Erro
     })
 }
 
-fn criterion_estimates_path(benchmark_id: &str) -> PathBuf {
-    Path::new("target")
-        .join("criterion")
-        .join(criterion_directory_name(benchmark_id))
+fn criterion_estimates_path(benchmark_id: &str) -> Result<PathBuf, Box<dyn Error>> {
+    let criterion_root = Path::new("target").join("criterion");
+    let expected_name = criterion_directory_name(benchmark_id);
+    let exact_path = criterion_root
+        .join(&expected_name)
         .join("new")
-        .join("estimates.json")
+        .join("estimates.json");
+    if exact_path.exists() {
+        return Ok(exact_path);
+    }
+
+    let mut matches = Vec::new();
+    for entry in fs::read_dir(&criterion_root)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
+
+        let directory_name = entry.file_name();
+        let directory_name = directory_name.to_string_lossy();
+        if !expected_name.starts_with(directory_name.as_ref()) {
+            continue;
+        }
+
+        let candidate_path = entry.path().join("new").join("estimates.json");
+        if candidate_path.exists() {
+            matches.push(candidate_path);
+        }
+    }
+
+    match matches.len() {
+        1 => Ok(matches.remove(0)),
+        0 => Err(format!(
+            "failed to resolve Criterion estimates directory for '{benchmark_id}' under '{}'",
+            criterion_root.display()
+        )
+        .into()),
+        _ => Err(format!(
+            "resolved multiple Criterion estimate directories for '{benchmark_id}' under '{}'",
+            criterion_root.display()
+        )
+        .into()),
+    }
 }
 
 fn write_report(path: &Path, report: &BenchmarkReport) -> Result<(), Box<dyn Error>> {
@@ -196,6 +232,7 @@ fn criterion_directory_name(benchmark_id: &str) -> String {
 enum AlgorithmKind {
     Bfs,
     AStar,
+    BidirectionalBfs,
 }
 
 impl AlgorithmKind {
@@ -203,6 +240,7 @@ impl AlgorithmKind {
         match self {
             Self::Bfs => "bfs",
             Self::AStar => "astar",
+            Self::BidirectionalBfs => "bidirectional-bfs",
         }
     }
 
@@ -216,6 +254,7 @@ impl AlgorithmKind {
         match self {
             Self::Bfs => Bfs.search(grid, request),
             Self::AStar => AStar.search(grid, request),
+            Self::BidirectionalBfs => BidirectionalBfs.search(grid, request),
         }
     }
 }
@@ -227,6 +266,7 @@ impl std::str::FromStr for AlgorithmKind {
         match value {
             "bfs" => Ok(Self::Bfs),
             "astar" => Ok(Self::AStar),
+            "bidirectional-bfs" => Ok(Self::BidirectionalBfs),
             _ => Err(format!("unsupported algorithm '{value}'")),
         }
     }

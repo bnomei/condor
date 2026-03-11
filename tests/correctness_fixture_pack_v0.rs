@@ -1,4 +1,7 @@
-use condor::{AStar, Bfs, Cell, Grid, Pathfinder, Point, SearchRequest};
+mod support;
+
+use condor::{AStar, Bfs, BidirectionalBfs, Cell, Grid, Pathfinder, Point, SearchRequest};
+use support::{assert_exact_path_cost, assert_no_path, assert_path_valid, expect_found_path};
 
 // Weighted executable fixtures stay deferred until weighted semantics land.
 
@@ -15,10 +18,12 @@ fn block_cells(grid: &mut Grid, blocked: &[(usize, usize)]) {
 fn with_pathfinders(mut f: impl FnMut(&str, &dyn Pathfinder)) {
     let bfs = Bfs;
     let astar = AStar;
+    let bidirectional_bfs = BidirectionalBfs;
 
     for (name, pathfinder) in [
         ("bfs", &bfs as &dyn Pathfinder),
         ("astar", &astar as &dyn Pathfinder),
+        ("bidirectional-bfs", &bidirectional_bfs as &dyn Pathfinder),
     ] {
         f(name, pathfinder);
     }
@@ -33,32 +38,6 @@ fn run_pathfinder(
     pathfinder.search(grid, SearchRequest::new(start, goal))
 }
 
-fn assert_path_valid(grid: &Grid, path: &[Point], start: Point, goal: Point, algorithm: &str) {
-    assert_eq!(path.first(), Some(&start));
-    assert_eq!(path.last(), Some(&goal));
-
-    for step in path {
-        assert!(
-            grid.contains(*step),
-            "{algorithm} returned an out-of-bounds step"
-        );
-        assert!(
-            grid.is_walkable(*step),
-            "{algorithm} returned a blocked step"
-        );
-    }
-
-    for pair in path.windows(2) {
-        let dx = pair[0].x.abs_diff(pair[1].x);
-        let dy = pair[0].y.abs_diff(pair[1].y);
-        assert_eq!(
-            dx + dy,
-            1,
-            "{algorithm} path steps must move one cardinal cell"
-        );
-    }
-}
-
 #[test]
 fn unique_path_toy_requires_exact_shape_and_cost() {
     let mut grid = Grid::new(4, 2);
@@ -68,15 +47,8 @@ fn unique_path_toy_requires_exact_shape_and_cost() {
     let goal = point(3, 0);
     with_pathfinders(|name, pathfinder| {
         let result = run_pathfinder(pathfinder, &grid, start, goal);
-
-        assert!(result.is_found(), "{name} should find the unique-path toy");
-        assert_eq!(
-            result.stats.path_cost,
-            Some(5),
-            "{name} should preserve exact cost"
-        );
-
-        let path = result.path.expect("path should exist");
+        assert_exact_path_cost(&result, 5, name, "unique-path toy");
+        let path = expect_found_path(&result, name, "unique-path toy");
         let expected = vec![
             point(0, 0),
             point(0, 1),
@@ -90,7 +62,7 @@ fn unique_path_toy_requires_exact_shape_and_cost() {
             expected.as_slice(),
             "{name} should preserve exact path shape"
         );
-        assert_path_valid(&grid, path.steps(), start, goal, name);
+        assert_path_valid(&grid, path.steps(), start, goal, name, "unique-path toy");
     });
 }
 
@@ -101,16 +73,7 @@ fn unreachable_toy_requires_explicit_no_path() {
 
     with_pathfinders(|name, pathfinder| {
         let result = run_pathfinder(pathfinder, &grid, point(0, 0), point(2, 2));
-
-        assert!(!result.is_found(), "{name} should report no path");
-        assert!(
-            result.path.is_none(),
-            "{name} should not return a bogus path"
-        );
-        assert_eq!(
-            result.stats.path_cost, None,
-            "{name} should report no path cost"
-        );
+        assert_no_path(&result, name, "unreachable toy");
         assert!(
             result.stats.visited_nodes > 0,
             "{name} should still report search work"
@@ -127,21 +90,21 @@ fn multi_shortest_path_toy_checks_cost_without_forcing_shape() {
     let goal = point(2, 2);
     with_pathfinders(|name, pathfinder| {
         let result = run_pathfinder(pathfinder, &grid, start, goal);
-
-        assert!(result.is_found(), "{name} should find the multi-path toy");
-        assert_eq!(
-            result.stats.path_cost,
-            Some(4),
-            "{name} should preserve optimal cost"
-        );
-
-        let path = result.path.expect("path should exist");
+        assert_exact_path_cost(&result, 4, name, "multi-shortest-path toy");
+        let path = expect_found_path(&result, name, "multi-shortest-path toy");
         assert_eq!(
             path.len(),
             5,
             "{name} should preserve the expected path length"
         );
-        assert_path_valid(&grid, path.steps(), start, goal, name);
+        assert_path_valid(
+            &grid,
+            path.steps(),
+            start,
+            goal,
+            name,
+            "multi-shortest-path toy",
+        );
     });
 }
 
@@ -154,19 +117,12 @@ fn chokepoint_toy_requires_correct_path_through_bridge() {
     let goal = point(4, 2);
     with_pathfinders(|name, pathfinder| {
         let result = run_pathfinder(pathfinder, &grid, start, goal);
-
-        assert!(result.is_found(), "{name} should find the chokepoint toy");
-        assert_eq!(
-            result.stats.path_cost,
-            Some(6),
-            "{name} should preserve exact cost"
-        );
-
-        let path = result.path.expect("path should exist");
+        assert_exact_path_cost(&result, 6, name, "chokepoint toy");
+        let path = expect_found_path(&result, name, "chokepoint toy");
         assert!(
             path.steps().contains(&point(2, 1)),
             "{name} should route through the bridge"
         );
-        assert_path_valid(&grid, path.steps(), start, goal, name);
+        assert_path_valid(&grid, path.steps(), start, goal, name, "chokepoint toy");
     });
 }

@@ -1,6 +1,6 @@
 use std::hint::black_box;
 
-use condor::{AStar, Bfs, Pathfinder};
+use condor::{AStar, Bfs, BidirectionalBfs, Pathfinder};
 use criterion::{Criterion, criterion_group, criterion_main};
 mod scenario_pack;
 
@@ -28,6 +28,7 @@ fn benchmark_baseline(c: &mut Criterion) {
 
     benchmark_pathfinder(c, &pack.scenarios, Bfs);
     benchmark_pathfinder(c, &pack.scenarios, AStar);
+    benchmark_pathfinder(c, &pack.scenarios, BidirectionalBfs);
 }
 
 fn benchmark_pathfinder<P: Pathfinder + Copy>(

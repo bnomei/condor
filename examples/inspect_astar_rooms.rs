@@ -71,7 +71,7 @@ fn scenario_and_output_path_from_args() -> (String, PathBuf) {
 
 fn default_output_path(scenario_id: &str) -> PathBuf {
     Path::new(DEFAULT_OUTPUT_DIR).join(format!(
-        "C008-astar-{}-diagnostics.md",
+        "astar-{}-diagnostics.md",
         scenario_id.replace('/', "-")
     ))
 }
@@ -107,6 +107,15 @@ fn render_report(
     );
     let pushes_per_visited = ratio(diagnostics.frontier_pushes, visited_nodes);
     let frontier_peak_share = percent(diagnostics.peak_frontier_len, walkable_cells);
+    let goal_cost_plateau_share = percent(diagnostics.goal_cost_plateau_pops, visited_nodes);
+    let heuristic_slack_mean = ratio(diagnostics.heuristic_slack_sum, visited_nodes);
+    let heuristic_slack_zero_share = percent(diagnostics.heuristic_slack_zero_pops, visited_nodes);
+    let heuristic_slack_1_to_4_share =
+        percent(diagnostics.heuristic_slack_1_to_4_pops, visited_nodes);
+    let heuristic_slack_5_to_16_share =
+        percent(diagnostics.heuristic_slack_5_to_16_pops, visited_nodes);
+    let heuristic_slack_17_plus_share =
+        percent(diagnostics.heuristic_slack_17_plus_pops, visited_nodes);
 
     format!(
         "# A* Diagnostics\n\n\
@@ -135,12 +144,28 @@ Blocked cells: `{blocked_cells}`\n\
 - Peak frontier length: `{peak_frontier_len}`\n\
 - Relaxation attempts: `{relaxation_attempts}`\n\
 - Relaxations accepted: `{relaxations_accepted}`\n\
+- Distinct popped `f` levels: `{distinct_estimated_total_costs_popped}`\n\
+- Longest same-`f` pop run: `{max_equal_f_pop_run}`\n\
+- Goal-cost plateau pops: `{goal_cost_plateau_pops}`\n\
 \n\
 ## Derived ratios\n\n\
 - Stale-pop rate: `{stale_pop_rate:.2}%`\n\
 - Accepted-relaxation rate: `{accepted_relaxation_rate:.2}%`\n\
 - Frontier pushes per visited node: `{pushes_per_visited:.2}`\n\
-- Peak frontier share of walkable cells: `{frontier_peak_share:.2}%`\n",
+- Peak frontier share of walkable cells: `{frontier_peak_share:.2}%`\n\
+- Goal-cost plateau share of visited nodes: `{goal_cost_plateau_share:.2}%`\n\
+- Mean heuristic slack: `{heuristic_slack_mean:.2}`\n\
+- Zero-slack share: `{heuristic_slack_zero_share:.2}%`\n\
+- Slack 1-4 share: `{heuristic_slack_1_to_4_share:.2}%`\n\
+- Slack 5-16 share: `{heuristic_slack_5_to_16_share:.2}%`\n\
+- Slack 17+ share: `{heuristic_slack_17_plus_share:.2}%`\n\
+\n\
+## Heuristic slack diagnostics\n\n\
+- Zero-slack pops: `{heuristic_slack_zero_pops}`\n\
+- Slack 1-4 pops: `{heuristic_slack_1_to_4_pops}`\n\
+- Slack 5-16 pops: `{heuristic_slack_5_to_16_pops}`\n\
+- Slack 17+ pops: `{heuristic_slack_17_plus_pops}`\n\
+- Max heuristic slack: `{max_heuristic_slack}`\n",
         scenario_id = scenario.scenario_id,
         pack_id = pack_id,
         format_version = format_version,
@@ -168,10 +193,24 @@ Blocked cells: `{blocked_cells}`\n\
         peak_frontier_len = diagnostics.peak_frontier_len,
         relaxation_attempts = diagnostics.relaxation_attempts,
         relaxations_accepted = diagnostics.relaxations_accepted,
+        distinct_estimated_total_costs_popped = diagnostics.distinct_estimated_total_costs_popped,
+        max_equal_f_pop_run = diagnostics.max_equal_f_pop_run,
+        goal_cost_plateau_pops = diagnostics.goal_cost_plateau_pops,
         stale_pop_rate = stale_pop_rate,
         accepted_relaxation_rate = accepted_relaxation_rate,
         pushes_per_visited = pushes_per_visited,
         frontier_peak_share = frontier_peak_share,
+        goal_cost_plateau_share = goal_cost_plateau_share,
+        heuristic_slack_mean = heuristic_slack_mean,
+        heuristic_slack_zero_share = heuristic_slack_zero_share,
+        heuristic_slack_1_to_4_share = heuristic_slack_1_to_4_share,
+        heuristic_slack_5_to_16_share = heuristic_slack_5_to_16_share,
+        heuristic_slack_17_plus_share = heuristic_slack_17_plus_share,
+        heuristic_slack_zero_pops = diagnostics.heuristic_slack_zero_pops,
+        heuristic_slack_1_to_4_pops = diagnostics.heuristic_slack_1_to_4_pops,
+        heuristic_slack_5_to_16_pops = diagnostics.heuristic_slack_5_to_16_pops,
+        heuristic_slack_17_plus_pops = diagnostics.heuristic_slack_17_plus_pops,
+        max_heuristic_slack = diagnostics.max_heuristic_slack,
     )
 }
 

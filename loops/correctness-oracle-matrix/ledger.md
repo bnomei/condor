@@ -14,12 +14,13 @@ Meta:
 
 ## Current baseline
 - `C001` defined the `v0` correctness taxonomy in `docs/correctness-oracle-v0.md`
+- `C002` kept reusable path-validation helpers and closed `path-validation-helpers-v0` through `loops/correctness-oracle-matrix/artifacts/C002-path-validation-helpers-keep.md`
 
 ## Best known result
-- `C001`: three oracle levels, five starter fixture classes, and explicit tie/no-path policy
+- `C002`: shared integration-test helpers now centralize valid-path, exact-cost, and no-path assertions without weakening the starter fixture pack
 
 ## Active hypothesis
-- With the `v0` correctness taxonomy frozen and the starter correctness fixture pack implemented, the next leverage comes from shared path-validation helpers or manifest-aware correctness expansion instead of widening correctness policy further.
+- With the `v0` taxonomy frozen and shared helper support now landed, the next leverage is manifest-aware correctness expansion or a weighted-fixture packet once weighted semantics become real.
 
 ## In Flight
 - none
@@ -33,7 +34,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Choose whether `C002` should emit `path-validation-helpers-v0` or stay exploratory long enough to map fixture classes directly onto manifest fields.
+- Choose whether `C003` should map correctness fixture classes onto manifest-aware smoke fixtures now or wait until weighted semantics justify a broader correctness packet.
 
 ## Spec candidates
-- `path-validation-helpers-v0`: shared helpers for valid-path, exact-cost, and no-path assertions
+- (none)

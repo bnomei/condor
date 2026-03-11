@@ -2,11 +2,11 @@
   "loop_id": "pathfinding-algorithm-bakeoff",
   "kind": "explore",
   "status": "ready",
-  "current_cycle": 9,
+  "current_cycle": 14,
   "owner": "codex",
   "resource_locks": [],
   "created_at": "2026-03-11T13:21:15Z",
-  "updated_at": "2026-03-11T15:11:13Z",
+  "updated_at": "2026-03-11T16:06:28Z",
   "active_cycle": null,
   "latest_baseline": {
     "status": "captured",
@@ -17,5 +17,5 @@
     "cycle_id": "C006",
     "summary": "Kept the goal-directed neighbor-order change after it improved every benchmark scenario without new regressions, though rooms remains the lone A* runtime loss."
   },
-  "next_action": "Run C010 by instrumenting equal-f expansion breadth on corpus-rooms-84x60 and a winning structured control before another tie-break or heuristic change."
+  "next_action": "Implement rectangular-symmetry-reduction-v0 and compare it against the kept BFS, A*, and bidirectional-BFS baselines on the frozen v0 scenario pack."
 }

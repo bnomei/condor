@@ -81,6 +81,7 @@ Candidate families include:
 - A* with multiple heuristics
 - Bidirectional search
 - Jump Point Search for uniform-cost grids
+- Rectangular symmetry reduction for 4-way room/corridor grids
 - Hierarchical pathfinding for large worlds
 
 ### 4.2 Problem Models

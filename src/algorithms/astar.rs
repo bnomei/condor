@@ -1,4 +1,7 @@
-use std::{cmp::Ordering, collections::BinaryHeap};
+use std::{
+    cmp::Ordering,
+    collections::{BTreeMap, BinaryHeap, VecDeque},
+};
 
 use crate::{
     grid::Grid,
@@ -18,6 +21,15 @@ pub struct AStarDiagnostics {
     pub peak_frontier_len: usize,
     pub relaxation_attempts: usize,
     pub relaxations_accepted: usize,
+    pub distinct_estimated_total_costs_popped: usize,
+    pub max_equal_f_pop_run: usize,
+    pub goal_cost_plateau_pops: usize,
+    pub heuristic_slack_zero_pops: usize,
+    pub heuristic_slack_1_to_4_pops: usize,
+    pub heuristic_slack_5_to_16_pops: usize,
+    pub heuristic_slack_17_plus_pops: usize,
+    pub heuristic_slack_sum: usize,
+    pub max_heuristic_slack: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,6 +108,11 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     let mut best_costs = vec![usize::MAX; grid.cell_count()];
     let mut parents = vec![None; grid.cell_count()];
     let mut visited_nodes = 0;
+    let mut last_popped_estimated_total_cost = None;
+    let mut current_equal_f_pop_run = 0usize;
+    let mut popped_by_estimated_total_cost = TRACK_DIAGNOSTICS.then(BTreeMap::new);
+    let goal_distance_map =
+        TRACK_DIAGNOSTICS.then(|| reverse_distance_map_from_goal(grid, request.goal));
 
     best_costs[start_index] = 0;
 
@@ -116,13 +133,46 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             continue;
         }
 
+        if TRACK_DIAGNOSTICS {
+            if last_popped_estimated_total_cost == Some(entry.estimated_total_cost) {
+                current_equal_f_pop_run += 1;
+            } else {
+                last_popped_estimated_total_cost = Some(entry.estimated_total_cost);
+                current_equal_f_pop_run = 1;
+                diagnostics.distinct_estimated_total_costs_popped += 1;
+            }
+
+            diagnostics.max_equal_f_pop_run =
+                diagnostics.max_equal_f_pop_run.max(current_equal_f_pop_run);
+
+            if let Some(histogram) = &mut popped_by_estimated_total_cost {
+                *histogram.entry(entry.estimated_total_cost).or_default() += 1;
+            }
+        }
+
+        let current = grid.point_from_index(entry.index);
+        if let Some(goal_distances) = &goal_distance_map
+            && let Some(true_remaining_cost) = goal_distances[entry.index]
+        {
+            let heuristic_slack =
+                true_remaining_cost.saturating_sub(manhattan_distance(current, request.goal));
+            diagnostics.heuristic_slack_sum += heuristic_slack;
+            diagnostics.max_heuristic_slack = diagnostics.max_heuristic_slack.max(heuristic_slack);
+
+            match heuristic_slack {
+                0 => diagnostics.heuristic_slack_zero_pops += 1,
+                1..=4 => diagnostics.heuristic_slack_1_to_4_pops += 1,
+                5..=16 => diagnostics.heuristic_slack_5_to_16_pops += 1,
+                _ => diagnostics.heuristic_slack_17_plus_pops += 1,
+            }
+        }
+
         visited_nodes += 1;
 
         if entry.index == goal_index {
             break;
         }
 
-        let current = grid.point_from_index(entry.index);
         for neighbor in ordered_neighbors4(grid, current, request.goal)
             .into_iter()
             .flatten()
@@ -161,6 +211,11 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     let result = if best_costs[goal_index] == usize::MAX {
         SearchResult::not_found(visited_nodes)
     } else {
+        if let Some(histogram) = popped_by_estimated_total_cost {
+            diagnostics.goal_cost_plateau_pops =
+                histogram.get(&best_costs[goal_index]).copied().unwrap_or(0);
+        }
+
         SearchResult::found(
             reconstruct_path(grid, &parents, start_index, goal_index),
             visited_nodes,
@@ -215,6 +270,38 @@ fn reconstruct_path(
 
     steps.reverse();
     Path::from_steps(steps)
+}
+
+fn reverse_distance_map_from_goal(grid: &Grid, goal: Point) -> Vec<Option<usize>> {
+    let mut distances = vec![None; grid.cell_count()];
+    let Some(goal_index) = grid.index_of(goal) else {
+        return distances;
+    };
+    if !grid.is_walkable(goal) {
+        return distances;
+    }
+
+    let mut queue = VecDeque::from([goal_index]);
+    distances[goal_index] = Some(0);
+
+    while let Some(index) = queue.pop_front() {
+        let point = grid.point_from_index(index);
+        let distance = distances[index].expect("queued nodes must have a distance");
+
+        for neighbor in grid.neighbors4(point) {
+            let neighbor_index = grid
+                .index_of(neighbor)
+                .expect("walkable neighbors must exist inside the grid");
+            if distances[neighbor_index].is_some() {
+                continue;
+            }
+
+            distances[neighbor_index] = Some(distance + 1);
+            queue.push_back(neighbor_index);
+        }
+    }
+
+    distances
 }
 
 fn manhattan_distance(from: Point, to: Point) -> usize {
@@ -346,6 +433,16 @@ mod tests {
         assert!(inspection.diagnostics.frontier_pushes > 0);
         assert!(inspection.diagnostics.frontier_pops > 0);
         assert!(inspection.diagnostics.peak_frontier_len > 0);
+        assert!(inspection.diagnostics.distinct_estimated_total_costs_popped > 0);
+        assert!(inspection.diagnostics.max_equal_f_pop_run > 0);
+        assert!(inspection.diagnostics.goal_cost_plateau_pops > 0);
+        assert_eq!(
+            inspection.diagnostics.heuristic_slack_zero_pops
+                + inspection.diagnostics.heuristic_slack_1_to_4_pops
+                + inspection.diagnostics.heuristic_slack_5_to_16_pops
+                + inspection.diagnostics.heuristic_slack_17_plus_pops,
+            inspection.result.stats.visited_nodes
+        );
         assert!(
             inspection.diagnostics.frontier_pushes > inspection.diagnostics.relaxations_accepted
         );

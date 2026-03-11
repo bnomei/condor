@@ -1,0 +1,110 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "bidirectional-bfs",
+  "pack_id": "scenario-pack-v0-alpha",
+  "manifest_path": "fixtures/benchmark_scenario_pack_v0.toml",
+  "captured_at_epoch_seconds": 1773242963,
+  "scenarios": [
+    {
+      "benchmark_id": "bidirectional-bfs/corpus/synthetic-density/corpus-density-96",
+      "scenario_id": "corpus-density-96",
+      "family": "synthetic-density",
+      "slice": "corpus",
+      "width": 96,
+      "height": 96,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Density-driven Tier 1 synthetic comparison case",
+      "result_found": true,
+      "path_cost": 190,
+      "visited_nodes": 5353,
+      "timing_ns": {
+        "slope_point_estimate": 227369.62931284175,
+        "slope_confidence_lower": 226269.07929031888,
+        "slope_confidence_upper": 228704.0851950979,
+        "median_point_estimate": 225991.74225176568
+      }
+    },
+    {
+      "benchmark_id": "bidirectional-bfs/corpus/synthetic-rooms/corpus-rooms-84x60",
+      "scenario_id": "corpus-rooms-84x60",
+      "family": "synthetic-rooms",
+      "slice": "corpus",
+      "width": 84,
+      "height": 60,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Structural Tier 1 rooms-and-corridors case",
+      "result_found": true,
+      "path_cost": 400,
+      "visited_nodes": 4687,
+      "timing_ns": {
+        "slope_point_estimate": 138644.96819227765,
+        "slope_confidence_lower": 138179.76194845795,
+        "slope_confidence_upper": 139305.1498654444,
+        "median_point_estimate": 138179.4555984556
+      }
+    },
+    {
+      "benchmark_id": "bidirectional-bfs/corpus/structured-warehouse/corpus-warehouse-96x64",
+      "scenario_id": "corpus-warehouse-96x64",
+      "family": "structured-warehouse",
+      "slice": "corpus",
+      "width": 96,
+      "height": 64,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Tier 2 structured synthetic warehouse case",
+      "result_found": true,
+      "path_cost": 158,
+      "visited_nodes": 5251,
+      "timing_ns": {
+        "slope_point_estimate": 161089.4503683844,
+        "slope_confidence_lower": 159244.4577574871,
+        "slope_confidence_upper": 163303.86084129676,
+        "median_point_estimate": 158908.35973502306
+      }
+    },
+    {
+      "benchmark_id": "bidirectional-bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128",
+      "scenario_id": "corpus-gap-wall-128",
+      "family": "synthetic-chokepoint",
+      "slice": "corpus",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Preserve the existing bootstrap choke-point benchmark",
+      "result_found": true,
+      "path_cost": 254,
+      "visited_nodes": 12160,
+      "timing_ns": {
+        "slope_point_estimate": 355205.5305610561,
+        "slope_confidence_lower": 349828.5553535051,
+        "slope_confidence_upper": 362155.5156302363,
+        "median_point_estimate": 340018.49761904764
+      }
+    },
+    {
+      "benchmark_id": "bidirectional-bfs/stress/adversarial-comb/stress-comb-80x48",
+      "scenario_id": "stress-comb-80x48",
+      "family": "adversarial-comb",
+      "slice": "stress",
+      "width": 80,
+      "height": 48,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Tier 4 adversarial dead-end comb case",
+      "result_found": true,
+      "path_cost": 79,
+      "visited_nodes": 1220,
+      "timing_ns": {
+        "slope_point_estimate": 39769.73117765627,
+        "slope_confidence_lower": 39534.74327937916,
+        "slope_confidence_upper": 40059.89099311222,
+        "median_point_estimate": 39445.71973773677
+      }
+    }
+  ]
+}

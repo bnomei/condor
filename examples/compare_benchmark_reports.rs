@@ -6,41 +6,17 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use serde::Deserialize;
+#[path = "support/benchmark_report_support.rs"]
+mod benchmark_report_support;
 
-#[derive(Debug, Deserialize)]
-struct BenchmarkReport {
-    format_version: u32,
-    benchmark_command: String,
-    algorithm: String,
-    pack_id: String,
-    manifest_path: String,
-    captured_at_epoch_seconds: u64,
-    scenarios: Vec<ScenarioReport>,
-}
-
-#[derive(Debug, Deserialize)]
-struct ScenarioReport {
-    scenario_id: String,
-    family: String,
-    slice: String,
-    result_found: bool,
-    path_cost: Option<usize>,
-    visited_nodes: usize,
-    timing_ns: TimingNs,
-}
-
-#[derive(Debug, Deserialize)]
-struct TimingNs {
-    slope_point_estimate: f64,
-}
+use benchmark_report_support::{BenchmarkReport, load_report, validate_portfolio};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let (left_path, right_path, output_path) = paths_from_args()?;
     let left = load_report(&left_path)?;
     let right = load_report(&right_path)?;
 
-    validate_comparable(&left, &right)?;
+    validate_portfolio(&[left.clone(), right.clone()])?;
     let markdown = render_comparison(&left, &right)?;
     write_output(&output_path, &markdown)?;
     println!("{}", output_path.display());
@@ -58,60 +34,6 @@ fn paths_from_args() -> Result<(PathBuf, PathBuf, PathBuf), Box<dyn Error>> {
         )),
         _ => Err("usage: cargo run --example compare_benchmark_reports -- <left-report.json> <right-report.json> <output.md>".into()),
     }
-}
-
-fn load_report(path: &Path) -> Result<BenchmarkReport, Box<dyn Error>> {
-    let raw = fs::read_to_string(path).map_err(|error| {
-        format!(
-            "failed to read benchmark report '{}': {error}",
-            path.display()
-        )
-    })?;
-    serde_json::from_str(&raw).map_err(|error| {
-        format!(
-            "failed to parse benchmark report '{}': {error}",
-            path.display()
-        )
-        .into()
-    })
-}
-
-fn validate_comparable(
-    left: &BenchmarkReport,
-    right: &BenchmarkReport,
-) -> Result<(), Box<dyn Error>> {
-    if left.format_version != right.format_version {
-        return Err(format!(
-            "report format version mismatch: {} vs {}",
-            left.format_version, right.format_version
-        )
-        .into());
-    }
-
-    if left.pack_id != right.pack_id {
-        return Err(format!(
-            "report pack mismatch: '{}' vs '{}'",
-            left.pack_id, right.pack_id
-        )
-        .into());
-    }
-
-    let left_ids = left
-        .scenarios
-        .iter()
-        .map(|scenario| scenario.scenario_id.as_str())
-        .collect::<Vec<_>>();
-    let right_ids = right
-        .scenarios
-        .iter()
-        .map(|scenario| scenario.scenario_id.as_str())
-        .collect::<Vec<_>>();
-
-    if left_ids != right_ids {
-        return Err("report scenario sets do not match".into());
-    }
-
-    Ok(())
 }
 
 fn render_comparison(

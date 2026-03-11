@@ -8,6 +8,7 @@ pub mod search;
 
 pub use algorithms::astar::AStar;
 pub use algorithms::bfs::Bfs;
+pub use algorithms::bidirectional_bfs::BidirectionalBfs;
 pub use grid::{Cell, Grid};
 pub use path::Path;
 pub use point::Point;
