@@ -12,24 +12,26 @@ Meta:
 
 ## In Progress
 
-- [ ] T001: materialize the room decomposition and reduced-room connectivity once per RSR query so successor expansion can reuse precomputed room structure instead of rediscovering geometry on every pop (owner: mayor) (scope: `src/`) (depends: -)
-  - Covers: R001, R002, R003, R004, R005
-  - Context: `C015` and `C016` showed that the search shape is good but the implementation still pays too much for repeated room-structure work inside expansion.
-  - Reuse_targets: `src/algorithms/rectangular_symmetry_reduction.rs`; `src/algorithms/astar.rs`; `src/search.rs`; `src/grid.rs`
-  - Autonomy: high
-  - Risk: high
-  - Complexity: high
-  - Bundle_with: T002
-  - Verification_mode: mayor
-  - DoD: RSR builds a per-query materialized reduced view, uses it during search, preserves exact path reconstruction, and does not widen the public API.
-  - Validation: `cargo test`; `cargo check --benches`; `cargo fmt --all`; `cargo clippy --all-targets --all-features -- -D warnings`
-  - Escalate if: the implementation needs a persistent cross-query cache, a new public preprocessing API, or a stats-contract change.
+- (none)
 
 ## Blocked
 
 - (none)
 
 ## Todo
+
+- [ ] T001: materialize the room decomposition and reduced-room connectivity once per RSR query so successor expansion can reuse precomputed room structure instead of rediscovering geometry on every pop (owner: unassigned) (scope: `src/`) (depends: -)
+  - Covers: R001, R002, R003, R004, R005
+  - Context: `C015` and `C016` showed that the search shape is good but the implementation still pays too much for repeated room-structure work inside expansion; `C017` reverted an eager whole-graph materialization attempt, `C019` reverted a broader decomposition-side cache attempt, `C020` plus `C021` reverted emitter-level direct-index rewrites, `C022` reverted touched-room side caches, and `C023` kept only the inserted-endpoint adapter subset, so this task must stay smaller than the failed room-side materialization packets.
+  - Reuse_targets: `src/algorithms/rectangular_symmetry_reduction.rs`; `src/algorithms/astar.rs`; `src/search.rs`; `src/grid.rs`
+  - Autonomy: high
+  - Risk: high
+  - Complexity: high
+  - Bundle_with: T002
+  - Verification_mode: mayor
+  - DoD: any remaining RSR materialized view builds on the kept inserted-endpoint adapter baseline, preserves exact path reconstruction, does not widen the public API, and avoids eager whole-graph precompute, broader decomposition-side caches, emitter-only direct-index rewrites, and the touched-room side-cache shape rejected in `C022`.
+  - Validation: `cargo test`; `cargo check --benches`; `cargo fmt --all`; `cargo clippy --all-targets --all-features -- -D warnings`
+  - Escalate if: the implementation needs a persistent cross-query cache, a new public preprocessing API, a stats-contract change, or can only perform well with eager whole-graph materialization or broader decomposition-side precompute.
 
 - [ ] T002: extend regression coverage so the materialized RSR path keeps passing the shared correctness fixture pack and any focused algorithm tests needed for room-structure edge cases (owner: unassigned) (scope: `tests/`, `src/`) (depends: T001)
   - Covers: R003, R004, R005, R006

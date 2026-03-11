@@ -7,8 +7,8 @@ use std::{
 };
 
 use condor::{
-    AStar, Bfs, BidirectionalBfs, Pathfinder, RectangularSymmetryReduction, SearchRequest,
-    SearchResult,
+    AStar, Bfs, BidirectionalBfs, JumpPointSearch, Pathfinder, RectangularSymmetryReduction,
+    SearchRequest, SearchResult,
 };
 use serde::{Deserialize, Serialize};
 
@@ -150,7 +150,7 @@ fn algorithm_and_output_path_from_args(
             PathBuf::from(output_path),
         )),
         _ => Err(
-            "usage: cargo run --example capture_benchmark_report -- [bfs|astar|bidirectional-bfs|rectangular-symmetry-reduction] [output-path]".into(),
+            "usage: cargo run --example capture_benchmark_report -- [bfs|astar|bidirectional-bfs|jump-point-search|rectangular-symmetry-reduction] [output-path]".into(),
         ),
     }
 }
@@ -237,6 +237,7 @@ enum AlgorithmKind {
     Bfs,
     AStar,
     BidirectionalBfs,
+    JumpPointSearch,
     RectangularSymmetryReduction,
 }
 
@@ -246,6 +247,7 @@ impl AlgorithmKind {
             Self::Bfs => "bfs",
             Self::AStar => "astar",
             Self::BidirectionalBfs => "bidirectional-bfs",
+            Self::JumpPointSearch => "jump-point-search",
             Self::RectangularSymmetryReduction => "rectangular-symmetry-reduction",
         }
     }
@@ -261,6 +263,7 @@ impl AlgorithmKind {
             Self::Bfs => Bfs.search(grid, request),
             Self::AStar => AStar.search(grid, request),
             Self::BidirectionalBfs => BidirectionalBfs.search(grid, request),
+            Self::JumpPointSearch => JumpPointSearch.search(grid, request),
             Self::RectangularSymmetryReduction => {
                 RectangularSymmetryReduction.search(grid, request)
             }
@@ -276,6 +279,7 @@ impl std::str::FromStr for AlgorithmKind {
             "bfs" => Ok(Self::Bfs),
             "astar" => Ok(Self::AStar),
             "bidirectional-bfs" => Ok(Self::BidirectionalBfs),
+            "jump-point-search" => Ok(Self::JumpPointSearch),
             "rectangular-symmetry-reduction" => Ok(Self::RectangularSymmetryReduction),
             _ => Err(format!("unsupported algorithm '{value}'")),
         }

@@ -1,6 +1,8 @@
 use std::hint::black_box;
 
-use condor::{AStar, Bfs, BidirectionalBfs, Pathfinder, RectangularSymmetryReduction};
+use condor::{
+    AStar, Bfs, BidirectionalBfs, JumpPointSearch, Pathfinder, RectangularSymmetryReduction,
+};
 use criterion::{Criterion, criterion_group, criterion_main};
 mod scenario_pack;
 
@@ -29,6 +31,7 @@ fn benchmark_baseline(c: &mut Criterion) {
     benchmark_pathfinder(c, &pack.scenarios, Bfs);
     benchmark_pathfinder(c, &pack.scenarios, AStar);
     benchmark_pathfinder(c, &pack.scenarios, BidirectionalBfs);
+    benchmark_pathfinder(c, &pack.scenarios, JumpPointSearch);
     benchmark_pathfinder(c, &pack.scenarios, RectangularSymmetryReduction);
 }
 

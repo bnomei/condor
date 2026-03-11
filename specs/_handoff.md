@@ -1,9 +1,9 @@
 # Program handoff
 
-Last updated: 2026-03-11T16:44:06Z
+Last updated: 2026-03-11T18:41:37Z
 
 ## Current focus
-- No spec tasks are currently reserved. `rectangular-symmetry-reduction-v0` is implemented and validated, `rectangular-symmetry-reduction-materialization-v0` is now ready as the next bounded packet, and `jump-point-search-v0` remains emitted but deferred.
+- No spec tasks are currently reserved. `jump-point-search-cardinal-pruning-v0` is now implemented and validated as a kept portfolio baseline. `rectangular-symmetry-reduction-materialization-v0` remains the only ready residual implementation packet, and the older broad `jump-point-search-v0` spec remains superseded by the narrower descendant.
 - Execution mode: adaptive (cap: 1, bundle depth: 1)
 
 ## Reservations
@@ -45,6 +45,12 @@ Last updated: 2026-03-11T16:44:06Z
   - Covers: R001, R004, R007
 - `rectangular-symmetry-reduction-v0/T003`: mayor verification passed
   - Covers: R008
+- `jump-point-search-cardinal-pruning-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R003, R004, R005
+- `jump-point-search-cardinal-pruning-v0/T002`: mayor verification passed
+  - Covers: R001, R003, R004, R007
+- `jump-point-search-cardinal-pruning-v0/T003`: mayor verification passed
+  - Covers: R006, R007
 
 ## Blockers
 - (none)
@@ -61,6 +67,7 @@ Last updated: 2026-03-11T16:44:06Z
 - `algorithm-comparison-benchmark-v0` is implemented and validated through the multi-algorithm `benches/baseline.rs`, the parameterized `examples/capture_benchmark_report.rs`, and the paired BFS/A* report artifacts in `artifacts/benchmark-reports/`.
 - `bidirectional-bfs-v0` is implemented and validated through `src/algorithms/bidirectional_bfs.rs`, the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`, and the canonical report artifact `artifacts/benchmark-reports/bidirectional-bfs-scenario-pack-v0-alpha.json`.
 - `path-validation-helpers-v0` is implemented and validated through `tests/support/mod.rs` plus the refactored `tests/correctness_fixture_pack_v0.rs`.
-- `jump-point-search-v0` was emitted from `pathfinding-algorithm-bakeoff/C013`, but it is now deferred for the current 4-way contract after a follow-up primary-source feasibility review.
+- `jump-point-search-v0` was emitted from `pathfinding-algorithm-bakeoff/C013`, but it is now superseded for the current 4-way contract by `jump-point-search-cardinal-pruning-v0`, which was emitted from `C024`.
+- `jump-point-search-cardinal-pruning-v0` was emitted from `pathfinding-algorithm-bakeoff/C024` and is now implemented and validated through `src/algorithms/jump_point_search.rs`, the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`, and the canonical report artifact `artifacts/benchmark-reports/jump-point-search-scenario-pack-v0-alpha.json`.
 - `rectangular-symmetry-reduction-v0` is implemented and validated through `src/algorithms/rectangular_symmetry_reduction.rs`, the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`, and the canonical report artifact `artifacts/benchmark-reports/rectangular-symmetry-reduction-scenario-pack-v0-alpha.json`.
-- `rectangular-symmetry-reduction-materialization-v0` was emitted from `pathfinding-algorithm-bakeoff/C016` after the first kept hot-path refactor proved the remaining loss is dominated by repeated room-structure work rather than search-shape failure.
+- `rectangular-symmetry-reduction-materialization-v0` was emitted from `pathfinding-algorithm-bakeoff/C016` after the kept hot-path refactor proved the remaining loss is dominated by repeated room-structure work rather than search-shape failure; `C017` reverted eager full-graph materialization, `C019` rejected broader decomposition-side precompute, `C020` and `C021` rejected emitter-level rewrites, `C022` rejected touched-room materialization, and `C023` kept only the inserted-endpoint adapter subset.

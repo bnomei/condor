@@ -28,13 +28,23 @@ Meta:
 - `C013` keeps the next-candidate selection cycle and emits `jump-point-search-v0` after comparing Jump Point Search against bidirectional A* as the next specialized uniform-cost grid packet in `loops/pathfinding-algorithm-bakeoff/artifacts/C013-next-grid-candidate-selection-keep.md`
 - `C014` keeps the 4-connected feasibility refinement and emits `rectangular-symmetry-reduction-v0` as the preferred next bounded packet for the current rooms-heavy 4-way contract in `loops/pathfinding-algorithm-bakeoff/artifacts/C014-4-connected-symmetry-reduction-spec-keep.md`
 - `C015` keeps `RectangularSymmetryReduction` as a measured baseline after the first benchmark wave preserved correctness, exposed a capture-schema gap, and showed a search-shape win with runtime dominated by implementation overhead in `loops/pathfinding-algorithm-bakeoff/artifacts/C015-rectangular-symmetry-reduction-first-wave-keep.md`
-- `C016` keeps the first `RectangularSymmetryReduction` hot-path refactor after parent-only reconstruction and lighter successor materialization improved runtime on all five scenarios, but the algorithm still loses the corpus slices because structural setup costs dominate in `loops/pathfinding-algorithm-bakeoff/artifacts/C016-rectangular-symmetry-reduction-hotpath-keep.md`
+- `C016` keeps the first `RectangularSymmetryReduction` hot-path refactor after parent-only reconstruction and lighter successor materialization turned RSR into the fastest algorithm on the frozen rooms slice in `loops/pathfinding-algorithm-bakeoff/artifacts/C016-rectangular-symmetry-reduction-hotpath-keep.md`
+- `C017` reverts the eager full-graph materialization candidate after it regressed every benchmark slice in `loops/pathfinding-algorithm-bakeoff/artifacts/C017-rectangular-symmetry-reduction-eager-materialization-revert.md`
+- `C018` keeps the manual cardinal-successor path and focused inserted-endpoint regression coverage after the fresh four-algorithm wave preserved RSR's specialist wins without reopening the eager materialization failure in `loops/pathfinding-algorithm-bakeoff/artifacts/C018-rectangular-symmetry-reduction-manual-cardinal-keep.md`
+- `C019` reverts the decomposition row-run cache candidate after it regressed every isolated RSR slice and confirmed that broader upfront decomposition precompute is the wrong next direction in `loops/pathfinding-algorithm-bakeoff/artifacts/C019-rectangular-symmetry-reduction-row-run-cache-revert.md`
+- `C020` reverts the wider direct edge-emission candidate after it improved some isolated slices but regressed the rooms slice too sharply to displace the kept `C018` baseline in `loops/pathfinding-algorithm-bakeoff/artifacts/C020-rectangular-symmetry-reduction-direct-edge-emission-revert.md`
+- `C021` reverts the stricter macro-edge-only direct-index candidate after it improved density and rooms but regressed warehouse, gap-wall, and comb too heavily in `loops/pathfinding-algorithm-bakeoff/artifacts/C021-rectangular-symmetry-reduction-macro-edge-only-revert.md`
+- `C022` reverts a query-local touched-room materialization candidate after even the lazy side-cache form regressed every isolated RSR slice in `loops/pathfinding-algorithm-bakeoff/artifacts/C022-rectangular-symmetry-reduction-touched-room-materialization-revert.md`
+- `C023` keeps query-local inserted-endpoint adapters after the isolated RSR wave improved `4/5` slices, held density within noise, and the refreshed shared wave preserved the current specialist portfolio shape in `loops/pathfinding-algorithm-bakeoff/artifacts/C023-rectangular-symmetry-reduction-endpoint-adapters-keep.md`
+- `C024` keeps the next-family selection cycle and emits `jump-point-search-cardinal-pruning-v0` as the preferred next bounded packet for the current 4-way contract in `loops/pathfinding-algorithm-bakeoff/artifacts/C024-next-algorithm-family-selection-keep.md`
+- `C025` keeps `JumpPointSearch` as a measured portfolio baseline after the first shared wave preserved path-cost consistency on `5/5` scenarios and beat every existing canonical baseline on `4/5` slices, with `corpus-rooms-84x60` left as the dominant weakness in `loops/pathfinding-algorithm-bakeoff/artifacts/C025-jump-point-search-first-wave-keep.md`
+- `C026` keeps the JPS diagnostics tooling after confirming that the current bounded stop rule collapses jump length to roughly one step on rooms, warehouse, and gap-wall alike, leaving rooms slow because heuristic search still spreads over a large branch-heavy surface in `loops/pathfinding-algorithm-bakeoff/artifacts/C026-jump-point-search-rooms-diagnostics-keep.md`
 
 ## Best known result
-- `C006`: A* now has kept tie-break and neighbor-order improvements; it still wins runtime on four of five scenarios, and the rooms case improved modestly without new regressions
+- `C025`: `JumpPointSearch` now joins the portfolio as a kept online-pruning baseline after winning `4/5` slices against each current canonical competitor, but rooms remains too weak to justify any default-promotion claim yet
 
 ## Active hypothesis
-- The next leverage is materializing `RectangularSymmetryReduction` structure more directly. The kept hot-path refactor proved that cheaper bookkeeping matters, but the current implementation still spends too much time on per-query decomposition and repeated perimeter-target generation.
+- The current JPS packet already proves its value on density, warehouse, chokepoint, and comb. `C026` shows the conservative stop rule collapses jump length on most branch-heavy maps, so the next high-information move is a bounded stop-rule experiment that tries to recover real jump segments without breaking correctness.
 
 ## In Flight
 - (none)
@@ -43,19 +53,23 @@ Meta:
 - (none)
 
 ## Next cycle
-- Emit and implement a bounded materialization packet for `RectangularSymmetryReduction` before trying another algorithm family. The next clean move is caching or materializing room decomposition plus reduced-room connectivity more cheaply than the current per-query walker.
+- Run a bounded JPS stop-rule experiment on `corpus-rooms-84x60` and `corpus-gap-wall-128` to test whether a less conservative forced-turn-oriented rule can recover real jump length without breaking the current correctness contract, while keeping `rectangular-symmetry-reduction-materialization-v0` open only as a lower-priority residual branch.
 
 ## Spec candidates
 - (none committed yet)
 - `rectangular-symmetry-reduction-v0`
   - Status: implemented
   - Location: `specs/rectangular-symmetry-reduction-v0/`
-  - Reason: primary-source review showed a cleaner fit with the current 4-connected rooms/corridors contract than direct Jump Point Search implementation, and the first wave now proves the search-shape signal is real even though the current implementation is too slow
+  - Reason: primary-source review showed a cleaner fit with the current 4-connected rooms/corridors contract than direct Jump Point Search implementation, and `C016` now proves it can win a real corpus slice once hot-path overhead is reduced
 - `rectangular-symmetry-reduction-materialization-v0`
-  - Status: emitting
+  - Status: ready
   - Location: `specs/rectangular-symmetry-reduction-materialization-v0/`
-  - Reason: `C016` proved the overhead is not just search-shape related; the next bounded packet is materializing room decomposition and reduced-room connectivity so RSR stops paying most of its cost inside repeated setup and perimeter-target enumeration
+  - Reason: `C017` reverted eager full-graph materialization, `C019` rejected broader decomposition-side precompute, `C020` and `C021` rejected emitter-only rewrites, `C022` rejected touched-room side caches, and `C023` kept only the inserted-endpoint adapter subset, so any remaining packet must be smaller than the failed room-side materialization attempts
+- `jump-point-search-cardinal-pruning-v0`
+  - Status: implemented
+  - Location: `specs/jump-point-search-cardinal-pruning-v0/`
+  - Reason: `C024` narrowed the JPS family to a bounded packet that fits the current 4-way contract, and `C025` then kept the first implementation wave after it preserved path-cost consistency and won `4/5` slices against every current canonical baseline
 - `jump-point-search-v0`
-  - Status: emitted
+  - Status: superseded
   - Location: `specs/jump-point-search-v0/`
-  - Reason: it remains in the documented design space, but implementation is now deferred because the current 4-way contract makes it a higher-risk next packet than 4-connected symmetry reduction
+  - Reason: it remains the broader ancestor spec, but `C024` supersedes it with a narrower descendant that better fits the current 4-way contract

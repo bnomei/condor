@@ -58,6 +58,24 @@ impl Pathfinder for RectangularSymmetryReduction {
             goal_index,
             goal_is_inserted,
         };
+        let start_adapter = SpecialAdapter::new(
+            grid,
+            &decomposition,
+            endpoints.start,
+            endpoints.start_index,
+            endpoints.start_is_inserted,
+        );
+        let goal_adapter = SpecialAdapter::new(
+            grid,
+            &decomposition,
+            endpoints.goal,
+            endpoints.goal_index,
+            endpoints.goal_is_inserted,
+        );
+        let adapters = EndpointAdapters {
+            start: start_adapter.as_ref(),
+            goal: goal_adapter.as_ref(),
+        };
         let mut frontier = BinaryHeap::from([FrontierEntry {
             estimated_total_cost: manhattan_distance(request.start, request.goal),
             cost_so_far: 0,
@@ -88,6 +106,7 @@ impl Pathfinder for RectangularSymmetryReduction {
                 current,
                 entry.index,
                 endpoints,
+                adapters,
                 |target_index, edge_cost| {
                     let next_cost = entry.cost_so_far + edge_cost;
                     if next_cost >= best_costs[target_index] {
@@ -133,6 +152,96 @@ struct SearchEndpoints {
     goal: Point,
     goal_index: usize,
     goal_is_inserted: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EndpointAdapters<'a> {
+    start: Option<&'a SpecialAdapter>,
+    goal: Option<&'a SpecialAdapter>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SpecialAdapter {
+    room_id: usize,
+    special: Point,
+    special_index: usize,
+    forward_targets: [(usize, usize); 4],
+    forward_len: usize,
+    back_connectors: [usize; 4],
+    back_len: usize,
+}
+
+impl SpecialAdapter {
+    fn new(
+        grid: &Grid,
+        decomposition: &RoomDecomposition,
+        special: Point,
+        special_index: usize,
+        is_inserted: bool,
+    ) -> Option<Self> {
+        if !is_inserted {
+            return None;
+        }
+
+        let room_id = decomposition
+            .room_id(special_index)
+            .expect("inserted special nodes must belong to a room");
+        let room = decomposition.room(room_id);
+        let mut forward_targets = [(0usize, 0usize); 4];
+        let mut back_connectors = [0usize; 4];
+        let mut forward_len = 0usize;
+        let mut back_len = 0usize;
+
+        room.for_each_connection_point(special, |target| {
+            let target_index = grid
+                .index_of(target)
+                .expect("room connection points must exist inside the grid");
+            forward_targets[forward_len] = (target_index, manhattan_distance(special, target));
+            back_connectors[back_len] = target_index;
+            forward_len += 1;
+            back_len += 1;
+        });
+
+        Some(Self {
+            room_id,
+            special,
+            special_index,
+            forward_targets,
+            forward_len,
+            back_connectors,
+            back_len,
+        })
+    }
+
+    fn for_each_forward_edge(&self, mut f: impl FnMut(usize, usize)) {
+        for (target_index, edge_cost) in self.forward_targets[..self.forward_len].iter().copied() {
+            f(target_index, edge_cost);
+        }
+    }
+
+    fn maybe_emit_back_edge(
+        &self,
+        current_room_id: usize,
+        current_index: usize,
+        current: Point,
+        mut f: impl FnMut(usize, usize),
+    ) {
+        if current_room_id != self.room_id {
+            return;
+        }
+
+        if self.back_connectors[..self.back_len]
+            .iter()
+            .all(|connector| *connector != current_index)
+        {
+            return;
+        }
+
+        f(
+            self.special_index,
+            manhattan_distance(current, self.special),
+        );
+    }
 }
 
 impl Ord for FrontierEntry {
@@ -267,16 +376,6 @@ impl Room {
             }
         }
     }
-
-    fn connects_special_to_perimeter(&self, special: Point, perimeter: Point) -> bool {
-        let mut connected = false;
-        self.for_each_connection_point(special, |candidate| {
-            if candidate == perimeter {
-                connected = true;
-            }
-        });
-        connected
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -400,6 +499,7 @@ fn for_each_successor(
     current: Point,
     current_index: usize,
     endpoints: SearchEndpoints,
+    adapters: EndpointAdapters<'_>,
     mut f: impl FnMut(usize, usize),
 ) {
     let room_id = decomposition
@@ -407,37 +507,29 @@ fn for_each_successor(
         .expect("walkable search nodes must belong to a room");
     let room = decomposition.room(room_id);
 
-    for neighbor in grid.neighbors4(current) {
-        let neighbor_index = grid
-            .index_of(neighbor)
-            .expect("walkable neighbors must exist inside the grid");
-        if !is_search_node(
-            decomposition,
-            neighbor_index,
-            neighbor,
-            endpoints.start_index,
-            endpoints.goal_index,
-        ) {
-            continue;
-        }
-
-        f(neighbor_index, 1);
-    }
+    for_each_cardinal_successor(
+        grid,
+        decomposition,
+        current,
+        current_index,
+        endpoints,
+        &mut f,
+    );
 
     if room.is_trivial() {
         return;
     }
 
-    if current == endpoints.start && endpoints.start_is_inserted {
-        room.for_each_connection_point(current, |target| {
-            emit_room_edge(grid, current, target, &mut f);
-        });
+    if current_index == endpoints.start_index
+        && let Some(adapter) = adapters.start
+    {
+        adapter.for_each_forward_edge(&mut f);
     }
 
-    if current == endpoints.goal && endpoints.goal_is_inserted {
-        room.for_each_connection_point(current, |target| {
-            emit_room_edge(grid, current, target, &mut f);
-        });
+    if current_index == endpoints.goal_index
+        && let Some(adapter) = adapters.goal
+    {
+        adapter.for_each_forward_edge(&mut f);
     }
 
     if room.is_perimeter(current) {
@@ -445,58 +537,80 @@ fn for_each_successor(
             emit_room_edge(grid, current, target, &mut f);
         });
 
-        push_special_back_edges(
-            grid,
-            decomposition,
-            endpoints.start,
-            endpoints.start_is_inserted,
-            room_id,
-            current,
-            &mut f,
-        );
-        push_special_back_edges(
-            grid,
-            decomposition,
-            endpoints.goal,
-            endpoints.goal_is_inserted,
-            room_id,
-            current,
-            &mut f,
-        );
+        if let Some(adapter) = adapters.start {
+            adapter.maybe_emit_back_edge(room_id, current_index, current, &mut f);
+        }
+
+        if let Some(adapter) = adapters.goal {
+            adapter.maybe_emit_back_edge(room_id, current_index, current, &mut f);
+        }
     }
 }
 
-fn push_special_back_edges(
+fn for_each_cardinal_successor(
     grid: &Grid,
     decomposition: &RoomDecomposition,
-    special: Point,
-    is_inserted: bool,
-    current_room_id: usize,
     current: Point,
+    current_index: usize,
+    endpoints: SearchEndpoints,
     mut f: impl FnMut(usize, usize),
 ) {
-    if !is_inserted {
-        return;
+    if current.x > 0 {
+        let target = Point::new(current.x - 1, current.y);
+        let target_index = current_index - 1;
+        if is_search_node(
+            decomposition,
+            target_index,
+            target,
+            endpoints.start_index,
+            endpoints.goal_index,
+        ) {
+            f(target_index, 1);
+        }
     }
 
-    let special_index = grid
-        .index_of(special)
-        .expect("validated special point should exist inside the grid");
-    let Some(room_id) = decomposition.room_id(special_index) else {
-        return;
-    };
-    if room_id != current_room_id {
-        return;
+    if current.x + 1 < grid.width() {
+        let target = Point::new(current.x + 1, current.y);
+        let target_index = current_index + 1;
+        if is_search_node(
+            decomposition,
+            target_index,
+            target,
+            endpoints.start_index,
+            endpoints.goal_index,
+        ) {
+            f(target_index, 1);
+        }
     }
 
-    let room = decomposition.room(room_id);
-    if !room.connects_special_to_perimeter(special, current) {
-        return;
+    if current.y > 0 {
+        let target = Point::new(current.x, current.y - 1);
+        let target_index = current_index - grid.width();
+        if is_search_node(
+            decomposition,
+            target_index,
+            target,
+            endpoints.start_index,
+            endpoints.goal_index,
+        ) {
+            f(target_index, 1);
+        }
     }
 
-    emit_room_edge(grid, current, special, &mut f);
+    if current.y + 1 < grid.height() {
+        let target = Point::new(current.x, current.y + 1);
+        let target_index = current_index + grid.width();
+        if is_search_node(
+            decomposition,
+            target_index,
+            target,
+            endpoints.start_index,
+            endpoints.goal_index,
+        ) {
+            f(target_index, 1);
+        }
+    }
 }
-
 fn emit_room_edge(grid: &Grid, from: Point, to: Point, mut f: impl FnMut(usize, usize)) {
     let target_index = grid
         .index_of(to)
@@ -644,5 +758,29 @@ mod tests {
         assert!(result.is_found());
         assert_eq!(result.stats.path_cost, Some(5));
         assert_eq!(result.stats.visited_nodes, 1);
+    }
+
+    #[test]
+    fn connects_inserted_room_endpoints_through_a_doorway() {
+        let mut grid = Grid::new(8, 5);
+        for y in 0..5 {
+            if y != 2 {
+                assert!(grid.set_cell(Point::new(4, y), Cell::Blocked));
+            }
+        }
+
+        let rsr = RectangularSymmetryReduction;
+        let result = rsr.search(
+            &grid,
+            SearchRequest::new(Point::new(1, 1), Point::new(6, 3)),
+        );
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(7));
+
+        let path = result.path.expect("path should exist");
+        assert_eq!(path.start(), Point::new(1, 1));
+        assert_eq!(path.goal(), Point::new(6, 3));
+        assert!(path.steps().contains(&Point::new(4, 2)));
     }
 }
