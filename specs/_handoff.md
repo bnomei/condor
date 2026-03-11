@@ -1,9 +1,9 @@
 # Program handoff
 
-Last updated: 2026-03-11T16:06:28Z
+Last updated: 2026-03-11T16:44:06Z
 
 ## Current focus
-- No spec tasks are currently reserved. `rectangular-symmetry-reduction-v0` is emitted and preferred for the current 4-way contract, while `jump-point-search-v0` remains emitted but deferred.
+- No spec tasks are currently reserved. `rectangular-symmetry-reduction-v0` is implemented and validated, `rectangular-symmetry-reduction-materialization-v0` is now ready as the next bounded packet, and `jump-point-search-v0` remains emitted but deferred.
 - Execution mode: adaptive (cap: 1, bundle depth: 1)
 
 ## Reservations
@@ -39,14 +39,18 @@ Last updated: 2026-03-11T16:06:28Z
   - Covers: R001, R002, R003, R004
 - `path-validation-helpers-v0/T002`: mayor verification passed
   - Covers: R005
+- `rectangular-symmetry-reduction-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R003, R004, R005, R006
+- `rectangular-symmetry-reduction-v0/T002`: mayor verification passed
+  - Covers: R001, R004, R007
+- `rectangular-symmetry-reduction-v0/T003`: mayor verification passed
+  - Covers: R008
 
 ## Blockers
 - (none)
 
 ## Next ready tasks
-- `rectangular-symmetry-reduction-v0/T001`: implement `RectangularSymmetryReduction` for the current uniform-cost 4-way grid and export it through the crate surface
-- `rectangular-symmetry-reduction-v0/T002`: extend the shared correctness fixture pack to cover `RectangularSymmetryReduction`
-- `rectangular-symmetry-reduction-v0/T003`: extend the baseline benchmark/report flow to capture `rectangular-symmetry-reduction`
+- `rectangular-symmetry-reduction-materialization-v0/T001`
 
 ## Notes
 - `correctness-fixture-pack-v0` was emitted from `correctness-oracle-matrix/C001`.
@@ -58,4 +62,5 @@ Last updated: 2026-03-11T16:06:28Z
 - `bidirectional-bfs-v0` is implemented and validated through `src/algorithms/bidirectional_bfs.rs`, the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`, and the canonical report artifact `artifacts/benchmark-reports/bidirectional-bfs-scenario-pack-v0-alpha.json`.
 - `path-validation-helpers-v0` is implemented and validated through `tests/support/mod.rs` plus the refactored `tests/correctness_fixture_pack_v0.rs`.
 - `jump-point-search-v0` was emitted from `pathfinding-algorithm-bakeoff/C013`, but it is now deferred for the current 4-way contract after a follow-up primary-source feasibility review.
-- `rectangular-symmetry-reduction-v0` was emitted from `pathfinding-algorithm-bakeoff/C014` after primary-source review showed a cleaner fit with the current 4-connected rooms/corridors contract than direct Jump Point Search implementation.
+- `rectangular-symmetry-reduction-v0` is implemented and validated through `src/algorithms/rectangular_symmetry_reduction.rs`, the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`, and the canonical report artifact `artifacts/benchmark-reports/rectangular-symmetry-reduction-scenario-pack-v0-alpha.json`.
+- `rectangular-symmetry-reduction-materialization-v0` was emitted from `pathfinding-algorithm-bakeoff/C016` after the first kept hot-path refactor proved the remaining loss is dominated by repeated room-structure work rather than search-shape failure.

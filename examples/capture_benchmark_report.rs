@@ -6,7 +6,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use condor::{AStar, Bfs, BidirectionalBfs, Pathfinder, SearchRequest, SearchResult};
+use condor::{
+    AStar, Bfs, BidirectionalBfs, Pathfinder, RectangularSymmetryReduction, SearchRequest,
+    SearchResult,
+};
 use serde::{Deserialize, Serialize};
 
 #[path = "../benches/scenario_pack.rs"]
@@ -54,7 +57,7 @@ struct TimingNs {
 #[derive(Debug, Deserialize)]
 struct CriterionEstimates {
     median: CriterionStatistic,
-    slope: CriterionStatistic,
+    slope: Option<CriterionStatistic>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -88,6 +91,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let benchmark_id = scenario.benchmark_id(algorithm.name());
             let result = algorithm.search(&scenario.grid, scenario.request);
             let estimates = load_estimates(&benchmark_id)?;
+            let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
 
             Ok(ScenarioReport {
                 benchmark_id,
@@ -103,9 +107,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 path_cost: result.stats.path_cost,
                 visited_nodes: result.stats.visited_nodes,
                 timing_ns: TimingNs {
-                    slope_point_estimate: estimates.slope.point_estimate,
-                    slope_confidence_lower: estimates.slope.confidence_interval.lower_bound,
-                    slope_confidence_upper: estimates.slope.confidence_interval.upper_bound,
+                    slope_point_estimate: slope.point_estimate,
+                    slope_confidence_lower: slope.confidence_interval.lower_bound,
+                    slope_confidence_upper: slope.confidence_interval.upper_bound,
                     median_point_estimate: estimates.median.point_estimate,
                 },
             })
@@ -146,7 +150,7 @@ fn algorithm_and_output_path_from_args(
             PathBuf::from(output_path),
         )),
         _ => Err(
-            "usage: cargo run --example capture_benchmark_report -- [bfs|astar|bidirectional-bfs] [output-path]".into(),
+            "usage: cargo run --example capture_benchmark_report -- [bfs|astar|bidirectional-bfs|rectangular-symmetry-reduction] [output-path]".into(),
         ),
     }
 }
@@ -233,6 +237,7 @@ enum AlgorithmKind {
     Bfs,
     AStar,
     BidirectionalBfs,
+    RectangularSymmetryReduction,
 }
 
 impl AlgorithmKind {
@@ -241,6 +246,7 @@ impl AlgorithmKind {
             Self::Bfs => "bfs",
             Self::AStar => "astar",
             Self::BidirectionalBfs => "bidirectional-bfs",
+            Self::RectangularSymmetryReduction => "rectangular-symmetry-reduction",
         }
     }
 
@@ -255,6 +261,9 @@ impl AlgorithmKind {
             Self::Bfs => Bfs.search(grid, request),
             Self::AStar => AStar.search(grid, request),
             Self::BidirectionalBfs => BidirectionalBfs.search(grid, request),
+            Self::RectangularSymmetryReduction => {
+                RectangularSymmetryReduction.search(grid, request)
+            }
         }
     }
 }
@@ -267,6 +276,7 @@ impl std::str::FromStr for AlgorithmKind {
             "bfs" => Ok(Self::Bfs),
             "astar" => Ok(Self::AStar),
             "bidirectional-bfs" => Ok(Self::BidirectionalBfs),
+            "rectangular-symmetry-reduction" => Ok(Self::RectangularSymmetryReduction),
             _ => Err(format!("unsupported algorithm '{value}'")),
         }
     }

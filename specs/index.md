@@ -13,8 +13,9 @@ Current state:
   - `algorithm-comparison-benchmark-v0`: BFS and A* now benchmark and report under the same frozen scenario-pack flow
   - `bidirectional-bfs-v0`: bidirectional BFS now joins BFS and A* in the shared correctness and benchmark/report flow
   - `path-validation-helpers-v0`: reusable integration-test helpers now centralize valid-path, exact-cost, and no-path assertions
+  - `rectangular-symmetry-reduction-v0`: first 4-connected symmetry-reduction baseline implemented, benchmarked, and kept as a measured portfolio algorithm
 - ready specs:
-  - `rectangular-symmetry-reduction-v0`: preferred 4-connected symmetry-reduction packet emitted after primary-source review of the current rooms-heavy contract
+  - `rectangular-symmetry-reduction-materialization-v0`: materialize the reduced room graph so RSR stops paying most of its cost in repeated decomposition and perimeter-target recovery
   - `jump-point-search-v0`: higher-risk uniform-cost grid-pruning packet now deferred behind the 4-connected symmetry-reduction path
 - likely next specs:
   - (none committed yet)

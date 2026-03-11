@@ -1,9 +1,9 @@
 # Loop handoff
 
-Last updated: 2026-03-11T16:06:28Z
+Last updated: 2026-03-11T16:44:06Z
 
 ## Current focus
-- `pathfinding-algorithm-bakeoff`: `C014` refined the post-`C013` choice and emitted `rectangular-symmetry-reduction-v0` as the preferred next packet for the current 4-connected rooms-heavy contract
+- `pathfinding-algorithm-bakeoff`: `C016` kept the first RSR hot-path refactor after cutting runtime on every scenario, and narrowed the next move to materializing room decomposition and reduced-room connectivity
 - `benchmark-harness-foundation`: the harness now supports side-by-side canonical BFS, A*, and bidirectional-BFS report capture on the frozen `v0` pack
 - `correctness-oracle-matrix`: `C002` kept shared path-validation helpers and closed `path-validation-helpers-v0`; the next clean move is manifest-aware correctness expansion or a later weighted-fixture packet
 - `map-corpus-excavation`: the next bounded follow-up is choosing whether to emit a broader fixture-manifest packet beyond the scenario pack
@@ -16,7 +16,7 @@ Last updated: 2026-03-11T16:06:28Z
 - `map-corpus-excavation`: ready; C001 closed with `docs/map-corpus-v0.md`
 - `correctness-oracle-matrix`: ready; `C001` and `C002` are closed, and shared correctness helpers now exist under `tests/support/`
 - `benchmark-harness-foundation`: ready; the benchmark lane now supports side-by-side BFS/A*/BidirectionalBfs capture on the frozen `v0` pack
-- `pathfinding-algorithm-bakeoff`: ready; `C008` through `C014` are closed, `rectangular-symmetry-reduction-v0` is the preferred next bounded packet, and `jump-point-search-v0` remains emitted but deferred
+- `pathfinding-algorithm-bakeoff`: ready; `C008` through `C016` are closed, `rectangular-symmetry-reduction-v0` is implemented, and the next clean move is a materialization packet for the reduced room graph
 
 ## Blockers
 - (none)
@@ -50,8 +50,10 @@ Last updated: 2026-03-11T16:06:28Z
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C012-bidirectional-bfs-first-wave-keep.md` captures the first three-algorithm wave and shows that `BidirectionalBfs` is worth keeping as a portfolio baseline, but not as the new default.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C013-next-grid-candidate-selection-keep.md` captures the post-`C012` candidate selection cycle and emits `jump-point-search-v0`.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C014-4-connected-symmetry-reduction-spec-keep.md` captures the primary-source feasibility refinement and emits `rectangular-symmetry-reduction-v0` as the preferred next packet for the current 4-connected rooms/corridors contract.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C015-rectangular-symmetry-reduction-first-wave-keep.md` captures the first implementation wave and shows that the current RSR search shape is promising, but runtime is dominated by implementation overhead.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C016-rectangular-symmetry-reduction-hotpath-keep.md` captures the first RSR hot-path refactor and shows that bookkeeping cuts matter, but materialized room structure is the next clean packet.
 - `specs/bidirectional-bfs-v0/` is implemented and validated.
 - `specs/jump-point-search-v0/` is emitted but deferred for the current 4-way contract.
-- `specs/rectangular-symmetry-reduction-v0/` is emitted and ready.
+- `specs/rectangular-symmetry-reduction-v0/` is implemented and validated.
 - `specs/path-validation-helpers-v0/` is implemented and validated.
 - `examples/inspect_astar_rooms.rs` is now the reusable diagnostics entry point for scenario-level A* inspection work.

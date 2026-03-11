@@ -1,6 +1,9 @@
 mod support;
 
-use condor::{AStar, Bfs, BidirectionalBfs, Cell, Grid, Pathfinder, Point, SearchRequest};
+use condor::{
+    AStar, Bfs, BidirectionalBfs, Cell, Grid, Pathfinder, Point, RectangularSymmetryReduction,
+    SearchRequest,
+};
 use support::{assert_exact_path_cost, assert_no_path, assert_path_valid, expect_found_path};
 
 // Weighted executable fixtures stay deferred until weighted semantics land.
@@ -19,11 +22,16 @@ fn with_pathfinders(mut f: impl FnMut(&str, &dyn Pathfinder)) {
     let bfs = Bfs;
     let astar = AStar;
     let bidirectional_bfs = BidirectionalBfs;
+    let rectangular_symmetry_reduction = RectangularSymmetryReduction;
 
     for (name, pathfinder) in [
         ("bfs", &bfs as &dyn Pathfinder),
         ("astar", &astar as &dyn Pathfinder),
         ("bidirectional-bfs", &bidirectional_bfs as &dyn Pathfinder),
+        (
+            "rectangular-symmetry-reduction",
+            &rectangular_symmetry_reduction as &dyn Pathfinder,
+        ),
     ] {
         f(name, pathfinder);
     }
