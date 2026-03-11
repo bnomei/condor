@@ -14,45 +14,47 @@ Benchmark reason: `Tier 2 structured synthetic warehouse case`
 
 - Result found: `true`
 - Path cost: `158`
-- JPS visited nodes: `144`
+- JPS visited nodes: `18`
 - BFS visited nodes: `5304`
 - A* visited nodes: `159`
 - RSR visited nodes: `2311`
 
 ## Scan diagnostics
 
-- Frontier pushes: `285`
-- Frontier pops: `144`
+- Frontier pushes: `49`
+- Frontier pops: `18`
 - Stale pops skipped: `0`
-- Peak frontier length: `142`
-- Scan attempts: `572`
-- Successful scans: `427`
-- Blocked scans: `145`
-- Relaxation attempts: `427`
-- Relaxations accepted: `284`
-- Total jump length: `457`
-- Max jump length: `2`
-- One-step stops: `397`
-- Jump length 2-4 stops: `30`
-- Jump length 5+ stops: `0`
+- Peak frontier length: `32`
+- Scan attempts: `68`
+- Successful scans: `49`
+- Blocked scans: `19`
+- Relaxation attempts: `49`
+- Relaxations accepted: `48`
+- Total jump length: `303`
+- Max jump length: `63`
+- One-step stops: `0`
+- Jump length 2-4 stops: `31`
+- Jump length 5+ stops: `18`
 - Goal stops: `1`
-- Branch stops: `423`
-- Elbow-turn stops: `3`
+- Forced-turn stops: `46`
+- Goal-axis-alignment stops: `1`
+- Elbow-turn stops: `1`
 - Dead-end stops: `0`
 
 ## Derived ratios
 
-- Successful-scan rate: `74.65%`
-- Blocked-scan rate: `25.35%`
-- Accepted-relaxation rate: `66.51%`
-- Mean jump length on successful scans: `1.07`
-- One-step stop share: `92.97%`
-- Branch-stop share: `99.06%`
-- Elbow-stop share: `0.70%`
+- Successful-scan rate: `72.06%`
+- Blocked-scan rate: `27.94%`
+- Accepted-relaxation rate: `97.96%`
+- Mean jump length on successful scans: `6.18`
+- One-step stop share: `0.00%`
+- Forced-turn stop share: `93.88%`
+- Goal-axis-alignment stop share: `2.04%`
+- Elbow-stop share: `2.04%`
 - Dead-end-stop share: `0.00%`
-- Goal-stop share: `0.23%`
-- Frontier pushes per visited node: `1.98`
-- Peak frontier share of walkable cells: `2.68%`
+- Goal-stop share: `2.04%`
+- Frontier pushes per visited node: `2.72`
+- Peak frontier share of walkable cells: `0.60%`
 
 ## Grid topology
 

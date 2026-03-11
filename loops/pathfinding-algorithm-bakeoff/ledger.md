@@ -39,12 +39,14 @@ Meta:
 - `C024` keeps the next-family selection cycle and emits `jump-point-search-cardinal-pruning-v0` as the preferred next bounded packet for the current 4-way contract in `loops/pathfinding-algorithm-bakeoff/artifacts/C024-next-algorithm-family-selection-keep.md`
 - `C025` keeps `JumpPointSearch` as a measured portfolio baseline after the first shared wave preserved path-cost consistency on `5/5` scenarios and beat every existing canonical baseline on `4/5` slices, with `corpus-rooms-84x60` left as the dominant weakness in `loops/pathfinding-algorithm-bakeoff/artifacts/C025-jump-point-search-first-wave-keep.md`
 - `C026` keeps the JPS diagnostics tooling after confirming that the current bounded stop rule collapses jump length to roughly one step on rooms, warehouse, and gap-wall alike, leaving rooms slow because heuristic search still spreads over a large branch-heavy surface in `loops/pathfinding-algorithm-bakeoff/artifacts/C026-jump-point-search-rooms-diagnostics-keep.md`
+- `C027` reverts the first less conservative JPS stop-rule candidate after it recovered large jump segments and slashed visited-node counts, but broke the frozen rooms shortest-path contract by returning path cost `472` instead of `400` in `loops/pathfinding-algorithm-bakeoff/artifacts/C027-jump-point-search-stop-rule-revert.md`
+- `C028` keeps the new shortest-path surface diagnostics after proving that the frozen rooms shortest-path surface is itself almost entirely branch cells, so broad branch-skipping is structurally unsafe under the current 4-way contract in `loops/pathfinding-algorithm-bakeoff/artifacts/C028-jump-point-search-shortest-path-surface-keep.md`
 
 ## Best known result
 - `C025`: `JumpPointSearch` now joins the portfolio as a kept online-pruning baseline after winning `4/5` slices against each current canonical competitor, but rooms remains too weak to justify any default-promotion claim yet
 
 ## Active hypothesis
-- The current JPS packet already proves its value on density, warehouse, chokepoint, and comb. `C026` shows the conservative stop rule collapses jump length on most branch-heavy maps, so the next high-information move is a bounded stop-rule experiment that tries to recover real jump segments without breaking correctness.
+- The current JPS packet already proves its value on density, warehouse, chokepoint, and comb, but `C027` and `C028` show that broad stop-rule relaxation is attacking cells that belong to the frozen optimal surface itself. The next high-information move is now a post-JPS selection cycle, not another blind relaxation of the same rule.
 
 ## In Flight
 - (none)
@@ -53,7 +55,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Run a bounded JPS stop-rule experiment on `corpus-rooms-84x60` and `corpus-gap-wall-128` to test whether a less conservative forced-turn-oriented rule can recover real jump length without breaking the current correctness contract, while keeping `rectangular-symmetry-reduction-materialization-v0` open only as a lower-priority residual branch.
+- Run a post-JPS selection cycle to choose the next highest-leverage branch after `C028`: either a much narrower theorem-backed JPS rule, benchmark-harness hardening, or a return to `rectangular-symmetry-reduction-materialization-v0`.
 
 ## Spec candidates
 - (none committed yet)

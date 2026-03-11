@@ -495,6 +495,22 @@ mod tests {
     }
 
     #[test]
+    fn finds_a_shortest_path_inside_an_open_room() {
+        let grid = Grid::new(5, 5);
+        let jps = JumpPointSearch;
+        let result = jps.search(
+            &grid,
+            SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
+        );
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(4));
+        let path = result.path.expect("path should exist");
+        assert_eq!(path.start(), Point::new(0, 0));
+        assert_eq!(path.goal(), Point::new(2, 2));
+    }
+
+    #[test]
     fn turns_at_a_t_junction_when_goal_leaves_the_corridor() {
         let mut grid = Grid::new(5, 3);
         for y in 0..3 {

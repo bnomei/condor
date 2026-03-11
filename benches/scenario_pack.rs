@@ -14,7 +14,7 @@ pub struct BenchmarkScenarioPack {
 
 #[derive(Debug)]
 pub struct BenchmarkScenario {
-    benchmark_path: String,
+    pub benchmark_path: String,
     pub scenario_id: String,
     pub family: String,
     pub slice: String,

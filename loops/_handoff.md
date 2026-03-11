@@ -1,9 +1,9 @@
 # Loop handoff
 
-Last updated: 2026-03-11T19:01:30Z
+Last updated: 2026-03-11T19:13:01Z
 
 ## Current focus
-- `pathfinding-algorithm-bakeoff`: `C026` kept the new JPS diagnostics tooling after proving that the current bounded stop rule collapses jump length on branch-heavy maps, and the next clean move is a bounded stop-rule experiment on `corpus-rooms-84x60` and `corpus-gap-wall-128`
+- `pathfinding-algorithm-bakeoff`: `C027` reverted the first less conservative JPS stop-rule candidate after it broke the frozen rooms contract, and `C028` kept shortest-path-surface diagnostics after proving that the rooms optimal surface is itself almost entirely branch cells; the next clean move is now a post-JPS selection cycle rather than another blind stop-rule relaxation
 - `benchmark-harness-foundation`: the harness now supports canonical report capture and pairwise comparisons across BFS, A*, bidirectional-BFS, JumpPointSearch, and rectangular-symmetry-reduction on the frozen `v0` pack
 - `correctness-oracle-matrix`: `C002` kept shared path-validation helpers and closed `path-validation-helpers-v0`; the next clean move is manifest-aware correctness expansion or a later weighted-fixture packet
 - `map-corpus-excavation`: the next bounded follow-up is choosing whether to emit a broader fixture-manifest packet beyond the scenario pack
@@ -16,7 +16,7 @@ Last updated: 2026-03-11T19:01:30Z
 - `map-corpus-excavation`: ready; C001 closed with `docs/map-corpus-v0.md`
 - `correctness-oracle-matrix`: ready; `C001` and `C002` are closed, and shared correctness helpers now exist under `tests/support/`
 - `benchmark-harness-foundation`: ready; the benchmark lane now supports canonical multi-algorithm capture and pairwise comparison artifacts on the frozen `v0` pack
-- `pathfinding-algorithm-bakeoff`: ready; `C008` through `C026` are closed, `JumpPointSearch` is implemented, and the next clean move is a bounded stop-rule experiment rather than another new family
+- `pathfinding-algorithm-bakeoff`: ready; `C008` through `C028` are closed, `JumpPointSearch` is implemented, and the next clean move is a post-JPS selection cycle rather than another broad stop-rule experiment
 
 ## Blockers
 - (none)
@@ -63,6 +63,8 @@ Last updated: 2026-03-11T19:01:30Z
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C024-next-algorithm-family-selection-keep.md` captures the post-`C023` next-family selection cycle and emits `jump-point-search-cardinal-pruning-v0`.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C025-jump-point-search-first-wave-keep.md` captures the first JPS implementation wave and shows that it is worth keeping as a measured baseline, with `corpus-rooms-84x60` left as the dominant weakness.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C026-jump-point-search-rooms-diagnostics-keep.md` captures the first JPS diagnostics wave and shows that the current bounded stop rule collapses jump length on branch-heavy maps, leaving rooms slow because the heuristic still spreads over a large search surface.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C027-jump-point-search-stop-rule-revert.md` captures the reverted less conservative JPS stop-rule candidate and shows that recovering long jumps is not enough if the rooms path cost regresses from `400` to `472`.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C028-jump-point-search-shortest-path-surface-keep.md` captures the shortest-path-surface diagnostics wave and shows that the frozen optimal surfaces are themselves overwhelmingly branch-dominated under the current 4-way classifier.
 - `specs/bidirectional-bfs-v0/` is implemented and validated.
 - `specs/jump-point-search-v0/` remains as the broader ancestor spec, but it is now superseded for the current 4-way contract by `specs/jump-point-search-cardinal-pruning-v0/`.
 - `specs/jump-point-search-cardinal-pruning-v0/` is implemented and validated.
@@ -70,3 +72,4 @@ Last updated: 2026-03-11T19:01:30Z
 - `specs/path-validation-helpers-v0/` is implemented and validated.
 - `examples/inspect_astar_rooms.rs` is now the reusable diagnostics entry point for scenario-level A* inspection work.
 - `examples/inspect_jump_point_search_rooms.rs` is now the reusable diagnostics entry point for scenario-level JPS inspection work.
+- `examples/inspect_shortest_path_surface.rs` is now the reusable diagnostics entry point for scenario-level shortest-path-surface topology analysis.

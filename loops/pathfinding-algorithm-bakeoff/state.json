@@ -2,11 +2,11 @@
   "loop_id": "pathfinding-algorithm-bakeoff",
   "kind": "explore",
   "status": "ready",
-  "current_cycle": 26,
+  "current_cycle": 28,
   "owner": "codex",
   "resource_locks": [],
   "created_at": "2026-03-11T13:21:15Z",
-  "updated_at": "2026-03-11T19:01:30Z",
+  "updated_at": "2026-03-11T19:13:01Z",
   "active_cycle": null,
   "latest_baseline": {
     "status": "captured",
@@ -17,5 +17,5 @@
     "cycle_id": "C025",
     "summary": "Kept JumpPointSearch as a measured portfolio baseline after the first shared wave preserved path-cost consistency on five scenarios and won four slices against each current canonical competitor, with rooms left as the dominant weakness."
   },
-  "next_action": "Run a bounded JumpPointSearch stop-rule experiment on corpus-rooms-84x60 and corpus-gap-wall-128 to test whether a less conservative forced-turn-oriented rule can recover real jump length without breaking correctness."
+  "next_action": "Run a post-JPS selection cycle to choose between a much narrower theorem-backed JumpPointSearch rule, benchmark-harness hardening, or a return to rectangular-symmetry-reduction-materialization-v0."
 }
