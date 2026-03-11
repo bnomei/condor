@@ -1,12 +1,10 @@
 mod support;
 
 use condor::{
-    AStar, Bfs, BidirectionalBfs, Cell, Grid, JumpPointSearch, Pathfinder, Point,
+    AStar, Bfs, BidirectionalBfs, Cell, Dijkstra, Grid, JumpPointSearch, Pathfinder, Point,
     RectangularSymmetryReduction, SearchRequest,
 };
 use support::{assert_exact_path_cost, assert_no_path, assert_path_valid, expect_found_path};
-
-// Weighted executable fixtures stay deferred until weighted semantics land.
 
 fn point(x: usize, y: usize) -> Point {
     Point::new(x, y)
@@ -22,6 +20,7 @@ fn with_pathfinders(mut f: impl FnMut(&str, &dyn Pathfinder)) {
     let bfs = Bfs;
     let astar = AStar;
     let bidirectional_bfs = BidirectionalBfs;
+    let dijkstra = Dijkstra;
     let jump_point_search = JumpPointSearch;
     let rectangular_symmetry_reduction = RectangularSymmetryReduction;
 
@@ -29,6 +28,7 @@ fn with_pathfinders(mut f: impl FnMut(&str, &dyn Pathfinder)) {
         ("bfs", &bfs as &dyn Pathfinder),
         ("astar", &astar as &dyn Pathfinder),
         ("bidirectional-bfs", &bidirectional_bfs as &dyn Pathfinder),
+        ("dijkstra", &dijkstra as &dyn Pathfinder),
         ("jump-point-search", &jump_point_search as &dyn Pathfinder),
         (
             "rectangular-symmetry-reduction",

@@ -11,6 +11,7 @@ pub struct Grid {
     width: usize,
     height: usize,
     cells: Vec<Cell>,
+    traversal_costs: Vec<usize>,
 }
 
 impl Grid {
@@ -23,6 +24,7 @@ impl Grid {
             width,
             height,
             cells: vec![Cell::Open; width * height],
+            traversal_costs: vec![1; width * height],
         }
     }
 
@@ -57,12 +59,36 @@ impl Grid {
         };
 
         self.cells[index] = cell;
+        if matches!(cell, Cell::Blocked) {
+            self.traversal_costs[index] = 1;
+        }
         true
     }
 
     #[must_use]
     pub fn is_walkable(&self, point: Point) -> bool {
         matches!(self.cell(point), Some(Cell::Open))
+    }
+
+    #[must_use]
+    pub fn traversal_cost(&self, point: Point) -> Option<usize> {
+        let index = self.index_of(point)?;
+        self.is_walkable(point)
+            .then_some(self.traversal_costs[index])
+    }
+
+    pub fn set_traversal_cost(&mut self, point: Point, cost: usize) -> bool {
+        assert!(cost > 0, "traversal cost must be greater than zero");
+
+        let Some(index) = self.index_of(point) else {
+            return false;
+        };
+        if !matches!(self.cells[index], Cell::Open) {
+            return false;
+        }
+
+        self.traversal_costs[index] = cost;
+        true
     }
 
     #[must_use]

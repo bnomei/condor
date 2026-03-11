@@ -1,9 +1,9 @@
 # Loop handoff
 
-Last updated: 2026-03-11T19:39:08Z
+Last updated: 2026-03-11T20:10:33Z
 
 ## Current focus
-- `pathfinding-algorithm-bakeoff`: `C030` kept the post-harness selection cycle and re-promoted `rectangular-symmetry-reduction-materialization-v0` as the best ready bounded implementation branch after the harness packet closed cleanly
+- `pathfinding-algorithm-bakeoff`: `C033` kept Topological Fracture Search as a deferred continuous-polygonal branch after reviewing `docs/exp-algo.md`; the next clean move is still weighted fixture and benchmark selection rather than direct TFS implementation
 - `benchmark-harness-foundation`: the harness now supports canonical report capture and pairwise comparisons across BFS, A*, bidirectional-BFS, JumpPointSearch, and rectangular-symmetry-reduction on the frozen `v0` pack
 - `correctness-oracle-matrix`: `C002` kept shared path-validation helpers and closed `path-validation-helpers-v0`; the next clean move is manifest-aware correctness expansion or a later weighted-fixture packet
 - `map-corpus-excavation`: the next bounded follow-up is choosing whether to emit a broader fixture-manifest packet beyond the scenario pack
@@ -16,7 +16,7 @@ Last updated: 2026-03-11T19:39:08Z
 - `map-corpus-excavation`: ready; C001 closed with `docs/map-corpus-v0.md`
 - `correctness-oracle-matrix`: ready; `C001` and `C002` are closed, and shared correctness helpers now exist under `tests/support/`
 - `benchmark-harness-foundation`: ready; the benchmark lane now supports canonical multi-algorithm capture and pairwise comparison artifacts on the frozen `v0` pack
-- `pathfinding-algorithm-bakeoff`: ready; `C008` through `C030` are closed, `JumpPointSearch` is implemented, and the immediate next move is `rectangular-symmetry-reduction-materialization-v0/T001`
+- `pathfinding-algorithm-bakeoff`: ready; `C008` through `C033` are closed, `JumpPointSearch`, the materialized RSR specialist baseline, and the weighted `Dijkstra` foothold are implemented, while TFS is now tracked as a deferred continuous-polygonal branch behind a future foundation packet
 
 ## Blockers
 - (none)
@@ -30,6 +30,7 @@ Last updated: 2026-03-11T19:39:08Z
 ## Notes
 - `docs/pathfinding-benchmark-engine-overview.md` remains the ideation note.
 - `docs/pathfinding-program.md` is the live program-level coordination document.
+- `docs/exp-algo.md` is the current research intake for Topological Fracture Search and should be treated as a deferred continuous-polygonal branch, not as a ready grid-algorithm packet.
 - `docs/map-corpus-v0.md` is the first concrete loop artifact and should be treated as the current corpus baseline.
 - `docs/correctness-oracle-v0.md` is the current correctness baseline for all future algorithm and benchmark work.
 - `docs/benchmark-harness-v0.md` is the current benchmark baseline and includes the bootstrap Criterion measurement for `bfs/128x128-gap-wall`.
@@ -67,6 +68,9 @@ Last updated: 2026-03-11T19:39:08Z
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C028-jump-point-search-shortest-path-surface-keep.md` captures the shortest-path-surface diagnostics wave and shows that the frozen optimal surfaces are themselves overwhelmingly branch-dominated under the current 4-way classifier.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C029-post-jps-selection-keep.md` captures the post-JPS selection cycle and emits `specs/benchmark-capture-reliability-v0/` as the next bounded implementation packet.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C030-post-harness-selection-keep.md` captures the next selection step after harness hardening and points the loop back at `specs/rectangular-symmetry-reduction-materialization-v0/`.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C031-rectangular-symmetry-reduction-materialization-keep.md` captures the kept materialized RSR implementation wave and points the loop back to selection now that the residual RSR packet is closed.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C032-weighted-grid-and-dijkstra-keep.md` captures the first weighted-terrain packet and points the loop at weighted fixture and benchmark selection.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C033-topological-fracture-search-intake-keep.md` captures the TFS intake review and records that the algorithm needs polygon-scene corpus, Euclidean oracle, and environment-contract foundations before any implementation packet.
 - `specs/bidirectional-bfs-v0/` is implemented and validated.
 - `specs/jump-point-search-v0/` remains as the broader ancestor spec, but it is now superseded for the current 4-way contract by `specs/jump-point-search-cardinal-pruning-v0/`.
 - `specs/jump-point-search-cardinal-pruning-v0/` is implemented and validated.

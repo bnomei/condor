@@ -4,7 +4,7 @@
   "algorithm": "rectangular-symmetry-reduction",
   "pack_id": "scenario-pack-v0-alpha",
   "manifest_path": "fixtures/benchmark_scenario_pack_v0.toml",
-  "captured_at_epoch_seconds": 1773254218,
+  "captured_at_epoch_seconds": 1773258491,
   "scenarios": [
     {
       "benchmark_id": "rectangular-symmetry-reduction/corpus/synthetic-density/corpus-density-96",
@@ -20,10 +20,10 @@
       "path_cost": 190,
       "visited_nodes": 1648,
       "timing_ns": {
-        "slope_point_estimate": 801278.4585148515,
-        "slope_confidence_lower": 738793.159105402,
-        "slope_confidence_upper": 873782.3958354138,
-        "median_point_estimate": 761924.0705761898
+        "slope_point_estimate": 264374.74612531404,
+        "slope_confidence_lower": 261781.73227045464,
+        "slope_confidence_upper": 267336.95256850176,
+        "median_point_estimate": 264989.4571678322
       }
     },
     {
@@ -40,10 +40,10 @@
       "path_cost": 400,
       "visited_nodes": 934,
       "timing_ns": {
-        "slope_point_estimate": 337770.7730101965,
-        "slope_confidence_lower": 304824.6327813338,
-        "slope_confidence_upper": 372613.8327854107,
-        "median_point_estimate": 248550.15838882723
+        "slope_point_estimate": 182715.90894044627,
+        "slope_confidence_lower": 182282.91272808917,
+        "slope_confidence_upper": 183276.95080380057,
+        "median_point_estimate": 182247.55983836623
       }
     },
     {
@@ -60,10 +60,10 @@
       "path_cost": 158,
       "visited_nodes": 2311,
       "timing_ns": {
-        "slope_point_estimate": 894280.0772823999,
-        "slope_confidence_lower": 835901.3723468052,
-        "slope_confidence_upper": 956956.3997818998,
-        "median_point_estimate": 962955.9164619164
+        "slope_point_estimate": 510818.5384527856,
+        "slope_confidence_lower": 503593.1644072891,
+        "slope_confidence_upper": 522452.4185598275,
+        "median_point_estimate": 502020.67300061055
       }
     },
     {
@@ -80,10 +80,10 @@
       "path_cost": 254,
       "visited_nodes": 569,
       "timing_ns": {
-        "slope_point_estimate": 316334.71770257625,
-        "slope_confidence_lower": 297057.71393585403,
-        "slope_confidence_upper": 341486.2534853752,
-        "median_point_estimate": 381710.9449783305
+        "slope_point_estimate": 225881.2634662332,
+        "slope_confidence_lower": 224800.0827943934,
+        "slope_confidence_upper": 227218.96285322763,
+        "median_point_estimate": 223936.80857142856
       }
     },
     {
@@ -100,10 +100,10 @@
       "path_cost": 79,
       "visited_nodes": 80,
       "timing_ns": {
-        "slope_point_estimate": 27049.296842338594,
-        "slope_confidence_lower": 26838.91237581957,
-        "slope_confidence_upper": 27278.367865075328,
-        "median_point_estimate": 26382.43250499501
+        "slope_point_estimate": 37685.72031886771,
+        "slope_confidence_lower": 37449.29550418277,
+        "slope_confidence_upper": 37959.4405742345,
+        "median_point_estimate": 37251.55991911451
       }
     }
   ]

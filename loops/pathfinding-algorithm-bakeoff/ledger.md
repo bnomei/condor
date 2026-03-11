@@ -43,12 +43,15 @@ Meta:
 - `C028` keeps the new shortest-path surface diagnostics after proving that the frozen rooms shortest-path surface is itself almost entirely branch cells, so broad branch-skipping is structurally unsafe under the current 4-way contract in `loops/pathfinding-algorithm-bakeoff/artifacts/C028-jump-point-search-shortest-path-surface-keep.md`
 - `C029` keeps the post-JPS selection cycle and emits `benchmark-capture-reliability-v0` as the next bounded packet because harness reliability now has higher portfolio leverage than more speculative JPS rule work or the residual RSR materialization branch in `loops/pathfinding-algorithm-bakeoff/artifacts/C029-post-jps-selection-keep.md`
 - `C030` keeps the post-harness selection cycle and re-promotes `rectangular-symmetry-reduction-materialization-v0` as the best ready bounded implementation branch now that the harness packet is implemented and validated in `loops/pathfinding-algorithm-bakeoff/artifacts/C030-post-harness-selection-keep.md`
+- `C031` keeps the materialized RSR packet after the refreshed canonical report improved `4/5` frozen-pack slices versus the prior RSR baseline while preserving exact path-cost and visited-node semantics, and it closes `rectangular-symmetry-reduction-materialization-v0` in `loops/pathfinding-algorithm-bakeoff/artifacts/C031-rectangular-symmetry-reduction-materialization-keep.md`
+- `C032` keeps the weighted foundation plus `Dijkstra` packet after widening the core contract to explicit path cost and weighted traversal costs, landing the first weighted algorithm, and adding deterministic weighted toy fixtures without forcing the canonical benchmark pack to change yet in `loops/pathfinding-algorithm-bakeoff/artifacts/C032-weighted-grid-and-dijkstra-keep.md`
+- `C033` keeps the Topological Fracture Search research intake as a deferred continuous-polygonal branch after reviewing `docs/exp-algo.md` and concluding that polygon-scene corpus, exact Euclidean oracles, and a new public contract must land before any TFS implementation packet in `loops/pathfinding-algorithm-bakeoff/artifacts/C033-topological-fracture-search-intake-keep.md`
 
 ## Best known result
 - `C025`: `JumpPointSearch` now joins the portfolio as a kept online-pruning baseline after winning `4/5` slices against each current canonical competitor, but rooms remains too weak to justify any default-promotion claim yet
 
 ## Active hypothesis
-- The current JPS packet already proves its value on density, warehouse, chokepoint, and comb, but `C027` and `C028` show that broad stop-rule relaxation is attacking cells that belong to the frozen optimal surface itself. The highest-leverage next branch is now harness reliability hardening, because every future portfolio wave depends on trustworthy capture.
+- The uniform-cost 4-way pocket now has enough kept baselines and infrastructure. `C033` adds a promising continuous-polygonal branch, but it is gated on new foundations rather than immediate implementation. The next highest-leverage branch is still to make the weighted problem model comparable: `C032` landed weighted semantics plus `Dijkstra`, so the next step should select the first weighted fixture and benchmark packet while keeping TFS queued behind a future continuous-foundation packet.
 
 ## In Flight
 - (none)
@@ -57,7 +60,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Implement `rectangular-symmetry-reduction-materialization-v0/T001`, then close out the remaining RSR packet tasks and refresh the comparison artifacts before reopening the next family-selection question.
+- Run a weighted-model selection cycle to choose the first bounded packet that makes `Dijkstra` comparable under the new weighted semantics: likely weighted correctness/corpus fixtures, weighted benchmark-pack expansion, or weighted A* support. Keep TFS deferred until a later selection cycle chooses whether to emit a `continuous-polygonal-foundation-v0` packet.
 
 ## Spec candidates
 - (none committed yet)
@@ -66,9 +69,9 @@ Meta:
   - Location: `specs/rectangular-symmetry-reduction-v0/`
   - Reason: primary-source review showed a cleaner fit with the current 4-connected rooms/corridors contract than direct Jump Point Search implementation, and `C016` now proves it can win a real corpus slice once hot-path overhead is reduced
 - `rectangular-symmetry-reduction-materialization-v0`
-  - Status: ready
+  - Status: implemented
   - Location: `specs/rectangular-symmetry-reduction-materialization-v0/`
-  - Reason: `C017` reverted eager full-graph materialization, `C019` rejected broader decomposition-side precompute, `C020` and `C021` rejected emitter-only rewrites, `C022` rejected touched-room side caches, and `C023` kept only the inserted-endpoint adapter subset, so any remaining packet must be smaller than the failed room-side materialization attempts
+  - Reason: `C031` kept the query-local room-side materialization packet after it improved `4/5` frozen-pack slices versus the prior canonical RSR baseline while preserving exact path-cost and visited-node semantics
 - `jump-point-search-cardinal-pruning-v0`
   - Status: implemented
   - Location: `specs/jump-point-search-cardinal-pruning-v0/`
@@ -78,6 +81,18 @@ Meta:
   - Location: `specs/jump-point-search-v0/`
   - Reason: it remains the broader ancestor spec, but `C024` supersedes it with a narrower descendant that better fits the current 4-way contract
 - `benchmark-capture-reliability-v0`
-  - Status: emitted
+  - Status: implemented
   - Location: `specs/benchmark-capture-reliability-v0/`
-  - Reason: `C025` exposed a concrete benchmark capture brittleness issue during full-suite recapture, and `C029` promotes harness reliability above more speculative algorithm work because it improves the trustworthiness of every future comparison wave
+  - Reason: `C029` emitted the packet and it is now implemented, so benchmark capture fails loudly on missing Criterion coverage with explicit rerun guidance instead of silently producing partial progress
+- `weighted-grid-and-dijkstra-v0`
+  - Status: implemented
+  - Location: `specs/weighted-grid-and-dijkstra-v0/`
+  - Reason: `C032` widens the core contract to weighted traversal costs, lands `Dijkstra` as the first weighted algorithm, and creates the weighted toy fixture foothold needed before any weighted benchmark wave
+- `continuous-polygonal-foundation-v0`
+  - Status: not emitted
+  - Location: `(not created yet)`
+  - Reason: `C033` shows that TFS and any similar exact continuous planner need a polygon-scene API, Euclidean correctness oracles, continuous-scene corpus rules, and benchmark semantics before an algorithm implementation packet is bounded
+- `topological-fracture-search-v0`
+  - Status: deferred
+  - Location: `docs/exp-algo.md`
+  - Reason: the user-authored TFS design is promising, but `C033` concludes it should sit behind a foundation packet instead of being emitted directly into the current grid-first bakeoff

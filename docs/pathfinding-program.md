@@ -82,6 +82,7 @@ Candidate families include:
 - Bidirectional search
 - Jump Point Search for uniform-cost grids
 - Rectangular symmetry reduction for 4-way room/corridor grids
+- Topological Fracture Search for exact continuous polygonal scenes under tight memory budgets
 - Hierarchical pathfinding for large worlds
 
 ### 4.2 Problem Models
@@ -92,6 +93,7 @@ The library should eventually support comparing:
 - 8-way movement
 - uniform-cost maps
 - weighted terrain
+- exact continuous polygonal scenes in Euclidean space
 - static obstacles
 - dynamic or partially changing obstacles
 
@@ -110,10 +112,27 @@ Likely experimental surfaces:
 The benchmark story should not depend on one synthetic map shape.
 The project needs multiple map families with explicit provenance.
 
+The current frozen `v0` packs are grid-first.
+If the project promotes continuous algorithms such as TFS, it should add a
+separate polygon-scene corpus instead of mixing continuous scenes into the
+grid scenario pack.
+
 ### 4.5 Correctness and Benchmark Evaluation
 
 The system needs a stable way to judge correctness, performance, and whether a
 candidate change should be kept or reverted.
+
+### 4.6 Research Intake
+
+Current external research intake:
+
+- `docs/exp-algo.md`: user-authored Topological Fracture Search (TFS) concept
+
+Current decision:
+
+- keep TFS in the long-range portfolio
+- do not treat it as a ready grid-algorithm packet
+- require a continuous polygonal foundation before any implementation spec
 
 ## 5. Exploration Economics
 
@@ -302,6 +321,7 @@ Emit a spec when a loop produces bounded work such as:
 - adding a benchmark report schema
 - refactoring grid storage behind a stable API boundary
 - adding a bounded ingestion pipeline for one derived map source
+- adding a continuous polygonal environment foundation behind a stable API boundary
 
 Stay in loops when:
 
@@ -324,6 +344,7 @@ What should not happen yet:
 - no CLI or TUI until the core contracts stabilize
 - no large external dataset ingestion before provenance rules exist
 - no premature commitment to one storage layout
+- no direct TFS implementation before polygon-scene corpus, oracle, and API foundations exist
 
 ## 11. Mature End State
 

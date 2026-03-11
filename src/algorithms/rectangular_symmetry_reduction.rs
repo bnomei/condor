@@ -266,6 +266,17 @@ struct Room {
     y1: usize,
     x2: usize,
     y2: usize,
+    trivial: bool,
+    left_side: Vec<SideEntry>,
+    right_side: Vec<SideEntry>,
+    top_side: Vec<SideEntry>,
+    bottom_side: Vec<SideEntry>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SideEntry {
+    index: usize,
+    coordinate: usize,
 }
 
 impl Room {
@@ -278,7 +289,7 @@ impl Room {
     }
 
     fn is_trivial(&self) -> bool {
-        self.width() <= 2 || self.height() <= 2
+        self.trivial
     }
 
     fn is_perimeter(&self, point: Point) -> bool {
@@ -313,81 +324,90 @@ impl Room {
         }
     }
 
-    fn for_each_macro_target(&self, point: Point, mut f: impl FnMut(Point)) {
-        if self.is_trivial() || !self.is_perimeter(point) {
+    fn emit_materialized_macro_edges(
+        &self,
+        point: Point,
+        point_index: usize,
+        side_mask: u8,
+        mut f: impl FnMut(usize, usize),
+    ) {
+        if self.is_trivial() || side_mask == 0 {
             return;
         }
 
-        if point.x == self.x1 {
-            for y in self.y1..=self.y2 {
-                let target = Point::new(self.x2, y);
-                if target != point {
-                    f(target);
+        if side_mask & SIDE_LEFT != 0 {
+            let base_cost = self.width() - 1;
+            for entry in &self.right_side {
+                if entry.index != point_index {
+                    f(entry.index, base_cost + point.y.abs_diff(entry.coordinate));
                 }
             }
         }
 
-        if point.x == self.x2 {
-            for y in self.y1..=self.y2 {
-                let target = Point::new(self.x1, y);
-                if target != point {
-                    f(target);
+        if side_mask & SIDE_RIGHT != 0 {
+            let base_cost = self.width() - 1;
+            for entry in &self.left_side {
+                if entry.index != point_index {
+                    f(entry.index, base_cost + point.y.abs_diff(entry.coordinate));
                 }
             }
         }
 
-        if point.y == self.y1 {
-            let skipped_x = if point.x == self.x1 {
+        if side_mask & SIDE_TOP != 0 {
+            let skipped_coordinate = if side_mask & SIDE_LEFT != 0 {
                 Some(self.x2)
-            } else if point.x == self.x2 {
+            } else if side_mask & SIDE_RIGHT != 0 {
                 Some(self.x1)
             } else {
                 None
             };
-            for x in self.x1..=self.x2 {
-                if Some(x) == skipped_x {
+            let base_cost = self.height() - 1;
+            for entry in &self.bottom_side {
+                if Some(entry.coordinate) == skipped_coordinate || entry.index == point_index {
                     continue;
                 }
-
-                let target = Point::new(x, self.y2);
-                if target != point {
-                    f(target);
-                }
+                f(entry.index, base_cost + point.x.abs_diff(entry.coordinate));
             }
         }
 
-        if point.y == self.y2 {
-            let skipped_x = if point.x == self.x1 {
+        if side_mask & SIDE_BOTTOM != 0 {
+            let skipped_coordinate = if side_mask & SIDE_LEFT != 0 {
                 Some(self.x2)
-            } else if point.x == self.x2 {
+            } else if side_mask & SIDE_RIGHT != 0 {
                 Some(self.x1)
             } else {
                 None
             };
-            for x in self.x1..=self.x2 {
-                if Some(x) == skipped_x {
+            let base_cost = self.height() - 1;
+            for entry in &self.top_side {
+                if Some(entry.coordinate) == skipped_coordinate || entry.index == point_index {
                     continue;
                 }
-
-                let target = Point::new(x, self.y1);
-                if target != point {
-                    f(target);
-                }
+                f(entry.index, base_cost + point.x.abs_diff(entry.coordinate));
             }
         }
     }
 }
 
+const SIDE_LEFT: u8 = 1;
+const SIDE_RIGHT: u8 = 1 << 1;
+const SIDE_TOP: u8 = 1 << 2;
+const SIDE_BOTTOM: u8 = 1 << 3;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RoomDecomposition {
     rooms: Vec<Room>,
     room_by_index: Vec<Option<usize>>,
+    search_node_by_index: Vec<bool>,
+    side_mask_by_index: Vec<u8>,
 }
 
 impl RoomDecomposition {
     fn new(grid: &Grid) -> Self {
         let mut assigned = vec![false; grid.cell_count()];
         let mut room_by_index = vec![None; grid.cell_count()];
+        let mut search_node_by_index = vec![false; grid.cell_count()];
+        let mut side_mask_by_index = vec![0u8; grid.cell_count()];
         let mut rooms = Vec::new();
 
         for y in 0..grid.height() {
@@ -402,11 +422,23 @@ impl RoomDecomposition {
                 }
 
                 let (width, height) = best_room_from(grid, &assigned, point);
+                let x2 = x + width - 1;
+                let y2 = y + height - 1;
+                let trivial = width <= 2 || height <= 2;
+                let mut left_side = Vec::new();
+                let mut right_side = Vec::new();
+                let mut top_side = Vec::new();
+                let mut bottom_side = Vec::new();
                 let room = Room {
                     x1: x,
                     y1: y,
-                    x2: x + width - 1,
-                    y2: y + height - 1,
+                    x2,
+                    y2,
+                    trivial,
+                    left_side: Vec::new(),
+                    right_side: Vec::new(),
+                    top_side: Vec::new(),
+                    bottom_side: Vec::new(),
                 };
                 let room_id = rooms.len();
 
@@ -418,16 +450,70 @@ impl RoomDecomposition {
                             .expect("room members must exist inside the grid");
                         assigned[member_index] = true;
                         room_by_index[member_index] = Some(room_id);
+
+                        let mut side_mask = 0u8;
+                        if xx == room.x1 {
+                            side_mask |= SIDE_LEFT;
+                        }
+                        if xx == room.x2 {
+                            side_mask |= SIDE_RIGHT;
+                        }
+                        if yy == room.y1 {
+                            side_mask |= SIDE_TOP;
+                        }
+                        if yy == room.y2 {
+                            side_mask |= SIDE_BOTTOM;
+                        }
+
+                        if trivial || side_mask != 0 {
+                            search_node_by_index[member_index] = true;
+                        }
+                        side_mask_by_index[member_index] = side_mask;
+
+                        if !trivial {
+                            if side_mask & SIDE_LEFT != 0 {
+                                left_side.push(SideEntry {
+                                    index: member_index,
+                                    coordinate: yy,
+                                });
+                            }
+                            if side_mask & SIDE_RIGHT != 0 {
+                                right_side.push(SideEntry {
+                                    index: member_index,
+                                    coordinate: yy,
+                                });
+                            }
+                            if side_mask & SIDE_TOP != 0 {
+                                top_side.push(SideEntry {
+                                    index: member_index,
+                                    coordinate: xx,
+                                });
+                            }
+                            if side_mask & SIDE_BOTTOM != 0 {
+                                bottom_side.push(SideEntry {
+                                    index: member_index,
+                                    coordinate: xx,
+                                });
+                            }
+                        }
                     }
                 }
 
-                rooms.push(room);
+                rooms.push(Room {
+                    left_side,
+                    right_side,
+                    top_side,
+                    bottom_side,
+                    ..room
+                });
             }
         }
 
         Self {
             rooms,
             room_by_index,
+            search_node_by_index,
+            side_mask_by_index,
         }
     }
 
@@ -437,6 +523,14 @@ impl RoomDecomposition {
 
     fn room(&self, room_id: usize) -> &Room {
         &self.rooms[room_id]
+    }
+
+    fn is_search_node(&self, index: usize, start_index: usize, goal_index: usize) -> bool {
+        index == start_index || index == goal_index || self.search_node_by_index[index]
+    }
+
+    fn side_mask(&self, index: usize) -> u8 {
+        self.side_mask_by_index[index]
     }
 }
 
@@ -532,10 +626,9 @@ fn for_each_successor(
         adapter.for_each_forward_edge(&mut f);
     }
 
-    if room.is_perimeter(current) {
-        room.for_each_macro_target(current, |target| {
-            emit_room_edge(grid, current, target, &mut f);
-        });
+    let side_mask = decomposition.side_mask(current_index);
+    if side_mask != 0 {
+        room.emit_materialized_macro_edges(current, current_index, side_mask, &mut f);
 
         if let Some(adapter) = adapters.start {
             adapter.maybe_emit_back_edge(room_id, current_index, current, &mut f);
@@ -556,84 +649,32 @@ fn for_each_cardinal_successor(
     mut f: impl FnMut(usize, usize),
 ) {
     if current.x > 0 {
-        let target = Point::new(current.x - 1, current.y);
         let target_index = current_index - 1;
-        if is_search_node(
-            decomposition,
-            target_index,
-            target,
-            endpoints.start_index,
-            endpoints.goal_index,
-        ) {
+        if decomposition.is_search_node(target_index, endpoints.start_index, endpoints.goal_index) {
             f(target_index, 1);
         }
     }
 
     if current.x + 1 < grid.width() {
-        let target = Point::new(current.x + 1, current.y);
         let target_index = current_index + 1;
-        if is_search_node(
-            decomposition,
-            target_index,
-            target,
-            endpoints.start_index,
-            endpoints.goal_index,
-        ) {
+        if decomposition.is_search_node(target_index, endpoints.start_index, endpoints.goal_index) {
             f(target_index, 1);
         }
     }
 
     if current.y > 0 {
-        let target = Point::new(current.x, current.y - 1);
         let target_index = current_index - grid.width();
-        if is_search_node(
-            decomposition,
-            target_index,
-            target,
-            endpoints.start_index,
-            endpoints.goal_index,
-        ) {
+        if decomposition.is_search_node(target_index, endpoints.start_index, endpoints.goal_index) {
             f(target_index, 1);
         }
     }
 
     if current.y + 1 < grid.height() {
-        let target = Point::new(current.x, current.y + 1);
         let target_index = current_index + grid.width();
-        if is_search_node(
-            decomposition,
-            target_index,
-            target,
-            endpoints.start_index,
-            endpoints.goal_index,
-        ) {
+        if decomposition.is_search_node(target_index, endpoints.start_index, endpoints.goal_index) {
             f(target_index, 1);
         }
     }
-}
-fn emit_room_edge(grid: &Grid, from: Point, to: Point, mut f: impl FnMut(usize, usize)) {
-    let target_index = grid
-        .index_of(to)
-        .expect("room-edge endpoints must exist inside the grid");
-
-    f(target_index, manhattan_distance(from, to));
-}
-
-fn is_search_node(
-    decomposition: &RoomDecomposition,
-    index: usize,
-    point: Point,
-    start_index: usize,
-    goal_index: usize,
-) -> bool {
-    if index == start_index || index == goal_index {
-        return true;
-    }
-
-    decomposition
-        .room_id(index)
-        .map(|room_id| decomposition.room(room_id).is_kept(point))
-        .unwrap_or(false)
 }
 
 fn straight_segment(from: Point, to: Point) -> Vec<Point> {
@@ -782,5 +823,54 @@ mod tests {
         assert_eq!(path.start(), Point::new(1, 1));
         assert_eq!(path.goal(), Point::new(6, 3));
         assert!(path.steps().contains(&Point::new(4, 2)));
+    }
+
+    #[test]
+    fn materializes_non_trivial_room_perimeter_metadata() {
+        let grid = Grid::new(4, 4);
+        let decomposition = super::RoomDecomposition::new(&grid);
+        let room = decomposition.room(0);
+
+        assert!(!room.is_trivial());
+        assert_eq!(room.left_side.len(), 4);
+        assert_eq!(room.right_side.len(), 4);
+        assert_eq!(room.top_side.len(), 4);
+        assert_eq!(room.bottom_side.len(), 4);
+
+        let top_left = grid
+            .index_of(Point::new(0, 0))
+            .expect("top-left should exist");
+        let center = grid
+            .index_of(Point::new(1, 1))
+            .expect("center should exist");
+
+        assert_eq!(
+            decomposition.side_mask(top_left),
+            super::SIDE_LEFT | super::SIDE_TOP
+        );
+        assert!(decomposition.search_node_by_index[top_left]);
+        assert!(!decomposition.search_node_by_index[center]);
+    }
+
+    #[test]
+    fn materializes_trivial_rooms_as_search_nodes_without_macro_sides() {
+        let grid = Grid::new(2, 2);
+        let decomposition = super::RoomDecomposition::new(&grid);
+        let room = decomposition.room(0);
+
+        assert!(room.is_trivial());
+        assert!(room.left_side.is_empty());
+        assert!(room.right_side.is_empty());
+        assert!(room.top_side.is_empty());
+        assert!(room.bottom_side.is_empty());
+
+        for y in 0..grid.height() {
+            for x in 0..grid.width() {
+                let index = grid
+                    .index_of(Point::new(x, y))
+                    .expect("grid point should exist");
+                assert!(decomposition.search_node_by_index[index]);
+            }
+        }
     }
 }

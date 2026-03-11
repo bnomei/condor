@@ -1,0 +1,203 @@
+use std::{cmp::Ordering, collections::BinaryHeap};
+
+use crate::{
+    grid::Grid,
+    path::Path,
+    search::{Pathfinder, SearchRequest, SearchResult},
+};
+
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Dijkstra;
+
+impl Pathfinder for Dijkstra {
+    fn name(&self) -> &'static str {
+        "dijkstra"
+    }
+
+    fn search(&self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        let Some(start_index) = grid.index_of(request.start) else {
+            return SearchResult::not_found(0);
+        };
+        let Some(goal_index) = grid.index_of(request.goal) else {
+            return SearchResult::not_found(0);
+        };
+
+        if !grid.is_walkable(request.start) || !grid.is_walkable(request.goal) {
+            return SearchResult::not_found(0);
+        }
+
+        if request.start == request.goal {
+            return SearchResult::found(Path::from_steps(vec![request.start]), 1);
+        }
+
+        let mut frontier = BinaryHeap::from([FrontierEntry {
+            cost_so_far: 0,
+            index: start_index,
+        }]);
+        let mut best_costs = vec![usize::MAX; grid.cell_count()];
+        let mut parents = vec![None; grid.cell_count()];
+        let mut visited_nodes = 0usize;
+
+        best_costs[start_index] = 0;
+
+        while let Some(entry) = frontier.pop() {
+            if entry.cost_so_far != best_costs[entry.index] {
+                continue;
+            }
+
+            visited_nodes += 1;
+            if entry.index == goal_index {
+                break;
+            }
+
+            let current = grid.point_from_index(entry.index);
+            for neighbor in grid.neighbors4(current) {
+                let neighbor_index = grid
+                    .index_of(neighbor)
+                    .expect("walkable neighbors must exist inside the grid");
+                let edge_cost = grid
+                    .traversal_cost(neighbor)
+                    .expect("walkable neighbors must have a traversal cost");
+                let next_cost = entry.cost_so_far + edge_cost;
+
+                if next_cost >= best_costs[neighbor_index] {
+                    continue;
+                }
+
+                best_costs[neighbor_index] = next_cost;
+                parents[neighbor_index] = Some(entry.index);
+                frontier.push(FrontierEntry {
+                    cost_so_far: next_cost,
+                    index: neighbor_index,
+                });
+            }
+        }
+
+        if best_costs[goal_index] == usize::MAX {
+            return SearchResult::not_found(visited_nodes);
+        }
+
+        SearchResult::found(
+            reconstruct_path(
+                grid,
+                &parents,
+                start_index,
+                goal_index,
+                best_costs[goal_index],
+            ),
+            visited_nodes,
+        )
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FrontierEntry {
+    cost_so_far: usize,
+    index: usize,
+}
+
+impl Ord for FrontierEntry {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other
+            .cost_so_far
+            .cmp(&self.cost_so_far)
+            .then_with(|| other.index.cmp(&self.index))
+    }
+}
+
+impl PartialOrd for FrontierEntry {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+fn reconstruct_path(
+    grid: &Grid,
+    parents: &[Option<usize>],
+    start_index: usize,
+    goal_index: usize,
+    total_cost: usize,
+) -> Path {
+    let mut current_index = goal_index;
+    let mut steps = vec![grid.point_from_index(goal_index)];
+
+    while let Some(parent_index) = parents[current_index] {
+        steps.push(grid.point_from_index(parent_index));
+        current_index = parent_index;
+    }
+
+    steps.reverse();
+    debug_assert_eq!(current_index, start_index);
+    Path::from_steps_with_cost(steps, total_cost)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        algorithms::dijkstra::Dijkstra,
+        grid::{Cell, Grid},
+        point::Point,
+        search::{Pathfinder, SearchRequest},
+    };
+
+    #[test]
+    fn finds_a_shortest_path_through_the_only_gap() {
+        let mut grid = Grid::new(5, 5);
+        for y in 0..5 {
+            if y != 2 {
+                assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
+            }
+        }
+
+        let dijkstra = Dijkstra;
+        let result = dijkstra.search(
+            &grid,
+            SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
+        );
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(8));
+        let path = result.path.expect("path should exist");
+        assert!(path.steps().contains(&Point::new(2, 2)));
+    }
+
+    #[test]
+    fn reports_when_no_path_exists() {
+        let mut grid = Grid::new(3, 3);
+        for x in 0..3 {
+            assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
+        }
+
+        let dijkstra = Dijkstra;
+        let result = dijkstra.search(
+            &grid,
+            SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
+        );
+
+        assert!(!result.is_found());
+        assert_eq!(result.stats.path_cost, None);
+        assert!(result.stats.visited_nodes > 0);
+    }
+
+    #[test]
+    fn prefers_a_cheaper_weighted_detour() {
+        let mut grid = Grid::new(5, 3);
+        assert!(grid.set_traversal_cost(Point::new(1, 1), 5));
+        assert!(grid.set_traversal_cost(Point::new(2, 1), 5));
+        assert!(grid.set_traversal_cost(Point::new(3, 1), 5));
+
+        let dijkstra = Dijkstra;
+        let result = dijkstra.search(
+            &grid,
+            SearchRequest::new(Point::new(0, 1), Point::new(4, 1)),
+        );
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(6));
+        let path = result.path.expect("path should exist");
+        assert!(
+            path.steps().contains(&Point::new(0, 0)) || path.steps().contains(&Point::new(0, 2))
+        );
+        assert_eq!(path.cost(), 6);
+    }
+}

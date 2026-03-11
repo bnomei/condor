@@ -14,10 +14,12 @@ Current state:
   - `bidirectional-bfs-v0`: bidirectional BFS now joins BFS and A* in the shared correctness and benchmark/report flow
   - `path-validation-helpers-v0`: reusable integration-test helpers now centralize valid-path, exact-cost, and no-path assertions
   - `rectangular-symmetry-reduction-v0`: first 4-connected symmetry-reduction baseline implemented, benchmarked, and kept as a measured portfolio algorithm
+  - `rectangular-symmetry-reduction-materialization-v0`: query-local room-side materialization implemented, benchmarked, and kept as the new canonical RSR specialist baseline
   - `jump-point-search-cardinal-pruning-v0`: first bounded 4-way JPS descendant implemented, benchmarked, and kept as a measured portfolio baseline
   - `benchmark-capture-reliability-v0`: Criterion artifact coverage validation and rerun guidance implemented, with deterministic failure-mode tests and shared capture-path validation
+  - `weighted-grid-and-dijkstra-v0`: weighted traversal-cost foundation plus `Dijkstra` implemented and validated without changing the canonical benchmark pack yet
 - ready specs:
-  - `rectangular-symmetry-reduction-materialization-v0`: any remaining room-structure reuse must now be smaller than the failed touched-room cache attempts and build on the kept query-local inserted-endpoint adapter baseline
+- (none)
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
