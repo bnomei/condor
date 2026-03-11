@@ -1,0 +1,20 @@
+{
+  "loop_id": "map-corpus-excavation",
+  "kind": "explore",
+  "status": "ready",
+  "current_cycle": 1,
+  "owner": "codex",
+  "resource_locks": [],
+  "created_at": "2026-03-11T13:27:04Z",
+  "updated_at": "2026-03-11T13:38:52Z",
+  "latest_baseline": {
+    "status": "defined",
+    "cycle_id": "C001",
+    "artifact": "docs/map-corpus-v0.md"
+  },
+  "best_result": {
+    "cycle_id": "C001",
+    "summary": "Defined the v0 corpus taxonomy, starter families, manifest fields, and provenance rules."
+  },
+  "next_action": "Choose the deterministic Tier 1 and Tier 2 generators for the v0 starter pack and decide whether to emit fixture-manifest-v0 as a spec."
+}

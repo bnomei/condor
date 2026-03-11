@@ -1,0 +1,234 @@
+# Benchmark Harness v0
+
+This document is the output artifact for `benchmark-harness-foundation/C001`.
+It defines the first benchmark policy for `condor` so later algorithm
+comparisons can be judged under one stable interpretation instead of ad hoc
+timing runs.
+
+## 1. Purpose
+
+The benchmark lane exists to answer performance questions without weakening
+correctness discipline.
+
+`v0` should answer:
+
+- which metrics are mandatory for every comparison
+- which kinds of scenarios belong in the benchmark pack
+- how a baseline is captured and compared
+- when a benchmark question is still exploratory versus ready for a prove wave
+
+This document depends on:
+
+- `docs/map-corpus-v0.md` for map families and provenance rules
+- `docs/correctness-oracle-v0.md` for the correctness constraints that all benchmarked algorithms must still satisfy
+
+## 2. Benchmark Slices
+
+Not every timed run should be treated the same way.
+`v0` uses three benchmark slices.
+
+### Slice A: Micro
+
+Purpose:
+
+- tiny, deterministic hot-path checks
+- sanity checks for algorithm overhead and result-shape stability
+
+Allowed source:
+
+- tiny Tier 0 or tiny Tier 1 fixtures only
+
+Use:
+
+- exploratory timing
+- smoke confirmation after changes
+
+Not sufficient for:
+
+- promotion claims by itself
+
+### Slice B: Corpus
+
+Purpose:
+
+- the main comparison set for algorithm bake-offs
+
+Allowed source:
+
+- deterministic Tier 1 synthetic fixtures
+- deterministic Tier 2 structured synthetic fixtures
+- selective small Tier 4 adversarial shapes once the pack is frozen
+
+Use:
+
+- baseline capture
+- candidate versus baseline comparison
+- promotion decisions after the pack and schema are stable
+
+### Slice C: Stress
+
+Purpose:
+
+- expose scalability issues, frontier blowups, or degenerate search behavior
+
+Allowed source:
+
+- large Tier 1, Tier 2, or Tier 4 scenarios
+
+Use:
+
+- exploratory evidence
+- later prove waves
+
+Not sufficient for:
+
+- first-pass promotion claims without a corresponding Corpus result
+
+## 3. Scenario-Pack Policy
+
+The current repository has one bootstrap benchmark target:
+
+- `bfs/128x128-gap-wall` from `benches/baseline.rs`
+
+That target is useful, but it is not yet a full `v0` scenario pack.
+
+The first prove-ready pack should eventually contain at least:
+
+- one density-driven Tier 1 synthetic case
+- one structural Tier 1 case such as rooms-and-corridors or maze
+- one Tier 2 structured synthetic case
+- one chokepoint-heavy case
+- one selective Tier 4 adversarial case
+
+Rules for a scenario to enter the canonical pack:
+
+- it must be reproducible from tracked metadata
+- it must already satisfy the current correctness policy
+- it must belong to one declared corpus family
+- it must have a clear benchmark reason, not just exist because it is available
+
+## 4. Mandatory Metrics
+
+The current codebase can reliably report these core metrics now:
+
+- `algorithm`
+- `scenario_id`
+- `family`
+- `dimensions`
+- `movement_model`
+- `cost_model`
+- `result_found`
+- `path_cost`
+- `visited_nodes`
+- `runtime_estimate`
+
+These should be considered mandatory in `v0`.
+
+Deferred metrics:
+
+- allocations
+- memory footprint
+- cache behavior
+- branch or SIMD counters
+
+Those are useful later, but they should not be mandatory before the report
+format and scenario pack are stable.
+
+## 5. Artifact Schema
+
+Every canonical benchmark capture should eventually record:
+
+- run metadata:
+  - toolchain
+  - benchmark command
+  - benchmark pack id
+  - timestamp
+- scenario metadata:
+  - `scenario_id`
+  - `family`
+  - `dimensions`
+  - `movement_model`
+  - `cost_model`
+- search metadata:
+  - `algorithm`
+  - `result_found`
+  - `path_cost`
+  - `visited_nodes`
+- timing metadata:
+  - `runtime_estimate`
+  - any confidence or range output that Criterion makes available
+
+The artifact may be stored as JSON, Markdown, or both, but the field set above
+should remain stable across candidates in one comparison wave.
+
+## 6. Baseline-Capture Procedure
+
+For `v0`, the baseline-capture procedure is:
+
+1. `cargo check --benches`
+2. `cargo bench --bench baseline`
+3. record the benchmark target name and the stable scenario metadata
+4. record the mandatory metrics under one artifact schema
+5. do not compare candidate numbers against a baseline captured on a different scenario pack definition
+
+Rules:
+
+- if the scenario pack changes, the baseline resets
+- if the correctness policy changes, the benchmark wave resets
+- if the artifact schema changes, the comparison wave resets
+
+## 7. Prove-Wave Entry Criteria
+
+A question should graduate from explore into prove only when:
+
+- the corpus pack for that wave is frozen
+- the correctness policy for that wave is frozen
+- the artifact schema is frozen
+- the command and measurement procedure are frozen
+- the candidate and baseline are run against the same scenario pack
+
+Until then, benchmark work remains exploratory and should avoid hard
+performance claims.
+
+## 8. Current v0-alpha Position
+
+Right now the repo has:
+
+- a corpus baseline in `docs/map-corpus-v0.md`
+- a correctness baseline in `docs/correctness-oracle-v0.md`
+- one bootstrap Criterion target in `benches/baseline.rs`
+
+That is enough to freeze the benchmark policy, but not enough to declare a
+prove-ready canonical scenario pack yet.
+
+Current bootstrap measurement:
+
+- command: `cargo bench --bench baseline`
+- target: `bfs/128x128-gap-wall`
+- observed time range: `[407.69 us, 409.53 us, 411.78 us]`
+- outliers: `9 / 100` measurements high
+
+This is useful as a bootstrap capture, but it should not be treated as the
+full canonical pack on its own.
+
+## 9. Spec Candidates
+
+This loop now has two clean spec candidates:
+
+- `scenario-pack-manifest-v0`: implement the first canonical benchmark scenario-pack manifest
+- `benchmark-report-schema-v0`: implement the first stable result artifact format for captured benchmark runs
+
+## 10. Decision Summary
+
+Keep:
+
+- three benchmark slices: Micro, Corpus, and Stress
+- a mandatory core metric set centered on runtime, path cost, found/not-found, and visited nodes
+- reset rules whenever corpus, correctness, or artifact schema changes
+- the existing `bfs/128x128-gap-wall` target as a bootstrap benchmark, not the final canonical pack
+
+Reject for now:
+
+- adding more low-level metrics before the report format is stable
+- treating one benchmark target as the whole scenario pack
+- making promotion claims before the first canonical pack is frozen

@@ -1,0 +1,197 @@
+use std::{
+    env,
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+};
+
+use condor::{AStar, Bfs, Pathfinder, Point};
+
+#[path = "../benches/scenario_pack.rs"]
+mod scenario_pack;
+
+const DEFAULT_SCENARIO_ID: &str = "corpus-rooms-84x60";
+const DEFAULT_OUTPUT_DIR: &str = "loops/pathfinding-algorithm-bakeoff/artifacts";
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let pack = scenario_pack::load_scenario_pack()?;
+    let (scenario_id, output_path) = scenario_and_output_path_from_args();
+    let scenario = pack
+        .scenarios
+        .iter()
+        .find(|scenario| scenario.scenario_id == scenario_id)
+        .ok_or_else(|| {
+            format!(
+                "unknown scenario '{scenario_id}'; available ids: {}",
+                pack.scenarios
+                    .iter()
+                    .map(|scenario| scenario.scenario_id.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })?;
+
+    let inspection = AStar.inspect(&scenario.grid, scenario.request);
+    let bfs_result = Bfs.search(&scenario.grid, scenario.request);
+    let walkable_cells = count_walkable_cells(&scenario.grid);
+    let blocked_cells = scenario.grid.cell_count() - walkable_cells;
+
+    let markdown = render_report(
+        &pack.pack_id,
+        pack.format_version,
+        scenario,
+        &inspection,
+        &bfs_result,
+        walkable_cells,
+        blocked_cells,
+    );
+    write_output(&output_path, &markdown)?;
+    println!("{}", output_path.display());
+
+    Ok(())
+}
+
+fn scenario_and_output_path_from_args() -> (String, PathBuf) {
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    match args.as_slice() {
+        [] => (
+            DEFAULT_SCENARIO_ID.to_string(),
+            default_output_path(DEFAULT_SCENARIO_ID),
+        ),
+        [scenario_id] => (scenario_id.clone(), default_output_path(scenario_id)),
+        [scenario_id, output_path] => (scenario_id.clone(), PathBuf::from(output_path)),
+        _ => {
+            eprintln!(
+                "usage: cargo run --example inspect_astar_rooms -- [scenario-id] [output-path]"
+            );
+            std::process::exit(2);
+        }
+    }
+}
+
+fn default_output_path(scenario_id: &str) -> PathBuf {
+    Path::new(DEFAULT_OUTPUT_DIR).join(format!(
+        "C008-astar-{}-diagnostics.md",
+        scenario_id.replace('/', "-")
+    ))
+}
+
+fn count_walkable_cells(grid: &condor::Grid) -> usize {
+    let mut walkable = 0;
+    for y in 0..grid.height() {
+        for x in 0..grid.width() {
+            if grid.is_walkable(Point::new(x, y)) {
+                walkable += 1;
+            }
+        }
+    }
+
+    walkable
+}
+
+fn render_report(
+    pack_id: &str,
+    format_version: u32,
+    scenario: &scenario_pack::BenchmarkScenario,
+    inspection: &condor::algorithms::astar::AStarInspection,
+    bfs_result: &condor::SearchResult,
+    walkable_cells: usize,
+    blocked_cells: usize,
+) -> String {
+    let diagnostics = inspection.diagnostics;
+    let visited_nodes = inspection.result.stats.visited_nodes;
+    let stale_pop_rate = percent(diagnostics.stale_pops_skipped, diagnostics.frontier_pops);
+    let accepted_relaxation_rate = percent(
+        diagnostics.relaxations_accepted,
+        diagnostics.relaxation_attempts,
+    );
+    let pushes_per_visited = ratio(diagnostics.frontier_pushes, visited_nodes);
+    let frontier_peak_share = percent(diagnostics.peak_frontier_len, walkable_cells);
+
+    format!(
+        "# A* Diagnostics\n\n\
+Pack: `{pack_id}` (format `{format_version}`)\n\
+Scenario: `{scenario_id}`\n\
+Benchmark id: `{benchmark_id}`\n\
+Family: `{family}`\n\
+Slice: `{slice}`\n\
+Dimensions: `{width}x{height}`\n\
+Movement model: `{movement_model}`\n\
+Cost model: `{cost_model}`\n\
+Benchmark reason: `{benchmark_reason}`\n\
+Walkable cells: `{walkable_cells}`\n\
+Blocked cells: `{blocked_cells}`\n\
+\n\
+## Search outcome\n\n\
+- Result found: `{result_found}`\n\
+- Path cost: `{path_cost}`\n\
+- A* visited nodes: `{astar_visited}`\n\
+- BFS visited nodes: `{bfs_visited}`\n\
+\n\
+## Frontier diagnostics\n\n\
+- Frontier pushes: `{frontier_pushes}`\n\
+- Frontier pops: `{frontier_pops}`\n\
+- Stale pops skipped: `{stale_pops_skipped}`\n\
+- Peak frontier length: `{peak_frontier_len}`\n\
+- Relaxation attempts: `{relaxation_attempts}`\n\
+- Relaxations accepted: `{relaxations_accepted}`\n\
+\n\
+## Derived ratios\n\n\
+- Stale-pop rate: `{stale_pop_rate:.2}%`\n\
+- Accepted-relaxation rate: `{accepted_relaxation_rate:.2}%`\n\
+- Frontier pushes per visited node: `{pushes_per_visited:.2}`\n\
+- Peak frontier share of walkable cells: `{frontier_peak_share:.2}%`\n",
+        scenario_id = scenario.scenario_id,
+        pack_id = pack_id,
+        format_version = format_version,
+        benchmark_id = scenario.benchmark_id("astar"),
+        family = scenario.family,
+        slice = scenario.slice,
+        width = scenario.width,
+        height = scenario.height,
+        movement_model = scenario.movement_model,
+        cost_model = scenario.cost_model,
+        benchmark_reason = scenario.benchmark_reason,
+        walkable_cells = walkable_cells,
+        blocked_cells = blocked_cells,
+        result_found = inspection.result.is_found(),
+        path_cost = inspection
+            .result
+            .stats
+            .path_cost
+            .map_or_else(|| "none".to_string(), |cost| cost.to_string()),
+        astar_visited = visited_nodes,
+        bfs_visited = bfs_result.stats.visited_nodes,
+        frontier_pushes = diagnostics.frontier_pushes,
+        frontier_pops = diagnostics.frontier_pops,
+        stale_pops_skipped = diagnostics.stale_pops_skipped,
+        peak_frontier_len = diagnostics.peak_frontier_len,
+        relaxation_attempts = diagnostics.relaxation_attempts,
+        relaxations_accepted = diagnostics.relaxations_accepted,
+        stale_pop_rate = stale_pop_rate,
+        accepted_relaxation_rate = accepted_relaxation_rate,
+        pushes_per_visited = pushes_per_visited,
+        frontier_peak_share = frontier_peak_share,
+    )
+}
+
+fn ratio(numerator: usize, denominator: usize) -> f64 {
+    if denominator == 0 {
+        return 0.0;
+    }
+
+    numerator as f64 / denominator as f64
+}
+
+fn percent(numerator: usize, denominator: usize) -> f64 {
+    ratio(numerator, denominator) * 100.0
+}
+
+fn write_output(path: &Path, markdown: &str) -> Result<(), Box<dyn Error>> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    fs::write(path, markdown)?;
+    Ok(())
+}

@@ -1,0 +1,338 @@
+# Pathfinding Program (Rust)
+
+This document is the governing program overview for `condor`.
+It turns the project from a loose idea into a loop-driven program that uses
+`subagent-orchestrator` plus `make-loop` as the control plane.
+
+The core intent is not merely to "implement a pathfinder."
+The intent is to build a pathfinding library that improves by running explicit
+exploration loops over algorithms, map corpora, correctness oracles, benchmark
+harnesses, and data layouts, then promoting bounded findings into specs and
+code.
+
+`SuperEcon` and `Econ Excavator` do not exist anywhere locally yet, so this
+document treats that intent as an excavation-first operating mode:
+search the design space broadly, keep only what produces reusable signal, and
+let loops decide when something is concrete enough to promote.
+
+## 1. Program North Star
+
+Build a benchmarkable pathfinding library that can answer:
+
+- Which algorithm wins on which class of maps?
+- Which map families expose useful differences instead of benchmark noise?
+- Which storage layouts and API boundaries survive repeated optimization?
+- Which improvements are real, reusable, and worth keeping?
+
+The base problem stays simple:
+
+```text
+input: grid or map + start + goal + movement/cost model
+engine: pathfinding algorithm
+output: path + cost + search stats
+```
+
+## 2. Why This Project Fits Loop-Driven Work
+
+This repo is well suited to iterative exploration because it has:
+
+- Deterministic inputs and outputs
+- Clear correctness gates
+- Comparable performance metrics
+- Many valid algorithm families
+- Many low-level optimization surfaces
+- Natural room for keep/revert decisions instead of one-shot "done"
+
+That means the right default artifact is a loop, not a spec, until a finding
+becomes bounded enough to implement cleanly.
+
+## 3. Control Plane
+
+This project should be run with a durable orchestration model:
+
+- `loops/` holds exploratory and proof work
+- `specs/` holds bounded implementation work emitted by loops
+- `docs/` holds vision, policy, and cross-loop context
+
+Role split:
+
+- `mayor`: decides what is ready, reserves scopes, and dispatches work
+- `loop-runner`: advances exactly one bounded loop cycle
+- `worker`: lands one bounded spec task
+- `validator`: checks explicit criteria with evidence
+
+Rules:
+
+- Do not treat chat or logs as the source of truth.
+- Keep loop state in `charter.md`, `ledger.md`, `state.json`, and `results.jsonl`.
+- Emit a spec when a loop discovers a bounded change packet.
+- Keep proof work serialized when it needs stable benchmark conditions.
+
+## 4. Program Lanes
+
+The project should stay open across several axes at once.
+
+### 4.1 Algorithms
+
+Candidate families include:
+
+- BFS for simple unweighted baselines
+- Dijkstra for weighted terrain
+- A* with multiple heuristics
+- Bidirectional search
+- Jump Point Search for uniform-cost grids
+- Hierarchical pathfinding for large worlds
+
+### 4.2 Problem Models
+
+The library should eventually support comparing:
+
+- 4-way movement
+- 8-way movement
+- uniform-cost maps
+- weighted terrain
+- static obstacles
+- dynamic or partially changing obstacles
+
+### 4.3 Data Representation
+
+Likely experimental surfaces:
+
+- flat contiguous cell buffers
+- bit-packed occupancy
+- chunked regions
+- sparse or graph-derived views
+- cache-aware supporting data structures
+
+### 4.4 Map Corpora
+
+The benchmark story should not depend on one synthetic map shape.
+The project needs multiple map families with explicit provenance.
+
+### 4.5 Correctness and Benchmark Evaluation
+
+The system needs a stable way to judge correctness, performance, and whether a
+candidate change should be kept or reverted.
+
+## 5. Exploration Economics
+
+The excavation-first operating mode needs an explicit selection rule.
+
+Before starting a new cycle, score the candidate work on:
+
+- `information_gain`: how much the result will teach us if it works or fails
+- `benchmark_leverage`: how many future comparisons benefit from this work
+- `implementation_cost`: time and surface area required
+- `evaluator_readiness`: whether we can judge the result cleanly today
+- `reusability`: whether the output helps multiple later loops
+- `invalidation_risk`: how likely the result is to be thrown away soon
+
+Prefer cycles that are:
+
+- high information gain
+- high benchmark leverage
+- low to moderate implementation cost
+- judged by an already-runnable evaluator
+
+That favors early investment in corpus design and evaluator quality before deep
+algorithm proliferation.
+
+## 6. Active Loop Portfolio
+
+The program should start with four lanes.
+
+### 6.1 `map-corpus-excavation`
+
+Purpose:
+
+- define canonical map families
+- define fixture metadata and provenance rules
+- decide what synthetic, structured, and derived maps belong in the repo
+
+Primary questions:
+
+- what families should be required before algorithm comparisons mean anything?
+- what should be checked in directly versus derived from external data?
+- how should maps encode movement and cost semantics?
+
+### 6.2 `correctness-oracle-matrix`
+
+Purpose:
+
+- define the correctness fixtures and oracle policy
+- decide which problem variants can be judged exactly
+- keep the project honest while algorithms evolve
+
+Primary questions:
+
+- what does "correct" mean for each problem class?
+- which fixtures need exact optimal cost assertions?
+- where do we need exhaustive or reference-based checks?
+
+### 6.3 `benchmark-harness-foundation`
+
+Purpose:
+
+- define the benchmark result schema
+- separate micro, corpus, and stress benchmarking
+- make candidate-versus-baseline comparisons reproducible
+
+Primary questions:
+
+- which metrics are mandatory for every benchmark run?
+- what artifacts are needed to compare two candidates fairly?
+- how do we prevent harness noise from becoming fake progress?
+
+### 6.4 `pathfinding-algorithm-bakeoff`
+
+Purpose:
+
+- compare algorithms under one stable request/result contract
+- establish BFS as the initial baseline
+- promote bounded algorithm additions into specs when the comparison harness is ready
+
+Primary questions:
+
+- when is a new algorithm ready to land as a spec?
+- which algorithm wins on which map family?
+- when do we need storage or API changes instead of another algorithm?
+
+## 7. Map Corpus Strategy
+
+Map definition needs to be treated as first-class project work, not incidental
+test data.
+
+Current artifact:
+
+- `docs/map-corpus-v0.md` freezes the initial taxonomy and provenance rules
+
+See also:
+
+- `docs/map-corpus-v0.md` for the current `v0` taxonomy and manifest direction
+
+### 7.1 Tiered corpus model
+
+Use at least these families:
+
+- `tier-0-toy`: tiny hand-authored maps for tests and debugging
+- `tier-1-synthetic`: generated obstacle fields, choke points, rooms/corridors, mazes
+- `tier-2-structured`: city-block, warehouse, campus, and street-grid style maps
+- `tier-3-terrain-derived`: weighted maps derived from elevation, slope, or land-cover style inputs
+- `tier-4-adversarial`: maps designed to trick heuristics, create dead ends, or expose worst cases
+
+### 7.2 Source policy
+
+Start small and normalized:
+
+- check in tiny hand-authored fixtures directly
+- check in deterministic generated fixtures or their seeds
+- do not pull large raw external datasets into the core repo until the corpus loop defines provenance, license, size, and refresh rules
+- when using derived sources later, prefer normalized fixtures and manifests over raw dumps
+
+### 7.3 Map manifest fields
+
+Every benchmarkable map should eventually have fields like:
+
+- `map_id`
+- `family`
+- `dimensions`
+- `movement_model`
+- `cost_model`
+- `seed_or_source`
+- `obstacle_ratio`
+- `tags`
+- `notes`
+
+For correctness fixtures, also capture:
+
+- expected reachability
+- expected optimal cost when practical
+
+## 8. Correctness and Benchmark Policy
+
+Correctness must stay ahead of performance work.
+
+Current correctness artifact:
+
+- `docs/correctness-oracle-v0.md` defines the `v0` oracle levels, tie policy, and starter fixture classes
+
+Current benchmark artifact:
+
+- `docs/benchmark-harness-v0.md` defines the `v0` benchmark slices, mandatory metrics, and baseline-capture policy
+
+### 8.1 Correctness gates
+
+Each algorithm run should be judged on:
+
+- whether the returned path is valid
+- whether the returned path cost is optimal for oracle-sized fixtures
+- whether no-path cases are reported correctly
+- whether stats semantics stay stable enough to compare across algorithms
+
+### 8.2 Benchmark measures
+
+Each benchmark run should aim to capture:
+
+- runtime
+- visited nodes
+- path cost
+- allocations where feasible
+- memory footprint where feasible
+- derived throughput such as cells processed per second
+
+### 8.3 Benchmark slices
+
+Keep slices separate:
+
+- micro: tiny correctness fixtures and hot-path checks
+- corpus: representative benchmark maps
+- stress: large or adversarial maps
+
+Do not let correctness fixtures and performance fixtures collapse into the same
+set without a clear reason.
+
+## 9. Loop-to-Spec Promotion Rules
+
+Emit a spec when a loop produces bounded work such as:
+
+- implementing one concrete algorithm behind the existing request/result contract
+- defining a stable fixture manifest format
+- adding a correctness oracle implementation packet
+- adding a benchmark report schema
+- refactoring grid storage behind a stable API boundary
+- adding a bounded ingestion pipeline for one derived map source
+
+Stay in loops when:
+
+- the evaluator is still changing
+- map families are still being discovered
+- a candidate needs keep/revert evidence instead of a fixed definition of done
+
+## 10. Immediate Rollout
+
+The first wave should be:
+
+1. Freeze the first corpus taxonomy and starter fixture manifest fields.
+2. Define the first correctness matrix for reachable, unreachable, and weighted cases.
+3. Define the first benchmark artifact schema and comparison policy.
+4. Capture the first BFS baseline on canonical starter maps.
+5. Decide the first emitted spec: likely Dijkstra, A*, or a fixture-manifest implementation.
+
+What should not happen yet:
+
+- no CLI or TUI until the core contracts stabilize
+- no large external dataset ingestion before provenance rules exist
+- no premature commitment to one storage layout
+
+## 11. Mature End State
+
+A mature version of this project could include:
+
+- multiple competing algorithms behind one public contract
+- canonical map corpora with provenance and metadata
+- stable correctness oracles and benchmark reports
+- alternative storage layouts and movement models
+- optional visualization and tooling once the benchmark core is solid
+
+The important point is that maturity should come from repeatable loop evidence,
+not from one large up-front design.
