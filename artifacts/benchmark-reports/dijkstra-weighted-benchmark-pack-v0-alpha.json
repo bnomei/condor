@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "dijkstra",
+  "pack_id": "weighted-benchmark-pack-v0-alpha",
+  "manifest_path": "fixtures/weighted_benchmark_scenario_pack_v0.toml",
+  "captured_at_epoch_seconds": 1773325202,
+  "scenarios": [
+    {
+      "benchmark_id": "dijkstra/corpus/weighted-detour/weighted-detour-7x3",
+      "scenario_id": "weighted-detour-7x3",
+      "family": "weighted-detour",
+      "slice": "corpus",
+      "width": 7,
+      "height": 3,
+      "movement_model": "4-way",
+      "cost_model": "weighted",
+      "benchmark_reason": "Cheaper detour around an expensive direct corridor",
+      "result_found": true,
+      "path_cost": 8,
+      "visited_nodes": 17,
+      "timing_ns": {
+        "slope_point_estimate": 775.3101346801229,
+        "slope_confidence_lower": 769.4219870114553,
+        "slope_confidence_upper": 781.5108773852061,
+        "median_point_estimate": 767.2261596088067
+      }
+    },
+    {
+      "benchmark_id": "dijkstra/corpus/weighted-chokepoint/weighted-gap-wall-9x9",
+      "scenario_id": "weighted-gap-wall-9x9",
+      "family": "weighted-chokepoint",
+      "slice": "corpus",
+      "width": 9,
+      "height": 9,
+      "movement_model": "4-way",
+      "cost_model": "weighted",
+      "benchmark_reason": "Forced expensive chokepoint crossing through a weighted gap",
+      "result_found": true,
+      "path_cost": 16,
+      "visited_nodes": 50,
+      "timing_ns": {
+        "slope_point_estimate": 1961.561652069817,
+        "slope_confidence_lower": 1954.0896165404397,
+        "slope_confidence_upper": 1970.124563459487,
+        "median_point_estimate": 1952.8965738479865
+      }
+    },
+    {
+      "benchmark_id": "dijkstra/corpus/structured-terrain/weighted-terrain-bands-12x12",
+      "scenario_id": "weighted-terrain-bands-12x12",
+      "family": "structured-terrain",
+      "slice": "corpus",
+      "width": 12,
+      "height": 12,
+      "movement_model": "4-way",
+      "cost_model": "weighted",
+      "benchmark_reason": "Broader structured terrain with wide rough-cost bands",
+      "result_found": true,
+      "path_cost": 41,
+      "visited_nodes": 144,
+      "timing_ns": {
+        "slope_point_estimate": 5467.029150206519,
+        "slope_confidence_lower": 5456.428165901278,
+        "slope_confidence_upper": 5478.779454758241,
+        "median_point_estimate": 5439.950686380689
+      }
+    },
+    {
+      "benchmark_id": "dijkstra/corpus/weighted-ridge-bands/weighted-ridge-bands-24x24",
+      "scenario_id": "weighted-ridge-bands-24x24",
+      "family": "weighted-ridge-bands",
+      "slice": "corpus",
+      "width": 24,
+      "height": 24,
+      "movement_model": "4-way",
+      "cost_model": "weighted",
+      "benchmark_reason": "Broader terrain-like weighted ridges with cheaper top and bottom detours",
+      "result_found": true,
+      "path_cost": 39,
+      "visited_nodes": 513,
+      "timing_ns": {
+        "slope_point_estimate": 26072.94142743811,
+        "slope_confidence_lower": 25889.986943452834,
+        "slope_confidence_upper": 26277.061591335496,
+        "median_point_estimate": 25806.0283180778
+      }
+    },
+    {
+      "benchmark_id": "dijkstra/corpus/weighted-warehouse-lanes/weighted-warehouse-lanes-24x18",
+      "scenario_id": "weighted-warehouse-lanes-24x18",
+      "family": "weighted-warehouse-lanes",
+      "slice": "corpus",
+      "width": 24,
+      "height": 18,
+      "movement_model": "4-way",
+      "cost_model": "weighted",
+      "benchmark_reason": "Structured warehouse cross-aisle toll that rewards a longer cheaper lane switch",
+      "result_found": true,
+      "path_cost": 43,
+      "visited_nodes": 360,
+      "timing_ns": {
+        "slope_point_estimate": 15137.682901827497,
+        "slope_confidence_lower": 15029.024949789851,
+        "slope_confidence_upper": 15290.21880040903,
+        "median_point_estimate": 15174.50564738292
+      }
+    },
+    {
+      "benchmark_id": "dijkstra/stress/weighted-heuristic-traps/weighted-comb-trap-20x10",
+      "scenario_id": "weighted-comb-trap-20x10",
+      "family": "weighted-heuristic-traps",
+      "slice": "stress",
+      "width": 20,
+      "height": 10,
+      "movement_model": "4-way",
+      "cost_model": "weighted",
+      "benchmark_reason": "Adversarial comb with an expensive direct spine and a cheaper long detour",
+      "result_found": true,
+      "path_cost": 37,
+      "visited_nodes": 152,
+      "timing_ns": {
+        "slope_point_estimate": 5817.001779239782,
+        "slope_confidence_lower": 5763.550176270412,
+        "slope_confidence_upper": 5902.530435367524,
+        "median_point_estimate": 5738.290210111019
+      }
+    }
+  ]
+}

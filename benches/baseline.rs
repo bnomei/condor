@@ -1,13 +1,49 @@
 use std::hint::black_box;
 
 use condor::{
-    AStar, Bfs, BidirectionalBfs, JumpPointSearch, Pathfinder, RectangularSymmetryReduction,
+    AStar, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch, Pathfinder,
+    RectangularSymmetryReduction,
+    benchmark_scenario_pack::{self, BenchmarkScenarioPack, ScenarioPackKind},
 };
 use criterion::{Criterion, criterion_group, criterion_main};
-mod scenario_pack;
 
 fn benchmark_baseline(c: &mut Criterion) {
-    let pack = scenario_pack::load_scenario_pack().expect("scenario pack should load");
+    let uniform_pack = ScenarioPackKind::Uniform
+        .load()
+        .expect("uniform scenario pack should load");
+    validate_pack(&uniform_pack, "uniform");
+    benchmark_pathfinder(c, &uniform_pack.scenarios, Bfs);
+    benchmark_pathfinder(c, &uniform_pack.scenarios, AStar);
+    benchmark_pathfinder(c, &uniform_pack.scenarios, BidirectionalBfs);
+    benchmark_pathfinder(c, &uniform_pack.scenarios, JumpPointSearch);
+    benchmark_pathfinder(c, &uniform_pack.scenarios, RectangularSymmetryReduction);
+
+    let weighted_pack = ScenarioPackKind::Weighted
+        .load()
+        .expect("weighted scenario pack should load");
+    validate_pack(&weighted_pack, "weighted");
+    benchmark_pathfinder(c, &weighted_pack.scenarios, Dijkstra);
+    benchmark_pathfinder(c, &weighted_pack.scenarios, AStar);
+}
+
+fn benchmark_pathfinder<P: Pathfinder + Copy>(
+    c: &mut Criterion,
+    scenarios: &[benchmark_scenario_pack::BenchmarkScenario],
+    pathfinder: P,
+) {
+    for scenario in scenarios {
+        let benchmark_id = scenario.benchmark_id(pathfinder.name());
+        c.bench_function(&benchmark_id, |bencher| {
+            bencher.iter(|| {
+                let result =
+                    pathfinder.search(black_box(&scenario.grid), black_box(scenario.request));
+                black_box((result.stats.path_cost, result.stats.visited_nodes));
+            });
+        });
+    }
+}
+
+fn validate_pack(pack: &BenchmarkScenarioPack, expected_cost_model: &str) {
     assert_eq!(
         pack.format_version, 1,
         "unexpected scenario-pack format version"
@@ -24,31 +60,8 @@ fn benchmark_baseline(c: &mut Criterion) {
         assert_eq!(scenario.grid.width(), scenario.width);
         assert_eq!(scenario.grid.height(), scenario.height);
         assert_eq!(scenario.movement_model, "4-way");
-        assert_eq!(scenario.cost_model, "uniform");
+        assert_eq!(scenario.cost_model, expected_cost_model);
         assert!(!scenario.benchmark_reason.trim().is_empty());
-    }
-
-    benchmark_pathfinder(c, &pack.scenarios, Bfs);
-    benchmark_pathfinder(c, &pack.scenarios, AStar);
-    benchmark_pathfinder(c, &pack.scenarios, BidirectionalBfs);
-    benchmark_pathfinder(c, &pack.scenarios, JumpPointSearch);
-    benchmark_pathfinder(c, &pack.scenarios, RectangularSymmetryReduction);
-}
-
-fn benchmark_pathfinder<P: Pathfinder + Copy>(
-    c: &mut Criterion,
-    scenarios: &[scenario_pack::BenchmarkScenario],
-    pathfinder: P,
-) {
-    for scenario in scenarios {
-        let benchmark_id = scenario.benchmark_id(pathfinder.name());
-        c.bench_function(&benchmark_id, |bencher| {
-            bencher.iter(|| {
-                let result =
-                    pathfinder.search(black_box(&scenario.grid), black_box(scenario.request));
-                black_box((result.stats.path_cost, result.stats.visited_nodes));
-            });
-        });
     }
 }
 

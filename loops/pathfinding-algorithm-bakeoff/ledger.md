@@ -46,12 +46,25 @@ Meta:
 - `C031` keeps the materialized RSR packet after the refreshed canonical report improved `4/5` frozen-pack slices versus the prior RSR baseline while preserving exact path-cost and visited-node semantics, and it closes `rectangular-symmetry-reduction-materialization-v0` in `loops/pathfinding-algorithm-bakeoff/artifacts/C031-rectangular-symmetry-reduction-materialization-keep.md`
 - `C032` keeps the weighted foundation plus `Dijkstra` packet after widening the core contract to explicit path cost and weighted traversal costs, landing the first weighted algorithm, and adding deterministic weighted toy fixtures without forcing the canonical benchmark pack to change yet in `loops/pathfinding-algorithm-bakeoff/artifacts/C032-weighted-grid-and-dijkstra-keep.md`
 - `C033` keeps the Topological Fracture Search research intake as a deferred continuous-polygonal branch after reviewing `docs/exp-algo.md` and concluding that polygon-scene corpus, exact Euclidean oracles, and a new public contract must land before any TFS implementation packet in `loops/pathfinding-algorithm-bakeoff/artifacts/C033-topological-fracture-search-intake-keep.md`
+- `C034` keeps the weighted benchmark-pack selection cycle and emits `weighted-benchmark-pack-v0` after choosing harness comparability over narrower weighted-fixture expansion or premature weighted `AStar` work in `loops/pathfinding-algorithm-bakeoff/artifacts/C034-weighted-benchmark-pack-selection-keep.md`
+- `C035` keeps the reopened weighted selection cycle and emits `weighted-astar-v0` after the weighted benchmark lane lands a canonical `Dijkstra` artifact in `loops/pathfinding-algorithm-bakeoff/artifacts/C035-weighted-next-algorithm-selection-keep.md`
+- `C036` keeps the first weighted `AStar` benchmark wave after the canonical weighted comparison shows that `AStar` beats `Dijkstra` on `3/3` frozen weighted scenarios with exact path-cost parity in `loops/pathfinding-algorithm-bakeoff/artifacts/C036-weighted-astar-first-wave-keep.md`
+- `C037` keeps the weighted pack expansion wave after the widened weighted comparison shows that `AStar` still leads overall on `4/6` scenarios, but `Dijkstra` now owns two weighted slices on the broader evaluator in `loops/pathfinding-algorithm-bakeoff/artifacts/C037-weighted-pack-expansion-keep.md`
+- `C038` keeps the weighted loss-diagnostics wave after focused scenario-level inspection shows that `weighted-warehouse-lanes-24x18` is a weak-heuristic plus stale-pop case while `weighted-comb-trap-20x10` is a same-`f` plateau case in `loops/pathfinding-algorithm-bakeoff/artifacts/C038-weighted-astar-loss-diagnostics-keep.md`
+- `C039` reverts the equal-`f` cost-first ordering candidate after it flipped the two weighted loss slices into wins but catastrophically expanded the uniform `AStar` search surface in `loops/pathfinding-algorithm-bakeoff/artifacts/C039-weighted-astar-cost-first-equal-f-revert.md`
+- `C040` keeps the weighted-only tuning selection cycle and emits `weighted-astar-guidance-v0` after choosing weighted-guidance work over plateau-only tuning or another weighted family in `loops/pathfinding-algorithm-bakeoff/artifacts/C040-weighted-only-guidance-selection-keep.md`
+- `C041` reverts the `weighted-astar-guidance-v0` implementation after the first weighted-only gate flips the comb slice and narrows the warehouse loss, but drops the widened weighted standing from `4/6` wins to `3/6` and adds measurable uniform runtime overhead despite identical uniform control semantics in `loops/pathfinding-algorithm-bakeoff/artifacts/C041-weighted-astar-guidance-revert.md`
+- `C042` keeps the reopened weighted selection cycle and emits `weighted-astar-plateau-run-guidance-v0` after choosing a comb-like plateau-run trigger over another broad conditional-guidance packet, another weighted family, or wider evaluator work in `loops/pathfinding-algorithm-bakeoff/artifacts/C042-plateau-run-guidance-selection-keep.md`
+- `C043` reverts `weighted-astar-plateau-run-guidance-v0` after the narrow goal-cost plateau gate preserves uniform control but still loses on both target weighted slices and regresses every weighted scenario against the restored baseline in `loops/pathfinding-algorithm-bakeoff/artifacts/C043-weighted-astar-plateau-run-guidance-revert.md`
+- `C044` keeps the post-`C043` selection cycle and emits `weighted-astar-slack-churn-diagnostics-v0` after choosing warehouse-like stale-pop/slack diagnostics over evaluator expansion or another weighted family in `loops/pathfinding-algorithm-bakeoff/artifacts/C044-post-c043-selection-keep.md`
+- `C045` keeps the post-`C044` selection cycle and emits `weighted-astar-goal-bound-pruning-v0` after the new diagnostics prove that the warehouse loss is dominated by post-goal work and stale-pop churn in `loops/pathfinding-algorithm-bakeoff/artifacts/C045-post-c044-selection-keep.md`
+- `C046` reverts `weighted-astar-goal-bound-pruning-v0` after the incumbent-bound packet reduces weighted visited nodes by only one node per slice, leaves the weighted standing at `4/6`, and regresses runtime on every weighted benchmark in `loops/pathfinding-algorithm-bakeoff/artifacts/C046-weighted-astar-goal-bound-pruning-revert.md`
 
 ## Best known result
-- `C025`: `JumpPointSearch` now joins the portfolio as a kept online-pruning baseline after winning `4/5` slices against each current canonical competitor, but rooms remains too weak to justify any default-promotion claim yet
+- `C046`: the incumbent-bound branch is now ruled out, so the strongest next move is reopened weighted selection with better evidence about what does not solve the warehouse slice
 
 ## Active hypothesis
-- The uniform-cost 4-way pocket now has enough kept baselines and infrastructure. `C033` adds a promising continuous-polygonal branch, but it is gated on new foundations rather than immediate implementation. The next highest-leverage branch is still to make the weighted problem model comparable: `C032` landed weighted semantics plus `Dijkstra`, so the next step should select the first weighted fixture and benchmark packet while keeping TFS queued behind a future continuous-foundation packet.
+- `C046` rules out the simple incumbent-bound branch as insufficient. The repo now knows that shaving one visited node per weighted slice is not enough to offset the added weighted-mode overhead, so the next cycle should compare narrower warehouse-specific heuristic ideas, evaluator expansion, or another weighted family rather than retrying this post-goal bound. Another weighted family remains deferred unless selection concludes that `AStar`-local work has lost leverage. TFS remains gated behind a future continuous-foundation packet.
 
 ## In Flight
 - (none)
@@ -60,7 +73,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Run a weighted-model selection cycle to choose the first bounded packet that makes `Dijkstra` comparable under the new weighted semantics: likely weighted correctness/corpus fixtures, weighted benchmark-pack expansion, or weighted A* support. Keep TFS deferred until a later selection cycle chooses whether to emit a `continuous-polygonal-foundation-v0` packet.
+- Reopen weighted selection and compare the next bounded branches using `C044` plus `C046`: narrower warehouse-focused heuristic work, evaluator expansion, or another weighted family. Keep TFS deferred until a later selection cycle chooses whether to emit a `continuous-polygonal-foundation-v0` packet.
 
 ## Spec candidates
 - (none committed yet)
@@ -88,6 +101,34 @@ Meta:
   - Status: implemented
   - Location: `specs/weighted-grid-and-dijkstra-v0/`
   - Reason: `C032` widens the core contract to weighted traversal costs, lands `Dijkstra` as the first weighted algorithm, and creates the weighted toy fixture foothold needed before any weighted benchmark wave
+- `weighted-benchmark-pack-v0`
+  - Status: implemented
+  - Location: `specs/weighted-benchmark-pack-v0/`
+  - Reason: `C034` showed that the harness was still uniform-only, and the packet is now implemented with a canonical weighted `Dijkstra` artifact
+- `weighted-astar-v0`
+  - Status: implemented
+  - Location: `specs/weighted-astar-v0/`
+  - Reason: `C035` emitted the packet, and `C036` now proves that weighted `AStar` beats the canonical weighted `Dijkstra` baseline on all frozen weighted scenarios without path-cost regressions
+- `weighted-benchmark-pack-expansion-v0`
+  - Status: implemented
+  - Location: `specs/weighted-benchmark-pack-expansion-v0/`
+  - Reason: `C003` emitted the packet, and `C037` now proves that the wider weighted evaluator changes the weighted standing from a `3/3` sweep into a more informative `4/6` portfolio result
+- `weighted-astar-guidance-v0`
+  - Status: evaluated/reverted
+  - Location: `specs/weighted-astar-guidance-v0/`
+  - Reason: `C040` emitted the packet, and `C041` then rejected the first weighted-only gate after it preserved uniform control but reduced the widened weighted standing from `4/6` wins to `3/6`
+- `weighted-astar-plateau-run-guidance-v0`
+  - Status: evaluated/reverted
+  - Location: `specs/weighted-astar-plateau-run-guidance-v0/`
+  - Reason: `C042` emitted the packet, and `C043` then rejected it after the goal-cost plateau gate preserved uniform control but failed to improve either target weighted loss slice
+- `weighted-astar-slack-churn-diagnostics-v0`
+  - Status: implemented
+  - Location: `specs/weighted-astar-slack-churn-diagnostics-v0/`
+  - Reason: `C044` emitted the packet after `C043` showed that the next evidence gap is warehouse-like stale-pop/slack phase structure rather than another comb-like plateau trigger, and the packet is now implemented and validated with refreshed warehouse/comb/ridge diagnostics
+- `weighted-astar-goal-bound-pruning-v0`
+  - Status: evaluated/reverted
+  - Location: `specs/weighted-astar-goal-bound-pruning-v0/`
+  - Reason: `C045` emitted the packet after the completed diagnostics wave proved that the warehouse weighted loss is dominated by post-goal work and all stale pops occur after first goal discovery, and `C046` then rejected it after the candidate regressed every weighted benchmark while barely reducing search work
 - `continuous-polygonal-foundation-v0`
   - Status: not emitted
   - Location: `(not created yet)`

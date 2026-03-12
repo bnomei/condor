@@ -1,0 +1,100 @@
+# Weighted A* Diagnostics
+
+Pack: `weighted-benchmark-pack-v0-alpha` (format `1`)
+Scenario: `weighted-warehouse-lanes-24x18`
+Benchmark id: `astar/corpus/weighted-warehouse-lanes/weighted-warehouse-lanes-24x18`
+Family: `weighted-warehouse-lanes`
+Slice: `corpus`
+Dimensions: `24x18`
+Movement model: `4-way`
+Cost model: `weighted`
+Benchmark reason: `Structured warehouse cross-aisle toll that rewards a longer cheaper lane switch`
+Walkable cells: `362`
+Blocked cells: `70`
+Weighted cells: `24` (6.63%)
+Mean weighted cell cost: `9.00`
+Max cell cost: `9`
+
+## Benchmark summary
+
+- `AStar` slope: `19.05 us`
+- `Dijkstra` slope: `15.14 us`
+- Runtime delta (`AStar - Dijkstra`): `+3.91 us`
+- `AStar` ns per visited node: `63.29`
+- `Dijkstra` ns per visited node: `42.05`
+
+## Search outcome
+
+- `AStar` result found: `true`
+- `Dijkstra` result found: `true`
+- `AStar` path cost: `43`
+- `Dijkstra` path cost: `43`
+- `AStar` visited nodes: `301`
+- `Dijkstra` visited nodes: `360`
+
+## Path profile
+
+- `AStar` steps / weighted steps / max step cost: `35` / `1` / `9`
+- `Dijkstra` steps / weighted steps / max step cost: `35` / `1` / `9`
+
+## A* frontier diagnostics
+
+- Frontier pushes: `399`
+- Frontier pops: `366`
+- Stale pops skipped: `65`
+- Peak frontier length: `103`
+- Relaxation attempts: `998`
+- Relaxations accepted: `398`
+- Distinct popped `f` levels: `11`
+- Longest same-`f` pop run: `198`
+- Goal-cost plateau pops: `1`
+- Plateau-run guidance enabled: `false`
+- Plateau-run guidance trigger `f`: `n/a`
+- Plateau-run guidance trigger same-`f` run: `n/a`
+- Plateau-run guidance trigger stale pops: `n/a`
+
+## Derived ratios
+
+- Stale-pop rate: `17.76%`
+- Accepted-relaxation rate: `39.88%`
+- Frontier pushes per visited node: `1.33`
+- Peak frontier share of walkable cells: `28.45%`
+- Goal-cost plateau share of visited nodes: `0.33%`
+- Mean heuristic slack: `11.39`
+- Zero-slack share: `0.33%`
+- Slack 1-4 share: `0.00%`
+- Slack 5-16 share: `87.38%`
+- Slack 17+ share: `12.29%`
+
+## Heuristic slack diagnostics
+
+- Zero-slack pops: `1`
+- Slack 1-4 pops: `0`
+- Slack 5-16 pops: `263`
+- Slack 17+ pops: `37`
+- Max heuristic slack: `28`
+
+## Map overlay
+
+Legend: `S` start, `G` goal, `#` blocked, `.` cost-1 open cell, digits mark weighted cells, `*` shared path cells, `a` A*-only path cells, `d` Dijkstra-only path cells.
+
+```text
+ddd*********************
+d..a#...#...#...#...#..*
+d..a#...#...#...#...#..*
+d..a#...#...#...#...#..*
+d..a#...#...#...#...#..*
+*aaa#...#...#...#...#..*
+S9999999999999999999999G
+....#...#...#...#...#...
+....#...#...#...#...#...
+....#...#...#...#...#...
+....#...#...#...#...#...
+....#...#...#...#...#...
+........................
+....#...#...#...#...#...
+....#...#...#...#...#...
+....#...#...#...#...#...
+....#...#...#...#...#...
+........................
+```

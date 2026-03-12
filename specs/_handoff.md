@@ -1,9 +1,9 @@
 # Program handoff
 
-Last updated: 2026-03-11T19:59:39Z
+Last updated: 2026-03-12T16:04:58Z
 
 ## Current focus
-- No spec tasks are currently reserved. `weighted-grid-and-dijkstra-v0` is now implemented and validated on top of the closed harness and RSR packets. The next decision point is which weighted fixture and benchmark packet should make that new problem model comparable.
+- No active spec reservations. `weighted-astar-goal-bound-pruning-v0` is now implemented, evaluated, and reverted by `C046`; the next clean move is weighted-branch reselection rather than another ready spec task.
 - Execution mode: adaptive (cap: 1, bundle depth: 1)
 
 ## Reservations
@@ -67,18 +67,52 @@ Last updated: 2026-03-11T19:59:39Z
   - Covers: R004, R005
 - `weighted-grid-and-dijkstra-v0/T003`: mayor verification passed
   - Covers: R006, R007, R008
+- `weighted-benchmark-pack-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R003
+- `weighted-benchmark-pack-v0/T002`: mayor verification passed
+  - Covers: R004, R005, R006, R008
+- `weighted-benchmark-pack-v0/T003`: mayor verification passed
+  - Covers: R005, R007
+- `weighted-astar-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R003
+- `weighted-astar-v0/T002`: mayor verification passed
+  - Covers: R004
+- `weighted-astar-v0/T003`: mayor verification passed
+  - Covers: R005, R006
+- `weighted-benchmark-pack-expansion-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R003
+- `weighted-benchmark-pack-expansion-v0/T002`: mayor verification passed
+  - Covers: R003, R004
+- `weighted-benchmark-pack-expansion-v0/T003`: mayor verification passed
+  - Covers: R005, R006, R007
+- `weighted-astar-guidance-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R005
+- `weighted-astar-guidance-v0/T002`: mayor verification passed
+  - Covers: R001, R003, R005
+- `weighted-astar-guidance-v0/T003`: mayor verification passed
+  - Covers: R003, R004, R005
+- `weighted-astar-slack-churn-diagnostics-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R005
+- `weighted-astar-slack-churn-diagnostics-v0/T002`: mayor verification passed
+  - Covers: R002, R003, R004
+- `weighted-astar-goal-bound-pruning-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R005
+- `weighted-astar-goal-bound-pruning-v0/T002`: mayor verification passed
+  - Covers: R002, R003, R004
+- `weighted-astar-goal-bound-pruning-v0/T003`: mayor verification passed
+  - Covers: R003, R004, R005
 
 ## Blockers
 - (none)
 
 ## Next ready tasks
-- (none)
+- (none committed yet)
 
 ## Notes
 - `correctness-fixture-pack-v0` was emitted from `correctness-oracle-matrix/C001`.
 - `correctness-fixture-pack-v0` is implemented and validated through `tests/correctness_fixture_pack_v0.rs`.
 - `scenario-pack-manifest-v0` is implemented and validated through `fixtures/benchmark_scenario_pack_v0.toml` and the manifest-backed `benches/baseline.rs`.
-- `benchmark-report-schema-v0` is implemented and validated through `benches/scenario_pack.rs`, `examples/capture_benchmark_report.rs`, and `artifacts/benchmark-reports/bfs-scenario-pack-v0-alpha.json`.
+- `benchmark-report-schema-v0` is implemented and validated through `src/benchmark_scenario_pack.rs`, `examples/capture_benchmark_report.rs`, and `artifacts/benchmark-reports/bfs-scenario-pack-v0-alpha.json`.
 - `astar-v0` is implemented and validated through `src/algorithms/astar.rs` plus the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`.
 - `algorithm-comparison-benchmark-v0` is implemented and validated through the multi-algorithm `benches/baseline.rs`, the parameterized `examples/capture_benchmark_report.rs`, and the paired BFS/A* report artifacts in `artifacts/benchmark-reports/`.
 - `bidirectional-bfs-v0` is implemented and validated through `src/algorithms/bidirectional_bfs.rs`, the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`, and the canonical report artifact `artifacts/benchmark-reports/bidirectional-bfs-scenario-pack-v0-alpha.json`.
@@ -89,5 +123,19 @@ Last updated: 2026-03-11T19:59:39Z
 - `rectangular-symmetry-reduction-materialization-v0` was emitted from `pathfinding-algorithm-bakeoff/C016` after the kept hot-path refactor proved the remaining loss is dominated by repeated room-structure work rather than search-shape failure; `C017` reverted eager full-graph materialization, `C019` rejected broader decomposition-side precompute, `C020` and `C021` rejected emitter-level rewrites, `C022` rejected touched-room materialization, and `C023` kept only the inserted-endpoint adapter subset.
 - `rectangular-symmetry-reduction-materialization-v0` is now implemented and validated through the materialized room-side structure in `src/algorithms/rectangular_symmetry_reduction.rs`, the refreshed canonical report artifact `artifacts/benchmark-reports/rectangular-symmetry-reduction-scenario-pack-v0-alpha.json`, and the updated pairwise comparison artifacts.
 - `weighted-grid-and-dijkstra-v0` is now implemented and validated through weighted traversal-cost support in `src/grid.rs`, explicit path-cost support in `src/path.rs`, `src/algorithms/dijkstra.rs`, and the weighted toy correctness fixtures in `tests/weighted_cost_fixture_pack_v0.rs`.
+- `weighted-benchmark-pack-v0` was emitted from `pathfinding-algorithm-bakeoff/C034` to create the first manifest-backed weighted benchmark pack and `Dijkstra` capture/comparison path without disturbing the frozen uniform benchmark pack.
+- `weighted-benchmark-pack-v0` is now implemented and validated through `fixtures/weighted_benchmark_scenario_pack_v0.toml`, `src/benchmark_scenario_pack.rs`, the weighted capture-path tests in `tests/weighted_benchmark_capture_v0.rs`, and the canonical artifact `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json`.
+- `weighted-astar-v0` was emitted from `pathfinding-algorithm-bakeoff/C035` as the next bounded weighted follow-up now that the repo had a frozen weighted benchmark lane and a canonical `Dijkstra` baseline artifact.
+- `weighted-astar-v0` is now implemented and validated through weighted-cost support in `src/algorithms/astar.rs`, the shared weighted toy fixture pack in `tests/weighted_cost_fixture_pack_v0.rs`, the weighted benchmark lane in `benches/baseline.rs`, and the canonical artifacts `artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json` plus `artifacts/benchmark-reports/astar-vs-dijkstra-weighted-benchmark-pack-v0-alpha.md`.
+- `weighted-benchmark-pack-expansion-v0` was emitted from `map-corpus-excavation/C003` to widen the exploratory weighted evaluator before adding another weighted algorithm family or a generalized weighted fixture-manifest packet.
+- `weighted-benchmark-pack-expansion-v0` is now implemented and validated through the widened manifest in `fixtures/weighted_benchmark_scenario_pack_v0.toml`, the expanded scenario-pack verification in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the refreshed weighted artifacts `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json`, `artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json`, and `artifacts/benchmark-reports/astar-vs-dijkstra-weighted-benchmark-pack-v0-alpha.md`.
+- `weighted-astar-guidance-v0` was emitted from `pathfinding-algorithm-bakeoff/C040` after `C038` isolated the current weighted failures and `C039` showed that the strongest positive tuning signal must be gated to weighted mode so the uniform `AStar` baseline stays intact.
+- `weighted-astar-guidance-v0` was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C041` after the first weighted-only gate preserved uniform search-shape control but reduced the widened weighted standing from `4/6` wins to `3/6`; the failed-wave evidence is preserved under `loops/pathfinding-algorithm-bakeoff/artifacts/C041-*`.
+- `weighted-astar-plateau-run-guidance-v0` was emitted from `pathfinding-algorithm-bakeoff/C042` after the repo narrowed the next branch to comb-like low-churn plateau guidance instead of another broad weighted gate, another weighted family, or wider evaluator work.
+- `weighted-astar-plateau-run-guidance-v0` was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C043` after the goal-cost plateau gate stayed too late to rescue the comb slice and did not engage on the warehouse slice; the failed-wave evidence is preserved under `loops/pathfinding-algorithm-bakeoff/artifacts/C043-*`.
+- `weighted-astar-slack-churn-diagnostics-v0` was emitted from `pathfinding-algorithm-bakeoff/C044` after the repo chose warehouse-like stale-pop/slack diagnostics over evaluator expansion or another weighted family as the next bounded branch.
+- `weighted-astar-slack-churn-diagnostics-v0` is now implemented and validated through the phase-aware diagnostics in `src/algorithms/astar.rs`, the weighted-pack assertions in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the refreshed `C044` warehouse/comb/ridge evidence artifacts under `loops/pathfinding-algorithm-bakeoff/artifacts/`.
+- `weighted-astar-goal-bound-pruning-v0` was emitted from `pathfinding-algorithm-bakeoff/C045` after the refreshed `C044` diagnostics proved that the warehouse weighted loss is dominated by post-goal work and all stale pops occur after first goal discovery.
+- `weighted-astar-goal-bound-pruning-v0` is now implemented, evaluated, and reverted by `pathfinding-algorithm-bakeoff/C046`; the failed-wave evidence is preserved under `loops/pathfinding-algorithm-bakeoff/artifacts/C046-*`.
 - `benchmark-capture-reliability-v0` was emitted from `pathfinding-algorithm-bakeoff/C029` to harden benchmark report capture after the earlier full-suite recapture left BFS without the expected Criterion directories and required a targeted rerun.
 - `benchmark-capture-reliability-v0` is now implemented and validated through `src/benchmark_capture.rs`, the hardened `examples/capture_benchmark_report.rs`, and the deterministic verification in `tests/benchmark_capture_reliability_v0.rs`.

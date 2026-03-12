@@ -18,8 +18,15 @@ Current state:
   - `jump-point-search-cardinal-pruning-v0`: first bounded 4-way JPS descendant implemented, benchmarked, and kept as a measured portfolio baseline
   - `benchmark-capture-reliability-v0`: Criterion artifact coverage validation and rerun guidance implemented, with deterministic failure-mode tests and shared capture-path validation
   - `weighted-grid-and-dijkstra-v0`: weighted traversal-cost foundation plus `Dijkstra` implemented and validated without changing the canonical benchmark pack yet
+  - `weighted-benchmark-pack-v0`: first weighted benchmark scenario-pack plus canonical weighted `Dijkstra` report artifact implemented without disturbing the frozen uniform pack
+  - `weighted-astar-v0`: first weighted heuristic-search competitor implemented, benchmarked, and captured against the frozen weighted `Dijkstra` baseline
+  - `weighted-benchmark-pack-expansion-v0`: widened the exploratory weighted evaluator from three to six deterministic scenarios and refreshed the canonical weighted comparison artifacts
+  - `weighted-astar-guidance-v0`: weighted-only `AStar` guidance was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C041` because the first weighted-only gate preserved uniform control but reduced the widened weighted standing from `4/6` wins to `3/6`
+  - `weighted-astar-plateau-run-guidance-v0`: plateau-run-gated weighted `AStar` guidance was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C043` because the goal-cost plateau gate preserved uniform control but left both target weighted loss slices unresolved and regressed every weighted scenario versus the restored baseline
+  - `weighted-astar-slack-churn-diagnostics-v0`: phase-aware weighted `AStar` diagnostics implemented and validated, proving that warehouse-like losses are dominated by post-goal work while comb and ridge remain control shapes
+  - `weighted-astar-goal-bound-pruning-v0`: incumbent-bound weighted `AStar` follow-up was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C046` because it reduced weighted visited nodes by only one node per slice while regressing runtime on every weighted benchmark and leaving the weighted standing unchanged at `4/6`
 - ready specs:
-- (none)
+  - (none committed yet)
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:

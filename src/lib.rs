@@ -2,6 +2,7 @@
 
 pub mod algorithms;
 pub mod benchmark_capture;
+pub mod benchmark_scenario_pack;
 pub mod grid;
 pub mod path;
 pub mod point;

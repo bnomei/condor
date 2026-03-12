@@ -225,10 +225,13 @@ test data.
 Current artifact:
 
 - `docs/map-corpus-v0.md` freezes the initial taxonomy and provenance rules
+- `docs/weighted-corpus-v0.md` freezes the first weighted-corpus expansion
+  direction now that the repo has a measurable weighted algorithm lane
 
 See also:
 
 - `docs/map-corpus-v0.md` for the current `v0` taxonomy and manifest direction
+- `docs/weighted-corpus-v0.md` for the first weighted starter-family shortlist
 
 ### 7.1 Tiered corpus model
 

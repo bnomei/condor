@@ -1,0 +1,148 @@
+pack_id = "weighted-benchmark-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "weighted-detour-7x3"
+family = "weighted-detour"
+slice = "corpus"
+generator = "open-field"
+width = 7
+height = 3
+start = [0, 1]
+goal = [6, 1]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Cheaper detour around an expensive direct corridor"
+
+[[scenarios.cost_rectangles]]
+x = 1
+y = 1
+width = 5
+height = 1
+cost = 7
+
+[[scenarios]]
+scenario_id = "weighted-gap-wall-9x9"
+family = "weighted-chokepoint"
+slice = "corpus"
+generator = "gap-wall"
+width = 9
+height = 9
+start = [0, 4]
+goal = [8, 4]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Forced expensive chokepoint crossing through a weighted gap"
+gap_x = 4
+gap_y = 4
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 4
+width = 1
+height = 1
+cost = 9
+
+[[scenarios]]
+scenario_id = "weighted-terrain-bands-12x12"
+family = "structured-terrain"
+slice = "corpus"
+generator = "open-field"
+width = 12
+height = 12
+start = [0, 0]
+goal = [11, 11]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Broader structured terrain with wide rough-cost bands"
+
+[[scenarios.cost_rectangles]]
+x = 2
+y = 0
+width = 3
+height = 12
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 7
+y = 0
+width = 2
+height = 12
+cost = 6
+
+[[scenarios]]
+scenario_id = "weighted-ridge-bands-24x24"
+family = "weighted-ridge-bands"
+slice = "corpus"
+generator = "open-field"
+width = 24
+height = 24
+start = [0, 12]
+goal = [23, 12]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Broader terrain-like weighted ridges with cheaper top and bottom detours"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 4
+width = 4
+height = 16
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 10
+y = 2
+width = 5
+height = 18
+cost = 7
+
+[[scenarios.cost_rectangles]]
+x = 18
+y = 6
+width = 3
+height = 12
+cost = 5
+
+[[scenarios]]
+scenario_id = "weighted-warehouse-lanes-24x18"
+family = "weighted-warehouse-lanes"
+slice = "corpus"
+generator = "warehouse-aisles"
+width = 24
+height = 18
+start = [0, 6]
+goal = [23, 6]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Structured warehouse cross-aisle toll that rewards a longer cheaper lane switch"
+aisle_spacing = 4
+cross_aisle_spacing = 6
+
+[[scenarios.cost_rectangles]]
+x = 0
+y = 6
+width = 24
+height = 1
+cost = 9
+
+[[scenarios]]
+scenario_id = "weighted-comb-trap-20x10"
+family = "weighted-heuristic-traps"
+slice = "stress"
+generator = "comb-teeth"
+width = 20
+height = 10
+start = [0, 0]
+goal = [19, 0]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Adversarial comb with an expensive direct spine and a cheaper long detour"
+tooth_spacing = 4
+
+[[scenarios.cost_rectangles]]
+x = 1
+y = 0
+width = 18
+height = 1
+cost = 8

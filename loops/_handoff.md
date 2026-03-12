@@ -1,22 +1,22 @@
 # Loop handoff
 
-Last updated: 2026-03-11T20:10:33Z
+Last updated: 2026-03-12T16:04:58Z
 
 ## Current focus
-- `pathfinding-algorithm-bakeoff`: `C033` kept Topological Fracture Search as a deferred continuous-polygonal branch after reviewing `docs/exp-algo.md`; the next clean move is still weighted fixture and benchmark selection rather than direct TFS implementation
-- `benchmark-harness-foundation`: the harness now supports canonical report capture and pairwise comparisons across BFS, A*, bidirectional-BFS, JumpPointSearch, and rectangular-symmetry-reduction on the frozen `v0` pack
+- `pathfinding-algorithm-bakeoff`: `C046` reverted `weighted-astar-goal-bound-pruning-v0` after the candidate regressed every weighted benchmark while barely reducing search work, so the next clean move is reopened weighted selection; TFS remains deferred
+- `benchmark-harness-foundation`: the harness now supports canonical report capture and pairwise comparisons across the frozen uniform portfolio plus the weighted `Dijkstra`/`AStar` lane
 - `correctness-oracle-matrix`: `C002` kept shared path-validation helpers and closed `path-validation-helpers-v0`; the next clean move is manifest-aware correctness expansion or a later weighted-fixture packet
-- `map-corpus-excavation`: the next bounded follow-up is choosing whether to emit a broader fixture-manifest packet beyond the scenario pack
+- `map-corpus-excavation`: `C003` is still the latest closed corpus cycle, and its emitted packet `weighted-benchmark-pack-expansion-v0` is now implemented; the corpus lane should reopen only if the weighted evaluator needs further breadth
 - Execution mode: adaptive
 
 ## Reservations
 - (none)
 
 ## Active loops
-- `map-corpus-excavation`: ready; C001 closed with `docs/map-corpus-v0.md`
+- `map-corpus-excavation`: ready; `C001` through `C003` are closed, `weighted-benchmark-pack-expansion-v0` is implemented, and the next cycle should reopen only if the weighted evaluator still lacks breadth after the widened six-scenario pack
 - `correctness-oracle-matrix`: ready; `C001` and `C002` are closed, and shared correctness helpers now exist under `tests/support/`
-- `benchmark-harness-foundation`: ready; the benchmark lane now supports canonical multi-algorithm capture and pairwise comparison artifacts on the frozen `v0` pack
-- `pathfinding-algorithm-bakeoff`: ready; `C008` through `C033` are closed, `JumpPointSearch`, the materialized RSR specialist baseline, and the weighted `Dijkstra` foothold are implemented, while TFS is now tracked as a deferred continuous-polygonal branch behind a future foundation packet
+- `benchmark-harness-foundation`: ready; the benchmark lane now supports canonical multi-algorithm capture and pairwise comparison artifacts on the frozen uniform pack plus the weighted `Dijkstra`/`AStar` branch
+- `pathfinding-algorithm-bakeoff`: ready; `C046` is closed, the weighted `AStar` baseline is restored, and the next cycle should reopen weighted selection using the `C044` and `C046` evidence
 
 ## Blockers
 - (none)
@@ -32,6 +32,7 @@ Last updated: 2026-03-11T20:10:33Z
 - `docs/pathfinding-program.md` is the live program-level coordination document.
 - `docs/exp-algo.md` is the current research intake for Topological Fracture Search and should be treated as a deferred continuous-polygonal branch, not as a ready grid-algorithm packet.
 - `docs/map-corpus-v0.md` is the first concrete loop artifact and should be treated as the current corpus baseline.
+- `docs/weighted-corpus-v0.md` is the weighted-corpus follow-up artifact and should be treated as the current weighted starter shortlist for future corpus expansion work.
 - `docs/correctness-oracle-v0.md` is the current correctness baseline for all future algorithm and benchmark work.
 - `docs/benchmark-harness-v0.md` is the current benchmark baseline and includes the bootstrap Criterion measurement for `bfs/128x128-gap-wall`.
 - `fixtures/benchmark_scenario_pack_v0.toml` is the current manifest-backed scenario pack baseline for benchmark work.
@@ -71,11 +72,35 @@ Last updated: 2026-03-11T20:10:33Z
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C031-rectangular-symmetry-reduction-materialization-keep.md` captures the kept materialized RSR implementation wave and points the loop back to selection now that the residual RSR packet is closed.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C032-weighted-grid-and-dijkstra-keep.md` captures the first weighted-terrain packet and points the loop at weighted fixture and benchmark selection.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C033-topological-fracture-search-intake-keep.md` captures the TFS intake review and records that the algorithm needs polygon-scene corpus, Euclidean oracle, and environment-contract foundations before any implementation packet.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C034-weighted-benchmark-pack-selection-keep.md` captures the weighted follow-up selection cycle and emits `specs/weighted-benchmark-pack-v0/` as the next bounded packet.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C035-weighted-next-algorithm-selection-keep.md` captures the reopened weighted selection cycle and emits `specs/weighted-astar-v0/` as the next bounded packet now that the repo has a canonical weighted `Dijkstra` baseline artifact.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C036-weighted-astar-first-wave-keep.md` captures the first weighted `AStar` benchmark wave, keeps `weighted-astar-v0`, and points the next cycle at weighted evaluator-selection rather than another immediate weighted algorithm packet.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C037-weighted-pack-expansion-keep.md` captures the widened weighted comparison wave, keeps weighted `AStar` as the portfolio leader on `4/6` scenarios, and points the next cycle at explaining the `weighted-warehouse-lanes-24x18` and `weighted-comb-trap-20x10` losses.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C038-weighted-astar-loss-diagnostics-keep.md` captures the weighted diagnostic wave and shows that the widened-pack losses split into a warehouse-like weak-heuristic/stale-pop mode and a comb-like equal-`f` plateau mode.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C039-weighted-astar-cost-first-equal-f-revert.md` captures the reverted global comparator experiment and shows that flipping the weighted loss slices into wins is not enough if the frozen uniform `AStar` baseline collapses.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C040-weighted-only-guidance-selection-keep.md` captures the weighted-only tuning selection cycle and emits `specs/weighted-astar-guidance-v0/` as the next bounded packet.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C041-weighted-astar-guidance-revert.md` captures the reverted weighted-only guidance implementation wave and shows that the first all-weighted-grid gate preserves uniform control but drops the widened weighted standing from `4/6` wins to `3/6`.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C042-plateau-run-guidance-selection-keep.md` captures the reopened weighted selection cycle and emits `specs/weighted-astar-plateau-run-guidance-v0/` as the next bounded packet after narrowing the next branch to comb-like low-churn plateau guidance.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C043-weighted-astar-plateau-run-guidance-revert.md` captures the reverted plateau-run implementation wave and shows that the narrow goal-cost plateau gate preserves uniform control but fails to rescue either target weighted loss slice.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C044-post-c043-selection-keep.md` captures the post-`C043` selection cycle and emits `specs/weighted-astar-slack-churn-diagnostics-v0/` as the next bounded packet for the warehouse-like stale-pop/slack slice.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C045-post-c044-selection-keep.md` captures the post-`C044` selection cycle and emits `specs/weighted-astar-goal-bound-pruning-v0/` as the next bounded packet for the warehouse-like post-goal tail.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C046-weighted-astar-goal-bound-pruning-revert.md` captures the reverted incumbent-bound implementation wave and shows that the packet regressed every weighted benchmark while improving weighted visited nodes by only one node per slice.
 - `specs/bidirectional-bfs-v0/` is implemented and validated.
 - `specs/jump-point-search-v0/` remains as the broader ancestor spec, but it is now superseded for the current 4-way contract by `specs/jump-point-search-cardinal-pruning-v0/`.
 - `specs/jump-point-search-cardinal-pruning-v0/` is implemented and validated.
 - `specs/rectangular-symmetry-reduction-v0/` is implemented and validated.
 - `specs/path-validation-helpers-v0/` is implemented and validated.
+- `specs/weighted-benchmark-pack-v0/` is implemented and validated.
+- `specs/weighted-astar-v0/` is implemented and validated.
+- `specs/weighted-benchmark-pack-expansion-v0/` is implemented and validated.
+- `specs/weighted-astar-guidance-v0/` has been implemented, evaluated, and reverted; its failed-wave evidence is preserved under `loops/pathfinding-algorithm-bakeoff/artifacts/C041-*`.
+- `specs/weighted-astar-plateau-run-guidance-v0/` has been implemented, evaluated, and reverted; its failed-wave evidence is preserved under `loops/pathfinding-algorithm-bakeoff/artifacts/C043-*`.
+- `specs/weighted-astar-slack-churn-diagnostics-v0/` is implemented and validated through the phase-aware weighted diagnostics in `src/algorithms/astar.rs`, the widened weighted-pack assertions in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the refreshed `C044` scenario diagnostics.
+- `specs/weighted-astar-goal-bound-pruning-v0/` has been implemented, evaluated, and reverted; its failed-wave evidence is preserved under `loops/pathfinding-algorithm-bakeoff/artifacts/C046-*`.
+- `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json` is the canonical weighted `Dijkstra` report artifact on the frozen weighted pack.
+- `artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json` is the canonical weighted `AStar` report artifact on the same weighted pack and schema.
+- `artifacts/benchmark-reports/astar-vs-dijkstra-weighted-benchmark-pack-v0-alpha.md` is the widened weighted comparison summary on the six-scenario weighted pack and should be treated as the current weighted portfolio baseline.
+- `examples/inspect_weighted_astar.rs` is now the reusable diagnostics entry point for weighted scenario-level A* inspection work.
 - `examples/inspect_astar_rooms.rs` is now the reusable diagnostics entry point for scenario-level A* inspection work.
 - `examples/inspect_jump_point_search_rooms.rs` is now the reusable diagnostics entry point for scenario-level JPS inspection work.
 - `examples/inspect_shortest_path_surface.rs` is now the reusable diagnostics entry point for scenario-level shortest-path-surface topology analysis.

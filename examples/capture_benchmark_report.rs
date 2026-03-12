@@ -6,17 +6,33 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+pub use condor::benchmark_scenario_pack::ScenarioPackKind as PackKind;
 use condor::{
-    AStar, Bfs, BidirectionalBfs, JumpPointSearch, Pathfinder, RectangularSymmetryReduction,
-    SearchRequest, SearchResult, benchmark_capture::resolve_estimate_coverage,
+    AStar, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch, Pathfinder,
+    RectangularSymmetryReduction, SearchRequest, SearchResult,
+    benchmark_capture::resolve_estimate_coverage, benchmark_scenario_pack::BenchmarkScenarioPack,
 };
 use serde::{Deserialize, Serialize};
 
-#[path = "../benches/scenario_pack.rs"]
-mod scenario_pack;
-
 const BENCHMARK_COMMAND: &str = "cargo bench --bench baseline";
-const MANIFEST_PATH: &str = "fixtures/benchmark_scenario_pack_v0.toml";
+const UNIFORM_MANIFEST_PATH: &str = "fixtures/benchmark_scenario_pack_v0.toml";
+const WEIGHTED_MANIFEST_PATH: &str = "fixtures/weighted_benchmark_scenario_pack_v0.toml";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CaptureSelection {
+    pub pack_kind: PackKind,
+    pub algorithm: AlgorithmKind,
+    pub output_path: Option<PathBuf>,
+}
+
+impl CaptureSelection {
+    #[must_use]
+    pub fn resolved_output_path(&self, pack_id: &str) -> PathBuf {
+        self.output_path
+            .clone()
+            .unwrap_or_else(|| self.algorithm.default_output_path(pack_id))
+    }
+}
 
 #[derive(Debug, Serialize)]
 struct BenchmarkReport {
@@ -73,9 +89,159 @@ struct CriterionConfidenceInterval {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let pack = scenario_pack::load_scenario_pack()?;
-    let (algorithm, output_path) = algorithm_and_output_path_from_args(&pack.pack_id)?;
+    let args = env::args().skip(1).collect::<Vec<_>>();
+    let selection = capture_selection_from_args(&args)?;
+    let pack = selection.pack_kind.load()?;
+    let output_path = selection.resolved_output_path(&pack.pack_id);
+    capture_report_for_pack(
+        selection.pack_kind,
+        selection.algorithm,
+        pack,
+        &criterion_root(),
+        &output_path,
+    )?;
+    println!("{}", output_path.display());
 
+    Ok(())
+}
+
+pub fn capture_selection_from_args(args: &[String]) -> Result<CaptureSelection, Box<dyn Error>> {
+    match args {
+        [] => finalize_selection(None, None, None),
+        [single] => {
+            if let Some(pack_kind) = parse_pack_kind(single) {
+                return finalize_selection(Some(pack_kind), None, None);
+            }
+
+            match single.parse::<AlgorithmKind>() {
+                Ok(algorithm) => finalize_selection(None, Some(algorithm), None),
+                Err(_) => finalize_selection(None, None, Some(PathBuf::from(single))),
+            }
+        }
+        [first, second] => {
+            if let Some(pack_kind) = parse_pack_kind(first) {
+                return match second.parse::<AlgorithmKind>() {
+                    Ok(algorithm) => finalize_selection(Some(pack_kind), Some(algorithm), None),
+                    Err(_) => {
+                        finalize_selection(Some(pack_kind), None, Some(PathBuf::from(second)))
+                    }
+                };
+            }
+
+            match first.parse::<AlgorithmKind>() {
+                Ok(algorithm) => {
+                    finalize_selection(None, Some(algorithm), Some(PathBuf::from(second)))
+                }
+                Err(_) => Err(usage().into()),
+            }
+        }
+        [first, second, third] => {
+            let Some(pack_kind) = parse_pack_kind(first) else {
+                return Err(usage().into());
+            };
+            let algorithm = second
+                .parse::<AlgorithmKind>()
+                .map_err(|_| usage().to_string())?;
+            finalize_selection(Some(pack_kind), Some(algorithm), Some(PathBuf::from(third)))
+        }
+        _ => Err(usage().into()),
+    }
+}
+
+fn finalize_selection(
+    pack_kind: Option<PackKind>,
+    algorithm: Option<AlgorithmKind>,
+    output_path: Option<PathBuf>,
+) -> Result<CaptureSelection, Box<dyn Error>> {
+    let pack_kind = match (pack_kind, algorithm) {
+        (Some(pack_kind), _) => pack_kind,
+        (None, Some(AlgorithmKind::Dijkstra)) => PackKind::Weighted,
+        (None, _) => PackKind::Uniform,
+    };
+    let algorithm = algorithm.unwrap_or_else(|| AlgorithmKind::default_for_pack(pack_kind));
+
+    if !algorithm.supports_pack(pack_kind) {
+        return Err(format!(
+            "algorithm '{}' is not valid for the '{}' benchmark pack",
+            algorithm.name(),
+            pack_kind_name(pack_kind)
+        )
+        .into());
+    }
+
+    Ok(CaptureSelection {
+        pack_kind,
+        algorithm,
+        output_path,
+    })
+}
+
+fn parse_pack_kind(value: &str) -> Option<PackKind> {
+    match value {
+        "uniform" | "scenario-pack-v0-alpha" => Some(PackKind::Uniform),
+        "weighted" | "weighted-benchmark-pack-v0-alpha" => Some(PackKind::Weighted),
+        _ => None,
+    }
+}
+
+fn pack_kind_name(pack_kind: PackKind) -> &'static str {
+    match pack_kind {
+        PackKind::Uniform => "uniform",
+        PackKind::Weighted => "weighted",
+    }
+}
+
+fn manifest_path(pack_kind: PackKind) -> &'static str {
+    match pack_kind {
+        PackKind::Uniform => UNIFORM_MANIFEST_PATH,
+        PackKind::Weighted => WEIGHTED_MANIFEST_PATH,
+    }
+}
+
+fn usage() -> &'static str {
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction] [output-path]"
+}
+
+fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
+    let raw = fs::read_to_string(path).map_err(|error| {
+        format!(
+            "failed to read Criterion estimates for '{benchmark_id}' at '{}': {error}",
+            path.display()
+        )
+    })?;
+
+    serde_json::from_str(&raw).map_err(|error| {
+        format!(
+            "failed to parse Criterion estimates for '{benchmark_id}' at '{}': {error}",
+            path.display()
+        )
+        .into()
+    })
+}
+
+fn criterion_root() -> PathBuf {
+    env::var_os("CONDOR_CRITERION_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| Path::new("target").join("criterion"))
+}
+
+pub fn capture_report(
+    pack_kind: PackKind,
+    algorithm: AlgorithmKind,
+    criterion_root: &Path,
+    output_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let pack = pack_kind.load()?;
+    capture_report_for_pack(pack_kind, algorithm, pack, criterion_root, output_path)
+}
+
+fn capture_report_for_pack(
+    pack_kind: PackKind,
+    algorithm: AlgorithmKind,
+    pack: BenchmarkScenarioPack,
+    criterion_root: &Path,
+    output_path: &Path,
+) -> Result<(), Box<dyn Error>> {
     if pack.format_version != 1 {
         return Err(format!(
             "unexpected benchmark scenario-pack format version: {}",
@@ -90,7 +256,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .map(|scenario| scenario.benchmark_id(algorithm.name()))
         .collect::<Vec<_>>();
     let resolved_estimates =
-        resolve_estimate_coverage(&criterion_root(), algorithm.name(), benchmark_ids)?;
+        resolve_estimate_coverage(criterion_root, algorithm.name(), benchmark_ids)?;
 
     let scenarios = pack
         .scenarios
@@ -130,61 +296,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         benchmark_command: BENCHMARK_COMMAND.to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id: pack.pack_id,
-        manifest_path: MANIFEST_PATH.to_string(),
+        manifest_path: manifest_path(pack_kind).to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
         scenarios,
     };
 
-    write_report(&output_path, &report)?;
-    println!("{}", output_path.display());
-
-    Ok(())
-}
-
-fn algorithm_and_output_path_from_args(
-    pack_id: &str,
-) -> Result<(AlgorithmKind, PathBuf), Box<dyn Error>> {
-    let args = env::args().skip(1).collect::<Vec<_>>();
-    match args.as_slice() {
-        [] => {
-            let algorithm = AlgorithmKind::Bfs;
-            Ok((algorithm, algorithm.default_output_path(pack_id)))
-        }
-        [single] => match single.parse::<AlgorithmKind>() {
-            Ok(algorithm) => Ok((algorithm, algorithm.default_output_path(pack_id))),
-            Err(_) => Ok((AlgorithmKind::Bfs, PathBuf::from(single))),
-        },
-        [algorithm, output_path] => Ok((
-            algorithm.parse::<AlgorithmKind>()?,
-            PathBuf::from(output_path),
-        )),
-        _ => Err(
-            "usage: cargo run --example capture_benchmark_report -- [bfs|astar|bidirectional-bfs|jump-point-search|rectangular-symmetry-reduction] [output-path]".into(),
-        ),
-    }
-}
-
-fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
-    let raw = fs::read_to_string(path).map_err(|error| {
-        format!(
-            "failed to read Criterion estimates for '{benchmark_id}' at '{}': {error}",
-            path.display()
-        )
-    })?;
-
-    serde_json::from_str(&raw).map_err(|error| {
-        format!(
-            "failed to parse Criterion estimates for '{benchmark_id}' at '{}': {error}",
-            path.display()
-        )
-        .into()
-    })
-}
-
-fn criterion_root() -> PathBuf {
-    env::var_os("CONDOR_CRITERION_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new("target").join("criterion"))
+    write_report(output_path, &report)
 }
 
 fn write_report(path: &Path, report: &BenchmarkReport) -> Result<(), Box<dyn Error>> {
@@ -197,30 +314,57 @@ fn write_report(path: &Path, report: &BenchmarkReport) -> Result<(), Box<dyn Err
     Ok(())
 }
 
-#[derive(Debug, Clone, Copy)]
-enum AlgorithmKind {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AlgorithmKind {
     Bfs,
     AStar,
     BidirectionalBfs,
+    Dijkstra,
     JumpPointSearch,
     RectangularSymmetryReduction,
 }
 
 impl AlgorithmKind {
-    fn name(self) -> &'static str {
+    #[must_use]
+    pub fn name(self) -> &'static str {
         match self {
             Self::Bfs => "bfs",
             Self::AStar => "astar",
             Self::BidirectionalBfs => "bidirectional-bfs",
+            Self::Dijkstra => "dijkstra",
             Self::JumpPointSearch => "jump-point-search",
             Self::RectangularSymmetryReduction => "rectangular-symmetry-reduction",
         }
     }
 
-    fn default_output_path(self, pack_id: &str) -> PathBuf {
+    #[must_use]
+    pub fn default_for_pack(pack_kind: PackKind) -> Self {
+        match pack_kind {
+            PackKind::Uniform => Self::Bfs,
+            PackKind::Weighted => Self::Dijkstra,
+        }
+    }
+
+    #[must_use]
+    pub fn default_output_path(self, pack_id: &str) -> PathBuf {
         Path::new("artifacts")
             .join("benchmark-reports")
             .join(format!("{}-{pack_id}.json", self.name()))
+    }
+
+    #[must_use]
+    pub fn supports_pack(self, pack_kind: PackKind) -> bool {
+        match pack_kind {
+            PackKind::Uniform => matches!(
+                self,
+                Self::Bfs
+                    | Self::AStar
+                    | Self::BidirectionalBfs
+                    | Self::JumpPointSearch
+                    | Self::RectangularSymmetryReduction
+            ),
+            PackKind::Weighted => matches!(self, Self::Dijkstra | Self::AStar),
+        }
     }
 
     fn search(self, grid: &condor::Grid, request: SearchRequest) -> SearchResult {
@@ -228,6 +372,7 @@ impl AlgorithmKind {
             Self::Bfs => Bfs.search(grid, request),
             Self::AStar => AStar.search(grid, request),
             Self::BidirectionalBfs => BidirectionalBfs.search(grid, request),
+            Self::Dijkstra => Dijkstra.search(grid, request),
             Self::JumpPointSearch => JumpPointSearch.search(grid, request),
             Self::RectangularSymmetryReduction => {
                 RectangularSymmetryReduction.search(grid, request)
@@ -244,6 +389,7 @@ impl std::str::FromStr for AlgorithmKind {
             "bfs" => Ok(Self::Bfs),
             "astar" => Ok(Self::AStar),
             "bidirectional-bfs" => Ok(Self::BidirectionalBfs),
+            "dijkstra" => Ok(Self::Dijkstra),
             "jump-point-search" => Ok(Self::JumpPointSearch),
             "rectangular-symmetry-reduction" => Ok(Self::RectangularSymmetryReduction),
             _ => Err(format!("unsupported algorithm '{value}'")),

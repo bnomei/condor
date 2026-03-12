@@ -1,6 +1,6 @@
 use std::{
     cmp::Ordering,
-    collections::{BTreeMap, BinaryHeap, VecDeque},
+    collections::{BTreeMap, BinaryHeap},
 };
 
 use crate::{
@@ -18,17 +18,26 @@ pub struct AStarDiagnostics {
     pub frontier_pushes: usize,
     pub frontier_pops: usize,
     pub stale_pops_skipped: usize,
+    pub stale_pops_before_goal_discovery: usize,
+    pub stale_pops_after_goal_discovery: usize,
     pub peak_frontier_len: usize,
     pub relaxation_attempts: usize,
     pub relaxations_accepted: usize,
     pub distinct_estimated_total_costs_popped: usize,
     pub max_equal_f_pop_run: usize,
     pub goal_cost_plateau_pops: usize,
+    pub goal_first_discovery_visited_nodes: Option<usize>,
+    pub goal_first_discovery_path_cost: Option<usize>,
+    pub goal_first_discovery_frontier_len: Option<usize>,
+    pub visited_nodes_before_goal_discovery: usize,
+    pub visited_nodes_after_goal_discovery: usize,
     pub heuristic_slack_zero_pops: usize,
     pub heuristic_slack_1_to_4_pops: usize,
     pub heuristic_slack_5_to_16_pops: usize,
     pub heuristic_slack_17_plus_pops: usize,
     pub heuristic_slack_sum: usize,
+    pub heuristic_slack_sum_before_goal_discovery: usize,
+    pub heuristic_slack_sum_after_goal_discovery: usize,
     pub max_heuristic_slack: usize,
 }
 
@@ -112,7 +121,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     let mut current_equal_f_pop_run = 0usize;
     let mut popped_by_estimated_total_cost = TRACK_DIAGNOSTICS.then(BTreeMap::new);
     let goal_distance_map =
-        TRACK_DIAGNOSTICS.then(|| reverse_distance_map_from_goal(grid, request.goal));
+        TRACK_DIAGNOSTICS.then(|| reverse_cost_map_from_goal(grid, request.goal));
 
     best_costs[start_index] = 0;
 
@@ -129,9 +138,17 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         if entry.cost_so_far != best_costs[entry.index] {
             if TRACK_DIAGNOSTICS {
                 diagnostics.stale_pops_skipped += 1;
+                if diagnostics.goal_first_discovery_visited_nodes.is_some() {
+                    diagnostics.stale_pops_after_goal_discovery += 1;
+                } else {
+                    diagnostics.stale_pops_before_goal_discovery += 1;
+                }
             }
             continue;
         }
+
+        let before_goal_discovery =
+            TRACK_DIAGNOSTICS && diagnostics.goal_first_discovery_visited_nodes.is_none();
 
         if TRACK_DIAGNOSTICS {
             if last_popped_estimated_total_cost == Some(entry.estimated_total_cost) {
@@ -157,6 +174,11 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let heuristic_slack =
                 true_remaining_cost.saturating_sub(manhattan_distance(current, request.goal));
             diagnostics.heuristic_slack_sum += heuristic_slack;
+            if before_goal_discovery {
+                diagnostics.heuristic_slack_sum_before_goal_discovery += heuristic_slack;
+            } else {
+                diagnostics.heuristic_slack_sum_after_goal_discovery += heuristic_slack;
+            }
             diagnostics.max_heuristic_slack = diagnostics.max_heuristic_slack.max(heuristic_slack);
 
             match heuristic_slack {
@@ -168,6 +190,13 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         }
 
         visited_nodes += 1;
+        if TRACK_DIAGNOSTICS {
+            if before_goal_discovery {
+                diagnostics.visited_nodes_before_goal_discovery += 1;
+            } else {
+                diagnostics.visited_nodes_after_goal_discovery += 1;
+            }
+        }
 
         if entry.index == goal_index {
             break;
@@ -184,21 +213,34 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let neighbor_index = grid
                 .index_of(neighbor)
                 .expect("walkable neighbors must exist inside the grid");
-            let next_cost = entry.cost_so_far + 1;
+            let edge_cost = grid
+                .traversal_cost(neighbor)
+                .expect("walkable neighbors must have a traversal cost");
+            let next_cost = entry.cost_so_far + edge_cost;
 
             if next_cost >= best_costs[neighbor_index] {
                 continue;
             }
 
+            let heuristic_cost = manhattan_distance(neighbor, request.goal);
+            let estimated_total_cost = next_cost + heuristic_cost;
+
             best_costs[neighbor_index] = next_cost;
             parents[neighbor_index] = Some(entry.index);
-            let heuristic_cost = manhattan_distance(neighbor, request.goal);
+            let first_goal_discovery = TRACK_DIAGNOSTICS
+                && neighbor_index == goal_index
+                && diagnostics.goal_first_discovery_visited_nodes.is_none();
             frontier.push(FrontierEntry {
                 heuristic_cost,
-                estimated_total_cost: next_cost + heuristic_cost,
+                estimated_total_cost,
                 cost_so_far: next_cost,
                 index: neighbor_index,
             });
+            if first_goal_discovery {
+                diagnostics.goal_first_discovery_visited_nodes = Some(visited_nodes);
+                diagnostics.goal_first_discovery_path_cost = Some(next_cost);
+                diagnostics.goal_first_discovery_frontier_len = Some(frontier.len());
+            }
 
             if TRACK_DIAGNOSTICS {
                 diagnostics.relaxations_accepted += 1;
@@ -217,7 +259,13 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         }
 
         SearchResult::found(
-            reconstruct_path(grid, &parents, start_index, goal_index),
+            reconstruct_path(
+                grid,
+                &parents,
+                start_index,
+                goal_index,
+                best_costs[goal_index],
+            ),
             visited_nodes,
         )
     };
@@ -258,6 +306,7 @@ fn reconstruct_path(
     parents: &[Option<usize>],
     start_index: usize,
     goal_index: usize,
+    total_cost: usize,
 ) -> Path {
     let mut current_index = goal_index;
     let mut steps = vec![grid.point_from_index(goal_index)];
@@ -269,39 +318,58 @@ fn reconstruct_path(
     }
 
     steps.reverse();
-    Path::from_steps(steps)
+    Path::from_steps_with_cost(steps, total_cost)
 }
 
-fn reverse_distance_map_from_goal(grid: &Grid, goal: Point) -> Vec<Option<usize>> {
-    let mut distances = vec![None; grid.cell_count()];
+fn reverse_cost_map_from_goal(grid: &Grid, goal: Point) -> Vec<Option<usize>> {
+    let mut costs = vec![None; grid.cell_count()];
     let Some(goal_index) = grid.index_of(goal) else {
-        return distances;
+        return costs;
     };
     if !grid.is_walkable(goal) {
-        return distances;
+        return costs;
     }
 
-    let mut queue = VecDeque::from([goal_index]);
-    distances[goal_index] = Some(0);
+    let mut frontier = BinaryHeap::from([FrontierEntry {
+        heuristic_cost: 0,
+        estimated_total_cost: 0,
+        cost_so_far: 0,
+        index: goal_index,
+    }]);
+    costs[goal_index] = Some(0);
 
-    while let Some(index) = queue.pop_front() {
+    while let Some(entry) = frontier.pop() {
+        if costs[entry.index] != Some(entry.cost_so_far) {
+            continue;
+        }
+
+        let index = entry.index;
         let point = grid.point_from_index(index);
-        let distance = distances[index].expect("queued nodes must have a distance");
+        let cost_from_point = costs[index].expect("queued nodes must have a cost");
+        let reverse_edge_cost = grid
+            .traversal_cost(point)
+            .expect("walkable reverse frontier nodes must have a traversal cost");
 
         for neighbor in grid.neighbors4(point) {
             let neighbor_index = grid
                 .index_of(neighbor)
                 .expect("walkable neighbors must exist inside the grid");
-            if distances[neighbor_index].is_some() {
+            let next_cost = cost_from_point + reverse_edge_cost;
+            if costs[neighbor_index].is_some_and(|best| next_cost >= best) {
                 continue;
             }
 
-            distances[neighbor_index] = Some(distance + 1);
-            queue.push_back(neighbor_index);
+            costs[neighbor_index] = Some(next_cost);
+            frontier.push(FrontierEntry {
+                heuristic_cost: 0,
+                estimated_total_cost: next_cost,
+                cost_so_far: next_cost,
+                index: neighbor_index,
+            });
         }
     }
 
-    distances
+    costs
 }
 
 fn manhattan_distance(from: Point, to: Point) -> usize {
@@ -415,6 +483,28 @@ mod tests {
     }
 
     #[test]
+    fn prefers_a_cheaper_weighted_detour() {
+        let mut grid = Grid::new(5, 3);
+        assert!(grid.set_traversal_cost(Point::new(1, 1), 5));
+        assert!(grid.set_traversal_cost(Point::new(2, 1), 5));
+        assert!(grid.set_traversal_cost(Point::new(3, 1), 5));
+
+        let astar = AStar;
+        let result = astar.search(
+            &grid,
+            SearchRequest::new(Point::new(0, 1), Point::new(4, 1)),
+        );
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(6));
+        let path = result.path.expect("path should exist");
+        assert_eq!(path.cost(), 6);
+        assert!(
+            path.steps().contains(&Point::new(0, 0)) || path.steps().contains(&Point::new(0, 2))
+        );
+    }
+
+    #[test]
     fn inspection_tracks_frontier_churn_metrics() {
         let mut grid = Grid::new(5, 5);
         for y in 0..5 {
@@ -450,6 +540,65 @@ mod tests {
             inspection.diagnostics.frontier_pops
                 >= inspection.result.stats.visited_nodes
                     + inspection.diagnostics.stale_pops_skipped
+        );
+        assert_eq!(
+            inspection.diagnostics.stale_pops_before_goal_discovery
+                + inspection.diagnostics.stale_pops_after_goal_discovery,
+            inspection.diagnostics.stale_pops_skipped
+        );
+        assert_eq!(
+            inspection.diagnostics.visited_nodes_before_goal_discovery
+                + inspection.diagnostics.visited_nodes_after_goal_discovery,
+            inspection.result.stats.visited_nodes
+        );
+    }
+
+    #[test]
+    fn inspection_reports_weighted_path_cost() {
+        let mut grid = Grid::new(5, 3);
+        assert!(grid.set_traversal_cost(Point::new(1, 1), 5));
+        assert!(grid.set_traversal_cost(Point::new(2, 1), 5));
+        assert!(grid.set_traversal_cost(Point::new(3, 1), 5));
+
+        let inspection = AStar.inspect(
+            &grid,
+            SearchRequest::new(Point::new(0, 1), Point::new(4, 1)),
+        );
+
+        assert!(inspection.result.is_found());
+        assert_eq!(inspection.result.stats.path_cost, Some(6));
+        assert_eq!(inspection.result.path.expect("path should exist").cost(), 6);
+        assert!(inspection.diagnostics.max_heuristic_slack > 0);
+        assert_eq!(
+            inspection.diagnostics.goal_first_discovery_path_cost,
+            Some(6)
+        );
+        assert!(
+            inspection
+                .diagnostics
+                .goal_first_discovery_visited_nodes
+                .is_some()
+        );
+        assert!(
+            inspection
+                .diagnostics
+                .goal_first_discovery_frontier_len
+                .is_some()
+        );
+        assert_eq!(
+            inspection.diagnostics.visited_nodes_before_goal_discovery
+                + inspection.diagnostics.visited_nodes_after_goal_discovery,
+            inspection.result.stats.visited_nodes
+        );
+        assert!(inspection.diagnostics.visited_nodes_after_goal_discovery > 0);
+        assert!(
+            inspection
+                .diagnostics
+                .heuristic_slack_sum_before_goal_discovery
+                + inspection
+                    .diagnostics
+                    .heuristic_slack_sum_after_goal_discovery
+                == inspection.diagnostics.heuristic_slack_sum
         );
     }
 }

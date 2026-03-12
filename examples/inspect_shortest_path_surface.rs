@@ -6,16 +6,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use condor::{Bfs, Grid, JumpPointSearch, Pathfinder, Point};
-
-#[path = "../benches/scenario_pack.rs"]
-mod scenario_pack;
+use condor::{Bfs, Grid, JumpPointSearch, Pathfinder, Point, benchmark_scenario_pack};
 
 const DEFAULT_SCENARIO_ID: &str = "corpus-rooms-84x60";
 const DEFAULT_OUTPUT_DIR: &str = "loops/pathfinding-algorithm-bakeoff/artifacts";
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let pack = scenario_pack::load_scenario_pack()?;
+    let pack = benchmark_scenario_pack::load_scenario_pack()?;
     let (scenario_id, output_path) = scenario_and_output_path_from_args();
     let scenario = pack
         .scenarios
@@ -238,7 +235,7 @@ fn classify_topology_kind(grid: &Grid, point: Point) -> TopologyKind {
 fn render_report(
     pack_id: &str,
     format_version: u32,
-    scenario: &scenario_pack::BenchmarkScenario,
+    scenario: &benchmark_scenario_pack::BenchmarkScenario,
     report: &ShortestPathSurfaceReport,
     bfs_visited_nodes: usize,
     jps_visited_nodes: usize,

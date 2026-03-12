@@ -1,9 +1,26 @@
 use std::error::Error;
 
-use condor::{Bfs, Cell, Grid, Pathfinder, Point, SearchRequest};
+use crate::{Bfs, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 use serde::Deserialize;
 
 const MANIFEST: &str = include_str!("../fixtures/benchmark_scenario_pack_v0.toml");
+const WEIGHTED_MANIFEST: &str =
+    include_str!("../fixtures/weighted_benchmark_scenario_pack_v0.toml");
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScenarioPackKind {
+    Uniform,
+    Weighted,
+}
+
+impl ScenarioPackKind {
+    pub fn load(self) -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+        match self {
+            Self::Uniform => load_scenario_pack(),
+            Self::Weighted => load_weighted_scenario_pack(),
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct BenchmarkScenarioPack {
@@ -64,11 +81,23 @@ struct ScenarioSpec {
     gap_x: Option<usize>,
     gap_y: Option<usize>,
     tooth_spacing: Option<usize>,
+    #[serde(default)]
+    cost_rectangles: Vec<CostRectangle>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct CostRectangle {
+    x: usize,
+    y: usize,
+    width: usize,
+    height: usize,
+    cost: usize,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum GeneratorKind {
+    OpenField,
     DensityScatter,
     RoomsAndCorridors,
     WarehouseAisles,
@@ -77,7 +106,15 @@ enum GeneratorKind {
 }
 
 pub fn load_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
-    let pack: ScenarioPackManifest = toml::from_str(MANIFEST)?;
+    load_scenario_pack_from_str(MANIFEST)
+}
+
+pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    load_scenario_pack_from_str(WEIGHTED_MANIFEST)
+}
+
+fn load_scenario_pack_from_str(manifest: &str) -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    let pack: ScenarioPackManifest = toml::from_str(manifest)?;
     if pack.format_version != 1 {
         return Err(format!(
             "unexpected benchmark scenario-pack format version: {}",
@@ -112,12 +149,15 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
         .into());
     }
 
-    if spec.cost_model != "uniform" {
-        return Err(format!(
-            "scenario '{}' uses unsupported cost model '{}'",
-            spec.scenario_id, spec.cost_model
-        )
-        .into());
+    match spec.cost_model.as_str() {
+        "uniform" | "weighted" => {}
+        _ => {
+            return Err(format!(
+                "scenario '{}' uses unsupported cost model '{}'",
+                spec.scenario_id, spec.cost_model
+            )
+            .into());
+        }
     }
 
     if spec.benchmark_reason.trim().is_empty() {
@@ -133,6 +173,7 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
     let mut grid = Grid::new(spec.width, spec.height);
 
     match spec.generator {
+        GeneratorKind::OpenField => {}
         GeneratorKind::DensityScatter => build_density_scatter(&mut grid, &spec, start, goal)?,
         GeneratorKind::RoomsAndCorridors => build_rooms_and_corridors(&mut grid, &spec)?,
         GeneratorKind::WarehouseAisles => build_warehouse_aisles(&mut grid, &spec)?,
@@ -140,8 +181,14 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
         GeneratorKind::CombTeeth => build_comb_teeth(&mut grid, &spec)?,
     }
 
+    apply_cost_rectangles(&mut grid, &spec)?;
+
     let request = SearchRequest::new(start, goal);
-    let result = Bfs.search(&grid, request);
+    let result = match spec.cost_model.as_str() {
+        "uniform" => Bfs.search(&grid, request),
+        "weighted" => Dijkstra.search(&grid, request),
+        _ => unreachable!("cost model already validated"),
+    };
     if !result.is_found() {
         return Err(format!(
             "scenario '{}' should be reachable for the benchmark pack",
@@ -277,6 +324,41 @@ fn build_comb_teeth(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn 
 
 fn point(raw: [usize; 2]) -> Point {
     Point::new(raw[0], raw[1])
+}
+
+fn apply_cost_rectangles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {
+    if spec.cost_model == "uniform" && !spec.cost_rectangles.is_empty() {
+        return Err(format!(
+            "scenario '{}' declares cost rectangles but uses uniform cost",
+            spec.scenario_id
+        )
+        .into());
+    }
+
+    for rectangle in &spec.cost_rectangles {
+        for y in rectangle.y..rectangle.y + rectangle.height {
+            for x in rectangle.x..rectangle.x + rectangle.width {
+                let point = Point::new(x, y);
+                if !grid.contains(point) {
+                    return Err(format!(
+                        "cost rectangle for scenario '{}' extends outside the grid at ({x}, {y})",
+                        spec.scenario_id
+                    )
+                    .into());
+                }
+
+                if !grid.set_traversal_cost(point, rectangle.cost) {
+                    return Err(format!(
+                        "scenario '{}' assigns traversal cost to a blocked or invalid cell at ({x}, {y})",
+                        spec.scenario_id
+                    )
+                    .into());
+                }
+            }
+        }
+    }
+
+    Ok(())
 }
 
 fn set_blocked(grid: &mut Grid, point: Point) -> Result<(), Box<dyn Error>> {
