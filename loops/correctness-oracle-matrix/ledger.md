@@ -15,12 +15,13 @@ Meta:
 ## Current baseline
 - `C001` defined the `v0` correctness taxonomy in `docs/correctness-oracle-v0.md`
 - `C002` kept reusable path-validation helpers and closed `path-validation-helpers-v0` through `loops/correctness-oracle-matrix/artifacts/C002-path-validation-helpers-keep.md`
+- `C003` keeps and closes `weighted-correctness-fixture-pack-v0` through `loops/correctness-oracle-matrix/artifacts/C003-weighted-correctness-fixture-selection-keep.md`
 
 ## Best known result
-- `C002`: shared integration-test helpers now centralize valid-path, exact-cost, and no-path assertions without weakening the starter fixture pack
+- `C003`: the weighted lane now has manifest-backed exact-cost plus valid-path correctness coverage across the frozen six-scenario weighted pack while preserving toy no-path coverage
 
 ## Active hypothesis
-- With the `v0` taxonomy frozen and shared helper support now landed, the next leverage is manifest-aware correctness expansion or a weighted-fixture packet once weighted semantics become real.
+- With weighted semantics now real and the first weighted correctness packet landed, the next leverage is deciding whether uniform benchmark-scale smoke fixtures need the same treatment or whether correctness can stay stable until a new problem model or fixture schema is introduced.
 
 ## In Flight
 - none
@@ -34,7 +35,10 @@ Meta:
 - (none)
 
 ## Next cycle
-- Choose whether `C003` should map correctness fixture classes onto manifest-aware smoke fixtures now or wait until weighted semantics justify a broader correctness packet.
+- Choose whether to map the same manifest-aware smoke-fixture idea onto selected uniform benchmark scenarios or leave the correctness lane stable until a later fixture-schema or problem-model packet is ready.
 
 ## Spec candidates
-- (none)
+- `weighted-correctness-fixture-pack-v0`
+  - Status: implemented
+  - Location: `specs/weighted-correctness-fixture-pack-v0/`
+  - Reason: weighted semantics are now part of the public contract, so the repo can extend weighted correctness beyond tiny toy fixtures without inventing a broader manifest schema first

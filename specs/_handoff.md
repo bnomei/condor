@@ -1,9 +1,9 @@
 # Program handoff
 
-Last updated: 2026-03-12T16:04:58Z
+Last updated: 2026-03-12T17:03:55Z
 
 ## Current focus
-- No active spec reservations. `weighted-astar-goal-bound-pruning-v0` is now implemented, evaluated, and reverted by `C046`; the next clean move is weighted-branch reselection rather than another ready spec task.
+- No active spec reservations. `benchmark-candidate-wave-reporting-v0` is now implemented and validated, and the next clean move is to leave spec work idle until the bakeoff or another loop emits a new bounded packet.
 - Execution mode: adaptive (cap: 1, bundle depth: 1)
 
 ## Reservations
@@ -101,6 +101,20 @@ Last updated: 2026-03-12T16:04:58Z
   - Covers: R002, R003, R004
 - `weighted-astar-goal-bound-pruning-v0/T003`: mayor verification passed
   - Covers: R003, R004, R005
+- `weighted-correctness-fixture-pack-v0/T001`: mayor verification passed
+  - Covers: R002, R004, R005
+- `weighted-correctness-fixture-pack-v0/T002`: mayor verification passed
+  - Covers: R001, R002, R003, R004
+- `benchmark-portfolio-summary-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R003, R004, R005
+- `benchmark-portfolio-summary-v0/T002`: mayor verification passed
+  - Covers: R006
+- `benchmark-candidate-wave-reporting-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R003, R004, R005
+- `benchmark-candidate-wave-reporting-v0/T002`: mayor verification passed
+  - Covers: R003, R004, R005
+- `benchmark-candidate-wave-reporting-v0/T003`: mayor verification passed
+  - Covers: R006
 
 ## Blockers
 - (none)
@@ -115,6 +129,8 @@ Last updated: 2026-03-12T16:04:58Z
 - `benchmark-report-schema-v0` is implemented and validated through `src/benchmark_scenario_pack.rs`, `examples/capture_benchmark_report.rs`, and `artifacts/benchmark-reports/bfs-scenario-pack-v0-alpha.json`.
 - `astar-v0` is implemented and validated through `src/algorithms/astar.rs` plus the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`.
 - `algorithm-comparison-benchmark-v0` is implemented and validated through the multi-algorithm `benches/baseline.rs`, the parameterized `examples/capture_benchmark_report.rs`, and the paired BFS/A* report artifacts in `artifacts/benchmark-reports/`.
+- `benchmark-portfolio-summary-v0` is now implemented and validated through `examples/support/benchmark_report_support.rs`, `examples/summarize_benchmark_portfolio.rs`, and `artifacts/benchmark-reports/portfolio-summary-scenario-pack-v0-alpha.md`.
+- `benchmark-candidate-wave-reporting-v0` is now implemented and validated through `examples/support/benchmark_report_support.rs`, `examples/compare_candidate_benchmark_reports.rs`, `tests/benchmark_candidate_wave_reporting_v0.rs`, and `artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha-vs-c039-candidate.md`.
 - `bidirectional-bfs-v0` is implemented and validated through `src/algorithms/bidirectional_bfs.rs`, the shared correctness fixture pack in `tests/correctness_fixture_pack_v0.rs`, and the canonical report artifact `artifacts/benchmark-reports/bidirectional-bfs-scenario-pack-v0-alpha.json`.
 - `path-validation-helpers-v0` is implemented and validated through `tests/support/mod.rs` plus the refactored `tests/correctness_fixture_pack_v0.rs`.
 - `jump-point-search-v0` was emitted from `pathfinding-algorithm-bakeoff/C013`, but it is now superseded for the current 4-way contract by `jump-point-search-cardinal-pruning-v0`, which was emitted from `C024`.
@@ -129,6 +145,8 @@ Last updated: 2026-03-12T16:04:58Z
 - `weighted-astar-v0` is now implemented and validated through weighted-cost support in `src/algorithms/astar.rs`, the shared weighted toy fixture pack in `tests/weighted_cost_fixture_pack_v0.rs`, the weighted benchmark lane in `benches/baseline.rs`, and the canonical artifacts `artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json` plus `artifacts/benchmark-reports/astar-vs-dijkstra-weighted-benchmark-pack-v0-alpha.md`.
 - `weighted-benchmark-pack-expansion-v0` was emitted from `map-corpus-excavation/C003` to widen the exploratory weighted evaluator before adding another weighted algorithm family or a generalized weighted fixture-manifest packet.
 - `weighted-benchmark-pack-expansion-v0` is now implemented and validated through the widened manifest in `fixtures/weighted_benchmark_scenario_pack_v0.toml`, the expanded scenario-pack verification in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the refreshed weighted artifacts `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json`, `artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json`, and `artifacts/benchmark-reports/astar-vs-dijkstra-weighted-benchmark-pack-v0-alpha.md`.
+- `weighted-correctness-fixture-pack-v0` was emitted from `correctness-oracle-matrix/C003` after the weighted semantics and frozen six-scenario weighted pack made manifest-backed weighted smoke correctness the highest-leverage next packet.
+- `weighted-correctness-fixture-pack-v0` is now implemented and validated through `tests/weighted_correctness_fixture_pack_v0.rs`, the preserved weighted toy oracle surface in `tests/weighted_cost_fixture_pack_v0.rs`, and the exact-cost expectations frozen in the new integration pack.
 - `weighted-astar-guidance-v0` was emitted from `pathfinding-algorithm-bakeoff/C040` after `C038` isolated the current weighted failures and `C039` showed that the strongest positive tuning signal must be gated to weighted mode so the uniform `AStar` baseline stays intact.
 - `weighted-astar-guidance-v0` was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C041` after the first weighted-only gate preserved uniform search-shape control but reduced the widened weighted standing from `4/6` wins to `3/6`; the failed-wave evidence is preserved under `loops/pathfinding-algorithm-bakeoff/artifacts/C041-*`.
 - `weighted-astar-plateau-run-guidance-v0` was emitted from `pathfinding-algorithm-bakeoff/C042` after the repo narrowed the next branch to comb-like low-churn plateau guidance instead of another broad weighted gate, another weighted family, or wider evaluator work.

@@ -4,7 +4,7 @@ Pack: `scenario-pack-v0-alpha`
 Algorithms: `bfs`, `astar`, `bidirectional-bfs`
 Command: `cargo bench --bench baseline`
 Manifest: `fixtures/benchmark_scenario_pack_v0.toml`
-Captured_at: `bfs`: `1773242963`, `astar`: `1773242963`, `bidirectional-bfs`: `1773242963`
+Captured_at: `bfs`: `1773254381`, `astar`: `1773254218`, `bidirectional-bfs`: `1773254381`
 Scenario count: `5`
 
 ## Overall Wins
@@ -29,8 +29,8 @@ Scenario count: `5`
 
 | Scenario | Family | Slice | Winner | Winning slope (us) | Ranking | Path-cost consistency |
 | --- | --- | --- | --- | ---: | --- | --- |
-| `corpus-density-96` | `synthetic-density` | `corpus` | `astar` | `14.68` | `astar` 14.68 us (191 nodes) < `bidirectional-bfs` 227.37 us (5353 nodes) < `bfs` 254.39 us (6418 nodes) | `ok` |
-| `corpus-rooms-84x60` | `synthetic-rooms` | `corpus` | `bfs` | `132.73` | `bfs` 132.73 us (4698 nodes) < `bidirectional-bfs` 138.64 us (4687 nodes) < `astar` 356.39 us (4000 nodes) | `ok` |
-| `corpus-warehouse-96x64` | `structured-warehouse` | `corpus` | `astar` | `14.11` | `astar` 14.11 us (159 nodes) < `bfs` 149.35 us (5304 nodes) < `bidirectional-bfs` 161.09 us (5251 nodes) | `ok` |
-| `corpus-gap-wall-128` | `synthetic-chokepoint` | `corpus` | `astar` | `22.71` | `astar` 22.71 us (255 nodes) < `bidirectional-bfs` 355.21 us (12160 nodes) < `bfs` 440.64 us (16255 nodes) | `ok` |
-| `stress-comb-80x48` | `adversarial-comb` | `stress` | `astar` | `6.23` | `astar` 6.23 us (80 nodes) < `bidirectional-bfs` 39.77 us (1220 nodes) < `bfs` 60.60 us (2033 nodes) | `ok` |
+| `corpus-density-96` | `synthetic-density` | `corpus` | `astar` | `53.84` | `astar` 53.84 us (191 nodes) < `bidirectional-bfs` 223.57 us (5353 nodes) < `bfs` 243.36 us (6418 nodes) | `ok` |
+| `corpus-rooms-84x60` | `synthetic-rooms` | `corpus` | `bfs` | `123.96` | `bfs` 123.96 us (4698 nodes) < `bidirectional-bfs` 139.13 us (4687 nodes) < `astar` 1860.29 us (4000 nodes) | `ok` |
+| `corpus-warehouse-96x64` | `structured-warehouse` | `corpus` | `astar` | `57.69` | `astar` 57.69 us (159 nodes) < `bfs` 140.67 us (5304 nodes) < `bidirectional-bfs` 166.24 us (5251 nodes) | `ok` |
+| `corpus-gap-wall-128` | `synthetic-chokepoint` | `corpus` | `astar` | `128.54` | `astar` 128.54 us (255 nodes) < `bidirectional-bfs` 340.77 us (12160 nodes) < `bfs` 451.39 us (16255 nodes) | `ok` |
+| `stress-comb-80x48` | `adversarial-comb` | `stress` | `astar` | `38.82` | `astar` 38.82 us (80 nodes) < `bidirectional-bfs` 43.19 us (1220 nodes) < `bfs` 61.05 us (2033 nodes) | `ok` |

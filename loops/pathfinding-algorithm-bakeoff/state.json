@@ -2,20 +2,20 @@
   "loop_id": "pathfinding-algorithm-bakeoff",
   "kind": "explore",
   "status": "ready",
-  "current_cycle": 46,
+  "current_cycle": 50,
   "owner": "codex",
   "resource_locks": [],
   "created_at": "2026-03-11T13:21:15Z",
-  "updated_at": "2026-03-12T16:04:58Z",
+  "updated_at": "2026-03-12T17:11:12Z",
   "active_cycle": null,
   "latest_baseline": {
     "status": "captured",
-    "cycle_id": "C046",
-    "artifact": "loops/pathfinding-algorithm-bakeoff/artifacts/C046-weighted-astar-goal-bound-pruning-revert.md"
+    "cycle_id": "C050",
+    "artifact": "loops/pathfinding-algorithm-bakeoff/artifacts/C050-post-c049-selection-keep.md"
   },
   "best_result": {
-    "cycle_id": "C046",
-    "summary": "Rejected weighted-astar-goal-bound-pruning-v0 after the candidate regressed every weighted benchmark while leaving the weighted standing unchanged at 4/6 and only reducing visited nodes by one per slice."
+    "cycle_id": "C050",
+    "summary": "Confirmed that the new candidate-wave surface sharpens selection but still does not justify another weighted packet; future branches must separate the warehouse win condition from the four current weighted regressions."
   },
-  "next_action": "Reopen weighted selection and compare the next bounded branches using the C044 and C046 evidence instead of promoting another immediate post-goal incumbent-bound packet."
+  "next_action": "Keep weighted algorithm work in selection mode until candidate-wave evidence or fresh diagnostics justify a warehouse-focused mechanism that does not repeat the four current weighted regressions, or until a stronger evaluator gap emerges."
 }

@@ -11,6 +11,8 @@ Current state:
   - `benchmark-report-schema-v0`: first canonical JSON benchmark capture path implemented with a repo-tracked BFS report artifact
   - `astar-v0`: first alternate shortest-path algorithm implemented and validated against the starter correctness pack
   - `algorithm-comparison-benchmark-v0`: BFS and A* now benchmark and report under the same frozen scenario-pack flow
+  - `benchmark-portfolio-summary-v0`: canonical multi-algorithm portfolio summary tooling implemented and the first three-algorithm uniform summary artifact tracked in-repo
+  - `benchmark-candidate-wave-reporting-v0`: canonical same-algorithm candidate-wave reporting implemented, including the weighted `AStar` alpha-versus-`C039` comparison artifact
   - `bidirectional-bfs-v0`: bidirectional BFS now joins BFS and A* in the shared correctness and benchmark/report flow
   - `path-validation-helpers-v0`: reusable integration-test helpers now centralize valid-path, exact-cost, and no-path assertions
   - `rectangular-symmetry-reduction-v0`: first 4-connected symmetry-reduction baseline implemented, benchmarked, and kept as a measured portfolio algorithm
@@ -21,6 +23,7 @@ Current state:
   - `weighted-benchmark-pack-v0`: first weighted benchmark scenario-pack plus canonical weighted `Dijkstra` report artifact implemented without disturbing the frozen uniform pack
   - `weighted-astar-v0`: first weighted heuristic-search competitor implemented, benchmarked, and captured against the frozen weighted `Dijkstra` baseline
   - `weighted-benchmark-pack-expansion-v0`: widened the exploratory weighted evaluator from three to six deterministic scenarios and refreshed the canonical weighted comparison artifacts
+  - `weighted-correctness-fixture-pack-v0`: manifest-backed weighted smoke correctness implemented across the frozen six-scenario weighted pack while preserving the existing weighted toy no-path oracle
   - `weighted-astar-guidance-v0`: weighted-only `AStar` guidance was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C041` because the first weighted-only gate preserved uniform control but reduced the widened weighted standing from `4/6` wins to `3/6`
   - `weighted-astar-plateau-run-guidance-v0`: plateau-run-gated weighted `AStar` guidance was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C043` because the goal-cost plateau gate preserved uniform control but left both target weighted loss slices unresolved and regressed every weighted scenario versus the restored baseline
   - `weighted-astar-slack-churn-diagnostics-v0`: phase-aware weighted `AStar` diagnostics implemented and validated, proving that warehouse-like losses are dominated by post-goal work while comb and ridge remain control shapes

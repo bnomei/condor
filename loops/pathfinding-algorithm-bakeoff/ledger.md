@@ -59,12 +59,16 @@ Meta:
 - `C044` keeps the post-`C043` selection cycle and emits `weighted-astar-slack-churn-diagnostics-v0` after choosing warehouse-like stale-pop/slack diagnostics over evaluator expansion or another weighted family in `loops/pathfinding-algorithm-bakeoff/artifacts/C044-post-c043-selection-keep.md`
 - `C045` keeps the post-`C044` selection cycle and emits `weighted-astar-goal-bound-pruning-v0` after the new diagnostics prove that the warehouse loss is dominated by post-goal work and stale-pop churn in `loops/pathfinding-algorithm-bakeoff/artifacts/C045-post-c044-selection-keep.md`
 - `C046` reverts `weighted-astar-goal-bound-pruning-v0` after the incumbent-bound packet reduces weighted visited nodes by only one node per slice, leaves the weighted standing at `4/6`, and regresses runtime on every weighted benchmark in `loops/pathfinding-algorithm-bakeoff/artifacts/C046-weighted-astar-goal-bound-pruning-revert.md`
+- `C047` keeps the weighted follow-up focus shift after the repo chooses weighted correctness expansion over another immediate local `AStar` packet, weighted corpus widening, or another weighted family in `loops/pathfinding-algorithm-bakeoff/artifacts/C047-weighted-focus-shift-to-oracle-keep.md`
+- `C048` keeps the post-oracle selection cycle after the repo rules out another immediate bounded warehouse packet and chooses to close `benchmark-portfolio-summary-v0` before reopening weighted algorithm work in `loops/pathfinding-algorithm-bakeoff/artifacts/C048-post-oracle-selection-keep.md`
+- `C049` keeps the next selection cycle after the repo chooses and lands `benchmark-candidate-wave-reporting-v0`, closing the same-algorithm incumbent-versus-candidate reporting gap before any further weighted algorithm packet in `loops/pathfinding-algorithm-bakeoff/artifacts/C049-candidate-wave-reporting-selection-keep.md`
+- `C050` keeps the post-`C049` selection cycle after the new candidate-wave artifact confirms that the preserved `C039` signal is still too broad to bound another weighted packet, so the loop stays in selection mode rather than forcing another revert-prone branch in `loops/pathfinding-algorithm-bakeoff/artifacts/C050-post-c049-selection-keep.md`
 
 ## Best known result
-- `C046`: the incumbent-bound branch is now ruled out, so the strongest next move is reopened weighted selection with better evidence about what does not solve the warehouse slice
+- `C050`: the repo now knows that even with canonical incumbent-versus-candidate evidence, the current weighted signal is still too broad to justify another local packet; the next weighted branch must explain why it helps warehouse without repeating the four current regressions
 
 ## Active hypothesis
-- `C046` rules out the simple incumbent-bound branch as insufficient. The repo now knows that shaving one visited node per weighted slice is not enough to offset the added weighted-mode overhead, so the next cycle should compare narrower warehouse-specific heuristic ideas, evaluator expansion, or another weighted family rather than retrying this post-goal bound. Another weighted family remains deferred unless selection concludes that `AStar`-local work has lost leverage. TFS remains gated behind a future continuous-foundation packet.
+- `C050` confirms that candidate-wave reporting closed a real harness gap, but it did not create a keepable weighted mechanism by itself. The repo still needs a positive, selective warehouse-focused hypothesis that explains why a candidate should help warehouse without regressing detour, terrain, ridge, and other current weighted wins. TFS remains gated behind a future continuous-foundation packet.
 
 ## In Flight
 - (none)
@@ -73,7 +77,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Reopen weighted selection and compare the next bounded branches using `C044` plus `C046`: narrower warehouse-focused heuristic work, evaluator expansion, or another weighted family. Keep TFS deferred until a later selection cycle chooses whether to emit a `continuous-polygonal-foundation-v0` packet.
+- Reopen weighted selection only when the candidate-wave surface or fresh diagnostics expose a narrower warehouse-focused mechanism hypothesis that separates the warehouse win condition from the four current weighted regressions, or when a new evaluator gap clearly outranks it. Keep TFS deferred until a later selection cycle chooses whether to emit a `continuous-polygonal-foundation-v0` packet.
 
 ## Spec candidates
 - (none committed yet)
@@ -97,6 +101,10 @@ Meta:
   - Status: implemented
   - Location: `specs/benchmark-capture-reliability-v0/`
   - Reason: `C029` emitted the packet and it is now implemented, so benchmark capture fails loudly on missing Criterion coverage with explicit rerun guidance instead of silently producing partial progress
+- `benchmark-candidate-wave-reporting-v0`
+  - Status: implemented
+  - Location: `specs/benchmark-candidate-wave-reporting-v0/`
+  - Reason: `C049` shows that same-algorithm incumbent-versus-candidate reporting was the missing reusable harness surface once pairwise and portfolio views were already canonical
 - `weighted-grid-and-dijkstra-v0`
   - Status: implemented
   - Location: `specs/weighted-grid-and-dijkstra-v0/`
@@ -129,6 +137,10 @@ Meta:
   - Status: evaluated/reverted
   - Location: `specs/weighted-astar-goal-bound-pruning-v0/`
   - Reason: `C045` emitted the packet after the completed diagnostics wave proved that the warehouse weighted loss is dominated by post-goal work and all stale pops occur after first goal discovery, and `C046` then rejected it after the candidate regressed every weighted benchmark while barely reducing search work
+- `weighted-correctness-fixture-pack-v0`
+  - Status: implemented
+  - Location: `specs/weighted-correctness-fixture-pack-v0/`
+  - Reason: `C047` shifts weighted follow-up from immediate local `AStar` tuning into evaluator quality, and `correctness-oracle-matrix/C003` now lands the manifest-backed weighted correctness pack across the frozen six-scenario weighted corpus
 - `continuous-polygonal-foundation-v0`
   - Status: not emitted
   - Location: `(not created yet)`

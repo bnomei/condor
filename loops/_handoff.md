@@ -1,11 +1,11 @@
 # Loop handoff
 
-Last updated: 2026-03-12T16:04:58Z
+Last updated: 2026-03-12T17:11:12Z
 
 ## Current focus
-- `pathfinding-algorithm-bakeoff`: `C046` reverted `weighted-astar-goal-bound-pruning-v0` after the candidate regressed every weighted benchmark while barely reducing search work, so the next clean move is reopened weighted selection; TFS remains deferred
-- `benchmark-harness-foundation`: the harness now supports canonical report capture and pairwise comparisons across the frozen uniform portfolio plus the weighted `Dijkstra`/`AStar` lane
-- `correctness-oracle-matrix`: `C002` kept shared path-validation helpers and closed `path-validation-helpers-v0`; the next clean move is manifest-aware correctness expansion or a later weighted-fixture packet
+- `pathfinding-algorithm-bakeoff`: `C050` re-ran weighted selection after the new candidate-wave artifact and still found no bounded weighted packet worth emitting; future weighted work stays in selection mode until a warehouse-focused mechanism separates itself from the four current regressions
+- `benchmark-harness-foundation`: `C006` closes the same-algorithm candidate-wave packet, so the harness now has pairwise, portfolio, and incumbent-versus-candidate reporting surfaces on the current report schema
+- `correctness-oracle-matrix`: `C003` emitted and implemented `weighted-correctness-fixture-pack-v0`, adding manifest-backed weighted smoke correctness across the frozen six-scenario weighted pack
 - `map-corpus-excavation`: `C003` is still the latest closed corpus cycle, and its emitted packet `weighted-benchmark-pack-expansion-v0` is now implemented; the corpus lane should reopen only if the weighted evaluator needs further breadth
 - Execution mode: adaptive
 
@@ -14,9 +14,9 @@ Last updated: 2026-03-12T16:04:58Z
 
 ## Active loops
 - `map-corpus-excavation`: ready; `C001` through `C003` are closed, `weighted-benchmark-pack-expansion-v0` is implemented, and the next cycle should reopen only if the weighted evaluator still lacks breadth after the widened six-scenario pack
-- `correctness-oracle-matrix`: ready; `C001` and `C002` are closed, and shared correctness helpers now exist under `tests/support/`
-- `benchmark-harness-foundation`: ready; the benchmark lane now supports canonical multi-algorithm capture and pairwise comparison artifacts on the frozen uniform pack plus the weighted `Dijkstra`/`AStar` branch
-- `pathfinding-algorithm-bakeoff`: ready; `C046` is closed, the weighted `AStar` baseline is restored, and the next cycle should reopen weighted selection using the `C044` and `C046` evidence
+- `correctness-oracle-matrix`: ready; `C001` through `C003` are closed, weighted correctness now extends beyond toy fixtures, and the next cycle is optional rather than urgent
+- `benchmark-harness-foundation`: ready; `C001` through `C006` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the next cycle is optional until another reporting bottleneck is real
+- `pathfinding-algorithm-bakeoff`: ready; `C050` is closed, the weighted `AStar` baseline is restored, and the next cycle should wait for a warehouse-focused mechanism hypothesis that survives the new incumbent-versus-candidate evidence before emitting another weighted packet
 
 ## Blockers
 - (none)
@@ -100,7 +100,11 @@ Last updated: 2026-03-12T16:04:58Z
 - `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json` is the canonical weighted `Dijkstra` report artifact on the frozen weighted pack.
 - `artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json` is the canonical weighted `AStar` report artifact on the same weighted pack and schema.
 - `artifacts/benchmark-reports/astar-vs-dijkstra-weighted-benchmark-pack-v0-alpha.md` is the widened weighted comparison summary on the six-scenario weighted pack and should be treated as the current weighted portfolio baseline.
+- `artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha-vs-c039-candidate.md` is the canonical same-algorithm candidate-wave artifact for preserved weighted `AStar` tuning evidence.
 - `examples/inspect_weighted_astar.rs` is now the reusable diagnostics entry point for weighted scenario-level A* inspection work.
 - `examples/inspect_astar_rooms.rs` is now the reusable diagnostics entry point for scenario-level A* inspection work.
 - `examples/inspect_jump_point_search_rooms.rs` is now the reusable diagnostics entry point for scenario-level JPS inspection work.
 - `examples/inspect_shortest_path_surface.rs` is now the reusable diagnostics entry point for scenario-level shortest-path-surface topology analysis.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C049-candidate-wave-reporting-selection-keep.md` captures the post-portfolio selection cycle and records why candidate-wave reporting outranked another immediate weighted packet.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C050-post-c049-selection-keep.md` captures the next weighted selection cycle and records why the new candidate-wave evidence still does not justify another bounded weighted packet.
+- `loops/benchmark-harness-foundation/artifacts/C006-benchmark-candidate-wave-reporting-keep.md` captures the kept same-algorithm candidate-wave packet and closes the current harness refill branch.

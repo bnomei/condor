@@ -50,7 +50,7 @@ pub fn load_report(path: &Path) -> Result<BenchmarkReport, Box<dyn Error>> {
     })
 }
 
-fn validate_comparable_pair(
+pub fn validate_comparable_reports(
     left: &BenchmarkReport,
     right: &BenchmarkReport,
 ) -> Result<(), Box<dyn Error>> {
@@ -74,7 +74,7 @@ pub fn validate_portfolio(reports: &[BenchmarkReport]) -> Result<(), Box<dyn Err
 
     let reference = &reports[0];
     for report in &reports[1..] {
-        validate_comparable_pair(reference, report)?;
+        validate_comparable_reports(reference, report)?;
     }
 
     Ok(())
