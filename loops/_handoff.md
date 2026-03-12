@@ -1,11 +1,11 @@
 # Loop handoff
 
-Last updated: 2026-03-12T18:39:52Z
+Last updated: 2026-03-12T20:28:23Z
 
 ## Current focus
-- `pathfinding-algorithm-bakeoff`: `C058` proves that the warehouse weighted tail is overwhelmingly positive-slack first-touch post-goal regrowth, so weighted work stays in selection mode until a bounded high-slack first-touch warehouse branch is justified
+- `pathfinding-algorithm-bakeoff`: `C069` closes `topological-fracture-search-v0` as the second exact continuous algorithm on the polygon-scene contract, and `C070` emits `continuous-algorithm-comparison-benchmark-v0` as the next ready packet so `VisibilityGraph` and TFS can compete under benchmarks
+- `correctness-oracle-matrix`: `C004` closes `uniform-benchmark-correctness-fixture-pack-v0`, so both frozen benchmark packs now have manifest-backed smoke correctness while the toy fixtures keep the no-path surfaces
 - `benchmark-harness-foundation`: `C006` closes the same-algorithm candidate-wave packet, so the harness now has pairwise, portfolio, and incumbent-versus-candidate reporting surfaces on the current report schema
-- `correctness-oracle-matrix`: `C003` emitted and implemented `weighted-correctness-fixture-pack-v0`, adding manifest-backed weighted smoke correctness across the frozen six-scenario weighted pack
 - `map-corpus-excavation`: `C003` is still the latest closed corpus cycle, and its emitted packet `weighted-benchmark-pack-expansion-v0` is now implemented; the corpus lane should reopen only if the weighted evaluator needs further breadth
 - Execution mode: adaptive
 
@@ -14,9 +14,9 @@ Last updated: 2026-03-12T18:39:52Z
 
 ## Active loops
 - `map-corpus-excavation`: ready; `C001` through `C003` are closed, `weighted-benchmark-pack-expansion-v0` is implemented, and the next cycle should reopen only if the weighted evaluator still lacks breadth after the widened six-scenario pack
-- `correctness-oracle-matrix`: ready; `C001` through `C003` are closed, weighted correctness now extends beyond toy fixtures, and the next cycle is optional rather than urgent
+- `correctness-oracle-matrix`: ready; `C001` through `C004` are closed, both frozen benchmark packs now have manifest-backed smoke correctness, and the next cycle is optional until a new problem model, fixture schema, or deeper oracle surface becomes real
+- `pathfinding-algorithm-bakeoff`: ready; `C057` through `C070` are closed, the weighted grid lane is parked honestly in selection mode, the continuous polygon-scene foundation and six-scene evaluator are implemented, `VisibilityGraph` and `TopologicalFractureSearch` are both kept on the same contract, and `continuous-algorithm-comparison-benchmark-v0` is the next ready bounded packet
 - `benchmark-harness-foundation`: ready; `C001` through `C006` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the next cycle is optional until another reporting bottleneck is real
-- `pathfinding-algorithm-bakeoff`: ready; `C057` and `C058` are now closed on top of the restored weighted `AStar` baseline, and the next cycle should only reopen if a bounded high-slack first-touch-regrowth-aware warehouse branch is justified by the current diagnostics
 
 ## Blockers
 - (none)
@@ -31,6 +31,7 @@ Last updated: 2026-03-12T18:39:52Z
 - `docs/pathfinding-benchmark-engine-overview.md` remains the ideation note.
 - `docs/pathfinding-program.md` is the live program-level coordination document.
 - `docs/exp-algo.md` is the current research intake for Topological Fracture Search and should be treated as a deferred continuous-polygonal branch, not as a ready grid-algorithm packet.
+- `docs/continuous-competitor-portfolio-v0.md` is the current Tavily-backed continuous algorithm portfolio note and should be treated as the staged comparator slate for the polygonal lane.
 - `docs/map-corpus-v0.md` is the first concrete loop artifact and should be treated as the current corpus baseline.
 - `docs/weighted-corpus-v0.md` is the weighted-corpus follow-up artifact and should be treated as the current weighted starter shortlist for future corpus expansion work.
 - `docs/correctness-oracle-v0.md` is the current correctness baseline for all future algorithm and benchmark work.
@@ -115,4 +116,17 @@ Last updated: 2026-03-12T18:39:52Z
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C056-post-goal-regrowth-composition-keep.md` captures the kept regrowth-composition diagnostics wave and records that warehouse regrowth is mostly first-touch discovery rather than improvement churn.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C057-post-c056-selection-keep.md` captures the next selection cycle and emits the first-touch-regrowth slack diagnostics packet that distinguishes positive-slack late discovery from low-slack cleanup.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C058-first-touch-regrowth-slack-diagnostics-keep.md` captures the kept slack diagnostics wave and records that warehouse late first-touch discoveries are overwhelmingly positive-slack while comb and ridge remain zero or near-zero controls.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C059-post-c058-selection-keep.md` captures the next selection cycle and records that the current evidence is still not enough to emit another weighted packet honestly.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C060-continuous-foundation-selection-keep.md` captures the next portfolio refill cycle and emits `continuous-polygonal-foundation-v0` as the ready bounded packet for the deferred continuous lane.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C061-continuous-polygonal-foundation-keep.md` captures the kept implementation wave that turns the continuous polygon-scene substrate into a validated public foundation.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C062-polygon-scene-pack-expansion-selection-keep.md` captures the next continuous selection cycle and emits `polygon-scene-pack-expansion-v0` as the next bounded packet before direct TFS work.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C063-polygon-scene-pack-expansion-keep.md` captures the kept implementation wave that widens the deterministic polygon pack from three scenes to six.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C064-topological-fracture-search-selection-keep.md` captures the first bounded TFS selection packet now that the widened six-scene pack exists.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C065-continuous-competitor-portfolio-research-keep.md` captures the Tavily-backed competitor research wave that reranks the first direct exact comparator toward visibility-graph search and keeps TFS emitted but deferred.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C066-visibility-graph-selection-keep.md` captures the next continuous selection cycle and emits `specs/visibility-graph-v0/` as the first canonical exact comparator on the current polygon-scene contract.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C067-visibility-graph-first-wave-keep.md` captures the kept implementation wave that lands the first exact continuous baseline on the current polygon-scene contract.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C068-topological-fracture-search-reactivation-keep.md` captures the next continuous selection cycle and reactivates `specs/topological-fracture-search-v0/` now that the canonical exact comparator exists.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C069-topological-fracture-search-first-wave-keep.md` captures the kept implementation wave that lands the first bounded TFS descendant on the current polygon-scene contract.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C070-continuous-benchmark-selection-keep.md` captures the next continuous selection cycle and emits `specs/continuous-algorithm-comparison-benchmark-v0/` before the lane adds another continuous family.
+- `loops/correctness-oracle-matrix/artifacts/C004-uniform-benchmark-correctness-selection-keep.md` captures the uniform benchmark smoke-correctness packet that now gives both frozen benchmark packs manifest-backed oracle coverage.
 - `loops/benchmark-harness-foundation/artifacts/C006-benchmark-candidate-wave-reporting-keep.md` captures the kept same-algorithm candidate-wave packet and closes the current harness refill branch.

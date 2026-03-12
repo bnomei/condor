@@ -82,6 +82,10 @@ Candidate families include:
 - Bidirectional search
 - Jump Point Search for uniform-cost grids
 - Rectangular symmetry reduction for 4-way room/corridor grids
+- Visibility-graph search for exact sparse polygonal scenes
+- Continuous Dijkstra / shortest-path maps for repeated exact polygonal queries
+- Polyanya for exact online navigation-mesh search
+- Channel Search / TA* / TRA* families for pragmatic navigation-mesh tradeoffs
 - Topological Fracture Search for exact continuous polygonal scenes under tight memory budgets
 - Hierarchical pathfinding for large worlds
 
@@ -127,12 +131,54 @@ candidate change should be kept or reverted.
 Current external research intake:
 
 - `docs/exp-algo.md`: user-authored Topological Fracture Search (TFS) concept
+- `docs/continuous-competitor-portfolio-v0.md`: Tavily-backed continuous
+  competitor slate and staged rollout guidance
 
 Current decision:
 
 - keep TFS in the long-range portfolio
 - do not treat it as a ready grid-algorithm packet
+- do not treat it as the only continuous family worth implementing
 - require a continuous polygonal foundation before any implementation spec
+- `continuous-polygonal-foundation-v0` is now implemented as the first bounded
+  packet for opening that lane
+- `polygon-scene-pack-expansion-v0` is now implemented as the packet that
+  widened the deterministic continuous evaluator from three scenes to six
+- `visibility-graph-v0` is now implemented as the canonical exact polygonal
+  baseline on the current contract, after which TFS can be judged more
+  honestly
+- `topological-fracture-search-v0` is now implemented on that same contract,
+  so the next continuous packet should benchmark the first exact pair before a
+  third continuous family is added
+
+### 4.7 Continuous Competitor Rollout
+
+The continuous lane now has a concrete staged portfolio instead of a single
+research intake.
+
+Primary reference doc:
+
+- `docs/continuous-competitor-portfolio-v0.md`
+
+Primary staged competitors against TFS:
+
+- `VisibilityGraph`: first exact sparse-scene baseline and easiest
+  apples-to-apples comparator on the current polygon-scene contract
+- `ContinuousDijkstra` / `ShortestPathMap`: exact repeated-query family for
+  static scenes
+- `Polyanya`: exact online navmesh family once triangulation/navmesh support
+  exists
+- `Channel Search` / `TA*` / `TRA*`: pragmatic navmesh family once the repo
+  wants approximation/preprocessing tradeoff comparisons
+
+Recommended order:
+
+1. `visibility-graph-v0` (implemented)
+2. `topological-fracture-search-v0` (implemented)
+3. `continuous-algorithm-comparison-benchmark-v0`
+4. `continuous-shortest-path-map-v0`
+5. `polyanya-v0`
+6. optional `channel-search-family-v0`
 
 ## 5. Exploration Economics
 
@@ -347,7 +393,7 @@ What should not happen yet:
 - no CLI or TUI until the core contracts stabilize
 - no large external dataset ingestion before provenance rules exist
 - no premature commitment to one storage layout
-- no direct TFS implementation before polygon-scene corpus, oracle, and API foundations exist
+- no direct TFS implementation before polygon-scene corpus, oracle, API foundations, and one canonical exact comparator exist; those gates now exist and TFS is now implemented, so the next continuous packet should benchmark `VisibilityGraph` versus `TopologicalFractureSearch` before broadening the family
 
 ## 11. Mature End State
 

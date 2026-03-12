@@ -1,15 +1,21 @@
 # Program handoff
 
-Last updated: 2026-03-12T18:39:52Z
+Last updated: 2026-03-12T20:28:23Z
 
 ## Current focus
-- No active spec reservations. `weighted-astar-post-goal-ordering-diagnostics-v0`,
+- `visibility-graph-v0` and `topological-fracture-search-v0` are now both
+  implemented and validated across `src/` and `tests/`, so the continuous lane
+  has its first exact comparison pair on the current polygon-scene contract.
+  `continuous-algorithm-comparison-benchmark-v0` is now the next ready bounded
+  packet so that pair can compete under the same evidence model as the grid
+  lane.
+  `weighted-astar-post-goal-ordering-diagnostics-v0`,
   `weighted-astar-post-goal-regrowth-diagnostics-v0`,
   `weighted-astar-post-goal-regrowth-composition-diagnostics-v0`, and
-  `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` are now
-  implemented and validated, and the next clean move is to leave spec work
-  idle until the bakeoff emits a bounded high-slack first-touch-regrowth-aware
-  packet.
+  `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` plus
+  `uniform-benchmark-correctness-fixture-pack-v0` plus
+  `continuous-polygonal-foundation-v0` plus
+  `polygon-scene-pack-expansion-v0` are now implemented and validated.
 - Execution mode: adaptive (cap: 1, bundle depth: 1)
 
 ## Reservations
@@ -123,6 +129,10 @@ Last updated: 2026-03-12T18:39:52Z
   - Covers: R001, R005
 - `weighted-astar-first-touch-regrowth-slack-diagnostics-v0/T002`: mayor verification passed
   - Covers: R002, R003, R004, R005
+- `uniform-benchmark-correctness-fixture-pack-v0/T001`: mayor verification passed
+  - Covers: R002, R004, R005
+- `uniform-benchmark-correctness-fixture-pack-v0/T002`: mayor verification passed
+  - Covers: R001, R002, R003, R004
 - `weighted-correctness-fixture-pack-v0/T001`: mayor verification passed
   - Covers: R002, R004, R005
 - `weighted-correctness-fixture-pack-v0/T002`: mayor verification passed
@@ -137,12 +147,24 @@ Last updated: 2026-03-12T18:39:52Z
   - Covers: R003, R004, R005
 - `benchmark-candidate-wave-reporting-v0/T003`: mayor verification passed
   - Covers: R006
+- `continuous-polygonal-foundation-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R003, R003A, R007
+- `continuous-polygonal-foundation-v0/T002`: mayor verification passed
+  - Covers: R002, R003, R004, R005A, R007
+- `continuous-polygonal-foundation-v0/T003`: mayor verification passed
+  - Covers: R004, R005, R005A, R006, R007
+- `topological-fracture-search-v0/T001`: mayor verification passed
+  - Covers: R002, R003, R004, R007
+- `topological-fracture-search-v0/T002`: mayor verification passed
+  - Covers: R001, R003, R004, R005
 
 ## Blockers
 - (none)
 
 ## Next ready tasks
-- (none committed yet)
+- `continuous-algorithm-comparison-benchmark-v0/T001`
+- `continuous-algorithm-comparison-benchmark-v0/T002`
+- `continuous-algorithm-comparison-benchmark-v0/T003`
 
 ## Notes
 - `correctness-fixture-pack-v0` was emitted from `correctness-oracle-matrix/C001`.
@@ -185,5 +207,14 @@ Last updated: 2026-03-12T18:39:52Z
 - `weighted-astar-post-goal-regrowth-composition-diagnostics-v0` is now implemented and validated through accepted-regrowth composition counters in `src/algorithms/astar.rs`, the refreshed weighted inspector in `examples/inspect_weighted_astar.rs`, the widened weighted-pack assertions in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the captured `C056` composition artifacts under `loops/pathfinding-algorithm-bakeoff/artifacts/`.
 - `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` was emitted from `pathfinding-algorithm-bakeoff/C057` after the repo chose to measure whether warehouse late first-touch discoveries are low-slack cleanup or predominantly positive-slack work before reopening a warehouse mechanism packet.
 - `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` is now implemented and validated through first-touch slack-band counters in `src/algorithms/astar.rs`, the refreshed weighted inspector in `examples/inspect_weighted_astar.rs`, the widened weighted-pack assertions in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the captured `C058` slack artifacts under `loops/pathfinding-algorithm-bakeoff/artifacts/`.
+- `uniform-benchmark-correctness-fixture-pack-v0` was emitted from `correctness-oracle-matrix/C004` after the repo chose to extend manifest-backed smoke correctness from the weighted pack to the frozen uniform benchmark pack rather than leaving the uniform lane benchmark-heavy and oracle-light.
+- `uniform-benchmark-correctness-fixture-pack-v0` is now implemented and validated through `tests/uniform_benchmark_correctness_fixture_pack_v0.rs`, the shared helpers in `tests/support/mod.rs`, and the frozen uniform scenario pack loaded through the public benchmark-scenario-pack API.
+- `continuous-polygonal-foundation-v0` was emitted from `pathfinding-algorithm-bakeoff/C060` after the repo chose to open the deferred continuous lane behind a stable polygon-scene API/corpus/oracle packet instead of forcing another under-bounded weighted mechanism branch.
+- `continuous-polygonal-foundation-v0` is now implemented and validated through `src/polygonal.rs`, `fixtures/polygon_scene_pack_v0.toml`, `tests/continuous_polygonal_foundation_v0.rs`, and the stricter continuous geometry/oracle validation unit coverage inside `src/polygonal.rs`.
+- `polygon-scene-pack-expansion-v0` was emitted from `pathfinding-algorithm-bakeoff/C062` to widen the deterministic continuous evaluator before direct algorithm work.
+- `polygon-scene-pack-expansion-v0` is now implemented and validated through `fixtures/polygon_scene_pack_v0.toml`, `tests/continuous_polygonal_foundation_v0.rs`, and the widened six-scene exact/no-path manifest.
+- `visibility-graph-v0` was emitted from `pathfinding-algorithm-bakeoff/C066` and is now implemented and validated through `src/continuous.rs`, `src/polygonal.rs`, `src/visibility_graph.rs`, `tests/support/mod.rs`, and `tests/visibility_graph_v0.rs`.
+- `topological-fracture-search-v0` was emitted from `pathfinding-algorithm-bakeoff/C064`, deferred by `C065` plus `C066` until the repo had a canonical exact comparator, reactivated by `C068`, and is now implemented and validated through `src/topological_fracture_search.rs`, `src/lib.rs`, and `tests/topological_fracture_search_v0.rs`.
+- `continuous-algorithm-comparison-benchmark-v0` was emitted from `pathfinding-algorithm-bakeoff/C070` after the repo landed both exact continuous algorithms and chose benchmark/reporting as the next higher-leverage packet before another continuous family.
 - `benchmark-capture-reliability-v0` was emitted from `pathfinding-algorithm-bakeoff/C029` to harden benchmark report capture after the earlier full-suite recapture left BFS without the expected Criterion directories and required a targeted rerun.
 - `benchmark-capture-reliability-v0` is now implemented and validated through `src/benchmark_capture.rs`, the hardened `examples/capture_benchmark_report.rs`, and the deterministic verification in `tests/benchmark_capture_reliability_v0.rs`.

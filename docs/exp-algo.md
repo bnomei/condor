@@ -3,6 +3,12 @@
 
 *Domain: Algorithmic Pathfinding, Graph Search, Motion Planning*
 
+Program note:
+This document is the user-authored research intake for one continuous family,
+not the entire continuous roadmap.
+See `docs/continuous-competitor-portfolio-v0.md` for the staged comparator
+slate now planned alongside TFS.
+
 ---
 
 ### 1. Problem Space Definition & Survey of Existing Methods

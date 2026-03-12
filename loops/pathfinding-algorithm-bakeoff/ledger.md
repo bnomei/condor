@@ -71,12 +71,24 @@ Meta:
 - `C056` keeps the regrowth-composition diagnostics wave after the refreshed artifacts prove that warehouse regrowth is mostly first-touch discovery rather than improvement churn, which demotes stale-entry/frontier work beneath first-touch regrowth work in `loops/pathfinding-algorithm-bakeoff/artifacts/C056-post-goal-regrowth-composition-keep.md`
 - `C057` keeps the next selection cycle and emits `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` after choosing a diagnostics packet that can tell whether warehouse’s late first-touch discoveries are low-slack cleanup or predominantly positive-slack work in `loops/pathfinding-algorithm-bakeoff/artifacts/C057-post-c056-selection-keep.md`
 - `C058` keeps the first-touch-regrowth slack diagnostics wave after the refreshed artifacts prove that warehouse late first-touch discoveries are overwhelmingly positive-slack work while comb and ridge remain zero or near-zero controls in `loops/pathfinding-algorithm-bakeoff/artifacts/C058-first-touch-regrowth-slack-diagnostics-keep.md`
+- `C059` keeps the next selection cycle after concluding that `C058` tightened the warehouse failure shape but still did not bound a keepable weighted packet, so the bakeoff remains in selection mode without emitting a new spec in `loops/pathfinding-algorithm-bakeoff/artifacts/C059-post-c058-selection-keep.md`
+- `C060` keeps the next selection cycle and emits `continuous-polygonal-foundation-v0` after concluding that the weighted grid lane is honestly parked while the deferred continuous polygonal lane now has the higher-leverage bounded refill in `loops/pathfinding-algorithm-bakeoff/artifacts/C060-continuous-foundation-selection-keep.md`
+- `C061` keeps `continuous-polygonal-foundation-v0` after landing the public polygon-scene substrate, starter continuous fixtures, stricter simple/disjoint obstacle validation, and deterministic oracle checks without changing the current grid contracts in `loops/pathfinding-algorithm-bakeoff/artifacts/C061-continuous-polygonal-foundation-keep.md`
+- `C062` keeps the next selection cycle and emits `polygon-scene-pack-expansion-v0` after concluding that the continuous evaluator is still too narrow for honest direct TFS work even though the continuous substrate itself is now implemented in `loops/pathfinding-algorithm-bakeoff/artifacts/C062-polygon-scene-pack-expansion-selection-keep.md`
+- `C063` keeps `polygon-scene-pack-expansion-v0` after widening the deterministic continuous pack from three scenes to six, adding multi-obstacle, boundary-driven detour, and second blocked-family coverage without changing the grid contracts in `loops/pathfinding-algorithm-bakeoff/artifacts/C063-polygon-scene-pack-expansion-keep.md`
+- `C064` keeps the next continuous selection cycle and emits `topological-fracture-search-v0` after the widened six-scene pack makes a first bounded continuous algorithm packet honest enough to specify in `loops/pathfinding-algorithm-bakeoff/artifacts/C064-topological-fracture-search-selection-keep.md`
+- `C065` keeps the Tavily-backed continuous competitor research cycle after turning the continuous lane from a TFS-only intake into a staged competitor portfolio and reranking the first direct exact comparator toward `visibility-graph-v0` in `loops/pathfinding-algorithm-bakeoff/artifacts/C065-continuous-competitor-portfolio-research-keep.md`
+- `C066` keeps the next continuous selection cycle and emits `visibility-graph-v0` after the widened six-scene evaluator plus competitor slate make a canonical exact baseline more valuable than immediate TFS, repeated-query preprocessing, or navmesh work in `loops/pathfinding-algorithm-bakeoff/artifacts/C066-visibility-graph-selection-keep.md`
+- `C067` keeps `visibility-graph-v0` after landing the first exact continuous baseline on the current polygon-scene contract, preserving sealed separator semantics and validating the widened six-scene pack through the new continuous search surface in `loops/pathfinding-algorithm-bakeoff/artifacts/C067-visibility-graph-first-wave-keep.md`
+- `C068` keeps the next continuous selection cycle and reactivates `topological-fracture-search-v0` after `visibility-graph-v0` satisfies the original defer gate for a canonical exact comparator in `loops/pathfinding-algorithm-bakeoff/artifacts/C068-topological-fracture-search-reactivation-keep.md`
+- `C069` keeps `topological-fracture-search-v0` after landing the first bounded branch-and-fracture descendant on the current continuous contract and matching the widened six-scene pack oracles plus `VisibilityGraph` path cost on all reachable scenes in `loops/pathfinding-algorithm-bakeoff/artifacts/C069-topological-fracture-search-first-wave-keep.md`
+- `C070` keeps the next continuous selection cycle and emits `continuous-algorithm-comparison-benchmark-v0` after the repo chooses benchmark/reporting for the new exact continuous pair before adding another continuous family in `loops/pathfinding-algorithm-bakeoff/artifacts/C070-continuous-benchmark-selection-keep.md`
 
 ## Best known result
-- `C058`: the repo now knows that the weighted warehouse slice is not only first-touch-dominant sub-incumbent post-goal regrowth, but that those late first-touch discoveries are overwhelmingly positive-slack work rather than low-slack cleanup
+- `C070`: the repo now knows that the weighted warehouse slice is honestly parked in selection mode, that the continuous polygonal substrate, widened six-scene evaluator, and first exact continuous comparison pair are all implemented, and that `continuous-algorithm-comparison-benchmark-v0` is now the next ready packet for honest continuous competition
 
 ## Active hypothesis
-- `C058` confirms that the warehouse tail is sub-incumbent, strongly regenerative, mostly first-touch discovery after first goal discovery, and overwhelmingly medium/high-slack when those late first-touch accepts occur. The repo still needs a positive, selective warehouse-focused hypothesis that explains how to cut that high-slack first-touch regrowth without reopening detour, terrain, ridge, and the other current weighted wins. TFS remains gated behind a future continuous-foundation packet.
+- `C070` confirms that the warehouse tail is still sub-incumbent, strongly regenerative, mostly first-touch discovery after first goal discovery, and overwhelmingly medium/high-slack when those late first-touch accepts occur. While that weighted branch stays parked, the continuous lane now has an implemented substrate, a widened evaluator, a source-backed competitor slate, and a kept exact comparison pair. The next active route is to benchmark `VisibilityGraph` against `TopologicalFractureSearch` on the current polygon pack before broadening the continuous algorithm family. A later weighted provenance packet remains allowed only if it becomes the minimum remaining discriminator.
 
 ## In Flight
 - (none)
@@ -85,7 +97,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Reopen weighted selection only when the current diagnostics support a bounded high-slack first-touch-regrowth-aware warehouse hypothesis, or when another narrow provenance packet is still needed to explain that high-slack first-touch regrowth without reopening the current weighted regressions. Keep stale-entry/frontier, comparator-style, plateau-only, and incumbent-bound repeats deferred unless new evidence materially changes their ranking. Keep TFS deferred until a later selection cycle chooses whether to emit a `continuous-polygonal-foundation-v0` packet.
+- Reopen weighted selection only when the current diagnostics support a bounded high-slack first-touch-regrowth-aware warehouse hypothesis, or when a later cycle can justify one more narrow provenance packet as the minimum remaining discriminator. Keep stale-entry/frontier, comparator-style, plateau-only, and incumbent-bound repeats deferred unless new evidence materially changes their ranking. In parallel, implement `continuous-algorithm-comparison-benchmark-v0` before broadening repeated-query exact work or navmesh-specific families.
 
 ## Spec candidates
 - (none committed yet)
@@ -166,10 +178,22 @@ Meta:
   - Location: `specs/weighted-correctness-fixture-pack-v0/`
   - Reason: `C047` shifts weighted follow-up from immediate local `AStar` tuning into evaluator quality, and `correctness-oracle-matrix/C003` now lands the manifest-backed weighted correctness pack across the frozen six-scenario weighted corpus
 - `continuous-polygonal-foundation-v0`
-  - Status: not emitted
-  - Location: `(not created yet)`
-  - Reason: `C033` shows that TFS and any similar exact continuous planner need a polygon-scene API, Euclidean correctness oracles, continuous-scene corpus rules, and benchmark semantics before an algorithm implementation packet is bounded
+  - Status: implemented
+  - Location: `specs/continuous-polygonal-foundation-v0/`
+  - Reason: `C060` emitted the packet and `C061` now proves that the deferred continuous lane has a stable polygon-scene API/corpus/oracle substrate with stricter geometry and oracle validation
+- `polygon-scene-pack-expansion-v0`
+  - Status: implemented
+  - Location: `specs/polygon-scene-pack-expansion-v0/`
+  - Reason: `C062` emitted the packet and `C063` now proves that the continuous evaluator is wide enough to stop treating the polygon lane as a three-scene toy substrate
+- `visibility-graph-v0`
+  - Status: implemented
+  - Location: `specs/visibility-graph-v0/`
+  - Reason: `C066` turned the Tavily-backed ranking into a bounded packet and `C067` now proves that the repo has a canonical exact continuous comparator on the current polygon-scene contract
 - `topological-fracture-search-v0`
-  - Status: deferred
-  - Location: `docs/exp-algo.md`
-  - Reason: the user-authored TFS design is promising, but `C033` concludes it should sit behind a foundation packet instead of being emitted directly into the current grid-first bakeoff
+  - Status: implemented
+  - Location: `specs/topological-fracture-search-v0/`
+  - Reason: `C064` emitted the first bounded TFS packet once the six-scene evaluator existed, `C065` plus `C066` deferred it behind a canonical exact visibility baseline, `C068` reactivated it after `VisibilityGraph` landed, and `C069` now proves it on the widened pack
+- `continuous-algorithm-comparison-benchmark-v0`
+  - Status: ready
+  - Location: `specs/continuous-algorithm-comparison-benchmark-v0/`
+  - Reason: `C070` selects benchmark/reporting as the next higher-leverage packet once both exact continuous algorithms exist on the same pack

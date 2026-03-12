@@ -24,6 +24,7 @@ Current state:
   - `weighted-astar-v0`: first weighted heuristic-search competitor implemented, benchmarked, and captured against the frozen weighted `Dijkstra` baseline
   - `weighted-benchmark-pack-expansion-v0`: widened the exploratory weighted evaluator from three to six deterministic scenarios and refreshed the canonical weighted comparison artifacts
   - `weighted-correctness-fixture-pack-v0`: manifest-backed weighted smoke correctness implemented across the frozen six-scenario weighted pack while preserving the existing weighted toy no-path oracle
+  - `uniform-benchmark-correctness-fixture-pack-v0`: manifest-backed uniform smoke correctness implemented across the frozen five-scenario uniform pack while preserving the existing uniform toy no-path oracle
   - `weighted-astar-guidance-v0`: weighted-only `AStar` guidance was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C041` because the first weighted-only gate preserved uniform control but reduced the widened weighted standing from `4/6` wins to `3/6`
   - `weighted-astar-plateau-run-guidance-v0`: plateau-run-gated weighted `AStar` guidance was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C043` because the goal-cost plateau gate preserved uniform control but left both target weighted loss slices unresolved and regressed every weighted scenario versus the restored baseline
   - `weighted-astar-slack-churn-diagnostics-v0`: phase-aware weighted `AStar` diagnostics implemented and validated, proving that warehouse-like losses are dominated by post-goal work while comb and ridge remain control shapes
@@ -32,9 +33,15 @@ Current state:
   - `weighted-astar-post-goal-regrowth-diagnostics-v0`: phase-local post-goal regrowth diagnostics implemented and validated, proving that warehouse generates substantial new accepted work after first goal discovery while comb and ridge remain near-zero controls
   - `weighted-astar-post-goal-regrowth-composition-diagnostics-v0`: post-goal regrowth composition diagnostics implemented and validated, proving that warehouse regrowth is mostly first-touch discovery rather than improvement churn
   - `weighted-astar-first-touch-regrowth-slack-diagnostics-v0`: first-touch post-goal slack diagnostics implemented and validated, proving that warehouse late first-touch discoveries are overwhelmingly positive-slack while comb and ridge remain zero or near-zero controls
+  - `continuous-polygonal-foundation-v0`: bounded polygon-scene API/corpus/oracle foundation implemented and validated, including simple/disjoint obstacle validation, starter continuous fixtures, and deterministic oracle checks
+  - `polygon-scene-pack-expansion-v0`: widened the deterministic continuous evaluator from three scenes to six exact human-auditable polygon scenes before direct algorithm work
+  - `visibility-graph-v0`: first exact continuous comparator for sparse static polygon scenes on the current polygon-scene contract
+  - `topological-fracture-search-v0`: first bounded TFS descendant implemented and validated on the existing continuous polygon-scene contract, matching `VisibilityGraph` across the widened six-scene pack
+- deferred specs:
+  - (none)
 - ready specs:
-  - (none committed yet)
+  - `continuous-algorithm-comparison-benchmark-v0`: first benchmark/report wave for `VisibilityGraph` versus `TopologicalFractureSearch` on the polygon-scene pack
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
-  - (none committed yet)
+  - `continuous-shortest-path-map-v0`: first repeated-query exact polygonal family once the repo has a canonical continuous benchmark/report wave for `VisibilityGraph` and TFS

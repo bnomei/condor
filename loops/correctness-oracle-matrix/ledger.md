@@ -16,12 +16,13 @@ Meta:
 - `C001` defined the `v0` correctness taxonomy in `docs/correctness-oracle-v0.md`
 - `C002` kept reusable path-validation helpers and closed `path-validation-helpers-v0` through `loops/correctness-oracle-matrix/artifacts/C002-path-validation-helpers-keep.md`
 - `C003` keeps and closes `weighted-correctness-fixture-pack-v0` through `loops/correctness-oracle-matrix/artifacts/C003-weighted-correctness-fixture-selection-keep.md`
+- `C004` keeps and closes `uniform-benchmark-correctness-fixture-pack-v0` through `loops/correctness-oracle-matrix/artifacts/C004-uniform-benchmark-correctness-selection-keep.md`
 
 ## Best known result
-- `C003`: the weighted lane now has manifest-backed exact-cost plus valid-path correctness coverage across the frozen six-scenario weighted pack while preserving toy no-path coverage
+- `C004`: the repo now has manifest-backed benchmark smoke correctness on both frozen packs while preserving the toy no-path surfaces for uniform and weighted semantics
 
 ## Active hypothesis
-- With weighted semantics now real and the first weighted correctness packet landed, the next leverage is deciding whether uniform benchmark-scale smoke fixtures need the same treatment or whether correctness can stay stable until a new problem model or fixture schema is introduced.
+- With both frozen packs now covered by manifest-backed smoke correctness, the next leverage is no longer benchmark-pack smoke coverage. The correctness lane can stay stable until a new problem model, fixture schema, or deeper oracle surface becomes real.
 
 ## In Flight
 - none
@@ -35,9 +36,13 @@ Meta:
 - (none)
 
 ## Next cycle
-- Choose whether to map the same manifest-aware smoke-fixture idea onto selected uniform benchmark scenarios or leave the correctness lane stable until a later fixture-schema or problem-model packet is ready.
+- Stay idle until a new problem model, fixture schema, or deeper oracle surface makes another correctness packet meaningfully higher-leverage than the current stable baseline.
 
 ## Spec candidates
+- `uniform-benchmark-correctness-fixture-pack-v0`
+  - Status: implemented
+  - Location: `specs/uniform-benchmark-correctness-fixture-pack-v0/`
+  - Reason: the weighted lane already proved the value of manifest-backed smoke correctness, and the frozen uniform pack plus canonical uniform report artifacts made the equivalent uniform packet the next evaluator-quality gap to close
 - `weighted-correctness-fixture-pack-v0`
   - Status: implemented
   - Location: `specs/weighted-correctness-fixture-pack-v0/`

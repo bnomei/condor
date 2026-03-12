@@ -1,0 +1,1012 @@
+use std::error::Error;
+
+use serde::Deserialize;
+
+const MANIFEST: &str = include_str!("../fixtures/polygon_scene_pack_v0.toml");
+const EPSILON: f64 = 1e-9;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Point2 {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl Point2 {
+    #[must_use]
+    pub const fn new(x: f64, y: f64) -> Self {
+        Self { x, y }
+    }
+
+    #[must_use]
+    pub fn distance_to(self, other: Self) -> f64 {
+        let dx = self.x - other.x;
+        let dy = self.y - other.y;
+        (dx * dx + dy * dy).sqrt()
+    }
+}
+
+impl From<(f64, f64)> for Point2 {
+    fn from((x, y): (f64, f64)) -> Self {
+        Self::new(x, y)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WorldBounds {
+    pub min: Point2,
+    pub max: Point2,
+}
+
+impl WorldBounds {
+    #[must_use]
+    pub const fn new(min: Point2, max: Point2) -> Self {
+        Self { min, max }
+    }
+
+    #[must_use]
+    pub fn contains(self, point: Point2) -> bool {
+        point.x >= self.min.x - EPSILON
+            && point.x <= self.max.x + EPSILON
+            && point.y >= self.min.y - EPSILON
+            && point.y <= self.max.y + EPSILON
+    }
+
+    pub fn validate(self) -> Result<(), Box<dyn Error>> {
+        if self.min.x >= self.max.x || self.min.y >= self.max.y {
+            return Err("polygon scene world bounds must have positive area".into());
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Polygon {
+    vertices: Vec<Point2>,
+}
+
+impl Polygon {
+    #[must_use]
+    pub fn new(vertices: Vec<Point2>) -> Self {
+        Self { vertices }
+    }
+
+    #[must_use]
+    pub fn vertices(&self) -> &[Point2] {
+        &self.vertices
+    }
+
+    #[must_use]
+    pub fn signed_area(&self) -> f64 {
+        let mut area = 0.0;
+        for (a, b) in polygon_edges(&self.vertices) {
+            area += (a.x * b.y) - (b.x * a.y);
+        }
+        area / 2.0
+    }
+
+    #[must_use]
+    pub fn contains_point_strict(&self, point: Point2) -> bool {
+        if polygon_edges(self.vertices()).any(|(start, end)| point_on_segment(point, start, end)) {
+            return false;
+        }
+
+        let mut inside = false;
+        for (start, end) in polygon_edges(self.vertices()) {
+            let crosses = ((start.y > point.y) != (end.y > point.y))
+                && (point.x
+                    < ((end.x - start.x) * (point.y - start.y) / (end.y - start.y)) + start.x);
+            if crosses {
+                inside = !inside;
+            }
+        }
+        inside
+    }
+
+    pub fn validate(&self, world_bounds: WorldBounds) -> Result<(), Box<dyn Error>> {
+        if self.vertices.len() < 3 {
+            return Err("polygon obstacles must have at least three vertices".into());
+        }
+
+        if has_duplicate_vertices(self.vertices()) {
+            return Err("polygon obstacles must not repeat vertices".into());
+        }
+
+        if self.signed_area().abs() <= EPSILON {
+            return Err("polygon obstacles must have non-zero area".into());
+        }
+
+        for vertex in self.vertices() {
+            if !world_bounds.contains(*vertex) {
+                return Err("polygon obstacle vertex must stay inside world bounds".into());
+            }
+        }
+
+        if polygon_has_self_intersection(self.vertices()) {
+            return Err("polygon obstacles must be simple and non-self-intersecting".into());
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PolygonSearchRequest {
+    pub start: Point2,
+    pub goal: Point2,
+}
+
+impl PolygonSearchRequest {
+    #[must_use]
+    pub const fn new(start: Point2, goal: Point2) -> Self {
+        Self { start, goal }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PolygonScene {
+    pub world_bounds: WorldBounds,
+    pub obstacles: Vec<Polygon>,
+}
+
+impl PolygonScene {
+    #[must_use]
+    pub fn is_walkable(&self, point: Point2) -> bool {
+        self.world_bounds.contains(point)
+            && !self
+                .obstacles
+                .iter()
+                .any(|obstacle| obstacle.contains_point_strict(point))
+    }
+
+    #[must_use]
+    pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
+        if !point_is_traversable(self, start) || !point_is_traversable(self, end) {
+            return false;
+        }
+
+        let mut parameters = vec![0.0, 1.0];
+        for obstacle in &self.obstacles {
+            for (edge_start, edge_end) in polygon_edges(obstacle.vertices()) {
+                parameters.extend(segment_intersection_parameters(
+                    start, end, edge_start, edge_end,
+                ));
+            }
+        }
+
+        sort_and_dedup_parameters(&mut parameters);
+
+        for parameter in &parameters {
+            let point = interpolate_segment(start, end, *parameter);
+            if !point_is_traversable(self, point) {
+                return false;
+            }
+        }
+
+        for interval in parameters.windows(2) {
+            let start_parameter = interval[0];
+            let end_parameter = interval[1];
+            if end_parameter - start_parameter <= EPSILON {
+                continue;
+            }
+
+            let midpoint = interpolate_segment(start, end, (start_parameter + end_parameter) / 2.0);
+            if !point_is_traversable(self, midpoint) {
+                return false;
+            }
+        }
+
+        true
+    }
+
+    pub fn validate(&self, request: PolygonSearchRequest) -> Result<(), Box<dyn Error>> {
+        self.world_bounds.validate()?;
+
+        for obstacle in &self.obstacles {
+            obstacle.validate(self.world_bounds)?;
+        }
+
+        validate_obstacle_disjointness(&self.obstacles)?;
+
+        if !point_is_traversable(self, request.start) {
+            return Err("polygon scene start must lie in traversable free space".into());
+        }
+
+        if !point_is_traversable(self, request.goal) {
+            return Err("polygon scene goal must lie in traversable free space".into());
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeparationAxis {
+    Vertical,
+    Horizontal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoPathProof {
+    BoundarySeparator {
+        obstacle_index: usize,
+        axis: SeparationAxis,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum PolygonSceneOracle {
+    ExactPathCost {
+        expected_cost: f64,
+        witness_path: Vec<Point2>,
+    },
+    NoPath {
+        proof: NoPathProof,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PolygonSceneFixture {
+    pub scene_id: String,
+    pub family: String,
+    pub scene: PolygonScene,
+    pub request: PolygonSearchRequest,
+    pub oracle: PolygonSceneOracle,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PolygonScenePack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub scenes: Vec<PolygonSceneFixture>,
+}
+
+pub fn load_polygon_scene_pack() -> Result<PolygonScenePack, Box<dyn Error>> {
+    load_polygon_scene_pack_from_str(MANIFEST)
+}
+
+fn load_polygon_scene_pack_from_str(manifest: &str) -> Result<PolygonScenePack, Box<dyn Error>> {
+    let pack: PolygonScenePackManifest = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected polygon scene-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+
+    if pack.pack_id.trim().is_empty() {
+        return Err("polygon scene-pack id must not be empty".into());
+    }
+
+    let scenes = pack
+        .scenes
+        .into_iter()
+        .map(build_fixture)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(PolygonScenePack {
+        pack_id: pack.pack_id,
+        format_version: pack.format_version,
+        scenes,
+    })
+}
+
+#[derive(Debug, Deserialize)]
+struct PolygonScenePackManifest {
+    pack_id: String,
+    format_version: u32,
+    scenes: Vec<PolygonSceneSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PolygonSceneSpec {
+    scene_id: String,
+    family: String,
+    world_bounds: [f64; 4],
+    start: [f64; 2],
+    goal: [f64; 2],
+    #[serde(default)]
+    obstacles: Vec<PolygonSpec>,
+    oracle_kind: String,
+    expected_cost: Option<f64>,
+    witness_path: Option<Vec<[f64; 2]>>,
+    proof_kind: Option<String>,
+    proof_obstacle_index: Option<usize>,
+    proof_axis: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PolygonSpec {
+    vertices: Vec<[f64; 2]>,
+}
+
+fn build_fixture(spec: PolygonSceneSpec) -> Result<PolygonSceneFixture, Box<dyn Error>> {
+    if spec.family.trim().is_empty() {
+        return Err(format!("polygon scene '{}' is missing a family", spec.scene_id).into());
+    }
+
+    let scene = PolygonScene {
+        world_bounds: WorldBounds::new(
+            Point2::new(spec.world_bounds[0], spec.world_bounds[1]),
+            Point2::new(spec.world_bounds[2], spec.world_bounds[3]),
+        ),
+        obstacles: spec
+            .obstacles
+            .into_iter()
+            .map(|polygon| {
+                Polygon::new(
+                    polygon
+                        .vertices
+                        .into_iter()
+                        .map(|vertex| Point2::new(vertex[0], vertex[1]))
+                        .collect(),
+                )
+            })
+            .collect(),
+    };
+    let request = PolygonSearchRequest::new(
+        Point2::new(spec.start[0], spec.start[1]),
+        Point2::new(spec.goal[0], spec.goal[1]),
+    );
+
+    scene.validate(request)?;
+
+    let oracle = match spec.oracle_kind.as_str() {
+        "exact-path-cost" => {
+            let expected_cost = spec.expected_cost.ok_or_else(|| {
+                format!(
+                    "polygon scene '{}' requires expected_cost for exact-path-cost oracle",
+                    spec.scene_id
+                )
+            })?;
+            let witness_path = spec
+                .witness_path
+                .ok_or_else(|| {
+                    format!(
+                        "polygon scene '{}' requires witness_path for exact-path-cost oracle",
+                        spec.scene_id
+                    )
+                })?
+                .into_iter()
+                .map(|point| Point2::new(point[0], point[1]))
+                .collect();
+
+            PolygonSceneOracle::ExactPathCost {
+                expected_cost,
+                witness_path,
+            }
+        }
+        "no-path" => {
+            let proof_kind = spec.proof_kind.as_deref().ok_or_else(|| {
+                format!(
+                    "polygon scene '{}' requires proof_kind for no-path oracle",
+                    spec.scene_id
+                )
+            })?;
+            let obstacle_index = spec.proof_obstacle_index.ok_or_else(|| {
+                format!(
+                    "polygon scene '{}' requires proof_obstacle_index for no-path oracle",
+                    spec.scene_id
+                )
+            })?;
+            let axis = match spec.proof_axis.as_deref() {
+                Some("vertical") => SeparationAxis::Vertical,
+                Some("horizontal") => SeparationAxis::Horizontal,
+                Some(other) => {
+                    return Err(format!(
+                        "polygon scene '{}' uses unsupported proof_axis '{}'",
+                        spec.scene_id, other
+                    )
+                    .into());
+                }
+                None => {
+                    return Err(format!(
+                        "polygon scene '{}' requires proof_axis for no-path oracle",
+                        spec.scene_id
+                    )
+                    .into());
+                }
+            };
+
+            let proof = match proof_kind {
+                "boundary-separator" => NoPathProof::BoundarySeparator {
+                    obstacle_index,
+                    axis,
+                },
+                other => {
+                    return Err(format!(
+                        "polygon scene '{}' uses unsupported proof_kind '{}'",
+                        spec.scene_id, other
+                    )
+                    .into());
+                }
+            };
+
+            PolygonSceneOracle::NoPath { proof }
+        }
+        other => {
+            return Err(format!(
+                "polygon scene '{}' uses unsupported oracle_kind '{}'",
+                spec.scene_id, other
+            )
+            .into());
+        }
+    };
+
+    validate_oracle(&scene, request, &oracle, spec.scene_id.as_str())?;
+
+    Ok(PolygonSceneFixture {
+        scene_id: spec.scene_id,
+        family: spec.family,
+        scene,
+        request,
+        oracle,
+    })
+}
+
+fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> + '_ {
+    vertices
+        .iter()
+        .copied()
+        .zip(vertices.iter().copied().cycle().skip(1))
+        .take(vertices.len())
+}
+
+fn sort_and_dedup_parameters(parameters: &mut Vec<f64>) {
+    parameters.sort_by(f64::total_cmp);
+    parameters.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
+}
+
+fn interpolate_segment(start: Point2, end: Point2, parameter: f64) -> Point2 {
+    Point2::new(
+        start.x + ((end.x - start.x) * parameter),
+        start.y + ((end.y - start.y) * parameter),
+    )
+}
+
+fn segment_intersection_parameters(
+    a_start: Point2,
+    a_end: Point2,
+    b_start: Point2,
+    b_end: Point2,
+) -> Vec<f64> {
+    let mut parameters = Vec::with_capacity(2);
+    for point in [a_start, a_end, b_start, b_end] {
+        if point_on_segment(point, a_start, a_end) && point_on_segment(point, b_start, b_end) {
+            parameters.push(segment_parameter(point, a_start, a_end));
+        }
+    }
+
+    if !parameters.is_empty() {
+        sort_and_dedup_parameters(&mut parameters);
+        return parameters;
+    }
+
+    if let Some(parameter) = proper_intersection_parameter(a_start, a_end, b_start, b_end) {
+        parameters.push(parameter);
+    }
+
+    parameters
+}
+
+fn segment_parameter(point: Point2, start: Point2, end: Point2) -> f64 {
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    if dx.abs() >= dy.abs() && dx.abs() > EPSILON {
+        ((point.x - start.x) / dx).clamp(0.0, 1.0)
+    } else if dy.abs() > EPSILON {
+        ((point.y - start.y) / dy).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+fn proper_intersection_parameter(
+    a_start: Point2,
+    a_end: Point2,
+    b_start: Point2,
+    b_end: Point2,
+) -> Option<f64> {
+    let o1 = orientation(a_start, a_end, b_start);
+    let o2 = orientation(a_start, a_end, b_end);
+    let o3 = orientation(b_start, b_end, a_start);
+    let o4 = orientation(b_start, b_end, a_end);
+
+    let properly_crosses = (o1 > EPSILON && o2 < -EPSILON || o1 < -EPSILON && o2 > EPSILON)
+        && (o3 > EPSILON && o4 < -EPSILON || o3 < -EPSILON && o4 > EPSILON);
+    if !properly_crosses {
+        return None;
+    }
+
+    let a_dx = a_end.x - a_start.x;
+    let a_dy = a_end.y - a_start.y;
+    let b_dx = b_end.x - b_start.x;
+    let b_dy = b_end.y - b_start.y;
+    let denominator = cross(a_dx, a_dy, b_dx, b_dy);
+    if denominator.abs() <= EPSILON {
+        return None;
+    }
+
+    let offset_x = b_start.x - a_start.x;
+    let offset_y = b_start.y - a_start.y;
+    Some((cross(offset_x, offset_y, b_dx, b_dy) / denominator).clamp(0.0, 1.0))
+}
+
+fn validate_oracle(
+    scene: &PolygonScene,
+    request: PolygonSearchRequest,
+    oracle: &PolygonSceneOracle,
+    scene_id: &str,
+) -> Result<(), Box<dyn Error>> {
+    match oracle {
+        PolygonSceneOracle::ExactPathCost {
+            expected_cost,
+            witness_path,
+        } => validate_exact_path_oracle(scene, request, *expected_cost, witness_path, scene_id),
+        PolygonSceneOracle::NoPath { proof } => {
+            validate_no_path_proof(scene, request, *proof, scene_id)
+        }
+    }
+}
+
+fn validate_exact_path_oracle(
+    scene: &PolygonScene,
+    request: PolygonSearchRequest,
+    expected_cost: f64,
+    witness_path: &[Point2],
+    scene_id: &str,
+) -> Result<(), Box<dyn Error>> {
+    if witness_path.len() < 2 {
+        return Err(format!(
+            "polygon scene '{scene_id}' requires a witness path with at least two points"
+        )
+        .into());
+    }
+
+    if witness_path.first() != Some(&request.start) {
+        return Err(format!(
+            "polygon scene '{scene_id}' witness path must start at the request start"
+        )
+        .into());
+    }
+
+    if witness_path.last() != Some(&request.goal) {
+        return Err(format!(
+            "polygon scene '{scene_id}' witness path must end at the request goal"
+        )
+        .into());
+    }
+
+    for pair in witness_path.windows(2) {
+        validate_polyline_segment(scene, pair[0], pair[1], scene_id)?;
+    }
+
+    let actual_cost = polyline_length(witness_path);
+    if (actual_cost - expected_cost).abs() > EPSILON {
+        return Err(format!(
+            "polygon scene '{scene_id}' witness path cost mismatch: expected {expected_cost}, got {actual_cost}"
+        )
+        .into());
+    }
+
+    Ok(())
+}
+
+fn validate_no_path_proof(
+    scene: &PolygonScene,
+    request: PolygonSearchRequest,
+    proof: NoPathProof,
+    scene_id: &str,
+) -> Result<(), Box<dyn Error>> {
+    match proof {
+        NoPathProof::BoundarySeparator {
+            obstacle_index,
+            axis,
+        } => {
+            let obstacle = scene.obstacles.get(obstacle_index).ok_or_else(|| {
+                format!(
+                    "polygon scene '{scene_id}' no-path proof references missing obstacle index {obstacle_index}"
+                )
+            })?;
+            let (min_x, max_x, min_y, max_y) = polygon_bounds(obstacle.vertices());
+
+            match axis {
+                SeparationAxis::Vertical => {
+                    if (min_y - scene.world_bounds.min.y).abs() > EPSILON
+                        || (max_y - scene.world_bounds.max.y).abs() > EPSILON
+                    {
+                        return Err(format!(
+                            "polygon scene '{scene_id}' vertical boundary-separator proof must touch the bottom and top world bounds"
+                        )
+                        .into());
+                    }
+
+                    let start_left = request.start.x < min_x;
+                    let goal_left = request.goal.x < min_x;
+                    let start_right = request.start.x > max_x;
+                    let goal_right = request.goal.x > max_x;
+                    if !((start_left && goal_right) || (start_right && goal_left)) {
+                        return Err(format!(
+                            "polygon scene '{scene_id}' vertical boundary-separator proof must place start and goal on opposite sides"
+                        )
+                        .into());
+                    }
+                }
+                SeparationAxis::Horizontal => {
+                    if (min_x - scene.world_bounds.min.x).abs() > EPSILON
+                        || (max_x - scene.world_bounds.max.x).abs() > EPSILON
+                    {
+                        return Err(format!(
+                            "polygon scene '{scene_id}' horizontal boundary-separator proof must touch the left and right world bounds"
+                        )
+                        .into());
+                    }
+
+                    let start_below = request.start.y < min_y;
+                    let goal_below = request.goal.y < min_y;
+                    let start_above = request.start.y > max_y;
+                    let goal_above = request.goal.y > max_y;
+                    if !((start_below && goal_above) || (start_above && goal_below)) {
+                        return Err(format!(
+                            "polygon scene '{scene_id}' horizontal boundary-separator proof must place start and goal on opposite sides"
+                        )
+                        .into());
+                    }
+                }
+            }
+
+            Ok(())
+        }
+    }
+}
+
+fn validate_polyline_segment(
+    scene: &PolygonScene,
+    start: Point2,
+    end: Point2,
+    scene_id: &str,
+) -> Result<(), Box<dyn Error>> {
+    if !scene.segment_is_walkable(start, end) {
+        return Err(format!(
+            "polygon scene '{scene_id}' witness path must not enter obstacle interior"
+        )
+        .into());
+    }
+
+    Ok(())
+}
+
+fn validate_obstacle_disjointness(obstacles: &[Polygon]) -> Result<(), Box<dyn Error>> {
+    for (left_index, left) in obstacles.iter().enumerate() {
+        for (right_index, right) in obstacles.iter().enumerate().skip(left_index + 1) {
+            if polygons_intersect_or_overlap(left, right) {
+                return Err(format!(
+                    "polygon obstacles {left_index} and {right_index} must be disjoint"
+                )
+                .into());
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn polygons_intersect_or_overlap(left: &Polygon, right: &Polygon) -> bool {
+    polygon_edges(left.vertices()).any(|left_edge| {
+        polygon_edges(right.vertices()).any(|right_edge| {
+            segments_intersect(left_edge.0, left_edge.1, right_edge.0, right_edge.1)
+        })
+    }) || left
+        .vertices()
+        .iter()
+        .copied()
+        .any(|vertex| right.contains_point_strict(vertex))
+        || right
+            .vertices()
+            .iter()
+            .copied()
+            .any(|vertex| left.contains_point_strict(vertex))
+}
+
+fn point_is_traversable(scene: &PolygonScene, point: Point2) -> bool {
+    scene.world_bounds.contains(point)
+        && !scene
+            .obstacles
+            .iter()
+            .any(|obstacle| obstacle.contains_point_strict(point))
+        && !point_on_sealed_boundary(scene, point)
+}
+
+fn point_on_sealed_boundary(scene: &PolygonScene, point: Point2) -> bool {
+    scene.obstacles.iter().any(|obstacle| {
+        polygon_edges(obstacle.vertices()).any(|(start, end)| {
+            point_on_segment(point, start, end)
+                && edge_lies_on_world_boundary(start, end, scene.world_bounds)
+        })
+    })
+}
+
+fn edge_lies_on_world_boundary(start: Point2, end: Point2, bounds: WorldBounds) -> bool {
+    ((start.x - bounds.min.x).abs() <= EPSILON && (end.x - bounds.min.x).abs() <= EPSILON)
+        || ((start.x - bounds.max.x).abs() <= EPSILON && (end.x - bounds.max.x).abs() <= EPSILON)
+        || ((start.y - bounds.min.y).abs() <= EPSILON && (end.y - bounds.min.y).abs() <= EPSILON)
+        || ((start.y - bounds.max.y).abs() <= EPSILON && (end.y - bounds.max.y).abs() <= EPSILON)
+}
+
+fn polyline_length(path: &[Point2]) -> f64 {
+    path.windows(2)
+        .map(|pair| pair[0].distance_to(pair[1]))
+        .sum()
+}
+
+fn polygon_bounds(vertices: &[Point2]) -> (f64, f64, f64, f64) {
+    let min_x = vertices
+        .iter()
+        .map(|vertex| vertex.x)
+        .fold(f64::INFINITY, f64::min);
+    let max_x = vertices
+        .iter()
+        .map(|vertex| vertex.x)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let min_y = vertices
+        .iter()
+        .map(|vertex| vertex.y)
+        .fold(f64::INFINITY, f64::min);
+    let max_y = vertices
+        .iter()
+        .map(|vertex| vertex.y)
+        .fold(f64::NEG_INFINITY, f64::max);
+    (min_x, max_x, min_y, max_y)
+}
+
+fn has_duplicate_vertices(vertices: &[Point2]) -> bool {
+    for (index, vertex) in vertices.iter().enumerate() {
+        if vertices
+            .iter()
+            .skip(index + 1)
+            .any(|other| points_equal(*vertex, *other))
+        {
+            return true;
+        }
+    }
+
+    false
+}
+
+fn polygon_has_self_intersection(vertices: &[Point2]) -> bool {
+    let edge_count = vertices.len();
+    for first_index in 0..edge_count {
+        let first = (
+            vertices[first_index],
+            vertices[(first_index + 1) % edge_count],
+        );
+        for second_index in (first_index + 1)..edge_count {
+            if edges_are_adjacent(first_index, second_index, edge_count) {
+                continue;
+            }
+
+            let second = (
+                vertices[second_index],
+                vertices[(second_index + 1) % edge_count],
+            );
+            if segments_intersect(first.0, first.1, second.0, second.1) {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+fn edges_are_adjacent(first_index: usize, second_index: usize, edge_count: usize) -> bool {
+    first_index == second_index
+        || (first_index + 1) % edge_count == second_index
+        || (second_index + 1) % edge_count == first_index
+}
+
+fn segments_intersect(a_start: Point2, a_end: Point2, b_start: Point2, b_end: Point2) -> bool {
+    let a_start_on_b = point_on_segment(a_start, b_start, b_end);
+    let a_end_on_b = point_on_segment(a_end, b_start, b_end);
+    let b_start_on_a = point_on_segment(b_start, a_start, a_end);
+    let b_end_on_a = point_on_segment(b_end, a_start, a_end);
+    if a_start_on_b || a_end_on_b || b_start_on_a || b_end_on_a {
+        return true;
+    }
+
+    let o1 = orientation(a_start, a_end, b_start);
+    let o2 = orientation(a_start, a_end, b_end);
+    let o3 = orientation(b_start, b_end, a_start);
+    let o4 = orientation(b_start, b_end, a_end);
+
+    (o1 > EPSILON && o2 < -EPSILON || o1 < -EPSILON && o2 > EPSILON)
+        && (o3 > EPSILON && o4 < -EPSILON || o3 < -EPSILON && o4 > EPSILON)
+}
+
+fn orientation(start: Point2, end: Point2, point: Point2) -> f64 {
+    ((end.x - start.x) * (point.y - start.y)) - ((end.y - start.y) * (point.x - start.x))
+}
+
+fn cross(ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
+    (ax * by) - (ay * bx)
+}
+
+fn points_equal(left: Point2, right: Point2) -> bool {
+    (left.x - right.x).abs() <= EPSILON && (left.y - right.y).abs() <= EPSILON
+}
+
+fn point_on_segment(point: Point2, start: Point2, end: Point2) -> bool {
+    let cross =
+        ((point.y - start.y) * (end.x - start.x)) - ((point.x - start.x) * (end.y - start.y));
+    if cross.abs() > EPSILON {
+        return false;
+    }
+
+    let dot = ((point.x - start.x) * (end.x - start.x)) + ((point.y - start.y) * (end.y - start.y));
+    if dot < -EPSILON {
+        return false;
+    }
+
+    let length_sq =
+        ((end.x - start.x) * (end.x - start.x)) + ((end.y - start.y) * (end.y - start.y));
+    dot <= length_sq + EPSILON
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Point2, Polygon, PolygonScene, PolygonSearchRequest, WorldBounds,
+        load_polygon_scene_pack_from_str,
+    };
+
+    #[test]
+    fn rejects_self_intersecting_obstacles() {
+        let manifest = r#"
+pack_id = "polygon-scene-pack-v0-alpha"
+format_version = 1
+
+[[scenes]]
+scene_id = "self-intersecting"
+family = "invalid"
+world_bounds = [0.0, 0.0, 10.0, 10.0]
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "exact-path-cost"
+expected_cost = 8.0
+witness_path = [[1.0, 1.0], [9.0, 1.0]]
+
+[[scenes.obstacles]]
+vertices = [[2.0, 7.0], [4.0, 2.0], [8.0, 7.0], [2.0, 4.0], [8.0, 4.0]]
+"#;
+
+        let error = load_polygon_scene_pack_from_str(manifest).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("must be simple and non-self-intersecting"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn rejects_overlapping_obstacles() {
+        let manifest = r#"
+pack_id = "polygon-scene-pack-v0-alpha"
+format_version = 1
+
+[[scenes]]
+scene_id = "overlapping-obstacles"
+family = "invalid"
+world_bounds = [0.0, 0.0, 10.0, 10.0]
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "exact-path-cost"
+expected_cost = 8.0
+witness_path = [[1.0, 1.0], [9.0, 1.0]]
+
+[[scenes.obstacles]]
+vertices = [[2.0, 2.0], [5.0, 2.0], [5.0, 5.0], [2.0, 5.0]]
+
+[[scenes.obstacles]]
+vertices = [[4.0, 3.0], [7.0, 3.0], [7.0, 6.0], [4.0, 6.0]]
+"#;
+
+        let error = load_polygon_scene_pack_from_str(manifest).unwrap_err();
+        assert!(
+            error.to_string().contains("must be disjoint"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_exact_path_cost_oracles() {
+        let manifest = r#"
+pack_id = "polygon-scene-pack-v0-alpha"
+format_version = 1
+
+[[scenes]]
+scene_id = "wrong-cost"
+family = "invalid"
+world_bounds = [0.0, 0.0, 10.0, 10.0]
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "exact-path-cost"
+expected_cost = 7.0
+witness_path = [[1.0, 1.0], [9.0, 1.0]]
+"#;
+
+        let error = load_polygon_scene_pack_from_str(manifest).unwrap_err();
+        assert!(
+            error.to_string().contains("witness path cost mismatch"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_boundary_separator_proofs() {
+        let manifest = r#"
+pack_id = "polygon-scene-pack-v0-alpha"
+format_version = 1
+
+[[scenes]]
+scene_id = "bad-proof"
+family = "invalid"
+world_bounds = [0.0, 0.0, 10.0, 10.0]
+start = [2.0, 5.0]
+goal = [8.0, 5.0]
+oracle_kind = "no-path"
+proof_kind = "boundary-separator"
+proof_obstacle_index = 1
+proof_axis = "vertical"
+
+[[scenes.obstacles]]
+vertices = [[4.0, 0.0], [6.0, 0.0], [6.0, 10.0], [4.0, 10.0]]
+"#;
+
+        let error = load_polygon_scene_pack_from_str(manifest).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("references missing obstacle index"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn rejects_requests_that_start_on_a_sealed_boundary_edge() {
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(10.0, 10.0)),
+            obstacles: vec![Polygon::new(vec![
+                Point2::new(4.0, 0.0),
+                Point2::new(6.0, 0.0),
+                Point2::new(6.0, 10.0),
+                Point2::new(4.0, 10.0),
+            ])],
+        };
+        let request = PolygonSearchRequest::new(Point2::new(5.0, 0.0), Point2::new(2.0, 5.0));
+
+        let error = scene.validate(request).unwrap_err();
+
+        assert!(
+            error
+                .to_string()
+                .contains("start must lie in traversable free space"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn rejects_segments_that_try_to_slide_along_a_sealed_boundary_edge() {
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(10.0, 10.0)),
+            obstacles: vec![Polygon::new(vec![
+                Point2::new(4.0, 0.0),
+                Point2::new(6.0, 0.0),
+                Point2::new(6.0, 10.0),
+                Point2::new(4.0, 10.0),
+            ])],
+        };
+
+        assert!(!scene.segment_is_walkable(Point2::new(4.5, 0.0), Point2::new(5.5, 0.0)));
+    }
+}

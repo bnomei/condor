@@ -2,19 +2,19 @@
   "loop_id": "correctness-oracle-matrix",
   "kind": "explore",
   "status": "ready",
-  "current_cycle": 3,
+  "current_cycle": 4,
   "owner": "codex",
   "resource_locks": [],
   "created_at": "2026-03-11T13:27:04Z",
-  "updated_at": "2026-03-12T16:18:57Z",
+  "updated_at": "2026-03-12T18:55:25Z",
   "latest_baseline": {
     "status": "captured",
-    "cycle_id": "C003",
-    "artifact": "loops/correctness-oracle-matrix/artifacts/C003-weighted-correctness-fixture-selection-keep.md"
+    "cycle_id": "C004",
+    "artifact": "loops/correctness-oracle-matrix/artifacts/C004-uniform-benchmark-correctness-selection-keep.md"
   },
   "best_result": {
-    "cycle_id": "C003",
-    "summary": "Added manifest-backed weighted smoke correctness over the frozen six-scenario weighted pack while preserving the existing weighted toy no-path oracle."
+    "cycle_id": "C004",
+    "summary": "Added manifest-backed uniform benchmark smoke correctness over the frozen five-scenario uniform pack, giving both frozen packs stable smoke correctness while preserving the toy no-path oracle surfaces."
   },
-  "next_action": "Decide whether selected uniform benchmark scenarios also need manifest-aware smoke correctness or whether the correctness lane should remain stable until a later fixture-schema packet."
+  "next_action": "Keep the correctness lane stable until a new problem model, fixture schema, or deeper oracle surface makes another correctness packet higher-leverage than the current benchmark-smoke baseline."
 }
