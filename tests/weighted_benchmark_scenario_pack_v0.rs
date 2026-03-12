@@ -179,6 +179,67 @@ fn weighted_pack_astar_phase_diagnostics_match_current_failure_shapes() {
             > warehouse_diagnostics.visited_nodes_before_goal_discovery
     );
     assert!(warehouse_diagnostics.heuristic_slack_sum_after_goal_discovery > 0);
+    assert_eq!(
+        warehouse_diagnostics
+            .goal_first_discovery_frontier_below_goal_cost
+            .zip(warehouse_diagnostics.goal_first_discovery_frontier_at_goal_cost)
+            .zip(warehouse_diagnostics.goal_first_discovery_frontier_above_goal_cost)
+            .map(|((below, at), above)| below + at + above),
+        warehouse_diagnostics.goal_first_discovery_frontier_len
+    );
+    assert_eq!(
+        warehouse_diagnostics.visited_nodes_after_goal_discovery_below_goal_cost
+            + warehouse_diagnostics.visited_nodes_after_goal_discovery_at_goal_cost
+            + warehouse_diagnostics.visited_nodes_after_goal_discovery_above_goal_cost,
+        warehouse_diagnostics.visited_nodes_after_goal_discovery
+    );
+    assert_eq!(
+        warehouse_diagnostics.stale_pops_after_goal_discovery_below_goal_cost
+            + warehouse_diagnostics.stale_pops_after_goal_discovery_at_goal_cost
+            + warehouse_diagnostics.stale_pops_after_goal_discovery_above_goal_cost,
+        warehouse_diagnostics.stale_pops_after_goal_discovery
+    );
+    assert!(warehouse_diagnostics.visited_nodes_after_goal_discovery_at_goal_cost > 0);
+    assert!(
+        warehouse_diagnostics.relaxation_attempts_after_goal_discovery
+            >= warehouse_diagnostics.relaxations_accepted_after_goal_discovery
+    );
+    assert!(warehouse_diagnostics.relaxations_accepted_after_goal_discovery > 0);
+    assert!(
+        warehouse_diagnostics.relaxation_attempts_after_goal_discovery
+            > warehouse_diagnostics
+                .goal_first_discovery_frontier_len
+                .expect("warehouse should capture frontier width at discovery")
+    );
+    assert!(
+        warehouse_diagnostics.relaxations_accepted_after_goal_discovery
+            > warehouse_diagnostics
+                .goal_first_discovery_frontier_len
+                .expect("warehouse should capture frontier width at discovery")
+    );
+    assert_eq!(
+        warehouse_diagnostics.relaxations_accepted_after_goal_discovery_first_touch
+            + warehouse_diagnostics.relaxations_accepted_after_goal_discovery_improved,
+        warehouse_diagnostics.relaxations_accepted_after_goal_discovery
+    );
+    assert!(
+        warehouse_diagnostics.relaxations_accepted_after_goal_discovery_first_touch
+            > warehouse_diagnostics.relaxations_accepted_after_goal_discovery_improved
+    );
+    assert!(warehouse_diagnostics.relaxations_accepted_after_goal_discovery_improved > 0);
+    assert_eq!(
+        warehouse_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_zero
+            + warehouse_diagnostics
+                .relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4
+            + warehouse_diagnostics
+                .relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16
+            + warehouse_diagnostics
+                .relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus,
+        warehouse_diagnostics.relaxations_accepted_after_goal_discovery_first_touch
+    );
+    assert!(
+        warehouse_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_sum > 0
+    );
 
     let comb = weighted_scenario(&pack, "weighted-comb-trap-20x10");
     let comb_inspection = AStar.inspect(&comb.grid, comb.request);
@@ -193,6 +254,58 @@ fn weighted_pack_astar_phase_diagnostics_match_current_failure_shapes() {
     assert_eq!(comb_diagnostics.visited_nodes_after_goal_discovery, 1);
     assert_eq!(comb_diagnostics.heuristic_slack_sum_after_goal_discovery, 0);
     assert!(comb_diagnostics.visited_nodes_before_goal_discovery + 1 == comb_stats.visited_nodes);
+    assert_eq!(
+        comb_diagnostics
+            .goal_first_discovery_frontier_below_goal_cost
+            .zip(comb_diagnostics.goal_first_discovery_frontier_at_goal_cost)
+            .zip(comb_diagnostics.goal_first_discovery_frontier_above_goal_cost)
+            .map(|((below, at), above)| below + at + above),
+        comb_diagnostics.goal_first_discovery_frontier_len
+    );
+    assert_eq!(
+        comb_diagnostics.visited_nodes_after_goal_discovery_below_goal_cost,
+        0
+    );
+    assert_eq!(
+        comb_diagnostics.visited_nodes_after_goal_discovery_at_goal_cost,
+        1
+    );
+    assert_eq!(
+        comb_diagnostics.visited_nodes_after_goal_discovery_above_goal_cost,
+        0
+    );
+    assert_eq!(
+        comb_diagnostics.stale_pops_after_goal_discovery_below_goal_cost,
+        0
+    );
+    assert_eq!(
+        comb_diagnostics.stale_pops_after_goal_discovery_at_goal_cost,
+        0
+    );
+    assert_eq!(
+        comb_diagnostics.stale_pops_after_goal_discovery_above_goal_cost,
+        0
+    );
+    assert!(comb_diagnostics.relaxation_attempts_after_goal_discovery <= 4);
+    assert_eq!(
+        comb_diagnostics.relaxations_accepted_after_goal_discovery,
+        0
+    );
+    assert_eq!(
+        comb_diagnostics.relaxations_accepted_after_goal_discovery_first_touch,
+        0
+    );
+    assert_eq!(
+        comb_diagnostics.relaxations_accepted_after_goal_discovery_improved,
+        0
+    );
+    assert_eq!(
+        comb_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_zero
+            + comb_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4
+            + comb_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16
+            + comb_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus,
+        0
+    );
 
     let ridge = weighted_scenario(&pack, "weighted-ridge-bands-24x24");
     let ridge_inspection = AStar.inspect(&ridge.grid, ridge.request);
@@ -214,4 +327,58 @@ fn weighted_pack_astar_phase_diagnostics_match_current_failure_shapes() {
         0
     );
     assert!(ridge_diagnostics.visited_nodes_before_goal_discovery + 1 == ridge_stats.visited_nodes);
+    assert_eq!(
+        ridge_diagnostics
+            .goal_first_discovery_frontier_below_goal_cost
+            .zip(ridge_diagnostics.goal_first_discovery_frontier_at_goal_cost)
+            .zip(ridge_diagnostics.goal_first_discovery_frontier_above_goal_cost)
+            .map(|((below, at), above)| below + at + above),
+        ridge_diagnostics.goal_first_discovery_frontier_len
+    );
+    assert_eq!(
+        ridge_diagnostics.visited_nodes_after_goal_discovery_below_goal_cost,
+        0
+    );
+    assert_eq!(
+        ridge_diagnostics.visited_nodes_after_goal_discovery_at_goal_cost,
+        1
+    );
+    assert_eq!(
+        ridge_diagnostics.visited_nodes_after_goal_discovery_above_goal_cost,
+        0
+    );
+    assert_eq!(
+        ridge_diagnostics.stale_pops_after_goal_discovery_below_goal_cost,
+        0
+    );
+    assert_eq!(
+        ridge_diagnostics.stale_pops_after_goal_discovery_at_goal_cost,
+        0
+    );
+    assert_eq!(
+        ridge_diagnostics.stale_pops_after_goal_discovery_above_goal_cost,
+        0
+    );
+    assert!(ridge_diagnostics.relaxation_attempts_after_goal_discovery <= 4);
+    assert!(ridge_diagnostics.relaxations_accepted_after_goal_discovery <= 1);
+    assert_eq!(
+        ridge_diagnostics.relaxations_accepted_after_goal_discovery_first_touch
+            + ridge_diagnostics.relaxations_accepted_after_goal_discovery_improved,
+        ridge_diagnostics.relaxations_accepted_after_goal_discovery
+    );
+    assert_eq!(
+        ridge_diagnostics.relaxations_accepted_after_goal_discovery_first_touch,
+        ridge_diagnostics.relaxations_accepted_after_goal_discovery
+    );
+    assert_eq!(
+        ridge_diagnostics.relaxations_accepted_after_goal_discovery_improved,
+        0
+    );
+    assert_eq!(
+        ridge_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_zero
+            + ridge_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4
+            + ridge_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16
+            + ridge_diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus,
+        ridge_diagnostics.relaxations_accepted_after_goal_discovery_first_touch
+    );
 }

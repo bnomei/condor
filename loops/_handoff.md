@@ -1,9 +1,9 @@
 # Loop handoff
 
-Last updated: 2026-03-12T17:11:12Z
+Last updated: 2026-03-12T18:39:52Z
 
 ## Current focus
-- `pathfinding-algorithm-bakeoff`: `C050` re-ran weighted selection after the new candidate-wave artifact and still found no bounded weighted packet worth emitting; future weighted work stays in selection mode until a warehouse-focused mechanism separates itself from the four current regressions
+- `pathfinding-algorithm-bakeoff`: `C058` proves that the warehouse weighted tail is overwhelmingly positive-slack first-touch post-goal regrowth, so weighted work stays in selection mode until a bounded high-slack first-touch warehouse branch is justified
 - `benchmark-harness-foundation`: `C006` closes the same-algorithm candidate-wave packet, so the harness now has pairwise, portfolio, and incumbent-versus-candidate reporting surfaces on the current report schema
 - `correctness-oracle-matrix`: `C003` emitted and implemented `weighted-correctness-fixture-pack-v0`, adding manifest-backed weighted smoke correctness across the frozen six-scenario weighted pack
 - `map-corpus-excavation`: `C003` is still the latest closed corpus cycle, and its emitted packet `weighted-benchmark-pack-expansion-v0` is now implemented; the corpus lane should reopen only if the weighted evaluator needs further breadth
@@ -16,7 +16,7 @@ Last updated: 2026-03-12T17:11:12Z
 - `map-corpus-excavation`: ready; `C001` through `C003` are closed, `weighted-benchmark-pack-expansion-v0` is implemented, and the next cycle should reopen only if the weighted evaluator still lacks breadth after the widened six-scenario pack
 - `correctness-oracle-matrix`: ready; `C001` through `C003` are closed, weighted correctness now extends beyond toy fixtures, and the next cycle is optional rather than urgent
 - `benchmark-harness-foundation`: ready; `C001` through `C006` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the next cycle is optional until another reporting bottleneck is real
-- `pathfinding-algorithm-bakeoff`: ready; `C050` is closed, the weighted `AStar` baseline is restored, and the next cycle should wait for a warehouse-focused mechanism hypothesis that survives the new incumbent-versus-candidate evidence before emitting another weighted packet
+- `pathfinding-algorithm-bakeoff`: ready; `C057` and `C058` are now closed on top of the restored weighted `AStar` baseline, and the next cycle should only reopen if a bounded high-slack first-touch-regrowth-aware warehouse branch is justified by the current diagnostics
 
 ## Blockers
 - (none)
@@ -107,4 +107,12 @@ Last updated: 2026-03-12T17:11:12Z
 - `examples/inspect_shortest_path_surface.rs` is now the reusable diagnostics entry point for scenario-level shortest-path-surface topology analysis.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C049-candidate-wave-reporting-selection-keep.md` captures the post-portfolio selection cycle and records why candidate-wave reporting outranked another immediate weighted packet.
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C050-post-c049-selection-keep.md` captures the next weighted selection cycle and records why the new candidate-wave evidence still does not justify another bounded weighted packet.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C051-weighted-mechanism-surface-ranking-keep.md` captures the next selection refinement cycle and records the ranked order of future warehouse-focused mechanism surfaces.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C052-post-c051-selection-keep.md` captures the next selection cycle and emits the goal-cost-band diagnostics packet that distinguishes goal-cost plateau work from sub-incumbent post-goal work.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C053-post-goal-ordering-diagnostics-keep.md` captures the kept goal-cost-band diagnostics wave and records why comparator-style weighted follow-ups are now demoted beneath regrowth-focused work.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C054-post-goal-regrowth-diagnostics-keep.md` captures the kept regrowth diagnostics wave and records that warehouse generates substantial new accepted work after first goal discovery while comb and ridge remain near-zero controls.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C055-post-c054-selection-keep.md` captures the next selection cycle and emits the regrowth-composition diagnostics packet that distinguishes first-touch exploration from improvement churn.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C056-post-goal-regrowth-composition-keep.md` captures the kept regrowth-composition diagnostics wave and records that warehouse regrowth is mostly first-touch discovery rather than improvement churn.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C057-post-c056-selection-keep.md` captures the next selection cycle and emits the first-touch-regrowth slack diagnostics packet that distinguishes positive-slack late discovery from low-slack cleanup.
+- `loops/pathfinding-algorithm-bakeoff/artifacts/C058-first-touch-regrowth-slack-diagnostics-keep.md` captures the kept slack diagnostics wave and records that warehouse late first-touch discoveries are overwhelmingly positive-slack while comb and ridge remain zero or near-zero controls.
 - `loops/benchmark-harness-foundation/artifacts/C006-benchmark-candidate-wave-reporting-keep.md` captures the kept same-algorithm candidate-wave packet and closes the current harness refill branch.

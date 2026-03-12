@@ -20,17 +20,36 @@ pub struct AStarDiagnostics {
     pub stale_pops_skipped: usize,
     pub stale_pops_before_goal_discovery: usize,
     pub stale_pops_after_goal_discovery: usize,
+    pub stale_pops_after_goal_discovery_below_goal_cost: usize,
+    pub stale_pops_after_goal_discovery_at_goal_cost: usize,
+    pub stale_pops_after_goal_discovery_above_goal_cost: usize,
     pub peak_frontier_len: usize,
     pub relaxation_attempts: usize,
+    pub relaxation_attempts_after_goal_discovery: usize,
     pub relaxations_accepted: usize,
+    pub relaxations_accepted_after_goal_discovery: usize,
+    pub relaxations_accepted_after_goal_discovery_first_touch: usize,
+    pub relaxations_accepted_after_goal_discovery_improved: usize,
+    pub relaxations_accepted_after_goal_discovery_first_touch_slack_zero: usize,
+    pub relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4: usize,
+    pub relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16: usize,
+    pub relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus: usize,
+    pub relaxations_accepted_after_goal_discovery_first_touch_slack_sum: usize,
+    pub relaxations_accepted_after_goal_discovery_first_touch_max_slack: usize,
     pub distinct_estimated_total_costs_popped: usize,
     pub max_equal_f_pop_run: usize,
     pub goal_cost_plateau_pops: usize,
     pub goal_first_discovery_visited_nodes: Option<usize>,
     pub goal_first_discovery_path_cost: Option<usize>,
     pub goal_first_discovery_frontier_len: Option<usize>,
+    pub goal_first_discovery_frontier_below_goal_cost: Option<usize>,
+    pub goal_first_discovery_frontier_at_goal_cost: Option<usize>,
+    pub goal_first_discovery_frontier_above_goal_cost: Option<usize>,
     pub visited_nodes_before_goal_discovery: usize,
     pub visited_nodes_after_goal_discovery: usize,
+    pub visited_nodes_after_goal_discovery_below_goal_cost: usize,
+    pub visited_nodes_after_goal_discovery_at_goal_cost: usize,
+    pub visited_nodes_after_goal_discovery_above_goal_cost: usize,
     pub heuristic_slack_zero_pops: usize,
     pub heuristic_slack_1_to_4_pops: usize,
     pub heuristic_slack_5_to_16_pops: usize,
@@ -138,8 +157,15 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         if entry.cost_so_far != best_costs[entry.index] {
             if TRACK_DIAGNOSTICS {
                 diagnostics.stale_pops_skipped += 1;
-                if diagnostics.goal_first_discovery_visited_nodes.is_some() {
+                if let Some(goal_cost) = diagnostics.goal_first_discovery_path_cost {
                     diagnostics.stale_pops_after_goal_discovery += 1;
+                    increment_goal_cost_band(
+                        entry.estimated_total_cost,
+                        goal_cost,
+                        &mut diagnostics.stale_pops_after_goal_discovery_below_goal_cost,
+                        &mut diagnostics.stale_pops_after_goal_discovery_at_goal_cost,
+                        &mut diagnostics.stale_pops_after_goal_discovery_above_goal_cost,
+                    );
                 } else {
                     diagnostics.stale_pops_before_goal_discovery += 1;
                 }
@@ -195,6 +221,16 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                 diagnostics.visited_nodes_before_goal_discovery += 1;
             } else {
                 diagnostics.visited_nodes_after_goal_discovery += 1;
+                let goal_cost = diagnostics
+                    .goal_first_discovery_path_cost
+                    .expect("post-goal counters require a discovered goal cost");
+                increment_goal_cost_band(
+                    entry.estimated_total_cost,
+                    goal_cost,
+                    &mut diagnostics.visited_nodes_after_goal_discovery_below_goal_cost,
+                    &mut diagnostics.visited_nodes_after_goal_discovery_at_goal_cost,
+                    &mut diagnostics.visited_nodes_after_goal_discovery_above_goal_cost,
+                );
             }
         }
 
@@ -206,8 +242,14 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             .into_iter()
             .flatten()
         {
+            let after_goal_discovery =
+                TRACK_DIAGNOSTICS && diagnostics.goal_first_discovery_path_cost.is_some();
+
             if TRACK_DIAGNOSTICS {
                 diagnostics.relaxation_attempts += 1;
+                if after_goal_discovery {
+                    diagnostics.relaxation_attempts_after_goal_discovery += 1;
+                }
             }
 
             let neighbor_index = grid
@@ -217,6 +259,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                 .traversal_cost(neighbor)
                 .expect("walkable neighbors must have a traversal cost");
             let next_cost = entry.cost_so_far + edge_cost;
+            let was_unseen = best_costs[neighbor_index] == usize::MAX;
 
             if next_cost >= best_costs[neighbor_index] {
                 continue;
@@ -240,10 +283,58 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                 diagnostics.goal_first_discovery_visited_nodes = Some(visited_nodes);
                 diagnostics.goal_first_discovery_path_cost = Some(next_cost);
                 diagnostics.goal_first_discovery_frontier_len = Some(frontier.len());
+                let (below, at, above) = frontier_goal_cost_band_counts(&frontier, next_cost);
+                diagnostics.goal_first_discovery_frontier_below_goal_cost = Some(below);
+                diagnostics.goal_first_discovery_frontier_at_goal_cost = Some(at);
+                diagnostics.goal_first_discovery_frontier_above_goal_cost = Some(above);
             }
 
             if TRACK_DIAGNOSTICS {
                 diagnostics.relaxations_accepted += 1;
+                if after_goal_discovery {
+                    diagnostics.relaxations_accepted_after_goal_discovery += 1;
+                    if was_unseen {
+                        diagnostics.relaxations_accepted_after_goal_discovery_first_touch += 1;
+                        if let Some(goal_distances) = &goal_distance_map
+                            && let Some(true_remaining_cost) = goal_distances[neighbor_index]
+                        {
+                            let slack = true_remaining_cost
+                                .saturating_sub(manhattan_distance(neighbor, request.goal));
+                            diagnostics
+                                .relaxations_accepted_after_goal_discovery_first_touch_slack_sum +=
+                                slack;
+                            diagnostics
+                                .relaxations_accepted_after_goal_discovery_first_touch_max_slack =
+                                diagnostics
+                                    .relaxations_accepted_after_goal_discovery_first_touch_max_slack
+                                    .max(slack);
+                            match slack {
+                                0 => {
+                                    diagnostics
+                                        .relaxations_accepted_after_goal_discovery_first_touch_slack_zero +=
+                                        1
+                                }
+                                1..=4 => {
+                                    diagnostics
+                                        .relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4 +=
+                                        1
+                                }
+                                5..=16 => {
+                                    diagnostics
+                                        .relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16 +=
+                                        1
+                                }
+                                _ => {
+                                    diagnostics
+                                        .relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus +=
+                                        1
+                                }
+                            }
+                        }
+                    } else {
+                        diagnostics.relaxations_accepted_after_goal_discovery_improved += 1;
+                    }
+                }
                 diagnostics.frontier_pushes += 1;
                 diagnostics.peak_frontier_len = diagnostics.peak_frontier_len.max(frontier.len());
             }
@@ -370,6 +461,41 @@ fn reverse_cost_map_from_goal(grid: &Grid, goal: Point) -> Vec<Option<usize>> {
     }
 
     costs
+}
+
+fn frontier_goal_cost_band_counts(
+    frontier: &BinaryHeap<FrontierEntry>,
+    goal_cost: usize,
+) -> (usize, usize, usize) {
+    let mut below = 0usize;
+    let mut at = 0usize;
+    let mut above = 0usize;
+
+    for entry in frontier {
+        increment_goal_cost_band(
+            entry.estimated_total_cost,
+            goal_cost,
+            &mut below,
+            &mut at,
+            &mut above,
+        );
+    }
+
+    (below, at, above)
+}
+
+fn increment_goal_cost_band(
+    estimated_total_cost: usize,
+    goal_cost: usize,
+    below: &mut usize,
+    at: &mut usize,
+    above: &mut usize,
+) {
+    match estimated_total_cost.cmp(&goal_cost) {
+        Ordering::Less => *below += 1,
+        Ordering::Equal => *at += 1,
+        Ordering::Greater => *above += 1,
+    }
 }
 
 fn manhattan_distance(from: Point, to: Point) -> usize {
@@ -537,6 +663,46 @@ mod tests {
             inspection.diagnostics.frontier_pushes > inspection.diagnostics.relaxations_accepted
         );
         assert!(
+            inspection.diagnostics.relaxation_attempts
+                >= inspection
+                    .diagnostics
+                    .relaxation_attempts_after_goal_discovery
+        );
+        assert!(
+            inspection.diagnostics.relaxations_accepted
+                >= inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery
+        );
+        assert_eq!(
+            inspection
+                .diagnostics
+                .relaxations_accepted_after_goal_discovery_first_touch
+                + inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery_improved,
+            inspection
+                .diagnostics
+                .relaxations_accepted_after_goal_discovery
+        );
+        assert_eq!(
+            inspection
+                .diagnostics
+                .relaxations_accepted_after_goal_discovery_first_touch_slack_zero
+                + inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4
+                + inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16
+                + inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus,
+            inspection
+                .diagnostics
+                .relaxations_accepted_after_goal_discovery_first_touch
+        );
+        assert!(
             inspection.diagnostics.frontier_pops
                 >= inspection.result.stats.visited_nodes
                     + inspection.diagnostics.stale_pops_skipped
@@ -550,6 +716,30 @@ mod tests {
             inspection.diagnostics.visited_nodes_before_goal_discovery
                 + inspection.diagnostics.visited_nodes_after_goal_discovery,
             inspection.result.stats.visited_nodes
+        );
+        assert_eq!(
+            inspection
+                .diagnostics
+                .visited_nodes_after_goal_discovery_below_goal_cost
+                + inspection
+                    .diagnostics
+                    .visited_nodes_after_goal_discovery_at_goal_cost
+                + inspection
+                    .diagnostics
+                    .visited_nodes_after_goal_discovery_above_goal_cost,
+            inspection.diagnostics.visited_nodes_after_goal_discovery
+        );
+        assert_eq!(
+            inspection
+                .diagnostics
+                .stale_pops_after_goal_discovery_below_goal_cost
+                + inspection
+                    .diagnostics
+                    .stale_pops_after_goal_discovery_at_goal_cost
+                + inspection
+                    .diagnostics
+                    .stale_pops_after_goal_discovery_above_goal_cost,
+            inspection.diagnostics.stale_pops_after_goal_discovery
         );
     }
 
@@ -586,11 +776,88 @@ mod tests {
                 .is_some()
         );
         assert_eq!(
+            inspection
+                .diagnostics
+                .goal_first_discovery_frontier_below_goal_cost
+                .zip(
+                    inspection
+                        .diagnostics
+                        .goal_first_discovery_frontier_at_goal_cost
+                )
+                .zip(
+                    inspection
+                        .diagnostics
+                        .goal_first_discovery_frontier_above_goal_cost
+                )
+                .map(|((below, at), above)| below + at + above),
+            inspection.diagnostics.goal_first_discovery_frontier_len
+        );
+        assert_eq!(
             inspection.diagnostics.visited_nodes_before_goal_discovery
                 + inspection.diagnostics.visited_nodes_after_goal_discovery,
             inspection.result.stats.visited_nodes
         );
         assert!(inspection.diagnostics.visited_nodes_after_goal_discovery > 0);
+        assert!(
+            inspection
+                .diagnostics
+                .relaxation_attempts_after_goal_discovery
+                >= inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery
+        );
+        assert_eq!(
+            inspection
+                .diagnostics
+                .relaxations_accepted_after_goal_discovery_first_touch
+                + inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery_improved,
+            inspection
+                .diagnostics
+                .relaxations_accepted_after_goal_discovery
+        );
+        assert_eq!(
+            inspection
+                .diagnostics
+                .relaxations_accepted_after_goal_discovery_first_touch_slack_zero
+                + inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4
+                + inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16
+                + inspection
+                    .diagnostics
+                    .relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus,
+            inspection
+                .diagnostics
+                .relaxations_accepted_after_goal_discovery_first_touch
+        );
+        assert_eq!(
+            inspection
+                .diagnostics
+                .visited_nodes_after_goal_discovery_below_goal_cost
+                + inspection
+                    .diagnostics
+                    .visited_nodes_after_goal_discovery_at_goal_cost
+                + inspection
+                    .diagnostics
+                    .visited_nodes_after_goal_discovery_above_goal_cost,
+            inspection.diagnostics.visited_nodes_after_goal_discovery
+        );
+        assert_eq!(
+            inspection
+                .diagnostics
+                .stale_pops_after_goal_discovery_below_goal_cost
+                + inspection
+                    .diagnostics
+                    .stale_pops_after_goal_discovery_at_goal_cost
+                + inspection
+                    .diagnostics
+                    .stale_pops_after_goal_discovery_above_goal_cost,
+            inspection.diagnostics.stale_pops_after_goal_discovery
+        );
         assert!(
             inspection
                 .diagnostics

@@ -28,6 +28,10 @@ Current state:
   - `weighted-astar-plateau-run-guidance-v0`: plateau-run-gated weighted `AStar` guidance was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C043` because the goal-cost plateau gate preserved uniform control but left both target weighted loss slices unresolved and regressed every weighted scenario versus the restored baseline
   - `weighted-astar-slack-churn-diagnostics-v0`: phase-aware weighted `AStar` diagnostics implemented and validated, proving that warehouse-like losses are dominated by post-goal work while comb and ridge remain control shapes
   - `weighted-astar-goal-bound-pruning-v0`: incumbent-bound weighted `AStar` follow-up was implemented and evaluated, then reverted by `pathfinding-algorithm-bakeoff/C046` because it reduced weighted visited nodes by only one node per slice while regressing runtime on every weighted benchmark and leaving the weighted standing unchanged at `4/6`
+  - `weighted-astar-post-goal-ordering-diagnostics-v0`: goal-cost-band diagnostics implemented and validated, proving that the warehouse post-goal tail is overwhelmingly sub-incumbent rather than a goal-cost plateau problem
+  - `weighted-astar-post-goal-regrowth-diagnostics-v0`: phase-local post-goal regrowth diagnostics implemented and validated, proving that warehouse generates substantial new accepted work after first goal discovery while comb and ridge remain near-zero controls
+  - `weighted-astar-post-goal-regrowth-composition-diagnostics-v0`: post-goal regrowth composition diagnostics implemented and validated, proving that warehouse regrowth is mostly first-touch discovery rather than improvement churn
+  - `weighted-astar-first-touch-regrowth-slack-diagnostics-v0`: first-touch post-goal slack diagnostics implemented and validated, proving that warehouse late first-touch discoveries are overwhelmingly positive-slack while comb and ridge remain zero or near-zero controls
 - ready specs:
   - (none committed yet)
 - superseded specs:

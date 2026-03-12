@@ -63,12 +63,20 @@ Meta:
 - `C048` keeps the post-oracle selection cycle after the repo rules out another immediate bounded warehouse packet and chooses to close `benchmark-portfolio-summary-v0` before reopening weighted algorithm work in `loops/pathfinding-algorithm-bakeoff/artifacts/C048-post-oracle-selection-keep.md`
 - `C049` keeps the next selection cycle after the repo chooses and lands `benchmark-candidate-wave-reporting-v0`, closing the same-algorithm incumbent-versus-candidate reporting gap before any further weighted algorithm packet in `loops/pathfinding-algorithm-bakeoff/artifacts/C049-candidate-wave-reporting-selection-keep.md`
 - `C050` keeps the post-`C049` selection cycle after the new candidate-wave artifact confirms that the preserved `C039` signal is still too broad to bound another weighted packet, so the loop stays in selection mode rather than forcing another revert-prone branch in `loops/pathfinding-algorithm-bakeoff/artifacts/C050-post-c049-selection-keep.md`
+- `C051` keeps the mechanism-surface ranking cycle after comparing the remaining warehouse-focused branches and demoting plateau-only and incumbent-bound work below post-goal comparator and stale-entry surfaces in `loops/pathfinding-algorithm-bakeoff/artifacts/C051-weighted-mechanism-surface-ranking-keep.md`
+- `C052` keeps the next selection cycle and emits `weighted-astar-post-goal-ordering-diagnostics-v0` after choosing a diagnostics packet that can tell whether warehouse’s post-goal tail is a goal-cost plateau problem or a sub-incumbent queue problem in `loops/pathfinding-algorithm-bakeoff/artifacts/C052-post-c051-selection-keep.md`
+- `C053` keeps the goal-cost-band diagnostics wave after the captured ordering artifacts prove that warehouse’s post-goal tail is overwhelmingly below the discovered goal cost, not on the goal-cost plateau, and emits `weighted-astar-post-goal-regrowth-diagnostics-v0` in `loops/pathfinding-algorithm-bakeoff/artifacts/C053-post-goal-ordering-diagnostics-keep.md`
+- `C054` keeps the post-goal regrowth diagnostics wave after the refreshed artifacts prove that warehouse generates substantial new accepted work after first goal discovery while comb and ridge remain near-zero controls in `loops/pathfinding-algorithm-bakeoff/artifacts/C054-post-goal-regrowth-diagnostics-keep.md`
+- `C055` keeps the next selection cycle and emits `weighted-astar-post-goal-regrowth-composition-diagnostics-v0` after choosing a diagnostics packet that can tell whether warehouse regrowth is mostly first-touch exploration or improvement churn before stale-entry work is promoted again in `loops/pathfinding-algorithm-bakeoff/artifacts/C055-post-c054-selection-keep.md`
+- `C056` keeps the regrowth-composition diagnostics wave after the refreshed artifacts prove that warehouse regrowth is mostly first-touch discovery rather than improvement churn, which demotes stale-entry/frontier work beneath first-touch regrowth work in `loops/pathfinding-algorithm-bakeoff/artifacts/C056-post-goal-regrowth-composition-keep.md`
+- `C057` keeps the next selection cycle and emits `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` after choosing a diagnostics packet that can tell whether warehouse’s late first-touch discoveries are low-slack cleanup or predominantly positive-slack work in `loops/pathfinding-algorithm-bakeoff/artifacts/C057-post-c056-selection-keep.md`
+- `C058` keeps the first-touch-regrowth slack diagnostics wave after the refreshed artifacts prove that warehouse late first-touch discoveries are overwhelmingly positive-slack work while comb and ridge remain zero or near-zero controls in `loops/pathfinding-algorithm-bakeoff/artifacts/C058-first-touch-regrowth-slack-diagnostics-keep.md`
 
 ## Best known result
-- `C050`: the repo now knows that even with canonical incumbent-versus-candidate evidence, the current weighted signal is still too broad to justify another local packet; the next weighted branch must explain why it helps warehouse without repeating the four current regressions
+- `C058`: the repo now knows that the weighted warehouse slice is not only first-touch-dominant sub-incumbent post-goal regrowth, but that those late first-touch discoveries are overwhelmingly positive-slack work rather than low-slack cleanup
 
 ## Active hypothesis
-- `C050` confirms that candidate-wave reporting closed a real harness gap, but it did not create a keepable weighted mechanism by itself. The repo still needs a positive, selective warehouse-focused hypothesis that explains why a candidate should help warehouse without regressing detour, terrain, ridge, and other current weighted wins. TFS remains gated behind a future continuous-foundation packet.
+- `C058` confirms that the warehouse tail is sub-incumbent, strongly regenerative, mostly first-touch discovery after first goal discovery, and overwhelmingly medium/high-slack when those late first-touch accepts occur. The repo still needs a positive, selective warehouse-focused hypothesis that explains how to cut that high-slack first-touch regrowth without reopening detour, terrain, ridge, and the other current weighted wins. TFS remains gated behind a future continuous-foundation packet.
 
 ## In Flight
 - (none)
@@ -77,7 +85,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Reopen weighted selection only when the candidate-wave surface or fresh diagnostics expose a narrower warehouse-focused mechanism hypothesis that separates the warehouse win condition from the four current weighted regressions, or when a new evaluator gap clearly outranks it. Keep TFS deferred until a later selection cycle chooses whether to emit a `continuous-polygonal-foundation-v0` packet.
+- Reopen weighted selection only when the current diagnostics support a bounded high-slack first-touch-regrowth-aware warehouse hypothesis, or when another narrow provenance packet is still needed to explain that high-slack first-touch regrowth without reopening the current weighted regressions. Keep stale-entry/frontier, comparator-style, plateau-only, and incumbent-bound repeats deferred unless new evidence materially changes their ranking. Keep TFS deferred until a later selection cycle chooses whether to emit a `continuous-polygonal-foundation-v0` packet.
 
 ## Spec candidates
 - (none committed yet)
@@ -137,6 +145,22 @@ Meta:
   - Status: evaluated/reverted
   - Location: `specs/weighted-astar-goal-bound-pruning-v0/`
   - Reason: `C045` emitted the packet after the completed diagnostics wave proved that the warehouse weighted loss is dominated by post-goal work and all stale pops occur after first goal discovery, and `C046` then rejected it after the candidate regressed every weighted benchmark while barely reducing search work
+- `weighted-astar-post-goal-ordering-diagnostics-v0`
+  - Status: implemented
+  - Location: `specs/weighted-astar-post-goal-ordering-diagnostics-v0/`
+  - Reason: `C052` emitted the packet, and `C053` now proves that warehouse’s post-goal tail is overwhelmingly below the discovered goal cost rather than on the goal-cost plateau
+- `weighted-astar-post-goal-regrowth-diagnostics-v0`
+  - Status: implemented
+  - Location: `specs/weighted-astar-post-goal-regrowth-diagnostics-v0/`
+  - Reason: `C053` emitted the packet, and `C054` now proves that warehouse generates substantial new accepted work after first goal discovery while comb and ridge remain near-zero controls
+- `weighted-astar-post-goal-regrowth-composition-diagnostics-v0`
+  - Status: implemented
+  - Location: `specs/weighted-astar-post-goal-regrowth-composition-diagnostics-v0/`
+  - Reason: `C055` emitted the packet, and `C056` now proves that warehouse regrowth is mostly first-touch discovery rather than improvement churn
+- `weighted-astar-first-touch-regrowth-slack-diagnostics-v0`
+  - Status: implemented
+  - Location: `specs/weighted-astar-first-touch-regrowth-slack-diagnostics-v0/`
+  - Reason: `C057` emitted the packet, and `C058` now proves that warehouse late first-touch discoveries are overwhelmingly positive-slack work while comb and ridge remain direct controls
 - `weighted-correctness-fixture-pack-v0`
   - Status: implemented
   - Location: `specs/weighted-correctness-fixture-pack-v0/`

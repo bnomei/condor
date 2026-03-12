@@ -229,6 +229,15 @@ fn render_report(context: ReportContext<'_>) -> String {
     let goal_first_discovery_frontier_len = diagnostics
         .goal_first_discovery_frontier_len
         .map_or_else(|| "n/a".to_string(), |value| value.to_string());
+    let goal_first_discovery_frontier_below_goal_cost = diagnostics
+        .goal_first_discovery_frontier_below_goal_cost
+        .map_or_else(|| "n/a".to_string(), |value| value.to_string());
+    let goal_first_discovery_frontier_at_goal_cost = diagnostics
+        .goal_first_discovery_frontier_at_goal_cost
+        .map_or_else(|| "n/a".to_string(), |value| value.to_string());
+    let goal_first_discovery_frontier_above_goal_cost = diagnostics
+        .goal_first_discovery_frontier_above_goal_cost
+        .map_or_else(|| "n/a".to_string(), |value| value.to_string());
     let visited_before_goal_discovery_share = percent(
         diagnostics.visited_nodes_before_goal_discovery,
         astar_result.stats.visited_nodes,
@@ -244,6 +253,11 @@ fn render_report(context: ReportContext<'_>) -> String {
     let stale_pop_rate_after_goal_discovery = percent(
         diagnostics.stale_pops_after_goal_discovery,
         diagnostics.frontier_pops,
+    );
+    let phase_local_stale_pop_rate_after_goal_discovery = percent(
+        diagnostics.stale_pops_after_goal_discovery,
+        diagnostics.visited_nodes_after_goal_discovery
+            + diagnostics.stale_pops_after_goal_discovery,
     );
     let heuristic_slack_mean_before_goal_discovery = ratio(
         diagnostics.heuristic_slack_sum_before_goal_discovery,
@@ -272,6 +286,75 @@ fn render_report(context: ReportContext<'_>) -> String {
     let heuristic_slack_17_plus_share = percent(
         diagnostics.heuristic_slack_17_plus_pops,
         astar_result.stats.visited_nodes,
+    );
+    let post_goal_visited_below_goal_cost_share = percent(
+        diagnostics.visited_nodes_after_goal_discovery_below_goal_cost,
+        diagnostics.visited_nodes_after_goal_discovery,
+    );
+    let post_goal_visited_at_goal_cost_share = percent(
+        diagnostics.visited_nodes_after_goal_discovery_at_goal_cost,
+        diagnostics.visited_nodes_after_goal_discovery,
+    );
+    let post_goal_visited_above_goal_cost_share = percent(
+        diagnostics.visited_nodes_after_goal_discovery_above_goal_cost,
+        diagnostics.visited_nodes_after_goal_discovery,
+    );
+    let post_goal_stale_below_goal_cost_share = percent(
+        diagnostics.stale_pops_after_goal_discovery_below_goal_cost,
+        diagnostics.stale_pops_after_goal_discovery,
+    );
+    let post_goal_stale_at_goal_cost_share = percent(
+        diagnostics.stale_pops_after_goal_discovery_at_goal_cost,
+        diagnostics.stale_pops_after_goal_discovery,
+    );
+    let post_goal_stale_above_goal_cost_share = percent(
+        diagnostics.stale_pops_after_goal_discovery_above_goal_cost,
+        diagnostics.stale_pops_after_goal_discovery,
+    );
+    let post_goal_accepted_relaxation_rate = percent(
+        diagnostics.relaxations_accepted_after_goal_discovery,
+        diagnostics.relaxation_attempts_after_goal_discovery,
+    );
+    let post_goal_relaxations_per_visited = ratio(
+        diagnostics.relaxations_accepted_after_goal_discovery,
+        diagnostics.visited_nodes_after_goal_discovery,
+    );
+    let post_goal_regrowth_ratio =
+        diagnostics
+            .goal_first_discovery_frontier_len
+            .map_or(0.0, |frontier_len| {
+                ratio(
+                    diagnostics.relaxations_accepted_after_goal_discovery,
+                    frontier_len,
+                )
+            });
+    let post_goal_regrowth_first_touch_share = percent(
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch,
+        diagnostics.relaxations_accepted_after_goal_discovery,
+    );
+    let post_goal_regrowth_improved_share = percent(
+        diagnostics.relaxations_accepted_after_goal_discovery_improved,
+        diagnostics.relaxations_accepted_after_goal_discovery,
+    );
+    let first_touch_post_goal_slack_share_zero = percent(
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_zero,
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch,
+    );
+    let first_touch_post_goal_slack_share_1_to_4 = percent(
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4,
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch,
+    );
+    let first_touch_post_goal_slack_share_5_to_16 = percent(
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16,
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch,
+    );
+    let first_touch_post_goal_slack_share_17_plus = percent(
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus,
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch,
+    );
+    let first_touch_post_goal_slack_mean = ratio(
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_sum,
+        diagnostics.relaxations_accepted_after_goal_discovery_first_touch,
     );
     let astar_ns_per_visited = ratio_f64(astar_timing.slope_ns, astar_timing.visited_nodes);
     let dijkstra_ns_per_visited =
@@ -329,18 +412,39 @@ Max cell cost: `{max_cell_cost}`\n\
 - First goal discovered after visited nodes: `{goal_first_discovery_visited_nodes}`\n\
 - First goal discovery path cost: `{goal_first_discovery_path_cost}`\n\
 - Frontier length at first goal discovery: `{goal_first_discovery_frontier_len}`\n\
+- Frontier bands below / at / above first goal cost: `{goal_first_discovery_frontier_below_goal_cost}` / `{goal_first_discovery_frontier_at_goal_cost}` / `{goal_first_discovery_frontier_above_goal_cost}`\n\
 - Visited nodes before / after goal discovery: `{visited_nodes_before_goal_discovery}` / `{visited_nodes_after_goal_discovery}`\n\
 - Stale pops before / after goal discovery: `{stale_pops_before_goal_discovery}` / `{stale_pops_after_goal_discovery}`\n\
 - Mean heuristic slack before / after goal discovery: `{heuristic_slack_mean_before_goal_discovery:.2}` / `{heuristic_slack_mean_after_goal_discovery:.2}`\n\
 \n\
+## Post-goal ordering surface\n\n\
+- Post-goal visited nodes below / at / above first goal cost: `{post_goal_visited_below_goal_cost}` / `{post_goal_visited_at_goal_cost}` / `{post_goal_visited_above_goal_cost}`\n\
+- Post-goal stale pops below / at / above first goal cost: `{post_goal_stale_below_goal_cost}` / `{post_goal_stale_at_goal_cost}` / `{post_goal_stale_above_goal_cost}`\n\
+\n\
+## Post-goal regrowth\n\n\
+- Relaxation attempts after goal discovery: `{relaxation_attempts_after_goal_discovery}`\n\
+- Accepted relaxations after goal discovery: `{relaxations_accepted_after_goal_discovery}`\n\
+- Accepted post-goal first-touch discoveries: `{relaxations_accepted_after_goal_discovery_first_touch}`\n\
+- Accepted post-goal improvement churn: `{relaxations_accepted_after_goal_discovery_improved}`\n\
+- Accepted post-goal relaxations per post-goal visited node: `{post_goal_relaxations_per_visited:.2}`\n\
+- Accepted post-goal regrowth ratio vs frontier-at-discovery: `{post_goal_regrowth_ratio:.2}`\n\
+- First-touch post-goal slack zero / 1-4 / 5-16 / 17+: `{relaxations_accepted_after_goal_discovery_first_touch_slack_zero}` / `{relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4}` / `{relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16}` / `{relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus}`\n\
+- First-touch post-goal mean / max slack: `{first_touch_post_goal_slack_mean:.2}` / `{relaxations_accepted_after_goal_discovery_first_touch_max_slack}`\n\
+\n\
 ## Derived ratios\n\n\
 - Stale-pop rate: `{stale_pop_rate:.2}%`\n\
 - Stale-pop rate before / after goal discovery: `{stale_pop_rate_before_goal_discovery:.2}%` / `{stale_pop_rate_after_goal_discovery:.2}%`\n\
+- Phase-local stale-pop rate after goal discovery: `{phase_local_stale_pop_rate_after_goal_discovery:.2}%`\n\
 - Accepted-relaxation rate: `{accepted_relaxation_rate:.2}%`\n\
+- Accepted-relaxation rate after goal discovery: `{post_goal_accepted_relaxation_rate:.2}%`\n\
 - Frontier pushes per visited node: `{pushes_per_visited:.2}`\n\
 - Peak frontier share of walkable cells: `{frontier_peak_share:.2}%`\n\
 - Goal-cost plateau share of visited nodes: `{goal_cost_plateau_share:.2}%`\n\
 - Visited-node share before / after goal discovery: `{visited_before_goal_discovery_share:.2}%` / `{visited_after_goal_discovery_share:.2}%`\n\
+- Post-goal visited share below / at / above first goal cost: `{post_goal_visited_below_goal_cost_share:.2}%` / `{post_goal_visited_at_goal_cost_share:.2}%` / `{post_goal_visited_above_goal_cost_share:.2}%`\n\
+- Post-goal stale share below / at / above first goal cost: `{post_goal_stale_below_goal_cost_share:.2}%` / `{post_goal_stale_at_goal_cost_share:.2}%` / `{post_goal_stale_above_goal_cost_share:.2}%`\n\
+- Post-goal regrowth share first-touch / improved: `{post_goal_regrowth_first_touch_share:.2}%` / `{post_goal_regrowth_improved_share:.2}%`\n\
+- First-touch post-goal slack share zero / 1-4 / 5-16 / 17+: `{first_touch_post_goal_slack_share_zero:.2}%` / `{first_touch_post_goal_slack_share_1_to_4:.2}%` / `{first_touch_post_goal_slack_share_5_to_16:.2}%` / `{first_touch_post_goal_slack_share_17_plus:.2}%`\n\
 - Mean heuristic slack: `{heuristic_slack_mean:.2}`\n\
 - Zero-slack share: `{heuristic_slack_zero_share:.2}%`\n\
 - Slack 1-4 share: `{heuristic_slack_1_to_4_share:.2}%`\n\
@@ -411,21 +515,73 @@ Legend: `S` start, `G` goal, `#` blocked, `.` cost-1 open cell, digits mark weig
         goal_first_discovery_visited_nodes = goal_first_discovery_visited_nodes,
         goal_first_discovery_path_cost = goal_first_discovery_path_cost,
         goal_first_discovery_frontier_len = goal_first_discovery_frontier_len,
+        goal_first_discovery_frontier_below_goal_cost =
+            goal_first_discovery_frontier_below_goal_cost,
+        goal_first_discovery_frontier_at_goal_cost = goal_first_discovery_frontier_at_goal_cost,
+        goal_first_discovery_frontier_above_goal_cost =
+            goal_first_discovery_frontier_above_goal_cost,
         visited_nodes_before_goal_discovery = diagnostics.visited_nodes_before_goal_discovery,
         visited_nodes_after_goal_discovery = diagnostics.visited_nodes_after_goal_discovery,
         stale_pops_before_goal_discovery = diagnostics.stale_pops_before_goal_discovery,
         stale_pops_after_goal_discovery = diagnostics.stale_pops_after_goal_discovery,
+        post_goal_visited_below_goal_cost =
+            diagnostics.visited_nodes_after_goal_discovery_below_goal_cost,
+        post_goal_visited_at_goal_cost =
+            diagnostics.visited_nodes_after_goal_discovery_at_goal_cost,
+        post_goal_visited_above_goal_cost =
+            diagnostics.visited_nodes_after_goal_discovery_above_goal_cost,
+        post_goal_stale_below_goal_cost =
+            diagnostics.stale_pops_after_goal_discovery_below_goal_cost,
+        post_goal_stale_at_goal_cost = diagnostics.stale_pops_after_goal_discovery_at_goal_cost,
+        post_goal_stale_above_goal_cost =
+            diagnostics.stale_pops_after_goal_discovery_above_goal_cost,
+        relaxation_attempts_after_goal_discovery =
+            diagnostics.relaxation_attempts_after_goal_discovery,
+        relaxations_accepted_after_goal_discovery =
+            diagnostics.relaxations_accepted_after_goal_discovery,
+        relaxations_accepted_after_goal_discovery_first_touch =
+            diagnostics.relaxations_accepted_after_goal_discovery_first_touch,
+        relaxations_accepted_after_goal_discovery_improved =
+            diagnostics.relaxations_accepted_after_goal_discovery_improved,
+        post_goal_relaxations_per_visited = post_goal_relaxations_per_visited,
+        post_goal_regrowth_ratio = post_goal_regrowth_ratio,
+        relaxations_accepted_after_goal_discovery_first_touch_slack_zero =
+            diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_zero,
+        relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4 =
+            diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_1_to_4,
+        relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16 =
+            diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_5_to_16,
+        relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus =
+            diagnostics.relaxations_accepted_after_goal_discovery_first_touch_slack_17_plus,
+        first_touch_post_goal_slack_mean = first_touch_post_goal_slack_mean,
+        relaxations_accepted_after_goal_discovery_first_touch_max_slack =
+            diagnostics.relaxations_accepted_after_goal_discovery_first_touch_max_slack,
         heuristic_slack_mean_before_goal_discovery = heuristic_slack_mean_before_goal_discovery,
         heuristic_slack_mean_after_goal_discovery = heuristic_slack_mean_after_goal_discovery,
         stale_pop_rate = stale_pop_rate,
         stale_pop_rate_before_goal_discovery = stale_pop_rate_before_goal_discovery,
         stale_pop_rate_after_goal_discovery = stale_pop_rate_after_goal_discovery,
+        phase_local_stale_pop_rate_after_goal_discovery =
+            phase_local_stale_pop_rate_after_goal_discovery,
         accepted_relaxation_rate = accepted_relaxation_rate,
+        post_goal_accepted_relaxation_rate = post_goal_accepted_relaxation_rate,
         pushes_per_visited = pushes_per_visited,
         frontier_peak_share = frontier_peak_share,
         goal_cost_plateau_share = goal_cost_plateau_share,
         visited_before_goal_discovery_share = visited_before_goal_discovery_share,
         visited_after_goal_discovery_share = visited_after_goal_discovery_share,
+        post_goal_visited_below_goal_cost_share = post_goal_visited_below_goal_cost_share,
+        post_goal_visited_at_goal_cost_share = post_goal_visited_at_goal_cost_share,
+        post_goal_visited_above_goal_cost_share = post_goal_visited_above_goal_cost_share,
+        post_goal_stale_below_goal_cost_share = post_goal_stale_below_goal_cost_share,
+        post_goal_stale_at_goal_cost_share = post_goal_stale_at_goal_cost_share,
+        post_goal_stale_above_goal_cost_share = post_goal_stale_above_goal_cost_share,
+        post_goal_regrowth_first_touch_share = post_goal_regrowth_first_touch_share,
+        post_goal_regrowth_improved_share = post_goal_regrowth_improved_share,
+        first_touch_post_goal_slack_share_zero = first_touch_post_goal_slack_share_zero,
+        first_touch_post_goal_slack_share_1_to_4 = first_touch_post_goal_slack_share_1_to_4,
+        first_touch_post_goal_slack_share_5_to_16 = first_touch_post_goal_slack_share_5_to_16,
+        first_touch_post_goal_slack_share_17_plus = first_touch_post_goal_slack_share_17_plus,
         heuristic_slack_mean = heuristic_slack_mean,
         heuristic_slack_zero_share = heuristic_slack_zero_share,
         heuristic_slack_1_to_4_share = heuristic_slack_1_to_4_share,

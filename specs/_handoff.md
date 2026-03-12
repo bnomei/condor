@@ -1,9 +1,15 @@
 # Program handoff
 
-Last updated: 2026-03-12T17:03:55Z
+Last updated: 2026-03-12T18:39:52Z
 
 ## Current focus
-- No active spec reservations. `benchmark-candidate-wave-reporting-v0` is now implemented and validated, and the next clean move is to leave spec work idle until the bakeoff or another loop emits a new bounded packet.
+- No active spec reservations. `weighted-astar-post-goal-ordering-diagnostics-v0`,
+  `weighted-astar-post-goal-regrowth-diagnostics-v0`,
+  `weighted-astar-post-goal-regrowth-composition-diagnostics-v0`, and
+  `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` are now
+  implemented and validated, and the next clean move is to leave spec work
+  idle until the bakeoff emits a bounded high-slack first-touch-regrowth-aware
+  packet.
 - Execution mode: adaptive (cap: 1, bundle depth: 1)
 
 ## Reservations
@@ -101,6 +107,22 @@ Last updated: 2026-03-12T17:03:55Z
   - Covers: R002, R003, R004
 - `weighted-astar-goal-bound-pruning-v0/T003`: mayor verification passed
   - Covers: R003, R004, R005
+- `weighted-astar-post-goal-ordering-diagnostics-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R005
+- `weighted-astar-post-goal-ordering-diagnostics-v0/T002`: mayor verification passed
+  - Covers: R003, R004, R005
+- `weighted-astar-post-goal-regrowth-diagnostics-v0/T001`: mayor verification passed
+  - Covers: R001, R005
+- `weighted-astar-post-goal-regrowth-diagnostics-v0/T002`: mayor verification passed
+  - Covers: R002, R003, R004, R005
+- `weighted-astar-post-goal-regrowth-composition-diagnostics-v0/T001`: mayor verification passed
+  - Covers: R001, R005
+- `weighted-astar-post-goal-regrowth-composition-diagnostics-v0/T002`: mayor verification passed
+  - Covers: R002, R003, R004, R005
+- `weighted-astar-first-touch-regrowth-slack-diagnostics-v0/T001`: mayor verification passed
+  - Covers: R001, R005
+- `weighted-astar-first-touch-regrowth-slack-diagnostics-v0/T002`: mayor verification passed
+  - Covers: R002, R003, R004, R005
 - `weighted-correctness-fixture-pack-v0/T001`: mayor verification passed
   - Covers: R002, R004, R005
 - `weighted-correctness-fixture-pack-v0/T002`: mayor verification passed
@@ -155,5 +177,13 @@ Last updated: 2026-03-12T17:03:55Z
 - `weighted-astar-slack-churn-diagnostics-v0` is now implemented and validated through the phase-aware diagnostics in `src/algorithms/astar.rs`, the weighted-pack assertions in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the refreshed `C044` warehouse/comb/ridge evidence artifacts under `loops/pathfinding-algorithm-bakeoff/artifacts/`.
 - `weighted-astar-goal-bound-pruning-v0` was emitted from `pathfinding-algorithm-bakeoff/C045` after the refreshed `C044` diagnostics proved that the warehouse weighted loss is dominated by post-goal work and all stale pops occur after first goal discovery.
 - `weighted-astar-goal-bound-pruning-v0` is now implemented, evaluated, and reverted by `pathfinding-algorithm-bakeoff/C046`; the failed-wave evidence is preserved under `loops/pathfinding-algorithm-bakeoff/artifacts/C046-*`.
+- `weighted-astar-post-goal-ordering-diagnostics-v0` was emitted from `pathfinding-algorithm-bakeoff/C052` after the repo chose to test whether the warehouse tail actually lives on the discovered goal-cost plateau or below it before reviving any comparator-style packet.
+- `weighted-astar-post-goal-ordering-diagnostics-v0` is now implemented and validated through goal-cost-band diagnostics in `src/algorithms/astar.rs`, the refreshed weighted-pack assertions in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the captured `C052` warehouse/comb/ridge ordering artifacts under `loops/pathfinding-algorithm-bakeoff/artifacts/`.
+- `weighted-astar-post-goal-regrowth-diagnostics-v0` was emitted from `pathfinding-algorithm-bakeoff/C053` after the goal-cost-band evidence proved that warehouse is a sub-incumbent post-goal problem rather than a goal-cost plateau problem.
+- `weighted-astar-post-goal-regrowth-diagnostics-v0` is now implemented and validated through phase-local post-goal relaxation counters in `src/algorithms/astar.rs`, the refreshed weighted inspector in `examples/inspect_weighted_astar.rs`, the widened weighted-pack assertions in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the captured `C054` regrowth artifacts under `loops/pathfinding-algorithm-bakeoff/artifacts/`.
+- `weighted-astar-post-goal-regrowth-composition-diagnostics-v0` was emitted from `pathfinding-algorithm-bakeoff/C055` after the repo chose to measure whether warehouse regrowth is mostly first-touch discovery or improvement churn before reopening stale-entry work.
+- `weighted-astar-post-goal-regrowth-composition-diagnostics-v0` is now implemented and validated through accepted-regrowth composition counters in `src/algorithms/astar.rs`, the refreshed weighted inspector in `examples/inspect_weighted_astar.rs`, the widened weighted-pack assertions in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the captured `C056` composition artifacts under `loops/pathfinding-algorithm-bakeoff/artifacts/`.
+- `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` was emitted from `pathfinding-algorithm-bakeoff/C057` after the repo chose to measure whether warehouse late first-touch discoveries are low-slack cleanup or predominantly positive-slack work before reopening a warehouse mechanism packet.
+- `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` is now implemented and validated through first-touch slack-band counters in `src/algorithms/astar.rs`, the refreshed weighted inspector in `examples/inspect_weighted_astar.rs`, the widened weighted-pack assertions in `tests/weighted_benchmark_scenario_pack_v0.rs`, and the captured `C058` slack artifacts under `loops/pathfinding-algorithm-bakeoff/artifacts/`.
 - `benchmark-capture-reliability-v0` was emitted from `pathfinding-algorithm-bakeoff/C029` to harden benchmark report capture after the earlier full-suite recapture left BFS without the expected Criterion directories and required a targeted rerun.
 - `benchmark-capture-reliability-v0` is now implemented and validated through `src/benchmark_capture.rs`, the hardened `examples/capture_benchmark_report.rs`, and the deterministic verification in `tests/benchmark_capture_reliability_v0.rs`.
