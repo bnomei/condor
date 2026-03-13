@@ -1,0 +1,1186 @@
+use std::{
+    collections::{BTreeMap, VecDeque},
+    error::Error,
+};
+
+use serde::Deserialize;
+
+use crate::{
+    continuous::{PolygonPath, PolygonSearchResult, PolygonSearchStats},
+    polygonal::Point2,
+};
+
+const MANIFEST: &str = include_str!("../fixtures/navmesh_pack_v0.toml");
+const EPSILON: f64 = 1e-9;
+const ENDPOINT_PROBE_PARAMETER: f64 = 1e-6;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NavmeshCell {
+    cell_id: String,
+    vertices: Vec<Point2>,
+}
+
+impl NavmeshCell {
+    #[must_use]
+    pub fn new(cell_id: impl Into<String>, vertices: Vec<Point2>) -> Self {
+        Self {
+            cell_id: cell_id.into(),
+            vertices,
+        }
+    }
+
+    #[must_use]
+    pub fn cell_id(&self) -> &str {
+        &self.cell_id
+    }
+
+    #[must_use]
+    pub fn vertices(&self) -> &[Point2] {
+        &self.vertices
+    }
+
+    pub fn validate(&self) -> Result<(), Box<dyn Error>> {
+        if self.cell_id.trim().is_empty() {
+            return Err("navmesh cells must have a non-empty id".into());
+        }
+
+        if self.vertices.len() < 3 {
+            return Err(format!(
+                "navmesh cell '{}' must have at least three vertices",
+                self.cell_id
+            )
+            .into());
+        }
+
+        if is_degenerate_polygon(&self.vertices) {
+            return Err(format!("navmesh cell '{}' must have non-zero area", self.cell_id).into());
+        }
+
+        if !is_convex_polygon(&self.vertices) {
+            return Err(format!("navmesh cell '{}' must be convex", self.cell_id).into());
+        }
+
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn contains_point_inclusive(&self, point: Point2) -> bool {
+        if polygon_edges(&self.vertices).any(|(start, end)| point_on_segment(point, start, end)) {
+            return true;
+        }
+
+        let mut reference_sign = 0.0_f64;
+        for (start, end) in polygon_edges(&self.vertices) {
+            let sign = orientation(start, end, point);
+            if sign.abs() <= EPSILON {
+                continue;
+            }
+
+            if reference_sign.abs() <= EPSILON {
+                reference_sign = sign;
+                continue;
+            }
+
+            if sign.signum() != reference_sign.signum() {
+                return false;
+            }
+        }
+
+        true
+    }
+
+    #[must_use]
+    pub fn has_boundary_segment(&self, start: Point2, end: Point2) -> bool {
+        polygon_edges(&self.vertices).any(|(edge_start, edge_end)| {
+            point_on_segment(start, edge_start, edge_end)
+                && point_on_segment(end, edge_start, edge_end)
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NavmeshPortal {
+    pub left_cell: usize,
+    pub right_cell: usize,
+    pub start: Point2,
+    pub end: Point2,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Navmesh {
+    cells: Vec<NavmeshCell>,
+    portals: Vec<NavmeshPortal>,
+}
+
+impl Navmesh {
+    #[must_use]
+    pub fn new(cells: Vec<NavmeshCell>, portals: Vec<NavmeshPortal>) -> Self {
+        Self { cells, portals }
+    }
+
+    #[must_use]
+    pub fn cells(&self) -> &[NavmeshCell] {
+        &self.cells
+    }
+
+    #[must_use]
+    pub fn portals(&self) -> &[NavmeshPortal] {
+        &self.portals
+    }
+
+    pub fn validate(&self) -> Result<(), Box<dyn Error>> {
+        if self.cells.is_empty() {
+            return Err("navmesh must contain at least one cell".into());
+        }
+
+        let mut cell_ids = BTreeMap::new();
+        for (index, cell) in self.cells.iter().enumerate() {
+            cell.validate()?;
+            if cell_ids.insert(cell.cell_id(), index).is_some() {
+                return Err(format!("duplicate navmesh cell id '{}'", cell.cell_id()).into());
+            }
+        }
+
+        for portal in &self.portals {
+            if portal.left_cell >= self.cells.len() || portal.right_cell >= self.cells.len() {
+                return Err("navmesh portal references a missing cell".into());
+            }
+            if portal.left_cell == portal.right_cell {
+                return Err("navmesh portal must connect two different cells".into());
+            }
+            if points_equal(portal.start, portal.end) {
+                return Err("navmesh portal endpoints must span a non-zero segment".into());
+            }
+
+            let left = &self.cells[portal.left_cell];
+            let right = &self.cells[portal.right_cell];
+            if !left.has_boundary_segment(portal.start, portal.end) {
+                return Err(format!(
+                    "navmesh portal segment must lie on the boundary of left cell '{}'",
+                    left.cell_id()
+                )
+                .into());
+            }
+            if !right.has_boundary_segment(portal.start, portal.end) {
+                return Err(format!(
+                    "navmesh portal segment must lie on the boundary of right cell '{}'",
+                    right.cell_id()
+                )
+                .into());
+            }
+        }
+
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn locate_point(&self, point: Point2) -> Option<usize> {
+        self.locate_cells(point).into_iter().next()
+    }
+
+    #[must_use]
+    pub fn locate_cells(&self, point: Point2) -> Vec<usize> {
+        self.cells
+            .iter()
+            .enumerate()
+            .filter_map(|(index, cell)| cell.contains_point_inclusive(point).then_some(index))
+            .collect()
+    }
+
+    #[must_use]
+    pub fn neighbors(&self, cell_index: usize) -> Vec<usize> {
+        self.portals
+            .iter()
+            .filter_map(|portal| {
+                if portal.left_cell == cell_index {
+                    Some(portal.right_cell)
+                } else if portal.right_cell == cell_index {
+                    Some(portal.left_cell)
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
+    #[must_use]
+    pub fn portals_from(&self, cell_index: usize) -> Vec<&NavmeshPortal> {
+        self.portals
+            .iter()
+            .filter(|portal| portal.left_cell == cell_index || portal.right_cell == cell_index)
+            .collect()
+    }
+
+    #[must_use]
+    pub fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
+        let Some(start_cell) = self.locate_point(query.start) else {
+            return NavmeshQueryResult::InvalidStart;
+        };
+        let Some(goal_cell) = self.locate_point(query.goal) else {
+            return NavmeshQueryResult::InvalidGoal;
+        };
+
+        if start_cell == goal_cell || self.cells_connected(start_cell, goal_cell) {
+            NavmeshQueryResult::Connected {
+                start_cell,
+                goal_cell,
+            }
+        } else {
+            NavmeshQueryResult::NoPath {
+                start_cell,
+                goal_cell,
+            }
+        }
+    }
+
+    fn cells_connected(&self, start_cell: usize, goal_cell: usize) -> bool {
+        let mut seen = vec![false; self.cells.len()];
+        let mut frontier = VecDeque::from([start_cell]);
+        seen[start_cell] = true;
+
+        while let Some(cell_index) = frontier.pop_front() {
+            if cell_index == goal_cell {
+                return true;
+            }
+
+            for neighbor in self.neighbors(cell_index) {
+                if seen[neighbor] {
+                    continue;
+                }
+                seen[neighbor] = true;
+                frontier.push_back(neighbor);
+            }
+        }
+
+        false
+    }
+
+    #[must_use]
+    pub fn is_walkable(&self, point: Point2) -> bool {
+        !self.locate_cells(point).is_empty()
+    }
+
+    #[must_use]
+    pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
+        if !self.is_walkable(start) || !self.is_walkable(end) {
+            return false;
+        }
+
+        let mut parameters = vec![0.0, 1.0];
+        for cell in &self.cells {
+            for (edge_start, edge_end) in polygon_edges(cell.vertices()) {
+                parameters.extend(segment_intersection_parameters(
+                    start, end, edge_start, edge_end,
+                ));
+            }
+        }
+
+        sort_and_dedup_parameters(&mut parameters);
+
+        for parameter in &parameters {
+            let point = interpolate_segment(start, end, *parameter);
+            if !self.is_walkable(point) {
+                return false;
+            }
+        }
+
+        let mut interval_cells = Vec::new();
+        for interval in parameters.windows(2) {
+            let start_parameter = interval[0];
+            let end_parameter = interval[1];
+            if end_parameter - start_parameter <= EPSILON {
+                continue;
+            }
+
+            let midpoint = interpolate_segment(start, end, (start_parameter + end_parameter) / 2.0);
+            let cells = self.locate_cells(midpoint);
+            if cells.is_empty() {
+                return false;
+            }
+            interval_cells.push(cells);
+        }
+
+        for (index, boundary_parameter) in parameters
+            .iter()
+            .copied()
+            .enumerate()
+            .skip(1)
+            .take(interval_cells.len().saturating_sub(1))
+        {
+            let left_cells = &interval_cells[index - 1];
+            let right_cells = &interval_cells[index];
+            if shares_any_cell(left_cells, right_cells) {
+                continue;
+            }
+
+            let boundary_point = interpolate_segment(start, end, boundary_parameter);
+            if !self.portal_transition_allowed(left_cells, right_cells, boundary_point) {
+                return false;
+            }
+        }
+
+        true
+    }
+
+    #[must_use]
+    pub fn path_is_walkable(&self, path: &[Point2]) -> bool {
+        if path.len() < 2 {
+            return false;
+        }
+
+        for pair in path.windows(2) {
+            if points_equal(pair[0], pair[1]) || !self.segment_is_walkable(pair[0], pair[1]) {
+                return false;
+            }
+        }
+
+        for index in 1..(path.len() - 1) {
+            let incoming_cells = self.endpoint_probe_cells(path[index - 1], path[index], true);
+            let outgoing_cells = self.endpoint_probe_cells(path[index], path[index + 1], false);
+            if shares_any_cell(&incoming_cells, &outgoing_cells) {
+                continue;
+            }
+
+            if !self.portal_transition_allowed(&incoming_cells, &outgoing_cells, path[index]) {
+                return false;
+            }
+        }
+
+        true
+    }
+
+    fn endpoint_probe_cells(&self, start: Point2, end: Point2, near_end: bool) -> Vec<usize> {
+        let parameter = if near_end {
+            1.0 - ENDPOINT_PROBE_PARAMETER
+        } else {
+            ENDPOINT_PROBE_PARAMETER
+        };
+        self.locate_cells(interpolate_segment(start, end, parameter))
+    }
+
+    fn portal_transition_allowed(
+        &self,
+        left_cells: &[usize],
+        right_cells: &[usize],
+        boundary_point: Point2,
+    ) -> bool {
+        self.portals.iter().any(|portal| {
+            let connects_left_to_right =
+                left_cells.contains(&portal.left_cell) && right_cells.contains(&portal.right_cell);
+            let connects_right_to_left =
+                left_cells.contains(&portal.right_cell) && right_cells.contains(&portal.left_cell);
+
+            (connects_left_to_right || connects_right_to_left)
+                && point_on_segment(boundary_point, portal.start, portal.end)
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct NavmeshQuery {
+    pub start: Point2,
+    pub goal: Point2,
+}
+
+impl NavmeshQuery {
+    #[must_use]
+    pub const fn new(start: Point2, goal: Point2) -> Self {
+        Self { start, goal }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NavmeshQueryResult {
+    Connected { start_cell: usize, goal_cell: usize },
+    NoPath { start_cell: usize, goal_cell: usize },
+    InvalidStart,
+    InvalidGoal,
+}
+
+impl NavmeshQueryResult {
+    #[must_use]
+    pub fn is_connected(self) -> bool {
+        matches!(self, Self::Connected { .. })
+    }
+}
+
+pub type NavmeshPath = PolygonPath;
+pub type NavmeshSearchResult = PolygonSearchResult;
+pub type NavmeshSearchStats = PolygonSearchStats;
+
+pub trait NavmeshPathfinder {
+    fn name(&self) -> &'static str;
+
+    fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult;
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum NavmeshFixtureOracle {
+    ExactPath {
+        expected_cost: f64,
+        witness_path: Vec<Point2>,
+    },
+    NoPath,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NavmeshFixture {
+    pub fixture_id: String,
+    pub family: String,
+    pub navmesh: Navmesh,
+    pub query: NavmeshQuery,
+    pub oracle: NavmeshFixtureOracle,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NavmeshFixturePack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub fixtures: Vec<NavmeshFixture>,
+}
+
+pub fn load_navmesh_fixture_pack() -> Result<NavmeshFixturePack, Box<dyn Error>> {
+    load_navmesh_fixture_pack_from_str(MANIFEST)
+}
+
+fn load_navmesh_fixture_pack_from_str(
+    manifest: &str,
+) -> Result<NavmeshFixturePack, Box<dyn Error>> {
+    let pack: NavmeshFixturePackManifest = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected navmesh fixture-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+    if pack.pack_id.trim().is_empty() {
+        return Err("navmesh fixture-pack id must not be empty".into());
+    }
+
+    let fixtures = pack
+        .fixtures
+        .into_iter()
+        .map(build_fixture)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(NavmeshFixturePack {
+        pack_id: pack.pack_id,
+        format_version: pack.format_version,
+        fixtures,
+    })
+}
+
+#[derive(Debug, Deserialize)]
+struct NavmeshFixturePackManifest {
+    pack_id: String,
+    format_version: u32,
+    fixtures: Vec<NavmeshFixtureSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NavmeshFixtureSpec {
+    fixture_id: String,
+    family: String,
+    start: [f64; 2],
+    goal: [f64; 2],
+    oracle_kind: String,
+    expected_cost: Option<f64>,
+    witness_path: Option<Vec<[f64; 2]>>,
+    cells: Vec<NavmeshCellSpec>,
+    #[serde(default)]
+    portals: Vec<NavmeshPortalSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NavmeshCellSpec {
+    cell_id: String,
+    vertices: Vec<[f64; 2]>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NavmeshPortalSpec {
+    left: String,
+    right: String,
+    segment: [[f64; 2]; 2],
+}
+
+fn build_fixture(spec: NavmeshFixtureSpec) -> Result<NavmeshFixture, Box<dyn Error>> {
+    if spec.fixture_id.trim().is_empty() {
+        return Err("navmesh fixture id must not be empty".into());
+    }
+
+    if spec.family.trim().is_empty() {
+        return Err(format!("navmesh fixture '{}' is missing a family", spec.fixture_id).into());
+    }
+
+    let cells = spec
+        .cells
+        .into_iter()
+        .map(|cell| {
+            NavmeshCell::new(
+                cell.cell_id,
+                cell.vertices
+                    .into_iter()
+                    .map(|vertex| Point2::new(vertex[0], vertex[1]))
+                    .collect(),
+            )
+        })
+        .collect::<Vec<_>>();
+
+    let cell_index_by_id = cells
+        .iter()
+        .enumerate()
+        .map(|(index, cell)| (cell.cell_id().to_owned(), index))
+        .collect::<BTreeMap<_, _>>();
+
+    let portals = spec
+        .portals
+        .into_iter()
+        .map(|portal| {
+            let left_cell = *cell_index_by_id.get(portal.left.as_str()).ok_or_else(|| {
+                format!(
+                    "navmesh portal references missing left cell '{}'",
+                    portal.left
+                )
+            })?;
+            let right_cell = *cell_index_by_id.get(portal.right.as_str()).ok_or_else(|| {
+                format!(
+                    "navmesh portal references missing right cell '{}'",
+                    portal.right
+                )
+            })?;
+
+            Ok(NavmeshPortal {
+                left_cell,
+                right_cell,
+                start: Point2::new(portal.segment[0][0], portal.segment[0][1]),
+                end: Point2::new(portal.segment[1][0], portal.segment[1][1]),
+            })
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+
+    let navmesh = Navmesh::new(cells, portals);
+    navmesh.validate()?;
+
+    let query = NavmeshQuery::new(
+        Point2::new(spec.start[0], spec.start[1]),
+        Point2::new(spec.goal[0], spec.goal[1]),
+    );
+    let actual = navmesh.query(query);
+    let oracle = build_oracle(
+        &navmesh,
+        query,
+        actual,
+        &spec.fixture_id,
+        spec.oracle_kind,
+        spec.expected_cost,
+        spec.witness_path,
+    )?;
+
+    Ok(NavmeshFixture {
+        fixture_id: spec.fixture_id,
+        family: spec.family,
+        navmesh,
+        query,
+        oracle,
+    })
+}
+
+fn build_oracle(
+    navmesh: &Navmesh,
+    query: NavmeshQuery,
+    actual: NavmeshQueryResult,
+    fixture_id: &str,
+    oracle_kind: String,
+    expected_cost: Option<f64>,
+    witness_path: Option<Vec<[f64; 2]>>,
+) -> Result<NavmeshFixtureOracle, Box<dyn Error>> {
+    match oracle_kind.as_str() {
+        "exact-path-cost" => {
+            let witness_path = witness_path
+                .ok_or_else(|| {
+                    format!("navmesh fixture '{fixture_id}' exact oracle requires a witness path")
+                })?
+                .into_iter()
+                .map(|point| Point2::new(point[0], point[1]))
+                .collect::<Vec<_>>();
+            let expected_cost = expected_cost.ok_or_else(|| {
+                format!("navmesh fixture '{fixture_id}' exact oracle requires an expected cost")
+            })?;
+
+            match actual {
+                NavmeshQueryResult::Connected { .. } => {}
+                NavmeshQueryResult::NoPath { .. } => {
+                    return Err(format!(
+                        "navmesh fixture '{fixture_id}' exact oracle expects connectivity but the cells are disconnected"
+                    )
+                    .into());
+                }
+                NavmeshQueryResult::InvalidStart => {
+                    return Err(format!(
+                        "navmesh fixture '{fixture_id}' start lies outside navmesh coverage"
+                    )
+                    .into());
+                }
+                NavmeshQueryResult::InvalidGoal => {
+                    return Err(format!(
+                        "navmesh fixture '{fixture_id}' goal lies outside navmesh coverage"
+                    )
+                    .into());
+                }
+            }
+
+            validate_exact_path_oracle(navmesh, query, expected_cost, &witness_path, fixture_id)?;
+            Ok(NavmeshFixtureOracle::ExactPath {
+                expected_cost,
+                witness_path,
+            })
+        }
+        "no-path" => {
+            if expected_cost.is_some() || witness_path.is_some() {
+                return Err(format!(
+                    "navmesh fixture '{fixture_id}' no-path oracle must not provide reachable-path metadata"
+                )
+                .into());
+            }
+
+            match actual {
+                NavmeshQueryResult::NoPath { .. } => Ok(NavmeshFixtureOracle::NoPath),
+                NavmeshQueryResult::Connected { .. } => Err(format!(
+                    "navmesh fixture '{fixture_id}' no-path oracle disagrees with connected navmesh cells"
+                )
+                .into()),
+                NavmeshQueryResult::InvalidStart => Err(format!(
+                    "navmesh fixture '{fixture_id}' start lies outside navmesh coverage"
+                )
+                .into()),
+                NavmeshQueryResult::InvalidGoal => Err(format!(
+                    "navmesh fixture '{fixture_id}' goal lies outside navmesh coverage"
+                )
+                .into()),
+            }
+        }
+        other => Err(format!(
+            "navmesh fixture '{}' uses unsupported oracle kind '{}'",
+            fixture_id, other
+        )
+        .into()),
+    }
+}
+
+fn validate_exact_path_oracle(
+    navmesh: &Navmesh,
+    query: NavmeshQuery,
+    expected_cost: f64,
+    witness_path: &[Point2],
+    fixture_id: &str,
+) -> Result<(), Box<dyn Error>> {
+    if witness_path.len() < 2 {
+        return Err(format!(
+            "navmesh fixture '{fixture_id}' exact oracle requires a witness path with at least two points"
+        )
+        .into());
+    }
+
+    if witness_path.first() != Some(&query.start) {
+        return Err(format!(
+            "navmesh fixture '{fixture_id}' witness path must start at the query start"
+        )
+        .into());
+    }
+
+    if witness_path.last() != Some(&query.goal) {
+        return Err(format!(
+            "navmesh fixture '{fixture_id}' witness path must end at the query goal"
+        )
+        .into());
+    }
+
+    if !navmesh.path_is_walkable(witness_path) {
+        return Err(format!(
+            "navmesh fixture '{fixture_id}' witness path must stay inside navmesh coverage"
+        )
+        .into());
+    }
+
+    let actual_cost = polyline_length(witness_path);
+    if (actual_cost - expected_cost).abs() > EPSILON {
+        return Err(format!(
+            "navmesh fixture '{fixture_id}' witness path cost must match expected cost: expected {expected_cost}, got {actual_cost}"
+        )
+        .into());
+    }
+
+    Ok(())
+}
+
+fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> + '_ {
+    vertices
+        .iter()
+        .copied()
+        .zip(vertices.iter().copied().cycle().skip(1))
+        .take(vertices.len())
+}
+
+fn sort_and_dedup_parameters(parameters: &mut Vec<f64>) {
+    parameters.sort_by(f64::total_cmp);
+    parameters.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
+}
+
+fn interpolate_segment(start: Point2, end: Point2, parameter: f64) -> Point2 {
+    Point2::new(
+        start.x + ((end.x - start.x) * parameter),
+        start.y + ((end.y - start.y) * parameter),
+    )
+}
+
+fn segment_intersection_parameters(
+    a_start: Point2,
+    a_end: Point2,
+    b_start: Point2,
+    b_end: Point2,
+) -> Vec<f64> {
+    let mut parameters = Vec::with_capacity(2);
+    for point in [a_start, a_end, b_start, b_end] {
+        if point_on_segment(point, a_start, a_end) && point_on_segment(point, b_start, b_end) {
+            parameters.push(segment_parameter(point, a_start, a_end));
+        }
+    }
+
+    if !parameters.is_empty() {
+        sort_and_dedup_parameters(&mut parameters);
+        return parameters;
+    }
+
+    if let Some(parameter) = proper_intersection_parameter(a_start, a_end, b_start, b_end) {
+        parameters.push(parameter);
+    }
+
+    parameters
+}
+
+fn segment_parameter(point: Point2, start: Point2, end: Point2) -> f64 {
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    if dx.abs() >= dy.abs() && dx.abs() > EPSILON {
+        ((point.x - start.x) / dx).clamp(0.0, 1.0)
+    } else if dy.abs() > EPSILON {
+        ((point.y - start.y) / dy).clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+fn proper_intersection_parameter(
+    a_start: Point2,
+    a_end: Point2,
+    b_start: Point2,
+    b_end: Point2,
+) -> Option<f64> {
+    let o1 = orientation(a_start, a_end, b_start);
+    let o2 = orientation(a_start, a_end, b_end);
+    let o3 = orientation(b_start, b_end, a_start);
+    let o4 = orientation(b_start, b_end, a_end);
+
+    let properly_crosses = (o1 > EPSILON && o2 < -EPSILON || o1 < -EPSILON && o2 > EPSILON)
+        && (o3 > EPSILON && o4 < -EPSILON || o3 < -EPSILON && o4 > EPSILON);
+    if !properly_crosses {
+        return None;
+    }
+
+    let a_dx = a_end.x - a_start.x;
+    let a_dy = a_end.y - a_start.y;
+    let b_dx = b_end.x - b_start.x;
+    let b_dy = b_end.y - b_start.y;
+    let denominator = cross(a_dx, a_dy, b_dx, b_dy);
+    if denominator.abs() <= EPSILON {
+        return None;
+    }
+
+    let offset_x = b_start.x - a_start.x;
+    let offset_y = b_start.y - a_start.y;
+    Some((cross(offset_x, offset_y, b_dx, b_dy) / denominator).clamp(0.0, 1.0))
+}
+
+fn point_on_segment(point: Point2, start: Point2, end: Point2) -> bool {
+    orientation(start, end, point).abs() <= EPSILON
+        && point.x >= start.x.min(end.x) - EPSILON
+        && point.x <= start.x.max(end.x) + EPSILON
+        && point.y >= start.y.min(end.y) - EPSILON
+        && point.y <= start.y.max(end.y) + EPSILON
+}
+
+fn orientation(start: Point2, end: Point2, point: Point2) -> f64 {
+    ((end.x - start.x) * (point.y - start.y)) - ((end.y - start.y) * (point.x - start.x))
+}
+
+fn cross(left_x: f64, left_y: f64, right_x: f64, right_y: f64) -> f64 {
+    (left_x * right_y) - (left_y * right_x)
+}
+
+fn is_degenerate_polygon(vertices: &[Point2]) -> bool {
+    signed_area(vertices).abs() <= EPSILON
+}
+
+fn signed_area(vertices: &[Point2]) -> f64 {
+    polygon_edges(vertices)
+        .map(|(left, right)| (left.x * right.y) - (right.x * left.y))
+        .sum::<f64>()
+        / 2.0
+}
+
+fn is_convex_polygon(vertices: &[Point2]) -> bool {
+    let mut reference_sign = 0.0_f64;
+    for index in 0..vertices.len() {
+        let a = vertices[index];
+        let b = vertices[(index + 1) % vertices.len()];
+        let c = vertices[(index + 2) % vertices.len()];
+        let turn = orientation(a, b, c);
+        if turn.abs() <= EPSILON {
+            continue;
+        }
+
+        if reference_sign.abs() <= EPSILON {
+            reference_sign = turn;
+            continue;
+        }
+
+        if turn.signum() != reference_sign.signum() {
+            return false;
+        }
+    }
+
+    true
+}
+
+fn points_equal(left: Point2, right: Point2) -> bool {
+    (left.x - right.x).abs() <= EPSILON && (left.y - right.y).abs() <= EPSILON
+}
+
+fn shares_any_cell(left: &[usize], right: &[usize]) -> bool {
+    left.iter().any(|cell| right.contains(cell))
+}
+
+fn polyline_length(path: &[Point2]) -> f64 {
+    path.windows(2)
+        .map(|pair| pair[0].distance_to(pair[1]))
+        .sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Navmesh, NavmeshCell, NavmeshFixtureOracle, NavmeshPortal, NavmeshQuery,
+        NavmeshQueryResult, load_navmesh_fixture_pack_from_str,
+    };
+    use crate::polygonal::Point2;
+
+    #[test]
+    fn rejects_non_convex_cells() {
+        let navmesh = Navmesh::new(
+            vec![NavmeshCell::new(
+                "bad",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(3.0, 0.0),
+                    Point2::new(1.5, 1.0),
+                    Point2::new(3.0, 3.0),
+                    Point2::new(0.0, 3.0),
+                ],
+            )],
+            Vec::new(),
+        );
+
+        let error = navmesh.validate().expect_err("non-convex cell should fail");
+        assert!(error.to_string().contains("must be convex"));
+    }
+
+    #[test]
+    fn rejects_portals_that_do_not_lie_on_both_cell_boundaries() {
+        let navmesh = Navmesh::new(
+            vec![
+                NavmeshCell::new(
+                    "left",
+                    vec![
+                        Point2::new(0.0, 0.0),
+                        Point2::new(5.0, 0.0),
+                        Point2::new(5.0, 4.0),
+                        Point2::new(0.0, 4.0),
+                    ],
+                ),
+                NavmeshCell::new(
+                    "right",
+                    vec![
+                        Point2::new(5.0, 0.0),
+                        Point2::new(10.0, 0.0),
+                        Point2::new(10.0, 4.0),
+                        Point2::new(5.0, 4.0),
+                    ],
+                ),
+            ],
+            vec![NavmeshPortal {
+                left_cell: 0,
+                right_cell: 1,
+                start: Point2::new(5.0, 1.0),
+                end: Point2::new(6.0, 3.0),
+            }],
+        );
+
+        let error = navmesh.validate().expect_err("invalid portal should fail");
+        assert!(error.to_string().contains("must lie on the boundary"));
+    }
+
+    #[test]
+    fn navmesh_query_reports_invalid_and_no_path_states() {
+        let navmesh = Navmesh::new(
+            vec![
+                NavmeshCell::new(
+                    "left",
+                    vec![
+                        Point2::new(0.0, 0.0),
+                        Point2::new(4.0, 0.0),
+                        Point2::new(4.0, 4.0),
+                        Point2::new(0.0, 4.0),
+                    ],
+                ),
+                NavmeshCell::new(
+                    "right",
+                    vec![
+                        Point2::new(6.0, 0.0),
+                        Point2::new(10.0, 0.0),
+                        Point2::new(10.0, 4.0),
+                        Point2::new(6.0, 4.0),
+                    ],
+                ),
+            ],
+            Vec::new(),
+        );
+
+        assert_eq!(
+            navmesh.query(NavmeshQuery::new(
+                Point2::new(-1.0, 0.0),
+                Point2::new(1.0, 1.0)
+            )),
+            NavmeshQueryResult::InvalidStart
+        );
+        assert_eq!(
+            navmesh.query(NavmeshQuery::new(
+                Point2::new(1.0, 1.0),
+                Point2::new(12.0, 1.0)
+            )),
+            NavmeshQueryResult::InvalidGoal
+        );
+        assert_eq!(
+            navmesh.query(NavmeshQuery::new(
+                Point2::new(1.0, 1.0),
+                Point2::new(8.0, 1.0)
+            )),
+            NavmeshQueryResult::NoPath {
+                start_cell: 0,
+                goal_cell: 1,
+            }
+        );
+    }
+
+    #[test]
+    fn loads_expected_starter_navmesh_fixture_pack() {
+        let manifest = r#"
+pack_id = "navmesh-pack-v0-alpha"
+format_version = 1
+
+[[fixtures]]
+fixture_id = "starter-connected"
+family = "starter"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "exact-path-cost"
+expected_cost = 8.0
+witness_path = [[1.0, 1.0], [9.0, 1.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+"#;
+
+        let pack = load_navmesh_fixture_pack_from_str(manifest)
+            .expect("starter navmesh fixture pack should load");
+
+        assert_eq!(pack.pack_id, "navmesh-pack-v0-alpha");
+        assert_eq!(pack.fixtures.len(), 1);
+        assert_eq!(pack.fixtures[0].navmesh.cells().len(), 2);
+        assert_eq!(pack.fixtures[0].navmesh.portals().len(), 1);
+        match &pack.fixtures[0].oracle {
+            NavmeshFixtureOracle::ExactPath {
+                expected_cost,
+                witness_path,
+            } => {
+                assert!((*expected_cost - 8.0).abs() <= 1e-9);
+                assert_eq!(
+                    witness_path.as_slice(),
+                    &[Point2::new(1.0, 1.0), Point2::new(9.0, 1.0)]
+                );
+            }
+            NavmeshFixtureOracle::NoPath => panic!("fixture should be exact-path"),
+        }
+    }
+
+    #[test]
+    fn rejects_fixture_metadata_that_disagrees_with_connectivity() {
+        let manifest = r#"
+pack_id = "navmesh-pack-v0-alpha"
+format_version = 1
+
+[[fixtures]]
+fixture_id = "starter-connected"
+family = "starter"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "no-path"
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+"#;
+
+        let error = load_navmesh_fixture_pack_from_str(manifest)
+            .expect_err("mismatched expectation should fail");
+        assert!(
+            error
+                .to_string()
+                .contains("no-path oracle disagrees with connected navmesh cells")
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_exact_oracle_witness_paths() {
+        let manifest = r#"
+pack_id = "navmesh-pack-v0-alpha"
+format_version = 1
+
+[[fixtures]]
+fixture_id = "starter-l-bend"
+family = "starter"
+start = [1.0, 1.0]
+goal = [5.0, 7.0]
+oracle_kind = "exact-path-cost"
+expected_cost = 7.21110255092798
+witness_path = [[1.0, 1.0], [5.0, 7.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "bridge"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 4.0], [4.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "upper"
+vertices = [[4.0, 4.0], [8.0, 4.0], [8.0, 8.0], [4.0, 8.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "bridge"
+segment = [[4.0, 0.5], [4.0, 3.5]]
+
+[[fixtures.portals]]
+left = "bridge"
+right = "upper"
+segment = [[4.5, 4.0], [7.5, 4.0]]
+"#;
+
+        let error = load_navmesh_fixture_pack_from_str(manifest)
+            .expect_err("invalid exact witness should fail");
+        assert!(
+            error
+                .to_string()
+                .contains("witness path must stay inside navmesh coverage")
+        );
+    }
+
+    #[test]
+    fn path_walkability_requires_portal_consistent_waypoint_transitions() {
+        let navmesh = Navmesh::new(
+            vec![
+                NavmeshCell::new(
+                    "left",
+                    vec![
+                        Point2::new(0.0, 0.0),
+                        Point2::new(4.0, 0.0),
+                        Point2::new(4.0, 4.0),
+                        Point2::new(0.0, 4.0),
+                    ],
+                ),
+                NavmeshCell::new(
+                    "bridge",
+                    vec![
+                        Point2::new(4.0, 0.0),
+                        Point2::new(8.0, 0.0),
+                        Point2::new(8.0, 4.0),
+                        Point2::new(4.0, 4.0),
+                    ],
+                ),
+                NavmeshCell::new(
+                    "upper",
+                    vec![
+                        Point2::new(4.0, 4.0),
+                        Point2::new(8.0, 4.0),
+                        Point2::new(8.0, 8.0),
+                        Point2::new(4.0, 8.0),
+                    ],
+                ),
+            ],
+            vec![
+                NavmeshPortal {
+                    left_cell: 0,
+                    right_cell: 1,
+                    start: Point2::new(4.0, 0.5),
+                    end: Point2::new(4.0, 3.5),
+                },
+                NavmeshPortal {
+                    left_cell: 1,
+                    right_cell: 2,
+                    start: Point2::new(4.5, 4.0),
+                    end: Point2::new(7.5, 4.0),
+                },
+            ],
+        );
+
+        assert!(
+            !navmesh.path_is_walkable(&[
+                Point2::new(1.0, 1.0),
+                Point2::new(4.0, 4.0),
+                Point2::new(5.0, 7.0),
+            ]),
+            "corner turn should fail without a declared left-to-upper portal transition"
+        );
+        assert!(
+            navmesh.path_is_walkable(&[
+                Point2::new(1.0, 1.0),
+                Point2::new(4.0, 3.5),
+                Point2::new(4.5, 4.0),
+                Point2::new(5.0, 7.0),
+            ]),
+            "portal-endpoint waypoint chain should stay walkable"
+        );
+    }
+}

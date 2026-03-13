@@ -2,19 +2,20 @@
   "loop_id": "map-corpus-excavation",
   "kind": "explore",
   "status": "ready",
-  "current_cycle": 3,
+  "current_cycle": 7,
   "owner": "codex",
   "resource_locks": [],
   "created_at": "2026-03-11T13:27:04Z",
-  "updated_at": "2026-03-12T13:32:01Z",
+  "updated_at": "2026-03-13T11:43:38Z",
   "latest_baseline": {
     "status": "defined",
-    "cycle_id": "C003",
-    "artifact": "loops/map-corpus-excavation/artifacts/C003-weighted-pack-expansion-spec-keep.md"
+    "artifact": "loops/map-corpus-excavation/artifacts/C008-weighted-scenario-lineage-keep.md",
+    "cycle_id": "C007"
   },
   "best_result": {
-    "cycle_id": "C003",
-    "summary": "The emitted weighted-benchmark-pack-expansion-v0 packet is now implemented and has widened the weighted evaluator from three to six deterministic scenarios."
+    "cycle_id": "C007",
+    "summary": "The weighted six-scenario pack should stay parked as one shared benchmark-plus-smoke-correctness surface, with the starter trio treated as frozen micro-controls and ridge/warehouse/heuristic-traps as the only current breadth discriminators."
   },
-  "next_action": "Reopen only if future weighted diagnostics or selection work shows that the six-scenario weighted evaluator is still too narrow."
+  "next_action": "Reopen only if a future weighted failure family cannot be classified inside the current ridge/warehouse/heuristic-traps discriminator trio, or if a later weighted family is useful for benchmark comparison but too unstable for shared smoke correctness.",
+  "active_cycle": null
 }

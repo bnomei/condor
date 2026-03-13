@@ -115,9 +115,10 @@ Expected weaknesses:
 
 Repo gating:
 
-- needs a triangulation or navmesh layer first
-- should not be emitted before the repo decides how raw polygon scenes convert
-  into convex traversable polygons
+- needs a navmesh layer first
+- on this repo, the smaller exact navmesh search/evaluator packet has now
+  landed, so `Polyanya` can reuse stable navmesh oracles instead of defining
+  them ad hoc
 
 ### 4. Channel Search / TA* / TRA* Family
 
@@ -151,18 +152,27 @@ Repo gating:
 
 ## Recommended Rollout
 
-1. `visibility-graph-v0`
+1. `visibility-graph-v0` (implemented)
    This should be the first direct exact continuous comparator.
-2. `topological-fracture-search-v0`
+2. `topological-fracture-search-v0` (implemented)
    TFS should enter after the repo has one canonical exact polygonal baseline.
-3. `continuous-shortest-path-map-v0`
+3. `continuous-shortest-path-map-v0` (implemented)
    This should open the repeated-query exact lane for static scenes.
-4. `polyanya-v0`
-   This should open the exact navmesh lane once triangulation/navmesh support
-   exists.
-5. `channel-search-family-v0` (optional)
+4. `navmesh-foundation-v0` (implemented)
+   This should freeze a deterministic navmesh contract before any exact or
+   pragmatic navmesh-family packet lands.
+5. `navmesh-exact-search-contract-v0` (implemented)
+   This now provides the reusable exact navmesh search/evaluator surface
+   before the first algorithm packet.
+6. `polyanya-v0` (implemented)
+   This now opens the exact navmesh lane on the starter deterministic
+   navmesh pack.
+7. `navmesh-exact-mesh-adapter-v0`
+   This should extract the reusable exact adapter bridge the first Polyanya
+   wave proved necessary before later navmesh families rely on it implicitly.
+8. `channel-search-family-v0` (optional)
    This should open the pragmatic navmesh tradeoff lane after the exact
-   navmesh lane exists.
+   navmesh lane and reusable exact adapter surface exist.
 
 ## Use-Case Map
 

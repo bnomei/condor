@@ -10,7 +10,9 @@ use std::{
 #[allow(dead_code)]
 pub mod benchmark_report_support;
 
-use benchmark_report_support::{BenchmarkReport, load_report, validate_comparable_reports};
+use benchmark_report_support::{
+    BenchmarkReport, load_report, same_path_cost, validate_comparable_reports,
+};
 
 pub struct CandidateWaveArgs {
     pub baseline_path: PathBuf,
@@ -92,7 +94,7 @@ pub fn render_candidate_wave(
         let ratio = candidate_scenario.timing_ns.slope_point_estimate
             / baseline_scenario.timing_ns.slope_point_estimate;
         let stat_consistency = baseline_scenario.result_found == candidate_scenario.result_found
-            && baseline_scenario.path_cost == candidate_scenario.path_cost;
+            && same_path_cost(baseline_scenario.path_cost, candidate_scenario.path_cost);
 
         if candidate_scenario.timing_ns.slope_point_estimate
             < baseline_scenario.timing_ns.slope_point_estimate

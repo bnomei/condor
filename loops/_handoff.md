@@ -1,9 +1,9 @@
 # Loop handoff
 
-Last updated: 2026-03-12T20:28:23Z
+Last updated: 2026-03-13T10:09:00Z
 
 ## Current focus
-- `pathfinding-algorithm-bakeoff`: `C069` closes `topological-fracture-search-v0` as the second exact continuous algorithm on the polygon-scene contract, and `C070` emits `continuous-algorithm-comparison-benchmark-v0` as the next ready packet so `VisibilityGraph` and TFS can compete under benchmarks
+- `pathfinding-algorithm-bakeoff`: `C071` closes `continuous-algorithm-comparison-benchmark-v0`, `C072` emits `continuous-shortest-path-map-v0`, `C073` keeps that packet after opening the repeated-query exact lane on the raw polygon-scene contract, `C074` emits `navmesh-foundation-v0`, `C075` keeps that packet after landing the deterministic manual navmesh substrate, `C076` emits `navmesh-exact-search-contract-v0`, `C077` emits `polyanya-v0`, `C078` keeps that first exact navmesh algorithm wave, and `C079` emits `navmesh-exact-mesh-adapter-v0`; the bakeoff loop is now paused at that checkpoint by user request
 - `correctness-oracle-matrix`: `C004` closes `uniform-benchmark-correctness-fixture-pack-v0`, so both frozen benchmark packs now have manifest-backed smoke correctness while the toy fixtures keep the no-path surfaces
 - `benchmark-harness-foundation`: `C006` closes the same-algorithm candidate-wave packet, so the harness now has pairwise, portfolio, and incumbent-versus-candidate reporting surfaces on the current report schema
 - `map-corpus-excavation`: `C003` is still the latest closed corpus cycle, and its emitted packet `weighted-benchmark-pack-expansion-v0` is now implemented; the corpus lane should reopen only if the weighted evaluator needs further breadth
@@ -15,7 +15,7 @@ Last updated: 2026-03-12T20:28:23Z
 ## Active loops
 - `map-corpus-excavation`: ready; `C001` through `C003` are closed, `weighted-benchmark-pack-expansion-v0` is implemented, and the next cycle should reopen only if the weighted evaluator still lacks breadth after the widened six-scenario pack
 - `correctness-oracle-matrix`: ready; `C001` through `C004` are closed, both frozen benchmark packs now have manifest-backed smoke correctness, and the next cycle is optional until a new problem model, fixture schema, or deeper oracle surface becomes real
-- `pathfinding-algorithm-bakeoff`: ready; `C057` through `C070` are closed, the weighted grid lane is parked honestly in selection mode, the continuous polygon-scene foundation and six-scene evaluator are implemented, `VisibilityGraph` and `TopologicalFractureSearch` are both kept on the same contract, and `continuous-algorithm-comparison-benchmark-v0` is the next ready bounded packet
+- `pathfinding-algorithm-bakeoff`: paused; `C057` through `C079` are closed, the weighted grid lane is parked honestly in selection mode, the continuous polygon-scene foundation and six-scene evaluator are implemented, the first exact continuous pair is benchmarked canonically, the repeated-query exact lane is open, the deterministic manual navmesh substrate is implemented, the reusable exact navmesh evaluator is implemented, the first exact navmesh algorithm wave is kept, and the next ready bounded packet is `navmesh-exact-mesh-adapter-v0` when the loop resumes
 - `benchmark-harness-foundation`: ready; `C001` through `C006` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the next cycle is optional until another reporting bottleneck is real
 
 ## Blockers
@@ -25,7 +25,6 @@ Last updated: 2026-03-12T20:28:23Z
 - `map-corpus-excavation`
 - `correctness-oracle-matrix`
 - `benchmark-harness-foundation`
-- `pathfinding-algorithm-bakeoff`
 
 ## Notes
 - `docs/pathfinding-benchmark-engine-overview.md` remains the ideation note.

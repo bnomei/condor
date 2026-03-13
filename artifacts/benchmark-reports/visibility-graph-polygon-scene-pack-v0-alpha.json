@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "visibility-graph",
+  "pack_id": "polygon-scene-pack-v0-alpha",
+  "manifest_path": "fixtures/polygon_scene_pack_v0.toml",
+  "captured_at_epoch_seconds": 1773389852,
+  "scenarios": [
+    {
+      "benchmark_id": "visibility-graph/reachable/starter-open/starter-straight-line",
+      "scenario_id": "starter-straight-line",
+      "family": "starter-open",
+      "slice": "reachable",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 0 polygon obstacles",
+      "result_found": true,
+      "path_cost": 8.0,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 226.84638345730392,
+        "slope_confidence_lower": 226.0064991237604,
+        "slope_confidence_upper": 227.78500538955623,
+        "median_point_estimate": 225.60469890431972
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/starter-detour/starter-rectangle-detour",
+      "scenario_id": "starter-rectangle-detour",
+      "family": "starter-detour",
+      "slice": "reachable",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 9.21110255092798,
+      "visited_nodes": 6,
+      "timing_ns": {
+        "slope_point_estimate": 11244.421400441868,
+        "slope_confidence_lower": 10214.59663892743,
+        "slope_confidence_upper": 12285.247518642303,
+        "median_point_estimate": 8079.0207379248
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/starter-multi-obstacle/starter-double-rectangle-slalom",
+      "scenario_id": "starter-double-rectangle-slalom",
+      "family": "starter-multi-obstacle",
+      "slice": "reachable",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 2 polygon obstacles",
+      "result_found": true,
+      "path_cost": 15.213591931880694,
+      "visited_nodes": 6,
+      "timing_ns": {
+        "slope_point_estimate": 21850.05906086568,
+        "slope_confidence_lower": 20539.753797282516,
+        "slope_confidence_upper": 23485.19295603016,
+        "median_point_estimate": 20577.049135552945
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/starter-boundary-detour/starter-top-cap-detour",
+      "scenario_id": "starter-top-cap-detour",
+      "family": "starter-boundary-detour",
+      "slice": "reachable",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 15.661903789690601,
+      "visited_nodes": 4,
+      "timing_ns": {
+        "slope_point_estimate": 3629.862648868229,
+        "slope_confidence_lower": 3496.0709488628886,
+        "slope_confidence_upper": 3779.078439501316,
+        "median_point_estimate": 3348.4498792270533
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/no-path/starter-no-path/starter-vertical-separator",
+      "scenario_id": "starter-vertical-separator",
+      "family": "starter-no-path",
+      "slice": "no-path",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Continuous separator scene with 1 polygon obstacle",
+      "result_found": false,
+      "path_cost": null,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 1391.438390255638,
+        "slope_confidence_lower": 1384.3448270947883,
+        "slope_confidence_upper": 1400.516068469528,
+        "median_point_estimate": 1379.9586423279525
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/no-path/starter-no-path-horizontal/starter-horizontal-separator",
+      "scenario_id": "starter-horizontal-separator",
+      "family": "starter-no-path-horizontal",
+      "slice": "no-path",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Continuous separator scene with 1 polygon obstacle",
+      "result_found": false,
+      "path_cost": null,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 1740.692357981839,
+        "slope_confidence_lower": 1652.9530878809476,
+        "slope_confidence_upper": 1826.0877147516849,
+        "median_point_estimate": 1308.0173791121815
+      }
+    }
+  ]
+}

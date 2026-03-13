@@ -19,13 +19,26 @@ ambiguous success criteria.
 
 ## 2. Core Assumptions for v0
 
-Until a later loop changes them explicitly, `v0` correctness assumes:
+Until a later loop changes them explicitly, `v0` correctness is lane-specific
+instead of pretending every algorithm shares one movement contract:
 
-- movement is 4-way cardinal
-- blocked cells are not traversable
-- unweighted shortest-path behavior is the baseline
-- weighted fixtures are allowed in the taxonomy but deferred until weighted algorithms land
-- correctness judgments are made on small deterministic fixtures before benchmark-scale maps
+- uniform grid fixtures use 4-way cardinal movement and blocked cells remain
+  non-traversable
+- weighted grid fixtures use the same movement-validity rules as uniform grid
+  fixtures, but optimality is judged by cumulative traversal cost instead of
+  geometric step count
+- raw polygon fixtures use exact Euclidean piecewise-linear paths inside the
+  declared world boundary, with obstacle interiors blocked and obstacle
+  edge/vertex boundary contact allowed; one-shot searches validate endpoints
+  up front and source-rooted repeated-query surfaces validate the source
+  before preprocessing
+- navmesh fixtures use exact Euclidean piecewise-linear paths that stay inside
+  navmesh coverage and may cross between cells only through declared portal
+  segments
+- explicit invalid-query outcomes are distinct from explicit no-path outcomes
+  whenever the public substrate exposes both
+- correctness judgments are made on small deterministic fixtures before
+  benchmark-scale maps
 
 ## 3. What Counts as a Valid Path
 
@@ -33,11 +46,19 @@ A returned path is valid only if all of the following hold:
 
 - it starts at the requested start coordinate
 - it ends at the requested goal coordinate
-- every step stays inside map bounds
-- every step lands on a traversable cell
-- every adjacent pair of steps respects the active movement model
+- every step or segment stays inside the legal walkable domain for the active
+  substrate
+- every adjacent pair of steps or vertices respects the active movement model
 
-For `v0`, that means every move must be one cardinal step away.
+For `v0`, the lane-specific movement contract is:
+
+- uniform and weighted grid: every move must be one cardinal cell and every
+  visited cell must be traversable
+- raw polygon scenes: every segment must stay in free space, with obstacle
+  interiors blocked but obstacle edges and vertices allowed as boundary contact
+- navmesh scenes: every segment must stay inside navmesh coverage, and every
+  cell transition must occur through a declared portal segment rather than
+  through arbitrary shared boundaries
 
 ## 4. Oracle Levels
 
@@ -97,6 +118,34 @@ Rules:
 - if multiple shortest paths are acceptable, use Level B
 - for Level B, assert optimal cost and validity, not exact step sequence
 - benchmark fixtures should never fail just because a different but equally valid shortest path was returned
+- for raw polygon and navmesh fixtures, exact Euclidean cost is the primary
+  invariant; witness-path shape should be treated as canonical only when the
+  geometry makes that intent explicit
+- valid boundary-touching polylines with the same optimal cost belong in Level
+  B, not in brittle exact-shape assertions
+
+### Continuous witness policy
+
+For raw polygon and navmesh Level B fixtures, the manifest `witness_path` is a
+proof witness for one exact legal answer, not a replay requirement for every
+algorithm.
+
+Rules:
+
+- raw polygon Level B outputs may touch a different legal obstacle vertex or
+  slide along the same legal boundary-contact interval, and may elide or
+  insert collinear intermediate points, as long as endpoint match, free-space
+  validity, and exact Euclidean cost hold
+- source-rooted polygon shortest-path maps are judged per query on returned
+  validity and exact cost; they do not need to replay the fixture witness
+  turns exactly
+- navmesh Level B outputs may cross a portal at a different equal-cost point
+  or use a different equal-cost portal route, and may elide or insert
+  collinear intermediate points, as long as endpoint match, portal legality,
+  and exact Euclidean cost hold
+- promote a continuous or navmesh fixture to Level A when it must freeze a
+  specific obstacle-contact witness, portal endpoint, or portal-subsegment
+  corner choice
 
 ## 6. No-Path Policy
 
@@ -111,7 +160,27 @@ For a no-path result to be correct:
 Tests should prefer explicit no-path assertions over inferring no-path from an
 empty or malformed path shape.
 
-## 7. v0 Fixture Classes
+## 7. Invalid Query Policy
+
+Invalid queries are first-class correctness cases when the public contract
+exposes them.
+
+Rules:
+
+- do not collapse invalid-start or invalid-goal outcomes into generic no-path
+  results
+- judge invalid-query surfaces before shortest-path optimality, because an
+  endpoint outside the legal domain is a contract error rather than a failed
+  search
+- keep invalid-query fixtures substrate-local and API-surface-specific
+- navmesh queries expose invalid-start and invalid-goal outcomes directly and
+  should assert those exact results
+- one-shot raw polygon searches validate both endpoints before search
+- source-rooted raw polygon shortest-path maps validate the source during
+  preprocessing; goal legality should be asserted with polygon validation
+  helpers before relying on query-time no-path assertions
+
+## 8. v0 Fixture Classes
 
 These fixture classes should exist before broad benchmark comparison begins.
 
@@ -193,13 +262,113 @@ Examples:
 
 Oracle level:
 
-- Level B once weighted support lands
+- Level B
 
 Status:
 
-- deferred from executable tests until weighted semantics are implemented
+- implemented now that weighted semantics and the weighted correctness pack
+  exist
 
-## 8. Mapping to Corpus v0
+### Class 6: Continuous polygon exact-cost scenes
+
+Purpose:
+
+- prove exact Euclidean optimality without discretizing the world into grids
+
+Examples:
+
+- straight-line visibility
+- exact detour around one or more simple obstacles
+- boundary-contact scenes where the optimal witness touches obstacle edges or
+  vertices legally
+- symmetric detours where multiple obstacle-contact witnesses have the same
+  exact Euclidean cost
+
+Oracle level:
+
+- Level A when one witness polyline is intentionally canonical
+- Level B when multiple optimal polylines are equally valid
+
+Witness note:
+
+- Level B fixture manifests still store one exact proof witness, but algorithms
+  may return a different legal equal-cost polyline
+
+### Class 7: Continuous polygon blocked scenes
+
+Purpose:
+
+- prove explicit no-path semantics on the raw polygon substrate
+
+Examples:
+
+- world-spanning separator obstacle
+- blocked top/bottom or left/right partition
+
+Oracle level:
+
+- Level C
+
+### Class 8: Raw polygon endpoint-validation fixtures
+
+Purpose:
+
+- keep invalid-source and invalid-goal coverage explicit on raw polygon
+  validation entry points, especially the source-rooted repeated-query lane
+
+Examples:
+
+- one-shot request with an endpoint on a sealed boundary edge
+- source-rooted preprocessing with a source on a sealed boundary edge
+- repeated-query goal inside an obstacle or outside traversable free space
+
+Oracle level:
+
+- invalid-query assertions at the validation or preprocess layer
+
+### Class 9: Exact navmesh reachable fixtures
+
+Purpose:
+
+- prove exact Euclidean cost and legal portal-respecting witness paths on the
+  navmesh substrate
+
+Examples:
+
+- straight two-cell passage
+- wide portal passage where multiple crossing points are equally optimal
+- bend fixture that forces a portal-subsegment corner choice
+
+Oracle level:
+
+- Level A when the portal geometry forces a single intended witness
+- Level B when multiple portal-respecting polylines are equally optimal
+
+Witness note:
+
+- Level B navmesh fixtures may accept different equal-cost portal crossing
+  points or equal-cost portal routes; reserve Level A for fixtures that
+  intentionally freeze a portal-subsegment turn or endpoint choice
+
+### Class 10: Navmesh invalid-query and disconnected fixtures
+
+Purpose:
+
+- keep invalid coverage and disconnected coverage distinct on the public
+  navmesh surface
+
+Examples:
+
+- start outside coverage
+- goal outside coverage
+- disconnected islands with both endpoints valid but unreachable
+
+Oracle level:
+
+- invalid-query assertions for outside-coverage endpoints
+- Level C for disconnected but valid in-coverage queries
+
+## 9. Mapping to Corpus v0
 
 The current corpus policy in `docs/map-corpus-v0.md` maps cleanly into
 correctness work:
@@ -209,37 +378,68 @@ correctness work:
 - Tier 2 -> benchmark-first, not correctness-first
 - Tier 3 -> deferred
 - Tier 4 -> selective correctness use when the case is small and intentional
+- raw polygon and navmesh packs are correctness-first deterministic continuous
+  substrates, not replacements for the grid benchmark packs
 
-## 9. Assertions by Fixture Type
+## 10. Assertions by Fixture Type
 
 Use this matrix when writing tests:
 
-| Fixture class | Path validity | Exact cost | Exact path shape | No-path assertion |
-| --- | --- | --- | --- | --- |
-| Reachable unique-path toys | required | required | required | n/a |
-| Unreachable toys | n/a | n/a | n/a | required |
-| Multi-shortest-path toys | required | required | not required | n/a |
-| Structural chokepoints | required | usually required | only when unique | n/a |
-| Weighted detour toys | required | required | not required | n/a |
+| Fixture class | Path validity | Exact cost | Exact path shape | No-path assertion | Invalid-query assertion |
+| --- | --- | --- | --- | --- | --- |
+| Reachable unique-path toys | required | required | required | n/a | n/a |
+| Unreachable toys | n/a | n/a | n/a | required | n/a |
+| Multi-shortest-path toys | required | required | not required | n/a | n/a |
+| Structural chokepoints | required | usually required | only when unique | n/a | n/a |
+| Weighted detour toys | required | required | not required | n/a | n/a |
+| Continuous polygon exact-cost scenes | required | required | only when canonical | n/a | n/a |
+| Continuous polygon blocked scenes | n/a | n/a | n/a | required | n/a |
+| Raw polygon endpoint-validation fixtures | n/a | n/a | n/a | n/a | required |
+| Exact navmesh reachable fixtures | required | required | only when canonical | n/a | n/a |
+| Navmesh invalid-query fixtures | n/a | n/a | n/a | n/a | required |
+| Navmesh disconnected fixtures | n/a | n/a | n/a | required | n/a |
 
-## 10. Spec Candidates
+## 11. Operational Descendants
 
-This loop now has two clean spec candidates:
+This policy has already produced these bounded descendants:
 
-- `correctness-fixture-pack-v0`: implement the first starter correctness fixtures
-- `path-validation-helpers-v0`: shared helpers for valid-path, exact-cost, and no-path assertions
+- `path-validation-helpers-v0`: shared helpers for valid-path, exact-cost, and
+  no-path assertions on the grid lane
+- `weighted-correctness-fixture-pack-v0`: manifest-backed weighted smoke
+  correctness on the frozen weighted benchmark pack
+- `uniform-benchmark-correctness-fixture-pack-v0`: manifest-backed uniform
+  smoke correctness on the frozen uniform benchmark pack
+- `continuous-polygonal-foundation-v0`: raw polygon-scene oracle metadata plus
+  reusable polygon validity helpers
+- `continuous-shortest-path-map-v0`: a source-rooted repeated-query polygon
+  surface that reuses the raw polygon validity contract, including
+  preprocess-time source validation and explicit no-path on valid blocked goals
+- `navmesh-foundation-v0` and `navmesh-exact-search-contract-v0`: deterministic
+  navmesh validity, invalid-query, no-path, and exact-path oracle surfaces
 
-## 11. Decision Summary
+No additional spec is required just to clarify the current continuous and
+navmesh correctness policy; that gap is resolved by this shared baseline.
+
+## 12. Decision Summary
 
 Keep:
 
 - three oracle levels
 - explicit tie-handling rules
 - correctness-first use of Tier 0 fixtures
-- deferred executable weighted fixtures until weighted algorithms exist
+- lane-specific movement contracts for grid, weighted, raw polygon, and
+  navmesh correctness
+- continuous and navmesh Level B witness paths as proof witnesses unless a
+  fixture explicitly freezes obstacle-contact or portal-turn events
+- raw polygon endpoint validation as an API-surface-specific contract: one-shot
+  request validation, source-preprocess validation, and query-time no-path only
+  for already-valid goals
+- explicit invalid-query semantics where the public substrate exposes them
 
 Reject for now:
 
 - forcing exact path shape on every shortest-path fixture
 - mixing large benchmark fixtures into correctness by default
-- writing weighted correctness tests before weighted semantics are part of the public contract
+- collapsing invalid-query outcomes into generic no-path results
+- forcing source-rooted polygon `query()` calls to double as a new invalid-goal
+  result surface before the public contract asks for that distinction

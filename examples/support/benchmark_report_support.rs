@@ -15,16 +15,19 @@ pub struct BenchmarkReport {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ScenarioReport {
+    pub benchmark_id: String,
     pub scenario_id: String,
     pub family: String,
     pub slice: String,
-    pub width: usize,
-    pub height: usize,
+    #[serde(default)]
+    pub width: Option<usize>,
+    #[serde(default)]
+    pub height: Option<usize>,
     pub movement_model: String,
     pub cost_model: String,
     pub benchmark_reason: String,
     pub result_found: bool,
-    pub path_cost: Option<usize>,
+    pub path_cost: Option<f64>,
     pub visited_nodes: usize,
     pub timing_ns: TimingNs,
 }
@@ -135,6 +138,16 @@ fn validate_scenario_shape(
     for (reference_scenario, candidate_scenario) in
         reference.scenarios.iter().zip(candidate.scenarios.iter())
     {
+        if benchmark_suffix(&reference.algorithm, &reference_scenario.benchmark_id)
+            != benchmark_suffix(&candidate.algorithm, &candidate_scenario.benchmark_id)
+        {
+            return Err(format!(
+                "report benchmark mismatch: '{}' vs '{}'",
+                reference_scenario.benchmark_id, candidate_scenario.benchmark_id
+            )
+            .into());
+        }
+
         if reference_scenario.scenario_id != candidate_scenario.scenario_id {
             return Err(format!(
                 "report scenario mismatch: '{}' vs '{}'",
@@ -170,7 +183,7 @@ fn validate_result_consistency(
         reference.scenarios.iter().zip(candidate.scenarios.iter())
     {
         if reference_scenario.result_found != candidate_scenario.result_found
-            || reference_scenario.path_cost != candidate_scenario.path_cost
+            || !same_path_cost(reference_scenario.path_cost, candidate_scenario.path_cost)
         {
             return Err(format!(
                 "path-result mismatch for scenario '{}' between '{}' and '{}'",
@@ -181,4 +194,19 @@ fn validate_result_consistency(
     }
 
     Ok(())
+}
+
+pub fn same_path_cost(left: Option<f64>, right: Option<f64>) -> bool {
+    match (left, right) {
+        (None, None) => true,
+        (Some(left), Some(right)) => (left - right).abs() <= 1e-9,
+        _ => false,
+    }
+}
+
+fn benchmark_suffix<'a>(algorithm: &str, benchmark_id: &'a str) -> &'a str {
+    benchmark_id
+        .strip_prefix(algorithm)
+        .and_then(|suffix| suffix.strip_prefix('/'))
+        .unwrap_or(benchmark_id)
 }

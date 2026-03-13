@@ -37,11 +37,16 @@ Current state:
   - `polygon-scene-pack-expansion-v0`: widened the deterministic continuous evaluator from three scenes to six exact human-auditable polygon scenes before direct algorithm work
   - `visibility-graph-v0`: first exact continuous comparator for sparse static polygon scenes on the current polygon-scene contract
   - `topological-fracture-search-v0`: first bounded TFS descendant implemented and validated on the existing continuous polygon-scene contract, matching `VisibilityGraph` across the widened six-scene pack
+  - `continuous-algorithm-comparison-benchmark-v0`: first canonical benchmark/report wave for `VisibilityGraph` versus `TopologicalFractureSearch` implemented on the polygon-scene pack, with continuous JSON artifacts plus a canonical pairwise comparison summary
+  - `continuous-shortest-path-map-v0`: first repeated-query exact polygonal family implemented and validated on the current raw polygon-scene contract, including pack-wide oracle parity plus an explicit multi-goal reuse case
+  - `navmesh-foundation-v0`: deterministic manual navmesh substrate implemented and validated, including convex-cell validation, starter fixture loading, point placement, and disconnected-region query semantics
+  - `navmesh-exact-search-contract-v0`: reusable exact navmesh search contract and starter exact navmesh oracle surface implemented and validated before the first navmesh algorithm packet
+  - `polyanya-v0`: first bounded exact navmesh algorithm implemented and validated on the starter deterministic navmesh pack through the reusable navmesh exact-search contract
 - deferred specs:
   - (none)
 - ready specs:
-  - `continuous-algorithm-comparison-benchmark-v0`: first benchmark/report wave for `VisibilityGraph` versus `TopologicalFractureSearch` on the polygon-scene pack
+  - `navmesh-exact-mesh-adapter-v0`: reusable exact navmesh mesh-adapter extraction packet emitted after the first `Polyanya` wave proved that portal-subsegment corner semantics should not remain hidden inside one algorithm module
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
-  - `continuous-shortest-path-map-v0`: first repeated-query exact polygonal family once the repo has a canonical continuous benchmark/report wave for `VisibilityGraph` and TFS
+  - `channel-search-family-v0`: pragmatic navmesh tradeoff family once the reusable exact navmesh mesh-adapter surface exists and the first exact navmesh lane is no longer algorithm-private

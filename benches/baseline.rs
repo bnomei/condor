@@ -1,9 +1,10 @@
 use std::hint::black_box;
 
 use condor::{
-    AStar, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch, Pathfinder,
-    RectangularSymmetryReduction,
+    AStar, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch, Pathfinder, PolygonPathfinder,
+    RectangularSymmetryReduction, TopologicalFractureSearch, VisibilityGraph,
     benchmark_scenario_pack::{self, BenchmarkScenarioPack, ScenarioPackKind},
+    load_polygon_scene_pack,
 };
 use criterion::{Criterion, criterion_group, criterion_main};
 
@@ -24,6 +25,11 @@ fn benchmark_baseline(c: &mut Criterion) {
     validate_pack(&weighted_pack, "weighted");
     benchmark_pathfinder(c, &weighted_pack.scenarios, Dijkstra);
     benchmark_pathfinder(c, &weighted_pack.scenarios, AStar);
+
+    let continuous_pack = load_polygon_scene_pack().expect("polygon scene pack should load");
+    validate_polygon_pack(&continuous_pack);
+    benchmark_polygon_pathfinder(c, &continuous_pack.scenes, VisibilityGraph);
+    benchmark_polygon_pathfinder(c, &continuous_pack.scenes, TopologicalFractureSearch);
 }
 
 fn benchmark_pathfinder<P: Pathfinder + Copy>(
@@ -37,6 +43,23 @@ fn benchmark_pathfinder<P: Pathfinder + Copy>(
             bencher.iter(|| {
                 let result =
                     pathfinder.search(black_box(&scenario.grid), black_box(scenario.request));
+                black_box((result.stats.path_cost, result.stats.visited_nodes));
+            });
+        });
+    }
+}
+
+fn benchmark_polygon_pathfinder<P: PolygonPathfinder + Copy>(
+    c: &mut Criterion,
+    scenes: &[condor::PolygonSceneFixture],
+    pathfinder: P,
+) {
+    for fixture in scenes {
+        let benchmark_id = fixture.benchmark_id(pathfinder.name());
+        c.bench_function(&benchmark_id, |bencher| {
+            bencher.iter(|| {
+                let result =
+                    pathfinder.search(black_box(&fixture.scene), black_box(fixture.request));
                 black_box((result.stats.path_cost, result.stats.visited_nodes));
             });
         });
@@ -62,6 +85,23 @@ fn validate_pack(pack: &BenchmarkScenarioPack, expected_cost_model: &str) {
         assert_eq!(scenario.movement_model, "4-way");
         assert_eq!(scenario.cost_model, expected_cost_model);
         assert!(!scenario.benchmark_reason.trim().is_empty());
+    }
+}
+
+fn validate_polygon_pack(pack: &condor::PolygonScenePack) {
+    assert_eq!(
+        pack.format_version, 1,
+        "unexpected polygon scene-pack format version"
+    );
+    assert!(
+        !pack.pack_id.trim().is_empty(),
+        "polygon scene-pack id should not be empty"
+    );
+
+    for fixture in &pack.scenes {
+        assert!(!fixture.scene_id.trim().is_empty());
+        assert!(!fixture.family.trim().is_empty());
+        assert!(!fixture.benchmark_reason().trim().is_empty());
     }
 }
 

@@ -7,9 +7,9 @@ use std::{
 };
 
 #[path = "support/benchmark_report_support.rs"]
-mod benchmark_report_support;
+pub mod benchmark_report_support;
 
-use benchmark_report_support::{BenchmarkReport, load_report, validate_portfolio};
+use benchmark_report_support::{BenchmarkReport, load_report, same_path_cost, validate_portfolio};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let (left_path, right_path, output_path) = paths_from_args()?;
@@ -36,7 +36,7 @@ fn paths_from_args() -> Result<(PathBuf, PathBuf, PathBuf), Box<dyn Error>> {
     }
 }
 
-fn render_comparison(
+pub fn render_comparison(
     left: &BenchmarkReport,
     right: &BenchmarkReport,
 ) -> Result<String, Box<dyn Error>> {
@@ -65,7 +65,7 @@ fn render_comparison(
         let speedup = left_scenario.timing_ns.slope_point_estimate
             / right_scenario.timing_ns.slope_point_estimate;
         let stat_consistency = left_scenario.result_found == right_scenario.result_found
-            && left_scenario.path_cost == right_scenario.path_cost;
+            && same_path_cost(left_scenario.path_cost, right_scenario.path_cost);
 
         if left_scenario.timing_ns.slope_point_estimate
             < right_scenario.timing_ns.slope_point_estimate

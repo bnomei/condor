@@ -1,0 +1,250 @@
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+use condor::{PolygonPathfinder, VisibilityGraph, load_polygon_scene_pack};
+
+#[path = "../examples/capture_benchmark_report.rs"]
+#[allow(dead_code)]
+mod capture_benchmark_report;
+
+#[path = "../examples/support/benchmark_report_support.rs"]
+#[allow(dead_code)]
+mod benchmark_report_support;
+
+static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
+
+#[test]
+fn capture_selection_supports_continuous_algorithms() {
+    let continuous_selection =
+        capture_benchmark_report::capture_selection_from_args(&["continuous".to_string()])
+            .expect("continuous selection");
+    assert_eq!(
+        continuous_selection.pack_kind,
+        capture_benchmark_report::PackKind::Continuous
+    );
+    assert_eq!(
+        continuous_selection.algorithm,
+        capture_benchmark_report::AlgorithmKind::VisibilityGraph
+    );
+
+    let inferred_visibility =
+        capture_benchmark_report::capture_selection_from_args(&["visibility-graph".to_string()])
+            .expect("visibility graph should infer continuous pack");
+    assert_eq!(
+        inferred_visibility.pack_kind,
+        capture_benchmark_report::PackKind::Continuous
+    );
+    assert_eq!(
+        inferred_visibility.algorithm,
+        capture_benchmark_report::AlgorithmKind::VisibilityGraph
+    );
+
+    let explicit_tfs = capture_benchmark_report::capture_selection_from_args(&[
+        "continuous".to_string(),
+        "topological-fracture-search".to_string(),
+    ])
+    .expect("continuous TFS should be valid");
+    assert_eq!(
+        explicit_tfs.pack_kind,
+        capture_benchmark_report::PackKind::Continuous
+    );
+    assert_eq!(
+        explicit_tfs.algorithm,
+        capture_benchmark_report::AlgorithmKind::TopologicalFractureSearch
+    );
+}
+
+#[test]
+fn continuous_capture_report_matches_polygon_pack_results() {
+    let criterion_root = fresh_temp_dir("continuous-capture-root");
+    let output_root = fresh_temp_dir("continuous-capture-output");
+    let output_path = output_root.join("visibility-graph-polygon-scene-pack-v0-alpha.json");
+    let pack = load_polygon_scene_pack().expect("polygon scene pack should load");
+
+    let expected_path_costs = pack
+        .scenes
+        .iter()
+        .map(|fixture| {
+            (
+                fixture.scene_id.clone(),
+                VisibilityGraph
+                    .search(&fixture.scene, fixture.request)
+                    .stats
+                    .path_cost,
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+
+    let expected_timings = pack
+        .scenes
+        .iter()
+        .enumerate()
+        .map(|(index, fixture)| {
+            let slope = 80_000.0 + (index as f64 * 12_500.0);
+            write_estimates(
+                &criterion_root,
+                &fixture.benchmark_id("visibility-graph"),
+                slope,
+            );
+            (fixture.scene_id.clone(), slope)
+        })
+        .collect::<BTreeMap<_, _>>();
+
+    capture_benchmark_report::capture_report(
+        capture_benchmark_report::PackKind::Continuous,
+        capture_benchmark_report::AlgorithmKind::VisibilityGraph,
+        &criterion_root,
+        &output_path,
+    )
+    .expect("continuous report should capture");
+
+    let report =
+        benchmark_report_support::load_report(&output_path).expect("report should parse cleanly");
+    assert_eq!(report.algorithm, "visibility-graph");
+    assert_eq!(report.pack_id, "polygon-scene-pack-v0-alpha");
+    assert_eq!(report.manifest_path, "fixtures/polygon_scene_pack_v0.toml");
+    assert_eq!(report.scenarios.len(), 6);
+
+    for scenario in &report.scenarios {
+        assert_eq!(scenario.width, None);
+        assert_eq!(scenario.height, None);
+        assert_eq!(scenario.cost_model, "euclidean-exact");
+        assert_eq!(scenario.movement_model, "continuous-2d");
+        match (
+            scenario.path_cost,
+            expected_path_costs
+                .get(&scenario.scenario_id)
+                .copied()
+                .flatten(),
+        ) {
+            (None, None) => {}
+            (Some(actual), Some(expected)) => {
+                assert!(
+                    (actual - expected).abs() <= 1e-9,
+                    "path cost mismatch for '{}' (actual {actual}, expected {expected})",
+                    scenario.scenario_id
+                );
+            }
+            (actual, expected) => {
+                panic!(
+                    "path cost presence mismatch for '{}' ({actual:?} vs {expected:?})",
+                    scenario.scenario_id
+                );
+            }
+        }
+        assert_eq!(
+            scenario.timing_ns.slope_point_estimate,
+            expected_timings[&scenario.scenario_id]
+        );
+    }
+
+    cleanup_temp_dir(&criterion_root);
+    cleanup_temp_dir(&output_root);
+}
+
+#[test]
+fn continuous_portfolio_validation_allows_algorithm_specific_benchmark_ids() {
+    let criterion_root = fresh_temp_dir("continuous-portfolio-root");
+    let output_root = fresh_temp_dir("continuous-portfolio-output");
+    let visibility_output = output_root.join("visibility-graph-polygon-scene-pack-v0-alpha.json");
+    let tfs_output =
+        output_root.join("topological-fracture-search-polygon-scene-pack-v0-alpha.json");
+    let pack = load_polygon_scene_pack().expect("polygon scene pack should load");
+
+    for (index, fixture) in pack.scenes.iter().enumerate() {
+        write_estimates(
+            &criterion_root,
+            &fixture.benchmark_id("visibility-graph"),
+            90_000.0 + (index as f64 * 7_500.0),
+        );
+        write_estimates(
+            &criterion_root,
+            &fixture.benchmark_id("topological-fracture-search"),
+            110_000.0 + (index as f64 * 8_500.0),
+        );
+    }
+
+    capture_benchmark_report::capture_report(
+        capture_benchmark_report::PackKind::Continuous,
+        capture_benchmark_report::AlgorithmKind::VisibilityGraph,
+        &criterion_root,
+        &visibility_output,
+    )
+    .expect("visibility graph report should capture");
+    capture_benchmark_report::capture_report(
+        capture_benchmark_report::PackKind::Continuous,
+        capture_benchmark_report::AlgorithmKind::TopologicalFractureSearch,
+        &criterion_root,
+        &tfs_output,
+    )
+    .expect("topological fracture search report should capture");
+
+    let visibility =
+        benchmark_report_support::load_report(&visibility_output).expect("visibility report");
+    let tfs = benchmark_report_support::load_report(&tfs_output).expect("tfs report");
+
+    benchmark_report_support::validate_portfolio(&[visibility, tfs])
+        .expect("continuous portfolio validation should compare scenario identity, not algorithm-specific benchmark ids");
+
+    cleanup_temp_dir(&criterion_root);
+    cleanup_temp_dir(&output_root);
+}
+
+fn fresh_temp_dir(label: &str) -> PathBuf {
+    let path = env::temp_dir().join(format!(
+        "condor-continuous-benchmark-capture-{label}-{}",
+        NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&path).expect("temp dir should be created");
+    path
+}
+
+fn cleanup_temp_dir(path: &Path) {
+    if path.exists() {
+        fs::remove_dir_all(path).expect("temp dir should be removed");
+    }
+}
+
+fn write_estimates(root: &Path, benchmark_id: &str, slope_point_estimate: f64) {
+    let estimates_path = root
+        .join(benchmark_id.replace('/', "_"))
+        .join("new")
+        .join("estimates.json");
+    fs::create_dir_all(
+        estimates_path
+            .parent()
+            .expect("estimates.json parent directory should exist"),
+    )
+    .expect("criterion estimate directory should be created");
+
+    let median_point_estimate = slope_point_estimate - 2_500.0;
+    let estimates = format!(
+        r#"{{
+  "median": {{
+    "confidence_interval": {{
+      "lower_bound": {median_lower},
+      "upper_bound": {median_upper}
+    }},
+    "point_estimate": {median}
+  }},
+  "slope": {{
+    "confidence_interval": {{
+      "lower_bound": {slope_lower},
+      "upper_bound": {slope_upper}
+    }},
+    "point_estimate": {slope}
+  }}
+}}"#,
+        median_lower = median_point_estimate - 500.0,
+        median_upper = median_point_estimate + 500.0,
+        median = median_point_estimate,
+        slope_lower = slope_point_estimate - 1_000.0,
+        slope_upper = slope_point_estimate + 1_000.0,
+        slope = slope_point_estimate,
+    );
+    fs::write(estimates_path, estimates).expect("estimates should be written");
+}

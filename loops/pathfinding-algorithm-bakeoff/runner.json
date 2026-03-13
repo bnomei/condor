@@ -1,0 +1,18 @@
+{
+  "owner": "codex",
+  "auto_commit": false,
+  "evaluator": {
+    "fast_gates": [
+      "cargo test",
+      "cargo check --benches --examples"
+    ],
+    "measure": {
+      "command": "cargo bench --bench baseline 'bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128'",
+      "profile": "algorithm-bakeoff-criterion-smoke",
+      "metadata": {
+        "benchmark_id": "bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128",
+        "loop_focus": "algorithm-bakeoff"
+      }
+    }
+  }
+}

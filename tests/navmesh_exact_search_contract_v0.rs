@@ -1,0 +1,147 @@
+mod support;
+
+use condor::{
+    NavmeshFixture, NavmeshFixtureOracle, NavmeshPathfinder, NavmeshQuery, NavmeshSearchResult,
+    PolygonPath, PolygonSearchResult, load_navmesh_fixture_pack,
+};
+use support::{
+    assert_navmesh_exact_path_cost, assert_navmesh_path_valid, assert_navmesh_search_exact_cost,
+    assert_navmesh_search_no_path, expect_found_navmesh_path,
+};
+
+fn fixture<'a>(
+    pack: &'a condor::NavmeshFixturePack,
+    fixture_id: &str,
+) -> &'a condor::NavmeshFixture {
+    pack.fixtures
+        .iter()
+        .find(|fixture| fixture.fixture_id == fixture_id)
+        .unwrap_or_else(|| panic!("missing navmesh fixture {fixture_id}"))
+}
+
+#[derive(Clone)]
+struct FixtureWitnessNavmeshPathfinder {
+    fixtures: Vec<NavmeshFixture>,
+}
+
+impl FixtureWitnessNavmeshPathfinder {
+    fn new(fixtures: Vec<NavmeshFixture>) -> Self {
+        Self { fixtures }
+    }
+}
+
+impl NavmeshPathfinder for FixtureWitnessNavmeshPathfinder {
+    fn name(&self) -> &'static str {
+        "fixture-witness-navmesh"
+    }
+
+    fn search(&self, navmesh: &condor::Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
+        let fixture = self
+            .fixtures
+            .iter()
+            .find(|fixture| fixture.navmesh == *navmesh && fixture.query == query)
+            .unwrap_or_else(|| {
+                panic!(
+                    "missing fixture replay for query {:?} -> {:?}",
+                    query.start, query.goal
+                )
+            });
+
+        match &fixture.oracle {
+            NavmeshFixtureOracle::ExactPath { witness_path, .. } => PolygonSearchResult::found(
+                PolygonPath::from_points(witness_path.clone()),
+                witness_path.len(),
+            ),
+            NavmeshFixtureOracle::NoPath => PolygonSearchResult::not_found(0),
+        }
+    }
+}
+
+#[test]
+fn navmesh_fixture_pack_widens_to_exact_oracles_and_no_path() {
+    let pack = load_navmesh_fixture_pack().expect("navmesh fixture pack should load");
+
+    assert_eq!(pack.pack_id, "navmesh-pack-v0-alpha");
+    assert_eq!(pack.format_version, 1);
+    assert_eq!(pack.fixtures.len(), 3);
+
+    let straight = fixture(&pack, "starter-two-cells-straight");
+    let bend = fixture(&pack, "starter-l-bend-corner");
+    let disconnected = fixture(&pack, "starter-disconnected-islands");
+
+    match &straight.oracle {
+        NavmeshFixtureOracle::ExactPath {
+            expected_cost,
+            witness_path,
+        } => assert_navmesh_exact_path_cost(
+            &straight.navmesh,
+            straight.query,
+            *expected_cost,
+            witness_path,
+            straight.fixture_id.as_str(),
+        ),
+        NavmeshFixtureOracle::NoPath => panic!("straight fixture should be exact"),
+    }
+
+    match &bend.oracle {
+        NavmeshFixtureOracle::ExactPath {
+            expected_cost,
+            witness_path,
+        } => assert_navmesh_exact_path_cost(
+            &bend.navmesh,
+            bend.query,
+            *expected_cost,
+            witness_path,
+            bend.fixture_id.as_str(),
+        ),
+        NavmeshFixtureOracle::NoPath => panic!("bend fixture should be exact"),
+    }
+
+    assert!(
+        matches!(disconnected.oracle, NavmeshFixtureOracle::NoPath),
+        "disconnected fixture should remain a no-path oracle"
+    );
+}
+
+#[test]
+fn fixture_witness_navmesh_pathfinder_exercises_exact_navmesh_contract() {
+    let pack = load_navmesh_fixture_pack().expect("navmesh fixture pack should load");
+    let pathfinder = FixtureWitnessNavmeshPathfinder::new(pack.fixtures.clone());
+
+    for fixture in &pack.fixtures {
+        let result = pathfinder.search(&fixture.navmesh, fixture.query);
+
+        match &fixture.oracle {
+            NavmeshFixtureOracle::ExactPath {
+                expected_cost,
+                witness_path: _,
+            } => {
+                let path = expect_found_navmesh_path(
+                    &result,
+                    pathfinder.name(),
+                    fixture.fixture_id.as_str(),
+                );
+                assert_navmesh_path_valid(
+                    &fixture.navmesh,
+                    fixture.query,
+                    path.points(),
+                    pathfinder.name(),
+                    fixture.fixture_id.as_str(),
+                );
+                assert_navmesh_search_exact_cost(
+                    &result,
+                    *expected_cost,
+                    pathfinder.name(),
+                    fixture.fixture_id.as_str(),
+                );
+            }
+            NavmeshFixtureOracle::NoPath => {
+                assert_navmesh_search_no_path(
+                    &result,
+                    pathfinder.name(),
+                    fixture.fixture_id.as_str(),
+                );
+            }
+        }
+    }
+}

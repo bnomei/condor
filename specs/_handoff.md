@@ -1,14 +1,21 @@
 # Program handoff
 
-Last updated: 2026-03-12T20:28:23Z
+Last updated: 2026-03-13T09:49:27Z
 
 ## Current focus
-- `visibility-graph-v0` and `topological-fracture-search-v0` are now both
-  implemented and validated across `src/` and `tests/`, so the continuous lane
-  has its first exact comparison pair on the current polygon-scene contract.
-  `continuous-algorithm-comparison-benchmark-v0` is now the next ready bounded
-  packet so that pair can compete under the same evidence model as the grid
-  lane.
+- `continuous-algorithm-comparison-benchmark-v0` is now implemented and
+  validated, so the continuous lane has its first canonical benchmark/report
+  wave for `VisibilityGraph` versus `TopologicalFractureSearch` on the frozen
+  polygon-scene pack. `continuous-shortest-path-map-v0` is now emitted as the
+  next ready bounded branch so the repo can open the repeated-query exact lane
+  on the same raw polygon-scene contract before any navmesh-specific family.
+  That packet is now implemented and validated, and `navmesh-foundation-v0`
+  is now implemented and validated too, so the repo now has a deterministic
+  manual navmesh contract. `polyanya-v0` is now implemented and validated too,
+  so the repo has its first exact navmesh algorithm on the reusable exact
+  navmesh search/evaluator surface. `navmesh-exact-mesh-adapter-v0` is now
+  emitted as the next ready bounded navmesh follow-up so the portal-subsegment
+  geometry bridge does not remain hidden inside one exact algorithm.
   `weighted-astar-post-goal-ordering-diagnostics-v0`,
   `weighted-astar-post-goal-regrowth-diagnostics-v0`,
   `weighted-astar-post-goal-regrowth-composition-diagnostics-v0`, and
@@ -157,14 +164,36 @@ Last updated: 2026-03-12T20:28:23Z
   - Covers: R002, R003, R004, R007
 - `topological-fracture-search-v0/T002`: mayor verification passed
   - Covers: R001, R003, R004, R005
+- `continuous-algorithm-comparison-benchmark-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R004
+- `continuous-algorithm-comparison-benchmark-v0/T002`: mayor verification passed
+  - Covers: R001, R002, R005
+- `continuous-algorithm-comparison-benchmark-v0/T003`: mayor verification passed
+  - Covers: R003, R005
+- `navmesh-foundation-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R003, R004, R006
+- `navmesh-foundation-v0/T002`: mayor verification passed
+  - Covers: R002, R003, R005, R006
+- `navmesh-foundation-v0/T003`: mayor verification passed
+  - Covers: R003, R004, R005
+- `navmesh-exact-search-contract-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R006
+- `navmesh-exact-search-contract-v0/T002`: mayor verification passed
+  - Covers: R003, R004, R006
+- `navmesh-exact-search-contract-v0/T003`: mayor verification passed
+  - Covers: R004, R005
+- `polyanya-v0/T001`: mayor verification passed
+  - Covers: R001, R002, R006
+- `polyanya-v0/T002`: mayor verification passed
+  - Covers: R002, R003, R004, R006
+- `polyanya-v0/T003`: mayor verification passed
+  - Covers: R003, R004, R005
 
 ## Blockers
 - (none)
 
 ## Next ready tasks
-- `continuous-algorithm-comparison-benchmark-v0/T001`
-- `continuous-algorithm-comparison-benchmark-v0/T002`
-- `continuous-algorithm-comparison-benchmark-v0/T003`
+- (none)
 
 ## Notes
 - `correctness-fixture-pack-v0` was emitted from `correctness-oracle-matrix/C001`.
@@ -216,5 +245,32 @@ Last updated: 2026-03-12T20:28:23Z
 - `visibility-graph-v0` was emitted from `pathfinding-algorithm-bakeoff/C066` and is now implemented and validated through `src/continuous.rs`, `src/polygonal.rs`, `src/visibility_graph.rs`, `tests/support/mod.rs`, and `tests/visibility_graph_v0.rs`.
 - `topological-fracture-search-v0` was emitted from `pathfinding-algorithm-bakeoff/C064`, deferred by `C065` plus `C066` until the repo had a canonical exact comparator, reactivated by `C068`, and is now implemented and validated through `src/topological_fracture_search.rs`, `src/lib.rs`, and `tests/topological_fracture_search_v0.rs`.
 - `continuous-algorithm-comparison-benchmark-v0` was emitted from `pathfinding-algorithm-bakeoff/C070` after the repo landed both exact continuous algorithms and chose benchmark/reporting as the next higher-leverage packet before another continuous family.
+- `continuous-algorithm-comparison-benchmark-v0` is now implemented and validated through `benches/baseline.rs`, `examples/capture_benchmark_report.rs`, `examples/compare_benchmark_reports.rs`, `tests/continuous_benchmark_capture_v0.rs`, `tests/continuous_benchmark_comparison_v0.rs`, and the canonical continuous artifacts in `artifacts/benchmark-reports/`.
+- `continuous-shortest-path-map-v0` was emitted from `pathfinding-algorithm-bakeoff/C072` after the first continuous benchmark wave established a canonical exact baseline and the repo chose repeated-query exact polygonal work over immediate TFS tuning or navmesh substrate work.
+- `continuous-shortest-path-map-v0` is now implemented and validated through
+  `src/shortest_path_map.rs`, the source/goal validation helpers in
+  `src/polygonal.rs`, and `tests/continuous_shortest_path_map_v0.rs`.
+- `navmesh-foundation-v0` was emitted from `pathfinding-algorithm-bakeoff/C074`
+  after the repo chose to freeze a deterministic navmesh contract before
+  `polyanya-v0` or any broader navmesh family.
+- `navmesh-foundation-v0` is now implemented and validated through
+  `src/navmesh.rs`, `fixtures/navmesh_pack_v0.toml`, and
+  `tests/navmesh_foundation_v0.rs`.
+- `navmesh-exact-search-contract-v0` was emitted from
+  `pathfinding-algorithm-bakeoff/C076` after the repo confirmed that the
+  current navmesh geometry is sufficient, but the exact navmesh
+  search/evaluator surface is still missing before `polyanya-v0` can land
+  honestly.
+- `navmesh-exact-search-contract-v0` is now implemented and validated through
+  `src/navmesh.rs`, `fixtures/navmesh_pack_v0.toml`,
+  `tests/navmesh_exact_search_contract_v0.rs`, and the shared navmesh helpers
+  in `tests/support/mod.rs`.
+- `polyanya-v0` is now implemented and validated through `src/polyanya.rs`,
+  the crate export in `src/lib.rs`, and the starter-pack integration coverage
+  in `tests/polyanya_v0.rs`.
+- `navmesh-exact-mesh-adapter-v0` was emitted from
+  `pathfinding-algorithm-bakeoff/C079` after the repo kept the first Polyanya
+  wave and reranked the next continuous refill toward extracting the reusable
+  exact mesh-adapter bridge before later pragmatic navmesh families.
 - `benchmark-capture-reliability-v0` was emitted from `pathfinding-algorithm-bakeoff/C029` to harden benchmark report capture after the earlier full-suite recapture left BFS without the expected Criterion directories and required a targeted rerun.
 - `benchmark-capture-reliability-v0` is now implemented and validated through `src/benchmark_capture.rs`, the hardened `examples/capture_benchmark_report.rs`, and the deterministic verification in `tests/benchmark_capture_reliability_v0.rs`.

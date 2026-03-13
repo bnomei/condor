@@ -1,0 +1,18 @@
+{
+  "owner": "codex",
+  "auto_commit": false,
+  "evaluator": {
+    "fast_gates": [
+      "cargo check --benches --examples",
+      "cargo test --test benchmark_capture_reliability_v0 -- --nocapture"
+    ],
+    "measure": {
+      "command": "cargo bench --bench baseline -- --exact 'bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128'",
+      "profile": "benchmark-harness-criterion-smoke",
+      "metadata": {
+        "benchmark_id": "bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128",
+        "loop_focus": "benchmark-harness"
+      }
+    }
+  }
+}

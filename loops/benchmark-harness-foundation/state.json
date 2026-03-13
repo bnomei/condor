@@ -2,19 +2,20 @@
   "loop_id": "benchmark-harness-foundation",
   "kind": "explore",
   "status": "ready",
-  "current_cycle": 6,
+  "current_cycle": 9,
   "owner": "codex",
   "resource_locks": [],
   "created_at": "2026-03-11T13:27:04Z",
-  "updated_at": "2026-03-12T17:03:55Z",
+  "updated_at": "2026-03-13T11:38:13Z",
   "latest_baseline": {
     "status": "captured",
-    "cycle_id": "C006",
-    "artifact": "loops/benchmark-harness-foundation/artifacts/C006-benchmark-candidate-wave-reporting-keep.md"
+    "artifact": "loops/benchmark-harness-foundation/artifacts/C010-completion-report.json",
+    "cycle_id": "C009"
   },
   "best_result": {
-    "cycle_id": "C006",
-    "summary": "Implemented canonical same-algorithm candidate-wave reporting on top of the existing report schema, completing the harness trio of pairwise, portfolio, and incumbent-versus-candidate reporting."
+    "cycle_id": "C009",
+    "summary": "Isolated the benchmark-harness smoke measurement to an exact Criterion benchmark id so the evaluator now captures only the declared BFS baseline."
   },
-  "next_action": "Use the pairwise, portfolio, and candidate-wave artifacts as the current harness baseline and stay idle until a later reporting bottleneck is clear."
+  "next_action": "Use the exact-match benchmark-harness smoke measurement as the current baseline, and stay idle until another reporting or capture bottleneck becomes concrete.",
+  "active_cycle": null
 }

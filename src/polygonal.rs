@@ -199,7 +199,7 @@ impl PolygonScene {
         true
     }
 
-    pub fn validate(&self, request: PolygonSearchRequest) -> Result<(), Box<dyn Error>> {
+    pub fn validate_static(&self) -> Result<(), Box<dyn Error>> {
         self.world_bounds.validate()?;
 
         for obstacle in &self.obstacles {
@@ -208,14 +208,23 @@ impl PolygonScene {
 
         validate_obstacle_disjointness(&self.obstacles)?;
 
-        if !point_is_traversable(self, request.start) {
-            return Err("polygon scene start must lie in traversable free space".into());
-        }
+        Ok(())
+    }
 
-        if !point_is_traversable(self, request.goal) {
-            return Err("polygon scene goal must lie in traversable free space".into());
-        }
+    pub fn validate_source(&self, source: Point2) -> Result<(), Box<dyn Error>> {
+        self.validate_static()?;
+        validate_traversable_endpoint(self, source, "source")
+    }
 
+    pub fn validate_goal(&self, goal: Point2) -> Result<(), Box<dyn Error>> {
+        self.validate_static()?;
+        validate_traversable_endpoint(self, goal, "goal")
+    }
+
+    pub fn validate(&self, request: PolygonSearchRequest) -> Result<(), Box<dyn Error>> {
+        self.validate_static()?;
+        validate_traversable_endpoint(self, request.start, "start")?;
+        validate_traversable_endpoint(self, request.goal, "goal")?;
         Ok(())
     }
 }
@@ -252,6 +261,50 @@ pub struct PolygonSceneFixture {
     pub scene: PolygonScene,
     pub request: PolygonSearchRequest,
     pub oracle: PolygonSceneOracle,
+}
+
+impl PolygonSceneFixture {
+    #[must_use]
+    pub fn benchmark_slice(&self) -> &'static str {
+        match self.oracle {
+            PolygonSceneOracle::ExactPathCost { .. } => "reachable",
+            PolygonSceneOracle::NoPath { .. } => "no-path",
+        }
+    }
+
+    #[must_use]
+    pub fn benchmark_path(&self) -> String {
+        format!(
+            "{}/{}/{}",
+            self.benchmark_slice(),
+            self.family,
+            self.scene_id
+        )
+    }
+
+    #[must_use]
+    pub fn benchmark_id(&self, algorithm: &str) -> String {
+        format!("{algorithm}/{}", self.benchmark_path())
+    }
+
+    #[must_use]
+    pub fn benchmark_reason(&self) -> String {
+        let obstacle_count = self.scene.obstacles.len();
+        let obstacle_label = if obstacle_count == 1 {
+            "polygon obstacle"
+        } else {
+            "polygon obstacles"
+        };
+
+        match self.oracle {
+            PolygonSceneOracle::ExactPathCost { .. } => {
+                format!("Exact continuous scene with {obstacle_count} {obstacle_label}")
+            }
+            PolygonSceneOracle::NoPath { .. } => {
+                format!("Continuous separator scene with {obstacle_count} {obstacle_label}")
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -718,6 +771,18 @@ fn point_is_traversable(scene: &PolygonScene, point: Point2) -> bool {
         && !point_on_sealed_boundary(scene, point)
 }
 
+fn validate_traversable_endpoint(
+    scene: &PolygonScene,
+    point: Point2,
+    label: &str,
+) -> Result<(), Box<dyn Error>> {
+    if !point_is_traversable(scene, point) {
+        return Err(format!("polygon scene {label} must lie in traversable free space").into());
+    }
+
+    Ok(())
+}
+
 fn point_on_sealed_boundary(scene: &PolygonScene, point: Point2) -> bool {
     scene.obstacles.iter().any(|obstacle| {
         polygon_edges(obstacle.vertices()).any(|(start, end)| {
@@ -991,6 +1056,50 @@ vertices = [[4.0, 0.0], [6.0, 0.0], [6.0, 10.0], [4.0, 10.0]]
             error
                 .to_string()
                 .contains("start must lie in traversable free space"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn rejects_sources_that_start_on_a_sealed_boundary_edge() {
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(10.0, 10.0)),
+            obstacles: vec![Polygon::new(vec![
+                Point2::new(4.0, 0.0),
+                Point2::new(6.0, 0.0),
+                Point2::new(6.0, 10.0),
+                Point2::new(4.0, 10.0),
+            ])],
+        };
+
+        let error = scene.validate_source(Point2::new(5.0, 0.0)).unwrap_err();
+
+        assert!(
+            error
+                .to_string()
+                .contains("source must lie in traversable free space"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
+    fn rejects_goals_inside_an_obstacle_for_repeated_query_validation() {
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(10.0, 10.0)),
+            obstacles: vec![Polygon::new(vec![
+                Point2::new(4.0, 4.0),
+                Point2::new(6.0, 4.0),
+                Point2::new(6.0, 6.0),
+                Point2::new(4.0, 6.0),
+            ])],
+        };
+
+        let error = scene.validate_goal(Point2::new(5.0, 5.0)).unwrap_err();
+
+        assert!(
+            error
+                .to_string()
+                .contains("goal must lie in traversable free space"),
             "unexpected error: {error}"
         );
     }

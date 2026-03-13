@@ -130,6 +130,7 @@ fn weighted_capture_report_matches_weighted_pack_results() {
                 .get(&scenario.scenario_id)
                 .copied()
                 .flatten()
+                .map(|cost| cost as f64)
         );
         assert_eq!(
             scenario.timing_ns.slope_point_estimate,

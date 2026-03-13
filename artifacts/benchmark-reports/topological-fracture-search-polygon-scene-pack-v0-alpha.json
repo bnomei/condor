@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "topological-fracture-search",
+  "pack_id": "polygon-scene-pack-v0-alpha",
+  "manifest_path": "fixtures/polygon_scene_pack_v0.toml",
+  "captured_at_epoch_seconds": 1773389858,
+  "scenarios": [
+    {
+      "benchmark_id": "topological-fracture-search/reachable/starter-open/starter-straight-line",
+      "scenario_id": "starter-straight-line",
+      "family": "starter-open",
+      "slice": "reachable",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 0 polygon obstacles",
+      "result_found": true,
+      "path_cost": 8.0,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 241.13606895832052,
+        "slope_confidence_lower": 233.7846777432004,
+        "slope_confidence_upper": 250.01984289934,
+        "median_point_estimate": 247.79625961949083
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/starter-detour/starter-rectangle-detour",
+      "scenario_id": "starter-rectangle-detour",
+      "family": "starter-detour",
+      "slice": "reachable",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 9.21110255092798,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 23822.28634936513,
+        "slope_confidence_lower": 23741.36191541888,
+        "slope_confidence_upper": 23921.7381203131,
+        "median_point_estimate": 23914.4972401812
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/starter-multi-obstacle/starter-double-rectangle-slalom",
+      "scenario_id": "starter-double-rectangle-slalom",
+      "family": "starter-multi-obstacle",
+      "slice": "reachable",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 2 polygon obstacles",
+      "result_found": true,
+      "path_cost": 15.213591931880694,
+      "visited_nodes": 3,
+      "timing_ns": {
+        "slope_point_estimate": 42141.12367087828,
+        "slope_confidence_lower": 42026.23087008273,
+        "slope_confidence_upper": 42266.948634995475,
+        "median_point_estimate": 42258.65275580168
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/starter-boundary-detour/starter-top-cap-detour",
+      "scenario_id": "starter-top-cap-detour",
+      "family": "starter-boundary-detour",
+      "slice": "reachable",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 15.661903789690601,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 7577.667412352492,
+        "slope_confidence_lower": 7557.10958707655,
+        "slope_confidence_upper": 7599.996559588837,
+        "median_point_estimate": 7564.48987554522
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/no-path/starter-no-path/starter-vertical-separator",
+      "scenario_id": "starter-vertical-separator",
+      "family": "starter-no-path",
+      "slice": "no-path",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Continuous separator scene with 1 polygon obstacle",
+      "result_found": false,
+      "path_cost": null,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 2100.328861065905,
+        "slope_confidence_lower": 2094.3579831010024,
+        "slope_confidence_upper": 2106.96003847031,
+        "median_point_estimate": 2098.726949269203
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/no-path/starter-no-path-horizontal/starter-horizontal-separator",
+      "scenario_id": "starter-horizontal-separator",
+      "family": "starter-no-path-horizontal",
+      "slice": "no-path",
+      "width": null,
+      "height": null,
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Continuous separator scene with 1 polygon obstacle",
+      "result_found": false,
+      "path_cost": null,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 2064.2497282646177,
+        "slope_confidence_lower": 2057.830904961439,
+        "slope_confidence_upper": 2071.332958876782,
+        "median_point_estimate": 2064.793462326608
+      }
+    }
+  ]
+}

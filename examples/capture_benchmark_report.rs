@@ -6,17 +6,26 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub use condor::benchmark_scenario_pack::ScenarioPackKind as PackKind;
 use condor::{
-    AStar, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch, Pathfinder,
-    RectangularSymmetryReduction, SearchRequest, SearchResult,
+    AStar, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch, Pathfinder, PolygonPathfinder,
+    PolygonSearchRequest, PolygonSearchResult, RectangularSymmetryReduction, SearchRequest,
+    SearchResult, TopologicalFractureSearch, VisibilityGraph,
     benchmark_capture::resolve_estimate_coverage, benchmark_scenario_pack::BenchmarkScenarioPack,
+    load_polygon_scene_pack, polygonal::PolygonScenePack,
 };
 use serde::{Deserialize, Serialize};
 
 const BENCHMARK_COMMAND: &str = "cargo bench --bench baseline";
 const UNIFORM_MANIFEST_PATH: &str = "fixtures/benchmark_scenario_pack_v0.toml";
 const WEIGHTED_MANIFEST_PATH: &str = "fixtures/weighted_benchmark_scenario_pack_v0.toml";
+const CONTINUOUS_MANIFEST_PATH: &str = "fixtures/polygon_scene_pack_v0.toml";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackKind {
+    Uniform,
+    Weighted,
+    Continuous,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureSelection {
@@ -51,13 +60,13 @@ struct ScenarioReport {
     scenario_id: String,
     family: String,
     slice: String,
-    width: usize,
-    height: usize,
+    width: Option<usize>,
+    height: Option<usize>,
     movement_model: String,
     cost_model: String,
     benchmark_reason: String,
     result_found: bool,
-    path_cost: Option<usize>,
+    path_cost: Option<f64>,
     visited_nodes: usize,
     timing_ns: TimingNs,
 }
@@ -91,12 +100,11 @@ struct CriterionConfidenceInterval {
 fn main() -> Result<(), Box<dyn Error>> {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let selection = capture_selection_from_args(&args)?;
-    let pack = selection.pack_kind.load()?;
-    let output_path = selection.resolved_output_path(&pack.pack_id);
-    capture_report_for_pack(
+    let pack_id = pack_id_for_kind(selection.pack_kind)?;
+    let output_path = selection.resolved_output_path(&pack_id);
+    capture_report(
         selection.pack_kind,
         selection.algorithm,
-        pack,
         &criterion_root(),
         &output_path,
     )?;
@@ -156,6 +164,9 @@ fn finalize_selection(
     let pack_kind = match (pack_kind, algorithm) {
         (Some(pack_kind), _) => pack_kind,
         (None, Some(AlgorithmKind::Dijkstra)) => PackKind::Weighted,
+        (None, Some(AlgorithmKind::VisibilityGraph | AlgorithmKind::TopologicalFractureSearch)) => {
+            PackKind::Continuous
+        }
         (None, _) => PackKind::Uniform,
     };
     let algorithm = algorithm.unwrap_or_else(|| AlgorithmKind::default_for_pack(pack_kind));
@@ -180,6 +191,7 @@ fn parse_pack_kind(value: &str) -> Option<PackKind> {
     match value {
         "uniform" | "scenario-pack-v0-alpha" => Some(PackKind::Uniform),
         "weighted" | "weighted-benchmark-pack-v0-alpha" => Some(PackKind::Weighted),
+        "continuous" | "polygon-scene-pack-v0-alpha" => Some(PackKind::Continuous),
         _ => None,
     }
 }
@@ -188,6 +200,7 @@ fn pack_kind_name(pack_kind: PackKind) -> &'static str {
     match pack_kind {
         PackKind::Uniform => "uniform",
         PackKind::Weighted => "weighted",
+        PackKind::Continuous => "continuous",
     }
 }
 
@@ -195,11 +208,12 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
     match pack_kind {
         PackKind::Uniform => UNIFORM_MANIFEST_PATH,
         PackKind::Weighted => WEIGHTED_MANIFEST_PATH,
+        PackKind::Continuous => CONTINUOUS_MANIFEST_PATH,
     }
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -231,11 +245,25 @@ pub fn capture_report(
     criterion_root: &Path,
     output_path: &Path,
 ) -> Result<(), Box<dyn Error>> {
-    let pack = pack_kind.load()?;
-    capture_report_for_pack(pack_kind, algorithm, pack, criterion_root, output_path)
+    match pack_kind {
+        PackKind::Uniform | PackKind::Weighted => {
+            let pack = match pack_kind {
+                PackKind::Uniform => condor::benchmark_scenario_pack::load_scenario_pack()?,
+                PackKind::Weighted => {
+                    condor::benchmark_scenario_pack::load_weighted_scenario_pack()?
+                }
+                PackKind::Continuous => unreachable!("continuous handled in separate arm"),
+            };
+            capture_grid_report_for_pack(pack_kind, algorithm, pack, criterion_root, output_path)
+        }
+        PackKind::Continuous => {
+            let pack = load_polygon_scene_pack()?;
+            capture_continuous_report_for_pack(algorithm, pack, criterion_root, output_path)
+        }
+    }
 }
 
-fn capture_report_for_pack(
+fn capture_grid_report_for_pack(
     pack_kind: PackKind,
     algorithm: AlgorithmKind,
     pack: BenchmarkScenarioPack,
@@ -273,13 +301,13 @@ fn capture_report_for_pack(
                 scenario_id: scenario.scenario_id.clone(),
                 family: scenario.family.clone(),
                 slice: scenario.slice.clone(),
-                width: scenario.width,
-                height: scenario.height,
+                width: Some(scenario.width),
+                height: Some(scenario.height),
                 movement_model: scenario.movement_model.clone(),
                 cost_model: scenario.cost_model.clone(),
                 benchmark_reason: scenario.benchmark_reason.clone(),
                 result_found: result.is_found(),
-                path_cost: result.stats.path_cost,
+                path_cost: result.stats.path_cost.map(|cost| cost as f64),
                 visited_nodes: result.stats.visited_nodes,
                 timing_ns: TimingNs {
                     slope_point_estimate: slope.point_estimate,
@@ -304,6 +332,84 @@ fn capture_report_for_pack(
     write_report(output_path, &report)
 }
 
+fn capture_continuous_report_for_pack(
+    algorithm: AlgorithmKind,
+    pack: PolygonScenePack,
+    criterion_root: &Path,
+    output_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected polygon scene-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+
+    let benchmark_ids = pack
+        .scenes
+        .iter()
+        .map(|fixture| fixture.benchmark_id(algorithm.name()))
+        .collect::<Vec<_>>();
+    let resolved_estimates =
+        resolve_estimate_coverage(criterion_root, algorithm.name(), benchmark_ids)?;
+
+    let scenarios = pack
+        .scenes
+        .iter()
+        .zip(resolved_estimates.iter())
+        .map(|(fixture, resolved_benchmark)| {
+            let benchmark_id = resolved_benchmark.benchmark_id.clone();
+            let result = algorithm.search_polygon(&fixture.scene, fixture.request);
+            let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
+            let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
+
+            Ok(ScenarioReport {
+                benchmark_id,
+                scenario_id: fixture.scene_id.clone(),
+                family: fixture.family.clone(),
+                slice: fixture.benchmark_slice().to_string(),
+                width: None,
+                height: None,
+                movement_model: "continuous-2d".to_string(),
+                cost_model: "euclidean-exact".to_string(),
+                benchmark_reason: fixture.benchmark_reason(),
+                result_found: result.is_found(),
+                path_cost: result.stats.path_cost,
+                visited_nodes: result.stats.visited_nodes,
+                timing_ns: TimingNs {
+                    slope_point_estimate: slope.point_estimate,
+                    slope_confidence_lower: slope.confidence_interval.lower_bound,
+                    slope_confidence_upper: slope.confidence_interval.upper_bound,
+                    median_point_estimate: estimates.median.point_estimate,
+                },
+            })
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+
+    let report = BenchmarkReport {
+        format_version: 1,
+        benchmark_command: BENCHMARK_COMMAND.to_string(),
+        algorithm: algorithm.name().to_string(),
+        pack_id: pack.pack_id,
+        manifest_path: CONTINUOUS_MANIFEST_PATH.to_string(),
+        captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        scenarios,
+    };
+
+    write_report(output_path, &report)
+}
+
+fn pack_id_for_kind(pack_kind: PackKind) -> Result<String, Box<dyn Error>> {
+    match pack_kind {
+        PackKind::Uniform => Ok(condor::benchmark_scenario_pack::load_scenario_pack()?.pack_id),
+        PackKind::Weighted => {
+            Ok(condor::benchmark_scenario_pack::load_weighted_scenario_pack()?.pack_id)
+        }
+        PackKind::Continuous => Ok(load_polygon_scene_pack()?.pack_id),
+    }
+}
+
 fn write_report(path: &Path, report: &BenchmarkReport) -> Result<(), Box<dyn Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -322,6 +428,8 @@ pub enum AlgorithmKind {
     Dijkstra,
     JumpPointSearch,
     RectangularSymmetryReduction,
+    VisibilityGraph,
+    TopologicalFractureSearch,
 }
 
 impl AlgorithmKind {
@@ -334,6 +442,8 @@ impl AlgorithmKind {
             Self::Dijkstra => "dijkstra",
             Self::JumpPointSearch => "jump-point-search",
             Self::RectangularSymmetryReduction => "rectangular-symmetry-reduction",
+            Self::VisibilityGraph => "visibility-graph",
+            Self::TopologicalFractureSearch => "topological-fracture-search",
         }
     }
 
@@ -342,6 +452,7 @@ impl AlgorithmKind {
         match pack_kind {
             PackKind::Uniform => Self::Bfs,
             PackKind::Weighted => Self::Dijkstra,
+            PackKind::Continuous => Self::VisibilityGraph,
         }
     }
 
@@ -364,6 +475,10 @@ impl AlgorithmKind {
                     | Self::RectangularSymmetryReduction
             ),
             PackKind::Weighted => matches!(self, Self::Dijkstra | Self::AStar),
+            PackKind::Continuous => matches!(
+                self,
+                Self::VisibilityGraph | Self::TopologicalFractureSearch
+            ),
         }
     }
 
@@ -377,6 +492,21 @@ impl AlgorithmKind {
             Self::RectangularSymmetryReduction => {
                 RectangularSymmetryReduction.search(grid, request)
             }
+            Self::VisibilityGraph | Self::TopologicalFractureSearch => {
+                unreachable!("continuous algorithms use search_polygon")
+            }
+        }
+    }
+
+    fn search_polygon(
+        self,
+        scene: &condor::PolygonScene,
+        request: PolygonSearchRequest,
+    ) -> PolygonSearchResult {
+        match self {
+            Self::VisibilityGraph => VisibilityGraph.search(scene, request),
+            Self::TopologicalFractureSearch => TopologicalFractureSearch.search(scene, request),
+            _ => unreachable!("grid algorithms use search"),
         }
     }
 }
@@ -392,6 +522,8 @@ impl std::str::FromStr for AlgorithmKind {
             "dijkstra" => Ok(Self::Dijkstra),
             "jump-point-search" => Ok(Self::JumpPointSearch),
             "rectangular-symmetry-reduction" => Ok(Self::RectangularSymmetryReduction),
+            "visibility-graph" => Ok(Self::VisibilityGraph),
+            "topological-fracture-search" => Ok(Self::TopologicalFractureSearch),
             _ => Err(format!("unsupported algorithm '{value}'")),
         }
     }

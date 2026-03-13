@@ -1,6 +1,7 @@
 use condor::{
-    Grid, NoPathProof, Path, Point, Point2, PolygonPath, PolygonScene, PolygonSearchRequest,
-    PolygonSearchResult, SearchResult, SeparationAxis,
+    Grid, Navmesh, NavmeshPath, NavmeshQuery, NavmeshSearchResult, NoPathProof, Path, Point,
+    Point2, PolygonPath, PolygonScene, PolygonSearchRequest, PolygonSearchResult, SearchResult,
+    SeparationAxis,
 };
 
 const POLYGON_EPSILON: f64 = 1e-9;
@@ -133,6 +134,37 @@ pub fn assert_polygon_exact_path_cost(
 }
 
 #[allow(dead_code)]
+pub fn assert_navmesh_exact_path_cost(
+    navmesh: &Navmesh,
+    query: NavmeshQuery,
+    expected_cost: f64,
+    witness_path: &[Point2],
+    fixture: &str,
+) {
+    assert_eq!(
+        witness_path.first(),
+        Some(&query.start),
+        "navmesh witness path for the {fixture} fixture should start at the query start"
+    );
+    assert_eq!(
+        witness_path.last(),
+        Some(&query.goal),
+        "navmesh witness path for the {fixture} fixture should end at the query goal"
+    );
+
+    assert!(
+        navmesh.path_is_walkable(witness_path),
+        "navmesh witness path for the {fixture} fixture should stay inside navmesh coverage"
+    );
+
+    let actual_cost = polyline_length(witness_path);
+    assert!(
+        (actual_cost - expected_cost).abs() <= POLYGON_EPSILON,
+        "navmesh witness path for the {fixture} fixture should preserve exact Euclidean cost: expected {expected_cost}, got {actual_cost}"
+    );
+}
+
+#[allow(dead_code)]
 pub fn expect_found_polygon_path<'a>(
     result: &'a PolygonSearchResult,
     algorithm: &str,
@@ -145,6 +177,22 @@ pub fn expect_found_polygon_path<'a>(
 
     result.path.as_ref().unwrap_or_else(|| {
         panic!("{algorithm} should return a polygon path for the {fixture} fixture")
+    })
+}
+
+#[allow(dead_code)]
+pub fn expect_found_navmesh_path<'a>(
+    result: &'a NavmeshSearchResult,
+    algorithm: &str,
+    fixture: &str,
+) -> &'a NavmeshPath {
+    assert!(
+        result.is_found(),
+        "{algorithm} should find the {fixture} fixture"
+    );
+
+    result.path.as_ref().unwrap_or_else(|| {
+        panic!("{algorithm} should return a navmesh path for the {fixture} fixture")
     })
 }
 
@@ -165,6 +213,22 @@ pub fn assert_polygon_search_exact_cost(
 }
 
 #[allow(dead_code)]
+pub fn assert_navmesh_search_exact_cost(
+    result: &NavmeshSearchResult,
+    expected_cost: f64,
+    algorithm: &str,
+    fixture: &str,
+) {
+    let actual_cost = result.stats.path_cost.unwrap_or_else(|| {
+        panic!("{algorithm} should report a navmesh path cost for the {fixture} fixture")
+    });
+    assert!(
+        (actual_cost - expected_cost).abs() <= POLYGON_EPSILON,
+        "{algorithm} should preserve exact navmesh cost for the {fixture} fixture: expected {expected_cost}, got {actual_cost}"
+    );
+}
+
+#[allow(dead_code)]
 pub fn assert_polygon_search_no_path(result: &PolygonSearchResult, algorithm: &str, fixture: &str) {
     assert!(
         !result.is_found(),
@@ -177,6 +241,22 @@ pub fn assert_polygon_search_no_path(result: &PolygonSearchResult, algorithm: &s
     assert_eq!(
         result.stats.path_cost, None,
         "{algorithm} should not report a polygon path cost for the {fixture} fixture"
+    );
+}
+
+#[allow(dead_code)]
+pub fn assert_navmesh_search_no_path(result: &NavmeshSearchResult, algorithm: &str, fixture: &str) {
+    assert!(
+        !result.is_found(),
+        "{algorithm} should report no navmesh path for the {fixture} fixture"
+    );
+    assert!(
+        result.path.is_none(),
+        "{algorithm} should not return a bogus navmesh path for the {fixture} fixture"
+    );
+    assert_eq!(
+        result.stats.path_cost, None,
+        "{algorithm} should not report a navmesh path cost for the {fixture} fixture"
     );
 }
 
@@ -205,6 +285,31 @@ pub fn assert_polygon_path_valid(
             "{algorithm} polygon path for the {fixture} fixture should stay in free space or valid boundary contact"
         );
     }
+}
+
+#[allow(dead_code)]
+pub fn assert_navmesh_path_valid(
+    navmesh: &Navmesh,
+    query: NavmeshQuery,
+    path: &[Point2],
+    algorithm: &str,
+    fixture: &str,
+) {
+    assert_eq!(
+        path.first(),
+        Some(&query.start),
+        "{algorithm} navmesh path for the {fixture} fixture should start at the query start"
+    );
+    assert_eq!(
+        path.last(),
+        Some(&query.goal),
+        "{algorithm} navmesh path for the {fixture} fixture should end at the query goal"
+    );
+
+    assert!(
+        navmesh.path_is_walkable(path),
+        "{algorithm} navmesh path for the {fixture} fixture should stay inside navmesh coverage"
+    );
 }
 
 #[allow(dead_code)]

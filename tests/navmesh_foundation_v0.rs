@@ -1,0 +1,141 @@
+use condor::{
+    Navmesh, NavmeshCell, NavmeshFixtureOracle, NavmeshPortal, NavmeshQuery, NavmeshQueryResult,
+    Point2, load_navmesh_fixture_pack,
+};
+
+fn fixture<'a>(
+    pack: &'a condor::NavmeshFixturePack,
+    fixture_id: &str,
+) -> &'a condor::NavmeshFixture {
+    pack.fixtures
+        .iter()
+        .find(|fixture| fixture.fixture_id == fixture_id)
+        .unwrap_or_else(|| panic!("missing navmesh fixture {fixture_id}"))
+}
+
+#[test]
+fn navmesh_fixture_pack_matches_declared_expectations() {
+    let pack = load_navmesh_fixture_pack().expect("navmesh fixture pack should load");
+
+    assert_eq!(pack.pack_id, "navmesh-pack-v0-alpha");
+    assert_eq!(pack.format_version, 1);
+    assert_eq!(pack.fixtures.len(), 3);
+
+    for fixture in &pack.fixtures {
+        fixture
+            .navmesh
+            .validate()
+            .unwrap_or_else(|error| panic!("{} should validate: {error}", fixture.fixture_id));
+
+        let result = fixture.navmesh.query(fixture.query);
+        match &fixture.oracle {
+            NavmeshFixtureOracle::ExactPath { .. } => {
+                assert!(
+                    matches!(result, NavmeshQueryResult::Connected { .. }),
+                    "{} should be connected",
+                    fixture.fixture_id
+                );
+            }
+            NavmeshFixtureOracle::NoPath => {
+                assert!(
+                    matches!(result, NavmeshQueryResult::NoPath { .. }),
+                    "{} should be disconnected",
+                    fixture.fixture_id
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn navmesh_point_location_and_adjacency_are_deterministic_on_starter_pack() {
+    let pack = load_navmesh_fixture_pack().expect("navmesh fixture pack should load");
+    let two_cells = fixture(&pack, "starter-two-cells-straight");
+    let three_cells = fixture(&pack, "starter-l-bend-corner");
+
+    assert_eq!(
+        two_cells.navmesh.locate_point(Point2::new(1.0, 1.0)),
+        Some(0)
+    );
+    assert_eq!(
+        two_cells.navmesh.locate_point(Point2::new(9.0, 1.0)),
+        Some(1)
+    );
+    assert_eq!(
+        two_cells.navmesh.locate_point(Point2::new(5.0, 2.0)),
+        Some(0)
+    );
+    assert_eq!(two_cells.navmesh.neighbors(0), vec![1]);
+    assert_eq!(two_cells.navmesh.neighbors(1), vec![0]);
+
+    assert_eq!(
+        three_cells.navmesh.locate_point(Point2::new(6.0, 2.0)),
+        Some(1)
+    );
+    assert_eq!(three_cells.navmesh.neighbors(1), vec![0, 2]);
+}
+
+#[test]
+fn navmesh_queries_report_invalid_and_no_path_outcomes() {
+    let pack = load_navmesh_fixture_pack().expect("navmesh fixture pack should load");
+    let disconnected = fixture(&pack, "starter-disconnected-islands");
+
+    assert_eq!(
+        disconnected.navmesh.query(NavmeshQuery::new(
+            Point2::new(-1.0, 1.0),
+            Point2::new(1.0, 1.0)
+        )),
+        NavmeshQueryResult::InvalidStart
+    );
+    assert_eq!(
+        disconnected.navmesh.query(NavmeshQuery::new(
+            Point2::new(1.0, 1.0),
+            Point2::new(12.0, 1.0)
+        )),
+        NavmeshQueryResult::InvalidGoal
+    );
+    assert_eq!(
+        disconnected.navmesh.query(disconnected.query),
+        NavmeshQueryResult::NoPath {
+            start_cell: 0,
+            goal_cell: 1,
+        }
+    );
+}
+
+#[test]
+fn navmesh_rejects_invalid_portal_geometry() {
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new(
+                "left",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(5.0, 0.0),
+                    Point2::new(5.0, 4.0),
+                    Point2::new(0.0, 4.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "right",
+                vec![
+                    Point2::new(5.0, 0.0),
+                    Point2::new(10.0, 0.0),
+                    Point2::new(10.0, 4.0),
+                    Point2::new(5.0, 4.0),
+                ],
+            ),
+        ],
+        vec![NavmeshPortal {
+            left_cell: 0,
+            right_cell: 1,
+            start: Point2::new(5.0, 1.0),
+            end: Point2::new(6.0, 3.0),
+        }],
+    );
+
+    let error = navmesh
+        .validate()
+        .expect_err("invalid portal geometry should fail");
+    assert!(error.to_string().contains("must lie on the boundary"));
+}

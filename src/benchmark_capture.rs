@@ -357,7 +357,7 @@ mod tests {
         let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
         let path = env::temp_dir().join(format!("condor-benchmark-capture-{label}-{id}"));
         if path.exists() {
-            fs::remove_dir_all(&path).expect("temp dir should be removable");
+            remove_dir_all_if_exists(&path);
         }
         fs::create_dir_all(&path).expect("temp dir should be created");
         path
@@ -365,7 +365,17 @@ mod tests {
 
     fn cleanup_temp_dir(path: &Path) {
         if path.exists() {
-            fs::remove_dir_all(path).expect("temp dir should be removable");
+            remove_dir_all_if_exists(path);
+        }
+    }
+
+    fn remove_dir_all_if_exists(path: &Path) {
+        if let Err(error) = fs::remove_dir_all(path) {
+            assert_eq!(
+                error.kind(),
+                std::io::ErrorKind::NotFound,
+                "temp dir should be removable"
+            );
         }
     }
 }

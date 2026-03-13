@@ -1,0 +1,70 @@
+pack_id = "navmesh-pack-v0-alpha"
+format_version = 1
+
+[[fixtures]]
+fixture_id = "starter-two-cells-straight"
+family = "starter-exact"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "exact-path-cost"
+expected_cost = 8.0
+witness_path = [[1.0, 1.0], [9.0, 1.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+
+[[fixtures]]
+fixture_id = "starter-l-bend-corner"
+family = "starter-exact-detour"
+start = [1.0, 1.0]
+goal = [5.0, 7.0]
+oracle_kind = "exact-path-cost"
+expected_cost = 7.653612884288984
+witness_path = [[1.0, 1.0], [4.0, 3.5], [4.5, 4.0], [5.0, 7.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "bridge"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 4.0], [4.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "upper"
+vertices = [[4.0, 4.0], [8.0, 4.0], [8.0, 8.0], [4.0, 8.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "bridge"
+segment = [[4.0, 0.5], [4.0, 3.5]]
+
+[[fixtures.portals]]
+left = "bridge"
+right = "upper"
+segment = [[4.5, 4.0], [7.5, 4.0]]
+
+[[fixtures]]
+fixture_id = "starter-disconnected-islands"
+family = "starter-no-path"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "no-path"
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[6.0, 0.0], [10.0, 0.0], [10.0, 4.0], [6.0, 4.0]]

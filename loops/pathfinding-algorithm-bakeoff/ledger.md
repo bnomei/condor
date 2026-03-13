@@ -3,7 +3,7 @@
 Meta:
 - Loop: pathfinding-algorithm-bakeoff -- pathfinding algorithm bake-off
 - Kind: explore
-- Status: ready
+- Status: paused
 - Mutable surfaces:
   - `Cargo.toml`
   - `README.md`
@@ -83,12 +83,21 @@ Meta:
 - `C068` keeps the next continuous selection cycle and reactivates `topological-fracture-search-v0` after `visibility-graph-v0` satisfies the original defer gate for a canonical exact comparator in `loops/pathfinding-algorithm-bakeoff/artifacts/C068-topological-fracture-search-reactivation-keep.md`
 - `C069` keeps `topological-fracture-search-v0` after landing the first bounded branch-and-fracture descendant on the current continuous contract and matching the widened six-scene pack oracles plus `VisibilityGraph` path cost on all reachable scenes in `loops/pathfinding-algorithm-bakeoff/artifacts/C069-topological-fracture-search-first-wave-keep.md`
 - `C070` keeps the next continuous selection cycle and emits `continuous-algorithm-comparison-benchmark-v0` after the repo chooses benchmark/reporting for the new exact continuous pair before adding another continuous family in `loops/pathfinding-algorithm-bakeoff/artifacts/C070-continuous-benchmark-selection-keep.md`
+- `C071` keeps the first continuous benchmark wave after the repo captures canonical polygon-pack reports for `VisibilityGraph` and `TopologicalFractureSearch`, confirms exact path-result parity on `6/6` scenes, and shows `VisibilityGraph` faster on all `6` slices in `loops/pathfinding-algorithm-bakeoff/artifacts/C071-continuous-benchmark-first-wave-keep.md`
+- `C072` keeps the post-benchmark continuous selection cycle and emits `continuous-shortest-path-map-v0` after the first canonical benchmark wave confirms that repeated-query exact work now has higher leverage than another raw polygon competitor family or navmesh work in `loops/pathfinding-algorithm-bakeoff/artifacts/C072-post-benchmark-continuous-selection-keep.md`
+- `C073` keeps `continuous-shortest-path-map-v0` after landing the first repeated-query exact polygonal packet on the current raw substrate, matching the frozen polygon pack oracles and proving one preprocessed map can answer multiple exact goals in `loops/pathfinding-algorithm-bakeoff/artifacts/C073-continuous-shortest-path-map-first-wave-keep.md`
+- `C074` keeps the post-`C073` continuous selection cycle and emits `navmesh-foundation-v0` after the repo chooses a deterministic navmesh contract as the next gate before `polyanya-v0` or broader navmesh families in `loops/pathfinding-algorithm-bakeoff/artifacts/C074-navmesh-foundation-selection-keep.md`
+- `C075` keeps `navmesh-foundation-v0` after landing the first deterministic manual navmesh substrate with starter fixtures, explicit invalid/no-path semantics, and pack-level validation coverage in `loops/pathfinding-algorithm-bakeoff/artifacts/C075-navmesh-foundation-first-wave-keep.md`
+- `C076` keeps the post-`C075` continuous selection cycle and emits `navmesh-exact-search-contract-v0` after the repo confirms that geometry is no longer the blocker but the exact navmesh search/evaluator surface is still missing before `polyanya-v0` in `loops/pathfinding-algorithm-bakeoff/artifacts/C076-navmesh-exact-search-contract-selection-keep.md`
+- `C077` keeps the post-`C076` continuous selection cycle and emits `polyanya-v0` after the repaired exact navmesh contract lands cleanly, proving that the next blocker is no longer evaluator surface but the first exact navmesh algorithm itself in `loops/pathfinding-algorithm-bakeoff/artifacts/C077-polyanya-selection-keep.md`
+- `C078` keeps `polyanya-v0` after landing the first exact online navmesh algorithm on the reusable exact navmesh search/evaluator surface and validating it against the starter deterministic navmesh pack in `loops/pathfinding-algorithm-bakeoff/artifacts/C078-polyanya-first-wave-keep.md`
+- `C079` keeps the post-`C078` continuous selection cycle and emits `navmesh-exact-mesh-adapter-v0` after the first exact navmesh wave proves that the portal-subsegment mesh-adapter bridge is reusable infrastructure rather than `Polyanya`-only glue in `loops/pathfinding-algorithm-bakeoff/artifacts/C079-post-polyanya-selection-keep.md`
 
 ## Best known result
-- `C070`: the repo now knows that the weighted warehouse slice is honestly parked in selection mode, that the continuous polygonal substrate, widened six-scene evaluator, and first exact continuous comparison pair are all implemented, and that `continuous-algorithm-comparison-benchmark-v0` is now the next ready packet for honest continuous competition
+- `C079`: the repo now has a deterministic manual navmesh substrate, a reusable exact navmesh search/evaluator surface, and a kept first exact navmesh algorithm wave. The reusable exact mesh-adapter packet remains emitted as the next checkpoint, but the loop is paused here at the user's request while the weighted warehouse slice stays honestly parked in selection mode.
 
 ## Active hypothesis
-- `C070` confirms that the warehouse tail is still sub-incumbent, strongly regenerative, mostly first-touch discovery after first goal discovery, and overwhelmingly medium/high-slack when those late first-touch accepts occur. While that weighted branch stays parked, the continuous lane now has an implemented substrate, a widened evaluator, a source-backed competitor slate, and a kept exact comparison pair. The next active route is to benchmark `VisibilityGraph` against `TopologicalFractureSearch` on the current polygon pack before broadening the continuous algorithm family. A later weighted provenance packet remains allowed only if it becomes the minimum remaining discriminator.
+- `C079` confirms that the warehouse tail is still sub-incumbent, strongly regenerative, mostly first-touch discovery after first goal discovery, and overwhelmingly medium/high-slack when those late first-touch accepts occur. While that weighted branch stays parked, the continuous lane now spans raw polygon exact comparison, repeated-query exact reuse, deterministic manual navmesh geometry, a reusable exact navmesh evaluator, and a kept first exact navmesh algorithm wave. The next emitted route is the exact mesh-adapter bridge the `Polyanya` wave proved reusable, but the loop is currently paused before that packet begins.
 
 ## In Flight
 - (none)
@@ -97,10 +106,11 @@ Meta:
 - (none)
 
 ## Next cycle
-- Reopen weighted selection only when the current diagnostics support a bounded high-slack first-touch-regrowth-aware warehouse hypothesis, or when a later cycle can justify one more narrow provenance packet as the minimum remaining discriminator. Keep stale-entry/frontier, comparator-style, plateau-only, and incumbent-bound repeats deferred unless new evidence materially changes their ranking. In parallel, implement `continuous-algorithm-comparison-benchmark-v0` before broadening repeated-query exact work or navmesh-specific families.
+- Paused after `C079` at the user's request.
+- Resume from the emitted `navmesh-exact-mesh-adapter-v0` checkpoint before pragmatic navmesh families or broader navmesh benchmark/report widening.
+- Reopen weighted selection only when the current diagnostics support a bounded high-slack first-touch-regrowth-aware warehouse hypothesis, or when a later cycle can justify one more narrow provenance packet as the minimum remaining discriminator.
 
 ## Spec candidates
-- (none committed yet)
 - `rectangular-symmetry-reduction-v0`
   - Status: implemented
   - Location: `specs/rectangular-symmetry-reduction-v0/`
@@ -194,6 +204,26 @@ Meta:
   - Location: `specs/topological-fracture-search-v0/`
   - Reason: `C064` emitted the first bounded TFS packet once the six-scene evaluator existed, `C065` plus `C066` deferred it behind a canonical exact visibility baseline, `C068` reactivated it after `VisibilityGraph` landed, and `C069` now proves it on the widened pack
 - `continuous-algorithm-comparison-benchmark-v0`
-  - Status: ready
+  - Status: implemented
   - Location: `specs/continuous-algorithm-comparison-benchmark-v0/`
-  - Reason: `C070` selects benchmark/reporting as the next higher-leverage packet once both exact continuous algorithms exist on the same pack
+  - Reason: `C070` selected benchmark/reporting as the next higher-leverage packet once both exact continuous algorithms existed on the same pack, and `C071` now closes that packet with canonical polygon-pack reports plus the first pairwise continuous comparison artifact
+- `continuous-shortest-path-map-v0`
+  - Status: implemented
+  - Location: `specs/continuous-shortest-path-map-v0/`
+  - Reason: `C072` selected repeated-query exact work as the next higher-leverage refill on the current raw polygon-scene contract, and `C073` now keeps that packet after it lands with pack-wide oracle parity plus an explicit multi-goal reuse proof
+- `navmesh-foundation-v0`
+  - Status: implemented
+  - Location: `specs/navmesh-foundation-v0/`
+  - Reason: `C074` selected the substrate packet and `C075` now keeps it after landing the deterministic manual navmesh contract before `polyanya-v0` or broader navmesh families
+- `navmesh-exact-search-contract-v0`
+  - Status: implemented
+  - Location: `specs/navmesh-exact-search-contract-v0/`
+  - Reason: `C076` emitted the packet, and the repaired contract now lands with a dedicated navmesh exact-search entrypoint, starter exact/no-path oracles, and portal-consistent witness-path validation before the first navmesh algorithm packet
+- `polyanya-v0`
+  - Status: implemented
+  - Location: `specs/polyanya-v0/`
+  - Reason: `C077` emitted the packet, and `C078` now keeps it after landing the first exact online navmesh algorithm on the reusable navmesh surface
+- `navmesh-exact-mesh-adapter-v0`
+  - Status: ready
+  - Location: `specs/navmesh-exact-mesh-adapter-v0/`
+  - Reason: `C079` confirms that the first exact navmesh wave needed a reusable portal-subsegment mesh-adapter bridge, so the next honest refill is extracting that adapter before later pragmatic navmesh families

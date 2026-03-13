@@ -148,8 +148,21 @@ Current decision:
   baseline on the current contract, after which TFS can be judged more
   honestly
 - `topological-fracture-search-v0` is now implemented on that same contract,
-  so the next continuous packet should benchmark the first exact pair before a
-  third continuous family is added
+- `continuous-algorithm-comparison-benchmark-v0` is now implemented, so the
+  continuous lane has its first canonical benchmark/report wave for the exact
+  polygonal pair
+- `continuous-shortest-path-map-v0` is now implemented, so the repeated-query
+  exact lane is open on the raw polygon-scene substrate
+- `navmesh-foundation-v0` is now implemented, so the deterministic manual
+  navmesh substrate exists
+- `navmesh-exact-search-contract-v0` is now implemented, so the reusable
+  exact navmesh search/evaluator surface exists
+- `polyanya-v0` is now implemented, so the first exact online navmesh lane is
+  open on the reusable exact navmesh surface
+- the next bounded continuous packet is now `navmesh-exact-mesh-adapter-v0`,
+  because the first exact navmesh wave proved that portal-subsegment geometry
+  adaptation should be reusable infrastructure instead of algorithm-private
+  glue
 
 ### 4.7 Continuous Competitor Rollout
 
@@ -175,10 +188,13 @@ Recommended order:
 
 1. `visibility-graph-v0` (implemented)
 2. `topological-fracture-search-v0` (implemented)
-3. `continuous-algorithm-comparison-benchmark-v0`
-4. `continuous-shortest-path-map-v0`
-5. `polyanya-v0`
-6. optional `channel-search-family-v0`
+3. `continuous-algorithm-comparison-benchmark-v0` (implemented)
+4. `continuous-shortest-path-map-v0` (implemented)
+5. `navmesh-foundation-v0` (implemented)
+6. `navmesh-exact-search-contract-v0` (implemented)
+7. `polyanya-v0` (implemented)
+8. `navmesh-exact-mesh-adapter-v0`
+9. optional `channel-search-family-v0`
 
 ## 5. Exploration Economics
 
@@ -393,7 +409,7 @@ What should not happen yet:
 - no CLI or TUI until the core contracts stabilize
 - no large external dataset ingestion before provenance rules exist
 - no premature commitment to one storage layout
-- no direct TFS implementation before polygon-scene corpus, oracle, API foundations, and one canonical exact comparator exist; those gates now exist and TFS is now implemented, so the next continuous packet should benchmark `VisibilityGraph` versus `TopologicalFractureSearch` before broadening the family
+- no direct TFS implementation before polygon-scene corpus, oracle, API foundations, and one canonical exact comparator exist; those gates now exist, TFS is now implemented, and the first canonical benchmark wave now exists, so the next continuous packet should open repeated-query exact work before broadening into navmesh-specific families
 
 ## 11. Mature End State
 

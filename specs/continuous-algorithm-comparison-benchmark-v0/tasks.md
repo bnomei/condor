@@ -20,10 +20,16 @@ Meta:
 
 ## Todo
 
-- [ ] T001: add bounded continuous benchmark selection and report-capture
+- (none)
+
+## Done
+
+- [x] T001: add bounded continuous benchmark selection and report-capture
   support for the polygon-scene pack without regressing the existing grid
-  benchmark entry points (owner: unassigned) (scope: `src/`, `examples/`)
+  benchmark entry points (owner: mayor) (scope: `src/`, `examples/`)
   (depends: -)
+  - Started: `2026-03-13T08:08:00Z`
+  - Completed: `2026-03-13T08:13:40Z`
   - Covers: R001, R002, R004
   - Verification_mode: mayor
   - DoD:
@@ -42,10 +48,12 @@ Meta:
     - the current report schema cannot represent continuous pack results
       honestly without a broader schema change
 
-- [ ] T002: add the first continuous benchmark wave for `VisibilityGraph` and
+- [x] T002: add the first continuous benchmark wave for `VisibilityGraph` and
   `TopologicalFractureSearch` on the polygon-scene pack and capture canonical
-  report artifacts for both algorithms (owner: unassigned) (scope:
+  report artifacts for both algorithms (owner: mayor) (scope:
   `benches/`, `artifacts/benchmark-reports/`) (depends: T001)
+  - Started: `2026-03-13T08:13:40Z`
+  - Completed: `2026-03-13T08:18:12Z`
   - Covers: R001, R002, R005
   - Verification_mode: mayor
   - DoD:
@@ -63,10 +71,12 @@ Meta:
     - the current polygon-scene pack is too small or too noisy to benchmark
       honestly without a new harness packet first
 
-- [ ] T003: generate the first canonical pairwise comparison artifact for
+- [x] T003: generate the first canonical pairwise comparison artifact for
   `VisibilityGraph` versus `TopologicalFractureSearch` on the polygon-scene
-  pack (owner: unassigned) (scope: `examples/`, `artifacts/benchmark-reports/`)
+  pack (owner: mayor) (scope: `examples/`, `artifacts/benchmark-reports/`)
   (depends: T002)
+  - Started: `2026-03-13T08:18:12Z`
+  - Completed: `2026-03-13T08:21:30Z`
   - Covers: R003, R005
   - Verification_mode: mayor
   - DoD:
