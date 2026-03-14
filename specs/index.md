@@ -46,7 +46,15 @@ Current state:
   - (none)
 - ready specs:
   - `navmesh-exact-mesh-adapter-v0`: reusable exact navmesh mesh-adapter extraction packet emitted after the first `Polyanya` wave proved that portal-subsegment corner semantics should not remain hidden inside one algorithm module
+  - `benchmark-atlas-foundation-v0`: external benchmark atlas ingestion, canonical subset freezing, and benchmark/report widening for atlas-backed grid packs plus the first exact navmesh benchmark pack
+  - `grid-reachability-island-index-v0`: reusable connected-component index for the current 4-way grid contract with shared disconnected-query short-circuiting
+  - `any-angle-grid-foundation-v0`: dedicated any-angle grid contract plus the first `ThetaStar` packet
+  - `practical-navmesh-foundation-v0`: shared corridor and funnel substrate for the practical navmesh lane after the exact adapter packet
+  - `dynamic-replanning-foundation-v0`: stateful grid replanning contract plus first `LifelongPlanningAStar` packet
+  - `hierarchical-grid-foundation-v0`: preprocess/query grid hierarchy contract plus first `HPAStar` packet on atlas-backed larger maps
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
   - `channel-search-family-v0`: pragmatic navmesh tradeoff family once the reusable exact navmesh mesh-adapter surface exists and the first exact navmesh lane is no longer algorithm-private
+  - `d-star-lite-v0`: dynamic replanning descendant once the shared stateful replanning contract exists
+  - `lazy-theta-star-v0`: any-angle follow-on once the shared any-angle grid contract exists

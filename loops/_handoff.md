@@ -1,8 +1,9 @@
 # Loop handoff
 
-Last updated: 2026-03-13T10:09:00Z
+Last updated: 2026-03-14T20:41:42Z
 
 ## Current focus
+- `grand-plan-integration`: `C001` closes the Tavily-backed roadmap packet, keeps `navmesh-exact-mesh-adapter-v0` as the immediate prerequisite, records `docs/grand-plan-v0.md`, and emits six ready specs for the next post-adapter wave: `benchmark-atlas-foundation-v0`, `grid-reachability-island-index-v0`, `any-angle-grid-foundation-v0`, `practical-navmesh-foundation-v0`, `dynamic-replanning-foundation-v0`, and `hierarchical-grid-foundation-v0`
 - `pathfinding-algorithm-bakeoff`: `C071` closes `continuous-algorithm-comparison-benchmark-v0`, `C072` emits `continuous-shortest-path-map-v0`, `C073` keeps that packet after opening the repeated-query exact lane on the raw polygon-scene contract, `C074` emits `navmesh-foundation-v0`, `C075` keeps that packet after landing the deterministic manual navmesh substrate, `C076` emits `navmesh-exact-search-contract-v0`, `C077` emits `polyanya-v0`, `C078` keeps that first exact navmesh algorithm wave, and `C079` emits `navmesh-exact-mesh-adapter-v0`; the bakeoff loop is now paused at that checkpoint by user request
 - `correctness-oracle-matrix`: `C004` closes `uniform-benchmark-correctness-fixture-pack-v0`, so both frozen benchmark packs now have manifest-backed smoke correctness while the toy fixtures keep the no-path surfaces
 - `benchmark-harness-foundation`: `C006` closes the same-algorithm candidate-wave packet, so the harness now has pairwise, portfolio, and incumbent-versus-candidate reporting surfaces on the current report schema
@@ -17,6 +18,7 @@ Last updated: 2026-03-13T10:09:00Z
 - `correctness-oracle-matrix`: ready; `C001` through `C004` are closed, both frozen benchmark packs now have manifest-backed smoke correctness, and the next cycle is optional until a new problem model, fixture schema, or deeper oracle surface becomes real
 - `pathfinding-algorithm-bakeoff`: paused; `C057` through `C079` are closed, the weighted grid lane is parked honestly in selection mode, the continuous polygon-scene foundation and six-scene evaluator are implemented, the first exact continuous pair is benchmarked canonically, the repeated-query exact lane is open, the deterministic manual navmesh substrate is implemented, the reusable exact navmesh evaluator is implemented, the first exact navmesh algorithm wave is kept, and the next ready bounded packet is `navmesh-exact-mesh-adapter-v0` when the loop resumes
 - `benchmark-harness-foundation`: ready; `C001` through `C006` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the next cycle is optional until another reporting bottleneck is real
+- `grand-plan-integration`: paused; `C001` is closed, `docs/grand-plan-v0.md` is the new roadmap baseline, `navmesh-exact-mesh-adapter-v0` remains the immediate prerequisite, and the loop should reopen only if the user reprioritizes the post-adapter wave
 
 ## Blockers
 - (none)
@@ -29,6 +31,9 @@ Last updated: 2026-03-13T10:09:00Z
 ## Notes
 - `docs/pathfinding-benchmark-engine-overview.md` remains the ideation note.
 - `docs/pathfinding-program.md` is the live program-level coordination document.
+- `docs/grand-plan-v0.md` is the current next-wave roadmap note and should be
+  treated as the source of truth for the six post-adapter roadmap items and the
+  explicit defers.
 - `docs/exp-algo.md` is the current research intake for Topological Fracture Search and should be treated as a deferred continuous-polygonal branch, not as a ready grid-algorithm packet.
 - `docs/continuous-competitor-portfolio-v0.md` is the current Tavily-backed continuous algorithm portfolio note and should be treated as the staged comparator slate for the polygonal lane.
 - `docs/map-corpus-v0.md` is the first concrete loop artifact and should be treated as the current corpus baseline.

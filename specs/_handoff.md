@@ -1,8 +1,17 @@
 # Program handoff
 
-Last updated: 2026-03-13T09:49:27Z
+Last updated: 2026-03-14T20:41:42Z
 
 ## Current focus
+- `grand-plan-integration/C001` is now closed, so the repo has a Tavily-backed
+  next-wave roadmap in `docs/grand-plan-v0.md` plus six ready specs:
+  `benchmark-atlas-foundation-v0`,
+  `grid-reachability-island-index-v0`,
+  `any-angle-grid-foundation-v0`,
+  `practical-navmesh-foundation-v0`,
+  `dynamic-replanning-foundation-v0`, and
+  `hierarchical-grid-foundation-v0`. The immediate bounded prerequisite is
+  still `navmesh-exact-mesh-adapter-v0`.
 - `continuous-algorithm-comparison-benchmark-v0` is now implemented and
   validated, so the continuous lane has its first canonical benchmark/report
   wave for `VisibilityGraph` versus `TopologicalFractureSearch` on the frozen
@@ -193,9 +202,35 @@ Last updated: 2026-03-13T09:49:27Z
 - (none)
 
 ## Next ready tasks
-- (none)
+- `navmesh-exact-mesh-adapter-v0`
+- `benchmark-atlas-foundation-v0`
+- `grid-reachability-island-index-v0`
+- `any-angle-grid-foundation-v0`
+- `practical-navmesh-foundation-v0`
+- `dynamic-replanning-foundation-v0`
+- `hierarchical-grid-foundation-v0`
 
 ## Notes
+- `docs/grand-plan-v0.md` is the current next-wave roadmap note and should be
+  treated as the portfolio-level explanation for the six ready specs plus the
+  explicit defers of the visual lab and MAPF categories.
+- `specs/benchmark-atlas-foundation-v0/` is the current benchmark-authority
+  packet and should be treated as the first post-adapter program wave after
+  `navmesh-exact-mesh-adapter-v0`.
+- `specs/grid-reachability-island-index-v0/` is the current low-risk grid
+  no-path optimization packet on the existing 4-way contract.
+- `specs/any-angle-grid-foundation-v0/` is the current any-angle grid contract
+  packet and should be treated as the first `ThetaStar` descendant, not as a
+  mutation of the existing 4-way `Pathfinder`.
+- `specs/practical-navmesh-foundation-v0/` is the current corridor/funnel
+  substrate packet for the practical navmesh lane and should be treated as the
+  bridge to later Channel Search / TA* / TRA* work.
+- `specs/dynamic-replanning-foundation-v0/` is the current stateful grid
+  replanning packet and should be treated as the first `LifelongPlanningAStar`
+  descendant, with `DStarLite` left for a later follow-on spec.
+- `specs/hierarchical-grid-foundation-v0/` is the current preprocess/query
+  hierarchy packet and should be treated as the first `HPAStar` descendant on
+  atlas-backed larger maps.
 - `correctness-fixture-pack-v0` was emitted from `correctness-oracle-matrix/C001`.
 - `correctness-fixture-pack-v0` is implemented and validated through `tests/correctness_fixture_pack_v0.rs`.
 - `scenario-pack-manifest-v0` is implemented and validated through `fixtures/benchmark_scenario_pack_v0.toml` and the manifest-backed `benches/baseline.rs`.

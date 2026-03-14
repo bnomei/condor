@@ -9,6 +9,8 @@ The current portfolio is:
 - `map-corpus-excavation`: corpus taxonomy, provenance, and fixture-source exploration
 - `correctness-oracle-matrix`: correctness rules, fixture classes, and oracle strategy
 - `benchmark-harness-foundation`: metrics, scenario-pack stability, and prove-wave entry rules
+- `grand-plan-integration`: next-wave roadmap sequencing, Tavily-backed
+  research distillation, and six emitted ready specs
 
 Read order when resuming:
 

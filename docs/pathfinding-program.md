@@ -82,12 +82,14 @@ Candidate families include:
 - Bidirectional search
 - Jump Point Search for uniform-cost grids
 - Rectangular symmetry reduction for 4-way room/corridor grids
+- Theta* / Lazy Theta* / Anya for any-angle grids
+- Lifelong Planning A* / D* Lite / Field D* for dynamic replanning
 - Visibility-graph search for exact sparse polygonal scenes
 - Continuous Dijkstra / shortest-path maps for repeated exact polygonal queries
 - Polyanya for exact online navigation-mesh search
 - Channel Search / TA* / TRA* families for pragmatic navigation-mesh tradeoffs
 - Topological Fracture Search for exact continuous polygonal scenes under tight memory budgets
-- Hierarchical pathfinding for large worlds
+- HPA* and related hierarchical pathfinding for large worlds
 
 ### 4.2 Problem Models
 
@@ -120,6 +122,9 @@ The current frozen `v0` packs are grid-first.
 If the project promotes continuous algorithms such as TFS, it should add a
 separate polygon-scene corpus instead of mixing continuous scenes into the
 grid scenario pack.
+The next corpus jump should come from atlas-backed external sources that are
+normalized into Condor-owned canonical subsets instead of pulled in as raw
+opaque dumps.
 
 ### 4.5 Correctness and Benchmark Evaluation
 
@@ -133,6 +138,9 @@ Current external research intake:
 - `docs/exp-algo.md`: user-authored Topological Fracture Search (TFS) concept
 - `docs/continuous-competitor-portfolio-v0.md`: Tavily-backed continuous
   competitor slate and staged rollout guidance
+- `docs/grand-plan-v0.md`: Tavily-backed next-wave roadmap for benchmark atlas
+  work, reachability, any-angle grids, practical navmesh foundations, dynamic
+  replanning, and hierarchical grids
 
 Current decision:
 
@@ -163,6 +171,8 @@ Current decision:
   because the first exact navmesh wave proved that portal-subsegment geometry
   adaptation should be reusable infrastructure instead of algorithm-private
   glue
+- the next governing program wave is now recorded in `docs/grand-plan-v0.md`
+  and emits six ready specs after the existing adapter checkpoint
 
 ### 4.7 Continuous Competitor Rollout
 
@@ -279,6 +289,22 @@ Primary questions:
 - which algorithm wins on which map family?
 - when do we need storage or API changes instead of another algorithm?
 
+### 6.5 `grand-plan-integration`
+
+Purpose:
+
+- record the next-wave ordering after the first exact navmesh lane opened
+- keep the roadmap grounded in Tavily-backed research plus repo discovery
+- emit bounded specs instead of letting the suggestion docs become a shadow
+  backlog
+
+Primary questions:
+
+- which packet comes immediately after `navmesh-exact-mesh-adapter-v0`?
+- which future lanes need new public contracts rather than another algorithm
+  entry?
+- which categories should stay explicitly deferred in this wave?
+
 ## 7. Map Corpus Strategy
 
 Map definition needs to be treated as first-class project work, not incidental
@@ -394,22 +420,39 @@ Stay in loops when:
 - map families are still being discovered
 - a candidate needs keep/revert evidence instead of a fixed definition of done
 
-## 10. Immediate Rollout
+## 10. Rollout
 
-The first wave should be:
+The original bootstrap wave is now complete.
 
-1. Freeze the first corpus taxonomy and starter fixture manifest fields.
-2. Define the first correctness matrix for reachable, unreachable, and weighted cases.
-3. Define the first benchmark artifact schema and comparison policy.
-4. Capture the first BFS baseline on canonical starter maps.
-5. Decide the first emitted spec: likely Dijkstra, A*, or a fixture-manifest implementation.
+The current next wave should be:
 
-What should not happen yet:
+0. `navmesh-exact-mesh-adapter-v0`
+1. `benchmark-atlas-foundation-v0`
+2. `grid-reachability-island-index-v0`
+3. `any-angle-grid-foundation-v0`
+4. `practical-navmesh-foundation-v0`
+5. `dynamic-replanning-foundation-v0`
+6. `hierarchical-grid-foundation-v0`
 
-- no CLI or TUI until the core contracts stabilize
-- no large external dataset ingestion before provenance rules exist
-- no premature commitment to one storage layout
-- no direct TFS implementation before polygon-scene corpus, oracle, API foundations, and one canonical exact comparator exist; those gates now exist, TFS is now implemented, and the first canonical benchmark wave now exists, so the next continuous packet should open repeated-query exact work before broadening into navmesh-specific families
+Why this order:
+
+- the adapter packet is already emitted and remains the immediate bounded
+  navmesh prerequisite
+- benchmark atlas work raises the authority of every later claim
+- reachability is the cheapest low-risk improvement on the current 4-way grid
+- any-angle work needs a new sibling contract and should start with
+  `ThetaStar`
+- practical navmesh work should begin with corridor/funnel substrate before
+  Channel Search / TA* / TRA*
+- dynamic replanning and hierarchy both need preprocess/stateful public
+  surfaces instead of another one-shot algorithm entry
+
+What stays deferred in this wave:
+
+- interactive visual lab
+- MAPF
+- crowd/local-avoidance work
+- broad leaderboard UI beyond canonical report artifacts
 
 ## 11. Mature End State
 
