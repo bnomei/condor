@@ -6,11 +6,13 @@ use serde::Deserialize;
 const MANIFEST: &str = include_str!("../fixtures/benchmark_scenario_pack_v0.toml");
 const WEIGHTED_MANIFEST: &str =
     include_str!("../fixtures/weighted_benchmark_scenario_pack_v0.toml");
+const ATLAS_MANIFEST: &str = include_str!("../fixtures/atlas_scenario_pack_v0.toml");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScenarioPackKind {
     Uniform,
     Weighted,
+    Atlas,
 }
 
 impl ScenarioPackKind {
@@ -18,6 +20,7 @@ impl ScenarioPackKind {
         match self {
             Self::Uniform => load_scenario_pack(),
             Self::Weighted => load_weighted_scenario_pack(),
+            Self::Atlas => load_atlas_scenario_pack(),
         }
     }
 }
@@ -42,6 +45,15 @@ pub struct BenchmarkScenario {
     pub benchmark_reason: String,
     pub grid: Grid,
     pub request: SearchRequest,
+    pub provenance: Option<AtlasProvenance>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AtlasProvenance {
+    pub source_map: String,
+    pub source_scen: String,
+    pub source_line: usize,
+    pub source_optimal_length: f64,
 }
 
 impl BenchmarkScenario {
@@ -83,6 +95,9 @@ struct ScenarioSpec {
     tooth_spacing: Option<usize>,
     #[serde(default)]
     cost_rectangles: Vec<CostRectangle>,
+    source_map: Option<String>,
+    source_scen: Option<String>,
+    source_line: Option<usize>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -103,6 +118,7 @@ enum GeneratorKind {
     WarehouseAisles,
     GapWall,
     CombTeeth,
+    Atlas,
 }
 
 pub fn load_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
@@ -111,6 +127,10 @@ pub fn load_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
 
 pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(WEIGHTED_MANIFEST)
+}
+
+pub fn load_atlas_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    load_scenario_pack_from_str(ATLAS_MANIFEST)
 }
 
 fn load_scenario_pack_from_str(manifest: &str) -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
@@ -171,6 +191,7 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
     let start = point(spec.start);
     let goal = point(spec.goal);
     let mut grid = Grid::new(spec.width, spec.height);
+    let mut provenance = None;
 
     match spec.generator {
         GeneratorKind::OpenField => {}
@@ -179,6 +200,45 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
         GeneratorKind::WarehouseAisles => build_warehouse_aisles(&mut grid, &spec)?,
         GeneratorKind::GapWall => build_gap_wall(&mut grid, &spec)?,
         GeneratorKind::CombTeeth => build_comb_teeth(&mut grid, &spec)?,
+        GeneratorKind::Atlas => {
+            let map_path = expect_param(spec.source_map.as_ref(), "source_map", &spec.scenario_id)?;
+            let scen_path =
+                expect_param(spec.source_scen.as_ref(), "source_scen", &spec.scenario_id)?;
+            let line_index = expect_param(spec.source_line, "source_line", &spec.scenario_id)?;
+
+            let (atlas_grid, atlas_request, source_optimal_length) =
+                crate::atlas::load_atlas_request(map_path, scen_path, line_index)?;
+
+            if atlas_grid.width() != spec.width || atlas_grid.height() != spec.height {
+                return Err(format!(
+                    "scenario '{}' map dimensions {}x{} do not match manifest {}x{}",
+                    spec.scenario_id,
+                    atlas_grid.width(),
+                    atlas_grid.height(),
+                    spec.width,
+                    spec.height
+                )
+                .into());
+            }
+
+            if atlas_request.start != start || atlas_request.goal != goal {
+                return Err(format!(
+                    "scenario '{}' request {:?} does not match manifest starting at {:?}",
+                    spec.scenario_id,
+                    atlas_request,
+                    [spec.start[0], spec.start[1]]
+                )
+                .into());
+            }
+
+            grid = atlas_grid;
+            provenance = Some(AtlasProvenance {
+                source_map: map_path.clone(),
+                source_scen: scen_path.clone(),
+                source_line: line_index,
+                source_optimal_length,
+            });
+        }
     }
 
     apply_cost_rectangles(&mut grid, &spec)?;
@@ -209,6 +269,7 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
         benchmark_reason: spec.benchmark_reason,
         grid,
         request,
+        provenance,
     })
 }
 

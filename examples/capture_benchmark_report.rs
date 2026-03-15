@@ -7,11 +7,13 @@ use std::{
 };
 
 use condor::{
-    AStar, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch, Pathfinder, PolygonPathfinder,
-    PolygonSearchRequest, PolygonSearchResult, RectangularSymmetryReduction, SearchRequest,
-    SearchResult, TopologicalFractureSearch, VisibilityGraph,
-    benchmark_capture::resolve_estimate_coverage, benchmark_scenario_pack::BenchmarkScenarioPack,
-    load_polygon_scene_pack, polygonal::PolygonScenePack,
+    AStar, AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePathfinder, Bfs,
+    BidirectionalBfs, Dijkstra, JumpPointSearch, NavmeshBenchmarkPack, NavmeshPathfinder,
+    Pathfinder, Polyanya, PolygonPathfinder, PolygonSearchRequest, PolygonSearchResult,
+    RectangularSymmetryReduction, SearchRequest, SearchResult, ThetaStar,
+    TopologicalFractureSearch, VisibilityGraph, benchmark_capture::resolve_estimate_coverage,
+    benchmark_scenario_pack::BenchmarkScenarioPack, load_any_angle_benchmark_pack,
+    load_navmesh_benchmark_pack, load_polygon_scene_pack, polygonal::PolygonScenePack,
 };
 use serde::{Deserialize, Serialize};
 
@@ -19,12 +21,18 @@ const BENCHMARK_COMMAND: &str = "cargo bench --bench baseline";
 const UNIFORM_MANIFEST_PATH: &str = "fixtures/benchmark_scenario_pack_v0.toml";
 const WEIGHTED_MANIFEST_PATH: &str = "fixtures/weighted_benchmark_scenario_pack_v0.toml";
 const CONTINUOUS_MANIFEST_PATH: &str = "fixtures/polygon_scene_pack_v0.toml";
+const ATLAS_MANIFEST_PATH: &str = "fixtures/atlas_scenario_pack_v0.toml";
+const NAVMESH_MANIFEST_PATH: &str = "fixtures/navmesh_benchmark_pack_v0.toml";
+const ANY_ANGLE_MANIFEST_PATH: &str = "fixtures/any_angle_benchmark_pack_v0.toml";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackKind {
     Uniform,
     Weighted,
     Continuous,
+    Atlas,
+    Navmesh,
+    AnyAngle,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,7 +68,9 @@ struct ScenarioReport {
     scenario_id: String,
     family: String,
     slice: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     width: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     height: Option<usize>,
     movement_model: String,
     cost_model: String,
@@ -167,6 +177,8 @@ fn finalize_selection(
         (None, Some(AlgorithmKind::VisibilityGraph | AlgorithmKind::TopologicalFractureSearch)) => {
             PackKind::Continuous
         }
+        (None, Some(AlgorithmKind::Polyanya)) => PackKind::Navmesh,
+        (None, Some(AlgorithmKind::ThetaStar)) => PackKind::AnyAngle,
         (None, _) => PackKind::Uniform,
     };
     let algorithm = algorithm.unwrap_or_else(|| AlgorithmKind::default_for_pack(pack_kind));
@@ -192,6 +204,9 @@ fn parse_pack_kind(value: &str) -> Option<PackKind> {
         "uniform" | "scenario-pack-v0-alpha" => Some(PackKind::Uniform),
         "weighted" | "weighted-benchmark-pack-v0-alpha" => Some(PackKind::Weighted),
         "continuous" | "polygon-scene-pack-v0-alpha" => Some(PackKind::Continuous),
+        "atlas" | "moving-ai-atlas-v0-alpha" => Some(PackKind::Atlas),
+        "navmesh" | "navmesh-benchmark-pack-v0-alpha" => Some(PackKind::Navmesh),
+        "any-angle" | "any-angle-benchmark-pack-v0-alpha" => Some(PackKind::AnyAngle),
         _ => None,
     }
 }
@@ -201,6 +216,9 @@ fn pack_kind_name(pack_kind: PackKind) -> &'static str {
         PackKind::Uniform => "uniform",
         PackKind::Weighted => "weighted",
         PackKind::Continuous => "continuous",
+        PackKind::Atlas => "atlas",
+        PackKind::Navmesh => "navmesh",
+        PackKind::AnyAngle => "any-angle",
     }
 }
 
@@ -209,11 +227,14 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
         PackKind::Uniform => UNIFORM_MANIFEST_PATH,
         PackKind::Weighted => WEIGHTED_MANIFEST_PATH,
         PackKind::Continuous => CONTINUOUS_MANIFEST_PATH,
+        PackKind::Atlas => ATLAS_MANIFEST_PATH,
+        PackKind::Navmesh => NAVMESH_MANIFEST_PATH,
+        PackKind::AnyAngle => ANY_ANGLE_MANIFEST_PATH,
     }
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|theta-star] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -246,19 +267,26 @@ pub fn capture_report(
     output_path: &Path,
 ) -> Result<(), Box<dyn Error>> {
     match pack_kind {
-        PackKind::Uniform | PackKind::Weighted => {
+        PackKind::Uniform | PackKind::Weighted | PackKind::Atlas => {
             let pack = match pack_kind {
-                PackKind::Uniform => condor::benchmark_scenario_pack::load_scenario_pack()?,
-                PackKind::Weighted => {
-                    condor::benchmark_scenario_pack::load_weighted_scenario_pack()?
-                }
-                PackKind::Continuous => unreachable!("continuous handled in separate arm"),
+                PackKind::Uniform => condor::load_scenario_pack()?,
+                PackKind::Weighted => condor::load_weighted_scenario_pack()?,
+                PackKind::Atlas => condor::load_atlas_scenario_pack()?,
+                _ => unreachable!("grid handled in grid arm"),
             };
             capture_grid_report_for_pack(pack_kind, algorithm, pack, criterion_root, output_path)
         }
         PackKind::Continuous => {
             let pack = load_polygon_scene_pack()?;
             capture_continuous_report_for_pack(algorithm, pack, criterion_root, output_path)
+        }
+        PackKind::Navmesh => {
+            let pack = load_navmesh_benchmark_pack()?;
+            capture_navmesh_report_for_pack(algorithm, pack, criterion_root, output_path)
+        }
+        PackKind::AnyAngle => {
+            let pack = load_any_angle_benchmark_pack()?;
+            capture_any_angle_report_for_pack(algorithm, pack, criterion_root, output_path)
         }
     }
 }
@@ -400,13 +428,150 @@ fn capture_continuous_report_for_pack(
     write_report(output_path, &report)
 }
 
+fn capture_navmesh_report_for_pack(
+    algorithm: AlgorithmKind,
+    pack: NavmeshBenchmarkPack,
+    criterion_root: &Path,
+    output_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected navmesh benchmark-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+
+    let benchmark_ids = pack
+        .scenarios
+        .iter()
+        .map(|scenario| scenario.benchmark_id(algorithm.name()))
+        .collect::<Vec<_>>();
+    let resolved_estimates =
+        resolve_estimate_coverage(criterion_root, algorithm.name(), benchmark_ids)?;
+
+    let scenarios = pack
+        .scenarios
+        .iter()
+        .zip(resolved_estimates.iter())
+        .map(|(scenario, resolved_benchmark)| {
+            let benchmark_id = resolved_benchmark.benchmark_id.clone();
+            let result = algorithm.search_navmesh(&scenario.navmesh, scenario.query);
+            let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
+            let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
+
+            Ok(ScenarioReport {
+                benchmark_id,
+                scenario_id: scenario.scenario_id.clone(),
+                family: scenario.family.clone(),
+                slice: scenario.slice.clone(),
+                width: None,
+                height: None,
+                movement_model: "exact-navmesh".to_string(),
+                cost_model: "euclidean-exact".to_string(),
+                benchmark_reason: scenario.benchmark_reason.clone(),
+                result_found: result.is_found(),
+                path_cost: result.stats.path_cost,
+                visited_nodes: result.stats.visited_nodes,
+                timing_ns: TimingNs {
+                    slope_point_estimate: slope.point_estimate,
+                    slope_confidence_lower: slope.confidence_interval.lower_bound,
+                    slope_confidence_upper: slope.confidence_interval.upper_bound,
+                    median_point_estimate: estimates.median.point_estimate,
+                },
+            })
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+
+    let report = BenchmarkReport {
+        format_version: 1,
+        benchmark_command: BENCHMARK_COMMAND.to_string(),
+        algorithm: algorithm.name().to_string(),
+        pack_id: pack.pack_id,
+        manifest_path: NAVMESH_MANIFEST_PATH.to_string(),
+        captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        scenarios,
+    };
+
+    write_report(output_path, &report)
+}
+
+fn capture_any_angle_report_for_pack(
+    algorithm: AlgorithmKind,
+    pack: AnyAngleBenchmarkPack,
+    criterion_root: &Path,
+    output_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected any-angle benchmark-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+
+    let benchmark_ids = pack
+        .scenarios
+        .iter()
+        .map(|scenario: &AnyAngleBenchmarkScenario| scenario.benchmark_id(algorithm.name()))
+        .collect::<Vec<_>>();
+    let resolved_estimates =
+        resolve_estimate_coverage(criterion_root, algorithm.name(), benchmark_ids)?;
+
+    let scenarios = pack
+        .scenarios
+        .iter()
+        .zip(resolved_estimates.iter())
+        .map(|(scenario, resolved_benchmark)| {
+            let benchmark_id = resolved_benchmark.benchmark_id.clone();
+            let result = algorithm.search_any_angle(&scenario.grid, scenario.request);
+            let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
+            let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
+
+            Ok(ScenarioReport {
+                benchmark_id,
+                scenario_id: scenario.scenario_id.clone(),
+                family: scenario.family.clone(),
+                slice: scenario.slice.clone(),
+                width: Some(scenario.width),
+                height: Some(scenario.height),
+                movement_model: "any-angle-grid".to_string(),
+                cost_model: "euclidean-exact".to_string(),
+                benchmark_reason: scenario.benchmark_reason.clone(),
+                result_found: result.is_found(),
+                path_cost: result.stats.path_cost,
+                visited_nodes: result.stats.visited_nodes,
+                timing_ns: TimingNs {
+                    slope_point_estimate: slope.point_estimate,
+                    slope_confidence_lower: slope.confidence_interval.lower_bound,
+                    slope_confidence_upper: slope.confidence_interval.upper_bound,
+                    median_point_estimate: estimates.median.point_estimate,
+                },
+            })
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+
+    let report = BenchmarkReport {
+        format_version: 1,
+        benchmark_command: BENCHMARK_COMMAND.to_string(),
+        algorithm: algorithm.name().to_string(),
+        pack_id: pack.pack_id,
+        manifest_path: ANY_ANGLE_MANIFEST_PATH.to_string(),
+        captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        scenarios,
+    };
+
+    write_report(output_path, &report)
+}
+
 fn pack_id_for_kind(pack_kind: PackKind) -> Result<String, Box<dyn Error>> {
     match pack_kind {
-        PackKind::Uniform => Ok(condor::benchmark_scenario_pack::load_scenario_pack()?.pack_id),
-        PackKind::Weighted => {
-            Ok(condor::benchmark_scenario_pack::load_weighted_scenario_pack()?.pack_id)
-        }
+        PackKind::Uniform => Ok(condor::load_scenario_pack()?.pack_id),
+        PackKind::Weighted => Ok(condor::load_weighted_scenario_pack()?.pack_id),
+        PackKind::Atlas => Ok(condor::load_atlas_scenario_pack()?.pack_id),
         PackKind::Continuous => Ok(load_polygon_scene_pack()?.pack_id),
+        PackKind::Navmesh => Ok(load_navmesh_benchmark_pack()?.pack_id),
+        PackKind::AnyAngle => Ok(load_any_angle_benchmark_pack()?.pack_id),
     }
 }
 
@@ -430,6 +595,8 @@ pub enum AlgorithmKind {
     RectangularSymmetryReduction,
     VisibilityGraph,
     TopologicalFractureSearch,
+    Polyanya,
+    ThetaStar,
 }
 
 impl AlgorithmKind {
@@ -444,15 +611,19 @@ impl AlgorithmKind {
             Self::RectangularSymmetryReduction => "rectangular-symmetry-reduction",
             Self::VisibilityGraph => "visibility-graph",
             Self::TopologicalFractureSearch => "topological-fracture-search",
+            Self::Polyanya => "polyanya",
+            Self::ThetaStar => "theta-star",
         }
     }
 
     #[must_use]
     pub fn default_for_pack(pack_kind: PackKind) -> Self {
         match pack_kind {
-            PackKind::Uniform => Self::Bfs,
+            PackKind::Uniform | PackKind::Atlas => Self::Bfs,
             PackKind::Weighted => Self::Dijkstra,
             PackKind::Continuous => Self::VisibilityGraph,
+            PackKind::Navmesh => Self::Polyanya,
+            PackKind::AnyAngle => Self::ThetaStar,
         }
     }
 
@@ -466,7 +637,7 @@ impl AlgorithmKind {
     #[must_use]
     pub fn supports_pack(self, pack_kind: PackKind) -> bool {
         match pack_kind {
-            PackKind::Uniform => matches!(
+            PackKind::Uniform | PackKind::Atlas => matches!(
                 self,
                 Self::Bfs
                     | Self::AStar
@@ -479,6 +650,8 @@ impl AlgorithmKind {
                 self,
                 Self::VisibilityGraph | Self::TopologicalFractureSearch
             ),
+            PackKind::Navmesh => matches!(self, Self::Polyanya),
+            PackKind::AnyAngle => matches!(self, Self::ThetaStar),
         }
     }
 
@@ -492,9 +665,7 @@ impl AlgorithmKind {
             Self::RectangularSymmetryReduction => {
                 RectangularSymmetryReduction.search(grid, request)
             }
-            Self::VisibilityGraph | Self::TopologicalFractureSearch => {
-                unreachable!("continuous algorithms use search_polygon")
-            }
+            _ => unreachable!("unsupported algorithm for grid search"),
         }
     }
 
@@ -506,7 +677,29 @@ impl AlgorithmKind {
         match self {
             Self::VisibilityGraph => VisibilityGraph.search(scene, request),
             Self::TopologicalFractureSearch => TopologicalFractureSearch.search(scene, request),
-            _ => unreachable!("grid algorithms use search"),
+            _ => unreachable!("unsupported algorithm for polygon search"),
+        }
+    }
+
+    fn search_navmesh(
+        self,
+        navmesh: &condor::Navmesh,
+        query: condor::NavmeshQuery,
+    ) -> condor::NavmeshSearchResult {
+        match self {
+            Self::Polyanya => Polyanya.search(navmesh, query),
+            _ => unreachable!("unsupported algorithm for navmesh search"),
+        }
+    }
+
+    fn search_any_angle(
+        self,
+        grid: &condor::Grid,
+        request: condor::AnyAngleSearchRequest,
+    ) -> condor::AnyAngleSearchResult {
+        match self {
+            Self::ThetaStar => ThetaStar.search(grid, request),
+            _ => unreachable!("unsupported algorithm for any-angle search"),
         }
     }
 }
@@ -524,6 +717,8 @@ impl std::str::FromStr for AlgorithmKind {
             "rectangular-symmetry-reduction" => Ok(Self::RectangularSymmetryReduction),
             "visibility-graph" => Ok(Self::VisibilityGraph),
             "topological-fracture-search" => Ok(Self::TopologicalFractureSearch),
+            "polyanya" => Ok(Self::Polyanya),
+            "theta-star" => Ok(Self::ThetaStar),
             _ => Err(format!("unsupported algorithm '{value}'")),
         }
     }

@@ -86,19 +86,22 @@ Not sufficient for:
 
 ## 3. Scenario-Pack Policy
 
-The current repository has one bootstrap benchmark target:
+The current repository has several canonical benchmark targets:
 
-- `bfs/128x128-gap-wall` from `benches/baseline.rs`
+- `uniform`: synthetic uniform grid packs from `fixtures/benchmark_scenario_pack_v0.toml`
+- `weighted`: synthetic weighted grid packs from `fixtures/weighted_benchmark_scenario_pack_v0.toml`
+- `continuous`: exact polygon-scene packs from `fixtures/polygon_scene_pack_v0.toml`
+- `atlas`: external benchmark atlas grid subsets from `fixtures/atlas_scenario_pack_v0.toml`
+- `navmesh`: dedicated exact navmesh benchmark packs from `fixtures/navmesh_benchmark_pack_v0.toml`
 
-That target is useful, but it is not yet a full `v0` scenario pack.
+The benchmark/report pipeline is now widened to support these distinct pack
+kinds while preserving comparable report metadata.
 
-The first prove-ready pack should eventually contain at least:
+Prepared-query hierarchy work now has a dedicated atlas-backed capture path:
 
-- one density-driven Tier 1 synthetic case
-- one structural Tier 1 case such as rooms-and-corridors or maze
-- one Tier 2 structured synthetic case
-- one chokepoint-heavy case
-- one selective Tier 4 adversarial case
+- `examples/capture_hierarchical_report.rs` records preprocessing cost, query
+  cost, and suboptimality versus an exact `AStar` baseline for larger atlas
+  scenarios
 
 Rules for a scenario to enter the canonical pack:
 
@@ -123,6 +126,12 @@ The current codebase can reliably report these core metrics now:
 - `runtime_estimate`
 
 These should be considered mandatory in `v0`.
+
+Prepared-query algorithms may additionally report:
+
+- preprocessing runtime
+- query runtime
+- suboptimality against an exact baseline
 
 Deferred metrics:
 

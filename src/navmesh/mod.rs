@@ -5,12 +5,16 @@ use std::{
 
 use serde::Deserialize;
 
+pub mod adapter;
+pub mod corridor;
+pub mod funnel;
+
 use crate::{
     continuous::{PolygonPath, PolygonSearchResult, PolygonSearchStats},
     polygonal::Point2,
 };
 
-const MANIFEST: &str = include_str!("../fixtures/navmesh_pack_v0.toml");
+const MANIFEST: &str = include_str!("../../fixtures/navmesh_pack_v0.toml");
 const EPSILON: f64 = 1e-9;
 const ENDPOINT_PROBE_PARAMETER: f64 = 1e-6;
 
@@ -439,8 +443,48 @@ pub struct NavmeshFixturePack {
     pub fixtures: Vec<NavmeshFixture>,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct NavmeshBenchmarkPack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub scenarios: Vec<NavmeshBenchmarkScenario>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NavmeshBenchmarkScenario {
+    pub benchmark_path: String,
+    pub scenario_id: String,
+    pub family: String,
+    pub slice: String,
+    pub benchmark_reason: String,
+    pub navmesh: Navmesh,
+    pub query: NavmeshQuery,
+}
+
+impl NavmeshBenchmarkScenario {
+    #[must_use]
+    pub fn benchmark_id(&self, algorithm: &str) -> String {
+        format!("{algorithm}/{}", self.benchmark_path)
+    }
+}
+
 pub fn load_navmesh_fixture_pack() -> Result<NavmeshFixturePack, Box<dyn Error>> {
     load_navmesh_fixture_pack_from_str(MANIFEST)
+}
+
+pub fn load_navmesh_benchmark_pack() -> Result<NavmeshBenchmarkPack, Box<dyn Error>> {
+    // For now, we don't have a separate benchmark manifest yet,
+    // but the spec says "define a dedicated exact navmesh benchmark pack".
+    // I'll add a placeholder manifest include once I create the file.
+    load_navmesh_benchmark_pack_from_str(include_str!(
+        "../../fixtures/navmesh_benchmark_pack_v0.toml"
+    ))
+}
+
+pub fn load_practical_navmesh_fixture_pack() -> Result<NavmeshFixturePack, Box<dyn Error>> {
+    load_navmesh_fixture_pack_from_str(include_str!(
+        "../../fixtures/practical_navmesh_pack_v0.toml"
+    ))
 }
 
 fn load_navmesh_fixture_pack_from_str(
@@ -471,11 +515,46 @@ fn load_navmesh_fixture_pack_from_str(
     })
 }
 
+fn load_navmesh_benchmark_pack_from_str(
+    manifest: &str,
+) -> Result<NavmeshBenchmarkPack, Box<dyn Error>> {
+    let pack: NavmeshBenchmarkPackManifest = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected navmesh benchmark-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+    if pack.pack_id.trim().is_empty() {
+        return Err("navmesh benchmark-pack id must not be empty".into());
+    }
+
+    let scenarios = pack
+        .scenarios
+        .into_iter()
+        .map(build_benchmark_scenario)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(NavmeshBenchmarkPack {
+        pack_id: pack.pack_id,
+        format_version: pack.format_version,
+        scenarios,
+    })
+}
+
 #[derive(Debug, Deserialize)]
 struct NavmeshFixturePackManifest {
     pack_id: String,
     format_version: u32,
     fixtures: Vec<NavmeshFixtureSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NavmeshBenchmarkPackManifest {
+    pack_id: String,
+    format_version: u32,
+    scenarios: Vec<NavmeshBenchmarkScenarioSpec>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -487,6 +566,19 @@ struct NavmeshFixtureSpec {
     oracle_kind: String,
     expected_cost: Option<f64>,
     witness_path: Option<Vec<[f64; 2]>>,
+    cells: Vec<NavmeshCellSpec>,
+    #[serde(default)]
+    portals: Vec<NavmeshPortalSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NavmeshBenchmarkScenarioSpec {
+    scenario_id: String,
+    family: String,
+    slice: String,
+    benchmark_reason: String,
+    start: [f64; 2],
+    goal: [f64; 2],
     cells: Vec<NavmeshCellSpec>,
     #[serde(default)]
     portals: Vec<NavmeshPortalSpec>,
@@ -506,16 +598,76 @@ struct NavmeshPortalSpec {
 }
 
 fn build_fixture(spec: NavmeshFixtureSpec) -> Result<NavmeshFixture, Box<dyn Error>> {
-    if spec.fixture_id.trim().is_empty() {
-        return Err("navmesh fixture id must not be empty".into());
+    let (navmesh, query) = build_navmesh_and_query(
+        &spec.fixture_id,
+        spec.start,
+        spec.goal,
+        spec.cells,
+        spec.portals,
+    )?;
+
+    let actual = navmesh.query(query);
+    let oracle = build_oracle(
+        &navmesh,
+        query,
+        actual,
+        &spec.fixture_id,
+        spec.oracle_kind,
+        spec.expected_cost,
+        spec.witness_path,
+    )?;
+
+    Ok(NavmeshFixture {
+        fixture_id: spec.fixture_id,
+        family: spec.family,
+        navmesh,
+        query,
+        oracle,
+    })
+}
+
+fn build_benchmark_scenario(
+    spec: NavmeshBenchmarkScenarioSpec,
+) -> Result<NavmeshBenchmarkScenario, Box<dyn Error>> {
+    let (navmesh, query) = build_navmesh_and_query(
+        &spec.scenario_id,
+        spec.start,
+        spec.goal,
+        spec.cells,
+        spec.portals,
+    )?;
+
+    if !navmesh.query(query).is_connected() {
+        return Err(format!(
+            "navmesh benchmark scenario '{}' must be connected",
+            spec.scenario_id
+        )
+        .into());
     }
 
-    if spec.family.trim().is_empty() {
-        return Err(format!("navmesh fixture '{}' is missing a family", spec.fixture_id).into());
+    Ok(NavmeshBenchmarkScenario {
+        benchmark_path: format!("{}/{}/{}", spec.slice, spec.family, spec.scenario_id),
+        scenario_id: spec.scenario_id,
+        family: spec.family,
+        slice: spec.slice,
+        benchmark_reason: spec.benchmark_reason,
+        navmesh,
+        query,
+    })
+}
+
+fn build_navmesh_and_query(
+    id: &str,
+    start: [f64; 2],
+    goal: [f64; 2],
+    cells_spec: Vec<NavmeshCellSpec>,
+    portals_spec: Vec<NavmeshPortalSpec>,
+) -> Result<(Navmesh, NavmeshQuery), Box<dyn Error>> {
+    if id.trim().is_empty() {
+        return Err("navmesh id must not be empty".into());
     }
 
-    let cells = spec
-        .cells
+    let cells = cells_spec
         .into_iter()
         .map(|cell| {
             NavmeshCell::new(
@@ -534,8 +686,7 @@ fn build_fixture(spec: NavmeshFixtureSpec) -> Result<NavmeshFixture, Box<dyn Err
         .map(|(index, cell)| (cell.cell_id().to_owned(), index))
         .collect::<BTreeMap<_, _>>();
 
-    let portals = spec
-        .portals
+    let portals = portals_spec
         .into_iter()
         .map(|portal| {
             let left_cell = *cell_index_by_id.get(portal.left.as_str()).ok_or_else(|| {
@@ -564,27 +715,10 @@ fn build_fixture(spec: NavmeshFixtureSpec) -> Result<NavmeshFixture, Box<dyn Err
     navmesh.validate()?;
 
     let query = NavmeshQuery::new(
-        Point2::new(spec.start[0], spec.start[1]),
-        Point2::new(spec.goal[0], spec.goal[1]),
+        Point2::new(start[0], start[1]),
+        Point2::new(goal[0], goal[1]),
     );
-    let actual = navmesh.query(query);
-    let oracle = build_oracle(
-        &navmesh,
-        query,
-        actual,
-        &spec.fixture_id,
-        spec.oracle_kind,
-        spec.expected_cost,
-        spec.witness_path,
-    )?;
-
-    Ok(NavmeshFixture {
-        fixture_id: spec.fixture_id,
-        family: spec.family,
-        navmesh,
-        query,
-        oracle,
-    })
+    Ok((navmesh, query))
 }
 
 fn build_oracle(

@@ -1,0 +1,72 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "hpa-star",
+  "baseline_algorithm": "astar",
+  "pack_id": "moving-ai-atlas-v0-alpha",
+  "manifest_path": "fixtures/atlas_scenario_pack_v0.toml",
+  "cluster_size": 10,
+  "captured_at_epoch_seconds": 1773574656,
+  "scenarios": [
+    {
+      "benchmark_id": "hpa-star/atlas/moving-ai-large/large-atlas-1",
+      "preprocess_benchmark_id": "hpa-star-preprocess/atlas/moving-ai-large/large-atlas-1",
+      "scenario_id": "large-atlas-1",
+      "family": "moving-ai-large",
+      "slice": "atlas",
+      "width": 32,
+      "height": 32,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "larger map for hierarchy testing",
+      "result_found": true,
+      "exact_result_found": true,
+      "path_cost": 62.0,
+      "exact_path_cost": 62.0,
+      "suboptimality_factor": 1.0,
+      "visited_nodes": 60,
+      "preprocess_timing_ns": {
+        "slope_point_estimate": 410559.3772769814,
+        "slope_confidence_lower": 409065.8340470692,
+        "slope_confidence_upper": 412386.78076848446,
+        "median_point_estimate": 409485.556722689
+      },
+      "query_timing_ns": {
+        "slope_point_estimate": 35689.52782800988,
+        "slope_confidence_lower": 35103.969107667785,
+        "slope_confidence_upper": 36532.78049427592,
+        "median_point_estimate": 34825.959375280596
+      }
+    },
+    {
+      "benchmark_id": "hpa-star/atlas/moving-ai-large/large-atlas-2",
+      "preprocess_benchmark_id": "hpa-star-preprocess/atlas/moving-ai-large/large-atlas-2",
+      "scenario_id": "large-atlas-2",
+      "family": "moving-ai-large",
+      "slice": "atlas",
+      "width": 32,
+      "height": 32,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "path inside cluster for hierarchy testing",
+      "result_found": true,
+      "exact_result_found": true,
+      "path_cost": 9.0,
+      "exact_path_cost": 9.0,
+      "suboptimality_factor": 1.0,
+      "visited_nodes": 5,
+      "preprocess_timing_ns": {
+        "slope_point_estimate": 409919.45193438744,
+        "slope_confidence_lower": 408789.6558396606,
+        "slope_confidence_upper": 411304.73367653874,
+        "median_point_estimate": 409136.1285140562
+      },
+      "query_timing_ns": {
+        "slope_point_estimate": 34257.893861189106,
+        "slope_confidence_lower": 33526.61163452456,
+        "slope_confidence_upper": 35127.07835295735,
+        "median_point_estimate": 32490.431882022473
+      }
+    }
+  ]
+}

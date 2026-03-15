@@ -1,0 +1,32 @@
+pack_id = "navmesh-benchmark-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "starter-l-bend-corner"
+family = "starter-exact-detour"
+slice = "navmesh"
+benchmark_reason = "exact bend cost with portal-subsegment turns"
+start = [1.0, 1.0]
+goal = [5.0, 7.0]
+
+[[scenarios.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
+
+[[scenarios.cells]]
+cell_id = "bridge"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 4.0], [4.0, 4.0]]
+
+[[scenarios.cells]]
+cell_id = "upper"
+vertices = [[4.0, 4.0], [8.0, 4.0], [8.0, 8.0], [4.0, 8.0]]
+
+[[scenarios.portals]]
+left = "left"
+right = "bridge"
+segment = [[4.0, 0.5], [4.0, 3.5]]
+
+[[scenarios.portals]]
+left = "bridge"
+right = "upper"
+segment = [[4.5, 4.0], [7.5, 4.0]]

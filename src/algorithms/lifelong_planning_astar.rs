@@ -1,0 +1,311 @@
+use std::cmp::Ordering;
+use std::collections::{BTreeSet, BinaryHeap};
+
+use crate::{
+    grid::{Cell, Grid},
+    path::Path,
+    point::Point,
+    replanning::GridReplanner,
+    search::{SearchRequest, SearchResult},
+};
+
+pub struct LifelongPlanningAStar {
+    grid: Grid,
+    request: SearchRequest,
+    g_costs: Vec<f64>,
+    rhs_costs: Vec<f64>,
+    queue: BinaryHeap<PriorityEntry>,
+    visited_nodes: usize,
+}
+
+impl Default for LifelongPlanningAStar {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl LifelongPlanningAStar {
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            grid: Grid::new(1, 1), // Placeholder
+            request: SearchRequest::new(Point::new(0, 0), Point::new(0, 0)),
+            g_costs: Vec::new(),
+            rhs_costs: Vec::new(),
+            queue: BinaryHeap::new(),
+            visited_nodes: 0,
+        }
+    }
+
+    fn calculate_key(&self, p: Point) -> [f64; 2] {
+        let idx = self.grid.index_of(p).unwrap();
+        let g = self.g_costs[idx];
+        let rhs = self.rhs_costs[idx];
+        let min = g.min(rhs);
+        [min + self.heuristic(p), min]
+    }
+
+    fn heuristic(&self, p: Point) -> f64 {
+        // Manhattan distance for 4-way grid
+        (p.x as f64 - self.request.goal.x as f64).abs()
+            + (p.y as f64 - self.request.goal.y as f64).abs()
+    }
+
+    fn update_vertex(&mut self, p: Point) {
+        let idx = self.grid.index_of(p).unwrap();
+        if !self.grid.is_walkable(p) {
+            self.rhs_costs[idx] = f64::INFINITY;
+        } else if p != self.request.start {
+            let mut min_rhs = f64::INFINITY;
+            let cost = self
+                .grid
+                .traversal_cost(p)
+                .expect("walkable point has cost") as f64;
+            for pred in self.grid.neighbors4(p) {
+                let pred_idx = self.grid.index_of(pred).unwrap();
+                min_rhs = min_rhs.min(self.g_costs[pred_idx] + cost);
+            }
+            self.rhs_costs[idx] = min_rhs;
+        }
+
+        // Remove from queue if present
+        // (In a real implementation we'd use a queue that supports removal/update)
+        // Here we'll just let stale entries stay and skip them in compute_shortest_path
+
+        if self.g_costs[idx] != self.rhs_costs[idx] {
+            self.queue.push(PriorityEntry {
+                point: p,
+                key: self.calculate_key(p),
+            });
+        }
+    }
+
+    fn compute_shortest_path(&mut self) {
+        let goal_idx = self.grid.index_of(self.request.goal).unwrap();
+
+        while let Some(top) = self.queue.peek() {
+            let top_key = top.key;
+            let goal_key = self.calculate_key(self.request.goal);
+
+            if top_key >= goal_key && self.rhs_costs[goal_idx] == self.g_costs[goal_idx] {
+                break;
+            }
+
+            let entry = self.queue.pop().unwrap();
+            let u = entry.point;
+            let u_idx = self.grid.index_of(u).unwrap();
+
+            // Skip if the entry is stale (key changed)
+            if entry.key != self.calculate_key(u) {
+                continue;
+            }
+
+            self.visited_nodes += 1;
+
+            if self.g_costs[u_idx] > self.rhs_costs[u_idx] {
+                self.g_costs[u_idx] = self.rhs_costs[u_idx];
+                for s in self.grid.neighbors4(u) {
+                    self.update_vertex(s);
+                }
+            } else {
+                self.g_costs[u_idx] = f64::INFINITY;
+                self.update_vertex(u);
+                for s in self.grid.neighbors4(u) {
+                    self.update_vertex(s);
+                }
+            }
+        }
+    }
+
+    fn reconstruct_path(&self) -> Option<Path> {
+        if !self.grid.is_walkable(self.request.start) || !self.grid.is_walkable(self.request.goal) {
+            return None;
+        }
+
+        let mut steps = Vec::new();
+        let mut current = self.request.goal;
+        steps.push(current);
+        let mut seen = BTreeSet::from([current]);
+
+        let mut total_cost = 0;
+
+        while current != self.request.start {
+            let mut best_neighbor = None;
+            let mut min_candidate_cost = f64::INFINITY;
+            let step_cost = self.grid.traversal_cost(current)? as f64;
+
+            for neighbor in self.grid.neighbors4(current) {
+                let neighbor_idx = self.grid.index_of(neighbor).unwrap();
+                let candidate_cost = self.g_costs[neighbor_idx] + step_cost;
+                if candidate_cost < min_candidate_cost {
+                    min_candidate_cost = candidate_cost;
+                    best_neighbor = Some(neighbor);
+                }
+            }
+
+            if let Some(next) = best_neighbor {
+                if !seen.insert(next) {
+                    return None;
+                }
+                total_cost += step_cost as usize;
+                current = next;
+                steps.push(current);
+            } else {
+                return None;
+            }
+        }
+        steps.reverse();
+        Some(Path::from_steps_with_cost(steps, total_cost))
+    }
+}
+
+impl GridReplanner for LifelongPlanningAStar {
+    fn name(&self) -> &'static str {
+        "lpa-star"
+    }
+
+    fn initialize(&mut self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        self.grid = grid.clone();
+        self.request = request;
+
+        let Some(start_idx) = self.grid.index_of(request.start) else {
+            return SearchResult::not_found(0);
+        };
+        let Some(goal_idx) = self.grid.index_of(request.goal) else {
+            return SearchResult::not_found(0);
+        };
+        if !self.grid.is_walkable(request.start) || !self.grid.is_walkable(request.goal) {
+            return SearchResult::not_found(0);
+        }
+        if request.start == request.goal {
+            return SearchResult::found(Path::from_steps(vec![request.start]), 1);
+        }
+
+        let n = self.grid.cell_count();
+        self.g_costs = vec![f64::INFINITY; n];
+        self.rhs_costs = vec![f64::INFINITY; n];
+        self.queue.clear();
+        self.visited_nodes = 0;
+
+        self.rhs_costs[start_idx] = 0.0;
+        self.queue.push(PriorityEntry {
+            point: request.start,
+            key: self.calculate_key(request.start),
+        });
+
+        self.compute_shortest_path();
+
+        if self.g_costs[goal_idx] == f64::INFINITY {
+            return SearchResult::not_found(self.visited_nodes);
+        }
+
+        let Some(path) = self.reconstruct_path() else {
+            return SearchResult::not_found(self.visited_nodes);
+        };
+
+        SearchResult::found(path, self.visited_nodes)
+    }
+
+    fn update_cell(&mut self, point: Point, cell: Cell) {
+        self.grid.set_cell(point, cell);
+        // LPA* update: update the vertex and its neighbors
+        self.update_vertex(point);
+        for neighbor in self.grid.neighbors4(point) {
+            self.update_vertex(neighbor);
+        }
+    }
+
+    fn update_cost(&mut self, point: Point, cost: usize) {
+        self.grid.set_traversal_cost(point, cost);
+        self.update_vertex(point);
+        for neighbor in self.grid.neighbors4(point) {
+            self.update_vertex(neighbor);
+        }
+    }
+
+    fn replan(&mut self) -> SearchResult {
+        self.visited_nodes = 0;
+        self.compute_shortest_path();
+
+        let goal_idx = self.grid.index_of(self.request.goal).unwrap();
+        if self.g_costs[goal_idx] == f64::INFINITY {
+            return SearchResult::not_found(self.visited_nodes);
+        }
+
+        let Some(path) = self.reconstruct_path() else {
+            return SearchResult::not_found(self.visited_nodes);
+        };
+
+        SearchResult::found(path, self.visited_nodes)
+    }
+}
+
+#[derive(Debug)]
+struct PriorityEntry {
+    point: Point,
+    key: [f64; 2],
+}
+
+impl PartialEq for PriorityEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key
+    }
+}
+
+impl Eq for PriorityEntry {}
+
+impl Ord for PriorityEntry {
+    fn cmp(&self, other: &Self) -> Ordering {
+        // Compare keys lexicographically, reversed for min-heap
+        for i in 0..2 {
+            if self.key[i] < other.key[i] {
+                return Ordering::Greater;
+            }
+            if self.key[i] > other.key[i] {
+                return Ordering::Less;
+            }
+        }
+        Ordering::Equal
+    }
+}
+
+impl PartialOrd for PriorityEntry {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::LifelongPlanningAStar;
+    use crate::{Cell, Grid, Point, SearchRequest, replanning::GridReplanner};
+
+    #[test]
+    fn blocking_the_only_bridge_cell_removes_the_path() {
+        let grid = Grid::new(3, 1);
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+
+        let initial = replanner.initialize(&grid, request);
+        assert!(initial.is_found());
+        assert_eq!(initial.stats.path_cost, Some(2));
+
+        replanner.update_cell(Point::new(1, 0), Cell::Blocked);
+        let repaired = replanner.replan();
+        assert!(!repaired.is_found());
+    }
+
+    #[test]
+    fn blocking_the_goal_removes_the_path() {
+        let grid = Grid::new(3, 1);
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+
+        let initial = replanner.initialize(&grid, request);
+        assert!(initial.is_found());
+
+        replanner.update_cell(Point::new(2, 0), Cell::Blocked);
+        let repaired = replanner.replan();
+        assert!(!repaired.is_found());
+    }
+}

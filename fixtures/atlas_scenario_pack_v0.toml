@@ -1,0 +1,50 @@
+pack_id = "moving-ai-atlas-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "tiny-atlas-1"
+family = "moving-ai-tiny"
+slice = "atlas"
+generator = "atlas"
+width = 4
+height = 4
+start = [0, 0]
+goal = [3, 3]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "minimal external atlas ingest"
+source_map = "fixtures/atlas/tiny.map"
+source_scen = "fixtures/atlas/tiny.map.scen"
+source_line = 0
+
+[[scenarios]]
+scenario_id = "large-atlas-1"
+family = "moving-ai-large"
+slice = "atlas"
+generator = "atlas"
+width = 32
+height = 32
+start = [0, 0]
+goal = [31, 31]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "larger map for hierarchy testing"
+source_map = "fixtures/atlas/large.map"
+source_scen = "fixtures/atlas/large.map.scen"
+source_line = 0
+
+[[scenarios]]
+scenario_id = "large-atlas-2"
+family = "moving-ai-large"
+slice = "atlas"
+generator = "atlas"
+width = 32
+height = 32
+start = [11, 3]
+goal = [11, 12]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "path inside cluster for hierarchy testing"
+source_map = "fixtures/atlas/large.map"
+source_scen = "fixtures/atlas/large.map.scen"
+source_line = 1

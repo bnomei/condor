@@ -1,0 +1,50 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "theta-star",
+  "pack_id": "any-angle-benchmark-pack-v0-alpha",
+  "manifest_path": "fixtures/any_angle_benchmark_pack_v0.toml",
+  "captured_at_epoch_seconds": 1773570875,
+  "scenarios": [
+    {
+      "benchmark_id": "theta-star/any-angle/any-angle-open/any-angle-open-10x10",
+      "scenario_id": "any-angle-open-10x10",
+      "family": "any-angle-open",
+      "slice": "any-angle",
+      "width": 10,
+      "height": 10,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "baseline any-angle performance in open field",
+      "result_found": true,
+      "path_cost": 12.727922061357855,
+      "visited_nodes": 10,
+      "timing_ns": {
+        "slope_point_estimate": 2260.485883959917,
+        "slope_confidence_lower": 2163.134730990452,
+        "slope_confidence_upper": 2379.727942317319,
+        "median_point_estimate": 2035.0833534427284
+      }
+    },
+    {
+      "benchmark_id": "theta-star/any-angle/any-angle-wall/any-angle-wall-10x10",
+      "scenario_id": "any-angle-wall-10x10",
+      "family": "any-angle-wall",
+      "slice": "any-angle",
+      "width": 10,
+      "height": 10,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "any-angle detour around a simple wall",
+      "result_found": true,
+      "path_cost": 18.977984877374134,
+      "visited_nodes": 62,
+      "timing_ns": {
+        "slope_point_estimate": 11423.044183426924,
+        "slope_confidence_lower": 10768.931056100191,
+        "slope_confidence_upper": 12316.48630415254,
+        "median_point_estimate": 11256.209485924112
+      }
+    }
+  ]
+}

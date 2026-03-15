@@ -1,0 +1,30 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "astar",
+  "pack_id": "moving-ai-atlas-v0-alpha",
+  "manifest_path": "fixtures/atlas_scenario_pack_v0.toml",
+  "captured_at_epoch_seconds": 1773570118,
+  "scenarios": [
+    {
+      "benchmark_id": "astar/atlas/moving-ai-tiny/tiny-atlas-1",
+      "scenario_id": "tiny-atlas-1",
+      "family": "moving-ai-tiny",
+      "slice": "atlas",
+      "width": 4,
+      "height": 4,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "minimal external atlas ingest",
+      "result_found": true,
+      "path_cost": 6.0,
+      "visited_nodes": 7,
+      "timing_ns": {
+        "slope_point_estimate": 378.1099634066619,
+        "slope_confidence_lower": 372.5275337496697,
+        "slope_confidence_upper": 385.0174230329375,
+        "median_point_estimate": 377.8743207600893
+      }
+    }
+  ]
+}

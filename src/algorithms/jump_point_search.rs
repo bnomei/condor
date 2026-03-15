@@ -91,6 +91,13 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         };
     }
 
+    if !grid.is_reachable(request.start, request.goal) {
+        return SearchExecution {
+            result: SearchResult::not_found(0),
+            diagnostics,
+        };
+    }
+
     if request.start == request.goal {
         return SearchExecution {
             result: SearchResult::found(Path::from_steps(vec![request.start]), 1),

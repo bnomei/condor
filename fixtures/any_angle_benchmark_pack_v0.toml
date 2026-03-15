@@ -1,0 +1,23 @@
+pack_id = "any-angle-benchmark-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "any-angle-open-10x10"
+family = "any-angle-open"
+slice = "any-angle"
+benchmark_reason = "baseline any-angle performance in open field"
+width = 10
+height = 10
+start = [0.0, 0.0]
+goal = [9.0, 9.0]
+
+[[scenarios]]
+scenario_id = "any-angle-wall-10x10"
+family = "any-angle-wall"
+slice = "any-angle"
+benchmark_reason = "any-angle detour around a simple wall"
+width = 10
+height = 10
+start = [0.0, 0.0]
+goal = [0.0, 9.0]
+blocked_cells = [[0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5]]

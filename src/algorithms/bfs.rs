@@ -26,6 +26,10 @@ impl Pathfinder for Bfs {
             return SearchResult::not_found(0);
         }
 
+        if !grid.is_reachable(request.start, request.goal) {
+            return SearchResult::not_found(0);
+        }
+
         if request.start == request.goal {
             return SearchResult::found(Path::from_steps(vec![request.start]), 1);
         }

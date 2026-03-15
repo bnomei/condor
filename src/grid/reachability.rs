@@ -1,0 +1,124 @@
+use std::collections::VecDeque;
+
+use super::Grid;
+use crate::Point;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GridReachabilityIndex {
+    width: usize,
+    height: usize,
+    components: Vec<Option<u32>>,
+    component_count: u32,
+}
+
+impl GridReachabilityIndex {
+    #[must_use]
+    pub fn from_grid(grid: &Grid) -> Self {
+        let width = grid.width();
+        let height = grid.height();
+        let mut components = vec![None; width * height];
+        let mut component_count = 0;
+
+        for y in 0..height {
+            for x in 0..width {
+                let point = Point::new(x, y);
+                let index = grid.index_of(point).unwrap();
+
+                if grid.is_walkable(point) && components[index].is_none() {
+                    let component_id = component_count;
+                    component_count += 1;
+
+                    // Flood fill
+                    let mut queue = VecDeque::new();
+                    queue.push_back(point);
+                    components[index] = Some(component_id);
+
+                    while let Some(current) = queue.pop_front() {
+                        for neighbor in grid.neighbors4(current) {
+                            let neighbor_index = grid.index_of(neighbor).unwrap();
+                            if components[neighbor_index].is_none() {
+                                components[neighbor_index] = Some(component_id);
+                                queue.push_back(neighbor);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Self {
+            width,
+            height,
+            components,
+            component_count,
+        }
+    }
+
+    #[must_use]
+    pub fn component_id(&self, point: Point) -> Option<u32> {
+        if point.x >= self.width || point.y >= self.height {
+            return None;
+        }
+        let index = (point.y * self.width) + point.x;
+        self.components[index]
+    }
+
+    #[must_use]
+    pub fn is_reachable(&self, start: Point, goal: Point) -> bool {
+        let start_comp = self.component_id(start);
+        let goal_comp = self.component_id(goal);
+
+        match (start_comp, goal_comp) {
+            (Some(s), Some(g)) => s == g,
+            _ => false,
+        }
+    }
+
+    #[must_use]
+    pub fn component_count(&self) -> u32 {
+        self.component_count
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Cell;
+
+    #[test]
+    fn open_field_has_one_component() {
+        let grid = Grid::new(10, 10);
+        let index = GridReachabilityIndex::from_grid(&grid);
+        assert_eq!(index.component_count(), 1);
+        assert!(index.is_reachable(Point::new(0, 0), Point::new(9, 9)));
+    }
+
+    #[test]
+    fn blocked_wall_splits_components() {
+        let mut grid = Grid::new(10, 10);
+        for y in 0..10 {
+            grid.set_cell(Point::new(5, y), Cell::Blocked);
+        }
+        let index = GridReachabilityIndex::from_grid(&grid);
+        assert_eq!(index.component_count(), 2);
+        assert!(!index.is_reachable(Point::new(0, 0), Point::new(9, 9)));
+        assert!(index.is_reachable(Point::new(0, 0), Point::new(4, 9)));
+        assert!(index.is_reachable(Point::new(6, 0), Point::new(9, 9)));
+    }
+
+    #[test]
+    fn blocked_cells_have_no_component() {
+        let mut grid = Grid::new(10, 10);
+        grid.set_cell(Point::new(5, 5), Cell::Blocked);
+        let index = GridReachabilityIndex::from_grid(&grid);
+        assert_eq!(index.component_id(Point::new(5, 5)), None);
+    }
+
+    #[test]
+    fn out_of_bounds_points_have_no_component() {
+        let grid = Grid::new(4, 4);
+        let index = GridReachabilityIndex::from_grid(&grid);
+        assert_eq!(index.component_id(Point::new(4, 0)), None);
+        assert_eq!(index.component_id(Point::new(0, 4)), None);
+    }
+}

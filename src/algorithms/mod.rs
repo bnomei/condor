@@ -2,5 +2,8 @@ pub mod astar;
 pub mod bfs;
 pub mod bidirectional_bfs;
 pub mod dijkstra;
+pub mod hpastar;
 pub mod jump_point_search;
+pub mod lifelong_planning_astar;
 pub mod rectangular_symmetry_reduction;
+pub mod theta_star;

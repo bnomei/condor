@@ -1,0 +1,31 @@
+pack_id = "replan-trace-pack-v0-alpha"
+format_version = 1
+
+[[traces]]
+trace_id = "blocked-path-repair"
+width = 5
+height = 5
+initial_start = [0, 0]
+initial_goal = [4, 4]
+initial_blocked = []
+
+[[traces.steps]]
+# Initially open field
+expected_cost = 8
+
+[[traces.steps]]
+# Add a wall
+cell_updates = [
+    { point = [2, 0], cell = "blocked" },
+    { point = [2, 1], cell = "blocked" },
+    { point = [2, 2], cell = "blocked" },
+    { point = [2, 3], cell = "blocked" },
+]
+expected_cost = 8
+
+[[traces.steps]]
+# Close the gap
+cell_updates = [
+    { point = [2, 4], cell = "blocked" }
+]
+expected_cost = 0 # No path

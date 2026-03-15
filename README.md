@@ -179,4 +179,6 @@ wired into the benchmark/report pipeline.
 - `cargo fmt --all`
 - `cargo clippy --all-targets --all-features -- -D warnings`
 - `cargo bench --bench baseline`
-- `cargo run --example capture_benchmark_report -- --help`
+- `cargo run --example capture_benchmark_report -- uniform bfs`
+- `cargo run --example capture_benchmark_report -- atlas astar`
+- `cargo run --example capture_benchmark_report -- navmesh polyanya`

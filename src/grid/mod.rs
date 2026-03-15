@@ -1,5 +1,7 @@
 use crate::point::Point;
 
+pub mod reachability;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cell {
     Open,
@@ -12,6 +14,7 @@ pub struct Grid {
     height: usize,
     cells: Vec<Cell>,
     traversal_costs: Vec<usize>,
+    reachability: Option<reachability::GridReachabilityIndex>,
 }
 
 impl Grid {
@@ -25,6 +28,23 @@ impl Grid {
             height,
             cells: vec![Cell::Open; width * height],
             traversal_costs: vec![1; width * height],
+            reachability: None,
+        }
+    }
+
+    pub fn index_reachability(&mut self) {
+        self.reachability = Some(reachability::GridReachabilityIndex::from_grid(self));
+    }
+
+    #[must_use]
+    pub fn is_reachable(&self, start: Point, goal: Point) -> bool {
+        if let Some(reachability) = &self.reachability {
+            reachability.is_reachable(start, goal)
+        } else {
+            // Default to true if not indexed, or should we flood fill?
+            // Spec says "optional no-path precheck".
+            // If we don't have the index, we just don't short-circuit.
+            true
         }
     }
 
@@ -58,16 +78,45 @@ impl Grid {
             return false;
         };
 
+        if self.cells[index] == cell {
+            return true;
+        }
+
         self.cells[index] = cell;
         if matches!(cell, Cell::Blocked) {
             self.traversal_costs[index] = 1;
         }
+        self.reachability = None;
         true
     }
 
     #[must_use]
     pub fn is_walkable(&self, point: Point) -> bool {
         matches!(self.cell(point), Some(Cell::Open))
+    }
+
+    #[must_use]
+    pub fn path_is_walkable(&self, points: &[Point]) -> bool {
+        points.iter().all(|&p| self.is_walkable(p))
+            && points
+                .windows(2)
+                .all(|pair| self.segment_is_walkable(pair[0], pair[1]))
+    }
+
+    #[must_use]
+    pub fn segment_is_walkable(&self, start: Point, end: Point) -> bool {
+        if start == end {
+            return self.is_walkable(start);
+        }
+
+        let dx = (start.x as i64 - end.x as i64).abs();
+        let dy = (start.y as i64 - end.y as i64).abs();
+
+        if (dx == 1 && dy == 0) || (dx == 0 && dy == 1) {
+            self.is_walkable(start) && self.is_walkable(end)
+        } else {
+            false
+        }
     }
 
     #[must_use]

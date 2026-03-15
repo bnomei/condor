@@ -1,10 +1,12 @@
 use std::hint::black_box;
 
 use condor::{
-    AStar, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch, Pathfinder, PolygonPathfinder,
-    RectangularSymmetryReduction, TopologicalFractureSearch, VisibilityGraph,
-    benchmark_scenario_pack::{self, BenchmarkScenarioPack, ScenarioPackKind},
-    load_polygon_scene_pack,
+    AStar, AnyAnglePathfinder, Bfs, BidirectionalBfs, Dijkstra, HPAStarBuilder,
+    HierarchicalGridBuilder, JumpPointSearch, NavmeshPathfinder, Pathfinder, Polyanya,
+    PolygonPathfinder, PreparedHierarchicalGrid, RectangularSymmetryReduction, ScenarioPackKind,
+    ThetaStar, TopologicalFractureSearch, VisibilityGraph,
+    benchmark_scenario_pack::{self, BenchmarkScenarioPack},
+    load_any_angle_benchmark_pack, load_navmesh_benchmark_pack, load_polygon_scene_pack,
 };
 use criterion::{Criterion, criterion_group, criterion_main};
 
@@ -26,10 +28,27 @@ fn benchmark_baseline(c: &mut Criterion) {
     benchmark_pathfinder(c, &weighted_pack.scenarios, Dijkstra);
     benchmark_pathfinder(c, &weighted_pack.scenarios, AStar);
 
+    let atlas_pack = ScenarioPackKind::Atlas
+        .load()
+        .expect("atlas scenario pack should load");
+    validate_pack(&atlas_pack, "uniform");
+    benchmark_pathfinder(c, &atlas_pack.scenarios, Bfs);
+    benchmark_pathfinder(c, &atlas_pack.scenarios, AStar);
+    benchmark_hierarchical_pathfinder(c, &atlas_pack.scenarios);
+
     let continuous_pack = load_polygon_scene_pack().expect("polygon scene pack should load");
     validate_polygon_pack(&continuous_pack);
     benchmark_polygon_pathfinder(c, &continuous_pack.scenes, VisibilityGraph);
     benchmark_polygon_pathfinder(c, &continuous_pack.scenes, TopologicalFractureSearch);
+
+    let navmesh_pack = load_navmesh_benchmark_pack().expect("navmesh benchmark pack should load");
+    validate_navmesh_pack(&navmesh_pack);
+    benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, Polyanya);
+
+    let any_angle_pack =
+        load_any_angle_benchmark_pack().expect("any-angle benchmark pack should load");
+    validate_any_angle_pack(&any_angle_pack);
+    benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, ThetaStar);
 }
 
 fn benchmark_pathfinder<P: Pathfinder + Copy>(
@@ -60,6 +79,70 @@ fn benchmark_polygon_pathfinder<P: PolygonPathfinder + Copy>(
             bencher.iter(|| {
                 let result =
                     pathfinder.search(black_box(&fixture.scene), black_box(fixture.request));
+                black_box((result.stats.path_cost, result.stats.visited_nodes));
+            });
+        });
+    }
+}
+
+fn benchmark_navmesh_pathfinder<P: NavmeshPathfinder + Copy>(
+    c: &mut Criterion,
+    scenarios: &[condor::NavmeshBenchmarkScenario],
+    pathfinder: P,
+) {
+    for scenario in scenarios {
+        let benchmark_id = scenario.benchmark_id(pathfinder.name());
+        c.bench_function(&benchmark_id, |bencher| {
+            bencher.iter(|| {
+                let result =
+                    pathfinder.search(black_box(&scenario.navmesh), black_box(scenario.query));
+                black_box((result.stats.path_cost, result.stats.visited_nodes));
+            });
+        });
+    }
+}
+
+fn benchmark_any_angle_pathfinder<P: AnyAnglePathfinder + Copy>(
+    c: &mut Criterion,
+    scenarios: &[condor::AnyAngleBenchmarkScenario],
+    pathfinder: P,
+) {
+    for scenario in scenarios {
+        let benchmark_id = scenario.benchmark_id(pathfinder.name());
+        c.bench_function(&benchmark_id, |bencher| {
+            bencher.iter(|| {
+                let result =
+                    pathfinder.search(black_box(&scenario.grid), black_box(scenario.request));
+                black_box((result.stats.path_cost, result.stats.visited_nodes));
+            });
+        });
+    }
+}
+
+fn benchmark_hierarchical_pathfinder(
+    c: &mut Criterion,
+    scenarios: &[benchmark_scenario_pack::BenchmarkScenario],
+) {
+    let builder = HPAStarBuilder::new(10);
+
+    for scenario in scenarios {
+        let preprocess_id = format!("hpa-star-preprocess/{}", scenario.benchmark_path);
+        c.bench_function(&preprocess_id, |bencher| {
+            bencher.iter(|| {
+                let prepared = builder
+                    .preprocess(black_box(&scenario.grid))
+                    .expect("HPA* preprocess should succeed on atlas scenarios");
+                black_box(prepared.name());
+            });
+        });
+
+        let prepared = builder
+            .preprocess(&scenario.grid)
+            .expect("HPA* preprocess should succeed on atlas scenarios");
+        let query_id = scenario.benchmark_id("hpa-star");
+        c.bench_function(&query_id, |bencher| {
+            bencher.iter(|| {
+                let result = prepared.search(black_box(scenario.request));
                 black_box((result.stats.path_cost, result.stats.visited_nodes));
             });
         });
@@ -102,6 +185,42 @@ fn validate_polygon_pack(pack: &condor::PolygonScenePack) {
         assert!(!fixture.scene_id.trim().is_empty());
         assert!(!fixture.family.trim().is_empty());
         assert!(!fixture.benchmark_reason().trim().is_empty());
+    }
+}
+
+fn validate_navmesh_pack(pack: &condor::NavmeshBenchmarkPack) {
+    assert_eq!(
+        pack.format_version, 1,
+        "unexpected navmesh benchmark-pack format version"
+    );
+    assert!(
+        !pack.pack_id.trim().is_empty(),
+        "navmesh benchmark-pack id should not be empty"
+    );
+
+    for scenario in &pack.scenarios {
+        assert!(!scenario.scenario_id.trim().is_empty());
+        assert!(!scenario.family.trim().is_empty());
+        assert!(!scenario.slice.trim().is_empty());
+        assert!(!scenario.benchmark_reason.trim().is_empty());
+    }
+}
+
+fn validate_any_angle_pack(pack: &condor::AnyAngleBenchmarkPack) {
+    assert_eq!(
+        pack.format_version, 1,
+        "unexpected any-angle benchmark-pack format version"
+    );
+    assert!(
+        !pack.pack_id.trim().is_empty(),
+        "any-angle benchmark-pack id should not be empty"
+    );
+
+    for scenario in &pack.scenarios {
+        assert!(!scenario.scenario_id.trim().is_empty());
+        assert!(!scenario.family.trim().is_empty());
+        assert!(!scenario.slice.trim().is_empty());
+        assert!(!scenario.benchmark_reason.trim().is_empty());
     }
 }
 

@@ -91,19 +91,18 @@ Purpose:
 
 In-repo now:
 
-- no raw sources
-- only after a later spec defines one bounded ingest-and-normalize path
+- yes, through the external benchmark atlas ingest foundation
+- Moving AI city and game-map subsets are now supported with explicit provenance
 
-Candidate families:
+Starter families:
 
-- height or slope-derived cost fields
-- land-water or cliff barrier maps
-- rasterized street or pedestrian networks
+- `moving-ai-city`: canonical city-map subsets from Moving AI
+- `moving-ai-tiny`: minimal external atlas ingest cases for foundation testing
 
 Usage class:
 
 - `exploratory`
-- later `benchmark`
+- `benchmark`
 
 ### Tier 4: Adversarial Stress Maps
 

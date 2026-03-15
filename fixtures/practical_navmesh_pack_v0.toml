@@ -1,0 +1,55 @@
+pack_id = "practical-navmesh-pack-v0-alpha"
+format_version = 1
+
+[[fixtures]]
+fixture_id = "wide-portal-straight"
+family = "practical-navmesh"
+start = [1.0, 2.0]
+goal = [9.0, 2.0]
+oracle_kind = "exact-path-cost"
+expected_cost = 8.0
+witness_path = [[1.0, 2.0], [9.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "u-turn-corridor"
+family = "practical-navmesh"
+start = [1.0, 1.0]
+goal = [1.0, 7.0]
+oracle_kind = "exact-path-cost"
+expected_cost = 19.13274595042156
+witness_path = [[1.0, 1.0], [8.5, 2.0], [8.5, 6.0], [1.0, 7.0]]
+
+[[fixtures.cells]]
+cell_id = "bottom"
+vertices = [[0.0, 0.0], [10.0, 0.0], [10.0, 2.0], [0.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "side"
+vertices = [[8.0, 2.0], [10.0, 2.0], [10.0, 6.0], [8.0, 6.0]]
+
+[[fixtures.cells]]
+cell_id = "top"
+vertices = [[0.0, 6.0], [10.0, 6.0], [10.0, 8.0], [0.0, 8.0]]
+
+[[fixtures.portals]]
+left = "bottom"
+right = "side"
+segment = [[8.5, 2.0], [9.5, 2.0]]
+
+[[fixtures.portals]]
+left = "side"
+right = "top"
+segment = [[8.5, 6.0], [9.5, 6.0]]

@@ -1,0 +1,307 @@
+use serde::Deserialize;
+
+use crate::{grid::Grid, point::Point, polygonal::Point2};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnyAngleBenchmarkPack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub scenarios: Vec<AnyAngleBenchmarkScenario>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnyAngleBenchmarkScenario {
+    pub benchmark_path: String,
+    pub scenario_id: String,
+    pub family: String,
+    pub slice: String,
+    pub benchmark_reason: String,
+    pub width: usize,
+    pub height: usize,
+    pub grid: Grid,
+    pub request: AnyAngleSearchRequest,
+}
+
+impl AnyAngleBenchmarkScenario {
+    #[must_use]
+    pub fn benchmark_id(&self, algorithm: &str) -> String {
+        format!("{algorithm}/{}", self.benchmark_path)
+    }
+}
+
+pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, Box<dyn std::error::Error>>
+{
+    load_any_angle_benchmark_pack_from_str(include_str!(
+        "../fixtures/any_angle_benchmark_pack_v0.toml"
+    ))
+}
+
+fn load_any_angle_benchmark_pack_from_str(
+    manifest: &str,
+) -> Result<AnyAngleBenchmarkPack, Box<dyn std::error::Error>> {
+    let pack: AnyAngleBenchmarkPackManifest = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected any-angle benchmark-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+
+    let scenarios = pack
+        .scenarios
+        .into_iter()
+        .map(build_benchmark_scenario)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(AnyAngleBenchmarkPack {
+        pack_id: pack.pack_id,
+        format_version: pack.format_version,
+        scenarios,
+    })
+}
+
+#[derive(Debug, Deserialize)]
+struct AnyAngleBenchmarkPackManifest {
+    pack_id: String,
+    format_version: u32,
+    scenarios: Vec<AnyAngleBenchmarkScenarioSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AnyAngleBenchmarkScenarioSpec {
+    scenario_id: String,
+    family: String,
+    slice: String,
+    benchmark_reason: String,
+    width: usize,
+    height: usize,
+    start: [f64; 2],
+    goal: [f64; 2],
+    #[serde(default)]
+    blocked_cells: Vec<[usize; 2]>,
+}
+
+fn build_benchmark_scenario(
+    spec: AnyAngleBenchmarkScenarioSpec,
+) -> Result<AnyAngleBenchmarkScenario, Box<dyn std::error::Error>> {
+    let mut grid = Grid::new(spec.width, spec.height);
+    for blocked in spec.blocked_cells {
+        grid.set_cell(
+            Point::new(blocked[0], blocked[1]),
+            crate::grid::Cell::Blocked,
+        );
+    }
+
+    let request = AnyAngleSearchRequest::new(
+        Point2::new(spec.start[0], spec.start[1]),
+        Point2::new(spec.goal[0], spec.goal[1]),
+    );
+
+    Ok(AnyAngleBenchmarkScenario {
+        benchmark_path: format!("{}/{}/{}", spec.slice, spec.family, spec.scenario_id),
+        scenario_id: spec.scenario_id,
+        family: spec.family,
+        slice: spec.slice,
+        benchmark_reason: spec.benchmark_reason,
+        width: spec.width,
+        height: spec.height,
+        grid,
+        request,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AnyAngleSearchRequest {
+    pub start: Point2,
+    pub goal: Point2,
+}
+
+impl AnyAngleSearchRequest {
+    #[must_use]
+    pub fn new(start: Point2, goal: Point2) -> Self {
+        Self { start, goal }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnyAnglePath {
+    points: Vec<Point2>,
+    cost: f64,
+}
+
+impl AnyAnglePath {
+    #[must_use]
+    pub fn from_points(points: Vec<Point2>) -> Self {
+        let cost = points
+            .windows(2)
+            .map(|pair| pair[0].distance_to(pair[1]))
+            .sum();
+        Self { points, cost }
+    }
+
+    #[must_use]
+    pub fn from_points_with_cost(points: Vec<Point2>, cost: f64) -> Self {
+        Self { points, cost }
+    }
+
+    #[must_use]
+    pub fn points(&self) -> &[Point2] {
+        &self.points
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.points.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.points.is_empty()
+    }
+
+    #[must_use]
+    pub fn start(&self) -> Point2 {
+        self.points[0]
+    }
+
+    #[must_use]
+    pub fn goal(&self) -> Point2 {
+        self.points[self.points.len() - 1]
+    }
+
+    #[must_use]
+    pub const fn cost(&self) -> f64 {
+        self.cost
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct AnyAngleSearchStats {
+    pub visited_nodes: usize,
+    pub path_cost: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnyAngleSearchResult {
+    pub path: Option<AnyAnglePath>,
+    pub stats: AnyAngleSearchStats,
+}
+
+impl AnyAngleSearchResult {
+    #[must_use]
+    pub fn found(path: AnyAnglePath, visited_nodes: usize) -> Self {
+        let path_cost = path.cost();
+        Self {
+            path: Some(path),
+            stats: AnyAngleSearchStats {
+                visited_nodes,
+                path_cost: Some(path_cost),
+            },
+        }
+    }
+
+    #[must_use]
+    pub const fn not_found(visited_nodes: usize) -> Self {
+        Self {
+            path: None,
+            stats: AnyAngleSearchStats {
+                visited_nodes,
+                path_cost: None,
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn is_found(&self) -> bool {
+        self.path.is_some()
+    }
+}
+
+pub trait AnyAnglePathfinder {
+    fn name(&self) -> &'static str;
+
+    fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult;
+}
+
+/// Line-of-sight check using a grid-based traversal.
+/// This implementation follows "no-corner-cut" semantics.
+/// Based on the robust LOS algorithm for grid vertices.
+#[must_use]
+pub fn has_line_of_sight(grid: &Grid, start: Point2, end: Point2) -> bool {
+    let mut x0 = start.x.round() as i64;
+    let mut y0 = start.y.round() as i64;
+    let x1 = end.x.round() as i64;
+    let y1 = end.y.round() as i64;
+
+    let mut dx = x1 - x0;
+    let mut dy = y1 - y0;
+    let mut f = 0;
+
+    let sx = if dx < 0 {
+        dx = -dx;
+        -1
+    } else {
+        1
+    };
+
+    let sy = if dy < 0 {
+        dy = -dy;
+        -1
+    } else {
+        1
+    };
+
+    if dx >= dy {
+        while x0 != x1 {
+            f += dy;
+            if f >= dx {
+                if is_blocked(grid, x0 + (sx - 1) / 2, y0 + (sy - 1) / 2) {
+                    return false;
+                }
+                y0 += sy;
+                f -= dx;
+            }
+            if f != 0 && is_blocked(grid, x0 + (sx - 1) / 2, y0 + (sy - 1) / 2) {
+                return false;
+            }
+            if dy == 0
+                && is_blocked(grid, x0 + (sx - 1) / 2, y0)
+                && is_blocked(grid, x0 + (sx - 1) / 2, y0 - 1)
+            {
+                return false;
+            }
+            x0 += sx;
+        }
+    } else {
+        while y0 != y1 {
+            f += dx;
+            if f >= dy {
+                if is_blocked(grid, x0 + (sx - 1) / 2, y0 + (sy - 1) / 2) {
+                    return false;
+                }
+                x0 += sx;
+                f -= dy;
+            }
+            if f != 0 && is_blocked(grid, x0 + (sx - 1) / 2, y0 + (sy - 1) / 2) {
+                return false;
+            }
+            if dx == 0
+                && is_blocked(grid, x0, y0 + (sy - 1) / 2)
+                && is_blocked(grid, x0 - 1, y0 + (sy - 1) / 2)
+            {
+                return false;
+            }
+            y0 += sy;
+        }
+    }
+
+    true
+}
+
+fn is_blocked(grid: &Grid, x: i64, y: i64) -> bool {
+    if x < 0 || x >= grid.width() as i64 || y < 0 || y >= grid.height() as i64 {
+        return true;
+    }
+    !grid.is_walkable(Point::new(x as usize, y as usize))
+}

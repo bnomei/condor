@@ -414,6 +414,9 @@ This policy has already produced these bounded descendants:
 - `continuous-shortest-path-map-v0`: a source-rooted repeated-query polygon
   surface that reuses the raw polygon validity contract, including
   preprocess-time source validation and explicit no-path on valid blocked goals
+- `grid-reachability-island-index-v0`: reusable connected-component index for
+  the current 4-way grid contract that supports deterministic no-path
+  short-circuiting for disconnected valid start/goal pairs
 - `navmesh-foundation-v0` and `navmesh-exact-search-contract-v0`: deterministic
   navmesh validity, invalid-query, no-path, and exact-path oracle surfaces
 
