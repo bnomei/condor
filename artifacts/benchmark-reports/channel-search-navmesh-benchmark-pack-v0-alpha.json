@@ -1,0 +1,28 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "channel-search",
+  "pack_id": "navmesh-benchmark-pack-v0-alpha",
+  "manifest_path": "fixtures/navmesh_benchmark_pack_v0.toml",
+  "captured_at_epoch_seconds": 1773584216,
+  "scenarios": [
+    {
+      "benchmark_id": "channel-search/navmesh/starter-exact-detour/starter-l-bend-corner",
+      "scenario_id": "starter-l-bend-corner",
+      "family": "starter-exact-detour",
+      "slice": "navmesh",
+      "movement_model": "exact-navmesh",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "exact bend cost with portal-subsegment turns",
+      "result_found": true,
+      "path_cost": 8.99322955501368,
+      "visited_nodes": 3,
+      "timing_ns": {
+        "slope_point_estimate": 5634.804770659206,
+        "slope_confidence_lower": 5612.177475800724,
+        "slope_confidence_upper": 5663.606086809527,
+        "median_point_estimate": 5624.315702318332
+      }
+    }
+  ]
+}

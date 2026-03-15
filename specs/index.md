@@ -46,16 +46,47 @@ Current state:
   - `benchmark-atlas-foundation-v0`: atlas ingestion/provenance, atlas-backed benchmark/report widening, and the first canonical atlas/navmesh benchmark artifacts implemented and validated
   - `grid-reachability-island-index-v0`: reusable connected-component reachability index implemented and validated as the shared disconnected-query short-circuit for the current 4-way grid lane
   - `any-angle-grid-foundation-v0`: dedicated any-angle grid contract plus `ThetaStar` implemented and validated on a distinct any-angle benchmark/report lane
+  - `lazy-theta-star-v0`: first any-angle descendant implemented on the existing `AnyAnglePathfinder` contract with parity coverage and shared benchmark/report support
   - `practical-navmesh-foundation-v0`: shared corridor and funnel substrate implemented and validated as the first practical-navmesh foundation layer above the exact adapter
   - `dynamic-replanning-foundation-v0`: stateful grid replanning contract plus `LifelongPlanningAStar` implemented and validated with deterministic update-trace capture/report surfaces
   - `hierarchical-grid-foundation-v0`: preprocess/query grid hierarchy contract plus first `HPAStar` implemented and validated on atlas-backed larger-map evaluation
+  - `d-star-lite-v0`: first dynamic-replanning descendant implemented on the existing `GridReplanner` contract with parity updates against the shared trace pack
+  - `anya-v0`: third any-angle descendant implemented on the existing `AnyAnglePathfinder` contract with shared deterministic coverage and canonical benchmark/report capture
 - deferred specs:
   - (none)
 - ready specs:
-  - (none; reopen `grand-plan-integration` for `C002` to emit the next bounded wave now that the post-adapter program is landed)
+  - `tra-star-portal-transition-cache-v0`: bounded post-`tra-star-v0`
+    practical-navmesh descendant that adds one prepared `TRA*`
+    portal-transition cache strategy while deferring waypoint-database,
+    mesh-repartitioning, and broader cache-family rebundling
+  - `tra-star-waypoint-database-static-v0`: bounded post-cache
+    practical-navmesh descendant that adds one static prepared `TRA*`
+    waypoint-database construction policy with rebuild-only invalidation while
+    deferring lazy/adaptive waypoint policy families, mesh-repartitioning, and
+    broader cache-family rebundling
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
-  - `channel-search-family-v0`: pragmatic navmesh tradeoff family candidate now that the reusable exact navmesh mesh-adapter surface and shared corridor/funnel substrate both exist
-  - `d-star-lite-v0`: dynamic replanning follow-on candidate now that the shared stateful replanning contract exists
-  - `lazy-theta-star-v0`: any-angle follow-on candidate now that the shared any-angle grid contract exists
+  - `field-d-star-v0`: next dynamic-replanning descendant candidate now that
+    `LifelongPlanningAStar` and `DStarLite` are landed, but the current
+    replanning docs still defer it behind movement/evaluation widening
+  - `channel-search-family-v0`: practical-navmesh follow-on family branch
+    after `tra-star-v0`; the first narrowed follow-on is now
+    `tra-star-portal-transition-cache-v0` and the next narrowed waypoint-policy
+    follow-on is now `tra-star-waypoint-database-static-v0`, while the broader
+    family packet stays deferred
+
+- 2026-03-15: Added `channel-search-v0` as the bounded descendant of the deferred `channel-search-family-v0` branch. Scope is limited to static-navmesh, single-shot `Channel Search`; `TA*` and `TRA*` remain deferred.
+
+- 2026-03-15: Emitted `ta-star-v0` from `loops/ta-star-selection/` as the second pragmatic navmesh descendant after `channel-search-v0`. Scope is limited to query-local repeated refinement with explicit deferrals for `TRA*`, preprocessing-heavy acceleration, and family rebundling.
+- 2026-03-15: Emitted `prepared-navmesh-foundation-v0` from `loops/prepared-navmesh-selection/` as the next bounded substrate packet after `ta-star-v0`. Scope is limited to a reusable builder/prepared navmesh control surface; direct `TRA*` and descendant-specific preprocessing policy remain deferred.
+- 2026-03-15: Emitted `tra-star-v0` from `loops/tra-star-selection/` as the first preprocessing-aware pragmatic-navmesh descendant above `prepared-navmesh-foundation-v0`. Scope is limited to one bounded prepared `TRA*` strategy with family rebundling and unrelated preprocessing-heavy policy choices deferred.
+
+- 2026-03-15: Emitted `anya-v0` from `loops/grand-plan-integration/` as the next post-practical-navmesh descendant. Scope is limited to `Anya` on the existing `AnyAnglePathfinder` contract; `field-d-star-v0` and further pragmatic-navmesh family rebundling remain deferred.
+
+- 2026-03-15: `anya-v0` is now implemented and validated through `src/algorithms/anya.rs`, the shared any-angle exports in `src/algorithms/mod.rs` and `src/lib.rs`, deterministic parity coverage in `tests/anya_v0.rs`, the widened any-angle capture surfaces in `examples/capture_benchmark_report.rs` and `benches/baseline.rs`, and the canonical artifact `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json`.
+
+- 2026-03-15: Emitted `tra-star-portal-transition-cache-v0` from `loops/post-tra-star-selection/` as one concrete post-`tra-star-v0` practical-navmesh descendant. Scope is limited to one prepared `TRA*` portal-transition cache strategy that reuses landed prepared-navmesh and current navmesh benchmark/report surfaces; waypoint-database, mesh-repartitioning, broader cache-family packets, and family rebundling stay deferred.
+- 2026-03-15: Emitted `tra-star-waypoint-database-static-v0` from `loops/waypoint-database-selection/` as the next concrete reuse-first post-cache practical-navmesh descendant. Scope is limited to one static prepared `TRA*` waypoint-database construction policy with rebuild-only invalidation; lazy/adaptive waypoint-policy families, mesh-repartitioning, broader cache-family bundles, and family rebundling stay deferred.
+
+- 2026-03-15: `tra-star-waypoint-database-static-v0` is now implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_static_v0.rs`, the widened navmesh capture surfaces in `examples/capture_benchmark_report.rs` and `benches/baseline.rs`, and the packet ledger in `specs/tra-star-waypoint-database-static-v0/tasks.md`.

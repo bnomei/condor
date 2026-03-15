@@ -220,6 +220,15 @@ Current bootstrap measurement:
 This is useful as a bootstrap capture, but it should not be treated as the
 full canonical pack on its own.
 
+The dynamic replanning lane now uses one trace schema for both `LPA*` and
+`D* Lite`, so descendant comparisons can stay on the same cold-start versus
+repair artifact shape without widening the current replanning contract yet.
+
+The any-angle lane now uses one benchmark-pack and report schema for
+`ThetaStar`, `LazyThetaStar`, and `Anya`, so descendant comparisons stay on
+the same deterministic scenarios without widening the any-angle contract.
+`field-d-star-v0` and broader pragmatic-navmesh rebundling remain deferred.
+
 ## 9. Spec Candidates
 
 This loop now has two clean spec candidates:

@@ -1,0 +1,122 @@
+use std::collections::VecDeque;
+
+use crate::{
+    Navmesh, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, Point2,
+    PolygonPath, navmesh::adapter::points_equal,
+};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChannelSearch;
+
+impl NavmeshPathfinder for ChannelSearch {
+    fn name(&self) -> &'static str {
+        "channel-search"
+    }
+
+    fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
+        let (start_cell, goal_cell) = match navmesh.query(query) {
+            NavmeshQueryResult::Connected {
+                start_cell,
+                goal_cell,
+            } => (start_cell, goal_cell),
+            NavmeshQueryResult::InvalidStart
+            | NavmeshQueryResult::InvalidGoal
+            | NavmeshQueryResult::NoPath { .. } => return NavmeshSearchResult::not_found(0),
+        };
+
+        if points_equal(query.start, query.goal) {
+            return NavmeshSearchResult::found(PolygonPath::from_points(vec![query.start]), 1);
+        }
+
+        let (Some(cells), visited_nodes) = search_cell_corridor(navmesh, start_cell, goal_cell)
+        else {
+            return NavmeshSearchResult::not_found(0);
+        };
+
+        let Some(corridor) = crate::navmesh::corridor::NavmeshCorridor::from_cells(
+            navmesh,
+            query.start,
+            query.goal,
+            &cells,
+        ) else {
+            return NavmeshSearchResult::not_found(visited_nodes);
+        };
+
+        let initial_points = corridor
+            .portals
+            .iter()
+            .map(portal_midpoint)
+            .collect::<Vec<_>>();
+        let adapted_points =
+            crate::navmesh::funnel::pull_string(navmesh, &corridor, initial_points);
+
+        if adapted_points.len() >= 2 && !navmesh.path_is_walkable(&adapted_points) {
+            return NavmeshSearchResult::not_found(visited_nodes);
+        }
+
+        NavmeshSearchResult::found(PolygonPath::from_points(adapted_points), visited_nodes)
+    }
+}
+
+pub(crate) fn search_cell_corridor(
+    navmesh: &Navmesh,
+    start_cell: usize,
+    goal_cell: usize,
+) -> (Option<Vec<usize>>, usize) {
+    let mut seen = vec![false; navmesh.cells().len()];
+    let mut parents = vec![None; navmesh.cells().len()];
+    let mut frontier = VecDeque::from([start_cell]);
+    let mut visited_nodes = 0;
+
+    seen[start_cell] = true;
+    parents[start_cell] = Some(start_cell);
+
+    while let Some(cell_index) = frontier.pop_front() {
+        visited_nodes += 1;
+        if cell_index == goal_cell {
+            return (
+                reconstruct_cell_path(&parents, start_cell, goal_cell),
+                visited_nodes,
+            );
+        }
+
+        let mut neighbors = navmesh.neighbors(cell_index);
+        neighbors.sort_unstable();
+        for neighbor in neighbors {
+            if seen[neighbor] {
+                continue;
+            }
+
+            seen[neighbor] = true;
+            parents[neighbor] = Some(cell_index);
+            frontier.push_back(neighbor);
+        }
+    }
+
+    (None, visited_nodes)
+}
+
+fn reconstruct_cell_path(
+    parents: &[Option<usize>],
+    start_cell: usize,
+    goal_cell: usize,
+) -> Option<Vec<usize>> {
+    let mut cells = vec![goal_cell];
+    let mut current = goal_cell;
+
+    while current != start_cell {
+        let parent = parents[current]?;
+        cells.push(parent);
+        current = parent;
+    }
+
+    cells.reverse();
+    Some(cells)
+}
+
+pub(crate) fn portal_midpoint(portal: &crate::NavmeshPortal) -> Point2 {
+    Point2::new(
+        (portal.start.x + portal.end.x) / 2.0,
+        (portal.start.y + portal.end.y) / 2.0,
+    )
+}

@@ -1,0 +1,22 @@
+{
+  "loop_id": "post-tra-star-selection",
+  "kind": "explore",
+  "status": "completed",
+  "current_cycle": null,
+  "owner": null,
+  "resource_locks": [],
+  "mutable_surfaces": [
+    "loops/post-tra-star-selection/"
+  ],
+  "started_at": "2026-03-15T17:32:34Z",
+  "updated_at": "2026-03-15T18:12:09Z",
+  "latest_baseline": "Practical-navmesh descendants through tra-star-portal-transition-cache-v0 are landed, with prepared substrate and current navmesh preprocess/query benchmark-report surfaces available for reuse-first follow-ons.",
+  "best_result": "C001 emitted specs/tra-star-portal-transition-cache-v0/ as one bounded practical-navmesh descendant.",
+  "next_action": "Reopen grand-plan-integration for the next rerank; practical-navmesh still needs one narrowing decision before another honest emitted descendant.",
+  "blocked_reason": "Unresolved narrowing gap: one concrete waypoint-database construction/invalidation policy is not yet selected for a reuse-first post-cache descendant.",
+  "last_result_path": "loops/post-tra-star-selection/results.jsonl",
+  "emitted_specs": [
+    "specs/tra-star-portal-transition-cache-v0/"
+  ],
+  "progress_signature": "C001 emit-spec -> tra-star-portal-transition-cache-v0; C002 blocked -> waypoint-policy narrowing gap"
+}

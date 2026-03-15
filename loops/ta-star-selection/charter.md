@@ -1,0 +1,39 @@
+# Charter — ta-star-selection
+
+- Loop id: ta-star-selection
+- Name: TA* bounded descendant selection
+- Kind: explore
+- Status: running
+- Mutable surfaces:
+  - loops/ta-star-selection/
+  - specs/ta-star-v0/
+- Fixed surfaces:
+  - docs/grand-plan-v1.md
+  - docs/pathfinding-program.md
+  - docs/continuous-competitor-portfolio-v0.md
+  - specs/index.md
+  - specs/_handoff.md
+  - loops/_handoff.md
+  - specs/channel-search-v0/
+  - src/
+  - tests/
+- Resource locks:
+  - spec:ta-star-v0
+- Objective:
+  - Confirm the second pragmatic navmesh descendant after `channel-search-v0` and emit one bounded `ta-star-v0` spec packet if repository evidence supports it.
+- Evaluator and success metric:
+  - Success means `specs/ta-star-v0/requirements.md`, `design.md`, and `tasks.md` exist, stay inside one repeated-refinement `TA*` policy, and defer `TRA*`, preprocessing-heavy acceleration, and family rebundling explicitly.
+- Baseline source:
+  - 2026-03-15 scout result after `channel-search-v0`: `TA*` is the next likely bounded descendant, but the control plane still needs one short selection cycle to emit the spec honestly.
+- Keep rule:
+  - Keep the cycle if it emits a bounded `ta-star-v0` spec with explicit requirements, write scopes, reuse targets, and validation.
+- Revert rule:
+  - Do not emit the spec if the packet still depends on unresolved family-level policy or if the repository evidence cannot distinguish `TA*` cleanly from `TRA*`.
+- Promotion gate:
+  - Promote only if the resulting spec is implementation-ready and the first implementation task is delegation-ready.
+- Stop conditions:
+  - The docs cannot support a bounded `TA*` packet.
+  - The existing navmesh substrate is insufficient for a repeated-refinement descendant without another discovery loop.
+  - The emitted packet would require bundling `TRA*` or preprocessing-heavy acceleration.
+- Emit-spec conditions:
+  - Emit `ta-star-v0` when one repeated-refinement descendant can be specified without widening to the family packet.

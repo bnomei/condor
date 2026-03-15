@@ -1,10 +1,10 @@
 # Loop Ledger -- grand-plan-integration
 
 Meta:
-- Loop: grand-plan-integration -- Tavily-backed roadmap integration for the
-  next six single-agent expansion lanes
+- Loop: grand-plan-integration -- repo-grounded rerank for the next
+  post-practical-navmesh packet
 - Kind: explore
-- Status: paused
+- Status: ready
 - Mutable surfaces:
   - `docs/`
   - `specs/`
@@ -14,71 +14,52 @@ Meta:
 
 ## Current baseline
 
-- `docs/pathfinding-program.md` is the governing program document
-- `specs/navmesh-exact-mesh-adapter-v0/` is the current ready bounded packet
-  from the paused algorithm bakeoff loop
-- benchmark/report capture is canonical for `uniform`, `weighted`, and
-  `continuous`, but not yet for navmesh or atlas-backed packs
+- `docs/grand-plan-v1.md` is the governing rerank document for the current
+  post-foundation descendant wave.
+- `d-star-lite-v0`, `lazy-theta-star-v0`, `channel-search-v0`, `ta-star-v0`,
+  `prepared-navmesh-foundation-v0`, and `tra-star-v0` are landed.
+- The next honest packet is no longer encoded in the repo control plane until
+  this rerank closes.
 
 ## Best known result
 
-- `C001` keeps the roadmap-integration packet after grounding the next wave in
-  Tavily research plus repo discovery, recording `docs/grand-plan-v0.md`, and
-  emitting six ready specs
+- `C004` emitted `anya-v0` as the next honest bounded packet after the
+  post-practical-navmesh rerank.
 
 ## Active hypothesis
 
-- If the repo strengthens benchmark authority and reusable preprocess/stateful
-  contracts before broadening into more algorithm families, then the next wave
-  can open any-angle, practical navmesh, replanning, and hierarchical lanes
-  without breaking the current correctness-first control plane
+- The next honest packet is `anya-v0`, not `field-d-star-v0` or broader
+  pragmatic-navmesh rebundling, because the any-angle lane already stabilizes
+  the public contract for `Anya` while the nearest alternatives still widen
+  semantics or bundle family policy.
 
 ## In Flight
 
-- (none)
+- None. `C004` completed with `emit-spec`.
 
 ## Blocked
 
-- (none)
+- None.
 
 ## Next cycle
 
-- Keep this loop paused while the repo decides whether to land
-  `navmesh-exact-mesh-adapter-v0` immediately and then start
-  `benchmark-atlas-foundation-v0`
-- Reopen only if the user changes the ordering, if the first emitted specs land
-  and need reprioritization, or if deferred categories must be reconsidered
+- Reserve `T001` in `specs/anya-v0/tasks.md`.
 
 ## Spec candidates
 
-- `benchmark-atlas-foundation-v0`
-  - Status: ready
-  - Location: `specs/benchmark-atlas-foundation-v0/`
-  - Reason: benchmark authority and pack/report widening carry the highest
-    leverage for every later lane
-- `grid-reachability-island-index-v0`
-  - Status: ready
-  - Location: `specs/grid-reachability-island-index-v0/`
-  - Reason: cheap no-path acceleration on the current 4-way contract with no
-    API redesign
-- `any-angle-grid-foundation-v0`
-  - Status: ready
-  - Location: `specs/any-angle-grid-foundation-v0/`
-  - Reason: the grid lane still lacks an honest any-angle contract and
-    `ThetaStar` starting point
-- `practical-navmesh-foundation-v0`
-  - Status: ready
-  - Location: `specs/practical-navmesh-foundation-v0/`
-  - Reason: practical navmesh work should begin with corridor/funnel substrate
-    after the reusable exact adapter lands
-- `dynamic-replanning-foundation-v0`
-  - Status: ready
-  - Location: `specs/dynamic-replanning-foundation-v0/`
-  - Reason: replanning needs its own stateful contract and trace evaluators,
-    not another stateless algorithm entry
-- `hierarchical-grid-foundation-v0`
-  - Status: ready
-  - Location: `specs/hierarchical-grid-foundation-v0/`
-  - Reason: HPA* needs a preprocess/query contract and atlas-backed larger
-    corpora before it can be judged honestly
+- `anya-v0` emitted in `C004`.
 
+## Notes
+
+- `C003` remains the historical rerank that emitted `d-star-lite-v0`; its
+  artifact is now aligned to `artifacts/C003-next-wave-rerank-keep.md`.
+- `field-d-star-v0` stays second because the replanning control plane still
+  treats it as movement and evaluation widening.
+- further pragmatic-navmesh follow-on work stays deferred until one concrete
+  post-`tra-star-v0` descendant outranks broader family rebundling.
+
+## 2026-03-15 — C005 blocked
+
+- `C005` did not emit a spec.
+- Blocker: `field-d-star-v0` still needs float/interpolated replanning surface widening, while the practical-navmesh lane still needs a short narrowing loop to pick one concrete post-`tra-star-v0` descendant.
+- Next action: run `loops/post-tra-star-selection/` `C001`.

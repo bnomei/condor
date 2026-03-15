@@ -1,19 +1,14 @@
 # Program handoff
 
-Last updated: 2026-03-15T11:55:42Z
+Last updated: 2026-03-15T18:27:24Z
 
 ## Current focus
-- `grand-plan-integration/C001` is now closed, and its emitted post-adapter
-  program wave is implemented and validated on `main`:
-  `navmesh-exact-mesh-adapter-v0`,
-  `benchmark-atlas-foundation-v0`,
-  `grid-reachability-island-index-v0`,
-  `any-angle-grid-foundation-v0`,
-  `practical-navmesh-foundation-v0`,
-  `dynamic-replanning-foundation-v0`, and
-  `hierarchical-grid-foundation-v0`. The next control-plane step is to reopen
-  `grand-plan-integration` for `C002` so the repo can rerank the next bounded
-  wave from the updated baseline.
+- `anya-v0` is implemented as the next any-angle descendant on the shared lane.
+- `field-d-star-v0` remains deferred because the current replanning docs still
+  treat it as movement and evaluation widening rather than a drop-in
+  descendant on the existing contract.
+- `grand-plan-integration/C005` closed `blocked`: `field-d-star-v0` still needs float/interpolated replanning surface widening, while practical navmesh still needs a short narrowing loop.
+- `loops/post-tra-star-selection/` `C001` emitted `specs/tra-star-portal-transition-cache-v0/` as one concrete post-`tra-star-v0` practical-navmesh descendant; the next control-plane step is to reserve `T001`.
 - `pathfinding-algorithm-bakeoff/C079` emitted the reusable exact navmesh
   adapter checkpoint, and that checkpoint plus the post-adapter roadmap wave
   are now landed on `main`. The next exploratory step is a fresh selection
@@ -303,3 +298,145 @@ Last updated: 2026-03-15T11:55:42Z
   implemented and validated on `main`.
 - `benchmark-capture-reliability-v0` was emitted from `pathfinding-algorithm-bakeoff/C029` to harden benchmark report capture after the earlier full-suite recapture left BFS without the expected Criterion directories and required a targeted rerun.
 - `benchmark-capture-reliability-v0` is now implemented and validated through `src/benchmark_capture.rs`, the hardened `examples/capture_benchmark_report.rs`, and the deterministic verification in `tests/benchmark_capture_reliability_v0.rs`.
+
+## 2026-03-15 — practical-navmesh narrowing
+
+- `channel-search-family-v0` remains deferred because it still bundles multiple tradeoff descendants.
+- The next active bounded packet is `channel-search-v0`: static navmesh, single-shot `Channel Search`, reuse-first corridor and funnel substrate, no preprocessing-heavy acceleration, no `TA*`, no `TRA*`.
+- Worker lease reserved: `T002` in `specs/channel-search-v0/tasks.md` owned by `worker:019cf1ca-20bd-7112-b7d3-ffe30e7834b6`.
+
+## 2026-03-15 — channel-search-v0 complete
+
+- `channel-search-v0` is implemented and closed.
+- Landed surfaces: `src/algorithms/channel_search.rs`, `tests/channel_search_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`.
+- Generated artifact: `artifacts/benchmark-reports/channel-search-navmesh-benchmark-pack-v0-alpha.json`.
+- Validation closed with `cargo clean`, targeted channel-search test coverage, one narrow Criterion benchmark, `cargo fmt --all`, and `cargo clippy --all-targets --all-features -- -D warnings`.
+- Next planning recommendation from read-only scout: use a short selection loop to emit `ta-star-v0`; keep `TRA*` and the rebundled family deferred.
+
+## 2026-03-15 — ta-star-v0 emitted and reserved
+
+- `loops/ta-star-selection/` cycle `C001` emitted `ta-star-v0` as the next bounded pragmatic navmesh descendant.
+- `ta-star-v0` is restricted to query-local repeated refinement on static navmesh.
+- Keep deferred: `TRA*`, offline or persistent preprocessing-heavy acceleration, cross-query refinement reuse, and rebundled family rollout.
+- Worker lease reserved: `T001` in `specs/ta-star-v0/tasks.md` owned by `worker:019cf1f3-b3df-78a0-8ca5-56a87efb7ab4`.
+
+## 2026-03-15 — ta-star-v0 complete
+
+- `ta-star-v0` is implemented and closed.
+- Landed surfaces: `src/algorithms/ta_star.rs`, `src/algorithms/channel_search.rs`, `tests/ta_star_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`.
+- Generated artifact: `artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json`.
+- Validation closed with `cargo clean`, targeted `ta-star` test coverage, one narrow Criterion benchmark, `cargo fmt --all`, and `cargo clippy --all-targets --all-features -- -D warnings`.
+- Next control-plane step is no longer implementation-ready: it needs a new narrowing loop for the third pragmatic navmesh descendant beyond `ta-star-v0`.
+
+## 2026-03-15 — post-ta-star constraint
+
+- After `ta-star-v0`, the next pragmatic-navmesh packet is not implementation-ready as `tra-star-v0`.
+- Current repo evidence points to a prepared-navmesh substrate packet first: the navmesh API is still one-shot, while preprocessing-aware lanes elsewhere use explicit builder/prepared surfaces.
+- Keep deferred until that substrate is narrowed: `TRA*`, offline or persistent preprocessing-heavy acceleration, and family rebundling.
+
+## 2026-03-15 — prepared-navmesh-foundation-v0 emitted
+
+- `loops/prepared-navmesh-selection/` cycle `C001` emitted `prepared-navmesh-foundation-v0` as the next bounded packet.
+- The packet is a substrate step only: reusable builder/prepared navmesh control surface, deterministic build error semantics, and preserved current query semantics.
+- Keep deferred: direct `TRA*`, descendant-specific preprocessing-heavy algorithm policy, cross-family rebundling, and broader benchmark/report rollout.
+- First ready task: `T001` in `specs/prepared-navmesh-foundation-v0/tasks.md`.
+
+## 2026-03-15 — prepared-navmesh-foundation-v0 reserved
+
+- `T001` in `specs/prepared-navmesh-foundation-v0/tasks.md` is now reserved for `worker:019cf216-772e-7e22-85f3-75c963cd78c2`.
+- Scope is still limited to the reusable builder/prepared navmesh control surface plus targeted deterministic coverage.
+
+## 2026-03-15 — prepared-navmesh-foundation-v0 complete
+
+- `prepared-navmesh-foundation-v0` is implemented and closed.
+- Landed surfaces: `src/navmesh/prepared.rs`, `src/navmesh/mod.rs`, `src/lib.rs`, `tests/prepared_navmesh_foundation_v0.rs`.
+- Validation closed with `cargo clean`, targeted prepared-navmesh coverage, `cargo fmt --all`, and `cargo clippy --all-targets --all-features -- -D warnings`.
+- Next control-plane move is a descendant packet on top of this prepared substrate; direct family rebundling remains deferred.
+
+## 2026-03-15 — tra-star-v0 emitted and reserved
+
+- `loops/tra-star-selection/` cycle `C001` emitted `tra-star-v0` as the first preprocessing-aware pragmatic-navmesh descendant above `prepared-navmesh-foundation-v0`.
+- `tra-star-v0` stays bounded to one prepared `TRA*` strategy and leaves family rebundling plus unrelated preprocessing-heavy policy choices deferred.
+- Worker lease reserved: `T001` in `specs/tra-star-v0/tasks.md` owned by `worker:019cf226-3d36-7113-a661-71a136792b8d`.
+
+## 2026-03-15 — tra-star-v0 complete
+
+- `tra-star-v0` is implemented and closed.
+- Landed surfaces: `src/algorithms/tra_star.rs`, `src/navmesh/prepared.rs`, `src/lib.rs`, `tests/tra_star_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`.
+- Validation closed with `cargo clean`, targeted `tra_star_v0` coverage, preprocess/query Criterion runs for `tra-star`, `cargo fmt --all`, and `cargo clippy --all-targets --all-features -- -D warnings`.
+- The pragmatic navmesh lane now has landed bounded descendants for `channel-search-v0`, `ta-star-v0`, `prepared-navmesh-foundation-v0`, and `tra-star-v0`.
+
+## 2026-03-15 — grand-plan-integration C004 complete
+
+- `grand-plan-integration/C004` reranked the post-practical-navmesh program state and emitted `anya-v0` as the next ready packet.
+- `anya-v0` is now ready in `specs/anya-v0/`.
+- Recommended next reservation: `T001` in `specs/anya-v0/tasks.md`.
+- Keep deferred: `field-d-star-v0` until a float/interpolated replanning surface is justified, plus broader pragmatic-navmesh family rebundling until one concrete post-`tra-star-v0` descendant clearly outranks the rest.
+
+## 2026-03-15 — anya-v0 T001 reserved
+
+- `anya-v0/T001` is now reserved for `worker:019cf268-deca-7f73-b490-847ffc57385f`.
+- Scope is limited to the bounded `Anya` descendant on the shared `AnyAnglePathfinder` contract plus the minimal task-ledger update for `T001`.
+
+## 2026-03-15 — anya-v0 complete
+
+- `anya-v0` is now implemented and closed.
+- Landed surfaces: `src/algorithms/anya.rs`, `src/algorithms/mod.rs`, `src/lib.rs`, `tests/anya_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`, `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json`.
+- Validation closed with `cargo test --test anya_v0`, `cargo fmt --all`, and `cargo clippy --all-targets --all-features -- -D warnings`.
+- Next control-plane move is to reopen `grand-plan-integration` and rerank `field-d-star-v0` against a narrower post-`tra-star-v0` practical-navmesh follow-on.
+
+## 2026-03-15 -- post-tra-star-selection C001 complete
+
+- `loops/post-tra-star-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/tra-star-portal-transition-cache-v0/`.
+- Why this packet outranked nearest practical-navmesh alternatives:
+  - it reuses landed prepared portal/corridor substrate and current navmesh preprocess/query benchmark-report surfaces immediately
+  - it narrows to one implementation-ready policy instead of reopening a
+    multi-policy cache family
+  - waypoint-database and broader cache-family branches still require an
+    unresolved policy narrowing step
+  - mesh-repartitioning remains a substrate-changing branch, not a reuse-first
+    follow-on
+- Keep deferred: `field-d-star-v0` until float/interpolated movement and
+  evaluation widening is justified, plus practical-navmesh family rebundling
+  beyond this one descendant.
+
+## 2026-03-15 -- tra-star-portal-transition-cache-v0 complete
+
+- `tra-star-portal-transition-cache-v0` `T001` through `T003` are now closed.
+- Landed surfaces: `src/algorithms/tra_star.rs`, `src/lib.rs`,
+  `examples/capture_benchmark_report.rs`, `benches/baseline.rs`,
+  `tests/tra_star_portal_transition_cache_v0.rs`.
+- Canonical artifact: `artifacts/benchmark-reports/tra-star-portal-transition-cache-navmesh-benchmark-pack-v0-alpha.json`.
+- Validation closed with `cargo test --test tra_star_portal_transition_cache_v0`,
+  `cargo bench --bench baseline -- tra-star`, `cargo fmt --all`, and
+  `cargo clippy --all-targets --all-features -- -D warnings`.
+- Keep deferred: `field-d-star-v0` (float/interpolated widening) and broader
+  practical-navmesh family rebundling beyond this bounded cache descendant.
+
+## 2026-03-15 -- waypoint-database-selection C001 complete
+
+- `loops/waypoint-database-selection/` cycle `C001` completed with
+  `emit-spec`.
+- Emitted packet: `specs/tra-star-waypoint-database-static-v0/`.
+- Ranked above nearest waypoint-policy alternatives because:
+  - it picks one concrete construction policy (deterministic prepare-time
+    static waypoint database) plus one concrete invalidation policy
+    (rebuild-only on prepared-artifact rebuild)
+  - it reuses landed prepared substrate and existing navmesh
+    preprocess/query benchmark-report surfaces without new contract/substrate
+    redesign
+  - lazy insertion and adaptive/multi-tier waypoint alternatives still carry
+    unresolved policy tuning ambiguity
+- Recommended next reservation: `T001` in
+  `specs/tra-star-waypoint-database-static-v0/tasks.md`.
+- Keep deferred: `field-d-star-v0` pending float/interpolated widening,
+  cross-query cache-family rebundling, mesh-repartitioning substrate work, and
+  dynamic-navmesh update handling.
+
+## 2026-03-15 — tra-star-waypoint-database-static-v0 complete
+
+- `tra-star-waypoint-database-static-v0` is now implemented and closed.
+- Landed surfaces: `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_static_v0.rs`, `benches/baseline.rs`, and `examples/capture_benchmark_report.rs`.
+- Validation closed with `cargo test --test tra_star_waypoint_database_static_v0`, `cargo bench --bench baseline -- tra-star`, `cargo fmt --all`, and `cargo clippy --all-targets --all-features -- -D warnings`.
+- Next honest control-plane move is a fresh rerank between `field-d-star-v0` and the next post-waypoint practical-navmesh follow-on; do not guess the direct successor yet.

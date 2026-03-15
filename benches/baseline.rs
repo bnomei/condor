@@ -1,10 +1,12 @@
 use std::hint::black_box;
 
 use condor::{
-    AStar, AnyAnglePathfinder, Bfs, BidirectionalBfs, Dijkstra, HPAStarBuilder,
-    HierarchicalGridBuilder, JumpPointSearch, NavmeshPathfinder, Pathfinder, Polyanya,
-    PolygonPathfinder, PreparedHierarchicalGrid, RectangularSymmetryReduction, ScenarioPackKind,
-    ThetaStar, TopologicalFractureSearch, VisibilityGraph,
+    AStar, AnyAnglePathfinder, Anya, Bfs, BidirectionalBfs, ChannelSearch, Dijkstra,
+    HPAStarBuilder, HierarchicalGridBuilder, JumpPointSearch, LazyThetaStar, NavmeshPathfinder,
+    Pathfinder, Polyanya, PolygonPathfinder, PreparedHierarchicalGrid, PreparedNavmeshBuilder,
+    RectangularSymmetryReduction, ScenarioPackKind, TAStar, TRAStarBuilder,
+    TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseStaticBuilder, ThetaStar,
+    TopologicalFractureSearch, VisibilityGraph,
     benchmark_scenario_pack::{self, BenchmarkScenarioPack},
     load_any_angle_benchmark_pack, load_navmesh_benchmark_pack, load_polygon_scene_pack,
 };
@@ -44,11 +46,26 @@ fn benchmark_baseline(c: &mut Criterion) {
     let navmesh_pack = load_navmesh_benchmark_pack().expect("navmesh benchmark pack should load");
     validate_navmesh_pack(&navmesh_pack);
     benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, Polyanya);
+    benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, ChannelSearch);
+    benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, TAStar);
+    benchmark_prepared_navmesh_pathfinder(c, &navmesh_pack.scenarios, TRAStarBuilder);
+    benchmark_prepared_navmesh_pathfinder(
+        c,
+        &navmesh_pack.scenarios,
+        TRAStarPortalTransitionCacheBuilder,
+    );
+    benchmark_prepared_navmesh_pathfinder(
+        c,
+        &navmesh_pack.scenarios,
+        TRAStarWaypointDatabaseStaticBuilder,
+    );
 
     let any_angle_pack =
         load_any_angle_benchmark_pack().expect("any-angle benchmark pack should load");
     validate_any_angle_pack(&any_angle_pack);
     benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, ThetaStar);
+    benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, LazyThetaStar);
+    benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, Anya);
 }
 
 fn benchmark_pathfinder<P: Pathfinder + Copy>(
@@ -99,6 +116,60 @@ fn benchmark_navmesh_pathfinder<P: NavmeshPathfinder + Copy>(
                 black_box((result.stats.path_cost, result.stats.visited_nodes));
             });
         });
+    }
+}
+
+fn benchmark_prepared_navmesh_pathfinder<B>(
+    c: &mut Criterion,
+    scenarios: &[condor::NavmeshBenchmarkScenario],
+    builder: B,
+) where
+    B: PreparedNavmeshBuilder + Copy,
+    B::Map: PreparedNavmeshSearch,
+{
+    for scenario in scenarios {
+        let preprocess_id = format!("{}-preprocess/{}", builder.name(), scenario.benchmark_path);
+        c.bench_function(&preprocess_id, |bencher| {
+            bencher.iter(|| {
+                let prepared = builder
+                    .preprocess(black_box(&scenario.navmesh))
+                    .expect("prepared navmesh preprocess should succeed on benchmark scenarios");
+                black_box(prepared);
+            });
+        });
+
+        let prepared = builder
+            .preprocess(&scenario.navmesh)
+            .expect("prepared navmesh preprocess should succeed on benchmark scenarios");
+        let query_id = scenario.benchmark_id(builder.name());
+        c.bench_function(&query_id, |bencher| {
+            bencher.iter(|| {
+                let result = prepared.search(black_box(scenario.query));
+                black_box((result.stats.path_cost, result.stats.visited_nodes));
+            });
+        });
+    }
+}
+
+trait PreparedNavmeshSearch {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult;
+}
+
+impl PreparedNavmeshSearch for condor::PreparedTRAStar {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
+        self.search(query)
+    }
+}
+
+impl PreparedNavmeshSearch for condor::PreparedTRAStarPortalTransitionCache {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
+        self.search(query)
+    }
+}
+
+impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseStatic {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
+        self.search(query)
     }
 }
 

@@ -19,15 +19,24 @@ pub mod shortest_path_map;
 pub mod topological_fracture_search;
 pub mod visibility_graph;
 
+pub use algorithms::anya::Anya;
 pub use algorithms::astar::AStar;
 pub use algorithms::bfs::Bfs;
 pub use algorithms::bidirectional_bfs::BidirectionalBfs;
+pub use algorithms::channel_search::ChannelSearch;
+pub use algorithms::d_star_lite::DStarLite;
 pub use algorithms::dijkstra::Dijkstra;
 pub use algorithms::hpastar::HPAStarBuilder;
 pub use algorithms::jump_point_search::JumpPointSearch;
+pub use algorithms::lazy_theta_star::LazyThetaStar;
 pub use algorithms::lifelong_planning_astar::LifelongPlanningAStar;
 pub use algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction;
+pub use algorithms::ta_star::TAStar;
 pub use algorithms::theta_star::ThetaStar;
+pub use algorithms::tra_star::{
+    PreparedTRAStar, PreparedTRAStarPortalTransitionCache, PreparedTRAStarWaypointDatabaseStatic,
+    TRAStarBuilder, TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseStaticBuilder,
+};
 pub use any_angle::{
     AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePath, AnyAnglePathfinder,
     AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
@@ -45,8 +54,10 @@ pub use hierarchical::{
 pub use navmesh::{
     Navmesh, NavmeshBenchmarkPack, NavmeshBenchmarkScenario, NavmeshCell, NavmeshFixture,
     NavmeshFixtureOracle, NavmeshFixturePack, NavmeshPath, NavmeshPathfinder, NavmeshPortal,
-    NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, NavmeshSearchStats,
-    load_navmesh_benchmark_pack, load_navmesh_fixture_pack, load_practical_navmesh_fixture_pack,
+    NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, NavmeshSearchStats, PreparedNavmesh,
+    PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
+    StaticPreparedNavmeshBuilder, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
+    load_practical_navmesh_fixture_pack,
 };
 pub use path::Path;
 pub use point::Point;

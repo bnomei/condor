@@ -8,6 +8,12 @@ use serde::Deserialize;
 pub mod adapter;
 pub mod corridor;
 pub mod funnel;
+pub mod prepared;
+
+pub use prepared::{
+    PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
+    StaticPreparedNavmeshBuilder,
+};
 
 use crate::{
     continuous::{PolygonPath, PolygonSearchResult, PolygonSearchStats},

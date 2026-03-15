@@ -1,12 +1,24 @@
 use condor::{
-    Grid, LifelongPlanningAStar, Point, SearchRequest, load_replan_trace_pack,
-    replanning::GridReplanner,
+    DStarLite, Grid, GridReplanner, LifelongPlanningAStar, Point, SearchRequest,
+    load_replan_trace_pack,
 };
 
 #[test]
 fn lpa_star_preserves_optimality_across_updates() {
+    run_replanning_trace_compatibility::<LifelongPlanningAStar>("LPA*");
+}
+
+#[test]
+fn d_star_lite_preserves_optimality_across_updates() {
+    run_replanning_trace_compatibility::<DStarLite>("D* Lite");
+}
+
+fn run_replanning_trace_compatibility<Replanner>(replanner_name: &str)
+where
+    Replanner: GridReplanner + Default,
+{
     let pack = load_replan_trace_pack().expect("replan pack should load");
-    let mut replanner = LifelongPlanningAStar::new();
+    let mut replanner = Replanner::default();
 
     for trace in &pack.traces {
         let mut grid = Grid::new(trace.width, trace.height);
@@ -20,7 +32,10 @@ fn lpa_star_preserves_optimality_across_updates() {
         );
 
         let result = replanner.initialize(&grid, request);
-        assert!(result.is_found());
+        assert!(
+            result.is_found(),
+            "{replanner_name} should find an initial path"
+        );
         assert_eq!(result.stats.path_cost, trace.steps[0].expected_cost);
 
         for (i, step) in trace.steps.iter().enumerate().skip(1) {
@@ -36,23 +51,23 @@ fn lpa_star_preserves_optimality_across_updates() {
                 if expected == 0 {
                     assert!(
                         !result.is_found(),
-                        "Trace {} Step {} should have no path",
-                        trace.trace_id,
-                        i
+                        "Trace {trace_id} Step {step} for {replanner_name} should have no path",
+                        trace_id = trace.trace_id,
+                        step = i
                     );
                 } else {
                     assert!(
                         result.is_found(),
-                        "Trace {} Step {} should find a path",
-                        trace.trace_id,
-                        i
+                        "Trace {trace_id} Step {step} for {replanner_name} should find a path",
+                        trace_id = trace.trace_id,
+                        step = i
                     );
                     assert_eq!(
                         result.stats.path_cost,
                         Some(expected),
-                        "Trace {} Step {} cost mismatch",
-                        trace.trace_id,
-                        i
+                        "Trace {trace_id} Step {step} cost mismatch for {replanner_name}",
+                        trace_id = trace.trace_id,
+                        step = i
                     );
                 }
             }

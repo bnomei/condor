@@ -1,9 +1,10 @@
 # Loop handoff
 
-Last updated: 2026-03-15T11:55:42Z
+Last updated: 2026-03-15T18:27:24Z
 
 ## Current focus
-- `grand-plan-integration`: `C001` closed the Tavily-backed roadmap packet, and the emitted post-adapter wave is now implemented and validated on `main`: `navmesh-exact-mesh-adapter-v0`, `benchmark-atlas-foundation-v0`, `grid-reachability-island-index-v0`, `any-angle-grid-foundation-v0`, `practical-navmesh-foundation-v0`, `dynamic-replanning-foundation-v0`, and `hierarchical-grid-foundation-v0`. The next control-plane step is `grand-plan-integration/C002` to rerank the next bounded wave from the updated baseline.
+- `grand-plan-integration`: `C005` closed `blocked` after `anya-v0` landed; no implementation-ready packet exists yet because `field-d-star-v0` still needs float/interpolated replanning surface widening, while practical navmesh still needs a short narrowing loop.
+- `post-tra-star-selection`: `C001` completed with `emit-spec`; emitted `specs/tra-star-portal-transition-cache-v0/` as one concrete post-`tra-star-v0` practical-navmesh descendant.
 - `pathfinding-algorithm-bakeoff`: `C071` closes `continuous-algorithm-comparison-benchmark-v0`, `C072` emits `continuous-shortest-path-map-v0`, `C073` keeps that packet after opening the repeated-query exact lane on the raw polygon-scene contract, `C074` emits `navmesh-foundation-v0`, `C075` keeps that packet after landing the deterministic manual navmesh substrate, `C076` emits `navmesh-exact-search-contract-v0`, `C077` emits `polyanya-v0`, and `C078` keeps that first exact navmesh algorithm wave; the emitted `C079` mesh-adapter checkpoint and its follow-on post-adapter program wave are now landed on `main`, so the next loop step is a fresh selection cycle rather than replaying the old emitted queue
 - `correctness-oracle-matrix`: `C004` closes `uniform-benchmark-correctness-fixture-pack-v0`, so both frozen benchmark packs now have manifest-backed smoke correctness while the toy fixtures keep the no-path surfaces
 - `benchmark-harness-foundation`: `C006` closes the same-algorithm candidate-wave packet, so the harness now has pairwise, portfolio, and incumbent-versus-candidate reporting surfaces on the current report schema
@@ -18,7 +19,7 @@ Last updated: 2026-03-15T11:55:42Z
 - `correctness-oracle-matrix`: ready; `C001` through `C004` are closed, both frozen benchmark packs now have manifest-backed smoke correctness, and the next cycle is optional until a new problem model, fixture schema, or deeper oracle surface becomes real
 - `pathfinding-algorithm-bakeoff`: ready; `C057` through `C079` are closed, the weighted grid lane is parked honestly in selection mode, the continuous polygon-scene foundation and six-scene evaluator are implemented, the first exact continuous pair is benchmarked canonically, the repeated-query exact lane is open, the deterministic manual navmesh substrate is implemented, the reusable exact navmesh evaluator is implemented, the first exact navmesh algorithm wave is kept, and the next cycle should rerank from the updated exact/practical/any-angle/replanning/hierarchy baseline instead of replaying `navmesh-exact-mesh-adapter-v0`
 - `benchmark-harness-foundation`: ready; `C001` through `C006` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the next cycle is optional until another reporting bottleneck is real
-- `grand-plan-integration`: ready; `C001` is closed, `docs/grand-plan-v0.md` is the completed roadmap baseline for the now-landed post-adapter wave, and the next cycle should rerank the next bounded wave from current repo state
+- `grand-plan-integration`: ready; `C004` is closed, `docs/grand-plan-v1.md` is the current rerank baseline, `anya-v0` is now implemented, and the next cycle should rerank `field-d-star-v0` against a narrower post-`tra-star-v0` practical-navmesh follow-on
 
 ## Blockers
 - (none)
@@ -136,3 +137,163 @@ Last updated: 2026-03-15T11:55:42Z
 - `loops/pathfinding-algorithm-bakeoff/artifacts/C070-continuous-benchmark-selection-keep.md` captures the next continuous selection cycle and emits `specs/continuous-algorithm-comparison-benchmark-v0/` before the lane adds another continuous family.
 - `loops/correctness-oracle-matrix/artifacts/C004-uniform-benchmark-correctness-selection-keep.md` captures the uniform benchmark smoke-correctness packet that now gives both frozen benchmark packs manifest-backed oracle coverage.
 - `loops/benchmark-harness-foundation/artifacts/C006-benchmark-candidate-wave-reporting-keep.md` captures the kept same-algorithm candidate-wave packet and closes the current harness refill branch.
+
+## 2026-03-15 — practical-navmesh descendant selection
+
+- Selection closed: the broad `channel-search-family-v0` branch narrows to one bounded descendant, `channel-search-v0`.
+- Keep deferred: `TA*`, `TRA*`, repeated-refinement variants, and preprocessing-heavy acceleration.
+- Implementation now proceeds via `specs/channel-search-v0/` rather than reopening the family packet.
+
+## 2026-03-15 — channel-search-v0 landed
+
+- The bounded pragmatic navmesh descendant `channel-search-v0` is now implemented.
+- Follow-on recommendation: run a short selection loop that emits `ta-star-v0` as the next bounded descendant.
+- Keep deferred: `TRA*`, preprocessing-heavy acceleration, and any rebundled `channel-search-family-v0` packet.
+
+## 2026-03-15 — ta-star-selection C001 reserved
+
+- Active loop: `loops/ta-star-selection/`
+- Cycle: `C001`
+- Owner: `worker:019cf1ed-3da0-7083-be8e-78c7f5d7c5ce`
+- Lock: `spec:ta-star-v0`
+- Objective: emit a bounded `ta-star-v0` packet if repository evidence supports `TA*` as the next repeated-refinement pragmatic navmesh descendant after `channel-search-v0`.
+
+## 2026-03-15 — ta-star-selection complete
+
+- `loops/ta-star-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/ta-star-v0/`.
+- Next active work: `specs/ta-star-v0/tasks.md` `T001` reserved for `worker:019cf1f3-b3df-78a0-8ca5-56a87efb7ab4`.
+
+## 2026-03-15 — ta-star-v0 landed
+
+- `ta-star-v0` is now implemented and closed.
+- There is no next ready practical-navmesh spec yet.
+- The next honest move is another short narrowing loop for the third pragmatic navmesh descendant after `ta-star-v0`.
+
+## 2026-03-15 — post-ta-star scout result
+
+- Read-only scouting after `ta-star-v0` indicates the next honest packet is likely a prepared-navmesh substrate packet, not direct `TRA*` implementation.
+- Reason: pragmatic navmesh preprocessing is still missing a builder/prepared control surface analogous to the repo's existing preprocessing patterns.
+- Next autonomous step should be a short narrowing loop that emits that substrate spec.
+
+## 2026-03-15 — prepared-navmesh-selection C001 reserved
+
+- Active loop: `loops/prepared-navmesh-selection/`
+- Cycle: `C001`
+- Owner: `worker:019cf209-bd0c-7ac1-98ba-5728308d07b7`
+- Lock: `spec:prepared-navmesh-foundation-v0`
+- Objective: determine whether `prepared-navmesh-foundation-v0` is the next bounded prerequisite before any direct `TRA*` packet.
+
+## 2026-03-15 — prepared-navmesh-selection complete
+
+- `loops/prepared-navmesh-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/prepared-navmesh-foundation-v0/`.
+- Recommended next reservation: `T001` in `specs/prepared-navmesh-foundation-v0/tasks.md`.
+
+## 2026-03-15 — prepared-navmesh-foundation-v0 active
+
+- Active spec work: `prepared-navmesh-foundation-v0` `T001`
+- Owner: `worker:019cf216-772e-7e22-85f3-75c963cd78c2`
+- Follow-on remains unchanged until the substrate lands: keep direct `TRA*` deferred.
+
+## 2026-03-15 — prepared-navmesh-foundation-v0 landed
+
+- `prepared-navmesh-foundation-v0` is now implemented and closed.
+- The repo now has a reusable prepared-navmesh builder/artifact substrate for later descendants.
+- The next honest step is a new descendant-selection pass on top of this substrate, not a rebundled family packet.
+
+## 2026-03-15 — tra-star-selection C001 reserved
+
+- Active loop: `loops/tra-star-selection/`
+- Cycle: `C001`
+- Owner: `worker:019cf21f-4c88-7422-a2d8-e8e6c5e17ef4`
+- Lock: `spec:tra-star-v0`
+- Objective: determine whether `tra-star-v0` is now the next bounded descendant on top of the prepared-navmesh substrate.
+
+## 2026-03-15 — tra-star-selection complete
+
+- `loops/tra-star-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/tra-star-v0/`.
+- Next active work: `specs/tra-star-v0/tasks.md` `T001` reserved for `worker:019cf226-3d36-7113-a661-71a136792b8d`.
+
+## 2026-03-15 — tra-star-v0 landed
+
+- `tra-star-v0` is now implemented and closed.
+- The first bounded preprocessing-aware pragmatic-navmesh descendant is in place on top of the prepared substrate.
+- Any next move should start from the now-landed descendant set rather than reopening the deferred family packet.
+
+## 2026-03-15 — grand-plan-integration C004 complete
+
+- `loops/grand-plan-integration/` cycle `C004` completed with `emit-spec`.
+- Emitted packet: `specs/anya-v0/`.
+- Next active work: reserve `T001` in `specs/anya-v0/tasks.md`.
+
+## 2026-03-15 — anya-v0 T001 reserved
+
+- Active spec work: `anya-v0` `T001`.
+- Owner: `worker:019cf268-deca-7f73-b490-847ffc57385f`.
+- Follow-on remains unchanged until the packet lands: keep `field-d-star-v0` and broader pragmatic-navmesh family rebundling deferred.
+
+## 2026-03-15 — anya-v0 landed
+
+- `anya-v0` is now implemented and closed.
+- The any-angle lane now has landed bounded descendants for `theta-star`, `lazy-theta-star`, and `anya` on the shared public contract.
+- The next honest move is to reopen `grand-plan-integration` for a fresh rerank, not to guess between `field-d-star-v0` and the next pragmatic-navmesh follow-on.
+
+## 2026-03-15 — grand-plan-integration C005 blocked
+
+- `loops/grand-plan-integration/` cycle `C005` completed with `blocked`.
+- Exact blocker: `field-d-star-v0` still needs float/interpolated replanning surface widening, while practical navmesh still needs a short narrowing loop to pick one concrete post-`tra-star-v0` descendant.
+- Next active loop: `loops/post-tra-star-selection/` `C001`.
+
+## 2026-03-15 — post-tra-star-selection ready
+
+- Active loop: `loops/post-tra-star-selection/`.
+- Status: ready.
+- Objective: determine whether one concrete post-`tra-star-v0` practical-navmesh descendant can now be emitted honestly.
+
+## 2026-03-15 — post-tra-star-selection complete
+
+- `loops/post-tra-star-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/tra-star-portal-transition-cache-v0/`.
+- Ranked above nearest practical-navmesh alternatives because it reuses the
+  landed prepared substrate and current navmesh benchmark/report surfaces
+  without requiring another substrate or policy-family narrowing loop.
+- Keep deferred: waypoint-database descendants, broader cross-query cache
+  bundles, mesh-repartitioning substrate work, and rebundled
+  `Channel Search` / `TA*` / `TRA*` rollout.
+
+## 2026-03-15 — tra-star-portal-transition-cache-v0 packet closed
+
+- Packet `specs/tra-star-portal-transition-cache-v0/` is now implemented and
+  closed through `T001`-`T003`.
+- Bounded navmesh capture/benchmark support for
+  `tra-star-portal-transition-cache` landed on existing preprocess/query
+  surfaces, and the canonical artifact is:
+  `artifacts/benchmark-reports/tra-star-portal-transition-cache-navmesh-benchmark-pack-v0-alpha.json`.
+- Defer stance unchanged: keep `field-d-star-v0` deferred until
+  float/interpolated widening is justified, and keep broader practical-navmesh
+  family rebundling deferred.
+
+## 2026-03-15 -- waypoint-database-selection ready
+
+- Active loop: `loops/waypoint-database-selection/`.
+- Status: ready.
+- Objective: choose one concrete waypoint-database construction/invalidation policy for the next reuse-first post-cache practical-navmesh descendant.
+
+## 2026-03-15 -- waypoint-database-selection complete
+
+- `loops/waypoint-database-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/tra-star-waypoint-database-static-v0/`.
+- Chosen policy: deterministic static waypoint database built from prepared portal connectivity at prepare-time, with rebuild-only invalidation when the prepared artifact is rebuilt.
+- Why this outranked nearest waypoint alternatives:
+  - reuse-first fit on landed prepared substrate and current navmesh preprocess/query benchmark-report surfaces
+  - one bounded policy packet now, no unresolved lazy/adaptive waypoint tuning branch inside the emitted scope
+  - no reopening of cross-query family bundles or mesh-repartitioning work
+- Recommended next action: reserve `specs/tra-star-waypoint-database-static-v0/tasks.md` `T001`.
+
+## 2026-03-15 — tra-star-waypoint-database-static-v0 landed
+
+- `waypoint-database-selection/C001` emitted `tra-star-waypoint-database-static-v0`, and that packet is now implemented and closed.
+- The practical-navmesh lane now has another bounded reuse-first descendant above the prepared substrate.
+- Next honest move is a fresh rerank, not another guessed family follow-on.

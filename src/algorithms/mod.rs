@@ -1,9 +1,15 @@
+pub mod anya;
 pub mod astar;
 pub mod bfs;
 pub mod bidirectional_bfs;
+pub mod channel_search;
+pub mod d_star_lite;
 pub mod dijkstra;
 pub mod hpastar;
 pub mod jump_point_search;
+pub mod lazy_theta_star;
 pub mod lifelong_planning_astar;
 pub mod rectangular_symmetry_reduction;
+pub mod ta_star;
 pub mod theta_star;
+pub mod tra_star;

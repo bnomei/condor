@@ -1,12 +1,11 @@
 # Charter -- grand-plan-integration
 
 Meta:
-- Loop: grand-plan-integration -- Tavily-backed roadmap integration for the
-  next six single-agent expansion lanes
+- Loop: grand-plan-integration -- repo-grounded rerank for the next
+  post-practical-navmesh packet
 - Kind: explore
-- Status: paused
-- Depends on: `map-corpus-excavation`, `correctness-oracle-matrix`,
-  `benchmark-harness-foundation`, `pathfinding-algorithm-bakeoff`
+- Status: ready
+- Depends on: `pathfinding-algorithm-bakeoff`
 - Mutable surfaces:
   - `docs/`
   - `specs/`
@@ -21,64 +20,70 @@ Meta:
 
 ## Objective
 
-- Turn the current roadmap discussion into a durable program packet that
-  records ordering, research basis, explicit defers, and implementation-ready
-  specs for the next six planned lanes.
+- Rerank the first post-practical-navmesh bounded packet from the updated
+  any-angle, replanning, practical-navmesh, hierarchy, and exact-continuous
+  baseline, then emit exactly one next implementation-ready spec only if repo
+  evidence clearly outranks the alternatives.
 
 ## Success metric
 
-- Primary metric: one repo-tracked roadmap document plus six emitted
-  implementation-ready specs that agree on sequencing and dependencies
+- Primary metric: one repo-tracked roadmap update plus one emitted ready spec
+  that records explicit defers and a delegation-ready first task
 - Secondary metrics:
-  - explicit defer list
-  - Tavily-backed source traceability
-  - alignment with the current `navmesh-exact-mesh-adapter-v0` checkpoint
+  - one durable loop result for the reopened rerank
+  - explicit ranking against the nearest alternatives
+  - no broad family rebundling
 
 ## Baseline
 
-- Source: `docs/pathfinding-program.md` plus the paused
-  `pathfinding-algorithm-bakeoff` checkpoint at `navmesh-exact-mesh-adapter-v0`
-- Value: program direction exists, but the next-wave sequencing is not yet
-  encoded as a durable loop/spec packet
-- Comparison rule: keep only a roadmap packet that is more actionable than the
-  suggestion docs and more coherent than a loose backlog
+- Source: `docs/grand-plan-v1.md`, `specs/index.md`, `specs/_handoff.md`, and
+  `loops/_handoff.md`
+- Value: the earlier rerank is now stale because `d-star-lite-v0`,
+  `lazy-theta-star-v0`, `channel-search-v0`, `ta-star-v0`,
+  `prepared-navmesh-foundation-v0`, and `tra-star-v0` are all landed
+- Comparison rule: keep only a rerank packet that names one next spec and
+  explains why the nearest alternatives remain deferred
 
 ## Evaluator
 
 - Command(s):
-  - repo search and artifact consistency checks
+  - repo search and control-plane consistency checks
 - Expected artifacts:
-  - one roadmap doc under `docs/`
+  - one reranked roadmap doc under `docs/`
   - one loop record under `loops/grand-plan-integration/`
-  - six ready specs under `specs/`
+  - at most one emitted ready spec under `specs/`
 - Time budget: one bounded planning cycle
 
 ## Keep / Revert Rule
 
 - Keep if:
-  - the new packet records a coherent order, preserves the current adapter
-    checkpoint, and emits bounded specs instead of wishlist prose
+  - the rerank emits exactly one bounded next packet
+  - the rerank stays consistent with the current handoff state
+  - the emitted packet leaves broader family bundles and surface widens
+    explicitly deferred
 - Revert if:
-  - the packet contradicts current handoff state
-  - the packet forces deferred categories back into scope
-  - the packet emits specs that still hide major contract questions
+  - the rerank cannot distinguish a single next packet from the nearest
+    alternatives
+  - the proposed packet needs another public contract change before it is
+    implementation-ready
+  - the packet reopens a broad family branch instead of choosing one bounded
+    descendant
 
 ## Promotion Gate
 
-- Emit specs once the research-backed roadmap can name concrete write scopes,
-  dependencies, and validation paths for each of the six items.
+- Emit a spec only when one candidate clearly reuses the current public
+  surface with bounded write scope, explicit defers, and a delegation-ready
+  `T001`.
 
 ## Stop Conditions
 
-- the repo still lacks enough local evidence to choose between contract shapes
-- the current paused navmesh adapter checkpoint would be invalidated by the
-  roadmap packet
-- the research basis remains too broad to distill into bounded specs
+- the repo evidence cannot rank `Anya`, `FieldDStar`, and the next
+  pragmatic-navmesh follow-on cleanly
+- the strongest candidate still requires movement-model or contract widening
+- reopening exact-continuous or benchmark refill work becomes necessary before
+  any bounded next packet can be justified
 
 ## Emit spec if
 
-- benchmark atlas ingestion and pack/report widening become bounded
-- current 4-way grid reachability can land without API redesign
-- any-angle, practical navmesh, replanning, or hierarchical work can be
-  expressed as explicit contract packets
-
+- `Anya` or another single descendant clearly reuses the current public
+  surface without another contract change

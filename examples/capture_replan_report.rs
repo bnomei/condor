@@ -1,12 +1,12 @@
 use std::{
     error::Error,
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
 use condor::{
-    Grid, LifelongPlanningAStar, Point, SearchRequest, load_replan_trace_pack,
+    DStarLite, Grid, LifelongPlanningAStar, Point, SearchRequest, load_replan_trace_pack,
     replanning::GridReplanner,
 };
 use serde::Serialize;
@@ -37,9 +37,11 @@ struct StepReport {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    let algorithm = algorithm_from_args();
+    let mut replanner = algorithm.into_replanner();
+
     let pack = load_replan_trace_pack()?;
     let pack_id = pack.pack_id.clone();
-    let mut replanner = LifelongPlanningAStar::new();
 
     let mut trace_reports = Vec::new();
     for trace in &pack.traces {
@@ -111,9 +113,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         traces: trace_reports,
     };
 
-    let output_path = Path::new("artifacts")
-        .join("benchmark-reports")
-        .join(format!("{}-{}.json", replanner.name(), pack_id));
+    let output_path = output_path(replanner.name(), &pack_id);
 
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -124,4 +124,46 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("{}", output_path.display());
 
     Ok(())
+}
+
+#[derive(Debug, Clone, Copy)]
+enum ReplannerKind {
+    LpaStar,
+    DStarLite,
+}
+
+impl ReplannerKind {
+    fn from_args() -> Self {
+        let mut args = std::env::args();
+        let _ = args.next();
+        match args.next().as_deref() {
+            None => Self::LpaStar,
+            Some("lpa-star") => Self::LpaStar,
+            Some("d-star-lite") => Self::DStarLite,
+            Some(other) => {
+                panic!("unrecognized replanner '{other}'; usage: {}", usage());
+            }
+        }
+    }
+
+    fn into_replanner(self) -> Box<dyn GridReplanner> {
+        match self {
+            Self::LpaStar => Box::new(LifelongPlanningAStar::new()),
+            Self::DStarLite => Box::new(DStarLite::new()),
+        }
+    }
+}
+
+fn algorithm_from_args() -> ReplannerKind {
+    ReplannerKind::from_args()
+}
+
+fn output_path(algorithm_name: &str, pack_id: &str) -> PathBuf {
+    Path::new("artifacts")
+        .join("benchmark-reports")
+        .join(format!("{}-{pack_id}.json", algorithm_name))
+}
+
+fn usage() -> &'static str {
+    "cargo run --example capture_replan_report [lpa-star|d-star-lite]"
 }

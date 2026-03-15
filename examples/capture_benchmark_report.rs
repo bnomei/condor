@@ -7,10 +7,12 @@ use std::{
 };
 
 use condor::{
-    AStar, AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePathfinder, Bfs,
-    BidirectionalBfs, Dijkstra, JumpPointSearch, NavmeshBenchmarkPack, NavmeshPathfinder,
-    Pathfinder, Polyanya, PolygonPathfinder, PolygonSearchRequest, PolygonSearchResult,
-    RectangularSymmetryReduction, SearchRequest, SearchResult, ThetaStar,
+    AStar, AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePathfinder, Anya, Bfs,
+    BidirectionalBfs, ChannelSearch, Dijkstra, JumpPointSearch, LazyThetaStar,
+    NavmeshBenchmarkPack, NavmeshPathfinder, Pathfinder, Polyanya, PolygonPathfinder,
+    PolygonSearchRequest, PolygonSearchResult, PreparedNavmeshBuilder,
+    RectangularSymmetryReduction, SearchRequest, SearchResult, TAStar, TRAStarBuilder,
+    TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseStaticBuilder, ThetaStar,
     TopologicalFractureSearch, VisibilityGraph, benchmark_capture::resolve_estimate_coverage,
     benchmark_scenario_pack::BenchmarkScenarioPack, load_any_angle_benchmark_pack,
     load_navmesh_benchmark_pack, load_polygon_scene_pack, polygonal::PolygonScenePack,
@@ -177,8 +179,21 @@ fn finalize_selection(
         (None, Some(AlgorithmKind::VisibilityGraph | AlgorithmKind::TopologicalFractureSearch)) => {
             PackKind::Continuous
         }
-        (None, Some(AlgorithmKind::Polyanya)) => PackKind::Navmesh,
-        (None, Some(AlgorithmKind::ThetaStar)) => PackKind::AnyAngle,
+        (
+            None,
+            Some(
+                AlgorithmKind::Polyanya
+                | AlgorithmKind::ChannelSearch
+                | AlgorithmKind::TAStar
+                | AlgorithmKind::TRAStar
+                | AlgorithmKind::TRAStarPortalTransitionCache
+                | AlgorithmKind::TRAStarWaypointDatabaseStatic,
+            ),
+        ) => PackKind::Navmesh,
+        (
+            None,
+            Some(AlgorithmKind::ThetaStar | AlgorithmKind::LazyThetaStar | AlgorithmKind::Anya),
+        ) => PackKind::AnyAngle,
         (None, _) => PackKind::Uniform,
     };
     let algorithm = algorithm.unwrap_or_else(|| AlgorithmKind::default_for_pack(pack_kind));
@@ -234,7 +249,7 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|theta-star] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|theta-star|lazy-theta-star|anya] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -596,7 +611,14 @@ pub enum AlgorithmKind {
     VisibilityGraph,
     TopologicalFractureSearch,
     Polyanya,
+    ChannelSearch,
+    TAStar,
+    TRAStar,
+    TRAStarPortalTransitionCache,
+    TRAStarWaypointDatabaseStatic,
     ThetaStar,
+    LazyThetaStar,
+    Anya,
 }
 
 impl AlgorithmKind {
@@ -612,7 +634,14 @@ impl AlgorithmKind {
             Self::VisibilityGraph => "visibility-graph",
             Self::TopologicalFractureSearch => "topological-fracture-search",
             Self::Polyanya => "polyanya",
+            Self::ChannelSearch => "channel-search",
+            Self::TAStar => "ta-star",
+            Self::TRAStar => "tra-star",
+            Self::TRAStarPortalTransitionCache => "tra-star-portal-transition-cache",
+            Self::TRAStarWaypointDatabaseStatic => "tra-star-waypoint-database-static",
             Self::ThetaStar => "theta-star",
+            Self::LazyThetaStar => "lazy-theta-star",
+            Self::Anya => "anya",
         }
     }
 
@@ -650,8 +679,20 @@ impl AlgorithmKind {
                 self,
                 Self::VisibilityGraph | Self::TopologicalFractureSearch
             ),
-            PackKind::Navmesh => matches!(self, Self::Polyanya),
-            PackKind::AnyAngle => matches!(self, Self::ThetaStar),
+            PackKind::Navmesh => {
+                matches!(
+                    self,
+                    Self::Polyanya
+                        | Self::ChannelSearch
+                        | Self::TAStar
+                        | Self::TRAStar
+                        | Self::TRAStarPortalTransitionCache
+                        | Self::TRAStarWaypointDatabaseStatic
+                )
+            }
+            PackKind::AnyAngle => {
+                matches!(self, Self::ThetaStar | Self::LazyThetaStar | Self::Anya)
+            }
         }
     }
 
@@ -688,6 +729,20 @@ impl AlgorithmKind {
     ) -> condor::NavmeshSearchResult {
         match self {
             Self::Polyanya => Polyanya.search(navmesh, query),
+            Self::ChannelSearch => ChannelSearch.search(navmesh, query),
+            Self::TAStar => TAStar.search(navmesh, query),
+            Self::TRAStar => TRAStarBuilder
+                .preprocess(navmesh)
+                .expect("TRA* preprocess should succeed on navmesh scenarios")
+                .search(query),
+            Self::TRAStarPortalTransitionCache => TRAStarPortalTransitionCacheBuilder
+                .preprocess(navmesh)
+                .expect("cached TRA* preprocess should succeed on navmesh scenarios")
+                .search(query),
+            Self::TRAStarWaypointDatabaseStatic => TRAStarWaypointDatabaseStaticBuilder
+                .preprocess(navmesh)
+                .expect("waypoint-database TRA* preprocess should succeed on navmesh scenarios")
+                .search(query),
             _ => unreachable!("unsupported algorithm for navmesh search"),
         }
     }
@@ -699,6 +754,8 @@ impl AlgorithmKind {
     ) -> condor::AnyAngleSearchResult {
         match self {
             Self::ThetaStar => ThetaStar.search(grid, request),
+            Self::LazyThetaStar => LazyThetaStar.search(grid, request),
+            Self::Anya => Anya.search(grid, request),
             _ => unreachable!("unsupported algorithm for any-angle search"),
         }
     }
@@ -718,7 +775,14 @@ impl std::str::FromStr for AlgorithmKind {
             "visibility-graph" => Ok(Self::VisibilityGraph),
             "topological-fracture-search" => Ok(Self::TopologicalFractureSearch),
             "polyanya" => Ok(Self::Polyanya),
+            "channel-search" => Ok(Self::ChannelSearch),
+            "ta-star" => Ok(Self::TAStar),
+            "tra-star" => Ok(Self::TRAStar),
+            "tra-star-portal-transition-cache" => Ok(Self::TRAStarPortalTransitionCache),
+            "tra-star-waypoint-database-static" => Ok(Self::TRAStarWaypointDatabaseStatic),
             "theta-star" => Ok(Self::ThetaStar),
+            "lazy-theta-star" => Ok(Self::LazyThetaStar),
+            "anya" => Ok(Self::Anya),
             _ => Err(format!("unsupported algorithm '{value}'")),
         }
     }

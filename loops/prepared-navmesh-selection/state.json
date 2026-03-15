@@ -1,0 +1,25 @@
+{
+  "loop_id": "prepared-navmesh-selection",
+  "kind": "explore",
+  "status": "completed",
+  "current_cycle": null,
+  "owner": null,
+  "resource_locks": [
+    "spec:prepared-navmesh-foundation-v0"
+  ],
+  "mutable_surfaces": [
+    "loops/prepared-navmesh-selection/",
+    "specs/prepared-navmesh-foundation-v0/"
+  ],
+  "started_at": "2026-03-15T15:07:34+00:00",
+  "updated_at": "2026-03-15T15:11:52+00:00",
+  "latest_baseline": "Post-ta-star scouting indicates a prepared-navmesh substrate packet is more honest than direct TRA*.",
+  "best_result": "C001 emitted specs/prepared-navmesh-foundation-v0/ as the reusable builder/prepared substrate required before any direct TRA* descendant.",
+  "next_action": "Reserve T001 in specs/prepared-navmesh-foundation-v0/tasks.md to implement the reusable prepared-navmesh builder/control surface.",
+  "blocked_reason": null,
+  "last_result_path": "specs/prepared-navmesh-foundation-v0/",
+  "emitted_specs": [
+    "prepared-navmesh-foundation-v0"
+  ],
+  "progress_signature": "C001 emitted prepared-navmesh-foundation-v0 as the builder/prepared substrate before TRA*"
+}

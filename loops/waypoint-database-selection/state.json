@@ -1,0 +1,25 @@
+{
+  "loop_id": "waypoint-database-selection",
+  "kind": "explore",
+  "status": "completed",
+  "current_cycle": null,
+  "owner": null,
+  "resource_locks": [
+    "spec:tra-star-waypoint-database-static-v0"
+  ],
+  "mutable_surfaces": [
+    "loops/waypoint-database-selection/",
+    "specs/tra-star-waypoint-database-static-v0/"
+  ],
+  "started_at": "2026-03-15T18:16:02Z",
+  "updated_at": "2026-03-15T18:16:02Z",
+  "latest_baseline": "post-tra-star-selection/C002 blocked on unresolved waypoint-database construction/invalidation policy narrowing after tra-star-portal-transition-cache-v0 landed.",
+  "best_result": "C001 emitted specs/tra-star-waypoint-database-static-v0/ by choosing one static construction policy with rebuild-only invalidation.",
+  "next_action": "Reserve tra-star-waypoint-database-static-v0/T001 to implement the bounded static waypoint-database descendant on prepared navmesh surfaces.",
+  "blocked_reason": null,
+  "last_result_path": "loops/waypoint-database-selection/results.jsonl",
+  "emitted_specs": [
+    "specs/tra-star-waypoint-database-static-v0/"
+  ],
+  "progress_signature": "C001 emit-spec -> tra-star-waypoint-database-static-v0 above lazy/hybrid waypoint policy variants"
+}

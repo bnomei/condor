@@ -1,0 +1,25 @@
+{
+  "loop_id": "ta-star-selection",
+  "kind": "explore",
+  "status": "completed",
+  "current_cycle": null,
+  "owner": "worker:019cf1ed-3da0-7083-be8e-78c7f5d7c5ce",
+  "resource_locks": [
+    "spec:ta-star-v0"
+  ],
+  "mutable_surfaces": [
+    "loops/ta-star-selection/",
+    "specs/ta-star-v0/"
+  ],
+  "started_at": "2026-03-15T14:36:26+00:00",
+  "updated_at": "2026-03-15T14:39:48+00:00",
+  "latest_baseline": "2026-03-15 post-channel-search scout recommends a short selection loop that emits ta-star-v0.",
+  "best_result": "C001 emitted specs/ta-star-v0/ as a bounded repeated-refinement TA* packet with explicit deferrals for TRA*, preprocessing-heavy acceleration, and family rebundling.",
+  "next_action": "Reserve T001 in specs/ta-star-v0/tasks.md for the implementation worker.",
+  "blocked_reason": null,
+  "last_result_path": "loops/ta-star-selection/results.jsonl",
+  "emitted_specs": [
+    "ta-star-v0"
+  ],
+  "progress_signature": "C001 emit-spec completed; T001 ready for reservation"
+}
