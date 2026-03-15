@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use crate::{
     Navmesh, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, Point2, PolygonPath,
@@ -7,6 +7,7 @@ use crate::{
 };
 
 const EPSILON: f64 = 1e-9;
+const ADAPTIVE_LRU_CAPACITY: usize = 256;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarBuilder;
@@ -181,6 +182,43 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseStaticBuilder {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TRAStarWaypointDatabaseLazyQueryBuilder;
+
+impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseLazyQueryBuilder {
+    type Map = PreparedTRAStarWaypointDatabaseLazyQuery;
+
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-lazy-query"
+    }
+
+    fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
+        let prepared = TRAStarBuilder.preprocess(navmesh)?;
+        Ok(PreparedTRAStarWaypointDatabaseLazyQuery::from_prepared(
+            prepared,
+        ))
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TRAStarWaypointDatabaseAdaptiveLruBuilder;
+
+impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseAdaptiveLruBuilder {
+    type Map = PreparedTRAStarWaypointDatabaseAdaptiveLru;
+
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-adaptive-lru"
+    }
+
+    fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
+        let prepared = TRAStarBuilder.preprocess(navmesh)?;
+        Ok(PreparedTRAStarWaypointDatabaseAdaptiveLru::from_prepared(
+            prepared,
+            ADAPTIVE_LRU_CAPACITY,
+        ))
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct CellWaypointEntry {
     to_cell: usize,
@@ -191,6 +229,59 @@ struct CellWaypointEntry {
 pub struct PreparedTRAStarWaypointDatabaseStatic {
     prepared: PreparedTRAStar,
     waypoint_database: BTreeMap<usize, Vec<CellWaypointEntry>>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreparedTRAStarWaypointDatabaseLazyQuery {
+    prepared: PreparedTRAStar,
+}
+
+#[derive(Debug, Default)]
+struct WaypointLruCache {
+    entries: BTreeMap<(usize, usize), Point2>,
+    order: VecDeque<(usize, usize)>,
+}
+
+impl WaypointLruCache {
+    fn get(&mut self, key: (usize, usize)) -> Option<Point2> {
+        let waypoint = self.entries.get(&key).copied()?;
+        self.promote(key);
+        Some(waypoint)
+    }
+
+    fn insert(&mut self, key: (usize, usize), waypoint: Point2, capacity: usize) {
+        if self.entries.insert(key, waypoint).is_some() {
+            self.promote(key);
+            return;
+        }
+
+        self.order.push_back(key);
+        while self.entries.len() > capacity {
+            if let Some(evicted) = self.order.pop_front() {
+                self.entries.remove(&evicted);
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    fn promote(&mut self, key: (usize, usize)) {
+        if let Some(position) = self.order.iter().position(|entry| *entry == key) {
+            let _ = self.order.remove(position);
+        }
+        self.order.push_back(key);
+    }
+}
+
+#[derive(Debug)]
+pub struct PreparedTRAStarWaypointDatabaseAdaptiveLru {
+    prepared: PreparedTRAStar,
+    capacity: usize,
+    waypoint_lru_cache: std::sync::Mutex<WaypointLruCache>,
 }
 
 impl PreparedTRAStarWaypointDatabaseStatic {
@@ -281,9 +372,201 @@ impl PreparedTRAStarWaypointDatabaseStatic {
     }
 }
 
+impl PreparedTRAStarWaypointDatabaseLazyQuery {
+    #[must_use]
+    pub fn builder() -> TRAStarWaypointDatabaseLazyQueryBuilder {
+        TRAStarWaypointDatabaseLazyQueryBuilder
+    }
+
+    #[must_use]
+    pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
+        &self.prepared
+    }
+
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        search_with_midpoint_seed(self, query, |corridor, cells| {
+            self.midpoint_seed_from_lazy_waypoint_database(cells, corridor)
+        })
+    }
+
+    fn from_prepared(prepared: PreparedTRAStar) -> Self {
+        Self { prepared }
+    }
+
+    fn lookup_or_insert_lazy_waypoint(
+        &self,
+        query_waypoint_database: &mut BTreeMap<usize, Vec<CellWaypointEntry>>,
+        from_cell: usize,
+        to_cell: usize,
+    ) -> Option<Point2> {
+        if let Some(entries) = query_waypoint_database.get(&from_cell)
+            && let Some(waypoint) = entries
+                .iter()
+                .find_map(|entry| (entry.to_cell == to_cell).then_some(entry.waypoint))
+        {
+            return Some(waypoint);
+        }
+
+        let waypoint = self
+            .prepared
+            .portal_between(from_cell, to_cell)
+            .map(|portal| crate::algorithms::channel_search::portal_midpoint(&portal))?;
+
+        query_waypoint_database
+            .entry(from_cell)
+            .or_default()
+            .push(CellWaypointEntry { to_cell, waypoint });
+
+        Some(waypoint)
+    }
+
+    fn midpoint_seed_from_lazy_waypoint_database(
+        &self,
+        cells: &[usize],
+        corridor: &crate::navmesh::corridor::NavmeshCorridor,
+    ) -> Vec<Point2> {
+        let mut query_waypoint_database: BTreeMap<usize, Vec<CellWaypointEntry>> = BTreeMap::new();
+
+        cells
+            .windows(2)
+            .enumerate()
+            .map(|(index, pair)| {
+                self.lookup_or_insert_lazy_waypoint(&mut query_waypoint_database, pair[0], pair[1])
+                    .or_else(|| {
+                        corridor.portals.get(index).copied().map(|portal| {
+                            crate::algorithms::channel_search::portal_midpoint(&portal)
+                        })
+                    })
+                    .unwrap_or(corridor.goal)
+            })
+            .collect()
+    }
+}
+
+impl PreparedTRAStarWaypointDatabaseAdaptiveLru {
+    #[must_use]
+    pub fn builder() -> TRAStarWaypointDatabaseAdaptiveLruBuilder {
+        TRAStarWaypointDatabaseAdaptiveLruBuilder
+    }
+
+    #[must_use]
+    pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
+        &self.prepared
+    }
+
+    #[must_use]
+    pub fn lru_capacity(&self) -> usize {
+        self.capacity
+    }
+
+    #[must_use]
+    pub fn retained_waypoint_count(&self) -> usize {
+        self.waypoint_lru_cache
+            .lock()
+            .expect("adaptive waypoint cache lock should not be poisoned")
+            .len()
+    }
+
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        search_with_midpoint_seed(self, query, |corridor, cells| {
+            self.midpoint_seed_from_adaptive_lru(cells, corridor)
+        })
+    }
+
+    fn from_prepared(prepared: PreparedTRAStar, capacity: usize) -> Self {
+        Self {
+            prepared,
+            capacity,
+            waypoint_lru_cache: std::sync::Mutex::new(WaypointLruCache::default()),
+        }
+    }
+
+    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
+        let mut cache = self
+            .waypoint_lru_cache
+            .lock()
+            .expect("adaptive waypoint cache lock should not be poisoned");
+        let key = (from_cell, to_cell);
+        if let Some(waypoint) = cache.get(key) {
+            return Some(waypoint);
+        }
+
+        let waypoint = self
+            .prepared
+            .portal_between(from_cell, to_cell)
+            .map(|portal| crate::algorithms::channel_search::portal_midpoint(&portal))?;
+        cache.insert(key, waypoint, self.capacity);
+        Some(waypoint)
+    }
+
+    fn midpoint_seed_from_adaptive_lru(
+        &self,
+        cells: &[usize],
+        corridor: &crate::navmesh::corridor::NavmeshCorridor,
+    ) -> Vec<Point2> {
+        cells
+            .windows(2)
+            .enumerate()
+            .map(|(index, pair)| {
+                self.lookup_or_insert_waypoint(pair[0], pair[1])
+                    .or_else(|| {
+                        corridor.portals.get(index).copied().map(|portal| {
+                            crate::algorithms::channel_search::portal_midpoint(&portal)
+                        })
+                    })
+                    .unwrap_or(corridor.goal)
+            })
+            .collect()
+    }
+}
+
 impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseStatic {
     fn name(&self) -> &'static str {
         "tra-star-waypoint-database-static"
+    }
+
+    fn navmesh(&self) -> &Navmesh {
+        self.prepared.navmesh()
+    }
+
+    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
+        self.prepared.neighbors(cell_index)
+    }
+
+    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
+        self.prepared.portals_from(cell_index)
+    }
+
+    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
+        self.prepared.portal_between(left_cell, right_cell)
+    }
+}
+
+impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseLazyQuery {
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-lazy-query"
+    }
+
+    fn navmesh(&self) -> &Navmesh {
+        self.prepared.navmesh()
+    }
+
+    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
+        self.prepared.neighbors(cell_index)
+    }
+
+    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
+        self.prepared.portals_from(cell_index)
+    }
+
+    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
+        self.prepared.portal_between(left_cell, right_cell)
+    }
+}
+
+impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseAdaptiveLru {
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-adaptive-lru"
     }
 
     fn navmesh(&self) -> &Navmesh {

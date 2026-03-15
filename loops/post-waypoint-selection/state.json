@@ -1,0 +1,29 @@
+{
+  "loop_id": "post-waypoint-selection",
+  "kind": "explore",
+  "status": "completed",
+  "current_cycle": null,
+  "owner": null,
+  "resource_locks": [
+    "spec:tra-star-waypoint-database-lazy-query-v0"
+  ],
+  "mutable_surfaces": [
+    "loops/post-waypoint-selection/",
+    "specs/index.md",
+    "specs/_handoff.md",
+    "loops/_handoff.md",
+    "docs/grand-plan-v1.md",
+    "specs/tra-star-waypoint-database-lazy-query-v0/"
+  ],
+  "started_at": "2026-03-15T18:44:00Z",
+  "updated_at": "2026-03-15T18:44:00Z",
+  "latest_baseline": "tra-star-waypoint-database-static-v0 is landed; grand-plan-integration/C006 is blocked on one unresolved post-waypoint practical-navmesh descendant selection gap.",
+  "best_result": "C001 emitted specs/tra-star-waypoint-database-lazy-query-v0/ by selecting query-local lazy waypoint insertion over broader adaptive/bundled waypoint policy variants.",
+  "next_action": "Reserve tra-star-waypoint-database-lazy-query-v0/T001.",
+  "blocked_reason": null,
+  "last_result_path": "loops/post-waypoint-selection/results.jsonl",
+  "emitted_specs": [
+    "specs/tra-star-waypoint-database-lazy-query-v0/"
+  ],
+  "progress_signature": "C001 emit-spec -> tra-star-waypoint-database-lazy-query-v0 above adaptive/multi-tier and bundled waypoint-policy alternatives"
+}

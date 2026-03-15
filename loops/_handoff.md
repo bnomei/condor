@@ -297,3 +297,54 @@ Last updated: 2026-03-15T18:27:24Z
 - `waypoint-database-selection/C001` emitted `tra-star-waypoint-database-static-v0`, and that packet is now implemented and closed.
 - The practical-navmesh lane now has another bounded reuse-first descendant above the prepared substrate.
 - Next honest move is a fresh rerank, not another guessed family follow-on.
+
+## 2026-03-15 — grand-plan-integration C006 blocked
+
+- `loops/grand-plan-integration/` cycle `C006` completed with `blocked`.
+- No spec emitted.
+- Comparison outcome: a direct bounded `FieldDStar`-branch widening packet is still under-narrowed, and the post-waypoint practical-navmesh branch still has no selected concrete next descendant.
+- Single unresolved control-plane gap: one concrete post-waypoint practical-navmesh descendant is not yet selected.
+- Leading next move: run `loops/post-waypoint-selection/` `C001`.
+- Defer stance unchanged: keep `field-d-star-v0` deferred until a bounded float/interpolated widening packet is itself narrowed.
+
+## 2026-03-15 — post-waypoint-selection C001 emit-spec
+
+- Active loop closed: `loops/post-waypoint-selection/` `C001` completed with
+  `emit-spec`.
+- Emitted packet: `specs/tra-star-waypoint-database-lazy-query-v0/`.
+- Why selected: smallest reuse-first post-waypoint practical-navmesh
+  descendant that stays bounded on landed prepared substrate and current
+  benchmark/report surfaces.
+- Defer stance: keep adaptive/multi-tier waypoint policy families, hybrid
+  waypoint bundles, mesh-repartitioning, and `field-d-star-v0` deferred.
+
+## 2026-03-15 — tra-star-waypoint-database-lazy-query-v0 landed
+
+- `specs/tra-star-waypoint-database-lazy-query-v0/` is now implemented and closed.
+- This resolves the emitted packet from `loops/post-waypoint-selection/` `C001`.
+- Next honest move: run `loops/grand-plan-integration/` for a fresh rerank after the post-waypoint lazy-query landing.
+- Keep deferred: `field-d-star-v0` widening, adaptive/multi-tier waypoint policy families, hybrid bundles, and mesh-repartitioning.
+
+## 2026-03-15 — grand-plan-integration C007 blocked
+
+- `loops/grand-plan-integration/` cycle `C007` completed with `blocked`; no spec emitted.
+- Post-lazy-query rerank result: `field-d-star-v0` remains deferred on bounded widening, and practical-navmesh still needs one concrete post-lazy-query descendant selection.
+- Single unresolved gap: one concrete reuse-first post-lazy-query practical-navmesh descendant is not selected.
+- Next honest move: run `loops/post-lazy-waypoint-selection/` `C001`.
+
+## 2026-03-15 — post-lazy-waypoint-selection C001 emit-spec
+
+- Active loop closed: `loops/post-lazy-waypoint-selection/` `C001` completed
+  with `emit-spec`.
+- Emitted packet: `specs/tra-star-waypoint-database-adaptive-lru-v0/`.
+- Why selected: smallest bounded post-lazy-query reuse-first practical-navmesh
+  descendant without reopening disallowed family bundles.
+- Defer stance: keep multi-tier/scored waypoint policy families, hybrid
+  bundles, mesh-repartitioning, and `field-d-star-v0` deferred.
+
+## 2026-03-15 — tra-star-waypoint-database-adaptive-lru-v0 landed
+
+- `specs/tra-star-waypoint-database-adaptive-lru-v0/` is now implemented and closed.
+- This resolves the emitted packet from `loops/post-lazy-waypoint-selection/` `C001`.
+- Next honest move: run `loops/grand-plan-integration/` for a fresh rerank after adaptive-LRU landing.
+- Keep deferred: `field-d-star-v0` widening, multi-tier/scored waypoint policy families, hybrid bundles, and mesh-repartitioning.

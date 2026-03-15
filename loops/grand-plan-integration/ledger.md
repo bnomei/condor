@@ -14,52 +14,68 @@ Meta:
 
 ## Current baseline
 
-- `docs/grand-plan-v1.md` is the governing rerank document for the current
-  post-foundation descendant wave.
-- `d-star-lite-v0`, `lazy-theta-star-v0`, `channel-search-v0`, `ta-star-v0`,
-  `prepared-navmesh-foundation-v0`, and `tra-star-v0` are landed.
-- The next honest packet is no longer encoded in the repo control plane until
-  this rerank closes.
+- `tra-star-waypoint-database-static-v0` is landed.
+- `field-d-star-v0` remains deferred because the replanning lane still treats
+  it as float/interpolated movement plus evaluation widening.
+- The post-waypoint practical-navmesh branch is still under-narrowed and has
+  no implementation-ready next packet.
 
 ## Best known result
 
-- `C004` emitted `anya-v0` as the next honest bounded packet after the
-  post-practical-navmesh rerank.
+- `C004` emitted `anya-v0` as the strongest prior post-practical-navmesh
+  packet.
+
+## Latest cycle result
+
+- `C006` completed with `blocked`.
+- No spec emitted.
+- Smallest honest next move: one more short practical-navmesh narrowing loop
+  after `tra-star-waypoint-database-static-v0`, not a direct `FieldDStar`
+  promotion.
 
 ## Active hypothesis
 
-- The next honest packet is `anya-v0`, not `field-d-star-v0` or broader
-  pragmatic-navmesh rebundling, because the any-angle lane already stabilizes
-  the public contract for `Anya` while the nearest alternatives still widen
-  semantics or bundle family policy.
+- A bounded `FieldDStar` surface-widening packet is still not narrowed enough
+  to emit as implementation-ready from the current control plane, while one
+  post-waypoint practical-navmesh descendant can likely be selected via a
+  narrower follow-on loop.
 
 ## In Flight
 
-- None. `C004` completed with `emit-spec`.
+- None.
 
 ## Blocked
 
-- None.
+- Unresolved control-plane gap: one concrete post-waypoint practical-navmesh
+  descendant is not yet selected.
 
 ## Next cycle
 
-- Reserve `T001` in `specs/anya-v0/tasks.md`.
+- Run `loops/post-waypoint-selection/` `C001` to select exactly one concrete
+  reuse-first post-waypoint practical-navmesh descendant.
 
 ## Spec candidates
 
-- `anya-v0` emitted in `C004`.
+- Deferred:
+  - `field-d-star-v0` until a bounded float/interpolated replanning-surface
+    widening packet is itself narrowed to implementation-ready scope.
+- Pending narrowing:
+  - one post-waypoint practical-navmesh descendant after
+    `tra-star-waypoint-database-static-v0`.
 
 ## Notes
 
-- `C003` remains the historical rerank that emitted `d-star-lite-v0`; its
-  artifact is now aligned to `artifacts/C003-next-wave-rerank-keep.md`.
-- `field-d-star-v0` stays second because the replanning control plane still
-  treats it as movement and evaluation widening.
-- further pragmatic-navmesh follow-on work stays deferred until one concrete
-  post-`tra-star-v0` descendant outranks broader family rebundling.
+- `C005` blocker was partially resolved by follow-on narrowing loops that
+  emitted `tra-star-portal-transition-cache-v0` and
+  `tra-star-waypoint-database-static-v0`.
+- `C006` keeps broad practical-navmesh family rebundling and ad hoc successor
+  guessing deferred.
 
-## 2026-03-15 — C005 blocked
+## 2026-03-15 — C007 blocked
 
-- `C005` did not emit a spec.
-- Blocker: `field-d-star-v0` still needs float/interpolated replanning surface widening, while the practical-navmesh lane still needs a short narrowing loop to pick one concrete post-`tra-star-v0` descendant.
-- Next action: run `loops/post-tra-star-selection/` `C001`.
+- `C007` completed with `blocked` and emitted no spec.
+- Comparison outcome after `tra-star-waypoint-database-lazy-query-v0` landing:
+  - `field-d-star-v0` remains deferred because no bounded float/interpolated replanning-surface widening packet is implementation-ready.
+  - practical-navmesh remains the leading lane, but the next concrete post-lazy-query descendant is not yet selected.
+- Single unresolved control-plane gap: one concrete reuse-first post-lazy-query practical-navmesh descendant remains unselected.
+- Smallest honest next move: run `loops/post-lazy-waypoint-selection/` `C001` to select exactly one concrete descendant.

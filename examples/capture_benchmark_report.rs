@@ -12,7 +12,8 @@ use condor::{
     NavmeshBenchmarkPack, NavmeshPathfinder, Pathfinder, Polyanya, PolygonPathfinder,
     PolygonSearchRequest, PolygonSearchResult, PreparedNavmeshBuilder,
     RectangularSymmetryReduction, SearchRequest, SearchResult, TAStar, TRAStarBuilder,
-    TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseStaticBuilder, ThetaStar,
+    TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
+    TRAStarWaypointDatabaseLazyQueryBuilder, TRAStarWaypointDatabaseStaticBuilder, ThetaStar,
     TopologicalFractureSearch, VisibilityGraph, benchmark_capture::resolve_estimate_coverage,
     benchmark_scenario_pack::BenchmarkScenarioPack, load_any_angle_benchmark_pack,
     load_navmesh_benchmark_pack, load_polygon_scene_pack, polygonal::PolygonScenePack,
@@ -187,7 +188,9 @@ fn finalize_selection(
                 | AlgorithmKind::TAStar
                 | AlgorithmKind::TRAStar
                 | AlgorithmKind::TRAStarPortalTransitionCache
-                | AlgorithmKind::TRAStarWaypointDatabaseStatic,
+                | AlgorithmKind::TRAStarWaypointDatabaseStatic
+                | AlgorithmKind::TRAStarWaypointDatabaseLazyQuery
+                | AlgorithmKind::TRAStarWaypointDatabaseAdaptiveLru,
             ),
         ) => PackKind::Navmesh,
         (
@@ -249,7 +252,7 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|theta-star|lazy-theta-star|anya] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|theta-star|lazy-theta-star|anya] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -616,6 +619,8 @@ pub enum AlgorithmKind {
     TRAStar,
     TRAStarPortalTransitionCache,
     TRAStarWaypointDatabaseStatic,
+    TRAStarWaypointDatabaseLazyQuery,
+    TRAStarWaypointDatabaseAdaptiveLru,
     ThetaStar,
     LazyThetaStar,
     Anya,
@@ -639,6 +644,8 @@ impl AlgorithmKind {
             Self::TRAStar => "tra-star",
             Self::TRAStarPortalTransitionCache => "tra-star-portal-transition-cache",
             Self::TRAStarWaypointDatabaseStatic => "tra-star-waypoint-database-static",
+            Self::TRAStarWaypointDatabaseLazyQuery => "tra-star-waypoint-database-lazy-query",
+            Self::TRAStarWaypointDatabaseAdaptiveLru => "tra-star-waypoint-database-adaptive-lru",
             Self::ThetaStar => "theta-star",
             Self::LazyThetaStar => "lazy-theta-star",
             Self::Anya => "anya",
@@ -688,6 +695,8 @@ impl AlgorithmKind {
                         | Self::TRAStar
                         | Self::TRAStarPortalTransitionCache
                         | Self::TRAStarWaypointDatabaseStatic
+                        | Self::TRAStarWaypointDatabaseLazyQuery
+                        | Self::TRAStarWaypointDatabaseAdaptiveLru
                 )
             }
             PackKind::AnyAngle => {
@@ -743,6 +752,20 @@ impl AlgorithmKind {
                 .preprocess(navmesh)
                 .expect("waypoint-database TRA* preprocess should succeed on navmesh scenarios")
                 .search(query),
+            Self::TRAStarWaypointDatabaseLazyQuery => TRAStarWaypointDatabaseLazyQueryBuilder
+                .preprocess(navmesh)
+                .expect(
+                    "lazy waypoint-database TRA* preprocess should succeed on navmesh scenarios",
+                )
+                .search(query),
+            Self::TRAStarWaypointDatabaseAdaptiveLru => {
+                TRAStarWaypointDatabaseAdaptiveLruBuilder
+                    .preprocess(navmesh)
+                    .expect(
+                        "adaptive-lru waypoint-database TRA* preprocess should succeed on navmesh scenarios",
+                    )
+                    .search(query)
+            }
             _ => unreachable!("unsupported algorithm for navmesh search"),
         }
     }
@@ -780,6 +803,10 @@ impl std::str::FromStr for AlgorithmKind {
             "tra-star" => Ok(Self::TRAStar),
             "tra-star-portal-transition-cache" => Ok(Self::TRAStarPortalTransitionCache),
             "tra-star-waypoint-database-static" => Ok(Self::TRAStarWaypointDatabaseStatic),
+            "tra-star-waypoint-database-lazy-query" => Ok(Self::TRAStarWaypointDatabaseLazyQuery),
+            "tra-star-waypoint-database-adaptive-lru" => {
+                Ok(Self::TRAStarWaypointDatabaseAdaptiveLru)
+            }
             "theta-star" => Ok(Self::ThetaStar),
             "lazy-theta-star" => Ok(Self::LazyThetaStar),
             "anya" => Ok(Self::Anya),

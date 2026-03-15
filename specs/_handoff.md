@@ -440,3 +440,55 @@ Last updated: 2026-03-15T18:27:24Z
 - Landed surfaces: `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_static_v0.rs`, `benches/baseline.rs`, and `examples/capture_benchmark_report.rs`.
 - Validation closed with `cargo test --test tra_star_waypoint_database_static_v0`, `cargo bench --bench baseline -- tra-star`, `cargo fmt --all`, and `cargo clippy --all-targets --all-features -- -D warnings`.
 - Next honest control-plane move is a fresh rerank between `field-d-star-v0` and the next post-waypoint practical-navmesh follow-on; do not guess the direct successor yet.
+
+## 2026-03-15 — grand-plan-integration C006 blocked
+
+- `loops/grand-plan-integration/` cycle `C006` completed with `blocked` and emitted no spec.
+- `field-d-star-v0` remains deferred because no bounded float/interpolated replanning-surface widening packet is narrowed enough yet.
+- Post-waypoint practical-navmesh remains under-narrowed with no implementation-ready successor after `tra-star-waypoint-database-static-v0`.
+- Single unresolved control-plane gap: one concrete post-waypoint practical-navmesh descendant is not yet selected.
+- Leading next move: run `loops/post-waypoint-selection/` `C001`.
+
+## 2026-03-15 — post-waypoint-selection C001 emit-spec
+
+- `loops/post-waypoint-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/tra-star-waypoint-database-lazy-query-v0/`.
+- Selection stayed constrained to reuse-first post-waypoint practical-navmesh
+  variants and chose query-local lazy waypoint insertion over adaptive/multi-
+  tier or bundled policy alternatives.
+- Next active work: reserve `T001` in
+  `specs/tra-star-waypoint-database-lazy-query-v0/tasks.md`.
+- Keep deferred: adaptive/multi-tier waypoint policy families, hybrid
+  waypoint-plus-bundle packets, mesh-repartitioning, and `field-d-star-v0`.
+
+## 2026-03-15 — tra-star-waypoint-database-lazy-query-v0 landed
+
+- `tra-star-waypoint-database-lazy-query-v0` is now implemented and closed.
+- Landed surfaces: `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_lazy_query_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`.
+- Defer stance remains: keep adaptive/multi-tier waypoint policy families, hybrid waypoint bundles, mesh-repartitioning, and `field-d-star-v0` deferred.
+- Next honest control-plane move: reopen `loops/grand-plan-integration/` for one fresh rerank from the new post-lazy-waypoint baseline.
+
+## 2026-03-15 — grand-plan-integration C007 blocked
+
+- `loops/grand-plan-integration/` cycle `C007` completed with `blocked` and emitted no spec.
+- `field-d-star-v0` remains deferred pending bounded float/interpolated replanning-surface widening.
+- Practical-navmesh is still the leading immediate lane, but one concrete post-lazy-query descendant remains unselected.
+- Single unresolved control-plane gap: select one concrete reuse-first post-lazy-query practical-navmesh descendant.
+- Next honest move: run `loops/post-lazy-waypoint-selection/` `C001`.
+
+## 2026-03-15 — post-lazy-waypoint-selection C001 emit-spec
+
+- `loops/post-lazy-waypoint-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/tra-star-waypoint-database-adaptive-lru-v0/`.
+- Selection stayed constrained to reuse-first post-lazy-query practical-navmesh
+  variants and chose fixed-capacity single-tier LRU waypoint retention over
+  multi-tier/scored or bundled policy alternatives.
+- Next active work: reserve `T001` in
+  `specs/tra-star-waypoint-database-adaptive-lru-v0/tasks.md`.
+
+## 2026-03-15 — tra-star-waypoint-database-adaptive-lru-v0 landed
+
+- `tra-star-waypoint-database-adaptive-lru-v0` is now implemented and closed.
+- Landed surfaces: `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_adaptive_lru_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`.
+- Defer stance remains: keep multi-tier/scored waypoint policy families, hybrid waypoint bundles, mesh-repartitioning, and `field-d-star-v0` deferred.
+- Next honest control-plane move: reopen `loops/grand-plan-integration/` for one fresh rerank from the post-adaptive-lru baseline.

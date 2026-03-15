@@ -55,26 +55,17 @@ Current state:
 - deferred specs:
   - (none)
 - ready specs:
-  - `tra-star-portal-transition-cache-v0`: bounded post-`tra-star-v0`
-    practical-navmesh descendant that adds one prepared `TRA*`
-    portal-transition cache strategy while deferring waypoint-database,
-    mesh-repartitioning, and broader cache-family rebundling
-  - `tra-star-waypoint-database-static-v0`: bounded post-cache
-    practical-navmesh descendant that adds one static prepared `TRA*`
-    waypoint-database construction policy with rebuild-only invalidation while
-    deferring lazy/adaptive waypoint policy families, mesh-repartitioning, and
-    broader cache-family rebundling
+  - (none)
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
   - `field-d-star-v0`: next dynamic-replanning descendant candidate now that
     `LifelongPlanningAStar` and `DStarLite` are landed, but the current
-    replanning docs still defer it behind movement/evaluation widening
-  - `channel-search-family-v0`: practical-navmesh follow-on family branch
-    after `tra-star-v0`; the first narrowed follow-on is now
-    `tra-star-portal-transition-cache-v0` and the next narrowed waypoint-policy
-    follow-on is now `tra-star-waypoint-database-static-v0`, while the broader
-    family packet stays deferred
+    replanning docs still defer it behind movement/evaluation widening, and no
+    bounded widening packet is narrowed enough to emit yet
+  - post-waypoint practical-navmesh descendant: one concrete reuse-first
+    successor after `tra-star-waypoint-database-adaptive-lru-v0` remains
+    unresolved and should be selected through a fresh rerank cycle
 
 - 2026-03-15: Added `channel-search-v0` as the bounded descendant of the deferred `channel-search-family-v0` branch. Scope is limited to static-navmesh, single-shot `Channel Search`; `TA*` and `TRA*` remain deferred.
 
@@ -90,3 +81,15 @@ Current state:
 - 2026-03-15: Emitted `tra-star-waypoint-database-static-v0` from `loops/waypoint-database-selection/` as the next concrete reuse-first post-cache practical-navmesh descendant. Scope is limited to one static prepared `TRA*` waypoint-database construction policy with rebuild-only invalidation; lazy/adaptive waypoint-policy families, mesh-repartitioning, broader cache-family bundles, and family rebundling stay deferred.
 
 - 2026-03-15: `tra-star-waypoint-database-static-v0` is now implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_static_v0.rs`, the widened navmesh capture surfaces in `examples/capture_benchmark_report.rs` and `benches/baseline.rs`, and the packet ledger in `specs/tra-star-waypoint-database-static-v0/tasks.md`.
+
+- 2026-03-15: `loops/grand-plan-integration/` `C006` reranked the post-waypoint baseline and closed `blocked` with no emitted spec. Leading next move is a short post-waypoint practical-navmesh narrowing loop to select one concrete descendant; `field-d-star-v0` remains deferred until a bounded float/interpolated widening packet is itself narrowed.
+
+- 2026-03-15: `loops/post-waypoint-selection/` `C001` emitted `tra-star-waypoint-database-lazy-query-v0` as the next concrete post-waypoint practical-navmesh descendant. Scope is limited to query-local lazy waypoint insertion on landed prepared `TRA*` surfaces; adaptive/multi-tier waypoint policy families, hybrid bundles, mesh-repartitioning, and `field-d-star-v0` remain deferred.
+
+- 2026-03-15: `tra-star-waypoint-database-lazy-query-v0` is now implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_lazy_query_v0.rs`, and the widened navmesh capture/benchmark surfaces in `examples/capture_benchmark_report.rs` plus `benches/baseline.rs`.
+
+- 2026-03-15: `loops/grand-plan-integration/` `C007` reranked after `tra-star-waypoint-database-lazy-query-v0` landed and closed `blocked`; no next packet is implementation-ready yet because one concrete post-lazy-query practical-navmesh descendant remains unselected, while `field-d-star-v0` remains deferred on bounded widening.
+
+- 2026-03-15: `loops/post-lazy-waypoint-selection/` `C001` emitted `tra-star-waypoint-database-adaptive-lru-v0` as the next concrete post-lazy-query practical-navmesh descendant. Scope is limited to fixed-capacity single-tier LRU waypoint retention on landed prepared `TRA*` surfaces; multi-tier/scored waypoint policy families, hybrid bundles, mesh-repartitioning, and `field-d-star-v0` remain deferred.
+
+- 2026-03-15: `tra-star-waypoint-database-adaptive-lru-v0` is now implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_adaptive_lru_v0.rs`, and the widened navmesh capture/benchmark surfaces in `examples/capture_benchmark_report.rs` plus `benches/baseline.rs`.

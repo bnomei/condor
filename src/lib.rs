@@ -34,8 +34,11 @@ pub use algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction
 pub use algorithms::ta_star::TAStar;
 pub use algorithms::theta_star::ThetaStar;
 pub use algorithms::tra_star::{
-    PreparedTRAStar, PreparedTRAStarPortalTransitionCache, PreparedTRAStarWaypointDatabaseStatic,
-    TRAStarBuilder, TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseStaticBuilder,
+    PreparedTRAStar, PreparedTRAStarPortalTransitionCache,
+    PreparedTRAStarWaypointDatabaseAdaptiveLru, PreparedTRAStarWaypointDatabaseLazyQuery,
+    PreparedTRAStarWaypointDatabaseStatic, TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
+    TRAStarWaypointDatabaseAdaptiveLruBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
+    TRAStarWaypointDatabaseStaticBuilder,
 };
 pub use any_angle::{
     AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePath, AnyAnglePathfinder,

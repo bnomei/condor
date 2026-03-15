@@ -159,3 +159,101 @@ Practical-navmesh ranked next move is now:
 
 `field-d-star-v0` remains deferred until float/interpolated replanning
 widening is justified.
+
+## 2026-03-15 control-plane delta (post-waypoint rerank)
+
+`loops/grand-plan-integration/` cycle `C006` reranked after
+`tra-star-waypoint-database-static-v0` landed and closed `blocked`.
+
+Comparison result:
+- bounded replanning-surface packet under the `FieldDStar` branch: not
+  implementation-ready yet because the widening scope is still under-narrowed
+- further post-waypoint practical-navmesh follow-on: also not yet
+  implementation-ready because one concrete descendant remains unselected
+
+Smallest honest next move is a short post-waypoint practical-navmesh narrowing
+loop that selects exactly one concrete reuse-first descendant.
+
+Defer stance remains:
+- keep `field-d-star-v0` deferred until a bounded float/interpolated widening
+  packet is itself narrowed to implementation-ready scope
+- keep broad practical-navmesh family rebundling and ad hoc successor guesses
+  deferred
+
+## 2026-03-15 control-plane delta (post-waypoint-selection)
+
+`loops/post-waypoint-selection/` cycle `C001` emitted one concrete next
+practical-navmesh descendant after
+`tra-star-waypoint-database-static-v0`:
+`specs/tra-star-waypoint-database-lazy-query-v0/`.
+
+Ranked practical-navmesh next move from this delta:
+1. `tra-star-waypoint-database-lazy-query-v0`
+2. adaptive or multi-tier waypoint policy variants (deferred)
+3. hybrid waypoint-plus-broader cache-family bundles (deferred)
+
+Why this outranks nearest alternatives now:
+- smallest reuse-first slice still open after the static waypoint packet
+- reuses landed prepared substrate and current navmesh preprocess/query report
+  surfaces
+- avoids reopening policy-family bundling and disallowed non-reuse branches
+
+## 2026-03-15 control-plane delta (lazy-query landing)
+
+`tra-star-waypoint-database-lazy-query-v0` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing the next
+practical-navmesh descendant directly.
+
+Defer stance unchanged:
+- keep `field-d-star-v0` deferred until a bounded float/interpolated widening
+  packet is narrowed
+- keep adaptive/multi-tier waypoint policy families, hybrid waypoint bundles,
+  and mesh-repartitioning deferred until selected by a later bounded loop
+
+## 2026-03-15 control-plane delta (C007 post-lazy-query rerank)
+
+`loops/grand-plan-integration/` cycle `C007` reranked after
+`tra-star-waypoint-database-lazy-query-v0` landed and closed `blocked`.
+
+Rerank result:
+- `field-d-star-v0` remains deferred because no bounded float/interpolated
+  replanning-surface widening packet is narrowed to implementation-ready scope
+- practical-navmesh remains the leading immediate lane, but one concrete
+  post-lazy-query descendant is still unselected
+
+Smallest honest next move: run `loops/post-lazy-waypoint-selection/` `C001`
+for one concrete reuse-first practical-navmesh descendant selection.
+
+## 2026-03-15 control-plane delta (post-lazy-waypoint-selection)
+
+`loops/post-lazy-waypoint-selection/` cycle `C001` emitted one concrete next
+practical-navmesh descendant after
+`tra-star-waypoint-database-lazy-query-v0`:
+`specs/tra-star-waypoint-database-adaptive-lru-v0/`.
+
+Ranked practical-navmesh next move from this delta:
+1. `tra-star-waypoint-database-adaptive-lru-v0`
+2. multi-tier/scored waypoint policy variants (deferred)
+3. hybrid waypoint-plus-broader cache-family bundles (deferred)
+
+Why this outranks nearest alternatives now:
+- smallest bounded adaptive follow-on after lazy-query insertion
+- reuses landed prepared substrate and current navmesh preprocess/query report
+  surfaces
+- keeps family rebundling and non-practical-navmesh branches deferred
+
+## 2026-03-15 control-plane delta (adaptive-lru landing)
+
+`tra-star-waypoint-database-adaptive-lru-v0` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing another direct
+practical-navmesh descendant.
+
+Defer stance unchanged:
+- keep `field-d-star-v0` deferred until a bounded float/interpolated widening
+  packet is narrowed
+- keep multi-tier/scored waypoint policy families, hybrid waypoint bundles,
+  and mesh-repartitioning deferred until selected by a later bounded loop
