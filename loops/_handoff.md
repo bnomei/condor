@@ -1,9 +1,17 @@
 # Loop handoff
 
-Last updated: 2026-03-15T18:27:24Z
+Last updated: 2026-03-15T20:05:53Z
 
 ## Current focus
-- `grand-plan-integration`: `C005` closed `blocked` after `anya-v0` landed; no implementation-ready packet exists yet because `field-d-star-v0` still needs float/interpolated replanning surface widening, while practical navmesh still needs a short narrowing loop.
+- `grand-plan-integration`: `C011` completed with `emit-spec` after
+  `interpolated-replanning-foundation-v0` landed; it emitted
+  `specs/field-d-star-v0/` as the next bounded replanning descendant, while
+  post-cost-aware practical-navmesh remains parked because no concrete
+  descendant exists yet.
+- `field-d-star-surface-selection`: `C001` completed with `emit-spec`; emitted
+  `specs/interpolated-replanning-foundation-v0/` as the concrete widening
+  packet before `field-d-star-v0`, and that packet is now landed.
+- `post-cost-aware-selection`: `C001` completed with `blocked`; no bounded post-cost-aware practical-navmesh descendant can be emitted honestly because the remaining repo-grounded options are still broader scored/cost-aware versus broader multi-tier families.
 - `post-tra-star-selection`: `C001` completed with `emit-spec`; emitted `specs/tra-star-portal-transition-cache-v0/` as one concrete post-`tra-star-v0` practical-navmesh descendant.
 - `pathfinding-algorithm-bakeoff`: `C071` closes `continuous-algorithm-comparison-benchmark-v0`, `C072` emits `continuous-shortest-path-map-v0`, `C073` keeps that packet after opening the repeated-query exact lane on the raw polygon-scene contract, `C074` emits `navmesh-foundation-v0`, `C075` keeps that packet after landing the deterministic manual navmesh substrate, `C076` emits `navmesh-exact-search-contract-v0`, `C077` emits `polyanya-v0`, and `C078` keeps that first exact navmesh algorithm wave; the emitted `C079` mesh-adapter checkpoint and its follow-on post-adapter program wave are now landed on `main`, so the next loop step is a fresh selection cycle rather than replaying the old emitted queue
 - `correctness-oracle-matrix`: `C004` closes `uniform-benchmark-correctness-fixture-pack-v0`, so both frozen benchmark packs now have manifest-backed smoke correctness while the toy fixtures keep the no-path surfaces
@@ -19,13 +27,15 @@ Last updated: 2026-03-15T18:27:24Z
 - `correctness-oracle-matrix`: ready; `C001` through `C004` are closed, both frozen benchmark packs now have manifest-backed smoke correctness, and the next cycle is optional until a new problem model, fixture schema, or deeper oracle surface becomes real
 - `pathfinding-algorithm-bakeoff`: ready; `C057` through `C079` are closed, the weighted grid lane is parked honestly in selection mode, the continuous polygon-scene foundation and six-scene evaluator are implemented, the first exact continuous pair is benchmarked canonically, the repeated-query exact lane is open, the deterministic manual navmesh substrate is implemented, the reusable exact navmesh evaluator is implemented, the first exact navmesh algorithm wave is kept, and the next cycle should rerank from the updated exact/practical/any-angle/replanning/hierarchy baseline instead of replaying `navmesh-exact-mesh-adapter-v0`
 - `benchmark-harness-foundation`: ready; `C001` through `C006` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the next cycle is optional until another reporting bottleneck is real
-- `grand-plan-integration`: ready; `C004` is closed, `docs/grand-plan-v1.md` is the current rerank baseline, `anya-v0` is now implemented, and the next cycle should rerank `field-d-star-v0` against a narrower post-`tra-star-v0` practical-navmesh follow-on
+- `grand-plan-integration`: parked; `C011` is closed with `emit-spec`,
+  `specs/field-d-star-v0/` is now the next ready packet, and the loop should
+  reopen only after that packet lands or the parked post-cost-aware
+  practical-navmesh lane gains one concrete descendant
 
 ## Blockers
 - (none)
 
 ## Next ready loops
-- `grand-plan-integration`
 - `pathfinding-algorithm-bakeoff`
 - `map-corpus-excavation`
 - `correctness-oracle-matrix`
@@ -348,3 +358,70 @@ Last updated: 2026-03-15T18:27:24Z
 - This resolves the emitted packet from `loops/post-lazy-waypoint-selection/` `C001`.
 - Next honest move: run `loops/grand-plan-integration/` for a fresh rerank after adaptive-LRU landing.
 - Keep deferred: `field-d-star-v0` widening, multi-tier/scored waypoint policy families, hybrid bundles, and mesh-repartitioning.
+
+## 2026-03-15 — grand-plan-integration C008 blocked
+
+- `loops/grand-plan-integration/` cycle `C008` completed with `blocked`; no spec emitted.
+- Post-adaptive-LRU rerank result: `field-d-star-v0` remains deferred on bounded float/interpolated widening, and practical-navmesh still needs one concrete post-adaptive-LRU descendant selection.
+- Single unresolved control-plane gap: one concrete reuse-first post-adaptive-LRU practical-navmesh descendant is not selected.
+- Next honest move: run one short post-adaptive-LRU practical-navmesh narrowing cycle and select exactly one concrete descendant.
+
+## 2026-03-15 — post-adaptive-lru-selection C001 emit-spec
+
+- `loops/post-adaptive-lru-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/tra-star-waypoint-database-two-tier-lru-v0/`.
+- Why selected: smallest bounded post-adaptive-LRU reuse-first practical-navmesh descendant that stays on landed prepared substrate and current benchmark/report surfaces.
+- Defer stance: keep scored/cost-aware waypoint-policy families, broader multi-tier variants beyond this one fixed shape, hybrid bundles, mesh-repartitioning, and `field-d-star-v0` deferred.
+
+## 2026-03-15 — tra-star-waypoint-database-two-tier-lru-v0 landed
+
+- Packet `specs/tra-star-waypoint-database-two-tier-lru-v0/` is now implemented and closed.
+- Landed surfaces: `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_two_tier_lru_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`.
+- Validation closed with `cargo test --test tra_star_waypoint_database_two_tier_lru_v0`, `cargo bench --bench baseline -- tra-star`, `cargo fmt --all`, and `cargo clippy --all-targets --all-features -- -D warnings`.
+- Next honest loop move: rerun `loops/grand-plan-integration/` for one fresh cross-lane rerank from the post-two-tier-LRU baseline.
+
+## 2026-03-15 — grand-plan-integration C009 blocked
+
+- `loops/grand-plan-integration/` cycle `C009` completed with `blocked`; no spec emitted.
+- Post-two-tier-LRU rerank result: `field-d-star-v0` remains deferred on bounded float/interpolated widening, and practical-navmesh still needs one concrete post-two-tier-LRU descendant selection.
+- Single unresolved control-plane gap: one concrete reuse-first post-two-tier-LRU practical-navmesh descendant is not selected.
+- Next honest move: run one short post-two-tier-LRU practical-navmesh narrowing cycle and select exactly one concrete descendant.
+
+## 2026-03-15 — post-two-tier-lru-selection C001 emit-spec
+
+- `loops/post-two-tier-lru-selection/` cycle `C001` completed with `emit-spec`.
+- Emitted packet: `specs/tra-star-waypoint-database-cost-aware-eviction-v0/`.
+- Why selected: smallest bounded post-two-tier-LRU reuse-first practical-navmesh descendant that stays on landed prepared substrate and current benchmark/report surfaces.
+- Defer stance: keep broader scored/cost-aware policy families, broader multi-tier families, hybrid bundles, mesh-repartitioning, and `field-d-star-v0` deferred.
+
+## 2026-03-15 — tra-star-waypoint-database-cost-aware-eviction-v0 landed
+
+- Packet `specs/tra-star-waypoint-database-cost-aware-eviction-v0/` is now implemented and closed.
+- Landed surfaces: `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_cost_aware_eviction_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`.
+- Validation closed with `cargo test --test tra_star_waypoint_database_cost_aware_eviction_v0`, `cargo bench --bench baseline -- tra-star`, `cargo fmt --all`, and `cargo clippy --all-targets --all-features -- -D warnings`.
+- Next honest loop move: rerun `loops/grand-plan-integration/` for one fresh cross-lane rerank from the post-cost-aware baseline.
+
+## 2026-03-15 — grand-plan-integration C010 blocked
+
+- `loops/grand-plan-integration/` cycle `C010` completed with `blocked`; no spec emitted.
+- Post-cost-aware rerank result: `field-d-star-v0` remains deferred on bounded float/interpolated widening, and practical-navmesh remains narrowed only to family-level post-cost-aware follow-ons.
+- Single unresolved control-plane gap: one concrete reuse-first post-cost-aware practical-navmesh descendant is not selected.
+- Next honest move: run one short post-cost-aware practical-navmesh narrowing cycle and keep blocked if the repo still cannot narrow beyond family-level buckets.
+
+## 2026-03-15 — post-cost-aware-selection C001 blocked
+
+- Active loop closed: `loops/post-cost-aware-selection/` `C001` completed with `blocked`.
+- No descendant emitted: the remaining repo-grounded post-cost-aware options are still broader scored/cost-aware versus broader multi-tier waypoint-policy families.
+- Current honest state: no implementation-ready practical-navmesh spec exists from this baseline.
+
+## 2026-03-15 — field-d-star-surface-selection C001 emit-spec
+
+- Active loop closed: `loops/field-d-star-surface-selection/` `C001` completed
+  with `emit-spec`.
+- Emitted packet: `specs/interpolated-replanning-foundation-v0/`.
+- Why selected: smallest honest pre-`FieldDStar` widening packet that reuses
+  the landed replanning lane plus the repo's existing float-cost lane
+  precedent, without bundling direct algorithm work.
+- Defer stance: keep direct `field-d-star-v0`, moving-goal variants,
+  partial-path variants, and broad replanning rebundling deferred until this
+  foundation lands.

@@ -27,6 +27,9 @@ instead of pretending every algorithm shares one movement contract:
 - weighted grid fixtures use the same movement-validity rules as uniform grid
   fixtures, but optimality is judged by cumulative traversal cost instead of
   geometric step count
+- interpolated replanning fixtures use continuous-valued endpoints over the
+  existing grid walkability and traversal-cost substrate, with float-cost
+  optimality judged by the lane-specific interpolation model
 - raw polygon fixtures use exact Euclidean piecewise-linear paths inside the
   declared world boundary, with obstacle interiors blocked and obstacle
   edge/vertex boundary contact allowed; one-shot searches validate endpoints
@@ -54,6 +57,9 @@ For `v0`, the lane-specific movement contract is:
 
 - uniform and weighted grid: every move must be one cardinal cell and every
   visited cell must be traversable
+- interpolated replanning: every polyline segment must stay inside walkable
+  grid cells under the lane's interpolation model, and path cost is judged by
+  float-valued traversal integral rather than cardinal step count
 - raw polygon scenes: every segment must stay in free space, with obstacle
   interiors blocked but obstacle edges and vertices allowed as boundary contact
 - navmesh scenes: every segment must stay inside navmesh coverage, and every
@@ -175,6 +181,8 @@ Rules:
 - keep invalid-query fixtures substrate-local and API-surface-specific
 - navmesh queries expose invalid-start and invalid-goal outcomes directly and
   should assert those exact results
+- interpolated replanning queries expose invalid-start, invalid-goal, and
+  no-path outcomes explicitly and should assert those exact results
 - one-shot raw polygon searches validate both endpoints before search
 - source-rooted raw polygon shortest-path maps validate the source during
   preprocessing; goal legality should be asserted with polygon validation

@@ -26,6 +26,7 @@ pub use algorithms::bidirectional_bfs::BidirectionalBfs;
 pub use algorithms::channel_search::ChannelSearch;
 pub use algorithms::d_star_lite::DStarLite;
 pub use algorithms::dijkstra::Dijkstra;
+pub use algorithms::field_d_star::FieldDStar;
 pub use algorithms::hpastar::HPAStarBuilder;
 pub use algorithms::jump_point_search::JumpPointSearch;
 pub use algorithms::lazy_theta_star::LazyThetaStar;
@@ -35,10 +36,12 @@ pub use algorithms::ta_star::TAStar;
 pub use algorithms::theta_star::ThetaStar;
 pub use algorithms::tra_star::{
     PreparedTRAStar, PreparedTRAStarPortalTransitionCache,
-    PreparedTRAStarWaypointDatabaseAdaptiveLru, PreparedTRAStarWaypointDatabaseLazyQuery,
-    PreparedTRAStarWaypointDatabaseStatic, TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
-    TRAStarWaypointDatabaseAdaptiveLruBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
-    TRAStarWaypointDatabaseStaticBuilder,
+    PreparedTRAStarWaypointDatabaseAdaptiveLru, PreparedTRAStarWaypointDatabaseCostAwareEviction,
+    PreparedTRAStarWaypointDatabaseLazyQuery, PreparedTRAStarWaypointDatabaseStatic,
+    PreparedTRAStarWaypointDatabaseTwoTierLru, TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
+    TRAStarWaypointDatabaseAdaptiveLruBuilder, TRAStarWaypointDatabaseCostAwareEvictionBuilder,
+    TRAStarWaypointDatabaseLazyQueryBuilder, TRAStarWaypointDatabaseStaticBuilder,
+    TRAStarWaypointDatabaseTwoTierLruBuilder,
 };
 pub use any_angle::{
     AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePath, AnyAnglePathfinder,
@@ -70,6 +73,13 @@ pub use polygonal::{
     PolygonScenePack, PolygonSearchRequest, SeparationAxis, WorldBounds, load_polygon_scene_pack,
 };
 pub use replanning::{GridReplanner, ReplanTrace, TraceStep, UpdateTrace, load_replan_trace_pack};
+pub use replanning::{
+    InterpolatedExpectedKind, InterpolatedGridReplanner, InterpolatedPath, InterpolatedQueryResult,
+    InterpolatedReplanTrace, InterpolatedSearchRequest, InterpolatedSearchResult,
+    InterpolatedSearchStats, InterpolatedTraceStep, InterpolatedTraversalCostModel,
+    InterpolatedUpdateTracePack, interpolated_path_cost, interpolated_segment_cost,
+    load_interpolated_replan_trace_pack, query_interpolated_grid,
+};
 pub use search::{Pathfinder, SearchRequest, SearchResult, SearchStats};
 pub use shortest_path_map::{
     ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuildError,

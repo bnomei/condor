@@ -49,23 +49,22 @@ Current state:
   - `lazy-theta-star-v0`: first any-angle descendant implemented on the existing `AnyAnglePathfinder` contract with parity coverage and shared benchmark/report support
   - `practical-navmesh-foundation-v0`: shared corridor and funnel substrate implemented and validated as the first practical-navmesh foundation layer above the exact adapter
   - `dynamic-replanning-foundation-v0`: stateful grid replanning contract plus `LifelongPlanningAStar` implemented and validated with deterministic update-trace capture/report surfaces
+  - `interpolated-replanning-foundation-v0`: sibling float/interpolated replanning contract, deterministic interpolated trace pack, and distinct interpolated capture/report surface implemented and validated before direct `FieldDStar` work
   - `hierarchical-grid-foundation-v0`: preprocess/query grid hierarchy contract plus first `HPAStar` implemented and validated on atlas-backed larger-map evaluation
   - `d-star-lite-v0`: first dynamic-replanning descendant implemented on the existing `GridReplanner` contract with parity updates against the shared trace pack
   - `anya-v0`: third any-angle descendant implemented on the existing `AnyAnglePathfinder` contract with shared deterministic coverage and canonical benchmark/report capture
 - deferred specs:
   - (none)
 - ready specs:
-  - (none)
+  - `field-d-star-v0`: first interpolated dynamic-replanning descendant now
+    that `interpolated-replanning-foundation-v0` is landed
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
-  - `field-d-star-v0`: next dynamic-replanning descendant candidate now that
-    `LifelongPlanningAStar` and `DStarLite` are landed, but the current
-    replanning docs still defer it behind movement/evaluation widening, and no
-    bounded widening packet is narrowed enough to emit yet
-  - post-waypoint practical-navmesh descendant: one concrete reuse-first
-    successor after `tra-star-waypoint-database-adaptive-lru-v0` remains
-    unresolved and should be selected through a fresh rerank cycle
+  - post-cost-aware practical-navmesh descendant: still not implementation-
+    ready because the remaining repo-grounded follow-ons are broader scored/
+    cost-aware versus broader multi-tier policy families, not one concrete
+    descendant
 
 - 2026-03-15: Added `channel-search-v0` as the bounded descendant of the deferred `channel-search-family-v0` branch. Scope is limited to static-navmesh, single-shot `Channel Search`; `TA*` and `TRA*` remain deferred.
 
@@ -93,3 +92,71 @@ Current state:
 - 2026-03-15: `loops/post-lazy-waypoint-selection/` `C001` emitted `tra-star-waypoint-database-adaptive-lru-v0` as the next concrete post-lazy-query practical-navmesh descendant. Scope is limited to fixed-capacity single-tier LRU waypoint retention on landed prepared `TRA*` surfaces; multi-tier/scored waypoint policy families, hybrid bundles, mesh-repartitioning, and `field-d-star-v0` remain deferred.
 
 - 2026-03-15: `tra-star-waypoint-database-adaptive-lru-v0` is now implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_adaptive_lru_v0.rs`, and the widened navmesh capture/benchmark surfaces in `examples/capture_benchmark_report.rs` plus `benches/baseline.rs`.
+
+- 2026-03-15: `loops/grand-plan-integration/` `C008` reranked after
+  `tra-star-waypoint-database-adaptive-lru-v0` landed and closed `blocked`;
+  no implementation-ready next packet is emitted yet because one concrete
+  post-adaptive-LRU practical-navmesh descendant remains unselected, while
+  `field-d-star-v0` remains deferred behind bounded float/interpolated
+  widening.
+
+- 2026-03-15: `tra-star-waypoint-database-two-tier-lru-v0` is now implemented
+  and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`,
+  `tests/tra_star_waypoint_database_two_tier_lru_v0.rs`,
+  `examples/capture_benchmark_report.rs`, and `benches/baseline.rs`.
+
+- 2026-03-15: next honest control-plane move after the two-tier-LRU landing is
+  to rerun `loops/grand-plan-integration/` for one fresh cross-lane rerank
+  from the post-two-tier practical-navmesh baseline.
+
+- 2026-03-15: `loops/grand-plan-integration/` `C009` reranked after
+  `tra-star-waypoint-database-two-tier-lru-v0` landed and closed `blocked`;
+  no implementation-ready next packet is emitted yet because one concrete
+  post-two-tier-LRU practical-navmesh descendant remains unselected, while
+  `field-d-star-v0` remains deferred behind bounded float/interpolated
+  widening.
+
+- 2026-03-15: `loops/post-adaptive-lru-selection/` `C001` emitted `tra-star-waypoint-database-two-tier-lru-v0` as the next concrete post-adaptive-LRU practical-navmesh descendant. Scope is limited to one fixed-capacity two-tier segmented-LRU waypoint retention policy on landed prepared `TRA*` surfaces; scored eviction families, broader multi-tier policy variants, hybrid bundles, mesh-repartitioning, and `field-d-star-v0` remain deferred.
+
+- 2026-03-15: `loops/post-two-tier-lru-selection/` `C001` emitted `tra-star-waypoint-database-cost-aware-eviction-v0` as the next concrete post-two-tier-LRU practical-navmesh descendant. Scope is limited to one deterministic fixed-formula cost-aware waypoint eviction policy on landed prepared `TRA*` surfaces; broader scored-policy families, broader multi-tier families, hybrid bundles, mesh-repartitioning, and `field-d-star-v0` remain deferred.
+
+- 2026-03-15: `tra-star-waypoint-database-cost-aware-eviction-v0` is now
+  implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`,
+  `tests/tra_star_waypoint_database_cost_aware_eviction_v0.rs`,
+  `examples/capture_benchmark_report.rs`, and `benches/baseline.rs`.
+
+- 2026-03-15: next honest control-plane move after the cost-aware eviction
+  landing is to rerun `loops/grand-plan-integration/` for one fresh cross-lane
+  rerank from the post-cost-aware practical-navmesh baseline.
+
+- 2026-03-15: `loops/grand-plan-integration/` `C010` reranked after
+  `tra-star-waypoint-database-cost-aware-eviction-v0` landed and closed
+  `blocked`; no implementation-ready next packet is emitted because the
+  practical-navmesh branch remains narrowed only to family-level post-cost-
+  aware options, while `field-d-star-v0` remains deferred behind bounded
+  float/interpolated widening.
+
+- 2026-03-15: `loops/post-cost-aware-selection/` `C001` also closed `blocked`;
+  no concrete post-cost-aware practical-navmesh descendant can be emitted
+  honestly because the remaining repo-grounded options are still broader
+  scored/cost-aware versus broader multi-tier waypoint-policy families.
+
+- 2026-03-15: `loops/field-d-star-surface-selection/` `C001` emitted
+  `interpolated-replanning-foundation-v0` as the bounded widening packet
+  required before `field-d-star-v0`. Scope is limited to a sibling
+  float/interpolated replanning contract plus deterministic trace/report
+  substrate; direct `FieldDStar`, moving-goal variants, and broader replanning
+  rebundling remain deferred.
+
+- 2026-03-15: `interpolated-replanning-foundation-v0` is now implemented and
+  validated through `src/replanning.rs`, `src/lib.rs`,
+  `fixtures/interpolated_replan_trace_pack_v0.toml`,
+  `examples/capture_replan_report.rs`,
+  `tests/interpolated_replanning_foundation_v0.rs`, and
+  `docs/correctness-oracle-v0.md`.
+
+- 2026-03-15: `loops/grand-plan-integration/` `C011` reranked after
+  `interpolated-replanning-foundation-v0` landed and emitted
+  `field-d-star-v0` as the next bounded replanning descendant. The
+  post-cost-aware practical-navmesh lane remains parked until one concrete
+  descendant can be emitted honestly.

@@ -6,7 +6,8 @@ use condor::{
     Pathfinder, Polyanya, PolygonPathfinder, PreparedHierarchicalGrid, PreparedNavmeshBuilder,
     RectangularSymmetryReduction, ScenarioPackKind, TAStar, TRAStarBuilder,
     TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
-    TRAStarWaypointDatabaseLazyQueryBuilder, TRAStarWaypointDatabaseStaticBuilder, ThetaStar,
+    TRAStarWaypointDatabaseCostAwareEvictionBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
+    TRAStarWaypointDatabaseStaticBuilder, TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar,
     TopologicalFractureSearch, VisibilityGraph,
     benchmark_scenario_pack::{self, BenchmarkScenarioPack},
     load_any_angle_benchmark_pack, load_navmesh_benchmark_pack, load_polygon_scene_pack,
@@ -69,6 +70,16 @@ fn benchmark_baseline(c: &mut Criterion) {
         c,
         &navmesh_pack.scenarios,
         TRAStarWaypointDatabaseAdaptiveLruBuilder,
+    );
+    benchmark_prepared_navmesh_pathfinder(
+        c,
+        &navmesh_pack.scenarios,
+        TRAStarWaypointDatabaseTwoTierLruBuilder,
+    );
+    benchmark_prepared_navmesh_pathfinder(
+        c,
+        &navmesh_pack.scenarios,
+        TRAStarWaypointDatabaseCostAwareEvictionBuilder,
     );
 
     let any_angle_pack =
@@ -191,6 +202,18 @@ impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseLazyQuery 
 }
 
 impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseAdaptiveLru {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
+        self.search(query)
+    }
+}
+
+impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseTwoTierLru {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
+        self.search(query)
+    }
+}
+
+impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseCostAwareEviction {
     fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
         self.search(query)
     }

@@ -1,21 +1,21 @@
 {
   "loop_id": "grand-plan-integration",
   "kind": "explore",
-  "status": "ready",
-  "current_cycle": 7,
+  "status": "parked",
+  "current_cycle": 11,
   "owner": "codex",
   "resource_locks": [],
   "created_at": "2026-03-14T20:41:42Z",
-  "updated_at": "2026-03-15T18:52:27Z",
+  "updated_at": "2026-03-15T20:05:53Z",
   "active_cycle": null,
   "latest_baseline": {
     "status": "captured",
     "artifact": "docs/grand-plan-v1.md",
-    "cycle_id": "C007"
+    "cycle_id": "C011"
   },
   "best_result": {
-    "cycle_id": "C007",
-    "summary": "Compared FieldDStar-surface promotion against post-lazy-query practical-navmesh follow-on selection and kept the loop blocked on one unresolved post-lazy-query narrowing gap."
+    "cycle_id": "C011",
+    "summary": "Reranked after interpolated-replanning-foundation-v0 landed and emitted field-d-star-v0 because the explicit replanning blocker is resolved while the post-cost-aware practical-navmesh lane remains parked."
   },
-  "next_action": "Run `loops/post-lazy-waypoint-selection/` `C001` to select one concrete reuse-first post-lazy-query practical-navmesh descendant."
+  "next_action": "Implement specs/field-d-star-v0/ or reopen the loop later if the parked post-cost-aware practical-navmesh lane gains one concrete descendant."
 }

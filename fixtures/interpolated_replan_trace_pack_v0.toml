@@ -1,0 +1,81 @@
+pack_id = "interpolated-replan-trace-pack-v0-alpha"
+format_version = 1
+cost_model = "cell-length-weighted-v0"
+
+[[traces]]
+trace_id = "open-diagonal-repair"
+width = 3
+height = 3
+initial_start = [0.5, 0.5]
+initial_goal = [2.5, 2.5]
+
+[[traces.steps]]
+expected_kind = "found"
+expected_cost = 2.8284271247461903
+witness_path = [[0.5, 0.5], [2.5, 2.5]]
+
+[[traces.steps]]
+cell_updates = [{ point = [1, 1], cell = "blocked" }]
+expected_kind = "found"
+expected_cost = 4.0
+witness_path = [[0.5, 0.5], [0.5, 2.5], [2.5, 2.5]]
+
+[[traces]]
+trace_id = "weighted-center-detour"
+width = 3
+height = 3
+initial_start = [0.5, 0.5]
+initial_goal = [2.5, 2.5]
+
+[[traces.steps]]
+expected_kind = "found"
+expected_cost = 2.8284271247461903
+witness_path = [[0.5, 0.5], [2.5, 2.5]]
+
+[[traces.steps]]
+cost_updates = [{ point = [1, 1], cost = 6 }]
+expected_kind = "found"
+expected_cost = 4.0
+witness_path = [[0.5, 0.5], [0.5, 2.5], [2.5, 2.5]]
+
+[[traces]]
+trace_id = "vertical-wall-no-path"
+width = 3
+height = 3
+initial_start = [0.5, 1.5]
+initial_goal = [2.5, 1.5]
+
+[[traces.steps]]
+expected_kind = "found"
+expected_cost = 2.0
+witness_path = [[0.5, 1.5], [2.5, 1.5]]
+
+[[traces.steps]]
+cell_updates = [
+  { point = [1, 0], cell = "blocked" },
+  { point = [1, 1], cell = "blocked" },
+  { point = [1, 2], cell = "blocked" },
+]
+expected_kind = "no-path"
+
+[[traces]]
+trace_id = "invalid-start-blocked-cell"
+width = 2
+height = 2
+initial_start = [0.5, 0.5]
+initial_goal = [1.5, 1.5]
+initial_blocked = [[0, 0]]
+
+[[traces.steps]]
+expected_kind = "invalid-start"
+
+[[traces]]
+trace_id = "invalid-goal-blocked-cell"
+width = 2
+height = 2
+initial_start = [0.5, 0.5]
+initial_goal = [1.5, 1.5]
+initial_blocked = [[1, 1]]
+
+[[traces.steps]]
+expected_kind = "invalid-goal"

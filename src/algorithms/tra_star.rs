@@ -8,6 +8,7 @@ use crate::{
 
 const EPSILON: f64 = 1e-9;
 const ADAPTIVE_LRU_CAPACITY: usize = 256;
+const COST_AWARE_EVICTION_WEIGHT: f64 = 0.35;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarBuilder;
@@ -219,6 +220,46 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseAdaptiveLruBuilder {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TRAStarWaypointDatabaseTwoTierLruBuilder;
+
+impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseTwoTierLruBuilder {
+    type Map = PreparedTRAStarWaypointDatabaseTwoTierLru;
+
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-two-tier-lru"
+    }
+
+    fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
+        let prepared = TRAStarBuilder.preprocess(navmesh)?;
+        Ok(PreparedTRAStarWaypointDatabaseTwoTierLru::from_prepared(
+            prepared,
+            ADAPTIVE_LRU_CAPACITY,
+        ))
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TRAStarWaypointDatabaseCostAwareEvictionBuilder;
+
+impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseCostAwareEvictionBuilder {
+    type Map = PreparedTRAStarWaypointDatabaseCostAwareEviction;
+
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-cost-aware-eviction"
+    }
+
+    fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
+        let prepared = TRAStarBuilder.preprocess(navmesh)?;
+        Ok(
+            PreparedTRAStarWaypointDatabaseCostAwareEviction::from_prepared(
+                prepared,
+                ADAPTIVE_LRU_CAPACITY,
+            ),
+        )
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct CellWaypointEntry {
     to_cell: usize,
@@ -282,6 +323,279 @@ pub struct PreparedTRAStarWaypointDatabaseAdaptiveLru {
     prepared: PreparedTRAStar,
     capacity: usize,
     waypoint_lru_cache: std::sync::Mutex<WaypointLruCache>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LruTier {
+    Probation,
+    Protected,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SegmentedWaypointEntry {
+    waypoint: Point2,
+    tier: LruTier,
+}
+
+#[derive(Debug, Default)]
+struct WaypointSegmentedLruCache {
+    entries: BTreeMap<(usize, usize), SegmentedWaypointEntry>,
+    probation_order: VecDeque<(usize, usize)>,
+    protected_order: VecDeque<(usize, usize)>,
+}
+
+impl WaypointSegmentedLruCache {
+    fn get(&mut self, key: (usize, usize), protected_capacity: usize) -> Option<Point2> {
+        let waypoint = self.entries.get(&key)?.waypoint;
+        let tier = self.entries.get(&key)?.tier;
+        match tier {
+            LruTier::Probation => {
+                Self::remove_from_order(&mut self.probation_order, key);
+                if let Some(entry) = self.entries.get_mut(&key) {
+                    entry.tier = LruTier::Protected;
+                }
+                self.protected_order.push_back(key);
+                self.rebalance_protected(protected_capacity);
+            }
+            LruTier::Protected => {
+                Self::remove_from_order(&mut self.protected_order, key);
+                self.protected_order.push_back(key);
+            }
+        }
+        Some(waypoint)
+    }
+
+    fn insert(
+        &mut self,
+        key: (usize, usize),
+        waypoint: Point2,
+        capacity: usize,
+        protected_capacity: usize,
+    ) {
+        if let Some(entry) = self.entries.get_mut(&key) {
+            entry.waypoint = waypoint;
+            let _ = self.get(key, protected_capacity);
+            return;
+        }
+
+        self.entries.insert(
+            key,
+            SegmentedWaypointEntry {
+                waypoint,
+                tier: LruTier::Probation,
+            },
+        );
+        self.probation_order.push_back(key);
+
+        self.evict_to_capacity(capacity);
+        self.rebalance_protected(protected_capacity);
+    }
+
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    fn probation_len(&self) -> usize {
+        self.probation_order.len()
+    }
+
+    fn protected_len(&self) -> usize {
+        self.protected_order.len()
+    }
+
+    fn evict_to_capacity(&mut self, capacity: usize) {
+        while self.entries.len() > capacity {
+            let evicted = self
+                .probation_order
+                .pop_front()
+                .or_else(|| self.protected_order.pop_front());
+            if let Some(key) = evicted {
+                self.entries.remove(&key);
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn rebalance_protected(&mut self, protected_capacity: usize) {
+        while self.protected_order.len() > protected_capacity {
+            let Some(demoted) = self.protected_order.pop_front() else {
+                break;
+            };
+
+            if let Some(entry) = self.entries.get_mut(&demoted) {
+                entry.tier = LruTier::Probation;
+                Self::remove_from_order(&mut self.probation_order, demoted);
+                self.probation_order.push_back(demoted);
+            }
+        }
+    }
+
+    fn remove_from_order(order: &mut VecDeque<(usize, usize)>, key: (usize, usize)) {
+        if let Some(position) = order.iter().position(|entry| *entry == key) {
+            let _ = order.remove(position);
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct PreparedTRAStarWaypointDatabaseTwoTierLru {
+    prepared: PreparedTRAStar,
+    capacity: usize,
+    protected_capacity: usize,
+    waypoint_lru_cache: std::sync::Mutex<WaypointSegmentedLruCache>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct CostAwareWaypointEntry {
+    waypoint: Point2,
+    tier: LruTier,
+    cost_signal: f64,
+}
+
+#[derive(Debug, Default)]
+struct WaypointCostAwareCache {
+    entries: BTreeMap<(usize, usize), CostAwareWaypointEntry>,
+    probation_order: VecDeque<(usize, usize)>,
+    protected_order: VecDeque<(usize, usize)>,
+}
+
+impl WaypointCostAwareCache {
+    fn get(&mut self, key: (usize, usize), protected_capacity: usize) -> Option<Point2> {
+        let entry = self.entries.get(&key).copied()?;
+        match entry.tier {
+            LruTier::Probation => {
+                Self::remove_from_order(&mut self.probation_order, key);
+                if let Some(stored) = self.entries.get_mut(&key) {
+                    stored.tier = LruTier::Protected;
+                }
+                self.protected_order.push_back(key);
+                self.rebalance_protected(protected_capacity);
+            }
+            LruTier::Protected => {
+                Self::remove_from_order(&mut self.protected_order, key);
+                self.protected_order.push_back(key);
+            }
+        }
+        Some(entry.waypoint)
+    }
+
+    fn insert(
+        &mut self,
+        key: (usize, usize),
+        waypoint: Point2,
+        cost_signal: f64,
+        capacity: usize,
+        protected_capacity: usize,
+    ) {
+        if let Some(entry) = self.entries.get_mut(&key) {
+            entry.waypoint = waypoint;
+            entry.cost_signal = cost_signal;
+            let _ = self.get(key, protected_capacity);
+            return;
+        }
+
+        self.entries.insert(
+            key,
+            CostAwareWaypointEntry {
+                waypoint,
+                tier: LruTier::Probation,
+                cost_signal,
+            },
+        );
+        self.probation_order.push_back(key);
+
+        self.evict_to_capacity(capacity);
+        self.rebalance_protected(protected_capacity);
+    }
+
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    fn probation_len(&self) -> usize {
+        self.probation_order.len()
+    }
+
+    fn protected_len(&self) -> usize {
+        self.protected_order.len()
+    }
+
+    fn evict_to_capacity(&mut self, capacity: usize) {
+        while self.entries.len() > capacity {
+            self.evict_one();
+        }
+    }
+
+    fn evict_one(&mut self) {
+        let from_probation = !self.probation_order.is_empty();
+        let order = if from_probation {
+            &self.probation_order
+        } else {
+            &self.protected_order
+        };
+
+        let Some(key) = self.select_eviction_candidate(order) else {
+            return;
+        };
+
+        if from_probation {
+            Self::remove_from_order(&mut self.probation_order, key);
+        } else {
+            Self::remove_from_order(&mut self.protected_order, key);
+        }
+        self.entries.remove(&key);
+    }
+
+    fn select_eviction_candidate(
+        &self,
+        order: &VecDeque<(usize, usize)>,
+    ) -> Option<(usize, usize)> {
+        let len = order.len();
+        order
+            .iter()
+            .copied()
+            .enumerate()
+            .filter_map(|(index, key)| {
+                self.entries.get(&key).map(|entry| {
+                    let recency_priority = (len.saturating_sub(index)) as f64 / len.max(1) as f64;
+                    let low_cost_priority = 1.0 / (1.0 + entry.cost_signal);
+                    let eviction_priority = recency_priority * (1.0 - COST_AWARE_EVICTION_WEIGHT)
+                        + low_cost_priority * COST_AWARE_EVICTION_WEIGHT;
+                    (key, eviction_priority)
+                })
+            })
+            .max_by(|(_, left), (_, right)| left.total_cmp(right))
+            .map(|(key, _)| key)
+    }
+
+    fn rebalance_protected(&mut self, protected_capacity: usize) {
+        while self.protected_order.len() > protected_capacity {
+            let Some(demoted) = self.protected_order.pop_front() else {
+                break;
+            };
+
+            if let Some(entry) = self.entries.get_mut(&demoted) {
+                entry.tier = LruTier::Probation;
+                Self::remove_from_order(&mut self.probation_order, demoted);
+                self.probation_order.push_back(demoted);
+            }
+        }
+    }
+
+    fn remove_from_order(order: &mut VecDeque<(usize, usize)>, key: (usize, usize)) {
+        if let Some(position) = order.iter().position(|entry| *entry == key) {
+            let _ = order.remove(position);
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct PreparedTRAStarWaypointDatabaseCostAwareEviction {
+    prepared: PreparedTRAStar,
+    capacity: usize,
+    protected_capacity: usize,
+    waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
 }
 
 impl PreparedTRAStarWaypointDatabaseStatic {
@@ -520,6 +834,211 @@ impl PreparedTRAStarWaypointDatabaseAdaptiveLru {
     }
 }
 
+impl PreparedTRAStarWaypointDatabaseTwoTierLru {
+    #[must_use]
+    pub fn builder() -> TRAStarWaypointDatabaseTwoTierLruBuilder {
+        TRAStarWaypointDatabaseTwoTierLruBuilder
+    }
+
+    #[must_use]
+    pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
+        &self.prepared
+    }
+
+    #[must_use]
+    pub fn lru_capacity(&self) -> usize {
+        self.capacity
+    }
+
+    #[must_use]
+    pub fn protected_segment_capacity(&self) -> usize {
+        self.protected_capacity
+    }
+
+    #[must_use]
+    pub fn retained_waypoint_count(&self) -> usize {
+        self.waypoint_lru_cache
+            .lock()
+            .expect("segmented waypoint cache lock should not be poisoned")
+            .len()
+    }
+
+    #[must_use]
+    pub fn retained_probation_count(&self) -> usize {
+        self.waypoint_lru_cache
+            .lock()
+            .expect("segmented waypoint cache lock should not be poisoned")
+            .probation_len()
+    }
+
+    #[must_use]
+    pub fn retained_protected_count(&self) -> usize {
+        self.waypoint_lru_cache
+            .lock()
+            .expect("segmented waypoint cache lock should not be poisoned")
+            .protected_len()
+    }
+
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        search_with_midpoint_seed(self, query, |corridor, cells| {
+            self.midpoint_seed_from_two_tier_lru(cells, corridor)
+        })
+    }
+
+    fn from_prepared(prepared: PreparedTRAStar, capacity: usize) -> Self {
+        let protected_capacity = capacity / 2;
+        Self {
+            prepared,
+            capacity,
+            protected_capacity,
+            waypoint_lru_cache: std::sync::Mutex::new(WaypointSegmentedLruCache::default()),
+        }
+    }
+
+    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
+        let mut cache = self
+            .waypoint_lru_cache
+            .lock()
+            .expect("segmented waypoint cache lock should not be poisoned");
+        let key = (from_cell, to_cell);
+        if let Some(waypoint) = cache.get(key, self.protected_capacity) {
+            return Some(waypoint);
+        }
+
+        let waypoint = self
+            .prepared
+            .portal_between(from_cell, to_cell)
+            .map(|portal| crate::algorithms::channel_search::portal_midpoint(&portal))?;
+        cache.insert(key, waypoint, self.capacity, self.protected_capacity);
+        Some(waypoint)
+    }
+
+    fn midpoint_seed_from_two_tier_lru(
+        &self,
+        cells: &[usize],
+        corridor: &crate::navmesh::corridor::NavmeshCorridor,
+    ) -> Vec<Point2> {
+        cells
+            .windows(2)
+            .enumerate()
+            .map(|(index, pair)| {
+                self.lookup_or_insert_waypoint(pair[0], pair[1])
+                    .or_else(|| {
+                        corridor.portals.get(index).copied().map(|portal| {
+                            crate::algorithms::channel_search::portal_midpoint(&portal)
+                        })
+                    })
+                    .unwrap_or(corridor.goal)
+            })
+            .collect()
+    }
+}
+
+impl PreparedTRAStarWaypointDatabaseCostAwareEviction {
+    #[must_use]
+    pub fn builder() -> TRAStarWaypointDatabaseCostAwareEvictionBuilder {
+        TRAStarWaypointDatabaseCostAwareEvictionBuilder
+    }
+
+    #[must_use]
+    pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
+        &self.prepared
+    }
+
+    #[must_use]
+    pub fn eviction_capacity(&self) -> usize {
+        self.capacity
+    }
+
+    #[must_use]
+    pub fn protected_segment_capacity(&self) -> usize {
+        self.protected_capacity
+    }
+
+    #[must_use]
+    pub fn retained_waypoint_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("cost-aware waypoint cache lock should not be poisoned")
+            .len()
+    }
+
+    #[must_use]
+    pub fn retained_probation_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("cost-aware waypoint cache lock should not be poisoned")
+            .probation_len()
+    }
+
+    #[must_use]
+    pub fn retained_protected_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("cost-aware waypoint cache lock should not be poisoned")
+            .protected_len()
+    }
+
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        search_with_midpoint_seed(self, query, |corridor, cells| {
+            self.midpoint_seed_from_cost_aware_eviction(cells, corridor)
+        })
+    }
+
+    fn from_prepared(prepared: PreparedTRAStar, capacity: usize) -> Self {
+        let protected_capacity = capacity / 2;
+        Self {
+            prepared,
+            capacity,
+            protected_capacity,
+            waypoint_cost_cache: std::sync::Mutex::new(WaypointCostAwareCache::default()),
+        }
+    }
+
+    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
+        let mut cache = self
+            .waypoint_cost_cache
+            .lock()
+            .expect("cost-aware waypoint cache lock should not be poisoned");
+        let key = (from_cell, to_cell);
+        if let Some(waypoint) = cache.get(key, self.protected_capacity) {
+            return Some(waypoint);
+        }
+
+        let portal = self.prepared.portal_between(from_cell, to_cell)?;
+        let waypoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+        let cost_signal = segment_cost(portal.start, portal.end);
+        cache.insert(
+            key,
+            waypoint,
+            cost_signal,
+            self.capacity,
+            self.protected_capacity,
+        );
+        Some(waypoint)
+    }
+
+    fn midpoint_seed_from_cost_aware_eviction(
+        &self,
+        cells: &[usize],
+        corridor: &crate::navmesh::corridor::NavmeshCorridor,
+    ) -> Vec<Point2> {
+        cells
+            .windows(2)
+            .enumerate()
+            .map(|(index, pair)| {
+                self.lookup_or_insert_waypoint(pair[0], pair[1])
+                    .or_else(|| {
+                        corridor.portals.get(index).copied().map(|portal| {
+                            crate::algorithms::channel_search::portal_midpoint(&portal)
+                        })
+                    })
+                    .unwrap_or(corridor.goal)
+            })
+            .collect()
+    }
+}
+
 impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseStatic {
     fn name(&self) -> &'static str {
         "tra-star-waypoint-database-static"
@@ -567,6 +1086,50 @@ impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseLazyQuery {
 impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseAdaptiveLru {
     fn name(&self) -> &'static str {
         "tra-star-waypoint-database-adaptive-lru"
+    }
+
+    fn navmesh(&self) -> &Navmesh {
+        self.prepared.navmesh()
+    }
+
+    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
+        self.prepared.neighbors(cell_index)
+    }
+
+    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
+        self.prepared.portals_from(cell_index)
+    }
+
+    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
+        self.prepared.portal_between(left_cell, right_cell)
+    }
+}
+
+impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseTwoTierLru {
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-two-tier-lru"
+    }
+
+    fn navmesh(&self) -> &Navmesh {
+        self.prepared.navmesh()
+    }
+
+    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
+        self.prepared.neighbors(cell_index)
+    }
+
+    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
+        self.prepared.portals_from(cell_index)
+    }
+
+    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
+        self.prepared.portal_between(left_cell, right_cell)
+    }
+}
+
+impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseCostAwareEviction {
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-cost-aware-eviction"
     }
 
     fn navmesh(&self) -> &Navmesh {

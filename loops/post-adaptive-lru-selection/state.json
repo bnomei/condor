@@ -1,0 +1,29 @@
+{
+  "loop_id": "post-adaptive-lru-selection",
+  "kind": "explore",
+  "status": "completed",
+  "current_cycle": null,
+  "owner": null,
+  "resource_locks": [
+    "spec:tra-star-waypoint-database-two-tier-lru-v0"
+  ],
+  "mutable_surfaces": [
+    "loops/post-adaptive-lru-selection/",
+    "specs/index.md",
+    "specs/_handoff.md",
+    "loops/_handoff.md",
+    "docs/grand-plan-v1.md",
+    "specs/tra-star-waypoint-database-two-tier-lru-v0/"
+  ],
+  "started_at": "2026-03-15T19:11:51Z",
+  "updated_at": "2026-03-15T19:11:51Z",
+  "latest_baseline": "tra-star-waypoint-database-adaptive-lru-v0 is landed; grand-plan-integration/C008 is blocked on one unresolved post-adaptive-LRU practical-navmesh descendant selection gap.",
+  "best_result": "C001 emitted specs/tra-star-waypoint-database-two-tier-lru-v0/ by selecting one bounded fixed-capacity two-tier segmented-LRU waypoint retention policy.",
+  "next_action": "Reserve tra-star-waypoint-database-two-tier-lru-v0/T001.",
+  "blocked_reason": null,
+  "last_result_path": "loops/post-adaptive-lru-selection/results.jsonl",
+  "emitted_specs": [
+    "specs/tra-star-waypoint-database-two-tier-lru-v0/"
+  ],
+  "progress_signature": "C001 emit-spec -> tra-star-waypoint-database-two-tier-lru-v0 above scored eviction and bundled waypoint policy alternatives"
+}

@@ -257,3 +257,213 @@ Defer stance unchanged:
   packet is narrowed
 - keep multi-tier/scored waypoint policy families, hybrid waypoint bundles,
   and mesh-repartitioning deferred until selected by a later bounded loop
+
+## 2026-03-15 control-plane delta (interpolated replanning landing)
+
+`interpolated-replanning-foundation-v0` is now landed.
+
+That resolves the explicit replanning-lane blocker recorded throughout the
+earlier reranks:
+
+- the repo now has a sibling interpolated replanning contract
+- deterministic interpolated update traces are tracked in-repo
+- capture/reporting already distinguishes the integer and interpolated lanes
+
+From this baseline, the next honest control-plane move is no longer another
+surface-widening packet. It is one bounded rerank between the now-ready
+`field-d-star-v0` descendant and the still-parked post-cost-aware
+practical-navmesh branch.
+
+## 2026-03-15 control-plane delta (C011 post-interpolated rerank)
+
+`loops/grand-plan-integration/` cycle `C011` reranked after
+`interpolated-replanning-foundation-v0` landed and emitted
+`specs/field-d-star-v0/`.
+
+Ranked next move from this delta:
+1. `field-d-star-v0`
+2. post-cost-aware practical-navmesh follow-on, still parked until one
+   concrete descendant exists
+
+Why this outranks the parked alternative now:
+
+- the only explicit replanning blocker was the missing interpolated surface,
+  and that blocker is now resolved
+- the new interpolated lane already has deterministic fixtures and a distinct
+  capture/report path, so `FieldDStar` is now a bounded descendant packet
+- the practical-navmesh lane still cannot emit one concrete post-cost-aware
+  descendant honestly from repo evidence
+
+## 2026-03-15 control-plane delta (C008 post-adaptive-LRU rerank)
+
+`loops/grand-plan-integration/` cycle `C008` reranked after
+`tra-star-waypoint-database-adaptive-lru-v0` landed and closed `blocked`.
+
+Rerank result:
+- `field-d-star-v0` remains deferred because no bounded float/interpolated
+  replanning-surface widening packet is narrowed to implementation-ready scope
+- practical-navmesh remains the leading immediate lane, but one concrete
+  post-adaptive-LRU descendant is still unselected
+
+Smallest honest next move: run one short post-adaptive-LRU practical-navmesh
+narrowing cycle to select exactly one concrete reuse-first descendant.
+
+Defer stance remains:
+- keep `field-d-star-v0` deferred until a bounded float/interpolated widening
+  packet is itself narrowed to implementation-ready scope
+- keep multi-tier/scored waypoint policy families, hybrid bundles, mesh-
+  repartitioning, and broad family rebundling deferred until a single concrete
+  descendant is selected
+
+## 2026-03-15 control-plane delta (post-adaptive-lru-selection)
+
+`loops/post-adaptive-lru-selection/` cycle `C001` emitted one concrete next
+practical-navmesh descendant after
+`tra-star-waypoint-database-adaptive-lru-v0`:
+`specs/tra-star-waypoint-database-two-tier-lru-v0/`.
+
+Ranked practical-navmesh next move from this delta:
+1. `tra-star-waypoint-database-two-tier-lru-v0`
+2. scored/cost-aware waypoint eviction policy variants (deferred)
+3. broader multi-tier variants beyond one fixed two-tier shape (deferred)
+4. hybrid waypoint-plus-broader cache-family bundles (deferred)
+
+Why this outranks nearest alternatives now:
+- smallest bounded refinement after adaptive-LRU that still reuses existing
+  prepared portal/connectivity surfaces and recency signals
+- no new scoring-control or evaluation-coupled policy knobs are required
+- avoids reopening policy-family bundling and disallowed non-reuse branches
+
+## 2026-03-15 control-plane delta (two-tier-lru landing)
+
+`tra-star-waypoint-database-two-tier-lru-v0` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing another direct
+practical-navmesh descendant.
+
+Defer stance unchanged:
+- keep `field-d-star-v0` deferred until a bounded float/interpolated widening
+  packet is narrowed
+- keep scored/cost-aware waypoint policy families, broader multi-tier family
+  variants beyond this fixed shape, hybrid bundles, and mesh-repartitioning
+  deferred until selected by a later bounded loop
+
+## 2026-03-15 control-plane delta (C009 post-two-tier-LRU rerank)
+
+`loops/grand-plan-integration/` cycle `C009` reranked after
+`tra-star-waypoint-database-two-tier-lru-v0` landed and closed `blocked`.
+
+Rerank result:
+- `field-d-star-v0` remains deferred because no bounded float/interpolated
+  replanning-surface widening packet is narrowed to implementation-ready scope
+- practical-navmesh remains the leading immediate lane, but one concrete
+  post-two-tier-LRU descendant is still unselected
+
+Smallest honest next move: run one short post-two-tier-LRU practical-navmesh
+narrowing cycle to select exactly one concrete reuse-first descendant.
+
+Defer stance remains:
+- keep `field-d-star-v0` deferred until a bounded float/interpolated widening
+  packet is itself narrowed to implementation-ready scope
+- keep scored/cost-aware waypoint policy families, broader multi-tier family
+  variants beyond one fixed packet, hybrid bundles, mesh-repartitioning, and
+  broad family rebundling deferred until a single concrete descendant is
+  selected
+
+## 2026-03-15 control-plane delta (post-two-tier-lru-selection)
+
+`loops/post-two-tier-lru-selection/` cycle `C001` emitted one concrete next
+practical-navmesh descendant after
+`tra-star-waypoint-database-two-tier-lru-v0`:
+`specs/tra-star-waypoint-database-cost-aware-eviction-v0/`.
+
+Ranked practical-navmesh next move from this delta:
+1. `tra-star-waypoint-database-cost-aware-eviction-v0`
+2. broader scored/cost-aware policy families beyond one fixed formula packet
+   (deferred)
+3. broader multi-tier waypoint-policy families beyond bounded descendants
+   (deferred)
+4. hybrid waypoint-plus-broader cache-family bundles (deferred)
+
+Why this outranks nearest alternatives now:
+- smallest bounded refinement after two-tier LRU that still reuses existing
+  prepared portal/connectivity surfaces and current query-local signals
+- fixed-formula scope avoids reopening family-level scoring/tuning bundles
+- avoids reopening policy-family rebundling and disallowed non-reuse branches
+
+## 2026-03-15 control-plane delta (cost-aware-eviction landing)
+
+`tra-star-waypoint-database-cost-aware-eviction-v0` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing another direct
+practical-navmesh descendant.
+
+Defer stance unchanged:
+- keep `field-d-star-v0` deferred until a bounded float/interpolated widening
+  packet is narrowed
+- keep broader scored/cost-aware policy families, broader multi-tier policy
+  families, hybrid bundles, and mesh-repartitioning deferred until selected by
+  a later bounded loop
+
+## 2026-03-15 control-plane delta (C010 post-cost-aware rerank)
+
+`loops/grand-plan-integration/` cycle `C010` reranked after
+`tra-star-waypoint-database-cost-aware-eviction-v0` landed and closed
+`blocked`.
+
+Rerank result:
+- `field-d-star-v0` remains deferred because no bounded float/interpolated
+  replanning-surface widening packet is narrowed to implementation-ready scope
+- practical-navmesh remains the leading immediate lane, but the remaining
+  post-cost-aware choices are still family-level buckets rather than one
+  concrete descendant
+
+Smallest honest next move: run one short post-cost-aware practical-navmesh
+narrowing cycle and keep blocked if the repo still cannot narrow beyond
+family-level buckets.
+
+## 2026-03-15 control-plane delta (post-cost-aware-selection)
+
+`loops/post-cost-aware-selection/` cycle `C001` completed with `blocked`.
+
+No practical-navmesh descendant is emitted from this delta.
+
+Why no descendant can be selected honestly now:
+- the repo evidence after the fixed-formula cost-aware packet still names only
+  broader scored/cost-aware and broader multi-tier waypoint-policy families
+- no concrete post-cost-aware policy slice is documented strongly enough to
+  emit one bounded spec without inventing a packet
+- hybrid bundles remain explicitly deferred
+
+Defer stance remains:
+- keep `field-d-star-v0` deferred until a bounded float/interpolated widening
+  packet is narrowed
+- keep broader scored/cost-aware policy families, broader multi-tier policy
+  families, hybrid bundles, and mesh-repartitioning deferred until a concrete
+  descendant exists
+
+## 2026-03-15 control-plane delta (field-d-star-surface-selection)
+
+`loops/field-d-star-surface-selection/` cycle `C001` emitted one concrete
+pre-`FieldDStar` widening packet:
+`specs/interpolated-replanning-foundation-v0/`.
+
+Ranked replanning next move from this delta:
+1. `interpolated-replanning-foundation-v0`
+2. direct `field-d-star-v0` (deferred)
+3. moving-goal or partial-path replanning variants (deferred)
+4. broad replanning family rebundling (deferred)
+
+Why this outranks nearest alternatives now:
+- the current replanning lane is still integer-grid and integer-cost
+- the repo already proves it can host sibling float-cost lanes cleanly
+- direct `field-d-star-v0` would otherwise widen contract and evaluator
+  semantics in one packet
+
+Defer stance remains:
+- keep direct `field-d-star-v0` deferred until
+  `interpolated-replanning-foundation-v0` lands
+- keep moving-goal variants, partial-path variants, and broad replanning
+  rebundling deferred

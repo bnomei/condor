@@ -4,7 +4,7 @@ Meta:
 - Loop: grand-plan-integration -- repo-grounded rerank for the next
   post-practical-navmesh packet
 - Kind: explore
-- Status: ready
+- Status: parked
 - Mutable surfaces:
   - `docs/`
   - `specs/`
@@ -14,31 +14,31 @@ Meta:
 
 ## Current baseline
 
-- `tra-star-waypoint-database-static-v0` is landed.
-- `field-d-star-v0` remains deferred because the replanning lane still treats
-  it as float/interpolated movement plus evaluation widening.
-- The post-waypoint practical-navmesh branch is still under-narrowed and has
-  no implementation-ready next packet.
+- `tra-star-waypoint-database-cost-aware-eviction-v0` is landed.
+- `interpolated-replanning-foundation-v0` is landed.
+- `field-d-star-v0` is now eligible to be framed as a descendant on the
+  landed interpolated replanning lane.
+- The post-cost-aware practical-navmesh branch is still under-narrowed and has
+  no selected implementation-ready next packet.
 
 ## Best known result
 
-- `C004` emitted `anya-v0` as the strongest prior post-practical-navmesh
-  packet.
+- `C011` completed with `emit-spec` and emitted `field-d-star-v0`.
 
 ## Latest cycle result
 
-- `C006` completed with `blocked`.
-- No spec emitted.
-- Smallest honest next move: one more short practical-navmesh narrowing loop
-  after `tra-star-waypoint-database-static-v0`, not a direct `FieldDStar`
-  promotion.
+- `C011` completed with `emit-spec`.
+- Emitted spec: `field-d-star-v0`.
+- Smallest honest next move after this control-plane step: implement
+  `field-d-star-v0`; defer further rerank work until that packet lands or the
+  parked practical-navmesh lane gains one concrete descendant.
 
 ## Active hypothesis
 
-- A bounded `FieldDStar` surface-widening packet is still not narrowed enough
-  to emit as implementation-ready from the current control plane, while one
-  post-waypoint practical-navmesh descendant can likely be selected via a
-  narrower follow-on loop.
+- Once the interpolated replanning foundation is landed, `field-d-star-v0`
+  should outrank the parked post-cost-aware practical-navmesh branch because
+  the replanning blocker is resolved while the practical-navmesh branch still
+  lacks one concrete descendant.
 
 ## In Flight
 
@@ -46,22 +46,22 @@ Meta:
 
 ## Blocked
 
-- Unresolved control-plane gap: one concrete post-waypoint practical-navmesh
-  descendant is not yet selected.
+- Parked branch only: the post-cost-aware practical-navmesh lane still lacks
+  one concrete descendant.
 
 ## Next cycle
 
-- Run `loops/post-waypoint-selection/` `C001` to select exactly one concrete
-  reuse-first post-waypoint practical-navmesh descendant.
+- No immediate loop cycle is required.
+- Reopen after `field-d-star-v0` lands, or earlier only if the parked
+  practical-navmesh lane gains one concrete repo-grounded descendant.
 
 ## Spec candidates
 
-- Deferred:
-  - `field-d-star-v0` until a bounded float/interpolated replanning-surface
-    widening packet is itself narrowed to implementation-ready scope.
+- Ready:
+  - `field-d-star-v0`
 - Pending narrowing:
-  - one post-waypoint practical-navmesh descendant after
-    `tra-star-waypoint-database-static-v0`.
+  - one post-cost-aware practical-navmesh descendant after
+    `tra-star-waypoint-database-cost-aware-eviction-v0`.
 
 ## Notes
 
@@ -79,3 +79,59 @@ Meta:
   - practical-navmesh remains the leading lane, but the next concrete post-lazy-query descendant is not yet selected.
 - Single unresolved control-plane gap: one concrete reuse-first post-lazy-query practical-navmesh descendant remains unselected.
 - Smallest honest next move: run `loops/post-lazy-waypoint-selection/` `C001` to select exactly one concrete descendant.
+
+## 2026-03-15 — C008 blocked
+
+- `C008` completed with `blocked` and emitted no spec.
+- Comparison outcome after `tra-star-waypoint-database-adaptive-lru-v0`
+  landing:
+  - `field-d-star-v0` remains deferred because no bounded float/interpolated
+    replanning-surface widening packet is implementation-ready.
+  - practical-navmesh remains the leading immediate lane, but the next
+    concrete post-adaptive-LRU descendant is not yet selected.
+- Single unresolved control-plane gap: one concrete reuse-first post-adaptive-
+  LRU practical-navmesh descendant remains unselected.
+- Smallest honest next move: run one short post-adaptive-LRU practical-navmesh
+  narrowing cycle that selects exactly one concrete descendant.
+
+## 2026-03-15 — C009 blocked
+
+- `C009` completed with `blocked` and emitted no spec.
+- Comparison outcome after `tra-star-waypoint-database-two-tier-lru-v0`
+  landing:
+  - `field-d-star-v0` remains deferred because no bounded float/interpolated
+    replanning-surface widening packet is implementation-ready.
+  - practical-navmesh remains the leading immediate lane, but the next
+    concrete post-two-tier-LRU descendant is not yet selected.
+- Single unresolved control-plane gap: one concrete reuse-first post-two-tier-
+  LRU practical-navmesh descendant remains unselected.
+- Smallest honest next move: run one short post-two-tier-LRU practical-navmesh
+  narrowing cycle that selects exactly one concrete descendant.
+
+## 2026-03-15 — C010 blocked
+
+- `C010` completed with `blocked` and emitted no spec.
+- Comparison outcome after `tra-star-waypoint-database-cost-aware-eviction-v0`
+  landing:
+  - `field-d-star-v0` remains deferred because no bounded float/interpolated
+    replanning-surface widening packet is implementation-ready.
+  - practical-navmesh remains the leading immediate lane, but the remaining
+    post-cost-aware candidates are still family-level buckets rather than one
+    concrete descendant.
+- Single unresolved control-plane gap: one concrete reuse-first post-cost-aware
+  practical-navmesh descendant remains unselected.
+- Smallest honest next move: run one short post-cost-aware practical-navmesh
+  narrowing cycle; if the repo evidence still cannot narrow beyond family-level
+  buckets, keep the lane blocked rather than inventing a packet.
+
+## 2026-03-15 — C011 emit-spec
+
+- `C011` completed with `emit-spec`.
+- Comparison outcome after `interpolated-replanning-foundation-v0` landing:
+  - `field-d-star-v0` is now implementation-ready as the next bounded
+    descendant because the explicit interpolated-surface blocker is resolved.
+  - practical-navmesh stays parked because the remaining post-cost-aware
+    options are still family-level buckets rather than one concrete
+    descendant.
+- Emitted spec: `field-d-star-v0`.
+- Smallest honest next move: implement `field-d-star-v0`.
