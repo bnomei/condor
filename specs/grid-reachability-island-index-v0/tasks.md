@@ -19,48 +19,16 @@ Meta:
 
 ## Todo
 
-- [ ] T001: add a reusable grid reachability index that computes connected
-  components over the current walkability contract and exposes component lookup
-  plus same-island checks (owner: unassigned) (scope: `src/`) (depends: -)
-  - Covers: R001, R003
-  - Verification_mode: mayor
-  - DoD:
-    - a public reachability index exists for the current `Grid`
-    - component lookup and same-island queries do not require running a full
-      pathfinder
-    - the new index does not change the existing `Pathfinder` trait
-  - Validation:
-    - `cargo test`
-  - Reuse_targets:
-    - `src/grid.rs`
-    - `src/search.rs`
-  - Escalate_if:
-    - the smallest honest implementation requires redesign of the public search
-      result contract
+- (none)
 
-- [ ] T002: integrate the reachability index as a shared disconnected-query
-  precheck for current grid pathfinders without changing reachable-path
-  semantics (owner: unassigned) (scope: `src/`) (depends: T001)
-  - Covers: R002, R004
-  - Verification_mode: mayor
-  - DoD:
-    - disconnected valid start/goal pairs can short-circuit to `not_found`
-    - reachable queries still return the same path and cost behavior as before
-    - no algorithm duplicates the same flood-fill logic privately
-  - Validation:
-    - `cargo test`
-  - Reuse_targets:
-    - `src/algorithms/astar.rs`
-    - `src/algorithms/bfs.rs`
-    - `src/algorithms/dijkstra.rs`
-  - Escalate_if:
-    - integrating the precheck requires per-algorithm behavioral exceptions
-      that should be factored into a separate shared helper first
+## Done
 
-- [ ] T003: add disconnected-fixture coverage and short documentation so the
+- [x] T003: add disconnected-fixture coverage and short documentation so the
   reachability index becomes the canonical no-path proof surface for the
-  current grid lane (owner: unassigned) (scope: `docs/`, `tests/`) (depends:
+  current grid lane (owner: mayor) (scope: `docs/`, `tests/`) (depends:
   T001, T002)
+  - Started: `2026-03-15T11:55:42Z`
+  - Completed: `2026-03-15T11:55:42Z`
   - Covers: R004, R005
   - Verification_mode: mayor
   - DoD:
@@ -80,7 +48,44 @@ Meta:
     - the current disconnected fixtures are too weak to validate the shared
       index honestly without a separate oracle packet first
 
-## Done
+- [x] T002: integrate the reachability index as a shared disconnected-query
+  precheck for current grid pathfinders without changing reachable-path
+  semantics (owner: mayor) (scope: `src/`) (depends: T001)
+  - Started: `2026-03-15T11:55:42Z`
+  - Completed: `2026-03-15T11:55:42Z`
+  - Covers: R002, R004
+  - Verification_mode: mayor
+  - DoD:
+    - disconnected valid start/goal pairs can short-circuit to `not_found`
+    - reachable queries still return the same path and cost behavior as before
+    - no algorithm duplicates the same flood-fill logic privately
+  - Validation:
+    - `cargo test`
+  - Reuse_targets:
+    - `src/algorithms/astar.rs`
+    - `src/algorithms/bfs.rs`
+    - `src/algorithms/dijkstra.rs`
+  - Escalate_if:
+    - integrating the precheck requires per-algorithm behavioral exceptions
+      that should be factored into a separate shared helper first
 
-- (none)
-
+- [x] T001: add a reusable grid reachability index that computes connected
+  components over the current walkability contract and exposes component lookup
+  plus same-island checks (owner: mayor) (scope: `src/`) (depends: -)
+  - Started: `2026-03-15T11:55:42Z`
+  - Completed: `2026-03-15T11:55:42Z`
+  - Covers: R001, R003
+  - Verification_mode: mayor
+  - DoD:
+    - a public reachability index exists for the current `Grid`
+    - component lookup and same-island queries do not require running a full
+      pathfinder
+    - the new index does not change the existing `Pathfinder` trait
+  - Validation:
+    - `cargo test`
+  - Reuse_targets:
+    - `src/grid.rs`
+    - `src/search.rs`
+  - Escalate_if:
+    - the smallest honest implementation requires redesign of the public search
+      result contract

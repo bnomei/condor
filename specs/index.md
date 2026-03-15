@@ -42,19 +42,20 @@ Current state:
   - `navmesh-foundation-v0`: deterministic manual navmesh substrate implemented and validated, including convex-cell validation, starter fixture loading, point placement, and disconnected-region query semantics
   - `navmesh-exact-search-contract-v0`: reusable exact navmesh search contract and starter exact navmesh oracle surface implemented and validated before the first navmesh algorithm packet
   - `polyanya-v0`: first bounded exact navmesh algorithm implemented and validated on the starter deterministic navmesh pack through the reusable navmesh exact-search contract
+  - `navmesh-exact-mesh-adapter-v0`: reusable exact navmesh mesh-adapter extraction implemented and validated as the shared bridge between the manual navmesh contract and later exact or practical navmesh families
+  - `benchmark-atlas-foundation-v0`: atlas ingestion/provenance, atlas-backed benchmark/report widening, and the first canonical atlas/navmesh benchmark artifacts implemented and validated
+  - `grid-reachability-island-index-v0`: reusable connected-component reachability index implemented and validated as the shared disconnected-query short-circuit for the current 4-way grid lane
+  - `any-angle-grid-foundation-v0`: dedicated any-angle grid contract plus `ThetaStar` implemented and validated on a distinct any-angle benchmark/report lane
+  - `practical-navmesh-foundation-v0`: shared corridor and funnel substrate implemented and validated as the first practical-navmesh foundation layer above the exact adapter
+  - `dynamic-replanning-foundation-v0`: stateful grid replanning contract plus `LifelongPlanningAStar` implemented and validated with deterministic update-trace capture/report surfaces
+  - `hierarchical-grid-foundation-v0`: preprocess/query grid hierarchy contract plus first `HPAStar` implemented and validated on atlas-backed larger-map evaluation
 - deferred specs:
   - (none)
 - ready specs:
-  - `navmesh-exact-mesh-adapter-v0`: reusable exact navmesh mesh-adapter extraction packet emitted after the first `Polyanya` wave proved that portal-subsegment corner semantics should not remain hidden inside one algorithm module
-  - `benchmark-atlas-foundation-v0`: external benchmark atlas ingestion, canonical subset freezing, and benchmark/report widening for atlas-backed grid packs plus the first exact navmesh benchmark pack
-  - `grid-reachability-island-index-v0`: reusable connected-component index for the current 4-way grid contract with shared disconnected-query short-circuiting
-  - `any-angle-grid-foundation-v0`: dedicated any-angle grid contract plus the first `ThetaStar` packet
-  - `practical-navmesh-foundation-v0`: shared corridor and funnel substrate for the practical navmesh lane after the exact adapter packet
-  - `dynamic-replanning-foundation-v0`: stateful grid replanning contract plus first `LifelongPlanningAStar` packet
-  - `hierarchical-grid-foundation-v0`: preprocess/query grid hierarchy contract plus first `HPAStar` packet on atlas-backed larger maps
+  - (none; reopen `grand-plan-integration` for `C002` to emit the next bounded wave now that the post-adapter program is landed)
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
-  - `channel-search-family-v0`: pragmatic navmesh tradeoff family once the reusable exact navmesh mesh-adapter surface exists and the first exact navmesh lane is no longer algorithm-private
-  - `d-star-lite-v0`: dynamic replanning descendant once the shared stateful replanning contract exists
-  - `lazy-theta-star-v0`: any-angle follow-on once the shared any-angle grid contract exists
+  - `channel-search-family-v0`: pragmatic navmesh tradeoff family candidate now that the reusable exact navmesh mesh-adapter surface and shared corridor/funnel substrate both exist
+  - `d-star-lite-v0`: dynamic replanning follow-on candidate now that the shared stateful replanning contract exists
+  - `lazy-theta-star-v0`: any-angle follow-on candidate now that the shared any-angle grid contract exists

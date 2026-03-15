@@ -1,37 +1,23 @@
 # Program handoff
 
-Last updated: 2026-03-14T20:41:42Z
+Last updated: 2026-03-15T11:55:42Z
 
 ## Current focus
-- `grand-plan-integration/C001` is now closed, so the repo has a Tavily-backed
-  next-wave roadmap in `docs/grand-plan-v0.md` plus six ready specs:
+- `grand-plan-integration/C001` is now closed, and its emitted post-adapter
+  program wave is implemented and validated on `main`:
+  `navmesh-exact-mesh-adapter-v0`,
   `benchmark-atlas-foundation-v0`,
   `grid-reachability-island-index-v0`,
   `any-angle-grid-foundation-v0`,
   `practical-navmesh-foundation-v0`,
   `dynamic-replanning-foundation-v0`, and
-  `hierarchical-grid-foundation-v0`. The immediate bounded prerequisite is
-  still `navmesh-exact-mesh-adapter-v0`.
-- `continuous-algorithm-comparison-benchmark-v0` is now implemented and
-  validated, so the continuous lane has its first canonical benchmark/report
-  wave for `VisibilityGraph` versus `TopologicalFractureSearch` on the frozen
-  polygon-scene pack. `continuous-shortest-path-map-v0` is now emitted as the
-  next ready bounded branch so the repo can open the repeated-query exact lane
-  on the same raw polygon-scene contract before any navmesh-specific family.
-  That packet is now implemented and validated, and `navmesh-foundation-v0`
-  is now implemented and validated too, so the repo now has a deterministic
-  manual navmesh contract. `polyanya-v0` is now implemented and validated too,
-  so the repo has its first exact navmesh algorithm on the reusable exact
-  navmesh search/evaluator surface. `navmesh-exact-mesh-adapter-v0` is now
-  emitted as the next ready bounded navmesh follow-up so the portal-subsegment
-  geometry bridge does not remain hidden inside one exact algorithm.
-  `weighted-astar-post-goal-ordering-diagnostics-v0`,
-  `weighted-astar-post-goal-regrowth-diagnostics-v0`,
-  `weighted-astar-post-goal-regrowth-composition-diagnostics-v0`, and
-  `weighted-astar-first-touch-regrowth-slack-diagnostics-v0` plus
-  `uniform-benchmark-correctness-fixture-pack-v0` plus
-  `continuous-polygonal-foundation-v0` plus
-  `polygon-scene-pack-expansion-v0` are now implemented and validated.
+  `hierarchical-grid-foundation-v0`. The next control-plane step is to reopen
+  `grand-plan-integration` for `C002` so the repo can rerank the next bounded
+  wave from the updated baseline.
+- `pathfinding-algorithm-bakeoff/C079` emitted the reusable exact navmesh
+  adapter checkpoint, and that checkpoint plus the post-adapter roadmap wave
+  are now landed on `main`. The next exploratory step is a fresh selection
+  cycle rather than replaying the old emitted queue.
 - Execution mode: adaptive (cap: 1, bundle depth: 1)
 
 ## Reservations
@@ -202,35 +188,42 @@ Last updated: 2026-03-14T20:41:42Z
 - (none)
 
 ## Next ready tasks
-- `navmesh-exact-mesh-adapter-v0`
-- `benchmark-atlas-foundation-v0`
-- `grid-reachability-island-index-v0`
-- `any-angle-grid-foundation-v0`
-- `practical-navmesh-foundation-v0`
-- `dynamic-replanning-foundation-v0`
-- `hierarchical-grid-foundation-v0`
+- (none; reopen `grand-plan-integration` for `C002` to emit the next bounded
+  wave now that the post-adapter program is landed)
 
 ## Notes
-- `docs/grand-plan-v0.md` is the current next-wave roadmap note and should be
-  treated as the portfolio-level explanation for the six ready specs plus the
-  explicit defers of the visual lab and MAPF categories.
-- `specs/benchmark-atlas-foundation-v0/` is the current benchmark-authority
-  packet and should be treated as the first post-adapter program wave after
-  `navmesh-exact-mesh-adapter-v0`.
-- `specs/grid-reachability-island-index-v0/` is the current low-risk grid
-  no-path optimization packet on the existing 4-way contract.
-- `specs/any-angle-grid-foundation-v0/` is the current any-angle grid contract
-  packet and should be treated as the first `ThetaStar` descendant, not as a
-  mutation of the existing 4-way `Pathfinder`.
-- `specs/practical-navmesh-foundation-v0/` is the current corridor/funnel
-  substrate packet for the practical navmesh lane and should be treated as the
-  bridge to later Channel Search / TA* / TRA* work.
-- `specs/dynamic-replanning-foundation-v0/` is the current stateful grid
-  replanning packet and should be treated as the first `LifelongPlanningAStar`
-  descendant, with `DStarLite` left for a later follow-on spec.
-- `specs/hierarchical-grid-foundation-v0/` is the current preprocess/query
-  hierarchy packet and should be treated as the first `HPAStar` descendant on
-  atlas-backed larger maps.
+- `docs/grand-plan-v0.md` is the completed post-adapter roadmap note and
+  should be treated as the historical basis for the now-landed seven-packet
+  wave plus the explicit defers of the visual lab and MAPF categories.
+- `specs/navmesh-exact-mesh-adapter-v0/` is implemented and validated through
+  `src/navmesh/adapter.rs`, `tests/navmesh_exact_mesh_adapter_v0.rs`, and the
+  shared adapter reuse in `src/polyanya.rs`.
+- `specs/benchmark-atlas-foundation-v0/` is implemented and validated through
+  `src/atlas.rs`, the atlas-backed fixture manifests under `fixtures/atlas/`,
+  the widened benchmark/report pipeline in `benches/baseline.rs` plus
+  `examples/capture_benchmark_report.rs`, and the canonical atlas/navmesh
+  artifacts under `artifacts/benchmark-reports/`.
+- `specs/grid-reachability-island-index-v0/` is implemented and validated
+  through `src/grid/reachability.rs`, the shared pathfinder integrations on the
+  current 4-way lane, and `tests/grid_reachability_v0.rs`.
+- `specs/any-angle-grid-foundation-v0/` is implemented and validated through
+  `src/any_angle.rs`, `src/algorithms/theta_star.rs`, the distinct any-angle
+  benchmark pack under `fixtures/any_angle_benchmark_pack_v0.toml`, and the
+  canonical `theta-star` artifact under `artifacts/benchmark-reports/`.
+- `specs/practical-navmesh-foundation-v0/` is implemented and validated
+  through the shared corridor/funnel substrate in `src/navmesh/`,
+  `tests/practical_navmesh_v0.rs`, and the reused `Polyanya` tautening path.
+- `specs/dynamic-replanning-foundation-v0/` is implemented and validated
+  through `src/replanning.rs`,
+  `src/algorithms/lifelong_planning_astar.rs`,
+  `fixtures/replan_trace_pack_v0.toml`,
+  `examples/capture_replan_report.rs`, and the canonical replanning artifact
+  under `artifacts/benchmark-reports/`.
+- `specs/hierarchical-grid-foundation-v0/` is implemented and validated
+  through `src/hierarchical.rs`, `src/algorithms/hpastar.rs`,
+  `examples/capture_hierarchical_report.rs`,
+  `tests/hierarchical_benchmark_capture_v0.rs`, and the atlas-backed
+  `hpa-star` artifact under `artifacts/benchmark-reports/`.
 - `correctness-fixture-pack-v0` was emitted from `correctness-oracle-matrix/C001`.
 - `correctness-fixture-pack-v0` is implemented and validated through `tests/correctness_fixture_pack_v0.rs`.
 - `scenario-pack-manifest-v0` is implemented and validated through `fixtures/benchmark_scenario_pack_v0.toml` and the manifest-backed `benches/baseline.rs`.
@@ -306,6 +299,7 @@ Last updated: 2026-03-14T20:41:42Z
 - `navmesh-exact-mesh-adapter-v0` was emitted from
   `pathfinding-algorithm-bakeoff/C079` after the repo kept the first Polyanya
   wave and reranked the next continuous refill toward extracting the reusable
-  exact mesh-adapter bridge before later pragmatic navmesh families.
+  exact mesh-adapter bridge before later pragmatic navmesh families; it is now
+  implemented and validated on `main`.
 - `benchmark-capture-reliability-v0` was emitted from `pathfinding-algorithm-bakeoff/C029` to harden benchmark report capture after the earlier full-suite recapture left BFS without the expected Criterion directories and required a targeted rerun.
 - `benchmark-capture-reliability-v0` is now implemented and validated through `src/benchmark_capture.rs`, the hardened `examples/capture_benchmark_report.rs`, and the deterministic verification in `tests/benchmark_capture_reliability_v0.rs`.

@@ -1,12 +1,12 @@
 {
   "loop_id": "grand-plan-integration",
   "kind": "explore",
-  "status": "paused",
+  "status": "ready",
   "current_cycle": 1,
   "owner": "codex",
   "resource_locks": [],
   "created_at": "2026-03-14T20:41:42Z",
-  "updated_at": "2026-03-14T20:41:42Z",
+  "updated_at": "2026-03-15T11:55:42Z",
   "active_cycle": null,
   "latest_baseline": {
     "status": "captured",
@@ -17,6 +17,5 @@
     "cycle_id": "C001",
     "summary": "Recorded the next-wave roadmap, kept the existing navmesh adapter checkpoint first, and emitted six ready specs for the post-adapter program wave."
   },
-  "next_action": "Keep the loop paused until the repo chooses whether to land navmesh-exact-mesh-adapter-v0 immediately and then begin benchmark-atlas-foundation-v0."
+  "next_action": "Run C002 to rerank the next bounded roadmap wave from the updated baseline now that navmesh-exact-mesh-adapter-v0 plus benchmark-atlas-foundation-v0, grid-reachability-island-index-v0, any-angle-grid-foundation-v0, practical-navmesh-foundation-v0, dynamic-replanning-foundation-v0, and hierarchical-grid-foundation-v0 are implemented on main."
 }
-

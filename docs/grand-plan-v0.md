@@ -3,6 +3,16 @@
 This document captures the next program wave for `condor` after the first
 exact navmesh lane opened with `Polyanya`.
 
+## Status
+
+`navmesh-exact-mesh-adapter-v0` plus the six planned post-adapter packets are
+now implemented on `main`.
+
+Use `grand-plan-integration/C002` to choose the next bounded wave from the
+updated baseline. The current likely follow-on candidates surfaced in
+`specs/index.md` are `channel-search-family-v0`, `d-star-lite-v0`, and
+`lazy-theta-star-v0`.
+
 The governing direction stays the same:
 
 - comparative pathfinding lab first
@@ -166,4 +176,3 @@ This roadmap is carried forward through:
 - `specs/practical-navmesh-foundation-v0/`
 - `specs/dynamic-replanning-foundation-v0/`
 - `specs/hierarchical-grid-foundation-v0/`
-
