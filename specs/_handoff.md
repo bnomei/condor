@@ -1,23 +1,84 @@
 # Program handoff
 
-Last updated: 2026-03-15T20:05:53Z
+Last updated: 2026-03-16T16:27:15Z
 
 ## Current focus
-- `interpolated-replanning-foundation-v0` is implemented and validated as the
-  sibling float/interpolated replanning lane required before direct
-  `FieldDStar` work.
-- `grand-plan-integration/C011` reranked from that new baseline and emitted
-  `field-d-star-v0` as the next ready bounded replanning descendant.
-- `field-d-star-v0` is now ready to implement on the landed interpolated
-  replanning surface.
-- `loops/post-cost-aware-selection/` `C001` also closed `blocked`; no bounded post-cost-aware practical-navmesh descendant can be emitted honestly because the remaining repo-grounded options are still broader scored/cost-aware versus broader multi-tier families.
-- `loops/field-d-star-surface-selection/` `C001` emitted
-  `specs/interpolated-replanning-foundation-v0/` as the concrete widening
-  packet required before `field-d-star-v0`, and that packet is now landed.
-- `pathfinding-algorithm-bakeoff/C079` emitted the reusable exact navmesh
-  adapter checkpoint, and that checkpoint plus the post-adapter roadmap wave
-  are now landed on `main`. The next exploratory step is a fresh selection
-  cycle rather than replaying the old emitted queue.
+- `moving-goal-replanning-foundation-v0` is implemented and validated as the
+  sibling mutable-goal surface beside the landed fixed-goal interpolated
+  replanning contract.
+- `field-d-star-moving-goal-v0` is implemented and validated as the first
+  moving-goal descendant on the landed interpolated mutable-goal replanning
+  lane.
+- `partial-path-replanning-foundation-v0` is implemented and validated as the
+  shared partial-path result/helper substrate on the interpolated replanning
+  lane.
+- `loops/partial-path-return-surface-selection/` `C002` emitted
+  `partial-path-replanning-foundation-v0`, and that packet is now landed.
+- `field-d-star-partial-path-v0` is implemented and validated as the first
+  direct partial-path descendant on the landed interpolated replanning
+  surface.
+- `fallback-replanning-foundation-v0` is implemented and validated as the
+  shared fallback result/helper substrate for degenerate start-only
+  unreachable witnesses on the interpolated replanning lane.
+- `loops/fallback-return-surface-selection/` `C001` emitted
+  `fallback-replanning-foundation-v0`, and that packet is now landed.
+- `loops/grand-plan-integration/` `C018` reranked from the post-fallback
+  foundation baseline and emitted `field-d-star-fallback-v0` as the next
+  ready bounded descendant.
+- `field-d-star-fallback-v0` is implemented and validated as the first direct
+  fallback descendant on the landed interpolated replanning surface.
+- `loops/post-cost-aware-selection/` `C004` emitted
+  `tra-star-waypoint-database-fixed-admission-threshold-v0` as one concrete
+  post-cost-aware practical-navmesh descendant on the landed segmented
+  cost-aware cache shape.
+- `tra-star-waypoint-database-fixed-admission-threshold-v0` is implemented and
+  validated as the fixed-threshold admission descendant on the landed prepared
+  practical-navmesh substrate.
+- `loops/post-fixed-admission-threshold-selection/` `C001` emitted
+  `tra-star-waypoint-database-fixed-promotion-rule-v0` as one concrete
+  post-threshold practical-navmesh descendant on the landed fixed-admission-
+  threshold cache substrate.
+- `tra-star-waypoint-database-fixed-promotion-rule-v0` is implemented and
+  validated as the fixed-promotion descendant on the landed prepared
+  practical-navmesh substrate.
+- `loops/post-fixed-promotion-selection/` `C001` emitted
+  `tra-star-waypoint-database-fixed-demotion-rule-v0` as one concrete
+  post-promotion practical-navmesh descendant on the landed fixed-promotion
+  cache substrate.
+- `tra-star-waypoint-database-fixed-demotion-rule-v0` is implemented and
+  validated as the fixed-demotion descendant on the landed prepared
+  practical-navmesh substrate.
+- `tra-star-waypoint-database-policy-profile-v1` is implemented and validated
+  as the stable `V1` waypoint-cache policy surface on the landed prepared
+  practical-navmesh substrate.
+- `solver-portfolio-api-v0` is implemented and validated as the thin
+  user-facing recommendation facade over the repo’s current best-current
+  picks.
+- `loops/grand-plan-integration/` `C026` reranked from the post-
+  `solver-portfolio-api-v0` baseline and emitted
+  `solver-portfolio-integration-guide-v0` as the next ready spec.
+- The current honest state is to reserve
+  `solver-portfolio-integration-guide-v0/T001`.
+- `loops/post-cost-aware-selection/` `C001` remains `blocked`; no bounded
+  post-cost-aware practical-navmesh descendant can be emitted honestly because
+  the remaining repo-grounded options are still broader scored/cost-aware
+  versus broader multi-tier families.
+- `loops/post-cost-aware-selection/` `C002` rechecked that parked branch and
+  stayed `blocked`; the landed cost-aware eviction packet already consumes the
+  obvious segmented-plus-scored reuse-first slice, so the remaining options
+  are still broader policy families rather than one concrete descendant.
+- `loops/post-cost-aware-selection/` `C003` sharpened the parked branch to
+  admission/retention as the next decision surface and still stayed
+  `blocked`; the repo does not yet document one concrete post-cost-aware
+  descendant strongly enough to emit without guessing.
+- `loops/post-cost-aware-selection/` `C004` narrowed that branch to one fixed
+  admission threshold and emitted
+  `specs/tra-star-waypoint-database-fixed-admission-threshold-v0/`, which is
+  now landed.
+- `pathfinding-algorithm-bakeoff/C080` reranked from the live post-adapter
+  baseline and closed `blocked`; the reusable exact navmesh adapter checkpoint
+  plus its emitted follow-on wave are already landed, and no next ready
+  exploratory packet is repo-grounded yet.
 - Execution mode: adaptive (cap: 1, bundle depth: 1)
 
 ## Reservations
@@ -188,8 +249,7 @@ Last updated: 2026-03-15T20:05:53Z
 - (none)
 
 ## Next ready tasks
-- `field-d-star-v0/T001`: add the first bounded `FieldDStar` descendant on
-  the shared interpolated replanning contract
+- (none)
 
 ## Notes
 - `docs/grand-plan-v0.md` is the completed post-adapter roadmap note and
@@ -568,3 +628,15 @@ Last updated: 2026-03-15T20:05:53Z
   `specs/interpolated-replanning-foundation-v0/tasks.md`.
 - Keep deferred: direct `field-d-star-v0`, moving-goal variants, partial-path
   variants, and broad replanning rebundling.
+- 2026-03-16: `replanning-result-surface-selection/C001` emitted
+  `interpolated-replanning-shared-result-surface-v0` as the next concrete
+  replanning rebundling descendant. Scope is limited to one shared helper /
+  result surface for already-landed interpolated `Found`, `PartialPath`, and
+  `Fallback` outcomes across fixed-goal and moving-goal lanes; search
+  semantics, heuristic policy, mutable-start policy, practical-navmesh work,
+  and broader replanning family rebundling remain deferred.
+
+- 2026-03-16: `interpolated-replanning-shared-result-surface-v0` is now
+  implemented and validated through `src/replanning.rs`, `src/lib.rs`,
+  `examples/capture_replan_report.rs`, and
+  `tests/interpolated_replanning_shared_result_surface_v0.rs`.

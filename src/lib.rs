@@ -16,6 +16,7 @@ pub mod polygonal;
 pub mod replanning;
 pub mod search;
 pub mod shortest_path_map;
+pub mod solver_portfolio;
 pub mod topological_fracture_search;
 pub mod visibility_graph;
 
@@ -37,11 +38,17 @@ pub use algorithms::theta_star::ThetaStar;
 pub use algorithms::tra_star::{
     PreparedTRAStar, PreparedTRAStarPortalTransitionCache,
     PreparedTRAStarWaypointDatabaseAdaptiveLru, PreparedTRAStarWaypointDatabaseCostAwareEviction,
-    PreparedTRAStarWaypointDatabaseLazyQuery, PreparedTRAStarWaypointDatabaseStatic,
+    PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold,
+    PreparedTRAStarWaypointDatabaseFixedDemotionRule,
+    PreparedTRAStarWaypointDatabaseFixedPromotionRule, PreparedTRAStarWaypointDatabaseLazyQuery,
+    PreparedTRAStarWaypointDatabasePolicyProfile, PreparedTRAStarWaypointDatabaseStatic,
     PreparedTRAStarWaypointDatabaseTwoTierLru, TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
     TRAStarWaypointDatabaseAdaptiveLruBuilder, TRAStarWaypointDatabaseCostAwareEvictionBuilder,
-    TRAStarWaypointDatabaseLazyQueryBuilder, TRAStarWaypointDatabaseStaticBuilder,
-    TRAStarWaypointDatabaseTwoTierLruBuilder,
+    TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
+    TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
+    TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
+    TRAStarWaypointDatabasePolicyProfile, TRAStarWaypointDatabasePolicyProfileBuilder,
+    TRAStarWaypointDatabaseStaticBuilder, TRAStarWaypointDatabaseTwoTierLruBuilder,
 };
 pub use any_angle::{
     AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePath, AnyAnglePathfinder,
@@ -74,16 +81,28 @@ pub use polygonal::{
 };
 pub use replanning::{GridReplanner, ReplanTrace, TraceStep, UpdateTrace, load_replan_trace_pack};
 pub use replanning::{
-    InterpolatedExpectedKind, InterpolatedGridReplanner, InterpolatedPath, InterpolatedQueryResult,
-    InterpolatedReplanTrace, InterpolatedSearchRequest, InterpolatedSearchResult,
-    InterpolatedSearchStats, InterpolatedTraceStep, InterpolatedTraversalCostModel,
-    InterpolatedUpdateTracePack, interpolated_path_cost, interpolated_segment_cost,
-    load_interpolated_replan_trace_pack, query_interpolated_grid,
+    InterpolatedExpectedKind, InterpolatedFallbackTrace, InterpolatedFallbackTracePack,
+    InterpolatedFallbackTraceStep, InterpolatedGridReplanner, InterpolatedMovingGoalReplanner,
+    InterpolatedMovingGoalTrace, InterpolatedMovingGoalTracePack, InterpolatedMovingGoalTraceStep,
+    InterpolatedPartialPathTrace, InterpolatedPartialPathTracePack,
+    InterpolatedPartialPathTraceStep, InterpolatedPath, InterpolatedPathOutcomeKind,
+    InterpolatedPathOutcomeRef, InterpolatedQueryResult, InterpolatedReplanTrace,
+    InterpolatedSearchRequest, InterpolatedSearchResult, InterpolatedSearchStats,
+    InterpolatedTraceStep, InterpolatedTraversalCostModel, InterpolatedUpdateTracePack,
+    best_fallback_interpolated_path, best_partial_interpolated_path, interpolated_path_cost,
+    interpolated_segment_cost, load_interpolated_fallback_replan_trace_pack,
+    load_interpolated_moving_goal_replan_trace_pack,
+    load_interpolated_partial_path_replan_trace_pack, load_interpolated_replan_trace_pack,
+    query_interpolated_grid,
 };
 pub use search::{Pathfinder, SearchRequest, SearchResult, SearchStats};
 pub use shortest_path_map::{
     ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuildError,
     PolygonShortestPathMapBuilder, PreparedContinuousShortestPathMap,
+};
+pub use solver_portfolio::{
+    SolverPortfolio, SolverPortfolioRecommendation, SolverRecommendationStatus, SolverSurface,
+    SolverUseCase,
 };
 pub use topological_fracture_search::TopologicalFractureSearch;
 pub use visibility_graph::VisibilityGraph;

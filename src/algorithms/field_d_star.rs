@@ -1,15 +1,16 @@
-use std::collections::{HashMap, VecDeque};
-
 use crate::{
     grid::{Cell, Grid},
     point::Point,
     polygonal::Point2,
     replanning::{
-        InterpolatedGridReplanner, InterpolatedPath, InterpolatedQueryResult,
-        InterpolatedSearchRequest, InterpolatedSearchResult, InterpolatedTraversalCostModel,
-        query_interpolated_grid,
+        InterpolatedGridReplanner, InterpolatedMovingGoalReplanner, InterpolatedPath,
+        InterpolatedQueryResult, InterpolatedSearchRequest, InterpolatedSearchResult,
+        InterpolatedTraversalCostModel, best_fallback_interpolated_path,
+        best_partial_interpolated_path, interpolated_segment_cost, query_interpolated_grid,
     },
 };
+
+const EPSILON: f64 = 1e-9;
 
 pub struct FieldDStar {
     grid: Option<Grid>,
@@ -37,17 +38,21 @@ impl FieldDStar {
         match query_interpolated_grid(grid, request) {
             InterpolatedQueryResult::InvalidStart => InterpolatedSearchResult::invalid_start(),
             InterpolatedQueryResult::InvalidGoal => InterpolatedSearchResult::invalid_goal(),
-            InterpolatedQueryResult::NoPath { .. } => InterpolatedSearchResult::not_found(0),
-            InterpolatedQueryResult::Connected {
-                start_cell,
-                goal_cell,
-            } => {
-                let (cells, visited_nodes) = shortest_cell_path(grid, start_cell, goal_cell)
-                    .unwrap_or_else(|| (vec![start_cell], 0));
-                let Some(path) =
-                    interpolated_path_from_cells(grid, request, &cells, self.cost_model)
+            InterpolatedQueryResult::NoPath { .. } => {
+                if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)
+                {
+                    return InterpolatedSearchResult::fallback(path, 0);
+                }
+                match best_partial_interpolated_path(grid, request, self.cost_model) {
+                    Some(path) => InterpolatedSearchResult::partial(path, 0),
+                    None => InterpolatedSearchResult::not_found(0),
+                }
+            }
+            InterpolatedQueryResult::Connected { .. } => {
+                let Some((path, visited_nodes)) =
+                    shortest_interpolated_path(grid, request, self.cost_model)
                 else {
-                    return InterpolatedSearchResult::not_found(visited_nodes);
+                    return InterpolatedSearchResult::not_found(0);
                 };
                 InterpolatedSearchResult::found(path, visited_nodes)
             }
@@ -90,62 +95,132 @@ impl InterpolatedGridReplanner for FieldDStar {
     }
 }
 
-fn shortest_cell_path(grid: &Grid, start: Point, goal: Point) -> Option<(Vec<Point>, usize)> {
-    let mut frontier = VecDeque::new();
-    let mut parents = HashMap::new();
+impl InterpolatedMovingGoalReplanner for FieldDStar {
+    fn update_goal(&mut self, goal: Point2) {
+        if let Some(request) = &mut self.request {
+            request.goal = goal;
+        }
+    }
+}
+
+fn shortest_interpolated_path(
+    grid: &Grid,
+    request: InterpolatedSearchRequest,
+    cost_model: InterpolatedTraversalCostModel,
+) -> Option<(InterpolatedPath, usize)> {
+    let nodes = candidate_nodes(grid, request);
+    let goal_index = 1;
+
+    let mut distances = vec![f64::INFINITY; nodes.len()];
+    let mut parents = vec![None; nodes.len()];
+    let mut visited = vec![false; nodes.len()];
     let mut visited_nodes = 0;
 
-    frontier.push_back(start);
-    parents.insert(start, start);
+    distances[0] = 0.0;
 
-    while let Some(current) = frontier.pop_front() {
-        visited_nodes += 1;
-
-        if current == goal {
-            let mut path = vec![goal];
-            let mut cursor = goal;
-            while cursor != start {
-                cursor = *parents.get(&cursor)?;
-                path.push(cursor);
-            }
-            path.reverse();
-            return Some((path, visited_nodes));
+    loop {
+        let current = next_unvisited_node(&distances, &visited)?;
+        if !distances[current].is_finite() {
+            break;
         }
 
-        for neighbor in grid.neighbors4(current) {
-            if parents.contains_key(&neighbor) {
+        visited[current] = true;
+        visited_nodes += 1;
+
+        if current == goal_index {
+            break;
+        }
+
+        for neighbor in 0..nodes.len() {
+            if neighbor == current || visited[neighbor] {
                 continue;
             }
-            parents.insert(neighbor, current);
-            frontier.push_back(neighbor);
+
+            let Some(step_cost) = candidate_step_cost(grid, &nodes, current, neighbor, cost_model)
+            else {
+                continue;
+            };
+
+            let candidate_cost = distances[current] + step_cost;
+            if candidate_cost + EPSILON < distances[neighbor] {
+                distances[neighbor] = candidate_cost;
+                parents[neighbor] = Some(current);
+            }
         }
     }
 
-    None
-}
-
-fn interpolated_path_from_cells(
-    grid: &Grid,
-    request: InterpolatedSearchRequest,
-    cells: &[Point],
-    cost_model: InterpolatedTraversalCostModel,
-) -> Option<InterpolatedPath> {
-    if cells.is_empty() {
+    if !distances[goal_index].is_finite() {
         return None;
     }
 
-    let mut points = Vec::with_capacity(cells.len() + 1);
-    points.push(request.start);
+    let mut path_points = vec![nodes[goal_index]];
+    let mut cursor = goal_index;
+    while let Some(parent) = parents[cursor] {
+        cursor = parent;
+        path_points.push(nodes[cursor]);
+    }
+    path_points.reverse();
 
-    if cells.len() > 2 {
-        for cell in cells.iter().skip(1).take(cells.len() - 2) {
-            points.push(cell_center(*cell));
-        }
+    let path = InterpolatedPath::from_points_on_grid(grid, path_points, cost_model)?;
+    Some((path, visited_nodes))
+}
+
+fn candidate_step_cost(
+    grid: &Grid,
+    nodes: &[Point2],
+    current: usize,
+    neighbor: usize,
+    cost_model: InterpolatedTraversalCostModel,
+) -> Option<f64> {
+    let direct_start_to_goal = (current == 0 && neighbor == 1) || (current == 1 && neighbor == 0);
+    if !direct_start_to_goal && !axis_aligned(nodes[current], nodes[neighbor]) {
+        return None;
     }
 
-    points.push(request.goal);
+    interpolated_segment_cost(grid, nodes[current], nodes[neighbor], cost_model)
+}
 
-    InterpolatedPath::from_points_on_grid(grid, points, cost_model)
+fn next_unvisited_node(distances: &[f64], visited: &[bool]) -> Option<usize> {
+    let mut best_index = None;
+    let mut best_cost = f64::INFINITY;
+
+    for (index, cost) in distances.iter().copied().enumerate() {
+        if visited[index] || cost + EPSILON >= best_cost {
+            continue;
+        }
+        best_cost = cost;
+        best_index = Some(index);
+    }
+
+    best_index
+}
+
+fn candidate_nodes(grid: &Grid, request: InterpolatedSearchRequest) -> Vec<Point2> {
+    let mut nodes = vec![request.start, request.goal];
+
+    for index in 0..grid.cell_count() {
+        let point = grid.point_from_index(index);
+        if !grid.is_walkable(point) {
+            continue;
+        }
+
+        let center = cell_center(point);
+        if same_point(center, request.start) || same_point(center, request.goal) {
+            continue;
+        }
+
+        nodes.push(center);
+    }
+
+    nodes
+}
+
+fn same_point(left: Point2, right: Point2) -> bool {
+    (left.x - right.x).abs() <= EPSILON && (left.y - right.y).abs() <= EPSILON
+}
+
+fn axis_aligned(left: Point2, right: Point2) -> bool {
+    (left.x - right.x).abs() <= EPSILON || (left.y - right.y).abs() <= EPSILON
 }
 
 fn cell_center(point: Point) -> Point2 {

@@ -9,6 +9,8 @@ use crate::{
 const EPSILON: f64 = 1e-9;
 const ADAPTIVE_LRU_CAPACITY: usize = 256;
 const COST_AWARE_EVICTION_WEIGHT: f64 = 0.35;
+const FIXED_ADMISSION_COST_THRESHOLD: f64 = 2.5;
+const FIXED_PROMOTION_RULE_HITS: usize = 2;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarBuilder;
@@ -242,6 +244,61 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseTwoTierLruBuilder {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseCostAwareEvictionBuilder;
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TRAStarWaypointDatabaseFixedPromotionRuleBuilder;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TRAStarWaypointDatabaseFixedDemotionRuleBuilder;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum TRAStarWaypointDatabasePolicyProfile {
+    #[default]
+    V1,
+}
+
+impl TRAStarWaypointDatabasePolicyProfile {
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::V1 => "tra-star-waypoint-database-policy-profile-v1",
+        }
+    }
+
+    #[must_use]
+    pub const fn admission_cost_threshold(self) -> f64 {
+        match self {
+            Self::V1 => FIXED_ADMISSION_COST_THRESHOLD,
+        }
+    }
+
+    #[must_use]
+    pub const fn promotion_hits_required(self) -> usize {
+        match self {
+            Self::V1 => FIXED_PROMOTION_RULE_HITS,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TRAStarWaypointDatabasePolicyProfileBuilder {
+    profile: TRAStarWaypointDatabasePolicyProfile,
+}
+
+impl TRAStarWaypointDatabasePolicyProfileBuilder {
+    #[must_use]
+    pub const fn new(profile: TRAStarWaypointDatabasePolicyProfile) -> Self {
+        Self { profile }
+    }
+
+    #[must_use]
+    pub const fn policy_profile(self) -> TRAStarWaypointDatabasePolicyProfile {
+        self.profile
+    }
+}
+
 impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseCostAwareEvictionBuilder {
     type Map = PreparedTRAStarWaypointDatabaseCostAwareEviction;
 
@@ -257,6 +314,81 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseCostAwareEvictionBuilder 
                 ADAPTIVE_LRU_CAPACITY,
             ),
         )
+    }
+}
+
+impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder {
+    type Map = PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold;
+
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-fixed-admission-threshold"
+    }
+
+    fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
+        let prepared = TRAStarBuilder.preprocess(navmesh)?;
+        Ok(
+            PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold::from_prepared(
+                prepared,
+                ADAPTIVE_LRU_CAPACITY,
+                FIXED_ADMISSION_COST_THRESHOLD,
+            ),
+        )
+    }
+}
+
+impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseFixedPromotionRuleBuilder {
+    type Map = PreparedTRAStarWaypointDatabaseFixedPromotionRule;
+
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-fixed-promotion-rule"
+    }
+
+    fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
+        let prepared = TRAStarBuilder.preprocess(navmesh)?;
+        Ok(
+            PreparedTRAStarWaypointDatabaseFixedPromotionRule::from_prepared(
+                prepared,
+                ADAPTIVE_LRU_CAPACITY,
+                FIXED_ADMISSION_COST_THRESHOLD,
+                FIXED_PROMOTION_RULE_HITS,
+            ),
+        )
+    }
+}
+
+impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseFixedDemotionRuleBuilder {
+    type Map = PreparedTRAStarWaypointDatabaseFixedDemotionRule;
+
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-fixed-demotion-rule"
+    }
+
+    fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
+        let prepared = TRAStarBuilder.preprocess(navmesh)?;
+        Ok(
+            PreparedTRAStarWaypointDatabaseFixedDemotionRule::from_prepared(
+                prepared,
+                ADAPTIVE_LRU_CAPACITY,
+                FIXED_ADMISSION_COST_THRESHOLD,
+                FIXED_PROMOTION_RULE_HITS,
+            ),
+        )
+    }
+}
+
+impl PreparedNavmeshBuilder for TRAStarWaypointDatabasePolicyProfileBuilder {
+    type Map = PreparedTRAStarWaypointDatabasePolicyProfile;
+
+    fn name(&self) -> &'static str {
+        self.profile.name()
+    }
+
+    fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
+        let prepared = TRAStarBuilder.preprocess(navmesh)?;
+        Ok(PreparedTRAStarWaypointDatabasePolicyProfile::from_prepared(
+            prepared,
+            self.profile,
+        ))
     }
 }
 
@@ -329,6 +461,12 @@ pub struct PreparedTRAStarWaypointDatabaseAdaptiveLru {
 enum LruTier {
     Probation,
     Protected,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ProtectedOverflowPolicy {
+    DemoteToProbation,
+    EvictLeastRecentProtected,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -451,6 +589,7 @@ struct CostAwareWaypointEntry {
     waypoint: Point2,
     tier: LruTier,
     cost_signal: f64,
+    probation_hits: usize,
 }
 
 #[derive(Debug, Default)]
@@ -461,16 +600,30 @@ struct WaypointCostAwareCache {
 }
 
 impl WaypointCostAwareCache {
-    fn get(&mut self, key: (usize, usize), protected_capacity: usize) -> Option<Point2> {
+    fn get(
+        &mut self,
+        key: (usize, usize),
+        protected_capacity: usize,
+        promotion_hits_required: usize,
+        overflow_policy: ProtectedOverflowPolicy,
+    ) -> Option<Point2> {
         let entry = self.entries.get(&key).copied()?;
         match entry.tier {
             LruTier::Probation => {
                 Self::remove_from_order(&mut self.probation_order, key);
-                if let Some(stored) = self.entries.get_mut(&key) {
-                    stored.tier = LruTier::Protected;
+                if entry.probation_hits + 1 >= promotion_hits_required {
+                    if let Some(stored) = self.entries.get_mut(&key) {
+                        stored.tier = LruTier::Protected;
+                        stored.probation_hits = 0;
+                    }
+                    self.protected_order.push_back(key);
+                    self.rebalance_protected(protected_capacity, overflow_policy);
+                } else {
+                    if let Some(stored) = self.entries.get_mut(&key) {
+                        stored.probation_hits += 1;
+                    }
+                    self.probation_order.push_back(key);
                 }
-                self.protected_order.push_back(key);
-                self.rebalance_protected(protected_capacity);
             }
             LruTier::Protected => {
                 Self::remove_from_order(&mut self.protected_order, key);
@@ -491,7 +644,12 @@ impl WaypointCostAwareCache {
         if let Some(entry) = self.entries.get_mut(&key) {
             entry.waypoint = waypoint;
             entry.cost_signal = cost_signal;
-            let _ = self.get(key, protected_capacity);
+            let _ = self.get(
+                key,
+                protected_capacity,
+                1,
+                ProtectedOverflowPolicy::DemoteToProbation,
+            );
             return;
         }
 
@@ -501,12 +659,16 @@ impl WaypointCostAwareCache {
                 waypoint,
                 tier: LruTier::Probation,
                 cost_signal,
+                probation_hits: 0,
             },
         );
         self.probation_order.push_back(key);
 
         self.evict_to_capacity(capacity);
-        self.rebalance_protected(protected_capacity);
+        self.rebalance_protected(
+            protected_capacity,
+            ProtectedOverflowPolicy::DemoteToProbation,
+        );
     }
 
     fn len(&self) -> usize {
@@ -569,16 +731,28 @@ impl WaypointCostAwareCache {
             .map(|(key, _)| key)
     }
 
-    fn rebalance_protected(&mut self, protected_capacity: usize) {
+    fn rebalance_protected(
+        &mut self,
+        protected_capacity: usize,
+        overflow_policy: ProtectedOverflowPolicy,
+    ) {
         while self.protected_order.len() > protected_capacity {
             let Some(demoted) = self.protected_order.pop_front() else {
                 break;
             };
 
-            if let Some(entry) = self.entries.get_mut(&demoted) {
-                entry.tier = LruTier::Probation;
-                Self::remove_from_order(&mut self.probation_order, demoted);
-                self.probation_order.push_back(demoted);
+            match overflow_policy {
+                ProtectedOverflowPolicy::DemoteToProbation => {
+                    if let Some(entry) = self.entries.get_mut(&demoted) {
+                        entry.tier = LruTier::Probation;
+                        entry.probation_hits = 0;
+                        Self::remove_from_order(&mut self.probation_order, demoted);
+                        self.probation_order.push_back(demoted);
+                    }
+                }
+                ProtectedOverflowPolicy::EvictLeastRecentProtected => {
+                    self.entries.remove(&demoted);
+                }
             }
         }
     }
@@ -596,6 +770,41 @@ pub struct PreparedTRAStarWaypointDatabaseCostAwareEviction {
     capacity: usize,
     protected_capacity: usize,
     waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
+}
+
+#[derive(Debug)]
+pub struct PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold {
+    prepared: PreparedTRAStar,
+    capacity: usize,
+    protected_capacity: usize,
+    admission_threshold: f64,
+    waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
+}
+
+#[derive(Debug)]
+pub struct PreparedTRAStarWaypointDatabaseFixedPromotionRule {
+    prepared: PreparedTRAStar,
+    capacity: usize,
+    protected_capacity: usize,
+    admission_threshold: f64,
+    promotion_hits_required: usize,
+    waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
+}
+
+#[derive(Debug)]
+pub struct PreparedTRAStarWaypointDatabaseFixedDemotionRule {
+    prepared: PreparedTRAStar,
+    capacity: usize,
+    protected_capacity: usize,
+    admission_threshold: f64,
+    promotion_hits_required: usize,
+    waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
+}
+
+#[derive(Debug)]
+pub struct PreparedTRAStarWaypointDatabasePolicyProfile {
+    profile: TRAStarWaypointDatabasePolicyProfile,
+    waypoint_policy: PreparedTRAStarWaypointDatabaseFixedDemotionRule,
 }
 
 impl PreparedTRAStarWaypointDatabaseStatic {
@@ -1001,7 +1210,12 @@ impl PreparedTRAStarWaypointDatabaseCostAwareEviction {
             .lock()
             .expect("cost-aware waypoint cache lock should not be poisoned");
         let key = (from_cell, to_cell);
-        if let Some(waypoint) = cache.get(key, self.protected_capacity) {
+        if let Some(waypoint) = cache.get(
+            key,
+            self.protected_capacity,
+            1,
+            ProtectedOverflowPolicy::DemoteToProbation,
+        ) {
             return Some(waypoint);
         }
 
@@ -1036,6 +1250,464 @@ impl PreparedTRAStarWaypointDatabaseCostAwareEviction {
                     .unwrap_or(corridor.goal)
             })
             .collect()
+    }
+}
+
+impl PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold {
+    #[must_use]
+    pub fn builder() -> TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder {
+        TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder
+    }
+
+    #[must_use]
+    pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
+        &self.prepared
+    }
+
+    #[must_use]
+    pub fn admission_cost_threshold(&self) -> f64 {
+        self.admission_threshold
+    }
+
+    #[must_use]
+    pub fn eviction_capacity(&self) -> usize {
+        self.capacity
+    }
+
+    #[must_use]
+    pub fn protected_segment_capacity(&self) -> usize {
+        self.protected_capacity
+    }
+
+    #[must_use]
+    pub fn retained_waypoint_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("fixed-threshold waypoint cache lock should not be poisoned")
+            .len()
+    }
+
+    #[must_use]
+    pub fn retained_probation_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("fixed-threshold waypoint cache lock should not be poisoned")
+            .probation_len()
+    }
+
+    #[must_use]
+    pub fn retained_protected_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("fixed-threshold waypoint cache lock should not be poisoned")
+            .protected_len()
+    }
+
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        search_with_midpoint_seed(self, query, |corridor, cells| {
+            self.midpoint_seed_from_fixed_admission_threshold(cells, corridor)
+        })
+    }
+
+    fn from_prepared(prepared: PreparedTRAStar, capacity: usize, admission_threshold: f64) -> Self {
+        let protected_capacity = capacity / 2;
+        Self {
+            prepared,
+            capacity,
+            protected_capacity,
+            admission_threshold,
+            waypoint_cost_cache: std::sync::Mutex::new(WaypointCostAwareCache::default()),
+        }
+    }
+
+    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
+        let mut cache = self
+            .waypoint_cost_cache
+            .lock()
+            .expect("fixed-threshold waypoint cache lock should not be poisoned");
+        let key = (from_cell, to_cell);
+        if let Some(waypoint) = cache.get(
+            key,
+            self.protected_capacity,
+            1,
+            ProtectedOverflowPolicy::DemoteToProbation,
+        ) {
+            return Some(waypoint);
+        }
+
+        let portal = self.prepared.portal_between(from_cell, to_cell)?;
+        let waypoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+        let cost_signal = segment_cost(portal.start, portal.end);
+        if cost_signal < self.admission_threshold {
+            return Some(waypoint);
+        }
+
+        cache.insert(
+            key,
+            waypoint,
+            cost_signal,
+            self.capacity,
+            self.protected_capacity,
+        );
+        Some(waypoint)
+    }
+
+    fn midpoint_seed_from_fixed_admission_threshold(
+        &self,
+        cells: &[usize],
+        corridor: &crate::navmesh::corridor::NavmeshCorridor,
+    ) -> Vec<Point2> {
+        cells
+            .windows(2)
+            .enumerate()
+            .map(|(index, pair)| {
+                self.lookup_or_insert_waypoint(pair[0], pair[1])
+                    .or_else(|| {
+                        corridor.portals.get(index).copied().map(|portal| {
+                            crate::algorithms::channel_search::portal_midpoint(&portal)
+                        })
+                    })
+                    .unwrap_or(corridor.goal)
+            })
+            .collect()
+    }
+}
+
+impl PreparedTRAStarWaypointDatabaseFixedPromotionRule {
+    #[must_use]
+    pub fn builder() -> TRAStarWaypointDatabaseFixedPromotionRuleBuilder {
+        TRAStarWaypointDatabaseFixedPromotionRuleBuilder
+    }
+
+    #[must_use]
+    pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
+        &self.prepared
+    }
+
+    #[must_use]
+    pub fn admission_cost_threshold(&self) -> f64 {
+        self.admission_threshold
+    }
+
+    #[must_use]
+    pub fn promotion_hits_required(&self) -> usize {
+        self.promotion_hits_required
+    }
+
+    #[must_use]
+    pub fn eviction_capacity(&self) -> usize {
+        self.capacity
+    }
+
+    #[must_use]
+    pub fn protected_segment_capacity(&self) -> usize {
+        self.protected_capacity
+    }
+
+    #[must_use]
+    pub fn retained_waypoint_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("fixed-promotion waypoint cache lock should not be poisoned")
+            .len()
+    }
+
+    #[must_use]
+    pub fn retained_probation_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("fixed-promotion waypoint cache lock should not be poisoned")
+            .probation_len()
+    }
+
+    #[must_use]
+    pub fn retained_protected_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("fixed-promotion waypoint cache lock should not be poisoned")
+            .protected_len()
+    }
+
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        search_with_midpoint_seed(self, query, |corridor, cells| {
+            self.midpoint_seed_from_fixed_promotion_rule(cells, corridor)
+        })
+    }
+
+    fn from_prepared(
+        prepared: PreparedTRAStar,
+        capacity: usize,
+        admission_threshold: f64,
+        promotion_hits_required: usize,
+    ) -> Self {
+        let protected_capacity = capacity / 2;
+        Self {
+            prepared,
+            capacity,
+            protected_capacity,
+            admission_threshold,
+            promotion_hits_required,
+            waypoint_cost_cache: std::sync::Mutex::new(WaypointCostAwareCache::default()),
+        }
+    }
+
+    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
+        let mut cache = self
+            .waypoint_cost_cache
+            .lock()
+            .expect("fixed-promotion waypoint cache lock should not be poisoned");
+        let key = (from_cell, to_cell);
+        if let Some(waypoint) = cache.get(
+            key,
+            self.protected_capacity,
+            self.promotion_hits_required,
+            ProtectedOverflowPolicy::DemoteToProbation,
+        ) {
+            return Some(waypoint);
+        }
+
+        let portal = self.prepared.portal_between(from_cell, to_cell)?;
+        let waypoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+        let cost_signal = segment_cost(portal.start, portal.end);
+        if cost_signal < self.admission_threshold {
+            return Some(waypoint);
+        }
+
+        cache.insert(
+            key,
+            waypoint,
+            cost_signal,
+            self.capacity,
+            self.protected_capacity,
+        );
+        Some(waypoint)
+    }
+
+    fn midpoint_seed_from_fixed_promotion_rule(
+        &self,
+        cells: &[usize],
+        corridor: &crate::navmesh::corridor::NavmeshCorridor,
+    ) -> Vec<Point2> {
+        cells
+            .windows(2)
+            .enumerate()
+            .map(|(index, pair)| {
+                self.lookup_or_insert_waypoint(pair[0], pair[1])
+                    .or_else(|| {
+                        corridor.portals.get(index).copied().map(|portal| {
+                            crate::algorithms::channel_search::portal_midpoint(&portal)
+                        })
+                    })
+                    .unwrap_or(corridor.goal)
+            })
+            .collect()
+    }
+}
+
+impl PreparedTRAStarWaypointDatabaseFixedDemotionRule {
+    #[must_use]
+    pub fn builder() -> TRAStarWaypointDatabaseFixedDemotionRuleBuilder {
+        TRAStarWaypointDatabaseFixedDemotionRuleBuilder
+    }
+
+    #[must_use]
+    pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
+        &self.prepared
+    }
+
+    #[must_use]
+    pub fn admission_cost_threshold(&self) -> f64 {
+        self.admission_threshold
+    }
+
+    #[must_use]
+    pub fn promotion_hits_required(&self) -> usize {
+        self.promotion_hits_required
+    }
+
+    #[must_use]
+    pub fn eviction_capacity(&self) -> usize {
+        self.capacity
+    }
+
+    #[must_use]
+    pub fn protected_segment_capacity(&self) -> usize {
+        self.protected_capacity
+    }
+
+    #[must_use]
+    pub fn retained_waypoint_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("fixed-demotion waypoint cache lock should not be poisoned")
+            .len()
+    }
+
+    #[must_use]
+    pub fn retained_probation_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("fixed-demotion waypoint cache lock should not be poisoned")
+            .probation_len()
+    }
+
+    #[must_use]
+    pub fn retained_protected_count(&self) -> usize {
+        self.waypoint_cost_cache
+            .lock()
+            .expect("fixed-demotion waypoint cache lock should not be poisoned")
+            .protected_len()
+    }
+
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        search_with_midpoint_seed(self, query, |corridor, cells| {
+            self.midpoint_seed_from_fixed_demotion_rule(cells, corridor)
+        })
+    }
+
+    fn from_prepared(
+        prepared: PreparedTRAStar,
+        capacity: usize,
+        admission_threshold: f64,
+        promotion_hits_required: usize,
+    ) -> Self {
+        let protected_capacity = capacity / 2;
+        Self {
+            prepared,
+            capacity,
+            protected_capacity,
+            admission_threshold,
+            promotion_hits_required,
+            waypoint_cost_cache: std::sync::Mutex::new(WaypointCostAwareCache::default()),
+        }
+    }
+
+    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
+        let mut cache = self
+            .waypoint_cost_cache
+            .lock()
+            .expect("fixed-demotion waypoint cache lock should not be poisoned");
+        let key = (from_cell, to_cell);
+        if let Some(waypoint) = cache.get(
+            key,
+            self.protected_capacity,
+            self.promotion_hits_required,
+            ProtectedOverflowPolicy::EvictLeastRecentProtected,
+        ) {
+            return Some(waypoint);
+        }
+
+        let portal = self.prepared.portal_between(from_cell, to_cell)?;
+        let waypoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+        let cost_signal = segment_cost(portal.start, portal.end);
+        if cost_signal < self.admission_threshold {
+            return Some(waypoint);
+        }
+
+        cache.insert(
+            key,
+            waypoint,
+            cost_signal,
+            self.capacity,
+            self.protected_capacity,
+        );
+        Some(waypoint)
+    }
+
+    fn midpoint_seed_from_fixed_demotion_rule(
+        &self,
+        cells: &[usize],
+        corridor: &crate::navmesh::corridor::NavmeshCorridor,
+    ) -> Vec<Point2> {
+        cells
+            .windows(2)
+            .enumerate()
+            .map(|(index, pair)| {
+                self.lookup_or_insert_waypoint(pair[0], pair[1])
+                    .or_else(|| {
+                        corridor.portals.get(index).copied().map(|portal| {
+                            crate::algorithms::channel_search::portal_midpoint(&portal)
+                        })
+                    })
+                    .unwrap_or(corridor.goal)
+            })
+            .collect()
+    }
+}
+
+impl PreparedTRAStarWaypointDatabasePolicyProfile {
+    #[must_use]
+    pub fn builder() -> TRAStarWaypointDatabasePolicyProfileBuilder {
+        TRAStarWaypointDatabasePolicyProfileBuilder::default()
+    }
+
+    #[must_use]
+    pub fn policy_profile(&self) -> TRAStarWaypointDatabasePolicyProfile {
+        self.profile
+    }
+
+    #[must_use]
+    pub fn prepared_tra_star(&self) -> &PreparedTRAStar {
+        self.waypoint_policy.prepared_tra_star()
+    }
+
+    #[must_use]
+    pub fn admission_cost_threshold(&self) -> f64 {
+        self.waypoint_policy.admission_cost_threshold()
+    }
+
+    #[must_use]
+    pub fn promotion_hits_required(&self) -> usize {
+        self.waypoint_policy.promotion_hits_required()
+    }
+
+    #[must_use]
+    pub fn eviction_capacity(&self) -> usize {
+        self.waypoint_policy.eviction_capacity()
+    }
+
+    #[must_use]
+    pub fn protected_segment_capacity(&self) -> usize {
+        self.waypoint_policy.protected_segment_capacity()
+    }
+
+    #[must_use]
+    pub fn retained_waypoint_count(&self) -> usize {
+        self.waypoint_policy.retained_waypoint_count()
+    }
+
+    #[must_use]
+    pub fn retained_probation_count(&self) -> usize {
+        self.waypoint_policy.retained_probation_count()
+    }
+
+    #[must_use]
+    pub fn retained_protected_count(&self) -> usize {
+        self.waypoint_policy.retained_protected_count()
+    }
+
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        self.waypoint_policy.search(query)
+    }
+
+    fn from_prepared(
+        prepared: PreparedTRAStar,
+        profile: TRAStarWaypointDatabasePolicyProfile,
+    ) -> Self {
+        let waypoint_policy = match profile {
+            TRAStarWaypointDatabasePolicyProfile::V1 => {
+                PreparedTRAStarWaypointDatabaseFixedDemotionRule::from_prepared(
+                    prepared,
+                    ADAPTIVE_LRU_CAPACITY,
+                    profile.admission_cost_threshold(),
+                    profile.promotion_hits_required(),
+                )
+            }
+        };
+        Self {
+            profile,
+            waypoint_policy,
+        }
     }
 }
 
@@ -1146,6 +1818,94 @@ impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseCostAwareEviction {
 
     fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
         self.prepared.portal_between(left_cell, right_cell)
+    }
+}
+
+impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold {
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-fixed-admission-threshold"
+    }
+
+    fn navmesh(&self) -> &Navmesh {
+        self.prepared.navmesh()
+    }
+
+    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
+        self.prepared.neighbors(cell_index)
+    }
+
+    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
+        self.prepared.portals_from(cell_index)
+    }
+
+    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
+        self.prepared.portal_between(left_cell, right_cell)
+    }
+}
+
+impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseFixedPromotionRule {
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-fixed-promotion-rule"
+    }
+
+    fn navmesh(&self) -> &Navmesh {
+        self.prepared.navmesh()
+    }
+
+    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
+        self.prepared.neighbors(cell_index)
+    }
+
+    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
+        self.prepared.portals_from(cell_index)
+    }
+
+    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
+        self.prepared.portal_between(left_cell, right_cell)
+    }
+}
+
+impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseFixedDemotionRule {
+    fn name(&self) -> &'static str {
+        "tra-star-waypoint-database-fixed-demotion-rule"
+    }
+
+    fn navmesh(&self) -> &Navmesh {
+        self.prepared.navmesh()
+    }
+
+    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
+        self.prepared.neighbors(cell_index)
+    }
+
+    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
+        self.prepared.portals_from(cell_index)
+    }
+
+    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
+        self.prepared.portal_between(left_cell, right_cell)
+    }
+}
+
+impl PreparedNavmesh for PreparedTRAStarWaypointDatabasePolicyProfile {
+    fn name(&self) -> &'static str {
+        self.profile.name()
+    }
+
+    fn navmesh(&self) -> &Navmesh {
+        self.waypoint_policy.navmesh()
+    }
+
+    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
+        self.waypoint_policy.neighbors(cell_index)
+    }
+
+    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
+        self.waypoint_policy.portals_from(cell_index)
+    }
+
+    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
+        self.waypoint_policy.portal_between(left_cell, right_cell)
     }
 }
 
@@ -1369,4 +2129,48 @@ fn path_cost(points: &[Point2]) -> f64 {
 
 fn segment_cost(a: Point2, b: Point2) -> f64 {
     ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        PreparedTRAStarWaypointDatabaseFixedDemotionRule,
+        PreparedTRAStarWaypointDatabaseFixedPromotionRule, TRAStarBuilder,
+    };
+    use crate::{PreparedNavmeshBuilder, load_navmesh_fixture_pack};
+
+    #[test]
+    fn fixed_demotion_rule_evicts_oldest_protected_entry_under_pressure() {
+        let pack = load_navmesh_fixture_pack().expect("navmesh fixture pack should load");
+        let wide_fixture = pack
+            .fixtures
+            .iter()
+            .find(|fixture| fixture.fixture_id == "starter-l-bend-corner")
+            .expect("fixture pack should include the wider l-bend fixture");
+
+        let prepared = TRAStarBuilder
+            .preprocess(&wide_fixture.navmesh)
+            .expect("baseline tra-star should preprocess");
+        let fixed_promotion = PreparedTRAStarWaypointDatabaseFixedPromotionRule::from_prepared(
+            prepared.clone(),
+            2,
+            2.5,
+            2,
+        );
+        let fixed_demotion =
+            PreparedTRAStarWaypointDatabaseFixedDemotionRule::from_prepared(prepared, 2, 2.5, 2);
+
+        for _ in 0..3 {
+            assert!(fixed_promotion.search(wide_fixture.query).is_found());
+            assert!(fixed_demotion.search(wide_fixture.query).is_found());
+        }
+
+        assert_eq!(fixed_promotion.retained_waypoint_count(), 2);
+        assert_eq!(fixed_promotion.retained_probation_count(), 1);
+        assert_eq!(fixed_promotion.retained_protected_count(), 1);
+
+        assert_eq!(fixed_demotion.retained_waypoint_count(), 1);
+        assert_eq!(fixed_demotion.retained_probation_count(), 0);
+        assert_eq!(fixed_demotion.retained_protected_count(), 1);
+    }
 }

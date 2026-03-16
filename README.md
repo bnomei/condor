@@ -149,9 +149,42 @@ Most consumers will import from the crate root in [`src/lib.rs`](src/lib.rs):
 - grid: `Grid`, `Point`, `SearchRequest`, `Pathfinder`
 - polygonal: `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`
 - navmesh: `Navmesh`, `NavmeshQuery`, `NavmeshPathfinder`
+- recommendation facade: `SolverPortfolio`, `SolverUseCase`,
+  `SolverPortfolioRecommendation`, `SolverSurface`
 - algorithms: `Bfs`, `AStar`, `BidirectionalBfs`, `Dijkstra`,
   `JumpPointSearch`, `RectangularSymmetryReduction`, `VisibilityGraph`,
   `TopologicalFractureSearch`, `Polyanya`
+
+## Best Current Picks
+
+- For static unweighted grids, use `AStar`.
+- For weighted grids, use `Dijkstra`.
+- For dynamic grid replanning, use `DStarLite`.
+- For any-angle grid paths, use `Anya`.
+- For exact polygonal scenes, use `VisibilityGraph`.
+- For repeated polygonal queries from one fixed source, use
+  `ContinuousShortestPathMap`.
+- For exact navmesh routing, use `TRAStarBuilder`.
+- For interpolated dynamic replanning, watch `FieldDStar`; that lane is active
+  but still expanding.
+
+If you want one bounded API for these current picks instead of hand-maintaining
+the mapping in your application, use `SolverPortfolio::recommend(...)`.
+
+```rust
+use condor::{SolverPortfolio, SolverUseCase};
+
+let recommendation = SolverPortfolio::recommend(SolverUseCase::ExactNavmeshRouting);
+
+assert_eq!(
+    recommendation.solver_surface().public_entrypoint(),
+    "TRAStarBuilder"
+);
+assert_eq!(
+    recommendation.solver_surface().integration_surface(),
+    "PreparedNavmeshBuilder"
+);
+```
 
 ## Benchmarks And Reports
 

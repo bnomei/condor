@@ -467,3 +467,782 @@ Defer stance remains:
   `interpolated-replanning-foundation-v0` lands
 - keep moving-goal variants, partial-path variants, and broad replanning
   rebundling deferred
+
+## 2026-03-16 packet delta (`field-d-star-v0` landed)
+
+`field-d-star-v0` is now landed as the first descendant on the shared
+interpolated replanning lane.
+
+What changed:
+- `FieldDStar` now ships on the landed interpolated replanning contract
+- shared deterministic interpolated trace-pack coverage now judges
+  `FieldDStar` on the same trace pack as the foundation packet
+- the interpolated capture/report surface now emits a canonical
+  `field-d-star` artifact without changing the interpolated trace schema
+
+Deferred after this landing:
+- moving-goal `FieldDStar` variants
+- partial-path or fallback replanning variants
+- broader replanning rebundling
+- broader post-cost-aware practical-navmesh follow-ons
+
+## 2026-03-16 control-plane delta (C012 post-field-d-star rerank)
+
+`loops/grand-plan-integration/` cycle `C012` reranked the program after
+`field-d-star-v0` landed and closed `blocked`.
+
+Ranked branches from this baseline:
+1. post-`FieldDStar` replanning follow-on
+2. post-cost-aware practical-navmesh follow-on
+
+Why blocked:
+- the replanning side still narrows only to moving-goal, partial-path, and
+  rebundling family buckets
+- the practical-navmesh side still narrows only to broader scored/cost-aware
+  versus broader multi-tier family buckets
+- no concrete bounded descendant can be emitted honestly from either branch
+  without inventing a packet
+
+Smallest honest next move:
+- keep both branches parked until one concrete descendant is documented
+  strongly enough to emit
+
+## 2026-03-16 control-plane delta (post-field-d-star-selection)
+
+`loops/post-field-d-star-selection/` cycle `C001` also closed `blocked`.
+
+Ranked replanning follow-on buckets from this delta:
+1. moving-goal `FieldDStar` follow-on
+2. partial-path or fallback `FieldDStar` follow-on
+3. broader replanning rebundling
+
+Why blocked:
+- moving-goal work would require start/goal-update semantics that the current
+  landed interpolated contract does not expose yet
+- partial-path or fallback work would require return-surface changes beyond
+  the bounded descendant shape of `field-d-star-v0`
+- broad rebundling remains a family packet rather than one concrete
+  descendant
+
+Defer stance remains:
+- keep post-`FieldDStar` replanning follow-ons parked until one concrete slice
+  is documented strongly enough to emit
+- keep the post-cost-aware practical-navmesh lane parked until one concrete
+  descendant is documented strongly enough to emit
+
+## 2026-03-16 control-plane delta (post-field-d-star-selection C002)
+
+`loops/post-field-d-star-selection/` cycle `C002` reopened the parked
+replanning branch and emitted `specs/moving-goal-replanning-foundation-v0/`.
+
+Selected packet:
+1. `moving-goal-replanning-foundation-v0`
+
+Why this is now honest:
+- `src/replanning.rs` makes the blocker concrete: the landed
+  `InterpolatedGridReplanner` trait exposes `initialize`, `update_cell`,
+  `update_cost`, and `replan`, but no explicit goal-update operation
+- that missing mutable-goal surface is narrower than the partial-path/fallback
+  branch, which still needs a broader result-shape decision
+- broad replanning rebundling remains family-level and still does not beat one
+  bounded contract packet
+
+Packet boundary:
+- add explicit mutable-goal semantics on the interpolated replanning lane
+- add deterministic moving-goal trace/report substrate on that same lane
+- preserve fixed-goal coexistence on the current landed interpolated surface
+
+Deferred after this emission:
+- direct moving-goal `FieldDStar` implementation
+- mutable-start or full request-motion policy
+- partial-path or fallback return-surface work
+- broad replanning rebundling
+
+Exact next move:
+- reserve `specs/moving-goal-replanning-foundation-v0/tasks.md` `T001`
+
+## 2026-03-16 packet delta (moving-goal replanning foundation landed)
+
+`moving-goal-replanning-foundation-v0` is now landed as the bounded mutable-
+goal widening beside the existing fixed-goal interpolated replanning lane.
+
+Landed scope:
+- explicit `InterpolatedMovingGoalReplanner` goal-update semantics on the
+  interpolated lane without widening the integer `GridReplanner` contract
+- deterministic moving-goal trace fixtures plus capture/report support for the
+  foundation packet
+- fixed-goal interpolated coexistence preserved on the current result surface
+
+Still deferred after this landing:
+- direct moving-goal `FieldDStar`
+- mutable-start or full request-motion policy
+- partial-path or fallback return-surface work
+- broader replanning rebundling
+
+Next honest move:
+- rerun `loops/grand-plan-integration/` for one fresh cross-lane rerank from
+  the post-moving-goal replanning foundation baseline
+
+## 2026-03-16 control-plane delta (C013 post-moving-goal rerank)
+
+`loops/grand-plan-integration/` cycle `C013` reranked after
+`moving-goal-replanning-foundation-v0` landed and emitted one new packet.
+
+Ranked next bounded order from this delta:
+1. `field-d-star-moving-goal-v0`
+2. partial-path or fallback `FieldDStar` follow-on
+3. post-cost-aware practical-navmesh follow-on
+4. broader replanning rebundling
+
+Why this order is now honest:
+
+- `moving-goal-replanning-foundation-v0` resolved the explicit goal-update
+  blocker on the interpolated replanning lane, so direct moving-goal
+  `FieldDStar` work now reuses a landed public surface instead of requiring
+  another contract packet
+- partial-path or fallback `FieldDStar` work still needs a broader
+  return-surface decision than one bounded descendant packet
+- the post-cost-aware practical-navmesh branch is still narrowed only to
+  broader scored/cost-aware versus broader multi-tier families rather than
+  one concrete descendant
+- broad replanning rebundling remains a family packet rather than one
+  implementation-ready slice
+
+Emitted packet:
+- `field-d-star-moving-goal-v0`
+
+Deferred after this rerank:
+- mutable-start or full request-motion policy
+- partial-path or fallback return-surface work
+- broader replanning rebundling
+- broader post-cost-aware practical-navmesh policy families
+
+Exact next move:
+- reserve `specs/field-d-star-moving-goal-v0/tasks.md` `T001`
+
+## 2026-03-16 packet delta (field-d-star-moving-goal-v0 landed)
+
+`field-d-star-moving-goal-v0` is now landed as the first direct descendant on
+the interpolated mutable-goal replanning lane.
+
+Landed scope:
+- moving-goal `FieldDStar` reuses the landed `InterpolatedMovingGoalReplanner`
+  surface without widening the integer `GridReplanner` contract
+- deterministic moving-goal descendant validation stays on the landed
+  moving-goal trace pack
+- capture/reporting now emits a canonical moving-goal `FieldDStar` artifact
+  beside the moving-goal foundation artifact
+
+Still deferred after this landing:
+- mutable-start or full request-motion policy
+- partial-path or fallback return-surface work
+- broader replanning rebundling
+- broader post-cost-aware practical-navmesh policy families
+
+Next honest move:
+- rerun `loops/grand-plan-integration/` for one fresh cross-lane rerank from
+  the post-moving-goal-`FieldDStar` baseline
+
+## 2026-03-16 control-plane delta (C014 post-moving-goal-FieldDStar rerank)
+
+`loops/grand-plan-integration/` cycle `C014` reranked after
+`field-d-star-moving-goal-v0` landed and emitted no new packet.
+
+Ranked next bounded order from this delta:
+1. partial-path or fallback replanning follow-on
+2. post-cost-aware practical-navmesh follow-on
+3. broader replanning rebundling
+
+Why no packet is honest yet:
+
+- moving-goal `FieldDStar` is now landed, but the remaining partial-path or
+  fallback work still needs a broader return-surface decision before one
+  bounded descendant can be emitted honestly
+- the post-cost-aware practical-navmesh branch is still narrowed only to
+  broader scored/cost-aware versus broader multi-tier families rather than
+  one concrete descendant
+- broader replanning rebundling remains a family packet rather than one
+  implementation-ready slice
+
+Emitted packet:
+- none
+
+Deferred after this rerank:
+- mutable-start or full request-motion policy
+- partial-path or fallback return-surface work
+- broader replanning rebundling
+- broader post-cost-aware practical-navmesh policy families
+
+Exact next move:
+- keep both branches parked until one concrete bounded descendant is
+  repo-grounded strongly enough to emit without inventing a packet
+
+## 2026-03-16 control-plane delta (C015 forced partial-path vs post-cost-aware rerank)
+
+`loops/grand-plan-integration/` cycle `C015` forced the next narrowing
+decision between the only two allowed candidate branches and emitted no new
+packet.
+
+Forced candidate order from this delta:
+1. partial-path or fallback replanning return-surface packet
+2. post-cost-aware practical-navmesh follow-on
+
+Why neither candidate is honest yet:
+
+- the replanning branch still ranks first, but the repo only documents a
+  broader return-surface decision rather than one concrete bounded packet for
+  partial-path or fallback semantics
+- the practical-navmesh branch still ranks second, and the repo evidence
+  remains exactly the same family-level split already captured in
+  `post-cost-aware-selection/C001`: broader scored/cost-aware versus broader
+  multi-tier policy families, not one concrete descendant
+
+Emitted packet:
+- none
+
+Exact next move:
+- keep `grand-plan-integration` parked until one of those two branches gains
+  one concrete bounded packet boundary that can be emitted without guessing
+
+## 2026-03-16 control-plane delta (partial-path-return-surface-selection C001)
+
+`loops/partial-path-return-surface-selection/` opened as the dedicated
+replanning return-surface narrowing loop and completed `C001` with `blocked`.
+
+Why no packet is honest yet:
+
+- the repo still does not define whether partial-path and fallback belong to
+  one packet or two narrower packets
+- the repo still does not define how any new return surface should coexist
+  with both the fixed-goal and mutable-goal interpolated replanning lanes
+- the repo still does not define whether the current capture/report substrate
+  remains shared or whether a return-surface change would force another
+  sibling reporting surface
+
+Emitted packet:
+- none
+
+Exact next move:
+- keep `partial-path-return-surface-selection` parked until one specific
+  partial-path or fallback return-surface slice is documented strongly enough
+  to emit without guessing
+
+## 2026-03-16 control-plane delta (partial-path foundation landed)
+
+`partial-path-replanning-foundation-v0` is now landed on the interpolated
+replanning lane.
+
+Landed scope:
+- one explicit `PartialPath` result surface beside `Found`, `NoPath`,
+  `InvalidStart`, and `InvalidGoal`
+- one deterministic reusable helper for best partial paths on the interpolated
+  lane
+- one dedicated partial-path trace pack that fits both fixed-goal and
+  mutable-goal interpolated surfaces
+- one canonical partial-path foundation capture artifact on the existing
+  interpolated report shape
+
+Still deferred after this landing:
+- fallback return-surface work
+- direct partial-path `FieldDStar`
+- mutable-start or broader request-motion policy
+- broader replanning rebundling
+
+Next honest move:
+- rerun `loops/grand-plan-integration/` for one fresh cross-lane rerank from
+  the post-partial-path foundation baseline
+
+## 2026-03-16 control-plane delta (C016 post-partial-path-foundation rerank)
+
+`loops/grand-plan-integration/` cycle `C016` reranked after
+`partial-path-replanning-foundation-v0` landed and emitted one new packet.
+
+Ranked next bounded order from this delta:
+1. `field-d-star-partial-path-v0`
+2. post-cost-aware practical-navmesh follow-on
+3. fallback return-surface follow-on
+4. broader replanning rebundling
+
+Why this order is now honest:
+
+- `partial-path-replanning-foundation-v0` resolved the explicit shared
+  partial-path return-surface blocker on the interpolated replanning lane
+- direct `FieldDStar` partial-path work now reuses a landed
+  result/helper/trace substrate instead of inventing a packet boundary
+- post-cost-aware practical-navmesh remains parked because it still narrows
+  only to broader scored/cost-aware versus broader multi-tier families
+- fallback remains broader and more ambiguous than one direct partial-path
+  descendant
+
+Emitted packet:
+- `field-d-star-partial-path-v0`
+
+Deferred after this rerank:
+- fallback return-surface work
+- mutable-start or broader request-motion policy
+- broader replanning rebundling
+- broader post-cost-aware practical-navmesh policy families
+
+Exact next move:
+- reserve `specs/field-d-star-partial-path-v0/tasks.md` `T001`
+
+## 2026-03-16 packet delta (field-d-star-partial-path-v0 landed)
+
+`field-d-star-partial-path-v0` is now landed as the first direct partial-path
+descendant on the interpolated replanning lane.
+
+Landed scope:
+- `FieldDStar` now reuses the landed partial-path result/helper substrate on
+  both the fixed-goal and mutable-goal interpolated lanes
+- deterministic descendant validation stays on the landed partial-path trace
+  pack
+- capture/reporting now emits a canonical partial-path `FieldDStar` artifact
+  beside the partial-path foundation artifact
+
+Still deferred after this landing:
+- fallback return-surface work
+- mutable-start or broader request-motion policy
+- broader replanning rebundling
+- broader post-cost-aware practical-navmesh policy families
+
+Next honest move:
+- rerun `loops/grand-plan-integration/` for one fresh cross-lane rerank from
+  the post-`field-d-star-partial-path-v0` baseline
+
+## 2026-03-16 control-plane delta (C017 post-field-d-star-partial-path rerank)
+
+`loops/grand-plan-integration/` cycle `C017` reranked after
+`field-d-star-partial-path-v0` landed and emitted no new packet.
+
+Ranked next bounded order from this delta:
+1. fallback return-surface follow-on
+2. post-cost-aware practical-navmesh follow-on
+3. broader replanning rebundling
+
+Why no packet is honest yet:
+
+- fallback now leads the replanning branch, but it still needs a broader
+  return-surface decision than one bounded descendant packet
+- the post-cost-aware practical-navmesh branch remains parked because the repo
+  still documents only broader scored/cost-aware versus broader multi-tier
+  families rather than one concrete descendant
+- broader replanning rebundling remains a family packet rather than one
+  implementation-ready slice
+
+Emitted packet:
+- none
+
+Exact next move:
+- keep `grand-plan-integration` parked until either one specific fallback
+  return-surface packet or one concrete post-cost-aware practical-navmesh
+  descendant is documented strongly enough to emit without guessing
+
+## 2026-03-16 control-plane delta (fallback foundation selection and C018 rerank)
+
+`loops/fallback-return-surface-selection/` cycle `C001` narrowed the parked
+fallback branch and emitted `fallback-replanning-foundation-v0` as the shared
+degenerate start-only fallback surface on the interpolated lane.
+
+`fallback-replanning-foundation-v0` is now implemented and validated through:
+- `src/replanning.rs`
+- `src/lib.rs`
+- `fixtures/interpolated_fallback_replan_trace_pack_v0.toml`
+- `tests/fallback_replanning_foundation_v0.rs`
+- `examples/capture_replan_report.rs`
+- `docs/benchmark-harness-v0.md`
+- `artifacts/benchmark-reports/fallback-foundation-interpolated-fallback-replan-trace-pack-v0-alpha.json`
+
+`loops/grand-plan-integration/` cycle `C018` reranked after that landing and
+emitted `field-d-star-fallback-v0` as the next bounded descendant.
+
+Why this packet is honest now:
+
+- the shared fallback surface, deterministic trace pack, and canonical report
+  path are now landed on the interpolated replanning lane
+- direct fallback `FieldDStar` is now reuse-first and low ambiguity
+- the post-cost-aware practical-navmesh branch still remains family-level
+
+Exact next move:
+- reserve `T001` in `specs/field-d-star-fallback-v0/tasks.md`
+
+## 2026-03-16 control-plane delta (C019 post-field-d-star-fallback rerank)
+
+`field-d-star-fallback-v0` is now implemented and validated through:
+- `src/algorithms/field_d_star.rs`
+- `tests/field_d_star_fallback_v0.rs`
+- `examples/capture_replan_report.rs`
+- `docs/benchmark-harness-v0.md`
+- `artifacts/benchmark-reports/field-d-star-fallback-interpolated-fallback-replan-trace-pack-v0-alpha.json`
+
+`loops/grand-plan-integration/` cycle `C019` reranked after that landing and
+emitted no new packet.
+
+Ranked next bounded order from this delta:
+1. concrete post-cost-aware practical-navmesh descendant
+2. broader replanning rebundling
+
+Why no packet is honest yet:
+
+- the practical-navmesh branch still only narrows to broader scored/cost-aware
+  versus broader multi-tier families rather than one concrete descendant
+- the remaining replanning work is broader rebundling rather than one bounded
+  follow-on packet
+
+Emitted packet:
+- none
+
+Exact next move:
+- keep `grand-plan-integration` parked until one concrete post-cost-aware
+  practical-navmesh descendant is documented strongly enough to emit without
+  guessing
+
+## 2026-03-16 control-plane delta (post-cost-aware-selection C002)
+
+`loops/post-cost-aware-selection/` cycle `C002` completed with `blocked`.
+
+No practical-navmesh descendant is emitted from this delta.
+
+Why no descendant can be selected honestly now:
+- the landed cost-aware eviction packet already absorbs the obvious reuse-
+  first combination of one fixed cost-aware formula plus one fixed segmented
+  probation/protected cache shape
+- the remaining repo-grounded choices are still broader policy families such
+  as alternate scoring formulas, alternate admission policy, or broader
+  multi-tier structure
+- emitting another packet from the current evidence would invent a descendant
+  name rather than reuse a documented control-plane boundary
+
+Defer stance remains:
+- keep concrete post-cost-aware practical-navmesh work parked until one
+  narrower policy slice is documented strongly enough to emit
+
+## 2026-03-16 control-plane delta (post-cost-aware-selection C003)
+
+`loops/post-cost-aware-selection/` cycle `C003` completed with `blocked`.
+
+No practical-navmesh descendant is emitted from this delta.
+
+Why no descendant can be selected honestly now:
+- the landed cost-aware eviction packet already absorbs the obvious reuse-
+  first combination of one fixed cost-aware formula plus one fixed segmented
+  probation/protected cache shape
+- the remaining practical-navmesh branch now sharpens to admission/retention
+  as the next decision surface, but the repo still does not document one
+  concrete descendant name, threshold, or invariant boundary for that slice
+- alternate scoring formulas and broader multi-tier structure remain co-equal
+  family-level alternatives, so emitting a packet here would still invent a
+  boundary rather than reuse a documented one
+
+Defer stance remains:
+- keep concrete post-cost-aware practical-navmesh work parked until one
+  narrower admission/retention slice is documented strongly enough to emit
+
+## 2026-03-16 control-plane delta (post-cost-aware-selection C004)
+
+`loops/post-cost-aware-selection/` cycle `C004` completed with `emit-spec`.
+
+Emitted packet:
+- `specs/tra-star-waypoint-database-fixed-admission-threshold-v0/`
+
+Why this descendant is honest now:
+- the program-level decision explicitly selects fixed admission threshold as
+  the remaining practical-navmesh decision boundary, so the loop does not need
+  to reopen the broader admission/retention family question
+- the landed cost-aware packet already provides the segmented probation/
+  protected cache shape and deterministic portal-cost signal needed for one
+  admission-only refinement
+- the repo fixture packs distinguish `2.0`-length and `3.0`-length portal
+  segments, so a fixed `2.5` threshold is concrete and testable on current
+  prepared `TRA*` surfaces
+
+Exact next move:
+- reserve `T001` in
+  `specs/tra-star-waypoint-database-fixed-admission-threshold-v0/tasks.md`
+
+## 2026-03-16 control-plane delta (fixed-admission-threshold landing and C020 rerank)
+
+`tra-star-waypoint-database-fixed-admission-threshold-v0` is now implemented
+and validated through:
+- `src/algorithms/tra_star.rs`
+- `src/lib.rs`
+- `tests/tra_star_waypoint_database_fixed_admission_threshold_v0.rs`
+- `examples/capture_benchmark_report.rs`
+- `benches/baseline.rs`
+- `artifacts/benchmark-reports/tra-star-waypoint-database-fixed-admission-threshold-navmesh-benchmark-pack-v0-alpha.json`
+
+`loops/grand-plan-integration/` cycle `C020` reranked after that landing and
+emitted no new packet.
+
+Ranked next bounded order from this delta:
+1. one narrower post-threshold practical-navmesh descendant
+2. broader replanning rebundling
+
+Why no packet is honest yet:
+- the practical-navmesh branch has advanced by one concrete descendant, but
+  the remaining follow-ons still collapse to broader post-threshold family
+  buckets rather than one concrete packet
+- the remaining replanning work is still broader rebundling rather than one
+  bounded follow-on packet
+
+Emitted packet:
+- none
+
+Exact next move:
+- keep `grand-plan-integration` parked until one post-threshold practical-
+  navmesh descendant or one narrower replanning rebundling slice is
+  documented strongly enough to emit without guessing
+
+## 2026-03-16 control-plane delta (post-fixed-admission-threshold selection)
+
+`loops/post-fixed-admission-threshold-selection/` cycle `C001` emitted one
+concrete next practical-navmesh descendant after
+`tra-star-waypoint-database-fixed-admission-threshold-v0`:
+`specs/tra-star-waypoint-database-fixed-promotion-rule-v0/`.
+
+Ranked practical-navmesh next move from this delta:
+1. `tra-star-waypoint-database-fixed-promotion-rule-v0`
+2. broader post-promotion waypoint-policy families (deferred)
+3. broader cross-query cache-family bundles and mesh-repartitioning substrate
+   work (deferred)
+
+Why this outranks nearest alternatives now:
+- smallest bounded reuse-first follow-on after the landed fixed-admission-
+  threshold packet
+- reuses the landed prepared substrate and current navmesh preprocess/query
+  report surfaces
+- keeps family rebundling and non-practical-navmesh branches deferred
+
+## 2026-03-16 control-plane delta (fixed-promotion-rule landing)
+
+`tra-star-waypoint-database-fixed-promotion-rule-v0` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing another direct
+practical-navmesh descendant.
+
+Defer stance unchanged:
+- keep replanning rebundling deferred until a narrower concrete packet exists
+- keep broader post-promotion practical-navmesh family buckets, hybrid waypoint
+  bundles, and mesh-repartitioning deferred until selected by a later bounded
+  loop
+
+## 2026-03-16 control-plane delta (C021 post-fixed-promotion rerank)
+
+`loops/grand-plan-integration/` cycle `C021` reranked after
+`tra-star-waypoint-database-fixed-promotion-rule-v0` landed and closed
+`blocked`.
+
+Rerank result:
+- practical-navmesh remains the leading immediate lane, but the next concrete
+  post-promotion descendant is still unselected
+- replanning remains deferred because the remaining work is still broader
+  rebundling rather than one bounded packet
+
+Smallest honest next move: keep `grand-plan-integration` parked until one
+concrete post-promotion practical-navmesh descendant or one narrower
+replanning rebundling slice becomes implementation-ready.
+
+## 2026-03-16 control-plane delta (post-fixed-promotion selection)
+
+`loops/post-fixed-promotion-selection/` cycle `C001` emitted one concrete next
+practical-navmesh descendant after
+`tra-star-waypoint-database-fixed-promotion-rule-v0`:
+`specs/tra-star-waypoint-database-fixed-demotion-rule-v0/`.
+
+Ranked practical-navmesh next move from this delta:
+1. `tra-star-waypoint-database-fixed-demotion-rule-v0`
+2. broader post-demotion waypoint-policy families (deferred)
+3. broader cross-query cache-family bundles and mesh-repartitioning substrate
+   work (deferred)
+
+Why this outranks nearest alternatives now:
+- smallest bounded reuse-first follow-on after the landed fixed-promotion-rule
+  packet
+- reuses the landed prepared substrate and current navmesh preprocess/query
+  report surfaces
+- keeps family rebundling and non-practical-navmesh branches deferred
+
+## 2026-03-16 control-plane delta (fixed-demotion-rule landing)
+
+`tra-star-waypoint-database-fixed-demotion-rule-v0` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing another direct
+practical-navmesh descendant.
+
+Defer stance unchanged:
+- keep replanning rebundling deferred until a narrower concrete packet exists
+- keep broader post-demotion practical-navmesh family buckets, hybrid waypoint
+  bundles, and mesh-repartitioning deferred until selected by a later bounded
+  loop
+
+## 2026-03-16 control-plane delta (C022 post-fixed-demotion rerank)
+
+`loops/grand-plan-integration/` cycle `C022` reranked after
+`tra-star-waypoint-database-fixed-demotion-rule-v0` landed and closed
+`blocked`.
+
+Rerank result:
+- practical-navmesh remains the leading immediate lane, but the next concrete
+  post-demotion descendant is still unselected
+- replanning remains deferred because the remaining work is still broader
+  rebundling rather than one bounded packet
+
+Smallest honest next move: keep `grand-plan-integration` parked until one
+concrete post-demotion practical-navmesh descendant or one narrower replanning
+rebundling slice becomes implementation-ready.
+
+## 2026-03-16 control-plane delta (shared-result-surface selection)
+
+`loops/replanning-result-surface-selection/` cycle `C001` emitted one concrete
+replanning rebundling descendant:
+`specs/interpolated-replanning-shared-result-surface-v0/`.
+
+Chosen boundary:
+- shared interpolated result/helper surface for already-landed `Found`,
+  `PartialPath`, and `Fallback` outcomes across fixed-goal and moving-goal
+  lanes
+- no search-semantics changes
+
+Why this outranks broader rebundling now:
+- smallest reuse-first slice on the landed interpolated replanning substrate
+- current fixed-goal and moving-goal consumers already duplicate the same
+  path-bearing outcome folding
+- avoids reopening practical-navmesh or broader replanning family bundles
+
+## 2026-03-16 control-plane delta (shared-result-surface landing)
+
+`interpolated-replanning-shared-result-surface-v0` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing another direct
+replanning rebundling descendant.
+
+Defer stance unchanged:
+- keep broader post-helper replanning rebundling deferred until one concrete
+  descendant is narrowed below family level
+- keep broader post-demotion practical-navmesh policy families deferred until
+  one concrete descendant is selected
+
+## 2026-03-16 control-plane delta (policy-profile-v1 consolidation)
+
+Program-level decision selected
+`tra-star-waypoint-database-policy-profile-v1` as one bounded practical-
+navmesh consolidation packet rather than reopening another narrowing loop.
+
+Chosen boundary:
+- stable waypoint-cache policy surface for prepared `TRA*`
+- one explicit `V1` preset that consolidates the landed fixed admission
+  threshold, fixed two-hit promotion rule, and fixed direct demotion rule
+- canonical benchmark/report naming under
+  `tra-star-waypoint-database-policy-profile-v1`
+- no search-semantics changes and no alternate profile-family widening
+
+Why this boundary is honest now:
+- the fixed admission, fixed promotion, and fixed demotion descendants are
+  already landed on one prepared `TRA*` waypoint-cache axis
+- the remaining work for this packet is user-facing consolidation and naming,
+  not another algorithm-family selection
+- reusing the landed fixed-demotion behavior exposes one cohesive capability
+  while keeping broader post-policy-profile families deferred
+
+## 2026-03-16 control-plane delta (policy-profile-v1 landing)
+
+`tra-star-waypoint-database-policy-profile-v1` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing another direct
+practical-navmesh descendant.
+
+Defer stance unchanged:
+- keep broader post-policy-profile practical-navmesh family buckets, hybrid
+  waypoint bundles, and mesh-repartitioning deferred until selected by a later
+  bounded loop
+- keep broader post-helper replanning rebundling deferred until one concrete
+  descendant is selected
+
+## 2026-03-16 control-plane delta (C024 post-policy-profile rerank)
+
+`loops/grand-plan-integration/` cycle `C024` reranked after
+`tra-star-waypoint-database-policy-profile-v1` landed and closed `blocked`.
+
+Rerank result:
+- practical-navmesh remains the leading immediate lane, but the next concrete
+  post-policy-profile descendant is still unselected
+- replanning remains deferred because the remaining work is still broader
+  post-helper rebundling rather than one bounded packet
+
+Smallest honest next move: keep `grand-plan-integration` parked until one
+concrete post-policy-profile practical-navmesh descendant or one narrower
+replanning rebundling slice becomes implementation-ready.
+
+## 2026-03-16 control-plane delta (solver-portfolio-api productization)
+
+Program-level decision selected `solver-portfolio-api-v0` as a bounded
+productization packet rather than continuing micro-descendant narrowing.
+
+Chosen boundary:
+- thin recommendation facade over current repo-grounded best-current picks
+- maps problem shape and family intent to existing public solver surfaces
+- preserves the README watch guidance for interpolated `FieldDStar`
+- no new universal solver abstraction and no algorithm implementation changes
+
+Why this boundary is honest now:
+- the repo already documents the current best-current picks in the README
+- the recommended solver surfaces are already landed and public
+- exposing one bounded recommendation API productizes that existing guidance
+  without guessing the next family-level algorithm packet
+
+## 2026-03-16 control-plane delta (solver-portfolio-api landing)
+
+`solver-portfolio-api-v0` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing another direct packet.
+
+Defer stance unchanged:
+- keep broader post-policy-profile practical-navmesh family buckets deferred
+  until one concrete descendant is selected
+- keep broader post-helper replanning rebundling deferred until one concrete
+  descendant is selected
+- keep broader productization follow-ons deferred until one concrete user-
+  facing packet is documented below family level
+
+## 2026-03-16 control-plane delta (C025 post-solver-portfolio rerank)
+
+`loops/grand-plan-integration/` cycle `C025` reranked after
+`solver-portfolio-api-v0` landed and closed `blocked`.
+
+Rerank result:
+- the productization pivot consumed the one concrete user-facing
+  recommendation packet
+- practical-navmesh remains the leading algorithm lane, but the next concrete
+  post-policy-profile descendant is still unselected
+- replanning remains deferred because the remaining work is still broader
+  post-helper rebundling rather than one bounded packet
+
+Smallest honest next move: keep `grand-plan-integration` parked until one
+concrete branch narrows below family level.
+
+## 2026-03-16 control-plane delta (C026 post-solver-portfolio rerank)
+
+`loops/grand-plan-integration/` cycle `C026` reranked from the latest
+post-productization baseline and emitted
+`solver-portfolio-integration-guide-v0`.
+
+Why this outranks the still-parked algorithm branches now:
+- `solver-portfolio-api-v0` already turns the current best-current picks into a
+  recommendation surface
+- the README already makes the split public API boundary explicit, which means
+  the narrowest honest next user-facing gap is explaining how to apply those
+  recommendations to the existing model-specific traits and builders
+- practical-navmesh and replanning still remain family-level buckets rather
+  than one concrete descendant
+
+Chosen boundary:
+- one canonical integration guide for applying `SolverPortfolio`
+  recommendations to the current split public APIs
+- recommendation-only productization with no runtime auto-dispatch and no new
+  universal abstraction layer
+
+Smallest honest next move: reserve `solver-portfolio-integration-guide-v0/T001`.

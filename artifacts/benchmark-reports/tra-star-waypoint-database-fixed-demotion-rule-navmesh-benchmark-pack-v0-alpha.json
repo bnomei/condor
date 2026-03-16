@@ -1,0 +1,28 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "tra-star-waypoint-database-fixed-demotion-rule",
+  "pack_id": "navmesh-benchmark-pack-v0-alpha",
+  "manifest_path": "fixtures/navmesh_benchmark_pack_v0.toml",
+  "captured_at_epoch_seconds": 1773671561,
+  "scenarios": [
+    {
+      "benchmark_id": "tra-star-waypoint-database-fixed-demotion-rule/navmesh/starter-exact-detour/starter-l-bend-corner",
+      "scenario_id": "starter-l-bend-corner",
+      "family": "starter-exact-detour",
+      "slice": "navmesh",
+      "movement_model": "exact-navmesh",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "exact bend cost with portal-subsegment turns",
+      "result_found": true,
+      "path_cost": 7.653612884288984,
+      "visited_nodes": 3,
+      "timing_ns": {
+        "slope_point_estimate": 34504.28759959666,
+        "slope_confidence_lower": 31213.418046603147,
+        "slope_confidence_upper": 38346.99568519039,
+        "median_point_estimate": 29431.295859689475
+      }
+    }
+  ]
+}

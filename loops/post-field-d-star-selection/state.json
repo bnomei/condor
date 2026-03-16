@@ -1,0 +1,25 @@
+{
+  "loop_id": "post-field-d-star-selection",
+  "kind": "explore",
+  "status": "completed",
+  "current_cycle": 2,
+  "owner": "codex",
+  "resource_locks": [],
+  "created_at": "2026-03-16T08:18:15Z",
+  "updated_at": "2026-03-16T09:54:11Z",
+  "active_cycle": null,
+  "latest_baseline": {
+    "status": "captured",
+    "artifact": "src/replanning.rs and docs/grand-plan-v1.md",
+    "cycle_id": "C002"
+  },
+  "best_result": {
+    "cycle_id": "C002",
+    "summary": "Emitted specs/moving-goal-replanning-foundation-v0/ as the bounded goal-update foundation packet on the post-FieldDStar replanning branch."
+  },
+  "next_action": "Reserve moving-goal-replanning-foundation-v0/T001.",
+  "emitted_specs": [
+    "specs/moving-goal-replanning-foundation-v0/"
+  ],
+  "progress_signature": "C001 blocked -> C002 emit-spec after mutable-goal semantics became the minimum missing interpolated replanning surface"
+}

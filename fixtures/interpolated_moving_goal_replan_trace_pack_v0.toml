@@ -1,0 +1,47 @@
+pack_id = "interpolated-moving-goal-replan-trace-pack-v0-alpha"
+format_version = 1
+cost_model = "cell-length-weighted-v0"
+
+[[traces]]
+trace_id = "goal-shift-open-row-then-barrier"
+width = 3
+height = 1
+initial_start = [0.5, 0.5]
+initial_goal = [2.5, 0.5]
+
+[[traces.steps]]
+expected_kind = "found"
+expected_cost = 2.0
+witness_path = [[0.5, 0.5], [2.5, 0.5]]
+
+[[traces.steps]]
+goal_update = [1.5, 0.5]
+expected_kind = "found"
+expected_cost = 1.0
+witness_path = [[0.5, 0.5], [1.5, 0.5]]
+
+[[traces.steps]]
+cell_updates = [{ point = [1, 0], cell = "blocked" }]
+goal_update = [2.5, 0.5]
+expected_kind = "no-path"
+
+[[traces.steps]]
+goal_update = [3.5, 0.5]
+expected_kind = "invalid-goal"
+
+[[traces]]
+trace_id = "goal-shift-onto-blocked-cell"
+width = 2
+height = 1
+initial_start = [0.5, 0.5]
+initial_goal = [1.5, 0.5]
+
+[[traces.steps]]
+expected_kind = "found"
+expected_cost = 1.0
+witness_path = [[0.5, 0.5], [1.5, 0.5]]
+
+[[traces.steps]]
+cell_updates = [{ point = [1, 0], cell = "blocked" }]
+goal_update = [1.5, 0.5]
+expected_kind = "invalid-goal"

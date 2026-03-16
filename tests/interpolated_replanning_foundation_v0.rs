@@ -70,6 +70,18 @@ fn interpolated_trace_pack_validates_expected_outcomes_and_witness_costs() {
                         step_index
                     );
                 }
+                InterpolatedExpectedKind::PartialPath => {
+                    panic!(
+                        "trace {} step {} should not require partial-path on the fixed interpolated foundation pack",
+                        trace.trace_id, step_index
+                    );
+                }
+                InterpolatedExpectedKind::Fallback => {
+                    panic!(
+                        "trace {} step {} should not require fallback on the fixed interpolated foundation pack",
+                        trace.trace_id, step_index
+                    );
+                }
                 InterpolatedExpectedKind::InvalidStart => {
                     assert!(
                         matches!(query, condor::InterpolatedQueryResult::InvalidStart),

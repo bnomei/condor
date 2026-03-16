@@ -13,9 +13,13 @@ use condor::{
     PolygonSearchRequest, PolygonSearchResult, PreparedNavmeshBuilder,
     RectangularSymmetryReduction, SearchRequest, SearchResult, TAStar, TRAStarBuilder,
     TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
-    TRAStarWaypointDatabaseCostAwareEvictionBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
-    TRAStarWaypointDatabaseStaticBuilder, TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar,
-    TopologicalFractureSearch, VisibilityGraph, benchmark_capture::resolve_estimate_coverage,
+    TRAStarWaypointDatabaseCostAwareEvictionBuilder,
+    TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
+    TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
+    TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
+    TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
+    TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar, TopologicalFractureSearch,
+    VisibilityGraph, benchmark_capture::resolve_estimate_coverage,
     benchmark_scenario_pack::BenchmarkScenarioPack, load_any_angle_benchmark_pack,
     load_navmesh_benchmark_pack, load_polygon_scene_pack, polygonal::PolygonScenePack,
 };
@@ -193,7 +197,11 @@ fn finalize_selection(
                 | AlgorithmKind::TRAStarWaypointDatabaseLazyQuery
                 | AlgorithmKind::TRAStarWaypointDatabaseAdaptiveLru
                 | AlgorithmKind::TRAStarWaypointDatabaseTwoTierLru
-                | AlgorithmKind::TRAStarWaypointDatabaseCostAwareEviction,
+                | AlgorithmKind::TRAStarWaypointDatabaseCostAwareEviction
+                | AlgorithmKind::TRAStarWaypointDatabaseFixedAdmissionThreshold
+                | AlgorithmKind::TRAStarWaypointDatabaseFixedDemotionRule
+                | AlgorithmKind::TRAStarWaypointDatabaseFixedPromotionRule
+                | AlgorithmKind::TRAStarWaypointDatabasePolicyProfileV1,
             ),
         ) => PackKind::Navmesh,
         (
@@ -255,7 +263,7 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|theta-star|lazy-theta-star|anya] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -626,6 +634,10 @@ pub enum AlgorithmKind {
     TRAStarWaypointDatabaseAdaptiveLru,
     TRAStarWaypointDatabaseTwoTierLru,
     TRAStarWaypointDatabaseCostAwareEviction,
+    TRAStarWaypointDatabaseFixedAdmissionThreshold,
+    TRAStarWaypointDatabaseFixedDemotionRule,
+    TRAStarWaypointDatabaseFixedPromotionRule,
+    TRAStarWaypointDatabasePolicyProfileV1,
     ThetaStar,
     LazyThetaStar,
     Anya,
@@ -654,6 +666,18 @@ impl AlgorithmKind {
             Self::TRAStarWaypointDatabaseTwoTierLru => "tra-star-waypoint-database-two-tier-lru",
             Self::TRAStarWaypointDatabaseCostAwareEviction => {
                 "tra-star-waypoint-database-cost-aware-eviction"
+            }
+            Self::TRAStarWaypointDatabaseFixedAdmissionThreshold => {
+                "tra-star-waypoint-database-fixed-admission-threshold"
+            }
+            Self::TRAStarWaypointDatabaseFixedDemotionRule => {
+                "tra-star-waypoint-database-fixed-demotion-rule"
+            }
+            Self::TRAStarWaypointDatabaseFixedPromotionRule => {
+                "tra-star-waypoint-database-fixed-promotion-rule"
+            }
+            Self::TRAStarWaypointDatabasePolicyProfileV1 => {
+                "tra-star-waypoint-database-policy-profile-v1"
             }
             Self::ThetaStar => "theta-star",
             Self::LazyThetaStar => "lazy-theta-star",
@@ -708,6 +732,10 @@ impl AlgorithmKind {
                         | Self::TRAStarWaypointDatabaseAdaptiveLru
                         | Self::TRAStarWaypointDatabaseTwoTierLru
                         | Self::TRAStarWaypointDatabaseCostAwareEviction
+                        | Self::TRAStarWaypointDatabaseFixedAdmissionThreshold
+                        | Self::TRAStarWaypointDatabaseFixedDemotionRule
+                        | Self::TRAStarWaypointDatabaseFixedPromotionRule
+                        | Self::TRAStarWaypointDatabasePolicyProfileV1
                 )
             }
             PackKind::AnyAngle => {
@@ -793,6 +821,38 @@ impl AlgorithmKind {
                     )
                     .search(query)
             }
+            Self::TRAStarWaypointDatabaseFixedAdmissionThreshold => {
+                TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder
+                    .preprocess(navmesh)
+                    .expect(
+                        "fixed-threshold waypoint-database TRA* preprocess should succeed on navmesh scenarios",
+                    )
+                    .search(query)
+            }
+            Self::TRAStarWaypointDatabaseFixedDemotionRule => {
+                TRAStarWaypointDatabaseFixedDemotionRuleBuilder
+                    .preprocess(navmesh)
+                    .expect(
+                        "fixed-demotion waypoint-database TRA* preprocess should succeed on navmesh scenarios",
+                    )
+                    .search(query)
+            }
+            Self::TRAStarWaypointDatabaseFixedPromotionRule => {
+                TRAStarWaypointDatabaseFixedPromotionRuleBuilder
+                    .preprocess(navmesh)
+                    .expect(
+                        "fixed-promotion waypoint-database TRA* preprocess should succeed on navmesh scenarios",
+                    )
+                    .search(query)
+            }
+            Self::TRAStarWaypointDatabasePolicyProfileV1 => {
+                TRAStarWaypointDatabasePolicyProfileBuilder::default()
+                    .preprocess(navmesh)
+                    .expect(
+                        "policy-profile waypoint-database TRA* preprocess should succeed on navmesh scenarios",
+                    )
+                    .search(query)
+            }
             _ => unreachable!("unsupported algorithm for navmesh search"),
         }
     }
@@ -839,6 +899,18 @@ impl std::str::FromStr for AlgorithmKind {
             }
             "tra-star-waypoint-database-cost-aware-eviction" => {
                 Ok(Self::TRAStarWaypointDatabaseCostAwareEviction)
+            }
+            "tra-star-waypoint-database-fixed-admission-threshold" => {
+                Ok(Self::TRAStarWaypointDatabaseFixedAdmissionThreshold)
+            }
+            "tra-star-waypoint-database-fixed-demotion-rule" => {
+                Ok(Self::TRAStarWaypointDatabaseFixedDemotionRule)
+            }
+            "tra-star-waypoint-database-fixed-promotion-rule" => {
+                Ok(Self::TRAStarWaypointDatabaseFixedPromotionRule)
+            }
+            "tra-star-waypoint-database-policy-profile-v1" => {
+                Ok(Self::TRAStarWaypointDatabasePolicyProfileV1)
             }
             "theta-star" => Ok(Self::ThetaStar),
             "lazy-theta-star" => Ok(Self::LazyThetaStar),

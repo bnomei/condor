@@ -1,19 +1,43 @@
 # Loop handoff
 
-Last updated: 2026-03-15T20:05:53Z
+Last updated: 2026-03-16T14:32:48Z
 
 ## Current focus
-- `grand-plan-integration`: `C011` completed with `emit-spec` after
-  `interpolated-replanning-foundation-v0` landed; it emitted
-  `specs/field-d-star-v0/` as the next bounded replanning descendant, while
-  post-cost-aware practical-navmesh remains parked because no concrete
-  descendant exists yet.
+- `grand-plan-integration`: `C022` reranked from the post-
+  `tra-star-waypoint-database-fixed-demotion-rule-v0` baseline and closed
+  `blocked`; practical-navmesh has advanced by one more concrete descendant,
+  but the remaining branch set is still only family-level buckets.
+- `partial-path-return-surface-selection`: completed; `C001` blocked and `C002`
+  emitted `specs/partial-path-replanning-foundation-v0/`, and that packet is
+  now landed.
+- `fallback-return-surface-selection`: completed; `C001` emitted
+  `specs/fallback-replanning-foundation-v0/`, and that packet is now landed.
+- `post-field-d-star-selection`: completed; `C001` blocked, `C002` emitted
+  `specs/moving-goal-replanning-foundation-v0/`, and that packet is now
+  landed.
 - `field-d-star-surface-selection`: `C001` completed with `emit-spec`; emitted
   `specs/interpolated-replanning-foundation-v0/` as the concrete widening
   packet before `field-d-star-v0`, and that packet is now landed.
-- `post-cost-aware-selection`: `C001` completed with `blocked`; no bounded post-cost-aware practical-navmesh descendant can be emitted honestly because the remaining repo-grounded options are still broader scored/cost-aware versus broader multi-tier families.
+- `post-cost-aware-selection`: `C004` completed with `emit-spec`; emitted
+  `specs/tra-star-waypoint-database-fixed-admission-threshold-v0/` as one
+  concrete admission/retention descendant, and that packet is now landed.
+- `post-fixed-admission-threshold-selection`: `C001` completed with
+  `emit-spec`; emitted
+  `specs/tra-star-waypoint-database-fixed-promotion-rule-v0/` as one
+  concrete post-threshold promotion descendant, and that packet is now
+  landed.
+- `post-fixed-promotion-selection`: `C001` completed with `emit-spec`;
+  emitted `specs/tra-star-waypoint-database-fixed-demotion-rule-v0/` as one
+  concrete post-promotion demotion descendant, and that packet is now
+  landed.
 - `post-tra-star-selection`: `C001` completed with `emit-spec`; emitted `specs/tra-star-portal-transition-cache-v0/` as one concrete post-`tra-star-v0` practical-navmesh descendant.
-- `pathfinding-algorithm-bakeoff`: `C071` closes `continuous-algorithm-comparison-benchmark-v0`, `C072` emits `continuous-shortest-path-map-v0`, `C073` keeps that packet after opening the repeated-query exact lane on the raw polygon-scene contract, `C074` emits `navmesh-foundation-v0`, `C075` keeps that packet after landing the deterministic manual navmesh substrate, `C076` emits `navmesh-exact-search-contract-v0`, `C077` emits `polyanya-v0`, and `C078` keeps that first exact navmesh algorithm wave; the emitted `C079` mesh-adapter checkpoint and its follow-on post-adapter program wave are now landed on `main`, so the next loop step is a fresh selection cycle rather than replaying the old emitted queue
+- `pathfinding-algorithm-bakeoff`: `C080` completed with `blocked` after reranking from the live post-adapter baseline; the old `C079` mesh-adapter checkpoint and its emitted follow-on wave are already landed, so there is no honest fresh bounded packet to emit until one concrete descendant becomes repo-grounded beyond the remaining family-level buckets
+- `map-corpus-excavation`: `C008` completed with `keep`; the live six-scenario weighted evaluator is still sufficient because no weighted failure family escapes the current ridge/warehouse/heuristic-traps trio, so no new corpus packet is emitted
+- `benchmark-harness-foundation`: `C010` completed with `keep`; no new reporting or capture bottleneck is documented beyond the already-landed pairwise, portfolio, and candidate-wave surfaces, so no new harness packet is emitted
+- `correctness-oracle-matrix`: `C009` completed with `keep`; the newer interpolated replanning and pragmatic or exact navmesh descendants still fit the already-documented multi-model oracle policy, so no new correctness packet is emitted
+- repo-wide mayor rerank after the ordered corpus/harness probes still leaves
+  the corpus, correctness, and harness lanes parked, but replanning now has
+  one ready emitted spec rather than another ready loop
 - `correctness-oracle-matrix`: `C004` closes `uniform-benchmark-correctness-fixture-pack-v0`, so both frozen benchmark packs now have manifest-backed smoke correctness while the toy fixtures keep the no-path surfaces
 - `benchmark-harness-foundation`: `C006` closes the same-algorithm candidate-wave packet, so the harness now has pairwise, portfolio, and incumbent-versus-candidate reporting surfaces on the current report schema
 - `map-corpus-excavation`: `C003` is still the latest closed corpus cycle, and its emitted packet `weighted-benchmark-pack-expansion-v0` is now implemented; the corpus lane should reopen only if the weighted evaluator needs further breadth
@@ -23,23 +47,41 @@ Last updated: 2026-03-15T20:05:53Z
 - (none)
 
 ## Active loops
-- `map-corpus-excavation`: ready; `C001` through `C003` are closed, `weighted-benchmark-pack-expansion-v0` is implemented, and the next cycle should reopen only if the weighted evaluator still lacks breadth after the widened six-scenario pack
-- `correctness-oracle-matrix`: ready; `C001` through `C004` are closed, both frozen benchmark packs now have manifest-backed smoke correctness, and the next cycle is optional until a new problem model, fixture schema, or deeper oracle surface becomes real
-- `pathfinding-algorithm-bakeoff`: ready; `C057` through `C079` are closed, the weighted grid lane is parked honestly in selection mode, the continuous polygon-scene foundation and six-scene evaluator are implemented, the first exact continuous pair is benchmarked canonically, the repeated-query exact lane is open, the deterministic manual navmesh substrate is implemented, the reusable exact navmesh evaluator is implemented, the first exact navmesh algorithm wave is kept, and the next cycle should rerank from the updated exact/practical/any-angle/replanning/hierarchy baseline instead of replaying `navmesh-exact-mesh-adapter-v0`
-- `benchmark-harness-foundation`: ready; `C001` through `C006` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the next cycle is optional until another reporting bottleneck is real
-- `grand-plan-integration`: parked; `C011` is closed with `emit-spec`,
-  `specs/field-d-star-v0/` is now the next ready packet, and the loop should
-  reopen only after that packet lands or the parked post-cost-aware
-  practical-navmesh lane gains one concrete descendant
+- `map-corpus-excavation`: parked; `C001` through `C008` are closed, `weighted-benchmark-pack-expansion-v0` is implemented, and the lane should reopen only if the weighted evaluator still lacks breadth after the widened six-scenario pack or one narrower lineage/provenance discriminator becomes the minimum remaining gap
+- `correctness-oracle-matrix`: parked; `C001` through `C009` are closed, both frozen benchmark packs now have manifest-backed smoke correctness and the newer interpolated and navmesh descendants still fit the current oracle policy, and the lane should reopen only if a new problem model, fixture schema, or repeated executable witness-helper gap becomes real
+- `pathfinding-algorithm-bakeoff`: parked; `C057` through `C080` are closed, the adapter checkpoint and emitted post-adapter wave are already landed on the live repo state, and the loop should reopen only when one concrete next bounded packet becomes repo-grounded beyond the remaining family-level branches
+- `benchmark-harness-foundation`: parked; `C001` through `C010` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the lane should reopen only if another reporting bottleneck becomes real beyond those surfaces
+- `grand-plan-integration`: parked; `C001` through `C022` are closed, and the
+  loop should reopen only when one post-demotion practical-navmesh
+  descendant or one narrower replanning rebundling slice becomes concrete
+  enough to emit honestly
+- `post-cost-aware-selection`: completed; `C001` through `C004` are closed,
+  `C004` emitted `specs/tra-star-waypoint-database-fixed-admission-threshold-v0/`,
+  and no further cycle is needed here unless the practical-navmesh lane later
+  needs a new narrower selection loop
+- `post-fixed-admission-threshold-selection`: completed; `C001` is closed,
+  `C001` emitted `specs/tra-star-waypoint-database-fixed-promotion-rule-v0/`,
+  and no further cycle is needed here unless the practical-navmesh lane later
+  needs a new narrower selection loop
+- `post-fixed-promotion-selection`: completed; `C001` is closed, `C001`
+  emitted `specs/tra-star-waypoint-database-fixed-demotion-rule-v0/`, and no
+  further cycle is needed here unless the practical-navmesh lane later needs
+  a new narrower selection loop
+- `partial-path-return-surface-selection`: completed; `C001` and `C002` are
+  closed and no further cycle is needed because the emitted foundation packet
+  has landed
+- `fallback-return-surface-selection`: completed; `C001` is closed and no
+  further cycle is needed because the emitted foundation packet has landed
+- `post-field-d-star-selection`: completed; `C001` blocked and `C002` emitted
+  `specs/moving-goal-replanning-foundation-v0/`, so no further cycle is
+  needed here because the emitted foundation packet has landed and the branch
+  now returns to `grand-plan-integration`
 
 ## Blockers
 - (none)
 
 ## Next ready loops
-- `pathfinding-algorithm-bakeoff`
-- `map-corpus-excavation`
-- `correctness-oracle-matrix`
-- `benchmark-harness-foundation`
+- (none)
 
 ## Notes
 - `docs/pathfinding-benchmark-engine-overview.md` remains the ideation note.
@@ -210,6 +252,20 @@ Last updated: 2026-03-15T20:05:53Z
 
 - `prepared-navmesh-foundation-v0` is now implemented and closed.
 - The repo now has a reusable prepared-navmesh builder/artifact substrate for later descendants.
+
+## 2026-03-16 — grand-plan-integration C014 blocked
+
+- `loops/grand-plan-integration/` cycle `C014` completed with `blocked`; no
+  spec emitted.
+- Post-moving-goal-`FieldDStar` rerank result: the replanning branch remains
+  the most plausible next lane, but the remaining partial-path or fallback
+  work still needs a broader return-surface decision before one bounded
+  descendant can be emitted honestly.
+- The parked practical-navmesh branch still remains narrowed only to broader
+  scored/cost-aware versus broader multi-tier family buckets.
+- Next honest move: keep both branches parked until one concrete bounded
+  descendant is repo-grounded strongly enough to emit without inventing a
+  packet.
 - The next honest step is a new descendant-selection pass on top of this substrate, not a rebundled family packet.
 
 ## 2026-03-15 — tra-star-selection C001 reserved
@@ -425,3 +481,38 @@ Last updated: 2026-03-15T20:05:53Z
 - Defer stance: keep direct `field-d-star-v0`, moving-goal variants,
   partial-path variants, and broad replanning rebundling deferred until this
   foundation lands.
+- 2026-03-16: `loops/replanning-result-surface-selection/` `C001` emitted
+  `interpolated-replanning-shared-result-surface-v0` as the next concrete
+  replanning rebundling descendant. Scope is limited to a shared helper /
+  result surface for already-landed interpolated `Found`, `PartialPath`, and
+  `Fallback` outcomes across fixed-goal and moving-goal lanes without changing
+  search semantics.
+
+- 2026-03-16: `loops/grand-plan-integration/` `C023` reranked after
+  `interpolated-replanning-shared-result-surface-v0` landed and closed
+  `blocked`; no implementation-ready next packet is emitted because
+  practical-navmesh still remains narrowed only to broader post-demotion family
+  buckets while replanning still remains narrowed only to broader post-helper
+  rebundling families.
+- 2026-03-16: `tra-star-waypoint-database-policy-profile-v1` is now
+  implemented and validated as the stable `V1` waypoint-cache policy-profile
+  surface on the landed fixed admission/promotion/demotion prepared `TRA*`
+  stack.
+- 2026-03-16: `loops/grand-plan-integration/` `C024` reranked after
+  `tra-star-waypoint-database-policy-profile-v1` landed and closed `blocked`;
+  no implementation-ready next packet is emitted because practical-navmesh
+  still remains narrowed only to broader post-policy-profile family buckets
+  while replanning still remains narrowed only to broader post-helper
+  rebundling families.
+- 2026-03-16: `solver-portfolio-api-v0` is now implemented and validated as
+  the thin user-facing recommendation facade over the repo’s current
+  best-current picks.
+- 2026-03-16: `loops/grand-plan-integration/` `C025` reranked after
+  `solver-portfolio-api-v0` landed and closed `blocked`; no implementation-
+  ready next packet is emitted because the remaining productization,
+  practical-navmesh, and replanning branches still remain family-level.
+- 2026-03-16: `loops/grand-plan-integration/` `C026` reranked from the latest
+  baseline and emitted `solver-portfolio-integration-guide-v0` as the next
+  bounded packet because the repo now has a recommendation facade plus an
+  explicitly split public API shape, making an integration guide more honest
+  than another family-level algorithm guess.

@@ -3,7 +3,7 @@
 Meta:
 - Loop: map-corpus-excavation -- map corpus excavation
 - Kind: explore
-- Status: ready
+- Status: parked
 - Mutable surfaces:
   - `docs/`
   - `loops/map-corpus-excavation/`
@@ -17,12 +17,13 @@ Meta:
 - `C001` defined the `v0` corpus taxonomy in `docs/map-corpus-v0.md`
 - `C002` defined the first weighted-corpus expansion direction in `docs/weighted-corpus-v0.md`
 - `C003` emits `weighted-benchmark-pack-expansion-v0` as the first bounded weighted corpus packet
+- `C008` rechecks the live six-scenario weighted evaluator and keeps the lane parked in `loops/map-corpus-excavation/artifacts/C008-weighted-evaluator-reopen-check-keep.md` because no new weighted failure family or narrower corpus discriminator is documented beyond the current ridge/warehouse/heuristic-traps trio
 
 ## Best known result
-- `C003`: the emitted weighted benchmark-pack expansion packet is now implemented and has widened the active evaluator from three to six weighted scenarios without reopening manifest generalization or external ingest
+- `C008`: the six-scenario weighted evaluator is still sufficient for the live repo because no new weighted failure family escapes the current terrain-like, structured, and adversarial discriminator trio, so the corpus lane remains parked without emitting another packet
 
 ## Active hypothesis
-- With the widened weighted evaluator now implemented, the corpus lane does not need another immediate packet unless the weighted algorithm loop proves that six scenarios are still too narrow to guide the next weighted selection step.
+- With the lineage and reopen rules already codified, the corpus lane should remain parked until a live weighted question either escapes the current discriminator trio or reduces to one narrower provenance decision on the existing frozen scenarios.
 
 ## In Flight
 - none
@@ -36,7 +37,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Reopen only if future weighted diagnostics or selection work shows that the six-scenario weighted evaluator is still too narrow to guide the next weighted packet.
+- Parked. Reopen only if future weighted diagnostics or selection work shows that the six-scenario weighted evaluator is now too narrow to guide the next weighted packet, or if one narrower lineage/provenance clarification becomes the minimum remaining discriminator on the current frozen scenarios.
 
 ## Spec candidates
 - `fixture-manifest-v0`: implement the manifest schema and first starter fixture pack

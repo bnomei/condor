@@ -5,6 +5,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
 
 const INTERPOLATED_EPSILON: f64 = 1e-9;
 
@@ -168,6 +169,14 @@ pub enum InterpolatedSearchResult {
         path: InterpolatedPath,
         stats: InterpolatedSearchStats,
     },
+    PartialPath {
+        path: InterpolatedPath,
+        stats: InterpolatedSearchStats,
+    },
+    Fallback {
+        path: InterpolatedPath,
+        stats: InterpolatedSearchStats,
+    },
     NoPath {
         stats: InterpolatedSearchStats,
     },
@@ -175,11 +184,89 @@ pub enum InterpolatedSearchResult {
     InvalidGoal,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InterpolatedPathOutcomeKind {
+    Found,
+    PartialPath,
+    Fallback,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct InterpolatedPathOutcomeRef<'a> {
+    kind: InterpolatedPathOutcomeKind,
+    path: &'a InterpolatedPath,
+    stats: &'a InterpolatedSearchStats,
+}
+
+impl<'a> InterpolatedPathOutcomeRef<'a> {
+    #[must_use]
+    pub const fn kind(&self) -> InterpolatedPathOutcomeKind {
+        self.kind
+    }
+
+    #[must_use]
+    pub fn expected_kind(&self) -> InterpolatedExpectedKind {
+        match self.kind {
+            InterpolatedPathOutcomeKind::Found => InterpolatedExpectedKind::Found,
+            InterpolatedPathOutcomeKind::PartialPath => InterpolatedExpectedKind::PartialPath,
+            InterpolatedPathOutcomeKind::Fallback => InterpolatedExpectedKind::Fallback,
+        }
+    }
+
+    #[must_use]
+    pub const fn path(&self) -> &'a InterpolatedPath {
+        self.path
+    }
+
+    #[must_use]
+    pub const fn stats(&self) -> &'a InterpolatedSearchStats {
+        self.stats
+    }
+
+    #[must_use]
+    pub fn derived_cost(
+        &self,
+        grid: &Grid,
+        cost_model: InterpolatedTraversalCostModel,
+    ) -> Option<f64> {
+        interpolated_path_cost(grid, self.path.points(), cost_model)
+    }
+
+    #[must_use]
+    pub fn witness_points(&self) -> usize {
+        self.path.points().len()
+    }
+}
+
 impl InterpolatedSearchResult {
     #[must_use]
     pub fn found(path: InterpolatedPath, visited_nodes: usize) -> Self {
         let path_cost = path.cost();
         Self::Found {
+            path,
+            stats: InterpolatedSearchStats {
+                visited_nodes,
+                path_cost: Some(path_cost),
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn partial(path: InterpolatedPath, visited_nodes: usize) -> Self {
+        let path_cost = path.cost();
+        Self::PartialPath {
+            path,
+            stats: InterpolatedSearchStats {
+                visited_nodes,
+                path_cost: Some(path_cost),
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn fallback(path: InterpolatedPath, visited_nodes: usize) -> Self {
+        let path_cost = path.cost();
+        Self::Fallback {
             path,
             stats: InterpolatedSearchStats {
                 visited_nodes,
@@ -214,9 +301,46 @@ impl InterpolatedSearchResult {
     }
 
     #[must_use]
+    pub fn expected_kind(&self) -> InterpolatedExpectedKind {
+        match self {
+            Self::Found { .. } => InterpolatedExpectedKind::Found,
+            Self::PartialPath { .. } => InterpolatedExpectedKind::PartialPath,
+            Self::Fallback { .. } => InterpolatedExpectedKind::Fallback,
+            Self::NoPath { .. } => InterpolatedExpectedKind::NoPath,
+            Self::InvalidStart => InterpolatedExpectedKind::InvalidStart,
+            Self::InvalidGoal => InterpolatedExpectedKind::InvalidGoal,
+        }
+    }
+
+    #[must_use]
+    pub fn path_outcome(&self) -> Option<InterpolatedPathOutcomeRef<'_>> {
+        match self {
+            Self::Found { path, stats } => Some(InterpolatedPathOutcomeRef {
+                kind: InterpolatedPathOutcomeKind::Found,
+                path,
+                stats,
+            }),
+            Self::PartialPath { path, stats } => Some(InterpolatedPathOutcomeRef {
+                kind: InterpolatedPathOutcomeKind::PartialPath,
+                path,
+                stats,
+            }),
+            Self::Fallback { path, stats } => Some(InterpolatedPathOutcomeRef {
+                kind: InterpolatedPathOutcomeKind::Fallback,
+                path,
+                stats,
+            }),
+            Self::NoPath { .. } | Self::InvalidStart | Self::InvalidGoal => None,
+        }
+    }
+
+    #[must_use]
     pub fn stats(&self) -> Option<&InterpolatedSearchStats> {
         match self {
-            Self::Found { stats, .. } | Self::NoPath { stats } => Some(stats),
+            Self::Found { stats, .. }
+            | Self::PartialPath { stats, .. }
+            | Self::Fallback { stats, .. }
+            | Self::NoPath { stats } => Some(stats),
             Self::InvalidStart | Self::InvalidGoal => None,
         }
     }
@@ -236,6 +360,10 @@ pub trait InterpolatedGridReplanner {
     fn update_cost(&mut self, point: Point, cost: usize);
 
     fn replan(&mut self) -> InterpolatedSearchResult;
+}
+
+pub trait InterpolatedMovingGoalReplanner: InterpolatedGridReplanner {
+    fn update_goal(&mut self, goal: Point2);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -317,6 +445,48 @@ pub fn load_interpolated_replan_trace_pack()
     Ok(pack)
 }
 
+pub fn load_interpolated_moving_goal_replan_trace_pack()
+-> Result<InterpolatedMovingGoalTracePack, Box<dyn std::error::Error>> {
+    let manifest = include_str!("../fixtures/interpolated_moving_goal_replan_trace_pack_v0.toml");
+    let pack: InterpolatedMovingGoalTracePack = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected interpolated moving-goal replan trace-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+    Ok(pack)
+}
+
+pub fn load_interpolated_partial_path_replan_trace_pack()
+-> Result<InterpolatedPartialPathTracePack, Box<dyn std::error::Error>> {
+    let manifest = include_str!("../fixtures/interpolated_partial_path_replan_trace_pack_v0.toml");
+    let pack: InterpolatedPartialPathTracePack = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected interpolated partial-path replan trace-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+    Ok(pack)
+}
+
+pub fn load_interpolated_fallback_replan_trace_pack()
+-> Result<InterpolatedFallbackTracePack, Box<dyn std::error::Error>> {
+    let manifest = include_str!("../fixtures/interpolated_fallback_replan_trace_pack_v0.toml");
+    let pack: InterpolatedFallbackTracePack = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected interpolated fallback replan trace-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+    Ok(pack)
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct InterpolatedUpdateTracePack {
     pub pack_id: String,
@@ -351,6 +521,8 @@ impl InterpolatedReplanTrace {
 #[serde(rename_all = "kebab-case")]
 pub enum InterpolatedExpectedKind {
     Found,
+    PartialPath,
+    Fallback,
     NoPath,
     InvalidStart,
     InvalidGoal,
@@ -376,6 +548,111 @@ impl InterpolatedTraceStep {
             .map(|point| Point2::new(point[0], point[1]))
             .collect()
     }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct InterpolatedMovingGoalTracePack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub cost_model: InterpolatedTraversalCostModel,
+    pub traces: Vec<InterpolatedMovingGoalTrace>,
+}
+
+pub type InterpolatedPartialPathTracePack = InterpolatedMovingGoalTracePack;
+pub type InterpolatedPartialPathTrace = InterpolatedMovingGoalTrace;
+pub type InterpolatedPartialPathTraceStep = InterpolatedMovingGoalTraceStep;
+pub type InterpolatedFallbackTracePack = InterpolatedMovingGoalTracePack;
+pub type InterpolatedFallbackTrace = InterpolatedMovingGoalTrace;
+pub type InterpolatedFallbackTraceStep = InterpolatedMovingGoalTraceStep;
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct InterpolatedMovingGoalTrace {
+    pub trace_id: String,
+    pub width: usize,
+    pub height: usize,
+    pub initial_start: [f64; 2],
+    pub initial_goal: [f64; 2],
+    #[serde(default)]
+    pub initial_blocked: Vec<[usize; 2]>,
+    pub steps: Vec<InterpolatedMovingGoalTraceStep>,
+}
+
+impl InterpolatedMovingGoalTrace {
+    #[must_use]
+    pub fn request(&self) -> InterpolatedSearchRequest {
+        InterpolatedSearchRequest::new(
+            Point2::new(self.initial_start[0], self.initial_start[1]),
+            Point2::new(self.initial_goal[0], self.initial_goal[1]),
+        )
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct InterpolatedMovingGoalTraceStep {
+    #[serde(default)]
+    pub cell_updates: Vec<CellUpdate>,
+    #[serde(default)]
+    pub cost_updates: Vec<CostUpdate>,
+    #[serde(default)]
+    pub goal_update: Option<[f64; 2]>,
+    pub expected_kind: InterpolatedExpectedKind,
+    pub expected_cost: Option<f64>,
+    #[serde(default)]
+    pub witness_path: Vec<[f64; 2]>,
+}
+
+impl InterpolatedMovingGoalTraceStep {
+    #[must_use]
+    pub fn goal_point(&self) -> Option<Point2> {
+        self.goal_update
+            .map(|point| Point2::new(point[0], point[1]))
+    }
+
+    #[must_use]
+    pub fn witness_points(&self) -> Vec<Point2> {
+        self.witness_path
+            .iter()
+            .map(|point| Point2::new(point[0], point[1]))
+            .collect()
+    }
+}
+
+#[must_use]
+pub fn best_partial_interpolated_path(
+    grid: &Grid,
+    request: InterpolatedSearchRequest,
+    cost_model: InterpolatedTraversalCostModel,
+) -> Option<InterpolatedPath> {
+    let start_cell = interpolated_point_to_cell(grid, request.start)?;
+    let goal_cell = interpolated_point_to_cell(grid, request.goal)?;
+    if interpolated_cells_connected(grid, start_cell, goal_cell) {
+        return None;
+    }
+
+    let (parents, distances) = reachable_interpolated_cells(grid, start_cell);
+    let target = select_partial_target(grid, request, &distances)?;
+    let cell_path = reconstruct_cell_path(grid, start_cell, target, &parents)?;
+
+    let mut points = vec![request.start];
+    for cell in cell_path.into_iter().skip(1) {
+        let center = interpolated_cell_center(cell);
+        if same_interpolated_point(points[points.len() - 1], center) {
+            continue;
+        }
+        points.push(center);
+    }
+
+    InterpolatedPath::from_points_on_grid(grid, points, cost_model)
+}
+
+#[must_use]
+pub fn best_fallback_interpolated_path(
+    grid: &Grid,
+    request: InterpolatedSearchRequest,
+    cost_model: InterpolatedTraversalCostModel,
+) -> Option<InterpolatedPath> {
+    let path = best_partial_interpolated_path(grid, request, cost_model)?;
+    (path.points().len() == 1).then_some(path)
 }
 
 fn interpolated_segment_cost_cell_length_weighted_v0(
@@ -449,6 +726,117 @@ fn interpolated_point_to_cell(grid: &Grid, point: Point2) -> Option<Point> {
 
     let cell = Point::new(point.x.floor() as usize, point.y.floor() as usize);
     grid.is_walkable(cell).then_some(cell)
+}
+
+fn reachable_interpolated_cells(
+    grid: &Grid,
+    start: Point,
+) -> (Vec<Option<Point>>, Vec<Option<usize>>) {
+    let mut parents = vec![None; grid.cell_count()];
+    let mut distances = vec![None; grid.cell_count()];
+    let mut queue = VecDeque::new();
+
+    let start_index = grid
+        .index_of(start)
+        .expect("start point should index into the grid");
+    distances[start_index] = Some(0);
+    queue.push_back(start);
+
+    while let Some(point) = queue.pop_front() {
+        let point_index = grid
+            .index_of(point)
+            .expect("reachable point should index into the grid");
+        let distance = distances[point_index].expect("reachable cells carry distance");
+        for neighbor in grid.neighbors4(point) {
+            if !grid.is_walkable(neighbor) {
+                continue;
+            }
+            let neighbor_index = grid
+                .index_of(neighbor)
+                .expect("neighbor should index into the grid");
+            if distances[neighbor_index].is_some() {
+                continue;
+            }
+
+            parents[neighbor_index] = Some(point);
+            distances[neighbor_index] = Some(distance + 1);
+            queue.push_back(neighbor);
+        }
+    }
+
+    (parents, distances)
+}
+
+fn select_partial_target(
+    grid: &Grid,
+    request: InterpolatedSearchRequest,
+    distances: &[Option<usize>],
+) -> Option<Point> {
+    let mut best: Option<(Point, f64, usize)> = None;
+
+    for (index, distance) in distances
+        .iter()
+        .copied()
+        .enumerate()
+        .take(grid.cell_count())
+    {
+        let Some(distance) = distance else {
+            continue;
+        };
+        let point = grid.point_from_index(index);
+        if !grid.is_walkable(point) {
+            continue;
+        }
+
+        let goal_distance = interpolated_cell_center(point).distance_to(request.goal);
+        match best {
+            None => best = Some((point, goal_distance, distance)),
+            Some((current_point, current_goal_distance, current_steps)) => {
+                if goal_distance + INTERPOLATED_EPSILON < current_goal_distance
+                    || ((goal_distance - current_goal_distance).abs() <= INTERPOLATED_EPSILON
+                        && (distance < current_steps
+                            || (distance == current_steps
+                                && (point.y < current_point.y
+                                    || (point.y == current_point.y && point.x < current_point.x)))))
+                {
+                    best = Some((point, goal_distance, distance));
+                }
+            }
+        }
+    }
+
+    best.map(|(point, _, _)| point)
+}
+
+fn reconstruct_cell_path(
+    grid: &Grid,
+    start: Point,
+    target: Point,
+    parents: &[Option<Point>],
+) -> Option<Vec<Point>> {
+    let mut cursor = target;
+    let mut path = vec![cursor];
+
+    while cursor != start {
+        let cursor_index = grid
+            .index_of(cursor)
+            .expect("path cursor should index into the grid");
+        let parent = parents[cursor_index]?;
+        cursor = parent;
+        path.push(cursor);
+    }
+
+    path.reverse();
+    Some(path)
+}
+
+fn interpolated_cell_center(point: Point) -> Point2 {
+    Point2::new(point.x as f64 + 0.5, point.y as f64 + 0.5)
+}
+
+fn same_interpolated_point(left: Point2, right: Point2) -> bool {
+    (left.x - right.x).abs() <= INTERPOLATED_EPSILON
+        && (left.y - right.y).abs() <= INTERPOLATED_EPSILON
 }
 
 fn interpolated_cells_connected(grid: &Grid, start: Point, goal: Point) -> bool {

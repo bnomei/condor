@@ -3,7 +3,7 @@
 Meta:
 - Loop: pathfinding-algorithm-bakeoff -- pathfinding algorithm bake-off
 - Kind: explore
-- Status: paused
+- Status: parked
 - Mutable surfaces:
   - `Cargo.toml`
   - `README.md`
@@ -92,12 +92,13 @@ Meta:
 - `C077` keeps the post-`C076` continuous selection cycle and emits `polyanya-v0` after the repaired exact navmesh contract lands cleanly, proving that the next blocker is no longer evaluator surface but the first exact navmesh algorithm itself in `loops/pathfinding-algorithm-bakeoff/artifacts/C077-polyanya-selection-keep.md`
 - `C078` keeps `polyanya-v0` after landing the first exact online navmesh algorithm on the reusable exact navmesh search/evaluator surface and validating it against the starter deterministic navmesh pack in `loops/pathfinding-algorithm-bakeoff/artifacts/C078-polyanya-first-wave-keep.md`
 - `C079` keeps the post-`C078` continuous selection cycle and emits `navmesh-exact-mesh-adapter-v0` after the first exact navmesh wave proves that the portal-subsegment mesh-adapter bridge is reusable infrastructure rather than `Polyanya`-only glue in `loops/pathfinding-algorithm-bakeoff/artifacts/C079-post-polyanya-selection-keep.md`
+- `C080` reranks from the already-landed post-adapter baseline and records an honest blocked outcome in `loops/pathfinding-algorithm-bakeoff/artifacts/C080-post-adapter-rerank-blocked.md` because the old adapter checkpoint and its emitted follow-on wave are already implemented on the live repo while the remaining branches are still family-level buckets rather than one fresh bounded packet
 
 ## Best known result
-- `C079`: the repo now has a deterministic manual navmesh substrate, a reusable exact navmesh search/evaluator surface, and a kept first exact navmesh algorithm wave. The reusable exact mesh-adapter packet remains emitted as the next checkpoint, but the loop is paused here at the user's request while the weighted warehouse slice stays honestly parked in selection mode.
+- `C080`: the repo has already consumed the old exact mesh-adapter checkpoint and its emitted post-adapter wave on the live baseline, so this fresh rerank keeps the loop honest by parking it until one new bounded descendant becomes repo-grounded instead of replaying stale emitted work.
 
 ## Active hypothesis
-- `C079` confirms that the warehouse tail is still sub-incumbent, strongly regenerative, mostly first-touch discovery after first goal discovery, and overwhelmingly medium/high-slack when those late first-touch accepts occur. While that weighted branch stays parked, the continuous lane now spans raw polygon exact comparison, repeated-query exact reuse, deterministic manual navmesh geometry, a reusable exact navmesh evaluator, and a kept first exact navmesh algorithm wave. The next emitted route is the exact mesh-adapter bridge the `Polyanya` wave proved reusable, but the loop is currently paused before that packet begins.
+- `C080` confirms that the live repo has already landed the old post-`Polyanya` mesh-adapter checkpoint plus the emitted post-adapter wave, so the next honest cycle must start from that newer baseline. The surviving branches are still broader family buckets rather than one fresh bounded packet, so the loop is now parked instead of replaying stale emitted work.
 
 ## In Flight
 - (none)
@@ -106,8 +107,9 @@ Meta:
 - (none)
 
 ## Next cycle
-- Paused after `C079` at the user's request.
-- Resume from the emitted `navmesh-exact-mesh-adapter-v0` checkpoint before pragmatic navmesh families or broader navmesh benchmark/report widening.
+- Parked after `C080`.
+- Reopen only when one concrete next bounded packet becomes repo-grounded from the live post-adapter baseline.
+- Do not replay `navmesh-exact-mesh-adapter-v0` or any already-landed post-adapter descendant.
 - Reopen weighted selection only when the current diagnostics support a bounded high-slack first-touch-regrowth-aware warehouse hypothesis, or when a later cycle can justify one more narrow provenance packet as the minimum remaining discriminator.
 
 ## Spec candidates
@@ -224,6 +226,6 @@ Meta:
   - Location: `specs/polyanya-v0/`
   - Reason: `C077` emitted the packet, and `C078` now keeps it after landing the first exact online navmesh algorithm on the reusable navmesh surface
 - `navmesh-exact-mesh-adapter-v0`
-  - Status: ready
+  - Status: implemented
   - Location: `specs/navmesh-exact-mesh-adapter-v0/`
-  - Reason: `C079` confirms that the first exact navmesh wave needed a reusable portal-subsegment mesh-adapter bridge, so the next honest refill is extracting that adapter before later pragmatic navmesh families
+  - Reason: `C079` emitted the reusable portal-subsegment mesh-adapter bridge and the live repo has already landed it, so `C080` must rerank from the post-adapter baseline instead of replaying this checkpoint

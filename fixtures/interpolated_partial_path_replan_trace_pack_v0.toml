@@ -1,0 +1,44 @@
+pack_id = "interpolated-partial-path-replan-trace-pack-v0-alpha"
+format_version = 1
+cost_model = "cell-length-weighted-v0"
+
+[[traces]]
+trace_id = "fixed-goal-open-row-then-partial"
+width = 4
+height = 1
+initial_start = [0.5, 0.5]
+initial_goal = [3.5, 0.5]
+
+[[traces.steps]]
+expected_kind = "found"
+expected_cost = 3.0
+witness_path = [[0.5, 0.5], [3.5, 0.5]]
+
+[[traces.steps]]
+cell_updates = [{ point = [2, 0], cell = "blocked" }]
+expected_kind = "partial-path"
+expected_cost = 1.0
+witness_path = [[0.5, 0.5], [1.5, 0.5]]
+
+[[traces]]
+trace_id = "moving-goal-shift-behind-barrier"
+width = 4
+height = 1
+initial_start = [0.5, 0.5]
+initial_goal = [1.5, 0.5]
+
+[[traces.steps]]
+expected_kind = "found"
+expected_cost = 1.0
+witness_path = [[0.5, 0.5], [1.5, 0.5]]
+
+[[traces.steps]]
+cell_updates = [{ point = [2, 0], cell = "blocked" }]
+goal_update = [3.5, 0.5]
+expected_kind = "partial-path"
+expected_cost = 1.0
+witness_path = [[0.5, 0.5], [1.5, 0.5]]
+
+[[traces.steps]]
+goal_update = [4.5, 0.5]
+expected_kind = "invalid-goal"

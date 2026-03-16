@@ -3,7 +3,7 @@
 Meta:
 - Loop: benchmark-harness-foundation -- benchmark harness foundation
 - Kind: explore
-- Status: ready
+- Status: parked
 - Mutable surfaces:
   - `Cargo.toml`
   - `benches/`
@@ -20,12 +20,13 @@ Meta:
 - `C004` keeps and closes `benchmark-portfolio-summary-v0` through `loops/benchmark-harness-foundation/artifacts/C004-benchmark-portfolio-summary-keep.md`
 - `C005` keeps the canonical weighted portfolio summary artifact through `loops/benchmark-harness-foundation/artifacts/C005-weighted-portfolio-summary-keep.md`
 - `C006` keeps and closes `benchmark-candidate-wave-reporting-v0` through `loops/benchmark-harness-foundation/artifacts/C006-benchmark-candidate-wave-reporting-keep.md`
+- `C010` rechecks the live reporting baseline and keeps the lane parked in `loops/benchmark-harness-foundation/artifacts/C010-reporting-bottleneck-reopen-check-keep.md` because no new reporting or capture bottleneck is documented beyond the already-landed pairwise, portfolio, and candidate-wave surfaces
 
 ## Best known result
-- `C006`: the harness now has canonical pairwise, portfolio, and same-algorithm candidate-wave reporting surfaces without changing the benchmark-report schema
+- `C010`: the harness still has no new implementation-ready gap because the live repo does not document a reporting or capture question beyond the already-landed pairwise, portfolio, and candidate-wave surfaces
 
 ## Active hypothesis
-- With candidate-wave reporting now canonical, the harness can stay idle until a later tuning wave proves that another reporting or capture bottleneck is real.
+- With the smoke-run exact-match fix already landed, the harness should remain parked until a later reporting consumer or candidate wave exposes one concrete bottleneck that current pairwise, portfolio, and candidate-wave surfaces cannot express cleanly.
 
 ## In Flight
 - none
@@ -39,7 +40,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Stay idle until candidate-wave use reveals another real reporting bottleneck or a later portfolio generalization is actually needed.
+- Parked. Reopen only if candidate-wave use reveals another real reporting bottleneck, a new pack kind requires a different comparison surface, or a later reporting consumer needs data the current capture/report flow cannot represent.
 
 ## Spec candidates
 - `benchmark-portfolio-summary-v0`

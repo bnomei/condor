@@ -1,21 +1,21 @@
 {
   "loop_id": "pathfinding-algorithm-bakeoff",
   "kind": "explore",
-  "status": "ready",
-  "current_cycle": 79,
+  "status": "parked",
+  "current_cycle": 80,
   "owner": "codex",
   "resource_locks": [],
   "created_at": "2026-03-11T13:21:15Z",
-  "updated_at": "2026-03-15T11:55:42Z",
+  "updated_at": "2026-03-16T08:29:01Z",
   "active_cycle": null,
   "latest_baseline": {
     "status": "captured",
-    "cycle_id": "C079",
-    "artifact": "loops/pathfinding-algorithm-bakeoff/artifacts/C079-post-polyanya-selection-keep.md"
+    "cycle_id": "C080",
+    "artifact": "loops/pathfinding-algorithm-bakeoff/artifacts/C080-post-adapter-rerank-blocked.md"
   },
   "best_result": {
     "cycle_id": "C079",
     "summary": "Kept the first Polyanya wave on the starter deterministic navmesh pack, then reranked the next continuous refill toward a reusable exact navmesh mesh-adapter packet before later pragmatic navmesh families."
   },
-  "next_action": "Resume with a fresh selection cycle from the updated post-adapter baseline. Do not replay navmesh-exact-mesh-adapter-v0 or the six emitted post-adapter specs because they are already implemented on main; rerank the next bounded packet after grand-plan-integration/C002 refreshes the roadmap."
+  "next_action": "Keep parked until one concrete next bounded packet becomes repo-grounded from the live post-adapter baseline. Do not replay navmesh-exact-mesh-adapter-v0 or any already-landed post-adapter descendant."
 }

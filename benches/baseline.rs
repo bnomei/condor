@@ -6,9 +6,13 @@ use condor::{
     Pathfinder, Polyanya, PolygonPathfinder, PreparedHierarchicalGrid, PreparedNavmeshBuilder,
     RectangularSymmetryReduction, ScenarioPackKind, TAStar, TRAStarBuilder,
     TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
-    TRAStarWaypointDatabaseCostAwareEvictionBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
-    TRAStarWaypointDatabaseStaticBuilder, TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar,
-    TopologicalFractureSearch, VisibilityGraph,
+    TRAStarWaypointDatabaseCostAwareEvictionBuilder,
+    TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
+    TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
+    TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
+    TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
+    TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar, TopologicalFractureSearch,
+    VisibilityGraph,
     benchmark_scenario_pack::{self, BenchmarkScenarioPack},
     load_any_angle_benchmark_pack, load_navmesh_benchmark_pack, load_polygon_scene_pack,
 };
@@ -80,6 +84,26 @@ fn benchmark_baseline(c: &mut Criterion) {
         c,
         &navmesh_pack.scenarios,
         TRAStarWaypointDatabaseCostAwareEvictionBuilder,
+    );
+    benchmark_prepared_navmesh_pathfinder(
+        c,
+        &navmesh_pack.scenarios,
+        TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
+    );
+    benchmark_prepared_navmesh_pathfinder(
+        c,
+        &navmesh_pack.scenarios,
+        TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
+    );
+    benchmark_prepared_navmesh_pathfinder(
+        c,
+        &navmesh_pack.scenarios,
+        TRAStarWaypointDatabaseFixedPromotionRuleBuilder,
+    );
+    benchmark_prepared_navmesh_pathfinder(
+        c,
+        &navmesh_pack.scenarios,
+        TRAStarWaypointDatabasePolicyProfileBuilder::default(),
     );
 
     let any_angle_pack =
@@ -214,6 +238,30 @@ impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseTwoTierLru
 }
 
 impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseCostAwareEviction {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
+        self.search(query)
+    }
+}
+
+impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
+        self.search(query)
+    }
+}
+
+impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseFixedDemotionRule {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
+        self.search(query)
+    }
+}
+
+impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabaseFixedPromotionRule {
+    fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
+        self.search(query)
+    }
+}
+
+impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabasePolicyProfile {
     fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult {
         self.search(query)
     }

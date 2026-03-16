@@ -50,21 +50,25 @@ Current state:
   - `practical-navmesh-foundation-v0`: shared corridor and funnel substrate implemented and validated as the first practical-navmesh foundation layer above the exact adapter
   - `dynamic-replanning-foundation-v0`: stateful grid replanning contract plus `LifelongPlanningAStar` implemented and validated with deterministic update-trace capture/report surfaces
   - `interpolated-replanning-foundation-v0`: sibling float/interpolated replanning contract, deterministic interpolated trace pack, and distinct interpolated capture/report surface implemented and validated before direct `FieldDStar` work
+  - `field-d-star-v0`: first interpolated dynamic-replanning descendant implemented and validated on the landed interpolated replanning contract with shared trace-pack coverage and canonical interpolated capture/report output
+  - `moving-goal-replanning-foundation-v0`: sibling mutable-goal operation implemented beside the fixed-goal interpolated replanning contract, with deterministic moving-goal trace/capture support for later descendants
+  - `field-d-star-moving-goal-v0`: first moving-goal descendant implemented on the landed interpolated mutable-goal replanning contract with shared moving-goal trace coverage and canonical moving-goal capture/report output
   - `hierarchical-grid-foundation-v0`: preprocess/query grid hierarchy contract plus first `HPAStar` implemented and validated on atlas-backed larger-map evaluation
   - `d-star-lite-v0`: first dynamic-replanning descendant implemented on the existing `GridReplanner` contract with parity updates against the shared trace pack
   - `anya-v0`: third any-angle descendant implemented on the existing `AnyAnglePathfinder` contract with shared deterministic coverage and canonical benchmark/report capture
+  - `tra-star-waypoint-database-fixed-admission-threshold-v0`: fixed admission threshold practical-navmesh descendant implemented on the landed prepared `TRA*` segmented cost-aware cache substrate with deterministic threshold coverage and canonical navmesh benchmark/report capture
+  - `tra-star-waypoint-database-fixed-promotion-rule-v0`: fixed promotion rule practical-navmesh descendant implemented on the landed fixed-admission-threshold prepared `TRA*` waypoint cache substrate with deterministic promotion coverage and canonical navmesh benchmark/report capture
+  - `tra-star-waypoint-database-fixed-demotion-rule-v0`: fixed demotion rule practical-navmesh descendant implemented on the landed fixed-promotion prepared `TRA*` waypoint cache substrate with deterministic protected-overflow coverage and canonical navmesh benchmark/report capture
+  - `tra-star-waypoint-database-policy-profile-v1`: stable `V1` waypoint-cache policy-profile surface implemented on the landed fixed admission/promotion/demotion prepared `TRA*` cache stack with canonical navmesh benchmark/report capture
+  - `solver-portfolio-api-v0`: thin user-facing recommendation facade implemented over the repo’s current best-current picks with public recommendation/status surfaces, example usage, and README integration
 - deferred specs:
   - (none)
 - ready specs:
-  - `field-d-star-v0`: first interpolated dynamic-replanning descendant now
-    that `interpolated-replanning-foundation-v0` is landed
+  - `solver-portfolio-integration-guide-v0`: canonical integration-guide follow-on for applying `SolverPortfolio` recommendations to Condor's split public APIs without widening into a universal abstraction layer
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
-  - post-cost-aware practical-navmesh descendant: still not implementation-
-    ready because the remaining repo-grounded follow-ons are broader scored/
-    cost-aware versus broader multi-tier policy families, not one concrete
-    descendant
+  - (none; `solver-portfolio-integration-guide-v0` is now the emitted ready packet)
 
 - 2026-03-15: Added `channel-search-v0` as the bounded descendant of the deferred `channel-search-family-v0` branch. Scope is limited to static-navmesh, single-shot `Channel Search`; `TA*` and `TRA*` remain deferred.
 
@@ -140,6 +144,33 @@ Current state:
   no concrete post-cost-aware practical-navmesh descendant can be emitted
   honestly because the remaining repo-grounded options are still broader
   scored/cost-aware versus broader multi-tier waypoint-policy families.
+- 2026-03-16: `loops/post-cost-aware-selection/` `C002` also closed `blocked`;
+  the landed cost-aware eviction packet already absorbs the obvious
+  segmented-plus-scored reuse-first slice, so the remaining practical-navmesh
+  options are still broader policy families rather than one concrete
+  descendant.
+- 2026-03-16: `loops/post-cost-aware-selection/` `C004` emitted `tra-star-waypoint-database-fixed-admission-threshold-v0` as the next concrete post-cost-aware practical-navmesh descendant. Scope is limited to one fixed admission threshold on the landed segmented cost-aware cache shape for prepared `TRA*`; alternate threshold families, alternate scoring formulas, broader multi-tier families, hybrid bundles, mesh-repartitioning, and replanning rebundling remain deferred.
+
+- 2026-03-16: `tra-star-waypoint-database-fixed-admission-threshold-v0` is now implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_fixed_admission_threshold_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`, and the canonical artifact `artifacts/benchmark-reports/tra-star-waypoint-database-fixed-admission-threshold-navmesh-benchmark-pack-v0-alpha.json`.
+
+- 2026-03-16: `loops/grand-plan-integration/` `C020` reranked after `tra-star-waypoint-database-fixed-admission-threshold-v0` landed and closed `blocked`; no implementation-ready next packet is emitted because practical-navmesh still remains narrowed only to broader post-threshold family buckets while replanning still has only broader rebundling.
+
+- 2026-03-16: `loops/post-fixed-admission-threshold-selection/` `C001` emitted `tra-star-waypoint-database-fixed-promotion-rule-v0` as the next concrete post-threshold practical-navmesh descendant. Scope is limited to one fixed promotion rule on the landed thresholded segmented cost-aware cache shape for prepared `TRA*`; alternate promotion families, alternate admission families, alternate scoring formulas, broader multi-tier families, hybrid bundles, mesh-repartitioning, and replanning rebundling remain deferred.
+
+- 2026-03-16: `tra-star-waypoint-database-fixed-promotion-rule-v0` is now implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_fixed_promotion_rule_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`, and the canonical artifact `artifacts/benchmark-reports/tra-star-waypoint-database-fixed-promotion-rule-navmesh-benchmark-pack-v0-alpha.json`.
+
+- 2026-03-16: `loops/grand-plan-integration/` `C021` reranked after `tra-star-waypoint-database-fixed-promotion-rule-v0` landed and closed `blocked`; no implementation-ready next packet is emitted because practical-navmesh still remains narrowed only to broader post-promotion family buckets while replanning still has only broader rebundling.
+
+- 2026-03-16: `loops/post-fixed-promotion-selection/` `C001` emitted `tra-star-waypoint-database-fixed-demotion-rule-v0` as the next concrete post-promotion practical-navmesh descendant. Scope is limited to one fixed direct-eviction demotion rule on the landed thresholded promoted segmented cost-aware cache shape for prepared `TRA*`; alternate demotion families, alternate promotion families, alternate admission families, alternate scoring formulas, broader multi-tier families, hybrid bundles, mesh-repartitioning, and replanning rebundling remain deferred.
+
+- 2026-03-16: `tra-star-waypoint-database-fixed-demotion-rule-v0` is now implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_fixed_demotion_rule_v0.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`, and the canonical artifact `artifacts/benchmark-reports/tra-star-waypoint-database-fixed-demotion-rule-navmesh-benchmark-pack-v0-alpha.json`.
+
+- 2026-03-16: `loops/grand-plan-integration/` `C022` reranked after `tra-star-waypoint-database-fixed-demotion-rule-v0` landed and closed `blocked`; no implementation-ready next packet is emitted because practical-navmesh still remains narrowed only to broader post-demotion family buckets while replanning still has only broader rebundling.
+- 2026-03-16: `tra-star-waypoint-database-policy-profile-v1` is now implemented and validated through `src/algorithms/tra_star.rs`, `src/lib.rs`, `tests/tra_star_waypoint_database_policy_profile_v1.rs`, `examples/capture_benchmark_report.rs`, `benches/baseline.rs`, and the canonical artifact `artifacts/benchmark-reports/tra-star-waypoint-database-policy-profile-v1-navmesh-benchmark-pack-v0-alpha.json`.
+- 2026-03-16: `loops/grand-plan-integration/` `C024` reranked after `tra-star-waypoint-database-policy-profile-v1` landed and closed `blocked`; no implementation-ready next packet is emitted because practical-navmesh still remains narrowed only to broader post-policy-profile family buckets while replanning still remains narrowed only to broader post-helper rebundling families.
+- 2026-03-16: `solver-portfolio-api-v0` is now implemented and validated through `src/solver_portfolio.rs`, `src/lib.rs`, `tests/solver_portfolio_api_v0.rs`, `examples/solver_portfolio_api.rs`, and `README.md`.
+- 2026-03-16: `loops/grand-plan-integration/` `C025` reranked after `solver-portfolio-api-v0` landed and closed `blocked`; no implementation-ready next packet is emitted because the productization pivot consumed the one concrete user-facing recommendation packet while the remaining practical-navmesh, replanning, and broader productization follow-ons still remain family-level.
+- 2026-03-16: `loops/grand-plan-integration/` `C026` reranked from the latest post-productization baseline and emitted `solver-portfolio-integration-guide-v0` as the next bounded packet. Scope is limited to a canonical user-facing guide for applying `SolverPortfolio` recommendations to the current split public APIs; runtime auto-dispatch, new abstraction layers, algorithm changes, and family-level algorithm-roadmap work remain deferred.
 
 - 2026-03-15: `loops/field-d-star-surface-selection/` `C001` emitted
   `interpolated-replanning-foundation-v0` as the bounded widening packet
@@ -160,3 +191,117 @@ Current state:
   `field-d-star-v0` as the next bounded replanning descendant. The
   post-cost-aware practical-navmesh lane remains parked until one concrete
   descendant can be emitted honestly.
+
+- 2026-03-16: `field-d-star-v0` is now implemented and validated through
+  `src/algorithms/field_d_star.rs`, `src/algorithms/mod.rs`, `src/lib.rs`,
+  `tests/field_d_star_v0.rs`,
+  `examples/capture_replan_report.rs`,
+  `docs/benchmark-harness-v0.md`, and the canonical artifact
+  `artifacts/benchmark-reports/field-d-star-interpolated-replan-trace-pack-v0-alpha.json`.
+
+- 2026-03-16: `loops/grand-plan-integration/` `C012` reranked after
+  `field-d-star-v0` landed and closed `blocked`; no implementation-ready next
+  packet is emitted because both the post-`FieldDStar` replanning branch and
+  the parked post-cost-aware practical-navmesh branch remain narrowed only to
+  family-level buckets.
+
+- 2026-03-16: `loops/post-field-d-star-selection/` `C001` also closed
+  `blocked`; no concrete replanning follow-on can be emitted honestly because
+  the remaining repo-grounded options are moving-goal, partial-path, and
+  rebundling families rather than one bounded descendant.
+
+- 2026-03-16: `loops/post-field-d-star-selection/` `C002` emitted
+  `moving-goal-replanning-foundation-v0` as the bounded goal-update contract
+  packet on the landed interpolated replanning lane. Scope is limited to
+  explicit mutable-goal semantics plus deterministic moving-goal trace/report
+  substrate; direct moving-goal `FieldDStar`, mutable-start policy,
+  partial-path/fallback work, and broader replanning rebundling remain
+  deferred.
+- 2026-03-16: `loops/grand-plan-integration/` `C013` emitted
+  `field-d-star-moving-goal-v0` as the first direct descendant on the landed
+  mutable-goal interpolated replanning lane. Scope is limited to moving-goal
+  `FieldDStar` on the existing mutable-goal surface; mutable-start policy,
+  partial-path/fallback work, broader replanning rebundling, and broader
+  post-cost-aware practical-navmesh families remain deferred.
+- 2026-03-16: `field-d-star-moving-goal-v0` is now implemented and validated
+  through `src/algorithms/field_d_star.rs`, the moving-goal coverage in
+  `tests/field_d_star_moving_goal_v0.rs`, the widened moving-goal capture
+  surface in `examples/capture_replan_report.rs`, the benchmark-harness note
+  in `docs/benchmark-harness-v0.md`, and the canonical artifact
+  `artifacts/benchmark-reports/field-d-star-moving-goal-interpolated-moving-goal-replan-trace-pack-v0-alpha.json`.
+- 2026-03-16: `loops/grand-plan-integration/` `C014` reranked after
+  `field-d-star-moving-goal-v0` landed and closed `blocked`; no
+  implementation-ready next packet is emitted because partial-path or fallback
+  replanning still needs a broader return-surface decision and the parked
+  post-cost-aware practical-navmesh branch still remains narrowed only to
+  broader scored/cost-aware versus broader multi-tier families.
+- 2026-03-16: `loops/grand-plan-integration/` `C015` forced the next narrowing
+  decision to partial-path or fallback replanning versus post-cost-aware
+  practical-navmesh and still closed `blocked`; neither branch emitted a spec
+  because the replanning side still lacks one concrete return-surface packet
+  boundary and the practical-navmesh side still lacks one concrete
+  post-cost-aware descendant.
+- 2026-03-16: `loops/partial-path-return-surface-selection/` `C001` opened the
+  dedicated replanning return-surface lane and still closed `blocked`; no spec
+  was emitted because the repo still does not define whether partial-path and
+  fallback are one packet or two, how the new return surface coexists with the
+  fixed-goal and mutable-goal interpolated lanes, or whether the current
+  capture/report surface remains shared.
+- 2026-03-16: `loops/partial-path-return-surface-selection/` `C002` emitted
+  `partial-path-replanning-foundation-v0` as the smallest reuse-first
+  partial-path packet on the interpolated lane; fallback remained deferred.
+- 2026-03-16: `partial-path-replanning-foundation-v0` is now implemented and
+  validated through `src/replanning.rs`, `src/lib.rs`,
+  `fixtures/interpolated_partial_path_replan_trace_pack_v0.toml`,
+  `tests/partial_path_replanning_foundation_v0.rs`,
+  `examples/capture_replan_report.rs`,
+  `docs/benchmark-harness-v0.md`, and the canonical artifact
+  `artifacts/benchmark-reports/partial-path-foundation-interpolated-partial-path-replan-trace-pack-v0-alpha.json`.
+- 2026-03-16: `loops/grand-plan-integration/` `C016` reranked after
+  `partial-path-replanning-foundation-v0` landed and emitted
+  `field-d-star-partial-path-v0` as the next bounded descendant. Fallback
+  return-surface work and post-cost-aware practical-navmesh remain deferred.
+- 2026-03-16: `field-d-star-partial-path-v0` is now implemented and validated
+  through `src/algorithms/field_d_star.rs`,
+  `tests/field_d_star_partial_path_v0.rs`,
+  `examples/capture_replan_report.rs`,
+  `docs/benchmark-harness-v0.md`, and the canonical artifact
+  `artifacts/benchmark-reports/field-d-star-partial-path-interpolated-partial-path-replan-trace-pack-v0-alpha.json`.
+- 2026-03-16: `loops/grand-plan-integration/` `C017` reranked after
+  `field-d-star-partial-path-v0` landed and closed `blocked`; no next packet
+  is implementation-ready because fallback still needs a broader return-
+  surface decision and the parked post-cost-aware practical-navmesh branch
+  still remains narrowed only to broader scored/cost-aware versus broader
+  multi-tier families.
+- 2026-03-16: `loops/fallback-return-surface-selection/` `C001` emitted
+  `fallback-replanning-foundation-v0` as the smallest reuse-first fallback
+  packet on the interpolated lane; the concrete split is the degenerate
+  start-only unreachable witness while direct descendant fallback behavior
+  remained deferred.
+- 2026-03-16: `fallback-replanning-foundation-v0` is now implemented and
+  validated through `src/replanning.rs`, `src/lib.rs`,
+  `fixtures/interpolated_fallback_replan_trace_pack_v0.toml`,
+  `tests/fallback_replanning_foundation_v0.rs`,
+  `examples/capture_replan_report.rs`,
+  `docs/benchmark-harness-v0.md`, and the canonical artifact
+  `artifacts/benchmark-reports/fallback-foundation-interpolated-fallback-replan-trace-pack-v0-alpha.json`.
+- 2026-03-16: `loops/grand-plan-integration/` `C018` reranked after
+  `fallback-replanning-foundation-v0` landed and emitted
+  `field-d-star-fallback-v0` as the next bounded descendant. The
+  post-cost-aware practical-navmesh branch remains deferred.
+- 2026-03-16: `field-d-star-fallback-v0` is now implemented and validated
+  through `src/algorithms/field_d_star.rs`,
+  `tests/field_d_star_fallback_v0.rs`,
+  `examples/capture_replan_report.rs`,
+  `docs/benchmark-harness-v0.md`, and the canonical artifact
+  `artifacts/benchmark-reports/field-d-star-fallback-interpolated-fallback-replan-trace-pack-v0-alpha.json`.
+- 2026-03-16: `loops/grand-plan-integration/` `C019` reranked after
+  `field-d-star-fallback-v0` landed and closed `blocked`; no next packet is
+  implementation-ready because the remaining practical-navmesh branch still
+  remains narrowed only to broader scored/cost-aware versus broader multi-tier
+  families and the remaining replanning rebundling work is still family-level.
+
+- `interpolated-replanning-shared-result-surface-v0`: shared helper/result
+  surface for interpolated replanning now centralizes found/partial/fallback
+  path-bearing outcome access across fixed-goal and moving-goal lanes without
+  changing search semantics

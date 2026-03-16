@@ -1,0 +1,18 @@
+{
+  "loop_id": "post-fixed-admission-threshold-selection",
+  "kind": "explore",
+  "status": "completed",
+  "current_cycle": 1,
+  "owner": "codex",
+  "resource_locks": [],
+  "created_at": "2026-03-16T14:13:43Z",
+  "updated_at": "2026-03-16T14:17:34Z",
+  "active_cycle": null,
+  "latest_baseline": "tra-star-waypoint-database-fixed-admission-threshold-v0 is landed; grand-plan-integration/C020 is parked and practical-navmesh remains the leading unresolved branch.",
+  "best_result": "C001 emit-spec: fixed promotion rule is now the selected concrete post-threshold descendant on the landed thresholded segmented cost-aware cache shape.",
+  "next_action": "Rerun grand-plan-integration from the post-fixed-promotion-rule practical-navmesh baseline.",
+  "emitted_specs": [
+    "specs/tra-star-waypoint-database-fixed-promotion-rule-v0/"
+  ],
+  "progress_signature": "C001 emit-spec -> post-threshold lane narrows from family-level promotion ambiguity to one fixed-promotion reuse-first descendant"
+}

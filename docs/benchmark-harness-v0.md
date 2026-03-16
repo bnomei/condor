@@ -170,6 +170,17 @@ Every canonical benchmark capture should eventually record:
 The artifact may be stored as JSON, Markdown, or both, but the field set above
 should remain stable across candidates in one comparison wave.
 
+Interpolated replanning capture now also has canonical partial-path foundation
+coverage:
+
+- `examples/capture_replan_report.rs -- partial-path-foundation` emits
+  `artifacts/benchmark-reports/partial-path-foundation-interpolated-partial-path-replan-trace-pack-v0-alpha.json`
+- `examples/capture_replan_report.rs -- field-d-star-partial-path` emits
+  `artifacts/benchmark-reports/field-d-star-partial-path-interpolated-partial-path-replan-trace-pack-v0-alpha.json`
+
+Fallback return-surface work remains deferred; the current artifact only covers
+the narrower partial-path foundation packet plus its first direct descendant.
+
 ## 6. Baseline-Capture Procedure
 
 For `v0`, the baseline-capture procedure is:
@@ -224,10 +235,30 @@ The dynamic replanning lane now uses one trace schema for both `LPA*` and
 `D* Lite`, so descendant comparisons can stay on the same cold-start versus
 repair artifact shape without widening the current replanning contract yet.
 
+The fixed-goal interpolated replanning lane now uses one trace schema for
+both the foundation packet and `FieldDStar`, so descendant comparisons stay
+on the same deterministic update traces without widening the current
+interpolated contract again.
+
+The mutable-goal interpolated lane now uses one deterministic trace schema
+for both the foundation packet and moving-goal `FieldDStar`, so descendant
+comparisons stay on the same explicit goal-update traces without widening the
+interpolated contract again.
+
 The any-angle lane now uses one benchmark-pack and report schema for
 `ThetaStar`, `LazyThetaStar`, and `Anya`, so descendant comparisons stay on
 the same deterministic scenarios without widening the any-angle contract.
-`field-d-star-v0` and broader pragmatic-navmesh rebundling remain deferred.
+Mutable-start policy and broader pragmatic-navmesh rebundling remain deferred.
+
+The interpolated replanning lane now also has one dedicated fallback trace
+schema and report surface for the foundation packet:
+`examples/capture_replan_report.rs -- fallback-foundation` emits
+`artifacts/benchmark-reports/fallback-foundation-interpolated-fallback-replan-trace-pack-v0-alpha.json`.
+Current interpolated artifact coverage is now:
+- fixed-goal foundation plus `FieldDStar`
+- moving-goal foundation plus moving-goal `FieldDStar`
+- partial-path foundation plus partial-path `FieldDStar`
+- fallback foundation plus fallback `FieldDStar`
 
 ## 9. Spec Candidates
 

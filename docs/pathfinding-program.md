@@ -167,12 +167,15 @@ Current decision:
   exact navmesh search/evaluator surface exists
 - `polyanya-v0` is now implemented, so the first exact online navmesh lane is
   open on the reusable exact navmesh surface
-- the next bounded continuous packet is now `navmesh-exact-mesh-adapter-v0`,
-  because the first exact navmesh wave proved that portal-subsegment geometry
-  adaptation should be reusable infrastructure instead of algorithm-private
-  glue
-- the next governing program wave is now recorded in `docs/grand-plan-v0.md`
-  and emits six ready specs after the existing adapter checkpoint
+- `navmesh-exact-mesh-adapter-v0` is now implemented, so the exact navmesh
+  lane has its reusable portal-subsegment mesh-adapter surface
+- the emitted post-adapter governing program wave is now also landed on the
+  live repo state, including the practical-navmesh descendants and
+  `field-d-star-v0`
+- there is no next bounded packet ready from this lane today; the surviving
+  post-`FieldDStar` replanning and post-cost-aware practical-navmesh branches
+  remain family-level buckets until a fresh rerank narrows one concrete
+  descendant honestly
 
 ### 4.7 Continuous Competitor Rollout
 
@@ -203,8 +206,10 @@ Recommended order:
 5. `navmesh-foundation-v0` (implemented)
 6. `navmesh-exact-search-contract-v0` (implemented)
 7. `polyanya-v0` (implemented)
-8. `navmesh-exact-mesh-adapter-v0`
-9. optional `channel-search-family-v0`
+8. `navmesh-exact-mesh-adapter-v0` (implemented)
+9. `channel-search-v0` / `ta-star-v0` / `tra-star-v0` (implemented)
+10. later practical-navmesh or replanning descendants should come only from a
+    fresh rerank on the live repo state, not by replaying the old emitted queue
 
 ## 5. Exploration Economics
 

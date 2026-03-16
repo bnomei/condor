@@ -1,0 +1,18 @@
+{
+  "loop_id": "post-fixed-promotion-selection",
+  "kind": "explore",
+  "status": "completed",
+  "current_cycle": 1,
+  "owner": "codex",
+  "resource_locks": [],
+  "created_at": "2026-03-16T14:32:48Z",
+  "updated_at": "2026-03-16T14:32:48Z",
+  "active_cycle": null,
+  "latest_baseline": "tra-star-waypoint-database-fixed-promotion-rule-v0 is landed; grand-plan-integration/C021 is parked and practical-navmesh remains the leading unresolved branch.",
+  "best_result": "C001 emit-spec: fixed demotion rule is now the selected concrete post-promotion descendant on the landed thresholded promoted segmented cost-aware cache shape.",
+  "next_action": "Rerun grand-plan-integration from the post-fixed-demotion-rule practical-navmesh baseline.",
+  "emitted_specs": [
+    "specs/tra-star-waypoint-database-fixed-demotion-rule-v0/"
+  ],
+  "progress_signature": "C001 emit-spec -> post-promotion lane narrows from family-level demotion ambiguity to one fixed-demotion reuse-first descendant"
+}

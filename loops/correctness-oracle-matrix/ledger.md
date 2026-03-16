@@ -3,7 +3,7 @@
 Meta:
 - Loop: correctness-oracle-matrix -- correctness and oracle matrix
 - Kind: explore
-- Status: ready
+- Status: parked
 - Mutable surfaces:
   - `docs/`
   - `loops/correctness-oracle-matrix/`
@@ -17,12 +17,13 @@ Meta:
 - `C002` kept reusable path-validation helpers and closed `path-validation-helpers-v0` through `loops/correctness-oracle-matrix/artifacts/C002-path-validation-helpers-keep.md`
 - `C003` keeps and closes `weighted-correctness-fixture-pack-v0` through `loops/correctness-oracle-matrix/artifacts/C003-weighted-correctness-fixture-selection-keep.md`
 - `C004` keeps and closes `uniform-benchmark-correctness-fixture-pack-v0` through `loops/correctness-oracle-matrix/artifacts/C004-uniform-benchmark-correctness-selection-keep.md`
+- `C009` rechecks the post-`FieldDStar` and post-pragmatic-navmesh baseline and keeps the lane parked in `loops/correctness-oracle-matrix/artifacts/C010-interpolated-pragmatic-navmesh-gap-recheck-keep.md` because the newer interpolated and navmesh descendants still fit the already-documented multi-model oracle policy
 
 ## Best known result
-- `C004`: the repo now has manifest-backed benchmark smoke correctness on both frozen packs while preserving the toy no-path surfaces for uniform and weighted semantics
+- `C009`: the newer interpolated replanning and pragmatic or exact navmesh descendants still do not expose a new shared oracle class or repeated executable witness-helper gap, so the correctness lane remains parked on the existing multi-model baseline
 
 ## Active hypothesis
-- With both frozen packs now covered by manifest-backed smoke correctness, the next leverage is no longer benchmark-pack smoke coverage. The correctness lane can stay stable until a new problem model, fixture schema, or deeper oracle surface becomes real.
+- With interpolated replanning semantics already explicit and newer navmesh descendants still preserving existing portal-validity and path-quality rules, the correctness lane should remain parked until a genuinely new problem model, fixture schema, or repeated executable helper gap becomes real.
 
 ## In Flight
 - none
@@ -36,7 +37,7 @@ Meta:
 - (none)
 
 ## Next cycle
-- Stay idle until a new problem model, fixture schema, or deeper oracle surface makes another correctness packet meaningfully higher-leverage than the current stable baseline.
+- Parked. Reopen only if a new problem model, fixture schema, or repeated executable witness-helper gap becomes real beyond the current interpolated and navmesh oracle policy.
 
 ## Spec candidates
 - `uniform-benchmark-correctness-fixture-pack-v0`
