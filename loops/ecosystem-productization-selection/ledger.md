@@ -17,28 +17,29 @@ Meta:
 - `solver-portfolio-api-v0` is landed.
 - `solver-portfolio-integration-guide-v0` is landed.
 - `solver-portfolio-catalog-v0` is landed.
-- `grand-plan-integration/C029` is blocked because practical-navmesh,
+- `solver-portfolio-catalog-export-v0` is landed.
+- `interpolated-replanning-capture-catalog-v0` is landed as one adjacent
+  productized catalog surface that broadens the current discovery set.
+- `grand-plan-integration/C031` is blocked because practical-navmesh,
   replanning, and broader ecosystem/productization follow-ons remain
   family-level.
 
 ## Best known result
 
-- `C002` completed with `emit-spec` and emitted
-  `solver-portfolio-catalog-export-v0`.
+- `C003` completed with `emit-spec` and emitted `consumer-surface-index-v0`.
 
 ## Latest cycle result
 
-- `C002` completed with `emit-spec`.
-- Emitted spec: `solver-portfolio-catalog-export-v0`.
-- The emitted packet is now landed as the canonical machine-readable export
-  surface for the current `SolverPortfolio` catalog.
+- `C003` completed with `emit-spec`.
+- Emitted spec: `consumer-surface-index-v0`.
+- The emitted packet is now landed as the stable discovery index over the
+  current solver-portfolio and replanning consumer packet set.
 
 ## Active hypothesis
 
-- After the landed catalog packet, the narrowest honest ecosystem/
-  productization follow-on is one canonical export packet that lets
-  docs/tooling consume the current recommendation matrix without linking
-  directly against Rust code.
+- After the landed solver-portfolio packet set and the adjacent replanning
+  capture catalog, the narrowest honest ecosystem/productization follow-on is
+  one stable discovery index over the current user-facing packet set.
 
 ## In Flight
 
@@ -47,14 +48,14 @@ Meta:
 ## Blocked
 
 - Broader ecosystem/productization follow-ons beyond the landed API, guide,
-  catalog, and export packet set still collapse to family-level packets rather
-  than one concrete bounded packet.
+  catalog, export, and discovery-index packet set still collapse to
+  family-level packets rather than one concrete bounded packet.
 
 ## Next cycle
 
 - No immediate loop cycle is required.
-- Reopen only if a narrower post-export ecosystem/productization packet
-  becomes concrete enough to emit honestly.
+- Reopen only if a narrower post-index ecosystem/productization packet becomes
+  concrete enough to emit honestly.
 
 ## Spec candidates
 
@@ -62,7 +63,8 @@ Meta:
   - none
 - Pending narrowing:
   - broader ecosystem/productization follow-ons beyond the landed reusable
-    solver portfolio API/guide/catalog/export packet set
+    solver portfolio API/guide/catalog/export and consumer-surface index packet
+    set
 
 ## 2026-03-16 -- C001 emit-spec
 
@@ -87,5 +89,20 @@ Meta:
     user-facing tooling surfaces, which makes export the smallest honest next
     packet
 - Emitted spec: `solver-portfolio-catalog-export-v0`.
+- Smallest honest next move after landing the packet: hand control back to
+  `grand-plan-integration` for one fresh cross-branch rerank.
+
+## 2026-03-16 -- C003 emit-spec
+
+- `C003` completed with `emit-spec`.
+- Comparison outcome from the post-`C031` ecosystem baseline:
+  - the repo now has multiple landed user-facing packet surfaces, but no
+    single stable discovery layer over them
+  - the adjacent replanning capture catalog makes the current consumer surface
+    set broad enough that one packet-level discovery index is now concrete and
+    bounded
+  - a discovery index is thinner and more honest than a new dispatch layer or
+    broader productization family bundle
+- Emitted spec: `consumer-surface-index-v0`.
 - Smallest honest next move after landing the packet: hand control back to
   `grand-plan-integration` for one fresh cross-branch rerank.

@@ -5,6 +5,7 @@ pub mod any_angle;
 pub mod atlas;
 pub mod benchmark_capture;
 pub mod benchmark_scenario_pack;
+pub mod consumer_surface_index;
 pub mod continuous;
 pub mod grid;
 pub mod hierarchical;
@@ -59,6 +60,9 @@ pub use any_angle::{
 pub use benchmark_scenario_pack::{
     BenchmarkScenario, BenchmarkScenarioPack, ScenarioPackKind, load_atlas_scenario_pack,
     load_scenario_pack, load_weighted_scenario_pack,
+};
+pub use consumer_surface_index::{
+    ConsumerSurfaceDomain, ConsumerSurfaceEntry, ConsumerSurfaceIndex, ConsumerSurfaceKind,
 };
 pub use continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult, PolygonSearchStats};
 pub use grid::{Cell, Grid};

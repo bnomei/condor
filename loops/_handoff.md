@@ -1,6 +1,6 @@
 # Loop handoff
 
-Last updated: 2026-03-16T18:08:12Z
+Last updated: 2026-03-16T18:22:56Z
 
 ## Current focus
 - `grand-plan-integration`: `C022` reranked from the post-
@@ -42,8 +42,12 @@ Last updated: 2026-03-16T18:08:12Z
   emitted `specs/interpolated-replanning-capture-catalog-v0/` as the bounded
   stable capture/report catalog on the landed replanning lane, and that packet
   is now landed.
-- `grand-plan-integration`: `C031` reranked from the post-
-  `interpolated-replanning-capture-catalog-v0` baseline and closed `blocked`; no further
+- `ecosystem-productization-selection`: `C003` completed with `emit-spec`;
+  emitted `specs/consumer-surface-index-v0/` as the bounded stable discovery
+  index over the landed productization packet set, and that packet is now
+  landed.
+- `grand-plan-integration`: `C032` reranked from the post-
+  `consumer-surface-index-v0` baseline and closed `blocked`; no further
   implementation-ready packet is emitted because the surviving
   ecosystem/productization, practical-navmesh, and replanning branches remain
   family-level.
@@ -68,7 +72,7 @@ Last updated: 2026-03-16T18:08:12Z
 - `correctness-oracle-matrix`: parked; `C001` through `C009` are closed, both frozen benchmark packs now have manifest-backed smoke correctness and the newer interpolated and navmesh descendants still fit the current oracle policy, and the lane should reopen only if a new problem model, fixture schema, or repeated executable witness-helper gap becomes real
 - `pathfinding-algorithm-bakeoff`: parked; `C057` through `C080` are closed, the adapter checkpoint and emitted post-adapter wave are already landed on the live repo state, and the loop should reopen only when one concrete next bounded packet becomes repo-grounded beyond the remaining family-level branches
 - `benchmark-harness-foundation`: parked; `C001` through `C010` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the lane should reopen only if another reporting bottleneck becomes real beyond those surfaces
-- `grand-plan-integration`: parked; `C001` through `C031` are closed, and the
+- `grand-plan-integration`: parked; `C001` through `C032` are closed, and the
   loop should reopen only when one practical-navmesh, replanning, or broader
   ecosystem/productization branch narrows below family level strongly enough
   to emit honestly
@@ -76,11 +80,12 @@ Last updated: 2026-03-16T18:08:12Z
   `C001` emitted `specs/interpolated-replanning-capture-catalog-v0/`, and no
   further cycle is needed here unless the post-catalog replanning branch later
   narrows to one concrete follow-on
-- `ecosystem-productization-selection`: completed; `C001` and `C002` are
-  closed, `C001` emitted `specs/solver-portfolio-catalog-v0/`, `C002` emitted
-  `specs/solver-portfolio-catalog-export-v0/`, and no further cycle is needed
-  here unless the post-export ecosystem/productization branch later narrows to
-  one concrete follow-on
+- `ecosystem-productization-selection`: completed; `C001`, `C002`, and `C003`
+  are closed, `C001` emitted `specs/solver-portfolio-catalog-v0/`, `C002`
+  emitted `specs/solver-portfolio-catalog-export-v0/`, `C003` emitted
+  `specs/consumer-surface-index-v0/`, and no further cycle is needed here
+  unless the post-index ecosystem/productization branch later narrows to one
+  concrete follow-on
 - `post-cost-aware-selection`: completed; `C001` through `C004` are closed,
   `C004` emitted `specs/tra-star-waypoint-database-fixed-admission-threshold-v0/`,
   and no further cycle is needed here unless the practical-navmesh lane later

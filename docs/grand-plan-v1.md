@@ -1400,3 +1400,27 @@ Rerank result:
 Smallest honest next move:
 - keep `grand-plan-integration` parked until one surviving branch narrows below
   family level strongly enough to emit honestly
+
+## 2026-03-16: `consumer-surface-index-v0` landed
+
+`consumer-surface-index-v0` is now landed as the current ecosystem/productization discovery surface. It adds a stable consumer-facing index over the current recommended and productized packet set without introducing a new runtime dispatch layer or widening solver semantics.
+
+The landed index currently covers:
+- `solver-portfolio-api-v0`
+- `solver-portfolio-integration-guide-v0`
+- `solver-portfolio-catalog-v0`
+- `solver-portfolio-catalog-export-v0`
+- `interpolated-replanning-capture-catalog-v0`
+
+Implementation and validation are grounded in `src/consumer_surface_index.rs`, `examples/capture_consumer_surface_index.rs`, `tests/consumer_surface_index_v0.rs`, `docs/consumer-surface-index-v0.md`, and the canonical artifact `artifacts/catalogs/consumer-surface-index-v0.json`.
+
+## 2026-03-16: `grand-plan-integration/C032` rerank
+
+`grand-plan-integration/C032` reranked after `consumer-surface-index-v0` landed and closed `blocked`.
+
+The rerank conclusion is:
+- ecosystem/productization now has an honest discovery index over the currently landed consumer surfaces
+- `practical-navmesh` still only narrows to broader post-policy-profile family buckets
+- `replanning` still only narrows to broader follow-on families beyond the landed capture/report catalog
+
+The smallest honest next move remains to keep `grand-plan-integration` parked until one surviving branch narrows below family level.

@@ -47,6 +47,8 @@ Meta:
 - `interpolated-replanning-capture-catalog-v0` is landed as the stable
   capture/report catalog for the current fixed-goal, moving-goal,
   partial-path, and fallback interpolated replanning lane.
+- `consumer-surface-index-v0` is landed as the stable discovery index over the
+  current solver-portfolio and replanning consumer packet set.
 
 ## Best known result
 
@@ -54,17 +56,17 @@ Meta:
 
 ## Latest cycle result
 
-- `C031` completed with `blocked`.
+- `C032` completed with `blocked`.
 - Emitted spec: none.
 - Smallest honest next move after this control-plane step: keep the loop
   parked until one broader branch narrows below family-level buckets again.
 
 ## Active hypothesis
 
-- After `interpolated-replanning-capture-catalog-v0` lands, the next honest
-  move should be whichever branch first narrows to one bounded descendant
-  below the still-family-level practical-navmesh, replanning, or broader
-  ecosystem/productization buckets.
+- After `consumer-surface-index-v0` lands, the next honest move should be
+  whichever branch first narrows to one bounded descendant below the still-
+  family-level practical-navmesh, replanning, or broader ecosystem/
+  productization buckets.
 
 ## In Flight
 
@@ -78,13 +80,13 @@ Meta:
 - Practical-navmesh still narrows only to broader post-policy-profile family
   buckets.
 - Broader ecosystem/productization follow-ons beyond the landed API, guide,
-  catalog, and export packet set still collapse to family-level buckets rather
-  than one concrete packet.
+  catalog, export, and discovery-index packet set still collapse to
+  family-level buckets rather than one concrete packet.
 
 ## Next cycle
 
 - No immediate loop cycle is required.
-- Resume only when one post-catalog branch becomes concrete enough to emit
+- Resume only when one post-index branch becomes concrete enough to emit
   honestly.
 
 ## Spec candidates
@@ -96,7 +98,24 @@ Meta:
     `tra-star-waypoint-database-policy-profile-v1`
   - one narrower replanning rebundling slice if the repo documents one
   - one narrower ecosystem/productization follow-on beyond
-    the landed API/guide/catalog/export packet set
+    the landed API/guide/catalog/export/discovery-index packet set
+
+## 2026-03-16 -- C032 blocked
+
+- `C032` completed with `blocked` and emitted no spec.
+- Comparison outcome after `consumer-surface-index-v0` landing:
+  - the ecosystem/productization branch now has a stable discovery index over
+    the current solver-portfolio and replanning consumer packet set, so
+    further follow-ons remain broader families rather than one concrete
+    bounded packet
+  - practical-navmesh still remains narrowed only to broader post-policy-
+    profile family buckets
+  - replanning still remains narrowed only to broader family follow-ons beyond
+    the landed capture/report catalog
+- Narrowest real decision still required: choose which surviving branch should
+  narrow next below family level, because no practical-navmesh, replanning, or
+  broader ecosystem/productization follow-on is repo-grounded strongly enough
+  to emit honestly today.
 
 ## 2026-03-16 -- C031 blocked
 

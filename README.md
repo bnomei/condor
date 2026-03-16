@@ -192,6 +192,10 @@ For the canonical recommendation-to-usage bridge, see
 For the current fixed-goal / moving-goal / partial-path / fallback interpolated
 capture matrix, see
 [`docs/interpolated-replanning-capture-catalog-v0.md`](docs/interpolated-replanning-capture-catalog-v0.md).
+
+For one discovery surface over the current solver-portfolio and replanning
+consumer packets, see
+[`docs/consumer-surface-index-v0.md`](docs/consumer-surface-index-v0.md).
 and the runnable example
 [`examples/solver_portfolio_integration_guide.rs`](examples/solver_portfolio_integration_guide.rs).
 

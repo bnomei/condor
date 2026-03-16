@@ -1,0 +1,122 @@
+use std::{
+    fs,
+    path::PathBuf,
+    process::Command,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use condor::{ConsumerSurfaceDomain, ConsumerSurfaceIndex, ConsumerSurfaceKind};
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+struct ConsumerSurfaceIndexRow {
+    packet_id: String,
+    domain: String,
+    kind: String,
+    doc_path: String,
+    rust_entrypoint: Option<String>,
+    example_command: Option<String>,
+    artifact_path: Option<String>,
+    rationale: String,
+}
+
+#[test]
+fn consumer_surface_index_covers_current_packet_set() {
+    let catalog = ConsumerSurfaceIndex::catalog();
+    assert_eq!(catalog.len(), 5, "index should expose five landed packets");
+
+    let solver_portfolio_rows = catalog
+        .iter()
+        .filter(|row| row.domain() == ConsumerSurfaceDomain::SolverPortfolio)
+        .count();
+    let replanning_rows = catalog
+        .iter()
+        .filter(|row| row.domain() == ConsumerSurfaceDomain::Replanning)
+        .count();
+
+    assert_eq!(solver_portfolio_rows, 4);
+    assert_eq!(replanning_rows, 1);
+
+    assert!(
+        catalog.iter().any(|row| {
+            row.packet_id() == "solver-portfolio-api-v0"
+                && row.kind() == ConsumerSurfaceKind::RecommendationApi
+        }),
+        "index should include the solver portfolio recommendation api"
+    );
+    assert!(
+        catalog.iter().any(|row| {
+            row.packet_id() == "interpolated-replanning-capture-catalog-v0"
+                && row.kind() == ConsumerSurfaceKind::CatalogExport
+        }),
+        "index should include the replanning capture catalog packet"
+    );
+}
+
+#[test]
+fn capture_consumer_surface_index_writes_json() {
+    let output_path = temp_output_path();
+    let status = Command::new("cargo")
+        .args([
+            "run",
+            "--quiet",
+            "--example",
+            "capture_consumer_surface_index",
+            "--",
+        ])
+        .arg(&output_path)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .status()
+        .expect("consumer surface export example should run");
+
+    assert!(
+        status.success(),
+        "consumer surface export example should succeed"
+    );
+
+    let raw = fs::read_to_string(&output_path).expect("consumer surface export should be readable");
+    let rows: Vec<ConsumerSurfaceIndexRow> =
+        serde_json::from_str(&raw).expect("consumer surface export should parse as JSON");
+
+    assert_eq!(
+        rows.len(),
+        5,
+        "export should contain the current five packets"
+    );
+    assert!(rows.iter().all(|row| !row.rationale.is_empty()));
+
+    let replanning = rows
+        .iter()
+        .find(|row| row.packet_id == "interpolated-replanning-capture-catalog-v0")
+        .expect("export should include replanning capture catalog packet");
+    assert_eq!(replanning.domain, "replanning");
+    assert_eq!(replanning.kind, "catalog-export");
+    assert_eq!(
+        replanning.doc_path,
+        "docs/interpolated-replanning-capture-catalog-v0.md"
+    );
+    assert_eq!(
+        replanning.rust_entrypoint.as_deref(),
+        Some("InterpolatedReplanningCaptureCatalog::catalog")
+    );
+    assert_eq!(
+        replanning.artifact_path.as_deref(),
+        Some("artifacts/replanning/interpolated-replanning-capture-catalog-v0.json")
+    );
+    assert!(
+        replanning.example_command.as_deref().is_some_and(
+            |command| command.contains("capture_interpolated_replanning_capture_catalog")
+        )
+    );
+
+    fs::remove_file(output_path).expect("temporary export should be removable");
+}
+
+fn temp_output_path() -> PathBuf {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system time should be valid")
+        .as_nanos();
+
+    std::env::temp_dir().join(format!("consumer-surface-index-v0-{unique}.json"))
+}

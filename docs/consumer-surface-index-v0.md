@@ -1,0 +1,51 @@
+# Consumer Surface Index v0
+
+`ConsumerSurfaceIndex` is the canonical discovery surface for Condor's current
+user-facing ecosystem packet set.
+
+It indexes the landed solver-portfolio and replanning catalog packets so users
+and tooling can find the right doc, Rust entrypoint, example command, or
+machine-readable artifact without reconstructing that map by hand.
+
+## Rust surface
+
+Use:
+
+- `ConsumerSurfaceIndex::catalog()`
+
+Each row exposes:
+
+- `packet_id`
+- `domain`
+- `kind`
+- `doc_path`
+- `rust_entrypoint`
+- `example_command`
+- `artifact_path`
+- `rationale`
+
+## Canonical export
+
+```sh
+cargo run --example capture_consumer_surface_index
+```
+
+Default output path:
+
+```text
+artifacts/catalogs/consumer-surface-index-v0.json
+```
+
+Optional override:
+
+```sh
+cargo run --example capture_consumer_surface_index -- /tmp/consumer-surface-index.json
+```
+
+## Current packet coverage
+
+- `solver-portfolio-api-v0`
+- `solver-portfolio-integration-guide-v0`
+- `solver-portfolio-catalog-v0`
+- `solver-portfolio-catalog-export-v0`
+- `interpolated-replanning-capture-catalog-v0`

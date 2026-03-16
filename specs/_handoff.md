@@ -1,6 +1,6 @@
 # Program handoff
 
-Last updated: 2026-03-16T18:08:12Z
+Last updated: 2026-03-16T18:22:56Z
 
 ## Current focus
 - `moving-goal-replanning-foundation-v0` is implemented and validated as the
@@ -66,10 +66,13 @@ Last updated: 2026-03-16T18:08:12Z
 - `interpolated-replanning-capture-catalog-v0` is implemented and validated as
   the stable capture/report catalog for the landed fixed-goal, moving-goal,
   partial-path, and fallback interpolated replanning surfaces.
-- `loops/grand-plan-integration/` `C031` reranked from the post-
-  `interpolated-replanning-capture-catalog-v0` baseline and closed `blocked`; there is no
+- `consumer-surface-index-v0` is implemented and validated as the stable
+  discovery index over the landed solver-portfolio and replanning consumer
+  packet set.
+- `loops/grand-plan-integration/` `C032` reranked from the post-
+  `consumer-surface-index-v0` baseline and closed `blocked`; there is no
   next ready spec.
-- The current honest state is parked until one concrete post-catalog branch
+- The current honest state is parked until one concrete post-index branch
   becomes narrow enough to emit without guessing.
 - `loops/post-cost-aware-selection/` `C001` remains `blocked`; no bounded
   post-cost-aware practical-navmesh descendant can be emitted honestly because
