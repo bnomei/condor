@@ -1,6 +1,6 @@
 # Program handoff
 
-Last updated: 2026-03-16T16:27:15Z
+Last updated: 2026-03-16T18:08:12Z
 
 ## Current focus
 - `moving-goal-replanning-foundation-v0` is implemented and validated as the
@@ -54,11 +54,23 @@ Last updated: 2026-03-16T16:27:15Z
 - `solver-portfolio-api-v0` is implemented and validated as the thin
   user-facing recommendation facade over the repo’s current best-current
   picks.
-- `loops/grand-plan-integration/` `C026` reranked from the post-
-  `solver-portfolio-api-v0` baseline and emitted
-  `solver-portfolio-integration-guide-v0` as the next ready spec.
-- The current honest state is to reserve
-  `solver-portfolio-integration-guide-v0/T001`.
+- `solver-portfolio-integration-guide-v0` is implemented and validated as the
+  canonical guide for applying `SolverPortfolio` recommendations to Condor's
+  split public APIs.
+- `solver-portfolio-catalog-v0` is implemented and validated as the reusable
+  shared catalog surface for the landed `SolverPortfolio` recommendation
+  matrix and next-step guidance.
+- `solver-portfolio-catalog-export-v0` is implemented and validated as the
+  canonical machine-readable export surface for the landed solver portfolio
+  catalog.
+- `interpolated-replanning-capture-catalog-v0` is implemented and validated as
+  the stable capture/report catalog for the landed fixed-goal, moving-goal,
+  partial-path, and fallback interpolated replanning surfaces.
+- `loops/grand-plan-integration/` `C031` reranked from the post-
+  `interpolated-replanning-capture-catalog-v0` baseline and closed `blocked`; there is no
+  next ready spec.
+- The current honest state is parked until one concrete post-catalog branch
+  becomes narrow enough to emit without guessing.
 - `loops/post-cost-aware-selection/` `C001` remains `blocked`; no bounded
   post-cost-aware practical-navmesh descendant can be emitted honestly because
   the remaining repo-grounded options are still broader scored/cost-aware

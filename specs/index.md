@@ -61,14 +61,16 @@ Current state:
   - `tra-star-waypoint-database-fixed-demotion-rule-v0`: fixed demotion rule practical-navmesh descendant implemented on the landed fixed-promotion prepared `TRA*` waypoint cache substrate with deterministic protected-overflow coverage and canonical navmesh benchmark/report capture
   - `tra-star-waypoint-database-policy-profile-v1`: stable `V1` waypoint-cache policy-profile surface implemented on the landed fixed admission/promotion/demotion prepared `TRA*` cache stack with canonical navmesh benchmark/report capture
   - `solver-portfolio-api-v0`: thin user-facing recommendation facade implemented over the repo’s current best-current picks with public recommendation/status surfaces, example usage, and README integration
+  - `solver-portfolio-integration-guide-v0`: canonical user-facing guide implemented for applying `SolverPortfolio` recommendations to Condor's split public APIs without widening the abstraction surface
 - deferred specs:
   - (none)
 - ready specs:
-  - `solver-portfolio-integration-guide-v0`: canonical integration-guide follow-on for applying `SolverPortfolio` recommendations to Condor's split public APIs without widening into a universal abstraction layer
+  - (none)
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
-  - (none; `solver-portfolio-integration-guide-v0` is now the emitted ready packet)
+  - (none; keep `loops/grand-plan-integration/` parked until one concrete
+    post-integration-guide branch becomes narrow enough to emit honestly)
 
 - 2026-03-15: Added `channel-search-v0` as the bounded descendant of the deferred `channel-search-family-v0` branch. Scope is limited to static-navmesh, single-shot `Channel Search`; `TA*` and `TRA*` remain deferred.
 
@@ -171,6 +173,11 @@ Current state:
 - 2026-03-16: `solver-portfolio-api-v0` is now implemented and validated through `src/solver_portfolio.rs`, `src/lib.rs`, `tests/solver_portfolio_api_v0.rs`, `examples/solver_portfolio_api.rs`, and `README.md`.
 - 2026-03-16: `loops/grand-plan-integration/` `C025` reranked after `solver-portfolio-api-v0` landed and closed `blocked`; no implementation-ready next packet is emitted because the productization pivot consumed the one concrete user-facing recommendation packet while the remaining practical-navmesh, replanning, and broader productization follow-ons still remain family-level.
 - 2026-03-16: `loops/grand-plan-integration/` `C026` reranked from the latest post-productization baseline and emitted `solver-portfolio-integration-guide-v0` as the next bounded packet. Scope is limited to a canonical user-facing guide for applying `SolverPortfolio` recommendations to the current split public APIs; runtime auto-dispatch, new abstraction layers, algorithm changes, and family-level algorithm-roadmap work remain deferred.
+- 2026-03-16: `solver-portfolio-integration-guide-v0` is now implemented and validated through `docs/solver-portfolio-integration-guide-v0.md`, `examples/solver_portfolio_integration_guide.rs`, `README.md`, and `specs/solver-portfolio-integration-guide-v0/tasks.md`.
+- 2026-03-16: `loops/grand-plan-integration/` `C027` reranked after `solver-portfolio-integration-guide-v0` landed and closed `blocked`; no implementation-ready next packet is emitted because practical-navmesh, replanning, and broader productization follow-ons still remain family-level.
+- 2026-03-16: `loops/grand-plan-integration/` `C028` reranked from the latest post-integration-guide baseline and closed `blocked`; no implementation-ready next packet is emitted because broad re-evaluation still leaves only family-level practical-navmesh, replanning, and ecosystem/productization follow-ons rather than one concrete bounded packet.
+- 2026-03-16: `solver-portfolio-catalog-v0` is now implemented and validated through `src/solver_portfolio.rs`, `tests/solver_portfolio_catalog_v0.rs`, `examples/solver_portfolio_catalog.rs`, `examples/solver_portfolio_integration_guide.rs`, `docs/solver-portfolio-integration-guide-v0.md`, `README.md`, and `specs/solver-portfolio-catalog-v0/tasks.md`.
+- 2026-03-16: `loops/grand-plan-integration/` `C029` reranked after `solver-portfolio-catalog-v0` landed and closed `blocked`; practical-navmesh, replanning, and broader ecosystem/productization follow-ons still remain family-level and no further implementation-ready packet is emitted.
 
 - 2026-03-15: `loops/field-d-star-surface-selection/` `C001` emitted
   `interpolated-replanning-foundation-v0` as the bounded widening packet
@@ -305,3 +312,7 @@ Current state:
   surface for interpolated replanning now centralizes found/partial/fallback
   path-bearing outcome access across fixed-goal and moving-goal lanes without
   changing search semantics
+- 2026-03-16: `solver-portfolio-catalog-export-v0` is now implemented and validated through `src/solver_portfolio.rs`, `examples/capture_solver_portfolio_catalog.rs`, `tests/solver_portfolio_catalog_export_v0.rs`, `docs/solver-portfolio-catalog-export-v0.md`, the canonical artifact `artifacts/solver-portfolios/solver-portfolio-catalog-v0.json`, and `specs/solver-portfolio-catalog-export-v0/tasks.md`.
+- 2026-03-16: `loops/grand-plan-integration/` `C030` reranked after `solver-portfolio-catalog-export-v0` landed and closed `blocked`; practical-navmesh, replanning, and broader ecosystem/productization follow-ons still remain family-level and no further implementation-ready packet is emitted.
+- 2026-03-16: `interpolated-replanning-capture-catalog-v0` is now implemented and validated through `src/replanning_capture_catalog.rs`, `src/lib.rs`, `examples/capture_interpolated_replanning_capture_catalog.rs`, `tests/interpolated_replanning_capture_catalog_v0.rs`, `docs/interpolated-replanning-capture-catalog-v0.md`, `README.md`, the canonical artifact `artifacts/replanning/interpolated-replanning-capture-catalog-v0.json`, and `specs/interpolated-replanning-capture-catalog-v0/tasks.md`.
+- 2026-03-16: `loops/grand-plan-integration/` `C031` reranked after `interpolated-replanning-capture-catalog-v0` landed and closed `blocked`; practical-navmesh, replanning, and broader ecosystem/productization follow-ons still remain family-level and no further implementation-ready packet is emitted.

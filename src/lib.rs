@@ -14,6 +14,7 @@ pub mod point;
 pub mod polyanya;
 pub mod polygonal;
 pub mod replanning;
+pub mod replanning_capture_catalog;
 pub mod search;
 pub mod shortest_path_map;
 pub mod solver_portfolio;
@@ -94,6 +95,10 @@ pub use replanning::{
     load_interpolated_moving_goal_replan_trace_pack,
     load_interpolated_partial_path_replan_trace_pack, load_interpolated_replan_trace_pack,
     query_interpolated_grid,
+};
+pub use replanning_capture_catalog::{
+    InterpolatedReplanningCaptureCatalog, InterpolatedReplanningCaptureFamily,
+    InterpolatedReplanningCaptureStage, InterpolatedReplanningCaptureSurface,
 };
 pub use search::{Pathfinder, SearchRequest, SearchResult, SearchStats};
 pub use shortest_path_map::{

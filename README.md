@@ -186,6 +186,18 @@ assert_eq!(
 );
 ```
 
+For the canonical recommendation-to-usage bridge, see
+[`docs/solver-portfolio-integration-guide-v0.md`](docs/solver-portfolio-integration-guide-v0.md)
+
+For the current fixed-goal / moving-goal / partial-path / fallback interpolated
+capture matrix, see
+[`docs/interpolated-replanning-capture-catalog-v0.md`](docs/interpolated-replanning-capture-catalog-v0.md).
+and the runnable example
+[`examples/solver_portfolio_integration_guide.rs`](examples/solver_portfolio_integration_guide.rs).
+
+If you need the full current recommendation matrix for tooling, docs, or other
+consumer-facing surfaces, use `SolverPortfolio::catalog()`.
+
 ## Benchmarks And Reports
 
 The Criterion benchmark target at [`benches/baseline.rs`](benches/baseline.rs)

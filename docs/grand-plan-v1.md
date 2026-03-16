@@ -1246,3 +1246,157 @@ Chosen boundary:
   universal abstraction layer
 
 Smallest honest next move: reserve `solver-portfolio-integration-guide-v0/T001`.
+
+## 2026-03-16 control-plane delta (solver-portfolio-integration-guide landing)
+
+`solver-portfolio-integration-guide-v0` is now landed.
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-lane rerank, rather than guessing another direct packet.
+
+Defer stance unchanged:
+- keep broader post-policy-profile practical-navmesh family buckets deferred
+  until one concrete descendant is selected
+- keep broader post-helper replanning rebundling deferred until one concrete
+  descendant is selected
+- keep broader productization follow-ons deferred until one concrete
+  user-facing packet is documented below family level
+
+## 2026-03-16 control-plane delta (C027 post-integration-guide rerank)
+
+`loops/grand-plan-integration/` cycle `C027` reranked after
+`solver-portfolio-integration-guide-v0` landed and closed `blocked`.
+
+Rerank result:
+- the productization pivot now has both a recommendation facade and a
+  canonical integration guide, so the next productization follow-ons are
+  broader families rather than one concrete packet
+- practical-navmesh remains the leading algorithm lane, but the next concrete
+  post-policy-profile descendant is still unselected
+- replanning remains deferred because the remaining work is still broader
+  post-helper rebundling rather than one bounded packet
+
+Smallest honest next move: keep `grand-plan-integration` parked until one
+concrete branch narrows below family level.
+
+## 2026-03-16 control-plane delta (C028 post-integration-guide rerank)
+
+`loops/grand-plan-integration/` cycle `C028` reranked from the same
+post-integration-guide baseline at higher altitude and still closed `blocked`.
+
+Broad re-evaluation result:
+- the productization pivot now includes both a recommendation facade and a
+  canonical integration guide, so any further ecosystem/productization work is
+  still a broader family rather than one concrete bounded packet
+- practical-navmesh remains narrowed only to broader post-policy-profile family
+  buckets
+- replanning remains narrowed only to broader post-helper rebundling families
+
+Narrowest real decision still required: decide which surviving branch should
+narrow next below family level, because none of the remaining ecosystem,
+practical-navmesh, or replanning follow-ons is repo-grounded strongly enough
+to emit honestly today.
+
+## 2026-03-16 control-plane delta (post-solver-portfolio-catalog rerank)
+
+`solver-portfolio-catalog-v0` is now landed.
+
+The ecosystem/productization pivot now includes:
+- `solver-portfolio-api-v0`
+- `solver-portfolio-integration-guide-v0`
+- `solver-portfolio-catalog-v0`
+
+`loops/grand-plan-integration/` cycle `C029` reranked from this refreshed
+baseline and closed `blocked`.
+
+Rerank result:
+- broader ecosystem/productization follow-ons still remain family-level rather
+  than one concrete bounded packet
+- practical-navmesh still narrows only to broader post-policy-profile family
+  buckets
+- replanning still narrows only to broader post-helper rebundling families
+
+Smallest honest next move:
+- keep `grand-plan-integration` parked until one surviving branch narrows below
+  family level strongly enough to emit honestly
+
+## 2026-03-16 control-plane delta (solver-portfolio-catalog-export landing)
+
+`solver-portfolio-catalog-export-v0` is now landed.
+
+The ecosystem/productization pivot now includes:
+- `solver-portfolio-api-v0`
+- `solver-portfolio-integration-guide-v0`
+- `solver-portfolio-catalog-v0`
+- `solver-portfolio-catalog-export-v0`
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-branch rerank, rather than guessing another direct
+ecosystem packet.
+
+Defer stance unchanged:
+- keep broader post-policy-profile practical-navmesh family buckets deferred
+  until one concrete descendant is selected
+- keep broader post-helper replanning rebundling deferred until one concrete
+  descendant is selected
+- keep broader ecosystem/productization follow-ons deferred until one concrete
+  user-facing packet is documented below family level
+
+## 2026-03-16 control-plane delta (C030 post-solver-portfolio-catalog-export rerank)
+
+`loops/grand-plan-integration/` cycle `C030` reranked after
+`solver-portfolio-catalog-export-v0` landed and closed `blocked`.
+
+Rerank result:
+- the ecosystem/productization pivot consumed the next honest bounded export
+  packet and now only broader productization families remain
+- practical-navmesh remains narrowed only to broader post-policy-profile family
+  buckets
+- replanning remains narrowed only to broader post-helper rebundling families
+
+Smallest honest next move:
+- keep `grand-plan-integration` parked until one surviving branch narrows below
+  family level strongly enough to emit honestly
+
+## 2026-03-16 control-plane delta (interpolated-replanning-capture-catalog landing)
+
+`interpolated-replanning-capture-catalog-v0` is now landed.
+
+The replanning branch now includes one stable user-facing catalog over the
+current interpolated capture/report matrix:
+- fixed-goal foundation
+- fixed-goal `FieldDStar`
+- moving-goal foundation
+- moving-goal `FieldDStar`
+- partial-path foundation
+- partial-path `FieldDStar`
+- fallback foundation
+- fallback `FieldDStar`
+
+Next honest move from this baseline is to rerun `loops/grand-plan-integration/`
+for one bounded cross-branch rerank, rather than guessing another direct
+replanning packet.
+
+Defer stance unchanged:
+- keep broader replanning follow-ons deferred until one concrete packet is
+  documented below family level
+- keep broader post-policy-profile practical-navmesh follow-ons deferred until
+  one concrete descendant is selected
+- keep broader ecosystem/productization follow-ons deferred until one concrete
+  packet is documented below family level
+
+## 2026-03-16 control-plane delta (C031 post-interpolated-replanning-capture-catalog rerank)
+
+`loops/grand-plan-integration/` cycle `C031` reranked after
+`interpolated-replanning-capture-catalog-v0` landed and closed `blocked`.
+
+Rerank result:
+- the replanning branch consumed the next honest bounded catalog packet and now
+  only broader replanning families remain
+- practical-navmesh remains narrowed only to broader post-policy-profile family
+  buckets
+- ecosystem/productization remains narrowed only to broader family follow-ons
+
+Smallest honest next move:
+- keep `grand-plan-integration` parked until one surviving branch narrows below
+  family level strongly enough to emit honestly

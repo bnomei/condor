@@ -37,23 +37,34 @@ Meta:
   waypoint-cache policy surface on the same prepared practical-navmesh lane.
 - `solver-portfolio-api-v0` is landed as the thin recommendation facade over
   the repo’s current best-current picks.
+- `solver-portfolio-integration-guide-v0` is landed as the canonical guide for
+  applying `SolverPortfolio` recommendations to the split public APIs.
+- `solver-portfolio-catalog-v0` is landed as the shared reusable catalog
+  surface for the recommendation matrix and next-step guidance behind the
+  current portfolio API, docs, and examples.
+- `solver-portfolio-catalog-export-v0` is landed as the canonical
+  machine-readable export surface for the current solver portfolio catalog.
+- `interpolated-replanning-capture-catalog-v0` is landed as the stable
+  capture/report catalog for the current fixed-goal, moving-goal,
+  partial-path, and fallback interpolated replanning lane.
 
 ## Best known result
 
-- `C026` completed with `emit-spec` and emitted one next packet.
+- `C028` completed with `blocked` and emitted no spec.
 
 ## Latest cycle result
 
-- `C026` completed with `emit-spec`.
-- Emitted spec: `solver-portfolio-integration-guide-v0`.
-- Smallest honest next move after this control-plane step: reserve
-  `solver-portfolio-integration-guide-v0/T001`.
+- `C031` completed with `blocked`.
+- Emitted spec: none.
+- Smallest honest next move after this control-plane step: keep the loop
+  parked until one broader branch narrows below family-level buckets again.
 
 ## Active hypothesis
 
-- After `solver-portfolio-api-v0` lands, the highest-leverage next honest move
-  may be a bounded productization follow-on if the repo already documents the
-  current picks strongly enough to support one canonical integration packet.
+- After `interpolated-replanning-capture-catalog-v0` lands, the next honest
+  move should be whichever branch first narrows to one bounded descendant
+  below the still-family-level practical-navmesh, replanning, or broader
+  ecosystem/productization buckets.
 
 ## In Flight
 
@@ -62,25 +73,82 @@ Meta:
 ## Blocked
 
 - The replanning lane has no further bounded direct descendant ready; the
-  remaining work is broader rebundling rather than one concrete packet.
-- The remaining practical-navmesh and broader productization follow-ons beyond
-  the emitted guide packet still collapse to family-level buckets rather than
-  one concrete packet.
+  remaining work is broader rebundling or broader follow-on productization
+  rather than one concrete packet.
+- Practical-navmesh still narrows only to broader post-policy-profile family
+  buckets.
+- Broader ecosystem/productization follow-ons beyond the landed API, guide,
+  catalog, and export packet set still collapse to family-level buckets rather
+  than one concrete packet.
 
 ## Next cycle
 
 - No immediate loop cycle is required.
-- Hand off to `specs/solver-portfolio-integration-guide-v0/` `T001`.
+- Resume only when one post-catalog branch becomes concrete enough to emit
+  honestly.
 
 ## Spec candidates
 
 - Ready:
-  - `solver-portfolio-integration-guide-v0`
+  - none
 - Pending narrowing:
   - one post-policy-profile practical-navmesh descendant beyond
     `tra-star-waypoint-database-policy-profile-v1`
   - one narrower replanning rebundling slice if the repo documents one
-  - one narrower productization follow-on beyond `solver-portfolio-api-v0`
+  - one narrower ecosystem/productization follow-on beyond
+    the landed API/guide/catalog/export packet set
+
+## 2026-03-16 -- C031 blocked
+
+- `C031` completed with `blocked` and emitted no spec.
+- Comparison outcome after `interpolated-replanning-capture-catalog-v0`
+  landing:
+  - the replanning branch now has a stable user-facing capture/report catalog
+    over the current fixed-goal, moving-goal, partial-path, and fallback
+    interpolated lane, so further follow-ons remain broader families rather
+    than one concrete bounded packet
+  - practical-navmesh still remains narrowed only to broader post-policy-
+    profile family buckets
+  - ecosystem/productization still remains narrowed only to broader family
+    follow-ons beyond the landed solver portfolio packet set
+- Narrowest real decision still required: choose which surviving branch should
+  narrow next below family level, because no practical-navmesh, replanning, or
+  broader ecosystem/productization follow-on is repo-grounded strongly enough
+  to emit honestly today.
+
+## 2026-03-16 -- C029 blocked
+
+- `C029` completed with `blocked` and emitted no spec.
+- Comparison outcome after `solver-portfolio-catalog-v0` landing:
+  - the ecosystem/productization pivot now has a recommendation facade, a
+    canonical integration guide, and a shared reusable catalog surface, so
+    further follow-ons remain broader families rather than one concrete
+    bounded packet
+  - practical-navmesh still remains narrowed only to broader post-policy-
+    profile family buckets
+  - replanning still remains narrowed only to broader post-helper rebundling
+    families
+- Narrowest real decision still required: choose which surviving branch should
+  narrow next below family level, because no practical-navmesh, replanning, or
+  broader ecosystem/productization follow-on is repo-grounded strongly enough
+  to emit honestly today.
+
+## 2026-03-16 -- C030 blocked
+
+- `C030` completed with `blocked` and emitted no spec.
+- Comparison outcome after `solver-portfolio-catalog-export-v0` landing:
+  - the ecosystem/productization pivot now has a recommendation facade, a
+    canonical integration guide, a shared Rust-side catalog, and a canonical
+    machine-readable export surface, so further follow-ons remain broader
+    families rather than one concrete bounded packet
+  - practical-navmesh still remains narrowed only to broader post-policy-
+    profile family buckets
+  - replanning still remains narrowed only to broader post-helper rebundling
+    families
+- Narrowest real decision still required: choose which surviving branch should
+  narrow next below family level, because no practical-navmesh, replanning, or
+  broader ecosystem/productization follow-on is repo-grounded strongly enough
+  to emit honestly today.
 
 ## 2026-03-16 — C024 blocked
 
@@ -121,6 +189,36 @@ Meta:
 - Emitted spec: `solver-portfolio-integration-guide-v0`.
 - Smallest honest next move: reserve
   `solver-portfolio-integration-guide-v0/T001`.
+
+## 2026-03-16 — C027 blocked
+
+- `C027` completed with `blocked` and emitted no spec.
+- Comparison outcome after `solver-portfolio-integration-guide-v0` landing:
+  - the productization pivot now has a recommendation facade plus a canonical
+    integration guide, so the next productization follow-ons are broader
+    families rather than one concrete packet
+  - practical-navmesh still remains narrowed only to broader post-policy-
+    profile family buckets
+  - replanning still remains narrowed only to broader post-helper rebundling
+    families
+- Smallest honest next move: keep `grand-plan-integration` parked until one of
+  those branches narrows to one concrete bounded packet.
+
+## 2026-03-16 — C028 blocked
+
+- `C028` completed with `blocked` and emitted no spec.
+- Broad comparison outcome from the latest baseline:
+  - the productization pivot now includes a recommendation facade plus a
+    canonical integration guide, so any further ecosystem/productization work
+    remains a broader family rather than one concrete bounded packet
+  - practical-navmesh still remains narrowed only to broader post-policy-
+    profile family buckets
+  - replanning still remains narrowed only to broader post-helper rebundling
+    families
+- Narrowest real decision still required: choose which branch should narrow
+  next below family level, because none of the surviving practical-navmesh,
+  replanning, or broader ecosystem/productization follow-ons is repo-grounded
+  strongly enough to emit honestly today.
 
 ## 2026-03-16 — C022 blocked
 

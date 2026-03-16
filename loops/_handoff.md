@@ -1,6 +1,6 @@
 # Loop handoff
 
-Last updated: 2026-03-16T14:32:48Z
+Last updated: 2026-03-16T18:08:12Z
 
 ## Current focus
 - `grand-plan-integration`: `C022` reranked from the post-
@@ -30,6 +30,23 @@ Last updated: 2026-03-16T14:32:48Z
   emitted `specs/tra-star-waypoint-database-fixed-demotion-rule-v0/` as one
   concrete post-promotion demotion descendant, and that packet is now
   landed.
+- `ecosystem-productization-selection`: `C001` completed with `emit-spec`;
+  emitted `specs/solver-portfolio-catalog-v0/` as the bounded reusable
+  catalog surface on the landed productization lane, and that packet is now
+  landed.
+- `ecosystem-productization-selection`: `C002` completed with `emit-spec`;
+  emitted `specs/solver-portfolio-catalog-export-v0/` as the bounded
+  canonical export surface on the landed productization lane, and that packet
+  is now landed.
+- `replanning-productization-selection`: `C001` completed with `emit-spec`;
+  emitted `specs/interpolated-replanning-capture-catalog-v0/` as the bounded
+  stable capture/report catalog on the landed replanning lane, and that packet
+  is now landed.
+- `grand-plan-integration`: `C031` reranked from the post-
+  `interpolated-replanning-capture-catalog-v0` baseline and closed `blocked`; no further
+  implementation-ready packet is emitted because the surviving
+  ecosystem/productization, practical-navmesh, and replanning branches remain
+  family-level.
 - `post-tra-star-selection`: `C001` completed with `emit-spec`; emitted `specs/tra-star-portal-transition-cache-v0/` as one concrete post-`tra-star-v0` practical-navmesh descendant.
 - `pathfinding-algorithm-bakeoff`: `C080` completed with `blocked` after reranking from the live post-adapter baseline; the old `C079` mesh-adapter checkpoint and its emitted follow-on wave are already landed, so there is no honest fresh bounded packet to emit until one concrete descendant becomes repo-grounded beyond the remaining family-level buckets
 - `map-corpus-excavation`: `C008` completed with `keep`; the live six-scenario weighted evaluator is still sufficient because no weighted failure family escapes the current ridge/warehouse/heuristic-traps trio, so no new corpus packet is emitted
@@ -51,10 +68,19 @@ Last updated: 2026-03-16T14:32:48Z
 - `correctness-oracle-matrix`: parked; `C001` through `C009` are closed, both frozen benchmark packs now have manifest-backed smoke correctness and the newer interpolated and navmesh descendants still fit the current oracle policy, and the lane should reopen only if a new problem model, fixture schema, or repeated executable witness-helper gap becomes real
 - `pathfinding-algorithm-bakeoff`: parked; `C057` through `C080` are closed, the adapter checkpoint and emitted post-adapter wave are already landed on the live repo state, and the loop should reopen only when one concrete next bounded packet becomes repo-grounded beyond the remaining family-level branches
 - `benchmark-harness-foundation`: parked; `C001` through `C010` are closed, pairwise/portfolio/candidate-wave reporting are canonical, and the lane should reopen only if another reporting bottleneck becomes real beyond those surfaces
-- `grand-plan-integration`: parked; `C001` through `C022` are closed, and the
-  loop should reopen only when one post-demotion practical-navmesh
-  descendant or one narrower replanning rebundling slice becomes concrete
-  enough to emit honestly
+- `grand-plan-integration`: parked; `C001` through `C031` are closed, and the
+  loop should reopen only when one practical-navmesh, replanning, or broader
+  ecosystem/productization branch narrows below family level strongly enough
+  to emit honestly
+- `replanning-productization-selection`: completed; `C001` is closed,
+  `C001` emitted `specs/interpolated-replanning-capture-catalog-v0/`, and no
+  further cycle is needed here unless the post-catalog replanning branch later
+  narrows to one concrete follow-on
+- `ecosystem-productization-selection`: completed; `C001` and `C002` are
+  closed, `C001` emitted `specs/solver-portfolio-catalog-v0/`, `C002` emitted
+  `specs/solver-portfolio-catalog-export-v0/`, and no further cycle is needed
+  here unless the post-export ecosystem/productization branch later narrows to
+  one concrete follow-on
 - `post-cost-aware-selection`: completed; `C001` through `C004` are closed,
   `C004` emitted `specs/tra-star-waypoint-database-fixed-admission-threshold-v0/`,
   and no further cycle is needed here unless the practical-navmesh lane later
@@ -516,3 +542,14 @@ Last updated: 2026-03-16T14:32:48Z
   bounded packet because the repo now has a recommendation facade plus an
   explicitly split public API shape, making an integration guide more honest
   than another family-level algorithm guess.
+- 2026-03-16: `solver-portfolio-integration-guide-v0` is now implemented and
+  validated as the canonical guide for applying `SolverPortfolio`
+  recommendations to Condor's split public APIs.
+- 2026-03-16: `loops/grand-plan-integration/` `C027` reranked after
+  `solver-portfolio-integration-guide-v0` landed and closed `blocked`; no
+  implementation-ready next packet is emitted because practical-navmesh,
+  replanning, and broader productization follow-ons still remain family-level.
+- 2026-03-16: `loops/grand-plan-integration/` `C028` reranked from the latest
+  post-integration-guide baseline and closed `blocked`; broad re-evaluation
+  still leaves only family-level practical-navmesh, replanning, and broader
+  ecosystem/productization follow-ons rather than one concrete bounded packet.
