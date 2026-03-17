@@ -1,3 +1,29 @@
+//! Navmesh routing lane that exposes the TRA* builders and prepared surfaces.
+//!
+//! These builders back the curated navmesh recommendation and expose the policy-profile/waypoint surfaces.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{
+//!     Navmesh, NavmeshCell, Point2, PreparedNavmesh, PreparedNavmeshBuilder, TRAStarBuilder,
+//! };
+//!
+//! let navmesh = Navmesh::new(
+//!     vec![NavmeshCell::new(
+//!         "cell-0",
+//!         vec![
+//!             Point2::new(0.0, 0.0),
+//!             Point2::new(2.0, 0.0),
+//!             Point2::new(0.0, 2.0),
+//!         ],
+//!     )],
+//!     vec![],
+//! );
+//! let builder = TRAStarBuilder;
+//! let prepared = builder.preprocess(&navmesh).expect("prep fails only with invalid navmesh");
+//! assert_eq!(prepared.name(), "tra-star");
+//! ```
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::{
@@ -13,6 +39,7 @@ const FIXED_ADMISSION_COST_THRESHOLD: f64 = 2.5;
 const FIXED_PROMOTION_RULE_HITS: usize = 2;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// Prepares a navmesh for the curated `TRAStarBuilder` entrypoint.
 pub struct TRAStarBuilder;
 
 impl PreparedNavmeshBuilder for TRAStarBuilder {
@@ -28,17 +55,20 @@ impl PreparedNavmeshBuilder for TRAStarBuilder {
     }
 }
 
+/// Prepared navmesh produced by [`TRAStarBuilder`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStar {
     prepared: StaticPreparedNavmesh,
 }
 
 impl PreparedTRAStar {
+    /// Returns the builder used to create this map.
     #[must_use]
     pub fn builder() -> TRAStarBuilder {
         TRAStarBuilder
     }
 
+    /// Returns the underlying `StaticPreparedNavmesh`.
     #[must_use]
     pub fn prepared_navmesh(&self) -> &StaticPreparedNavmesh {
         &self.prepared
@@ -282,6 +312,7 @@ impl TRAStarWaypointDatabasePolicyProfile {
     }
 }
 
+/// Builder for the curated policy profile waypoint database lane.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabasePolicyProfileBuilder {
     profile: TRAStarWaypointDatabasePolicyProfile,

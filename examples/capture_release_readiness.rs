@@ -1,0 +1,15 @@
+use std::fs::File;
+use std::path::Path;
+
+use condor::ReleaseReadiness;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let path = Path::new("artifacts/catalogs/release-readiness-v0.json");
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+
+    let file = File::create(path)?;
+    serde_json::to_writer_pretty(file, ReleaseReadiness::gates())?;
+    Ok(())
+}

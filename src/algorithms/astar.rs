@@ -1,3 +1,18 @@
+//! A* grid search implementation over the shared grid and search contract.
+//!
+//! This is the curated static grid entrypoint referenced by the solver portfolio and README quickstarts.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{AStar, Grid, Pathfinder, Point, SearchRequest, Cell};
+//!
+//! let mut grid = Grid::new(3, 3);
+//! grid.set_cell(Point::new(1, 1), Cell::Blocked);
+//! let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
+//! let result = AStar.search(&grid, request);
+//! assert!(result.is_found());
+//! ```
 use std::{
     cmp::Ordering,
     collections::{BTreeMap, BinaryHeap},
@@ -10,6 +25,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
+/// Public grid pathfinder for the A* algorithm.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AStar;
 

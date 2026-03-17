@@ -1,6 +1,6 @@
 # Loop handoff
 
-Last updated: 2026-03-16T18:22:56Z
+Last updated: 2026-03-17T08:41:49Z
 
 ## Current focus
 - `grand-plan-integration`: `C022` reranked from the post-
@@ -46,6 +46,10 @@ Last updated: 2026-03-16T18:22:56Z
   emitted `specs/consumer-surface-index-v0/` as the bounded stable discovery
   index over the landed productization packet set, and that packet is now
   landed.
+- `ecosystem-productization-selection`: `C004` completed with `blocked`;
+  rechecked the post-`consumer-surface-index-v0` baseline and confirmed that
+  the remaining ecosystem/productization follow-ons are still family-level
+  rather than one concrete user-facing packet.
 - `grand-plan-integration`: `C032` reranked from the post-
   `consumer-surface-index-v0` baseline and closed `blocked`; no further
   implementation-ready packet is emitted because the surviving
@@ -80,12 +84,13 @@ Last updated: 2026-03-16T18:22:56Z
   `C001` emitted `specs/interpolated-replanning-capture-catalog-v0/`, and no
   further cycle is needed here unless the post-catalog replanning branch later
   narrows to one concrete follow-on
-- `ecosystem-productization-selection`: completed; `C001`, `C002`, and `C003`
-  are closed, `C001` emitted `specs/solver-portfolio-catalog-v0/`, `C002`
-  emitted `specs/solver-portfolio-catalog-export-v0/`, `C003` emitted
-  `specs/consumer-surface-index-v0/`, and no further cycle is needed here
-  unless the post-index ecosystem/productization branch later narrows to one
-  concrete follow-on
+- `ecosystem-productization-selection`: completed; `C001`, `C002`, `C003`,
+  and `C004` are closed, `C001` emitted
+  `specs/solver-portfolio-catalog-v0/`, `C002` emitted
+  `specs/solver-portfolio-catalog-export-v0/`, `C003` emitted
+  `specs/consumer-surface-index-v0/`, `C004` stayed `blocked`, and no further
+  cycle is needed here unless the post-index ecosystem/productization branch
+  later narrows to one concrete follow-on
 - `post-cost-aware-selection`: completed; `C001` through `C004` are closed,
   `C004` emitted `specs/tra-star-waypoint-database-fixed-admission-threshold-v0/`,
   and no further cycle is needed here unless the practical-navmesh lane later

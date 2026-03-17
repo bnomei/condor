@@ -1,16 +1,42 @@
+//! Curated recommendation surface for Condor's endorsed public solver entrypoints.
+//!
+//! This module is the first stop for external users who want to map a problem
+//! model to the current recommended public surface without introducing a
+//! universal runtime dispatch layer.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{SolverPortfolio, SolverUseCase};
+//!
+//! let recommendation = SolverPortfolio::recommend(SolverUseCase::AnyAngleGrid);
+//! assert_eq!(recommendation.solver(), "Anya");
+//! assert_eq!(recommendation.status().slug(), "use-now");
+//! ```
+
+/// Problem-model bucket used by [`SolverPortfolio`] recommendations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SolverUseCase {
+    /// Static unweighted grid search.
     StaticUnweightedGrid,
+    /// Weighted grid search.
     WeightedGrid,
+    /// Dynamic grid replanning.
     DynamicGridReplanning,
+    /// Any-angle grid pathfinding.
     AnyAngleGrid,
+    /// Exact polygonal shortest-path queries.
     ExactPolygonalScene,
+    /// Repeated polygonal queries from a fixed source.
     RepeatedPolygonalFixedSource,
+    /// Exact routing on a prepared navmesh.
     ExactNavmeshRouting,
+    /// Interpolated dynamic replanning surfaces that are still expanding.
     InterpolatedDynamicReplanning,
 }
 
 impl SolverUseCase {
+    /// Returns the stable slug used in exported recommendation artifacts.
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
@@ -26,13 +52,17 @@ impl SolverUseCase {
     }
 }
 
+/// Stability signal for a [`SolverPortfolioRecommendation`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SolverRecommendationStatus {
+    /// Endorsed for current public use.
     UseNow,
+    /// Publicly visible, but still expanding or intentionally watch-only.
     Watch,
 }
 
 impl SolverRecommendationStatus {
+    /// Returns the stable artifact label for this status.
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
@@ -42,19 +72,29 @@ impl SolverRecommendationStatus {
     }
 }
 
+/// Named public surface recommended for a given [`SolverUseCase`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SolverSurface {
+    /// Grid search via [`crate::AStar`].
     AStar,
+    /// Weighted grid search via [`crate::Dijkstra`].
     Dijkstra,
+    /// Dynamic grid replanning via [`crate::DStarLite`].
     DStarLite,
+    /// Any-angle grid search via [`crate::Anya`].
     Anya,
+    /// Exact polygonal search via [`crate::VisibilityGraph`].
     VisibilityGraph,
+    /// Repeated polygonal queries via [`crate::ContinuousShortestPathMap`].
     ContinuousShortestPathMap,
+    /// Exact navmesh routing via [`crate::TRAStarBuilder`].
     TRAStarBuilder,
+    /// Interpolated dynamic replanning via [`crate::FieldDStar`].
     FieldDStar,
 }
 
 impl SolverSurface {
+    /// Returns the primary public type or builder name shown in docs.
     #[must_use]
     pub const fn public_entrypoint(self) -> &'static str {
         match self {
@@ -69,6 +109,7 @@ impl SolverSurface {
         }
     }
 
+    /// Returns the trait or workflow label typically paired with the surface.
     #[must_use]
     pub const fn integration_surface(self) -> &'static str {
         match self {
@@ -83,6 +124,7 @@ impl SolverSurface {
     }
 }
 
+/// Recommendation row returned by [`SolverPortfolio`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SolverPortfolioRecommendation {
     use_case: SolverUseCase,
@@ -93,36 +135,43 @@ pub struct SolverPortfolioRecommendation {
 }
 
 impl SolverPortfolioRecommendation {
+    /// Returns the problem-model bucket that produced this recommendation.
     #[must_use]
     pub const fn use_case(self) -> SolverUseCase {
         self.use_case
     }
 
+    /// Returns the recommended public surface.
     #[must_use]
     pub const fn solver_surface(self) -> SolverSurface {
         self.solver_surface
     }
 
+    /// Returns whether this recommendation is use-now or watch-only.
     #[must_use]
     pub const fn status(self) -> SolverRecommendationStatus {
         self.status
     }
 
+    /// Returns the short rationale shown in public portfolio surfaces.
     #[must_use]
     pub const fn rationale(self) -> &'static str {
         self.rationale
     }
 
+    /// Returns the suggested next user action for this recommendation.
     #[must_use]
     pub const fn next_step(self) -> &'static str {
         self.next_step
     }
 
+    /// Returns the primary public type or builder name.
     #[must_use]
     pub const fn solver(self) -> &'static str {
         self.solver_surface.public_entrypoint()
     }
 
+    /// Returns the trait or workflow name typically paired with the solver.
     #[must_use]
     pub const fn integration_surface(self) -> &'static str {
         self.solver_surface.integration_surface()
@@ -188,10 +237,21 @@ const SOLVER_PORTFOLIO_CATALOG: [SolverPortfolioRecommendation; 8] = [
     },
 ];
 
+/// Static recommendation facade over Condor's current public problem models.
+///
+/// # Examples
+///
+/// ```
+/// use condor::{SolverPortfolio, SolverUseCase};
+///
+/// let recommendation = SolverPortfolio::recommend(SolverUseCase::ExactPolygonalScene);
+/// assert_eq!(recommendation.solver(), "VisibilityGraph");
+/// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SolverPortfolio;
 
 impl SolverPortfolio {
+    /// Returns the curated recommendation for one problem model.
     #[must_use]
     pub const fn recommend(use_case: SolverUseCase) -> SolverPortfolioRecommendation {
         match use_case {
@@ -206,6 +266,16 @@ impl SolverPortfolio {
         }
     }
 
+    /// Returns the full static recommendation catalog.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use condor::SolverPortfolio;
+    ///
+    /// let catalog = SolverPortfolio::catalog();
+    /// assert!(catalog.len() >= 8);
+    /// ```
     #[must_use]
     pub const fn catalog() -> &'static [SolverPortfolioRecommendation] {
         &SOLVER_PORTFOLIO_CATALOG

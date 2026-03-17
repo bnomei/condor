@@ -1,0 +1,82 @@
+[
+  {
+    "surface": "Static grid search (AStar/Bfs)",
+    "coverage_status": "Covered",
+    "artifact_path": "artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json",
+    "capture_target": null,
+    "gap_note": null,
+    "rationale": "Uniform grid scenario pack keeps AStar/BFS on record for static pathfinding."
+  },
+  {
+    "surface": "Weighted grid search (Dijkstra)",
+    "coverage_status": "Covered",
+    "artifact_path": "artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
+    "capture_target": null,
+    "gap_note": null,
+    "rationale": "Fixed weighted benchmark pack documents the current Dijkstra coverage."
+  },
+  {
+    "surface": "Any-angle grid paths (Anya)",
+    "coverage_status": "Covered",
+    "artifact_path": "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
+    "capture_target": null,
+    "gap_note": null,
+    "rationale": "Anya benchmark pack records the current any-angle recommendations."
+  },
+  {
+    "surface": "Exact polygonal scenes (VisibilityGraph)",
+    "coverage_status": "Covered",
+    "artifact_path": "artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
+    "capture_target": null,
+    "gap_note": null,
+    "rationale": "VisibilityGraph polygon scene pack serves as the exact polygonal baseline."
+  },
+  {
+    "surface": "Repeated polygonal fixed-source queries",
+    "coverage_status": "Gap",
+    "artifact_path": null,
+    "capture_target": null,
+    "gap_note": "No shipped ContinuousShortestPathMap artifact yet; planned access will reuse existing repeated-query fixtures.",
+    "rationale": "ContinuousShortestPathMap is endorsed but the repository lacks a tracked public artifact for repeated-query latency/meters."
+  },
+  {
+    "surface": "Exact navmesh routing (TRAStarBuilder/TA*)",
+    "coverage_status": "Covered",
+    "artifact_path": "artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json",
+    "capture_target": null,
+    "gap_note": null,
+    "rationale": "Navmesh benchmark pack records the TA*/TRA* prepared intervals for practical navmesh routing."
+  },
+  {
+    "surface": "Dynamic grid replanning (D* Lite capture)",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": null,
+    "capture_target": "d-star-lite",
+    "gap_note": null,
+    "rationale": "D* Lite coverage lives in its deterministic capture trace pack without a separate benchmark artifact."
+  },
+  {
+    "surface": "Interpolated dynamic replanning (FieldDStar capture)",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": null,
+    "capture_target": "field-d-star",
+    "gap_note": null,
+    "rationale": "FieldDStar trace packs document the interpolated replanning lane but still rely on capture artifacts."
+  },
+  {
+    "surface": "Solver portfolio catalog",
+    "coverage_status": "Covered",
+    "artifact_path": "artifacts/solver-portfolios/solver-portfolio-catalog-v0.json",
+    "capture_target": null,
+    "gap_note": null,
+    "rationale": "The solver catalog artifact enumerates the current recommendation matrix that the scorecard references."
+  },
+  {
+    "surface": "Interpolated replanning capture catalog",
+    "coverage_status": "Covered",
+    "artifact_path": "artifacts/replanning/interpolated-replanning-capture-catalog-v0.json",
+    "capture_target": null,
+    "gap_note": null,
+    "rationale": "The capture catalog artifact keeps the trace pack matrix explicitly recorded."
+  }
+]

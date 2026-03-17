@@ -1,10 +1,53 @@
 #![forbid(unsafe_code)]
+//! # Condor
+//!
+//! Condor is a pathfinding library with explicit public entrypoints for grids,
+//! polygonal scenes, repeated polygonal queries, navmesh routing, and
+//! replanning lanes.
+//!
+//! Start with [`SolverPortfolio`] if you want the current recommended surface
+//! for a problem model, then move to the concrete solver or workflow type for
+//! that model.
+//!
+//! Public-readiness surfaces such as [`BenchmarkScorecard`],
+//! [`StabilityMatrix`], and [`ReleaseReadiness`] expose the current benchmark
+//! coverage, support classification, and manual pre-release checklist without
+//! changing solver semantics.
+//!
+//! # Examples
+//!
+//! Choose an endorsed surface for a problem model:
+//!
+//! ```
+//! use condor::{SolverPortfolio, SolverUseCase};
+//!
+//! let recommendation = SolverPortfolio::recommend(SolverUseCase::ExactNavmeshRouting);
+//! assert_eq!(recommendation.solver(), "TRAStarBuilder");
+//! assert_eq!(recommendation.integration_surface(), "PreparedNavmeshBuilder");
+//! ```
+//!
+//! Run a basic grid search:
+//!
+//! ```
+//! use condor::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};
+//!
+//! let mut grid = Grid::new(5, 5);
+//! grid.set_cell(Point::new(2, 2), Cell::Blocked);
+//!
+//! let result = AStar.search(
+//!     &grid,
+//!     SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
+//! );
+//!
+//! assert!(result.is_found());
+//! ```
 
 pub mod algorithms;
 pub mod any_angle;
 pub mod atlas;
 pub mod benchmark_capture;
 pub mod benchmark_scenario_pack;
+pub mod benchmark_scorecard;
 pub mod consumer_surface_index;
 pub mod continuous;
 pub mod grid;
@@ -14,11 +57,14 @@ pub mod path;
 pub mod point;
 pub mod polyanya;
 pub mod polygonal;
+pub mod public_surface_audit;
+pub mod release_readiness;
 pub mod replanning;
 pub mod replanning_capture_catalog;
 pub mod search;
 pub mod shortest_path_map;
 pub mod solver_portfolio;
+pub mod stability_matrix;
 pub mod topological_fracture_search;
 pub mod visibility_graph;
 
@@ -61,6 +107,9 @@ pub use benchmark_scenario_pack::{
     BenchmarkScenario, BenchmarkScenarioPack, ScenarioPackKind, load_atlas_scenario_pack,
     load_scenario_pack, load_weighted_scenario_pack,
 };
+#[doc(inline)]
+pub use benchmark_scorecard::{BenchmarkScorecard, BenchmarkScorecardRow, CoverageStatus};
+#[doc(inline)]
 pub use consumer_surface_index::{
     ConsumerSurfaceDomain, ConsumerSurfaceEntry, ConsumerSurfaceIndex, ConsumerSurfaceKind,
 };
@@ -84,6 +133,13 @@ pub use polygonal::{
     NoPathProof, Point2, Polygon, PolygonScene, PolygonSceneFixture, PolygonSceneOracle,
     PolygonScenePack, PolygonSearchRequest, SeparationAxis, WorldBounds, load_polygon_scene_pack,
 };
+#[doc(inline)]
+pub use public_surface_audit::{
+    PublicSurfaceAudit, PublicSurfaceAuditRow, PublicSurfaceCategory, PublicSurfaceDomain,
+    PublicSurfaceRole,
+};
+#[doc(inline)]
+pub use release_readiness::{ReleaseGateStatus, ReleaseReadiness, ReleaseReadinessGate};
 pub use replanning::{GridReplanner, ReplanTrace, TraceStep, UpdateTrace, load_replan_trace_pack};
 pub use replanning::{
     InterpolatedExpectedKind, InterpolatedFallbackTrace, InterpolatedFallbackTracePack,
@@ -100,6 +156,7 @@ pub use replanning::{
     load_interpolated_partial_path_replan_trace_pack, load_interpolated_replan_trace_pack,
     query_interpolated_grid,
 };
+#[doc(inline)]
 pub use replanning_capture_catalog::{
     InterpolatedReplanningCaptureCatalog, InterpolatedReplanningCaptureFamily,
     InterpolatedReplanningCaptureStage, InterpolatedReplanningCaptureSurface,
@@ -109,9 +166,12 @@ pub use shortest_path_map::{
     ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuildError,
     PolygonShortestPathMapBuilder, PreparedContinuousShortestPathMap,
 };
+#[doc(inline)]
 pub use solver_portfolio::{
     SolverPortfolio, SolverPortfolioRecommendation, SolverRecommendationStatus, SolverSurface,
     SolverUseCase,
 };
+#[doc(inline)]
+pub use stability_matrix::{StabilityClass, StabilityMatrix, StabilityMatrixRow};
 pub use topological_fracture_search::TopologicalFractureSearch;
 pub use visibility_graph::VisibilityGraph;

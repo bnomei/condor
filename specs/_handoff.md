@@ -1,6 +1,6 @@
 # Program handoff
 
-Last updated: 2026-03-16T18:22:56Z
+Last updated: 2026-03-17T08:58:26Z
 
 ## Current focus
 - `moving-goal-replanning-foundation-v0` is implemented and validated as the
@@ -70,10 +70,37 @@ Last updated: 2026-03-16T18:22:56Z
   discovery index over the landed solver-portfolio and replanning consumer
   packet set.
 - `loops/grand-plan-integration/` `C032` reranked from the post-
-  `consumer-surface-index-v0` baseline and closed `blocked`; there is no
-  next ready spec.
-- The current honest state is parked until one concrete post-index branch
-  becomes narrow enough to emit without guessing.
+  `consumer-surface-index-v0` baseline and closed `blocked`; that remains the
+  last cross-branch rerank before the direct `public-readiness` setup pass.
+- `public-readiness` is now the active top-level productization pivot above
+  the landed solver-portfolio, discovery, and capture surfaces.
+- The emitted execution-ready branch order is:
+  `public-surface-audit-v0` -> `public-api-curation-v0` ->
+  `quickstart-suite-v0` -> `benchmark-scorecard-v0` ->
+  `stability-matrix-v0` -> `release-readiness-v0`.
+- `public-surface-audit-v0` is implemented and validated as the canonical
+  baseline inventory over the current external-facing crate,
+  recommendation, discovery, and capture surfaces.
+- `public-api-curation-v0` is implemented and validated as the curated external
+  entrypoint map over the audited surfaces. It landed
+  `docs/public-api-curation-v0.md`, refreshed [`README.md`](README.md), and
+  `tests/public_api_curation_v0.rs`, proving the recommended imports remain
+  reachable and that the README now points at the curated map, solver-portfolio
+  guide, discovery index, and capture catalog.
+- `quickstart-suite-v0` is implemented and validated through
+  `docs/quickstart-suite-v0.md`, `examples/quickstart_suite.rs`, and
+  `tests/quickstart_suite_v0.rs`.
+- `benchmark-scorecard-v0` is implemented and validated through
+  `docs/benchmark-scorecard-v0.md`, `examples/capture_benchmark_scorecard.rs`,
+  `tests/benchmark_scorecard_v0.rs`, and `artifacts/catalogs/benchmark-scorecard-v0.json`.
+- `stability-matrix-v0` is implemented and validated through
+  `docs/stability-matrix-v0.md`, `examples/capture_stability_matrix.rs`,
+  `tests/stability_matrix_v0.rs`, and `artifacts/catalogs/stability-matrix-v0.json`.
+- `release-readiness-v0` is implemented and validated through
+  `docs/release-readiness-v0.md`, `examples/capture_release_readiness.rs`,
+  `tests/release_readiness_v0.rs`, and `artifacts/catalogs/release-readiness-v0.json`.
+- The `public-readiness` chain is complete; wait for the next loop rerank or
+  research-driven packet before selecting a fresh control-plane target.
 - `loops/post-cost-aware-selection/` `C001` remains `blocked`; no bounded
   post-cost-aware practical-navmesh descendant can be emitted honestly because
   the remaining repo-grounded options are still broader scored/cost-aware
@@ -101,6 +128,9 @@ Last updated: 2026-03-16T18:22:56Z
 
 ## In progress tasks
 - (none)
+
+## Next ready tasks
+- `release-readiness-v0/T001` after `stability-matrix-v0`
 
 ## Pending verification
 - `scenario-pack-manifest-v0/T001`: mayor verification passed

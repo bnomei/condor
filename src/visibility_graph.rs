@@ -1,3 +1,18 @@
+//! Exact polygonal constructor using the visibility graph baseline.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{VisibilityGraph, PolygonPathfinder, PolygonScene, Point2, PolygonSearchRequest, WorldBounds, Polygon};
+//!
+//! let scene = PolygonScene {
+//!     world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(3.0, 3.0)),
+//!     obstacles: Vec::new(),
+//! };
+//! let request = PolygonSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(2.5, 2.5));
+//! let result = VisibilityGraph.search(&scene, request);
+//! assert!(result.is_found());
+//! ```
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 

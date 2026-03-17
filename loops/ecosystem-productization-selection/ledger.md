@@ -20,7 +20,9 @@ Meta:
 - `solver-portfolio-catalog-export-v0` is landed.
 - `interpolated-replanning-capture-catalog-v0` is landed as one adjacent
   productized catalog surface that broadens the current discovery set.
-- `grand-plan-integration/C031` is blocked because practical-navmesh,
+- `consumer-surface-index-v0` is landed as the stable discovery layer over the
+  current user-facing ecosystem packet set.
+- `grand-plan-integration/C032` is blocked because practical-navmesh,
   replanning, and broader ecosystem/productization follow-ons remain
   family-level.
 
@@ -30,16 +32,16 @@ Meta:
 
 ## Latest cycle result
 
-- `C003` completed with `emit-spec`.
-- Emitted spec: `consumer-surface-index-v0`.
-- The emitted packet is now landed as the stable discovery index over the
-  current solver-portfolio and replanning consumer packet set.
+- `C004` completed with `blocked`.
+- Emitted spec: none.
+- The post-`consumer-surface-index-v0` ecosystem baseline still does not name
+  one thinner repo-grounded user-facing packet below family level.
 
 ## Active hypothesis
 
-- After the landed solver-portfolio packet set and the adjacent replanning
-  capture catalog, the narrowest honest ecosystem/productization follow-on is
-  one stable discovery index over the current user-facing packet set.
+- After the landed discovery index, one thinner post-index
+  ecosystem/productization follow-on might exist; if not, keep the loop parked
+  instead of inventing a new family.
 
 ## In Flight
 
@@ -106,3 +108,21 @@ Meta:
 - Emitted spec: `consumer-surface-index-v0`.
 - Smallest honest next move after landing the packet: hand control back to
   `grand-plan-integration` for one fresh cross-branch rerank.
+
+## 2026-03-17 -- C004 blocked
+
+- `C004` completed with `blocked`.
+- Comparison outcome from the post-`consumer-surface-index-v0` ecosystem
+  baseline:
+  - the lane already has a recommendation facade, integration guide, reusable
+    catalog, canonical catalog export, and stable discovery index
+  - `README.md` already routes users to the guide, replanning capture catalog,
+    and discovery index, so the prior thin consolidation gap is already
+    consumed
+  - no repo artifact now names one thinner post-index user-facing packet
+    strongly enough to promote without inventing a new packaging, abstraction,
+    or dispatch family
+- Emitted spec: none.
+- Smallest honest next move: keep the ecosystem/productization lane parked
+  until one concrete post-index user-facing packet is documented below family
+  level.

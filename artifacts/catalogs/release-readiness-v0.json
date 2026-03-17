@@ -1,0 +1,50 @@
+[
+  {
+    "gate": "Public surface audit",
+    "status": "Complete",
+    "doc_path": "docs/public-surface-audit-v0.md",
+    "artifact_path": "artifacts/catalogs/public-surface-audit-v0.json",
+    "validation": "cargo run --example capture_public_surface_audit",
+    "note": "Inventory proof of every external-facing crate, doc, and artifact."
+  },
+  {
+    "gate": "Public API curation",
+    "status": "Complete",
+    "doc_path": "docs/public-api-curation-v0.md",
+    "artifact_path": null,
+    "validation": "cargo test --test public_api_curation_v0",
+    "note": "Curated entrypoint map plus README guidance keeps the split API shape explicit."
+  },
+  {
+    "gate": "Quickstart suite",
+    "status": "Complete",
+    "doc_path": "docs/quickstart-suite-v0.md",
+    "artifact_path": null,
+    "validation": "cargo run --example quickstart_suite",
+    "note": "Runnable onboarding path through solver selection, grids, polygons, repeated maps, and navmesh."
+  },
+  {
+    "gate": "Benchmark scorecard",
+    "status": "Complete",
+    "doc_path": "docs/benchmark-scorecard-v0.md",
+    "artifact_path": "artifacts/catalogs/benchmark-scorecard-v0.json",
+    "validation": "cargo run --example capture_benchmark_scorecard",
+    "note": "Scorecard tracks covered surfaces, capture-only lanes, and explicit gaps."
+  },
+  {
+    "gate": "Stability matrix",
+    "status": "Complete",
+    "doc_path": "docs/stability-matrix-v0.md",
+    "artifact_path": "artifacts/catalogs/stability-matrix-v0.json",
+    "validation": "cargo run --example capture_stability_matrix",
+    "note": "Readable readiness matrix that keeps watch-only lanes transparent."
+  },
+  {
+    "gate": "Release readiness checklist",
+    "status": "ManualChecklist",
+    "doc_path": "docs/release-readiness-v0.md",
+    "artifact_path": "artifacts/catalogs/release-readiness-v0.json",
+    "validation": "cargo run --example capture_release_readiness",
+    "note": "Manual pre-release checklist describes the steps before declaring a release."
+  }
+]

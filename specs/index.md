@@ -62,15 +62,78 @@ Current state:
   - `tra-star-waypoint-database-policy-profile-v1`: stable `V1` waypoint-cache policy-profile surface implemented on the landed fixed admission/promotion/demotion prepared `TRA*` cache stack with canonical navmesh benchmark/report capture
   - `solver-portfolio-api-v0`: thin user-facing recommendation facade implemented over the repo’s current best-current picks with public recommendation/status surfaces, example usage, and README integration
   - `solver-portfolio-integration-guide-v0`: canonical user-facing guide implemented for applying `SolverPortfolio` recommendations to Condor's split public APIs without widening the abstraction surface
+  - `release-readiness-v0`: final release gate over the audit, curation, quickstart, benchmark scorecard, and stability matrix with docs, example, tests, and tracked artifact
 - deferred specs:
   - (none)
-- ready specs:
-  - (none)
+  - ready specs:
+    - `public-surface-audit-v0`: canonical audit of the current public crate,
+      doc, example, and catalog surfaces for the new `public-readiness` pivot
+    - `public-api-curation-v0`: curated external entrypoint map over the audited
+      public surfaces
+    - `quickstart-suite-v0`: canonical runnable onboarding suite for the curated
+      public entrypoints
+    - `benchmark-scorecard-v0`: public-facing benchmark/report coverage
+      scorecard for the curated surface set
+    - `stability-matrix-v0`: explicit readiness matrix over curated public
+      surfaces plus supporting productization packets
 - superseded specs:
   - `jump-point-search-v0`: broader ancestor spec that remains superseded for the current 4-way contract by the implemented `jump-point-search-cardinal-pruning-v0` packet
 - likely next specs:
-  - (none; keep `loops/grand-plan-integration/` parked until one concrete
-    post-integration-guide branch becomes narrow enough to emit honestly)
+  - `public-surface-audit-v0`
+  - `public-api-curation-v0`
+  - `quickstart-suite-v0`
+  - `benchmark-scorecard-v0`
+  - `stability-matrix-v0`
+  - `release-readiness-v0`
+
+- 2026-03-17: Added the `public-readiness` pivot as a direct bounded
+  productization branch above the landed solver-portfolio, discovery, and
+  capture surfaces. The execution-ready spec order is
+  `public-surface-audit-v0` -> `public-api-curation-v0` ->
+  `quickstart-suite-v0` -> `benchmark-scorecard-v0` ->
+  `stability-matrix-v0` -> `release-readiness-v0`.
+
+- 2026-03-17: `public-surface-audit-v0` is now implemented and validated
+  through `src/public_surface_audit.rs`,
+  `examples/capture_public_surface_audit.rs`,
+  `tests/public_surface_audit_v0.rs`,
+  `docs/public-surface-audit-v0.md`, and the canonical artifact
+  `artifacts/catalogs/public-surface-audit-v0.json`.
+
+- 2026-03-17: `public-api-curation-v0` is now implemented and validated through
+  `docs/public-api-curation-v0.md`, the refreshed [`README.md`](README.md),
+  and `tests/public_api_curation_v0.rs`. That doc captures the curated entrypoint
+  map, the supporting discovery and capture surfaces, and the non-goals that
+  preserve the split public API. The README now points to the curated map and
+  the supporting solver-portfolio, discovery, and capture guidance. The test
+  proves the curated exports remain reachable.
+
+- 2026-03-17: `quickstart-suite-v0` is now implemented and validated through
+  `docs/quickstart-suite-v0.md`, the new [`examples/quickstart_suite.rs`](examples/quickstart_suite.rs)
+  onboarding runner, and `tests/quickstart_suite_v0.rs`. The doc narrates the
+  curated quickstart track order, the README now links to it, and the example
+  prints each step so you can verify grid, polygonal, repeated polygon, and
+  navmesh usage before diving deeper.
+
+- 2026-03-17: `benchmark-scorecard-v0` is now implemented and validated through
+  `docs/benchmark-scorecard-v0.md`, `examples/capture_benchmark_scorecard.rs`,
+  `tests/benchmark_scorecard_v0.rs`, and the exported artifact
+  `artifacts/catalogs/benchmark-scorecard-v0.json`. The scorecard makes every
+  curated surface's coverage status explicit, including the repeated polygon
+  gap, and the readme now points to it before the stability matrix work.
+
+- 2026-03-17: `stability-matrix-v0` is now implemented and validated through
+  `docs/stability-matrix-v0.md`, `examples/capture_stability_matrix.rs`,
+  `tests/stability_matrix_v0.rs`, and `artifacts/catalogs/stability-matrix-v0.json`.
+  The matrix clarifies stable, watch-only, and supporting surfaces while partnering
+  with the benchmark scorecard to keep evidence explicit.
+
+- 2026-03-17: `release-readiness-v0` is now implemented and validated through
+  `docs/release-readiness-v0.md`, `examples/capture_release_readiness.rs`,
+  `tests/release_readiness_v0.rs`, and `artifacts/catalogs/release-readiness-v0.json`.
+- 2026-03-17: The `public-readiness` chain is complete; wait for the next loop
+  rerank or research-driven packet before selecting a follow-on target.
+
 
 - 2026-03-15: Added `channel-search-v0` as the bounded descendant of the deferred `channel-search-family-v0` branch. Scope is limited to static-navmesh, single-shot `Channel Search`; `TA*` and `TRA*` remain deferred.
 

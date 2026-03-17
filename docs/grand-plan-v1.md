@@ -1424,3 +1424,153 @@ The rerank conclusion is:
 - `replanning` still only narrows to broader follow-on families beyond the landed capture/report catalog
 
 The smallest honest next move remains to keep `grand-plan-integration` parked until one surviving branch narrows below family level.
+
+## 2026-03-17 control-plane delta (ecosystem-productization-selection C004 post-index recheck)
+
+`loops/ecosystem-productization-selection/` cycle `C004` completed one higher-altitude
+narrowing pass against the post-`consumer-surface-index-v0` ecosystem baseline.
+
+Result:
+- the ecosystem/productization lane already has a recommendation facade,
+  integration guide, reusable catalog, canonical catalog export, and stable
+  discovery index over the current consumer packet set
+- `README.md` already routes users to the guide, replanning capture catalog,
+  and discovery index, so the prior thin consolidation gap is already consumed
+- any further ecosystem/productization follow-on would require inventing a new
+  packaging, abstraction, or dispatch family rather than promoting one
+  repo-grounded bounded packet
+
+Smallest honest next move:
+- keep `ecosystem-productization-selection` parked until one concrete
+  post-index user-facing packet is documented below family level
+
+## 2026-03-17 control-plane delta (public-readiness pivot setup)
+
+A direct spec-setup pass adds `public-readiness` as a new top-level
+productization pivot above the already-landed solver-portfolio, discovery, and
+capture surfaces.
+
+Why this pivot is now bounded:
+- the repo already has stable user-facing recommendation, discovery, and
+  capture surfaces in `README.md`, `src/lib.rs`, `src/solver_portfolio.rs`,
+  `src/consumer_surface_index.rs`, and
+  `src/replanning_capture_catalog.rs`
+- the next external-adoption gaps are no longer algorithm descendants; they
+  are public-readiness packaging steps around auditability, curation,
+  quickstarts, benchmark transparency, stability signaling, and final release
+  gating
+- these steps can be emitted directly as bounded specs without reopening loop
+  selection, because the dependency order is explicit and reuse-first
+
+Ordered bounded substeps:
+1. `public-surface-audit-v0`
+   - inventory the current public crate-root, doc, example, and catalog
+     surfaces into one canonical audit surface
+2. `public-api-curation-v0`
+   - turn the audit into one curated external entrypoint map across crate-root
+     exports and README/API guidance
+3. `quickstart-suite-v0`
+   - provide the canonical runnable onboarding suite for the curated public
+     entrypoints
+4. `benchmark-scorecard-v0`
+   - expose a public-facing scorecard for current benchmark/report coverage and
+     known public benchmarking gaps
+5. `stability-matrix-v0`
+   - classify curated public surfaces by readiness and evidence without
+     overstating watch-only lanes
+6. `release-readiness-v0`
+   - summarize the release gate across the audit, curation, quickstarts,
+     benchmark scorecard, and stability matrix
+
+Execution rule:
+- run the branch in the ordered spec sequence above
+- do not reopen research-descendant or algorithm-family work from this pivot
+- next exact move is to reserve `public-surface-audit-v0/T001`
+
+## 2026-03-17 control-plane delta (public-surface-audit landing)
+
+`public-surface-audit-v0` is now landed.
+
+It establishes one canonical audit baseline over the current external-facing:
+
+- crate-root entrypoints
+- direct solver entrypoints
+- recommendation surfaces
+- discovery surfaces
+- capture/report surfaces
+
+Implementation and validation are grounded in:
+
+- `src/public_surface_audit.rs`
+- `examples/capture_public_surface_audit.rs`
+- `tests/public_surface_audit_v0.rs`
+- `docs/public-surface-audit-v0.md`
+- `artifacts/catalogs/public-surface-audit-v0.json`
+
+Next exact move from the `public-readiness` chain:
+
+- reserve `public-api-curation-v0/T001`
+
+## 2026-03-17 control-plane delta (public-api-curation landing)
+
+`public-api-curation-v0` is now landed.
+
+It curates the audit into the curated entrypoint map:
+
+- `docs/public-api-curation-v0.md` names the primary imports by problem model, the supporting recommendation/discovery/capture surfaces, and the non-goals that preserve the split public API shape.
+- `README.md` now summarizes that curated map and points to the solver-portfolio guidance, the discovery index, the interpolated replanning capture catalog, and the audit baseline.
+- `tests/public_api_curation_v0.rs` compiles the curated exports so the compiler proves they remain reachable.
+
+Next exact move from the `public-readiness` chain:
+
+- reserve `quickstart-suite-v0/T001`
+
+## 2026-03-17 control-plane delta (quickstart suite landing)
+
+`quickstart-suite-v0` is now landed.
+
+It glues the curated entrypoints into the onboarding flow:
+
+- `docs/quickstart-suite-v0.md` narrates the solver selection, grid, polygonal, repeated polygon, and navmesh steps plus the watch-only note for `FieldDStar`.
+- `examples/quickstart_suite.rs` runs the same quickstart sequence so you can inspect each step's output.
+- `tests/quickstart_suite_v0.rs` exercises the documented imports and search paths as a smoke validation.
+
+Next exact move from the `public-readiness` chain:
+
+- reserve `benchmark-scorecard-v0/T001`
+
+## 2026-03-17 control-plane delta (benchmark scorecard landing)
+
+`benchmark-scorecard-v0` is now landed.
+
+It exposes the public coverage map:
+
+- `docs/benchmark-scorecard-v0.md` narrates the coverage table, the interpretation rules for `covered`, `capture-only`, and `gap`, and the lack of benchmark ranking semantics.
+- `examples/capture_benchmark_scorecard.rs` writes the same list to `artifacts/catalogs/benchmark-scorecard-v0.json` for tooling and transparency.
+- `tests/benchmark_scorecard_v0.rs` proves the row set, navmesh artifact, and explicit gap notes remain stable.
+
+Next exact move from the `public-readiness` chain:
+
+- reserve `stability-matrix-v0/T001`
+
+## 2026-03-17 control-plane delta (stability matrix landing)
+
+`stability-matrix-v0` is now landed.
+
+It makes the readiness story explicit:
+
+-- `docs/stability-matrix-v0.md` captures the stable, watch-only, and supporting classes and guides how to interpret the evidence.
+-- `examples/capture_stability_matrix.rs` emits `artifacts/catalogs/stability-matrix-v0.json` with the same matrix for tooling.
+-- `tests/stability_matrix_v0.rs` proves the classifications stay stable and watch-only rows document notes.
+
+## 2026-03-17 control-plane delta (release readiness landing)
+
+`release-readiness-v0` is now landed as the final public-readiness gate.
+
+Implementation and validation are grounded in:
+
+-- `docs/release-readiness-v0.md` describing the release gate table and manual pre-release checklist.
+-- `examples/capture_release_readiness.rs` emitting `artifacts/catalogs/release-readiness-v0.json` per the public-readiness snapshot.
+-- `tests/release_readiness_v0.rs` proving the gate count, doc references, artifact routing, and manual-checklist status remain stable.
+
+The `public-readiness` chain is complete; wait for the next loop rerank or research-driven packet before opening another bounded branch.

@@ -260,6 +260,12 @@ Current interpolated artifact coverage is now:
 - partial-path foundation plus partial-path `FieldDStar`
 - fallback foundation plus fallback `FieldDStar`
 
+For a public transparency surface over all of those artifacts (plus the ones
+listed for the solver portfolio catalog and interpolated capture catalog), see
+[`docs/benchmark-scorecard-v0.md`](docs/benchmark-scorecard-v0.md). Run
+`cargo run --example capture_benchmark_scorecard` to write the same table to
+`artifacts/catalogs/benchmark-scorecard-v0.json`.
+
 ## 9. Spec Candidates
 
 This loop now has two clean spec candidates:

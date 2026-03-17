@@ -1,0 +1,188 @@
+//! External-facing stability classification over Condor's curated surfaces.
+//!
+//! This matrix turns recommendation status, benchmark evidence, and supporting
+//! docs into one stable/watch-only/supporting statement for crate consumers.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{StabilityClass, StabilityMatrix};
+//!
+//! let rows = StabilityMatrix::rows();
+//! assert!(rows
+//!     .iter()
+//!     .any(|row| row.stability_class == StabilityClass::WatchOnly));
+//! ```
+
+use serde::Serialize;
+
+/// Public support class for a curated Condor surface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum StabilityClass {
+    /// Recommended as a stable public default.
+    Stable,
+    /// Publicly visible, but still expanding or not yet a default.
+    WatchOnly,
+    /// Supporting or reference-only surface rather than a primary default.
+    Supporting,
+}
+
+impl StabilityClass {
+    /// Returns the stable export label for this class.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            StabilityClass::Stable => "stable",
+            StabilityClass::WatchOnly => "watch-only",
+            StabilityClass::Supporting => "supporting",
+        }
+    }
+}
+
+/// One row in the external-facing stability matrix.
+#[derive(Debug, Clone, Serialize)]
+pub struct StabilityMatrixRow {
+    /// Human-readable surface name.
+    pub surface: &'static str,
+    /// Current stability class for the surface.
+    pub stability_class: StabilityClass,
+    /// Primary public entrypoint or doc anchor.
+    pub entrypoint: &'static str,
+    /// Evidence sources that justify the current class.
+    pub evidence: &'static [&'static str],
+    /// Optional clarifying note.
+    pub note: Option<&'static str>,
+}
+
+const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 11] = [
+    StabilityMatrixRow {
+        surface: "Static grid search (AStar/Bfs)",
+        stability_class: StabilityClass::Stable,
+        entrypoint: "AStar",
+        evidence: &[
+            "SolverPortfolio UseNow pick",
+            "artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json",
+        ],
+        note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Weighted grid search (Dijkstra)",
+        stability_class: StabilityClass::Stable,
+        entrypoint: "Dijkstra",
+        evidence: &[
+            "SolverPortfolio UseNow pick",
+            "artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
+        ],
+        note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Any-angle grid paths (Anya)",
+        stability_class: StabilityClass::Stable,
+        entrypoint: "Anya",
+        evidence: &[
+            "SolverPortfolio UseNow pick",
+            "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
+        ],
+        note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Exact polygonal scenes (VisibilityGraph)",
+        stability_class: StabilityClass::Stable,
+        entrypoint: "VisibilityGraph",
+        evidence: &[
+            "SolverPortfolio UseNow pick",
+            "artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
+        ],
+        note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Repeated polygonal fixed-source queries",
+        stability_class: StabilityClass::Supporting,
+        entrypoint: "ContinuousShortestPathMap",
+        evidence: &[
+            "SolverPortfolio UseNow pick",
+            "docs/consumer-surface-index-v0.md",
+        ],
+        note: Some(
+            "The public repo does not yet track a ContinuousShortestPathMap benchmark artifact.",
+        ),
+    },
+    StabilityMatrixRow {
+        surface: "Exact navmesh routing (TRAStarBuilder/PreparedNavmeshBuilder)",
+        stability_class: StabilityClass::Stable,
+        entrypoint: "TRAStarBuilder",
+        evidence: &[
+            "SolverPortfolio UseNow pick",
+            "artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json",
+        ],
+        note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Dynamic grid replanning (D* Lite)",
+        stability_class: StabilityClass::WatchOnly,
+        entrypoint: "DStarLite",
+        evidence: &["SolverPortfolio UseNow pick", "capture target d-star-lite"],
+        note: Some("Field guidance marks this lane as watch-only while it expands."),
+    },
+    StabilityMatrixRow {
+        surface: "Interpolated dynamic replanning (FieldDStar)",
+        stability_class: StabilityClass::WatchOnly,
+        entrypoint: "FieldDStar",
+        evidence: &[
+            "SolverPortfolio Watch status",
+            "capture target field-d-star",
+        ],
+        note: Some("FieldDStar remains watch-only until the interpolated lane settles further."),
+    },
+    StabilityMatrixRow {
+        surface: "Solver portfolio catalog",
+        stability_class: StabilityClass::Supporting,
+        entrypoint: "SolverPortfolio::catalog",
+        evidence: &["artifacts/solver-portfolios/solver-portfolio-catalog-v0.json"],
+        note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Consumer surface index discovery",
+        stability_class: StabilityClass::Supporting,
+        entrypoint: "ConsumerSurfaceIndex::catalog",
+        evidence: &[
+            "docs/consumer-surface-index-v0.md",
+            "examples/capture_consumer_surface_index.rs",
+        ],
+        note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Interpolated replanning capture catalog",
+        stability_class: StabilityClass::Supporting,
+        entrypoint: "InterpolatedReplanningCaptureCatalog::catalog",
+        evidence: &[
+            "artifacts/replanning/interpolated-replanning-capture-catalog-v0.json",
+            "docs/interpolated-replanning-capture-catalog-v0.md",
+        ],
+        note: None,
+    },
+];
+
+/// Static readiness matrix over Condor's curated public surfaces.
+///
+/// # Examples
+///
+/// ```
+/// use condor::{StabilityClass, StabilityMatrix};
+///
+/// let stable_count = StabilityMatrix::rows()
+///     .iter()
+///     .filter(|row| row.stability_class == StabilityClass::Stable)
+///     .count();
+///
+/// assert!(stable_count >= 4);
+/// ```
+pub struct StabilityMatrix;
+
+impl StabilityMatrix {
+    /// Returns the static stability rows.
+    #[must_use]
+    pub const fn rows() -> &'static [StabilityMatrixRow] {
+        &STABILITY_MATRIX_ROWS
+    }
+}

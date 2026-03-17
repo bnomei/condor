@@ -1,0 +1,175 @@
+//! Public benchmark and capture coverage scorecard for Condor's curated surfaces.
+//!
+//! The scorecard is a reporting surface. It records whether a public entrypoint
+//! currently has a benchmark artifact, only a capture target, or an explicit
+//! public gap.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{BenchmarkScorecard, CoverageStatus};
+//!
+//! let rows = BenchmarkScorecard::rows();
+//! assert!(rows
+//!     .iter()
+//!     .any(|row| row.coverage_status == CoverageStatus::Gap));
+//! ```
+
+use serde::Serialize;
+
+/// Coverage classification used by [`BenchmarkScorecardRow`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum CoverageStatus {
+    /// A tracked benchmark or catalog artifact exists.
+    Covered,
+    /// Coverage exists through a capture target or trace pack only.
+    CaptureOnly,
+    /// No public benchmark artifact currently exists.
+    Gap,
+}
+
+impl CoverageStatus {
+    /// Returns the stable export label for this coverage class.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            CoverageStatus::Covered => "covered",
+            CoverageStatus::CaptureOnly => "capture-only",
+            CoverageStatus::Gap => "gap",
+        }
+    }
+}
+
+/// One public coverage row in the benchmark scorecard.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct BenchmarkScorecardRow {
+    /// Human-readable surface name.
+    pub surface: &'static str,
+    /// Current public coverage class.
+    pub coverage_status: CoverageStatus,
+    /// Canonical benchmark or catalog artifact path, if one exists.
+    pub artifact_path: Option<&'static str>,
+    /// CLI capture target, when coverage is capture-only.
+    pub capture_target: Option<&'static str>,
+    /// Explicit note for a known public coverage gap.
+    pub gap_note: Option<&'static str>,
+    /// Short rationale explaining the row.
+    pub rationale: &'static str,
+}
+
+const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 10] = [
+    BenchmarkScorecardRow {
+        surface: "Static grid search (AStar/Bfs)",
+        coverage_status: CoverageStatus::Covered,
+        artifact_path: Some("artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json"),
+        capture_target: None,
+        gap_note: None,
+        rationale: "Uniform grid scenario pack keeps AStar/BFS on record for static pathfinding.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Weighted grid search (Dijkstra)",
+        coverage_status: CoverageStatus::Covered,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
+        ),
+        capture_target: None,
+        gap_note: None,
+        rationale: "Fixed weighted benchmark pack documents the current Dijkstra coverage.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Any-angle grid paths (Anya)",
+        coverage_status: CoverageStatus::Covered,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
+        ),
+        capture_target: None,
+        gap_note: None,
+        rationale: "Anya benchmark pack records the current any-angle recommendations.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Exact polygonal scenes (VisibilityGraph)",
+        coverage_status: CoverageStatus::Covered,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
+        ),
+        capture_target: None,
+        gap_note: None,
+        rationale: "VisibilityGraph polygon scene pack serves as the exact polygonal baseline.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Repeated polygonal fixed-source queries",
+        coverage_status: CoverageStatus::Gap,
+        artifact_path: None,
+        capture_target: None,
+        gap_note: Some(
+            "No shipped ContinuousShortestPathMap artifact yet; planned access will reuse existing repeated-query fixtures.",
+        ),
+        rationale: "ContinuousShortestPathMap is endorsed but the repository lacks a tracked public artifact for repeated-query latency/meters.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Exact navmesh routing (TRAStarBuilder/TA*)",
+        coverage_status: CoverageStatus::Covered,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json",
+        ),
+        capture_target: None,
+        gap_note: None,
+        rationale: "Navmesh benchmark pack records the TA*/TRA* prepared intervals for practical navmesh routing.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Dynamic grid replanning (D* Lite capture)",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: None,
+        capture_target: Some("d-star-lite"),
+        gap_note: None,
+        rationale: "D* Lite coverage lives in its deterministic capture trace pack without a separate benchmark artifact.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Interpolated dynamic replanning (FieldDStar capture)",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: None,
+        capture_target: Some("field-d-star"),
+        gap_note: None,
+        rationale: "FieldDStar trace packs document the interpolated replanning lane but still rely on capture artifacts.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Solver portfolio catalog",
+        coverage_status: CoverageStatus::Covered,
+        artifact_path: Some("artifacts/solver-portfolios/solver-portfolio-catalog-v0.json"),
+        capture_target: None,
+        gap_note: None,
+        rationale: "The solver catalog artifact enumerates the current recommendation matrix that the scorecard references.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Interpolated replanning capture catalog",
+        coverage_status: CoverageStatus::Covered,
+        artifact_path: Some("artifacts/replanning/interpolated-replanning-capture-catalog-v0.json"),
+        capture_target: None,
+        gap_note: None,
+        rationale: "The capture catalog artifact keeps the trace pack matrix explicitly recorded.",
+    },
+];
+
+/// Static transparency surface over Condor's benchmark and capture coverage.
+///
+/// # Examples
+///
+/// ```
+/// use condor::BenchmarkScorecard;
+///
+/// let navmesh_row = BenchmarkScorecard::rows()
+///     .iter()
+///     .find(|row| row.surface.contains("navmesh"))
+///     .expect("navmesh row");
+///
+/// assert!(navmesh_row.artifact_path.is_some());
+/// ```
+pub struct BenchmarkScorecard;
+
+impl BenchmarkScorecard {
+    /// Returns the static scorecard rows.
+    #[must_use]
+    pub const fn rows() -> &'static [BenchmarkScorecardRow] {
+        &BENCHMARK_SCORECARD_ROWS
+    }
+}

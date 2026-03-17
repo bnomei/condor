@@ -1,0 +1,111 @@
+[
+  {
+    "surface": "Static grid search (AStar/Bfs)",
+    "stability_class": "Stable",
+    "entrypoint": "AStar",
+    "evidence": [
+      "SolverPortfolio UseNow pick",
+      "artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json"
+    ],
+    "note": null
+  },
+  {
+    "surface": "Weighted grid search (Dijkstra)",
+    "stability_class": "Stable",
+    "entrypoint": "Dijkstra",
+    "evidence": [
+      "SolverPortfolio UseNow pick",
+      "artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json"
+    ],
+    "note": null
+  },
+  {
+    "surface": "Any-angle grid paths (Anya)",
+    "stability_class": "Stable",
+    "entrypoint": "Anya",
+    "evidence": [
+      "SolverPortfolio UseNow pick",
+      "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json"
+    ],
+    "note": null
+  },
+  {
+    "surface": "Exact polygonal scenes (VisibilityGraph)",
+    "stability_class": "Stable",
+    "entrypoint": "VisibilityGraph",
+    "evidence": [
+      "SolverPortfolio UseNow pick",
+      "artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json"
+    ],
+    "note": null
+  },
+  {
+    "surface": "Repeated polygonal fixed-source queries",
+    "stability_class": "Supporting",
+    "entrypoint": "ContinuousShortestPathMap",
+    "evidence": [
+      "SolverPortfolio UseNow pick",
+      "docs/consumer-surface-index-v0.md"
+    ],
+    "note": "The public repo does not yet track a ContinuousShortestPathMap benchmark artifact."
+  },
+  {
+    "surface": "Exact navmesh routing (TRAStarBuilder/PreparedNavmeshBuilder)",
+    "stability_class": "Stable",
+    "entrypoint": "TRAStarBuilder",
+    "evidence": [
+      "SolverPortfolio UseNow pick",
+      "artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json"
+    ],
+    "note": null
+  },
+  {
+    "surface": "Dynamic grid replanning (D* Lite)",
+    "stability_class": "WatchOnly",
+    "entrypoint": "DStarLite",
+    "evidence": [
+      "SolverPortfolio UseNow pick",
+      "capture target d-star-lite"
+    ],
+    "note": "Field guidance marks this lane as watch-only while it expands."
+  },
+  {
+    "surface": "Interpolated dynamic replanning (FieldDStar)",
+    "stability_class": "WatchOnly",
+    "entrypoint": "FieldDStar",
+    "evidence": [
+      "SolverPortfolio Watch status",
+      "capture target field-d-star"
+    ],
+    "note": "FieldDStar remains watch-only until the interpolated lane settles further."
+  },
+  {
+    "surface": "Solver portfolio catalog",
+    "stability_class": "Supporting",
+    "entrypoint": "SolverPortfolio::catalog",
+    "evidence": [
+      "artifacts/solver-portfolios/solver-portfolio-catalog-v0.json"
+    ],
+    "note": null
+  },
+  {
+    "surface": "Consumer surface index discovery",
+    "stability_class": "Supporting",
+    "entrypoint": "ConsumerSurfaceIndex::catalog",
+    "evidence": [
+      "docs/consumer-surface-index-v0.md",
+      "examples/capture_consumer_surface_index.rs"
+    ],
+    "note": null
+  },
+  {
+    "surface": "Interpolated replanning capture catalog",
+    "stability_class": "Supporting",
+    "entrypoint": "InterpolatedReplanningCaptureCatalog::catalog",
+    "evidence": [
+      "artifacts/replanning/interpolated-replanning-capture-catalog-v0.json",
+      "docs/interpolated-replanning-capture-catalog-v0.md"
+    ],
+    "note": null
+  }
+]

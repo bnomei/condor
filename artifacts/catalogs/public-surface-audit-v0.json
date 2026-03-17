@@ -1,0 +1,312 @@
+[
+  {
+    "surface_name": "Pathfinder",
+    "category": "problem-model-api",
+    "role": "primary",
+    "domain": "grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "AnyAnglePathfinder",
+    "category": "problem-model-api",
+    "role": "primary",
+    "domain": "any-angle-grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "src/lib.rs",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "PolygonPathfinder",
+    "category": "problem-model-api",
+    "role": "primary",
+    "domain": "exact-polygonal",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "NavmeshPathfinder",
+    "category": "problem-model-api",
+    "role": "primary",
+    "domain": "exact-navmesh",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "ContinuousShortestPathMap",
+    "category": "problem-model-api",
+    "role": "primary",
+    "domain": "repeated-polygonal",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "GridReplanner",
+    "category": "problem-model-api",
+    "role": "primary",
+    "domain": "dynamic-grid-replanning",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "src/lib.rs",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "InterpolatedGridReplanner",
+    "category": "problem-model-api",
+    "role": "primary",
+    "domain": "interpolated-replanning",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "src/lib.rs",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "InterpolatedMovingGoalReplanner",
+    "category": "problem-model-api",
+    "role": "primary",
+    "domain": "interpolated-replanning",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "src/lib.rs",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "PreparedNavmeshBuilder",
+    "category": "problem-model-api",
+    "role": "supporting",
+    "domain": "exact-navmesh",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "Bfs",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "AStar",
+    "category": "direct-solver-entrypoint",
+    "role": "primary",
+    "domain": "grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "BidirectionalBfs",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "Dijkstra",
+    "category": "direct-solver-entrypoint",
+    "role": "primary",
+    "domain": "weighted-grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "JumpPointSearch",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "RectangularSymmetryReduction",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "ThetaStar",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "any-angle-grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "src/lib.rs",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "LazyThetaStar",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "any-angle-grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "src/lib.rs",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "Anya",
+    "category": "direct-solver-entrypoint",
+    "role": "primary",
+    "domain": "any-angle-grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "LifelongPlanningAStar",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "dynamic-grid-replanning",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "src/lib.rs",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "DStarLite",
+    "category": "direct-solver-entrypoint",
+    "role": "primary",
+    "domain": "dynamic-grid-replanning",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "FieldDStar",
+    "category": "direct-solver-entrypoint",
+    "role": "primary",
+    "domain": "interpolated-replanning",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "VisibilityGraph",
+    "category": "direct-solver-entrypoint",
+    "role": "primary",
+    "domain": "exact-polygonal",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "TopologicalFractureSearch",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "exact-polygonal",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "Polyanya",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "exact-navmesh",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "TRAStarBuilder",
+    "category": "direct-solver-entrypoint",
+    "role": "primary",
+    "domain": "exact-navmesh",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "README.md",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "TRAStarWaypointDatabasePolicyProfileBuilder",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "exact-navmesh",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "src/lib.rs",
+    "example_command": null,
+    "artifact_path": null
+  },
+  {
+    "surface_name": "SolverPortfolio::recommend",
+    "category": "recommendation",
+    "role": "supporting",
+    "domain": "solver-portfolio",
+    "source_path": "src/solver_portfolio.rs",
+    "primary_doc_path": "README.md",
+    "example_command": "cargo run --example solver_portfolio_api",
+    "artifact_path": null
+  },
+  {
+    "surface_name": "SolverPortfolio::catalog",
+    "category": "quick-reference",
+    "role": "supporting",
+    "domain": "solver-portfolio",
+    "source_path": "src/solver_portfolio.rs",
+    "primary_doc_path": "docs/solver-portfolio-integration-guide-v0.md",
+    "example_command": "cargo run --example solver_portfolio_catalog",
+    "artifact_path": "artifacts/solver-portfolios/solver-portfolio-catalog-v0.json"
+  },
+  {
+    "surface_name": "Solver portfolio integration guide",
+    "category": "quick-reference",
+    "role": "supporting",
+    "domain": "solver-portfolio",
+    "source_path": "docs/solver-portfolio-integration-guide-v0.md",
+    "primary_doc_path": "docs/solver-portfolio-integration-guide-v0.md",
+    "example_command": "cargo run --example solver_portfolio_integration_guide",
+    "artifact_path": null
+  },
+  {
+    "surface_name": "ConsumerSurfaceIndex::catalog",
+    "category": "discovery",
+    "role": "supporting",
+    "domain": "consumer-discovery",
+    "source_path": "src/consumer_surface_index.rs",
+    "primary_doc_path": "docs/consumer-surface-index-v0.md",
+    "example_command": "cargo run --example capture_consumer_surface_index",
+    "artifact_path": "artifacts/catalogs/consumer-surface-index-v0.json"
+  },
+  {
+    "surface_name": "InterpolatedReplanningCaptureCatalog::catalog",
+    "category": "capture-report",
+    "role": "supporting",
+    "domain": "interpolated-replanning",
+    "source_path": "src/replanning_capture_catalog.rs",
+    "primary_doc_path": "docs/interpolated-replanning-capture-catalog-v0.md",
+    "example_command": "cargo run --example capture_interpolated_replanning_capture_catalog",
+    "artifact_path": "artifacts/replanning/interpolated-replanning-capture-catalog-v0.json"
+  }
+]

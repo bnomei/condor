@@ -1,3 +1,19 @@
+//! Interpolated dynamic replanning surface that matches the watch-only portfolio mention.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{FieldDStar, Grid, InterpolatedGridReplanner, replanning::InterpolatedSearchRequest};
+//!
+//! let mut replanner = FieldDStar::new();
+//! let grid = Grid::new(3, 3);
+//! let request = InterpolatedSearchRequest::new(
+//!     condor::polygonal::Point2::new(0.5, 0.5),
+//!     condor::polygonal::Point2::new(2.5, 2.5),
+//! );
+//! let result = replanner.initialize(&grid, request);
+//! assert!(result.expected_kind() != condor::replanning::InterpolatedExpectedKind::InvalidStart);
+//! ```
 use crate::{
     grid::{Cell, Grid},
     point::Point,

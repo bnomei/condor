@@ -1,3 +1,22 @@
+//! Any-angle grid pathfinder that mirrors the documented [`crate::SolverPortfolio`] pick.
+//!
+//! `Anya` delegates to `ThetaStar` and shares the same Euclidean legality semantics
+//! without new movement models.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{
+//!     AnyAnglePathfinder, AnyAngleSearchRequest, Anya, Grid, Point2, SolverPortfolio,
+//!     SolverUseCase,
+//! };
+//!
+//! let recommendation = SolverPortfolio::recommend(SolverUseCase::AnyAngleGrid);
+//! assert_eq!(recommendation.solver(), "Anya");
+//! let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(2.0, 2.0));
+//! let result = Anya.search(&Grid::new(3, 3), request);
+//! assert!(result.is_found());
+//! ```
 use crate::{
     Grid,
     algorithms::theta_star::ThetaStar,

@@ -1,12 +1,37 @@
+//! Catalog of the shipped interpolated replanning capture/report surfaces.
+//!
+//! This is a transparency surface over the fixed-goal, moving-goal,
+//! partial-path, and fallback capture families that the repo already emits.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{
+//!     InterpolatedReplanningCaptureCatalog,
+//!     InterpolatedReplanningCaptureFamily,
+//! };
+//!
+//! let rows = InterpolatedReplanningCaptureCatalog::catalog();
+//! assert!(rows
+//!     .iter()
+//!     .any(|row| row.family() == InterpolatedReplanningCaptureFamily::FixedGoal));
+//! ```
+
+/// Interpolated replanning trace family represented in the capture catalog.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterpolatedReplanningCaptureFamily {
+    /// Fixed-goal replanning captures.
     FixedGoal,
+    /// Moving-goal replanning captures.
     MovingGoal,
+    /// Partial-path replanning captures.
     PartialPath,
+    /// Fallback replanning captures.
     Fallback,
 }
 
 impl InterpolatedReplanningCaptureFamily {
+    /// Returns the stable slug used in exported capture artifacts.
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
@@ -18,13 +43,17 @@ impl InterpolatedReplanningCaptureFamily {
     }
 }
 
+/// Stage within an interpolated replanning capture family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterpolatedReplanningCaptureStage {
+    /// Shared family foundation capture.
     Foundation,
+    /// Direct `FieldDStar` capture on the same family.
     FieldDStar,
 }
 
 impl InterpolatedReplanningCaptureStage {
+    /// Returns the stable artifact label for this stage.
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
@@ -34,6 +63,7 @@ impl InterpolatedReplanningCaptureStage {
     }
 }
 
+/// One exported interpolated replanning capture surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InterpolatedReplanningCaptureSurface {
     family: InterpolatedReplanningCaptureFamily,
@@ -45,31 +75,37 @@ pub struct InterpolatedReplanningCaptureSurface {
 }
 
 impl InterpolatedReplanningCaptureSurface {
+    /// Returns the capture family.
     #[must_use]
     pub const fn family(self) -> InterpolatedReplanningCaptureFamily {
         self.family
     }
 
+    /// Returns the stage within the family.
     #[must_use]
     pub const fn stage(self) -> InterpolatedReplanningCaptureStage {
         self.stage
     }
 
+    /// Returns the CLI capture target used to produce the artifact.
     #[must_use]
     pub const fn capture_target(self) -> &'static str {
         self.capture_target
     }
 
+    /// Returns the canonical pack identifier behind this capture.
     #[must_use]
     pub const fn pack_id(self) -> &'static str {
         self.pack_id
     }
 
+    /// Returns the tracked artifact path for this capture surface.
     #[must_use]
     pub const fn artifact_path(self) -> &'static str {
         self.artifact_path
     }
 
+    /// Returns the short rationale for keeping this capture on record.
     #[must_use]
     pub const fn rationale(self) -> &'static str {
         self.rationale
@@ -143,10 +179,26 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
     },
 ];
 
+/// Static catalog over Condor's interpolated replanning capture surfaces.
+///
+/// # Examples
+///
+/// ```
+/// use condor::{
+///     InterpolatedReplanningCaptureCatalog,
+///     InterpolatedReplanningCaptureStage,
+/// };
+///
+/// let rows = InterpolatedReplanningCaptureCatalog::catalog();
+/// assert!(rows
+///     .iter()
+///     .any(|row| row.stage() == InterpolatedReplanningCaptureStage::FieldDStar));
+/// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct InterpolatedReplanningCaptureCatalog;
 
 impl InterpolatedReplanningCaptureCatalog {
+    /// Returns the static interpolated replanning capture catalog.
     #[must_use]
     pub const fn catalog() -> &'static [InterpolatedReplanningCaptureSurface] {
         &INTERPOLATED_REPLANNING_CAPTURE_CATALOG

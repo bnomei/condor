@@ -1,10 +1,28 @@
+//! Discovery catalog for Condor's public-facing productization surfaces.
+//!
+//! Use this when tooling or docs need to enumerate the higher-level user
+//! surfaces built on top of the crate's solver APIs.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::ConsumerSurfaceIndex;
+//!
+//! let entries = ConsumerSurfaceIndex::catalog();
+//! assert!(entries.iter().any(|entry| entry.packet_id() == "solver-portfolio-api-v0"));
+//! ```
+
+/// Top-level domain for a consumer-facing discovery surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConsumerSurfaceDomain {
+    /// Solver-selection and recommendation surfaces.
     SolverPortfolio,
+    /// Replanning discovery or capture surfaces.
     Replanning,
 }
 
 impl ConsumerSurfaceDomain {
+    /// Returns the stable slug used in exported discovery artifacts.
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
@@ -14,15 +32,21 @@ impl ConsumerSurfaceDomain {
     }
 }
 
+/// Kind of consumer-facing surface tracked in the index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConsumerSurfaceKind {
+    /// A direct recommendation API surface.
     RecommendationApi,
+    /// A narrative guide intended for human onboarding.
     IntegrationGuide,
+    /// A reusable catalog surface.
     Catalog,
+    /// A machine-readable export surface.
     CatalogExport,
 }
 
 impl ConsumerSurfaceKind {
+    /// Returns the stable artifact label for this kind.
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
@@ -34,6 +58,7 @@ impl ConsumerSurfaceKind {
     }
 }
 
+/// One discovery row in the consumer-surface index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConsumerSurfaceEntry {
     packet_id: &'static str,
@@ -47,41 +72,49 @@ pub struct ConsumerSurfaceEntry {
 }
 
 impl ConsumerSurfaceEntry {
+    /// Returns the packet that introduced this discovery surface.
     #[must_use]
     pub const fn packet_id(self) -> &'static str {
         self.packet_id
     }
 
+    /// Returns the top-level domain for this surface.
     #[must_use]
     pub const fn domain(self) -> ConsumerSurfaceDomain {
         self.domain
     }
 
+    /// Returns the kind of discovery surface.
     #[must_use]
     pub const fn kind(self) -> ConsumerSurfaceKind {
         self.kind
     }
 
+    /// Returns the canonical human-readable doc path.
     #[must_use]
     pub const fn doc_path(self) -> &'static str {
         self.doc_path
     }
 
+    /// Returns the primary Rust entrypoint, if the surface has one.
     #[must_use]
     pub const fn rust_entrypoint(self) -> Option<&'static str> {
         self.rust_entrypoint
     }
 
+    /// Returns a runnable example command, if the surface ships one.
     #[must_use]
     pub const fn example_command(self) -> Option<&'static str> {
         self.example_command
     }
 
+    /// Returns the machine-readable artifact path, if present.
     #[must_use]
     pub const fn artifact_path(self) -> Option<&'static str> {
         self.artifact_path
     }
 
+    /// Returns the short public rationale for why this surface exists.
     #[must_use]
     pub const fn rationale(self) -> &'static str {
         self.rationale
@@ -143,10 +176,23 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 5] = [
     },
 ];
 
+/// Static discovery index over Condor's consumer-facing surfaces.
+///
+/// # Examples
+///
+/// ```
+/// use condor::{ConsumerSurfaceIndex, ConsumerSurfaceKind};
+///
+/// let entries = ConsumerSurfaceIndex::catalog();
+/// assert!(entries
+///     .iter()
+///     .any(|entry| entry.kind() == ConsumerSurfaceKind::CatalogExport));
+/// ```
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ConsumerSurfaceIndex;
 
 impl ConsumerSurfaceIndex {
+    /// Returns the static discovery catalog.
     #[must_use]
     pub const fn catalog() -> &'static [ConsumerSurfaceEntry] {
         &CONSUMER_SURFACE_INDEX

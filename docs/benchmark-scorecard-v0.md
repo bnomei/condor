@@ -1,0 +1,43 @@
+# Benchmark Scorecard v0
+
+This scorecard lays out which curated Condor surfaces currently have benchmark
+or capture artifacts and where gaps remain. The goal is transparency, not a new
+performance ranking or benchmark driver.
+
+## Scorecard highlights
+
+| Surface | Status | Artifact / Capture | Gap note |
+| --- | --- | --- | --- |
+| Static grid search (AStar/BFS) | covered | `artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json` | |
+| Weighted grid search (Dijkstra) | covered | `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json` | |
+| Any-angle grid paths (Anya) | covered | `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json` | |
+| Exact polygonal scenes (VisibilityGraph) | covered | `artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json` | |
+| Repeated polygonal queries (ContinuousShortestPathMap) | gap | (no artifact yet) | No shipped ContinuousShortestPathMap artifact yet; reuse still relies on existing fixtures. |
+| Exact navmesh routing (TRAStarBuilder/TA*) | covered | `artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json` | |
+| Dynamic grid replanning (D* Lite) | capture-only | capture target `d-star-lite` | |
+| Interpolated dynamic replanning (FieldDStar) | capture-only | capture target `field-d-star` | |
+| Solver portfolio catalog | covered | `artifacts/solver-portfolios/solver-portfolio-catalog-v0.json` | |
+| Interpolated replanning capture catalog | covered | `artifacts/replanning/interpolated-replanning-capture-catalog-v0.json` | |
+
+## Exporting the scorecard
+
+```
+cargo run --example capture_benchmark_scorecard
+```
+
+This example writes the same table to
+`artifacts/catalogs/benchmark-scorecard-v0.json` so tooling, docs, and other
+projects can consume the coverage baseline directly.
+
+## Interpretation
+
+- `covered` rows share a canonical artifact that backs the claim for that
+  surface.
+- `capture-only` rows rely on trace/capture artifact packs (for example,
+  D* Lite and FieldDStar) rather than a dedicated benchmark scenario pack.
+- `gap` rows explicitly call out missing artifacts so the public story does not
+  pretend the repo already solves a measure of coverage for that surface.
+
+Link this scorecard from the README and from the release/stability packets so
+external adopters immediately see where Condor already publishes proof and
+where follow-on work is still pending.

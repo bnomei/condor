@@ -1,3 +1,16 @@
+//! Dynamic grid replanning entrypoint backed by the Lifelong Planning A* implementation.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{DStarLite, Grid, Point, SearchRequest, GridReplanner};
+//!
+//! let mut replanner = DStarLite::default();
+//! let grid = Grid::new(3, 3);
+//! let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
+//! let initial = replanner.initialize(&grid, request);
+//! assert!(initial.is_found());
+//! ```
 use crate::algorithms::lifelong_planning_astar::LifelongPlanningAStar;
 use crate::{
     grid::Grid,
@@ -6,6 +19,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+/// Grid replanner exposing the D* Lite flavor of lifelong planning A*.
 pub struct DStarLite {
     replanner: LifelongPlanningAStar,
 }

@@ -1,0 +1,65 @@
+use std::error::Error;
+
+use condor::{
+    AStar, Cell, ContinuousShortestPathMap, Grid, NavmeshPathfinder, Pathfinder, Point, Point2,
+    Polyanya, Polygon, PolygonPathfinder, PolygonScene, PolygonSearchRequest,
+    PolygonShortestPathMap, PolygonShortestPathMapBuilder, SearchRequest, SolverPortfolio,
+    SolverUseCase, VisibilityGraph, load_navmesh_fixture_pack,
+};
+
+#[test]
+fn quickstart_suite_v0_smoke() -> Result<(), Box<dyn Error>> {
+    let recommendation = SolverPortfolio::recommend(SolverUseCase::StaticUnweightedGrid);
+    assert_eq!(recommendation.solver_surface().public_entrypoint(), "AStar");
+
+    let mut grid = Grid::new(5, 5);
+    grid.set_cell(Point::new(2, 2), Cell::Blocked);
+    let grid_result = AStar.search(
+        &grid,
+        SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
+    );
+    assert!(grid_result.is_found());
+
+    let scene = build_polygon_scene();
+    scene.validate(PolygonSearchRequest::new(
+        Point2::new(0.5, 0.5),
+        Point2::new(4.5, 4.5),
+    ))?;
+    let poly_result = VisibilityGraph.search(
+        &scene,
+        PolygonSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(4.5, 4.5)),
+    );
+    assert!(poly_result.is_found());
+
+    let map = ContinuousShortestPathMap.preprocess(&scene, Point2::new(0.5, 0.5))?;
+    let map_result = map.query(Point2::new(4.5, 2.5));
+    assert!(map_result.is_found());
+
+    let pack = load_navmesh_fixture_pack()?;
+    let fixture = &pack.fixtures[0];
+    let pathfinder = Polyanya;
+    let navmesh_result = pathfinder.search(&fixture.navmesh, fixture.query);
+    assert_eq!(
+        navmesh_result.is_found(),
+        matches!(
+            fixture.oracle,
+            condor::NavmeshFixtureOracle::ExactPath { .. }
+        )
+    );
+
+    Ok(())
+}
+
+fn build_polygon_scene() -> PolygonScene {
+    let bounds = condor::polygonal::WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(6.0, 6.0));
+    let blocker = Polygon::new(vec![
+        Point2::new(2.0, 1.0),
+        Point2::new(3.0, 1.0),
+        Point2::new(3.0, 3.0),
+        Point2::new(2.0, 3.0),
+    ]);
+    PolygonScene {
+        world_bounds: bounds,
+        obstacles: vec![blocker],
+    }
+}

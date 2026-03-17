@@ -1,3 +1,16 @@
+//! Dijkstra's algorithm over the shared grid contract.
+//!
+//! # Examples
+//!
+//! ```
+//! use condor::{Dijkstra, Grid, Pathfinder, Point, SearchRequest};
+//!
+//! let mut grid = Grid::new(5, 1);
+//! let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 0));
+//! let result = Dijkstra.search(&grid, request);
+//! assert!(result.is_found());
+//! assert_eq!(result.stats.path_cost, Some(4));
+//! ```
 use std::{cmp::Ordering, collections::BinaryHeap};
 
 use crate::{
@@ -6,6 +19,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
+/// Weighted-grid solver that implements Dijkstra's algorithm.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Dijkstra;
 

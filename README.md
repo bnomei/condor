@@ -144,16 +144,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Public API Entry Points
 
-Most consumers will import from the crate root in [`src/lib.rs`](src/lib.rs):
+The curated entrypoint map in [`docs/public-api-curation-v0.md`](docs/public-api-curation-v0.md)
+names the literal crate-root imports that matter. All of the following groups remain the
+preferred external entrypoints for the stated problem models:
 
-- grid: `Grid`, `Point`, `SearchRequest`, `Pathfinder`
-- polygonal: `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`
-- navmesh: `Navmesh`, `NavmeshQuery`, `NavmeshPathfinder`
-- recommendation facade: `SolverPortfolio`, `SolverUseCase`,
-  `SolverPortfolioRecommendation`, `SolverSurface`
-- algorithms: `Bfs`, `AStar`, `BidirectionalBfs`, `Dijkstra`,
-  `JumpPointSearch`, `RectangularSymmetryReduction`, `VisibilityGraph`,
-  `TopologicalFractureSearch`, `Polyanya`
+### Primary entrypoints by problem model
+- **Grid and dynamic-grid pathfinding:** `Grid`, `Point`, `SearchRequest`, `Pathfinder`, `AStar`, `Dijkstra`, `Bfs`, `BidirectionalBfs`, `JumpPointSearch`, `RectangularSymmetryReduction`, `GridReplanner`, and `DStarLite`.
+- **Any-angle grid paths:** `AnyAnglePathfinder`, `ThetaStar`, `LazyThetaStar`, and `Anya`.
+- **Polygonal scenes:** `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`, `VisibilityGraph`, and `ContinuousShortestPathMap`.
+- **Navmesh routing:** `Navmesh`, `NavmeshQuery`, `NavmeshPathfinder`, `PreparedNavmeshBuilder`, and `TRAStarBuilder`.
+- **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
+
+### Supporting recommendation, discovery, and capture surfaces
+- `docs/solver-portfolio-integration-guide-v0.md` shows how to bridge the recommendations into the curated entrypoints.
+- `ConsumerSurfaceIndex::catalog` indexes the recommendation, guide, catalog, and export packets.
+- `InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
+- `PublicSurfaceAudit::catalog` publishes the audit baseline that anchors this curation.
 
 ## Best Current Picks
 
@@ -187,7 +193,7 @@ assert_eq!(
 ```
 
 For the canonical recommendation-to-usage bridge, see
-[`docs/solver-portfolio-integration-guide-v0.md`](docs/solver-portfolio-integration-guide-v0.md)
+[`docs/solver-portfolio-integration-guide-v0.md`](docs/solver-portfolio-integration-guide-v0.md).
 
 For the current fixed-goal / moving-goal / partial-path / fallback interpolated
 capture matrix, see
@@ -198,6 +204,36 @@ consumer packets, see
 [`docs/consumer-surface-index-v0.md`](docs/consumer-surface-index-v0.md).
 and the runnable example
 [`examples/solver_portfolio_integration_guide.rs`](examples/solver_portfolio_integration_guide.rs).
+
+For a canonical audit baseline over the current external-facing crate,
+recommendation, discovery, and capture surfaces, see
+[`docs/public-surface-audit-v0.md`](docs/public-surface-audit-v0.md).
+
+For a guided onboarding path that follows the curated entrypoint map,
+read [`docs/quickstart-suite-v0.md`](docs/quickstart-suite-v0.md) and run
+[`cargo run --example quickstart_suite`](examples/quickstart_suite.rs). This
+quickstart touches the solver portfolio, grid search, polygonal query, repeated
+polygon map, and navmesh usage in the curated order before you move on to
+benchmarks, scorecards, and stability docs.
+
+For transparency about the current benchmark/report coverage, read
+[`docs/benchmark-scorecard-v0.md`](docs/benchmark-scorecard-v0.md) and run
+[`cargo run --example capture_benchmark_scorecard`](examples/capture_benchmark_scorecard.rs)
+to emit `artifacts/catalogs/benchmark-scorecard-v0.json`.
+
+For explicit readiness guidance, read
+[`docs/stability-matrix-v0.md`](docs/stability-matrix-v0.md) and run
+[`cargo run --example capture_stability_matrix`](examples/capture_stability_matrix.rs)
+to export `artifacts/catalogs/stability-matrix-v0.json`. The matrix clarifies
+which surfaces are stable defaults, which remain watch-only, and which serve
+as supporting discovery assets.
+
+Before declaring a release, read
+[`docs/release-readiness-v0.md`](docs/release-readiness-v0.md) and run
+[`cargo run --example capture_release_readiness`](examples/capture_release_readiness.rs)
+to regenerate `artifacts/catalogs/release-readiness-v0.json`. That doc and
+artifact keep the manual pre-release checklist explicit without claiming the
+crate is already published.
 
 If you need the full current recommendation matrix for tooling, docs, or other
 consumer-facing surfaces, use `SolverPortfolio::catalog()`.
