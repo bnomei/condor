@@ -381,3 +381,26 @@ Current state:
 - 2026-03-16: `loops/grand-plan-integration/` `C031` reranked after `interpolated-replanning-capture-catalog-v0` landed and closed `blocked`; practical-navmesh, replanning, and broader ecosystem/productization follow-ons still remain family-level and no further implementation-ready packet is emitted.
 - 2026-03-16: `consumer-surface-index-v0` is now implemented and validated through `src/consumer_surface_index.rs`, `src/lib.rs`, `examples/capture_consumer_surface_index.rs`, `tests/consumer_surface_index_v0.rs`, `docs/consumer-surface-index-v0.md`, `README.md`, canonical artifact `artifacts/catalogs/consumer-surface-index-v0.json`, and `specs/consumer-surface-index-v0/tasks.md`.
 - 2026-03-16: `loops/grand-plan-integration/` `C032` reranked after `consumer-surface-index-v0` landed and closed `blocked`; `practical-navmesh`, `replanning`, and broader `ecosystem/productization` follow-ons still remain family-level and no further implementation-ready packet is emitted.
+
+- 2026-03-17: Emitted the next post-`public-readiness` future-wave branch as a
+  concrete ordered spec chain:
+  - `07-community-benchmark-atlas-v0`: widen Condor's benchmark identity
+    through community datasets such as Moving AI and cross-representation
+    flagship sets such as Iron Harvest.
+  - `08-condor-lab-tui-v0`: add one interactive terminal workspace for browsing
+    current solver picks, fixtures, captures, and benchmark artifacts.
+  - `09-preprocessed-grid-foundation-v0`: add the reusable static-grid
+    preprocessing substrate for future subgoal, hierarchical, and database-
+    backed solver families.
+  - `10-mapf-foundation-v0`: add the first bounded multi-agent pathfinding
+    problem-model, fixture, oracle, and benchmark substrate.
+  - `11-dynamic-navmesh-update-foundation-v0`: add the mutable navmesh
+    update/requery substrate for future dynamic and tactical navmesh routing.
+  - `12-benchmark-progress-tracker-v0`: add one public progress-tracker surface
+    over Condor's benchmark domains, standings, and open gaps.
+
+- 2026-03-17: This future-wave chain is intentionally ordered above further
+  practical-navmesh micro-policy descendants and further narrow replanning
+  descendants. The repo's next high-value work is broader datasets, stronger
+  interactive tooling, and new problem families, not more family-level
+  narrowing inside already-exhausted branches.

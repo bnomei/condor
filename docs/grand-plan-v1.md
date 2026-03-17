@@ -1574,3 +1574,61 @@ Implementation and validation are grounded in:
 -- `tests/release_readiness_v0.rs` proving the gate count, doc references, artifact routing, and manual-checklist status remain stable.
 
 The `public-readiness` chain is complete; wait for the next loop rerank or research-driven packet before opening another bounded branch.
+
+## 2026-03-17 control-plane delta (future roadmap setup)
+
+With `public-readiness` complete, the next Condor wave should optimize for
+broader benchmark coverage, stronger interactive tooling, and higher-leverage
+new problem families rather than another micro-descendant chain.
+
+This roadmap is grounded in external ecosystem signals that fit Condor's
+current shape:
+
+- community benchmark suites remain the strongest shared evaluation substrate,
+  especially Moving AI and the cross-representation Iron Harvest benchmark
+- modern Rust TUI tooling is mature enough for a serious `condor lab` workflow
+- preprocessing-heavy static-grid methods remain a high-value differentiation
+  gap, especially subgoal, hierarchical, and path-database styles
+- MAPF is a mature benchmarked frontier with a clear problem model and shared
+  datasets
+- dynamic navmesh updates and real-time replanning remain a strategically
+  strong extension of the current exact/practical navmesh lane
+- public benchmark tracking now offers more value than producing more raw
+  artifact volume alone
+
+The emitted bounded order for the next roadmap wave is:
+
+1. `07-community-benchmark-atlas-v0`
+2. `08-condor-lab-tui-v0`
+3. `09-preprocessed-grid-foundation-v0`
+4. `10-mapf-foundation-v0`
+5. `11-dynamic-navmesh-update-foundation-v0`
+6. `12-benchmark-progress-tracker-v0`
+
+Why this order:
+
+- `07-community-benchmark-atlas-v0` strengthens Condor's benchmark identity
+  immediately and creates shared substrate for later solver and tracker work.
+- `08-condor-lab-tui-v0` productizes the current public surfaces into one
+  interactive research and debugging workspace.
+- `09-preprocessed-grid-foundation-v0` opens the highest-value static-grid
+  acceleration lane without prematurely selecting one algorithm family.
+- `10-mapf-foundation-v0` establishes a new major problem model only after the
+  benchmark story is widened and the single-agent surface is easier to inspect.
+- `11-dynamic-navmesh-update-foundation-v0` turns the current navmesh lane
+  toward live updates and replanning instead of narrower cache-policy leaves.
+- `12-benchmark-progress-tracker-v0` is best staged after the widened atlas
+  and new lanes have a clearer set of externally relevant benchmark surfaces to
+  summarize.
+
+This roadmap intentionally defers:
+
+- further practical-navmesh micro-policy descendants
+- further narrow replanning descendants without a clearer public-facing use
+  case
+- broader packaging abstraction work that does not strengthen datasets, tooling,
+  or new solver families
+
+The new execution-ready packets are emitted under `specs/07-` through
+`specs/12-` and are now the concrete next branch after the completed
+`public-readiness` chain.

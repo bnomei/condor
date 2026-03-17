@@ -1,12 +1,20 @@
 [package]
-name = "condor"
+name = "condor-pathfinding"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.93"
-description = "A small pathfinding library scaffold for iterative algorithm experiments."
-license = "MIT OR Apache-2.0"
+description = "Rust pathfinding library for grids, polygonal scenes, navmeshes, and replanning."
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/bnomei/condor"
+homepage = "https://github.com/bnomei/condor"
+documentation = "https://docs.rs/condor-pathfinding"
+keywords = ["pathfinding", "navmesh", "polygonal", "replanning", "astar"]
+categories = ["algorithms", "game-development", "science"]
+exclude = ["artifacts/**", "loops/**", "specs/**", "target/**"]
 
 [lib]
+name = "condor"
 bench = false
 
 [dependencies]

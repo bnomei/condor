@@ -1,4 +1,12 @@
-# Condor
+# condor
+
+[![Crates.io Version](https://img.shields.io/crates/v/condor-pathfinding)](https://crates.io/crates/condor-pathfinding)
+[![CI](https://img.shields.io/github/actions/workflow/status/bnomei/condor/ci.yml?branch=main)](https://github.com/bnomei/condor/actions/workflows/ci.yml)
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json&style=flat)](https://codspeed.io/bnomei/condor?utm_source=badge)
+[![Crates.io Downloads](https://img.shields.io/crates/d/condor-pathfinding)](https://crates.io/crates/condor-pathfinding)
+[![License](https://img.shields.io/github/license/bnomei/condor)](https://github.com/bnomei/condor/blob/main/LICENSE)
+[![Discord](https://flat.badgen.net/badge/discord/bnomei?color=7289da&icon=discord&label)](https://discordapp.com/users/bnomei)
+[![Buymecoffee](https://flat.badgen.net/badge/icon/donate?icon=buymeacoffee&color=FF813F&label)](https://www.buymeacoffee.com/bnomei)
 
 Condor is a Rust pathfinding library for comparing multiple algorithm families
 across grid maps, weighted grids, exact polygonal scenes, and deterministic
@@ -267,3 +275,22 @@ wired into the benchmark/report pipeline.
 - `cargo run --example capture_benchmark_report -- uniform bfs`
 - `cargo run --example capture_benchmark_report -- atlas astar`
 - `cargo run --example capture_benchmark_report -- navmesh polyanya`
+
+## Roadmap
+
+Condor's next wave is less about adding one more narrow variant and more about
+making the library broader, easier to inspect, and stronger on shared
+benchmarks.
+
+- [ ] Broaden the benchmark atlas with community datasets such as Moving AI and
+      cross-representation sets like Iron Harvest.
+- [ ] Add `condor lab`, an interactive terminal workspace for browsing
+      fixtures, solver picks, captures, and benchmark artifacts.
+- [ ] Add faster preprocessed static-grid solver families such as subgoal,
+      hierarchical, and database-backed approaches.
+- [ ] Add multi-agent pathfinding support on top of standard benchmark
+      assumptions and datasets.
+- [ ] Add dynamic and tactical navmesh routing, including update-aware mesh
+      handling and replanning.
+- [ ] Add a public benchmark tracker that makes progress, gaps, and standings
+      easier to inspect than raw artifacts alone.

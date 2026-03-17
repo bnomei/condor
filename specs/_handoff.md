@@ -1,6 +1,6 @@
 # Program handoff
 
-Last updated: 2026-03-17T08:58:26Z
+Last updated: 2026-03-17T12:30:44Z
 
 ## Current focus
 - `moving-goal-replanning-foundation-v0` is implemented and validated as the
@@ -130,7 +130,7 @@ Last updated: 2026-03-17T08:58:26Z
 - (none)
 
 ## Next ready tasks
-- `release-readiness-v0/T001` after `stability-matrix-v0`
+- `07-community-benchmark-atlas-v0/T001`
 
 ## Pending verification
 - `scenario-pack-manifest-v0/T001`: mayor verification passed
@@ -685,3 +685,13 @@ Last updated: 2026-03-17T08:58:26Z
   implemented and validated through `src/replanning.rs`, `src/lib.rs`,
   `examples/capture_replan_report.rs`, and
   `tests/interpolated_replanning_shared_result_surface_v0.rs`.
+
+## 2026-03-17 roadmap setup
+- `future-expansion` is now the next emitted branch after the completed
+  `public-readiness` chain.
+- The execution-ready order is:
+  `07-community-benchmark-atlas-v0` -> `08-condor-lab-tui-v0` ->
+  `09-preprocessed-grid-foundation-v0` -> `10-mapf-foundation-v0` ->
+  `11-dynamic-navmesh-update-foundation-v0` ->
+  `12-benchmark-progress-tracker-v0`.
+- `07-community-benchmark-atlas-v0` is the exact next packet to reserve.
