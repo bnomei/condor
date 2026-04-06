@@ -7,12 +7,15 @@ const MANIFEST: &str = include_str!("../fixtures/benchmark_scenario_pack_v0.toml
 const WEIGHTED_MANIFEST: &str =
     include_str!("../fixtures/weighted_benchmark_scenario_pack_v0.toml");
 const ATLAS_MANIFEST: &str = include_str!("../fixtures/atlas_scenario_pack_v0.toml");
+const COMMUNITY_DERIVED_MANIFEST: &str =
+    include_str!("../fixtures/community_benchmark_derived_scenario_pack_v0.toml");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScenarioPackKind {
     Uniform,
     Weighted,
     Atlas,
+    CommunityDerived,
 }
 
 impl ScenarioPackKind {
@@ -21,6 +24,7 @@ impl ScenarioPackKind {
             Self::Uniform => load_scenario_pack(),
             Self::Weighted => load_weighted_scenario_pack(),
             Self::Atlas => load_atlas_scenario_pack(),
+            Self::CommunityDerived => load_community_benchmark_derived_scenario_pack(),
         }
     }
 }
@@ -131,6 +135,11 @@ pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Er
 
 pub fn load_atlas_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(ATLAS_MANIFEST)
+}
+
+pub fn load_community_benchmark_derived_scenario_pack()
+-> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    load_scenario_pack_from_str(COMMUNITY_DERIVED_MANIFEST)
 }
 
 fn load_scenario_pack_from_str(manifest: &str) -> Result<BenchmarkScenarioPack, Box<dyn Error>> {

@@ -16,6 +16,14 @@
     "rationale": "Fixed weighted benchmark pack documents the current Dijkstra coverage."
   },
   {
+    "surface": "Community-derived grid stress pack (AStar)",
+    "coverage_status": "Covered",
+    "artifact_path": "artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json",
+    "capture_target": null,
+    "gap_note": null,
+    "rationale": "Condor-owned derived families informed by Moving AI and Iron Harvest now have a canonical public benchmark artifact."
+  },
+  {
     "surface": "Any-angle grid paths (Anya)",
     "coverage_status": "Covered",
     "artifact_path": "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",

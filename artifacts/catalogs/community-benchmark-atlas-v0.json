@@ -1,0 +1,138 @@
+{
+  "packet_id": "community-benchmark-atlas-v0",
+  "manifest_path": "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+  "families": [
+    {
+      "family_id": "mai-rts-frontier",
+      "display_name": "Moving AI RTS Frontier",
+      "source_name": "Moving AI Benchmarks",
+      "source_url": "https://www.movingai.com/benchmarks/",
+      "citation": "Nathan Sturtevant, Benchmarks for Grid-Based Pathfinding (2012)",
+      "derivation_mode": "derived",
+      "supported_problem_models": [
+        "grid"
+      ],
+      "manifest_path": "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+      "local_fixture_status": "staged-local-fixtures",
+      "inspiration_note": "Derived from Moving AI's RTS-style low-linearity frontier layouts and bucketed scenario-selection discipline; not an official Moving AI map.",
+      "rationale": "Broader frontier and flank-route pressure for Condor's current grid harness."
+    },
+    {
+      "family_id": "ih-raster-choke",
+      "display_name": "Iron Harvest Raster Choke",
+      "source_name": "Iron Harvest Benchmarks",
+      "source_url": "https://benchmarks.pathfinding.ai/2d-benchmarks/grid-maps/",
+      "citation": "Harabor, Hechenberger, Jahn, Benchmarks for Pathfinding Search: Iron Harvest (2022)",
+      "derivation_mode": "inspired",
+      "supported_problem_models": [
+        "grid"
+      ],
+      "manifest_path": "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+      "local_fixture_status": "staged-local-fixtures",
+      "inspiration_note": "Inspired by Iron Harvest rasterization-sensitive choke pressure and cross-surface intent; uses only Condor-owned local fixtures.",
+      "rationale": "Choke and detour pressure that later polygonal and navmesh lanes can mirror without redistributing upstream assets."
+    }
+  ],
+  "scenarios": [
+    {
+      "family_id": "mai-rts-frontier",
+      "scenario_id": "mai-rts-frontier-96x64",
+      "benchmark_path": "community/mai-rts-frontier/mai-rts-frontier-96x64",
+      "manifest_path": "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+      "local_availability": true,
+      "width": 96,
+      "height": 64,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Derived from Moving AI RTS-style low-linearity fronts with long flank routes and sparse corridor commitment",
+      "start": [
+        0,
+        8
+      ],
+      "goal": [
+        95,
+        55
+      ],
+      "source_name": "Moving AI Benchmarks",
+      "source_url": "https://www.movingai.com/benchmarks/",
+      "citation": "Nathan Sturtevant, Benchmarks for Grid-Based Pathfinding (2012)",
+      "derivation_mode": "derived",
+      "inspiration_note": "Derived from Moving AI's RTS-style low-linearity frontier layouts and bucketed scenario-selection discipline; not an official Moving AI map."
+    },
+    {
+      "family_id": "mai-rts-frontier",
+      "scenario_id": "mai-rts-frontier-120x72",
+      "benchmark_path": "community/mai-rts-frontier/mai-rts-frontier-120x72",
+      "manifest_path": "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+      "local_availability": true,
+      "width": 120,
+      "height": 72,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Derived from Moving AI RTS-style layouts with broader flank space and longer macro routes",
+      "start": [
+        0,
+        10
+      ],
+      "goal": [
+        119,
+        61
+      ],
+      "source_name": "Moving AI Benchmarks",
+      "source_url": "https://www.movingai.com/benchmarks/",
+      "citation": "Nathan Sturtevant, Benchmarks for Grid-Based Pathfinding (2012)",
+      "derivation_mode": "derived",
+      "inspiration_note": "Derived from Moving AI's RTS-style low-linearity frontier layouts and bucketed scenario-selection discipline; not an official Moving AI map."
+    },
+    {
+      "family_id": "ih-raster-choke",
+      "scenario_id": "ih-raster-choke-96x64",
+      "benchmark_path": "community/ih-raster-choke/ih-raster-choke-96x64",
+      "manifest_path": "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+      "local_availability": true,
+      "width": 96,
+      "height": 64,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Inspired by Iron Harvest rasterization-sensitive choke pressure with one decisive crossing and long detour exposure",
+      "start": [
+        12,
+        16
+      ],
+      "goal": [
+        84,
+        47
+      ],
+      "source_name": "Iron Harvest Benchmarks",
+      "source_url": "https://benchmarks.pathfinding.ai/2d-benchmarks/grid-maps/",
+      "citation": "Harabor, Hechenberger, Jahn, Benchmarks for Pathfinding Search: Iron Harvest (2022)",
+      "derivation_mode": "inspired",
+      "inspiration_note": "Inspired by Iron Harvest rasterization-sensitive choke pressure and cross-surface intent; uses only Condor-owned local fixtures."
+    },
+    {
+      "family_id": "ih-raster-choke",
+      "scenario_id": "ih-raster-choke-112x72",
+      "benchmark_path": "community/ih-raster-choke/ih-raster-choke-112x72",
+      "manifest_path": "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+      "local_availability": true,
+      "width": 112,
+      "height": 72,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Inspired by Iron Harvest cross-surface choke pressure with a centered pass and long approach lanes",
+      "start": [
+        16,
+        18
+      ],
+      "goal": [
+        96,
+        52
+      ],
+      "source_name": "Iron Harvest Benchmarks",
+      "source_url": "https://benchmarks.pathfinding.ai/2d-benchmarks/grid-maps/",
+      "citation": "Harabor, Hechenberger, Jahn, Benchmarks for Pathfinding Search: Iron Harvest (2022)",
+      "derivation_mode": "inspired",
+      "inspiration_note": "Inspired by Iron Harvest rasterization-sensitive choke pressure and cross-surface intent; uses only Condor-owned local fixtures."
+    }
+  ]
+}

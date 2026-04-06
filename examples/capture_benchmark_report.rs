@@ -28,6 +28,8 @@ use serde::{Deserialize, Serialize};
 const BENCHMARK_COMMAND: &str = "cargo bench --bench baseline";
 const UNIFORM_MANIFEST_PATH: &str = "fixtures/benchmark_scenario_pack_v0.toml";
 const WEIGHTED_MANIFEST_PATH: &str = "fixtures/weighted_benchmark_scenario_pack_v0.toml";
+const COMMUNITY_DERIVED_MANIFEST_PATH: &str =
+    "fixtures/community_benchmark_derived_scenario_pack_v0.toml";
 const CONTINUOUS_MANIFEST_PATH: &str = "fixtures/polygon_scene_pack_v0.toml";
 const ATLAS_MANIFEST_PATH: &str = "fixtures/atlas_scenario_pack_v0.toml";
 const NAVMESH_MANIFEST_PATH: &str = "fixtures/navmesh_benchmark_pack_v0.toml";
@@ -37,6 +39,7 @@ const ANY_ANGLE_MANIFEST_PATH: &str = "fixtures/any_angle_benchmark_pack_v0.toml
 pub enum PackKind {
     Uniform,
     Weighted,
+    CommunityDerived,
     Continuous,
     Atlas,
     Navmesh,
@@ -232,6 +235,9 @@ fn parse_pack_kind(value: &str) -> Option<PackKind> {
     match value {
         "uniform" | "scenario-pack-v0-alpha" => Some(PackKind::Uniform),
         "weighted" | "weighted-benchmark-pack-v0-alpha" => Some(PackKind::Weighted),
+        "community-derived" | "community-benchmark-derived-scenario-pack-v0-alpha" => {
+            Some(PackKind::CommunityDerived)
+        }
         "continuous" | "polygon-scene-pack-v0-alpha" => Some(PackKind::Continuous),
         "atlas" | "moving-ai-atlas-v0-alpha" => Some(PackKind::Atlas),
         "navmesh" | "navmesh-benchmark-pack-v0-alpha" => Some(PackKind::Navmesh),
@@ -244,6 +250,7 @@ fn pack_kind_name(pack_kind: PackKind) -> &'static str {
     match pack_kind {
         PackKind::Uniform => "uniform",
         PackKind::Weighted => "weighted",
+        PackKind::CommunityDerived => "community-derived",
         PackKind::Continuous => "continuous",
         PackKind::Atlas => "atlas",
         PackKind::Navmesh => "navmesh",
@@ -255,6 +262,7 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
     match pack_kind {
         PackKind::Uniform => UNIFORM_MANIFEST_PATH,
         PackKind::Weighted => WEIGHTED_MANIFEST_PATH,
+        PackKind::CommunityDerived => COMMUNITY_DERIVED_MANIFEST_PATH,
         PackKind::Continuous => CONTINUOUS_MANIFEST_PATH,
         PackKind::Atlas => ATLAS_MANIFEST_PATH,
         PackKind::Navmesh => NAVMESH_MANIFEST_PATH,
@@ -263,7 +271,7 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|community-derived|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -296,10 +304,13 @@ pub fn capture_report(
     output_path: &Path,
 ) -> Result<(), Box<dyn Error>> {
     match pack_kind {
-        PackKind::Uniform | PackKind::Weighted | PackKind::Atlas => {
+        PackKind::Uniform | PackKind::Weighted | PackKind::CommunityDerived | PackKind::Atlas => {
             let pack = match pack_kind {
                 PackKind::Uniform => condor::load_scenario_pack()?,
                 PackKind::Weighted => condor::load_weighted_scenario_pack()?,
+                PackKind::CommunityDerived => {
+                    condor::load_community_benchmark_derived_scenario_pack()?
+                }
                 PackKind::Atlas => condor::load_atlas_scenario_pack()?,
                 _ => unreachable!("grid handled in grid arm"),
             };
@@ -597,6 +608,9 @@ fn pack_id_for_kind(pack_kind: PackKind) -> Result<String, Box<dyn Error>> {
     match pack_kind {
         PackKind::Uniform => Ok(condor::load_scenario_pack()?.pack_id),
         PackKind::Weighted => Ok(condor::load_weighted_scenario_pack()?.pack_id),
+        PackKind::CommunityDerived => {
+            Ok(condor::load_community_benchmark_derived_scenario_pack()?.pack_id)
+        }
         PackKind::Atlas => Ok(condor::load_atlas_scenario_pack()?.pack_id),
         PackKind::Continuous => Ok(load_polygon_scene_pack()?.pack_id),
         PackKind::Navmesh => Ok(load_navmesh_benchmark_pack()?.pack_id),
@@ -689,6 +703,7 @@ impl AlgorithmKind {
     pub fn default_for_pack(pack_kind: PackKind) -> Self {
         match pack_kind {
             PackKind::Uniform | PackKind::Atlas => Self::Bfs,
+            PackKind::CommunityDerived => Self::AStar,
             PackKind::Weighted => Self::Dijkstra,
             PackKind::Continuous => Self::VisibilityGraph,
             PackKind::Navmesh => Self::Polyanya,
@@ -706,7 +721,7 @@ impl AlgorithmKind {
     #[must_use]
     pub fn supports_pack(self, pack_kind: PackKind) -> bool {
         match pack_kind {
-            PackKind::Uniform | PackKind::Atlas => matches!(
+            PackKind::Uniform | PackKind::CommunityDerived | PackKind::Atlas => matches!(
                 self,
                 Self::Bfs
                     | Self::AStar

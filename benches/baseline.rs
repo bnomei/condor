@@ -44,6 +44,20 @@ fn benchmark_baseline(c: &mut Criterion) {
     benchmark_pathfinder(c, &atlas_pack.scenarios, AStar);
     benchmark_hierarchical_pathfinder(c, &atlas_pack.scenarios);
 
+    let community_derived_pack = ScenarioPackKind::CommunityDerived
+        .load()
+        .expect("community-derived scenario pack should load");
+    validate_pack(&community_derived_pack, "uniform");
+    benchmark_pathfinder(c, &community_derived_pack.scenarios, Bfs);
+    benchmark_pathfinder(c, &community_derived_pack.scenarios, AStar);
+    benchmark_pathfinder(c, &community_derived_pack.scenarios, BidirectionalBfs);
+    benchmark_pathfinder(c, &community_derived_pack.scenarios, JumpPointSearch);
+    benchmark_pathfinder(
+        c,
+        &community_derived_pack.scenarios,
+        RectangularSymmetryReduction,
+    );
+
     let continuous_pack = load_polygon_scene_pack().expect("polygon scene pack should load");
     validate_polygon_pack(&continuous_pack);
     benchmark_polygon_pathfinder(c, &continuous_pack.scenes, VisibilityGraph);

@@ -3,7 +3,8 @@
 ## Summary
 
 Add one read-only Ratatui-based terminal workspace that unifies the current
-public Condor surfaces: solver picks, discovery catalogs, capture catalogs, and
+public Condor surfaces: solver picks, discovery catalogs, the derived
+community benchmark atlas family/scenario substrate, capture catalogs, and
 benchmark-facing artifacts.
 
 ## Why this packet now
@@ -11,6 +12,10 @@ benchmark-facing artifacts.
 - Condor already has a strong set of public docs and machine-readable exports,
   but users still have to hop between README, docs, JSON artifacts, and
   examples.
+- `community-benchmark-atlas-v0` can now provide a normalized previewable atlas
+  substrate built from Condor-owned derived families, so the first TUI can
+  browse real local family and scenario rows instead of assuming vendored
+  upstream corpus slices.
 - Modern Rust TUI tooling is now strong enough that a terminal-native lab is a
   practical product surface rather than a novelty.
 - A read-only workspace is the smallest honest first cut and keeps the packet
@@ -20,6 +25,8 @@ benchmark-facing artifacts.
 
 - Reuse `SolverPortfolio`, `ConsumerSurfaceIndex`, and the benchmark and
   replanning catalog exports.
+- Reuse the normalized derived family and scenario exports from
+  `community-benchmark-atlas-v0` as the benchmark browser substrate.
 - Reuse current public docs and example commands rather than inventing new
   recommendation logic.
 - Reuse crate-local JSON artifacts instead of building a new database or hosted
@@ -31,9 +38,12 @@ benchmark-facing artifacts.
    - left navigation for surface groups
    - detail pane for metadata, docs, and commands
    - artifact or row pane for current capture/benchmark exports
+   - family and scenario browser panes for the community benchmark atlas
 2. Add one stable internal adapter layer that loads existing public-readiness
-   catalogs into TUI view models.
-3. Add docs and screenshots or text walkthrough for the launch flow.
+   catalogs and derived community atlas exports into TUI view models.
+3. Add docs and screenshots or text walkthrough for the launch flow, including
+   how local starter scenarios and derived-family provenance notes appear in
+   the UI.
 4. Add tests for key view-model shaping and startup behavior.
 
 ## Verification plan

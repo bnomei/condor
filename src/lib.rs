@@ -48,6 +48,7 @@ pub mod atlas;
 pub mod benchmark_capture;
 pub mod benchmark_scenario_pack;
 pub mod benchmark_scorecard;
+pub mod community_benchmark_atlas;
 pub mod consumer_surface_index;
 pub mod continuous;
 pub mod grid;
@@ -105,10 +106,16 @@ pub use any_angle::{
 };
 pub use benchmark_scenario_pack::{
     BenchmarkScenario, BenchmarkScenarioPack, ScenarioPackKind, load_atlas_scenario_pack,
-    load_scenario_pack, load_weighted_scenario_pack,
+    load_community_benchmark_derived_scenario_pack, load_scenario_pack,
+    load_weighted_scenario_pack,
 };
 #[doc(inline)]
 pub use benchmark_scorecard::{BenchmarkScorecard, BenchmarkScorecardRow, CoverageStatus};
+#[doc(inline)]
+pub use community_benchmark_atlas::{
+    COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH, CommunityBenchmarkAtlas,
+    CommunityBenchmarkDerivationMode, CommunityBenchmarkFamily, CommunityBenchmarkScenarioRow,
+};
 #[doc(inline)]
 pub use consumer_surface_index::{
     ConsumerSurfaceDomain, ConsumerSurfaceEntry, ConsumerSurfaceIndex, ConsumerSurfaceKind,

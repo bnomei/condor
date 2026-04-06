@@ -1,0 +1,90 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "astar",
+  "pack_id": "community-benchmark-derived-scenario-pack-v0-alpha",
+  "manifest_path": "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+  "captured_at_epoch_seconds": 1775470547,
+  "scenarios": [
+    {
+      "benchmark_id": "astar/community/mai-rts-frontier/mai-rts-frontier-96x64",
+      "scenario_id": "mai-rts-frontier-96x64",
+      "family": "mai-rts-frontier",
+      "slice": "community",
+      "width": 96,
+      "height": 64,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Derived from Moving AI RTS-style low-linearity fronts with long flank routes and sparse corridor commitment",
+      "result_found": true,
+      "path_cost": 142.0,
+      "visited_nodes": 143,
+      "timing_ns": {
+        "slope_point_estimate": 8882.034405463264,
+        "slope_confidence_lower": 8811.703529400671,
+        "slope_confidence_upper": 8966.924930987356,
+        "median_point_estimate": 8784.757246246998
+      }
+    },
+    {
+      "benchmark_id": "astar/community/mai-rts-frontier/mai-rts-frontier-120x72",
+      "scenario_id": "mai-rts-frontier-120x72",
+      "family": "mai-rts-frontier",
+      "slice": "community",
+      "width": 120,
+      "height": 72,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Derived from Moving AI RTS-style layouts with broader flank space and longer macro routes",
+      "result_found": true,
+      "path_cost": 170.0,
+      "visited_nodes": 171,
+      "timing_ns": {
+        "slope_point_estimate": 10984.422154241583,
+        "slope_confidence_lower": 10930.719005045094,
+        "slope_confidence_upper": 11048.578644248171,
+        "median_point_estimate": 10898.71174811867
+      }
+    },
+    {
+      "benchmark_id": "astar/community/ih-raster-choke/ih-raster-choke-96x64",
+      "scenario_id": "ih-raster-choke-96x64",
+      "family": "ih-raster-choke",
+      "slice": "community",
+      "width": 96,
+      "height": 64,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Inspired by Iron Harvest rasterization-sensitive choke pressure with one decisive crossing and long detour exposure",
+      "result_found": true,
+      "path_cost": 103.0,
+      "visited_nodes": 104,
+      "timing_ns": {
+        "slope_point_estimate": 6829.6574363416785,
+        "slope_confidence_lower": 6806.530705221041,
+        "slope_confidence_upper": 6856.325657135882,
+        "median_point_estimate": 6820.1792619819125
+      }
+    },
+    {
+      "benchmark_id": "astar/community/ih-raster-choke/ih-raster-choke-112x72",
+      "scenario_id": "ih-raster-choke-112x72",
+      "family": "ih-raster-choke",
+      "slice": "community",
+      "width": 112,
+      "height": 72,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Inspired by Iron Harvest cross-surface choke pressure with a centered pass and long approach lanes",
+      "result_found": true,
+      "path_cost": 114.0,
+      "visited_nodes": 115,
+      "timing_ns": {
+        "slope_point_estimate": 7809.747911297182,
+        "slope_confidence_lower": 7783.4969545087615,
+        "slope_confidence_upper": 7838.09338531,
+        "median_point_estimate": 7813.384942894611
+      }
+    }
+  ]
+}

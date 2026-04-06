@@ -1,0 +1,62 @@
+pack_id = "community-benchmark-derived-scenario-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "mai-rts-frontier-96x64"
+family = "mai-rts-frontier"
+slice = "community"
+generator = "warehouse-aisles"
+width = 96
+height = 64
+start = [0, 8]
+goal = [95, 55]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Derived from Moving AI RTS-style low-linearity fronts with long flank routes and sparse corridor commitment"
+aisle_spacing = 8
+cross_aisle_spacing = 16
+
+[[scenarios]]
+scenario_id = "mai-rts-frontier-120x72"
+family = "mai-rts-frontier"
+slice = "community"
+generator = "warehouse-aisles"
+width = 120
+height = 72
+start = [0, 10]
+goal = [119, 61]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Derived from Moving AI RTS-style layouts with broader flank space and longer macro routes"
+aisle_spacing = 10
+cross_aisle_spacing = 18
+
+[[scenarios]]
+scenario_id = "ih-raster-choke-96x64"
+family = "ih-raster-choke"
+slice = "community"
+generator = "gap-wall"
+width = 96
+height = 64
+start = [12, 16]
+goal = [84, 47]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Inspired by Iron Harvest rasterization-sensitive choke pressure with one decisive crossing and long detour exposure"
+gap_x = 47
+gap_y = 31
+
+[[scenarios]]
+scenario_id = "ih-raster-choke-112x72"
+family = "ih-raster-choke"
+slice = "community"
+generator = "gap-wall"
+width = 112
+height = 72
+start = [16, 18]
+goal = [96, 52]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Inspired by Iron Harvest cross-surface choke pressure with a centered pass and long approach lanes"
+gap_x = 55
+gap_y = 36

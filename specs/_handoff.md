@@ -1,8 +1,20 @@
 # Program handoff
 
-Last updated: 2026-03-17T12:30:44Z
+Last updated: 2026-04-06T09:38:17Z
 
 ## Current focus
+- `community-benchmark-atlas-v0` is implemented and validated as a
+  provenance-aware Condor-owned derived atlas over local benchmark families
+  informed by Moving AI and Iron Harvest. It landed
+  `src/community_benchmark_atlas.rs`,
+  `fixtures/community_benchmark_derived_scenario_pack_v0.toml`,
+  `examples/capture_community_benchmark_atlas.rs`,
+  `tests/community_benchmark_atlas_v0.rs`,
+  `docs/community-benchmark-atlas-v0.md`, and
+  `artifacts/catalogs/community-benchmark-atlas-v0.json`.
+- `condor-lab-tui-v0/T001` is now the next ready bounded packet. The TUI spec
+  depends on the landed derived atlas substrate rather than vendored upstream
+  corpus formats and can now browse normalized family/scenario rows directly.
 - `moving-goal-replanning-foundation-v0` is implemented and validated as the
   sibling mutable-goal surface beside the landed fixed-goal interpolated
   replanning contract.
@@ -130,7 +142,7 @@ Last updated: 2026-03-17T12:30:44Z
 - (none)
 
 ## Next ready tasks
-- `07-community-benchmark-atlas-v0/T001`
+- `08-condor-lab-tui-v0/T001`
 
 ## Pending verification
 - `scenario-pack-manifest-v0/T001`: mayor verification passed

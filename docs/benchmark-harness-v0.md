@@ -90,6 +90,7 @@ The current repository has several canonical benchmark targets:
 
 - `uniform`: synthetic uniform grid packs from `fixtures/benchmark_scenario_pack_v0.toml`
 - `weighted`: synthetic weighted grid packs from `fixtures/weighted_benchmark_scenario_pack_v0.toml`
+- `community-derived`: Condor-owned community-derived grid stress pack from `fixtures/community_benchmark_derived_scenario_pack_v0.toml`
 - `continuous`: exact polygon-scene packs from `fixtures/polygon_scene_pack_v0.toml`
 - `atlas`: external benchmark atlas grid subsets from `fixtures/atlas_scenario_pack_v0.toml`
 - `navmesh`: dedicated exact navmesh benchmark packs from `fixtures/navmesh_benchmark_pack_v0.toml`

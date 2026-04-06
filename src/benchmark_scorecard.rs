@@ -57,7 +57,7 @@ pub struct BenchmarkScorecardRow {
     pub rationale: &'static str,
 }
 
-const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 10] = [
+const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 11] = [
     BenchmarkScorecardRow {
         surface: "Static grid search (AStar/Bfs)",
         coverage_status: CoverageStatus::Covered,
@@ -75,6 +75,16 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 10] = [
         capture_target: None,
         gap_note: None,
         rationale: "Fixed weighted benchmark pack documents the current Dijkstra coverage.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Community-derived grid stress pack (AStar)",
+        coverage_status: CoverageStatus::Covered,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json",
+        ),
+        capture_target: None,
+        gap_note: None,
+        rationale: "Condor-owned derived families informed by Moving AI and Iron Harvest now have a canonical public benchmark artifact.",
     },
     BenchmarkScorecardRow {
         surface: "Any-angle grid paths (Anya)",

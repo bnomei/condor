@@ -266,6 +266,23 @@ currently supports:
 Navmesh benchmarking exists as implemented API surface today, but it is not yet
 wired into the benchmark/report pipeline.
 
+## Derived Community Atlas
+
+Condor now also exposes a local derived community atlas for internal algorithm
+improvement work. It stages Condor-owned benchmark families informed by Moving
+AI and Iron Harvest, but it does not claim official benchmark parity with those
+upstream suites.
+
+Use:
+
+- `CommunityBenchmarkAtlas::families()`
+- `CommunityBenchmarkAtlas::scenario_index()`
+
+The canonical machine-readable export is described in
+[`docs/community-benchmark-atlas-v0.md`](docs/community-benchmark-atlas-v0.md)
+and can be regenerated with
+[`examples/capture_community_benchmark_atlas.rs`](examples/capture_community_benchmark_atlas.rs).
+
 ## Useful Commands
 
 - `cargo test`
@@ -273,7 +290,10 @@ wired into the benchmark/report pipeline.
 - `cargo clippy --all-targets --all-features -- -D warnings`
 - `cargo bench --bench baseline`
 - `cargo run --example capture_benchmark_report -- uniform bfs`
+- `cargo run --example capture_benchmark_report -- community-derived astar`
 - `cargo run --example capture_benchmark_report -- atlas astar`
+- `cargo run --example capture_community_benchmark_atlas`
+- `cargo run --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`
 - `cargo run --example capture_benchmark_report -- navmesh polyanya`
 
 ## Roadmap
@@ -282,8 +302,9 @@ Condor's next wave is less about adding one more narrow variant and more about
 making the library broader, easier to inspect, and stronger on shared
 benchmarks.
 
-- [ ] Broaden the benchmark atlas with community datasets such as Moving AI and
-      cross-representation sets like Iron Harvest.
+- [ ] Broaden the benchmark atlas with further derived families informed by
+      community datasets such as Moving AI and cross-representation sets like
+      Iron Harvest.
 - [ ] Add `condor lab`, an interactive terminal workspace for browsing
       fixtures, solver picks, captures, and benchmark artifacts.
 - [ ] Add faster preprocessed static-grid solver families such as subgoal,

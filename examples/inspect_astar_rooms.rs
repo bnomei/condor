@@ -5,21 +5,22 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use condor::{AStar, Bfs, Pathfinder, Point, benchmark_scenario_pack};
+use condor::{AStar, Bfs, Pathfinder, Point, ScenarioPackKind, benchmark_scenario_pack};
 
 const DEFAULT_SCENARIO_ID: &str = "corpus-rooms-84x60";
 const DEFAULT_OUTPUT_DIR: &str = "loops/pathfinding-algorithm-bakeoff/artifacts";
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let pack = benchmark_scenario_pack::load_scenario_pack()?;
-    let (scenario_id, output_path) = scenario_and_output_path_from_args();
+    let (pack_kind, scenario_id, output_path) = scenario_and_output_path_from_args();
+    let pack = pack_kind.load()?;
     let scenario = pack
         .scenarios
         .iter()
         .find(|scenario| scenario.scenario_id == scenario_id)
         .ok_or_else(|| {
             format!(
-                "unknown scenario '{scenario_id}'; available ids: {}",
+                "unknown scenario '{scenario_id}' in pack '{}'; available ids: {}",
+                pack_label(pack_kind),
                 pack.scenarios
                     .iter()
                     .map(|scenario| scenario.scenario_id.as_str())
@@ -48,29 +49,106 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn scenario_and_output_path_from_args() -> (String, PathBuf) {
+fn scenario_and_output_path_from_args() -> (ScenarioPackKind, String, PathBuf) {
     let args = env::args().skip(1).collect::<Vec<_>>();
     match args.as_slice() {
         [] => (
+            ScenarioPackKind::Uniform,
             DEFAULT_SCENARIO_ID.to_string(),
-            default_output_path(DEFAULT_SCENARIO_ID),
+            default_output_path(ScenarioPackKind::Uniform, DEFAULT_SCENARIO_ID),
         ),
-        [scenario_id] => (scenario_id.clone(), default_output_path(scenario_id)),
-        [scenario_id, output_path] => (scenario_id.clone(), PathBuf::from(output_path)),
+        [single] => match parse_pack_kind(single) {
+            Some(pack_kind) => (
+                pack_kind,
+                default_scenario_id(pack_kind).to_string(),
+                default_output_path(pack_kind, default_scenario_id(pack_kind)),
+            ),
+            None => (
+                ScenarioPackKind::Uniform,
+                single.clone(),
+                default_output_path(ScenarioPackKind::Uniform, single),
+            ),
+        },
+        [first, second] => match parse_pack_kind(first) {
+            Some(pack_kind) => (
+                pack_kind,
+                second.clone(),
+                default_output_path(pack_kind, second),
+            ),
+            None => (
+                ScenarioPackKind::Uniform,
+                first.clone(),
+                PathBuf::from(second),
+            ),
+        },
+        [first, second, third] => {
+            let Some(pack_kind) = parse_pack_kind(first) else {
+                eprintln!(
+                    "usage: cargo run --example inspect_astar_rooms -- [uniform|atlas|community-derived] [scenario-id] [output-path]"
+                );
+                std::process::exit(2);
+            };
+            (pack_kind, second.clone(), PathBuf::from(third))
+        }
         _ => {
             eprintln!(
-                "usage: cargo run --example inspect_astar_rooms -- [scenario-id] [output-path]"
+                "usage: cargo run --example inspect_astar_rooms -- [uniform|atlas|community-derived] [scenario-id] [output-path]"
             );
             std::process::exit(2);
         }
     }
 }
 
-fn default_output_path(scenario_id: &str) -> PathBuf {
+fn default_output_path(pack_kind: ScenarioPackKind, scenario_id: &str) -> PathBuf {
     Path::new(DEFAULT_OUTPUT_DIR).join(format!(
-        "astar-{}-diagnostics.md",
+        "astar-{}-{}-diagnostics.md",
+        pack_slug(pack_kind),
         scenario_id.replace('/', "-")
     ))
+}
+
+fn parse_pack_kind(value: &str) -> Option<ScenarioPackKind> {
+    match value {
+        "uniform" | "scenario-pack-v0-alpha" => Some(ScenarioPackKind::Uniform),
+        "atlas" | "moving-ai-atlas-v0-alpha" => Some(ScenarioPackKind::Atlas),
+        "community-derived" | "community-benchmark-derived-scenario-pack-v0-alpha" => {
+            Some(ScenarioPackKind::CommunityDerived)
+        }
+        _ => None,
+    }
+}
+
+fn default_scenario_id(pack_kind: ScenarioPackKind) -> &'static str {
+    match pack_kind {
+        ScenarioPackKind::Uniform => DEFAULT_SCENARIO_ID,
+        ScenarioPackKind::Atlas => "tiny-atlas-1",
+        ScenarioPackKind::CommunityDerived => "mai-rts-frontier-96x64",
+        ScenarioPackKind::Weighted => {
+            unreachable!("weighted pack is not supported by this example")
+        }
+    }
+}
+
+fn pack_slug(pack_kind: ScenarioPackKind) -> &'static str {
+    match pack_kind {
+        ScenarioPackKind::Uniform => "uniform",
+        ScenarioPackKind::Atlas => "atlas",
+        ScenarioPackKind::CommunityDerived => "community-derived",
+        ScenarioPackKind::Weighted => {
+            unreachable!("weighted pack is not supported by this example")
+        }
+    }
+}
+
+fn pack_label(pack_kind: ScenarioPackKind) -> &'static str {
+    match pack_kind {
+        ScenarioPackKind::Uniform => "uniform",
+        ScenarioPackKind::Atlas => "atlas",
+        ScenarioPackKind::CommunityDerived => "community-derived",
+        ScenarioPackKind::Weighted => {
+            unreachable!("weighted pack is not supported by this example")
+        }
+    }
 }
 
 fn count_walkable_cells(grid: &condor::Grid) -> usize {

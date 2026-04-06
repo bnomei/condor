@@ -10,6 +10,7 @@ performance ranking or benchmark driver.
 | --- | --- | --- | --- |
 | Static grid search (AStar/BFS) | covered | `artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json` | |
 | Weighted grid search (Dijkstra) | covered | `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json` | |
+| Community-derived grid stress pack (AStar) | covered | `artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json` | |
 | Any-angle grid paths (Anya) | covered | `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json` | |
 | Exact polygonal scenes (VisibilityGraph) | covered | `artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json` | |
 | Repeated polygonal queries (ContinuousShortestPathMap) | gap | (no artifact yet) | No shipped ContinuousShortestPathMap artifact yet; reuse still relies on existing fixtures. |
@@ -33,6 +34,9 @@ projects can consume the coverage baseline directly.
 
 - `covered` rows share a canonical artifact that backs the claim for that
   surface.
+- The community-derived row is still a Condor-owned internal-improvement pack.
+  It is public here because the benchmark artifact and command surface are now
+  stable, not because Condor claims official upstream benchmark parity.
 - `capture-only` rows rely on trace/capture artifact packs (for example,
   D* Lite and FieldDStar) rather than a dedicated benchmark scenario pack.
 - `gap` rows explicitly call out missing artifacts so the public story does not
