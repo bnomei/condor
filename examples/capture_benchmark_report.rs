@@ -7,9 +7,8 @@ use std::{
 };
 
 use condor::{
-    AStar, AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePathfinder, Anya, Bfs,
-    BidirectionalBfs, ChannelSearch, Dijkstra, JumpPointSearch, LazyThetaStar,
-    NavmeshBenchmarkPack, NavmeshPathfinder, Pathfinder, Polyanya, PolygonPathfinder,
+    AStar, AnyAnglePathfinder, Anya, Bfs, BidirectionalBfs, ChannelSearch, Dijkstra,
+    JumpPointSearch, LazyThetaStar, NavmeshPathfinder, Pathfinder, Polyanya, PolygonPathfinder,
     PolygonSearchRequest, PolygonSearchResult, PreparedNavmeshBuilder,
     RectangularSymmetryReduction, SearchRequest, SearchResult, TAStar, TRAStarBuilder,
     TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
@@ -19,9 +18,16 @@ use condor::{
     TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
     TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
     TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar, TopologicalFractureSearch,
-    VisibilityGraph, benchmark_capture::resolve_estimate_coverage,
-    benchmark_scenario_pack::BenchmarkScenarioPack, load_any_angle_benchmark_pack,
-    load_navmesh_benchmark_pack, load_polygon_scene_pack, polygonal::PolygonScenePack,
+    VisibilityGraph,
+    any_angle::{AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, load_any_angle_benchmark_pack},
+    benchmark_capture::resolve_estimate_coverage,
+    benchmark_scenario_pack::{
+        BenchmarkScenarioPack, load_atlas_scenario_pack,
+        load_community_benchmark_derived_scenario_pack, load_scenario_pack,
+        load_weighted_scenario_pack,
+    },
+    navmesh::{NavmeshBenchmarkPack, load_navmesh_benchmark_pack},
+    polygonal::{PolygonScenePack, load_polygon_scene_pack},
 };
 use serde::{Deserialize, Serialize};
 
@@ -306,12 +312,10 @@ pub fn capture_report(
     match pack_kind {
         PackKind::Uniform | PackKind::Weighted | PackKind::CommunityDerived | PackKind::Atlas => {
             let pack = match pack_kind {
-                PackKind::Uniform => condor::load_scenario_pack()?,
-                PackKind::Weighted => condor::load_weighted_scenario_pack()?,
-                PackKind::CommunityDerived => {
-                    condor::load_community_benchmark_derived_scenario_pack()?
-                }
-                PackKind::Atlas => condor::load_atlas_scenario_pack()?,
+                PackKind::Uniform => load_scenario_pack()?,
+                PackKind::Weighted => load_weighted_scenario_pack()?,
+                PackKind::CommunityDerived => load_community_benchmark_derived_scenario_pack()?,
+                PackKind::Atlas => load_atlas_scenario_pack()?,
                 _ => unreachable!("grid handled in grid arm"),
             };
             capture_grid_report_for_pack(pack_kind, algorithm, pack, criterion_root, output_path)
@@ -606,12 +610,10 @@ fn capture_any_angle_report_for_pack(
 
 fn pack_id_for_kind(pack_kind: PackKind) -> Result<String, Box<dyn Error>> {
     match pack_kind {
-        PackKind::Uniform => Ok(condor::load_scenario_pack()?.pack_id),
-        PackKind::Weighted => Ok(condor::load_weighted_scenario_pack()?.pack_id),
-        PackKind::CommunityDerived => {
-            Ok(condor::load_community_benchmark_derived_scenario_pack()?.pack_id)
-        }
-        PackKind::Atlas => Ok(condor::load_atlas_scenario_pack()?.pack_id),
+        PackKind::Uniform => Ok(load_scenario_pack()?.pack_id),
+        PackKind::Weighted => Ok(load_weighted_scenario_pack()?.pack_id),
+        PackKind::CommunityDerived => Ok(load_community_benchmark_derived_scenario_pack()?.pack_id),
+        PackKind::Atlas => Ok(load_atlas_scenario_pack()?.pack_id),
         PackKind::Continuous => Ok(load_polygon_scene_pack()?.pack_id),
         PackKind::Navmesh => Ok(load_navmesh_benchmark_pack()?.pack_id),
         PackKind::AnyAngle => Ok(load_any_angle_benchmark_pack()?.pack_id),

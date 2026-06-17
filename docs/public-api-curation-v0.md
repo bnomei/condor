@@ -21,11 +21,11 @@ This packet turns the audited public surface catalog into one curated entrypoint
 
 ### Recommendation and discovery
 - `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, and `SolverRecommendationStatus` remain the curated exports for the recommendation facade, alongside the `SolverPortfolio::recommend` and `SolverPortfolio::catalog` helpers.
-- `ConsumerSurfaceIndex::catalog` indexes the canonical recommendation-to-doc/capture/cost matrix.
-- `PublicSurfaceAudit::catalog` returns the audit baseline that anchors this curation.
+- `condor::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the canonical recommendation-to-doc/capture/cost matrix without widening the crate-root algorithm surface.
+- `condor::public_surface_audit::PublicSurfaceAudit::catalog` returns the audit baseline that anchors this curation.
 
 ### Replanning and capture
-- `FieldDStar`, `GridReplanner`, and `InterpolatedGridReplanner` stay as the curated dynamic and interpolated replanning entrypoints, supplemented by `InterpolatedReplanningCaptureCatalog::catalog` for the current trace packs.
+- `FieldDStar`, `GridReplanner`, and `InterpolatedGridReplanner` stay as the curated dynamic and interpolated replanning entrypoints, supplemented by `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` for the current trace packs.
 
 ## Supporting surfaces
 - [`README.md`](README.md) links to this curated map, the solver portfolio guide, the consumer-surface index, the interpolated replanning capture catalog, and the audit baseline.

@@ -1,5 +1,6 @@
+use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 use condor::{
-    NavmeshFixtureOracle, Point2, load_navmesh_fixture_pack,
+    Point2,
     navmesh::adapter::{PolyanyaMeshAdapter, points_equal, to_external_vec2},
 };
 

@@ -1,7 +1,7 @@
 use std::fs::File;
 use std::path::Path;
 
-use condor::ReleaseReadiness;
+use condor::release_readiness::ReleaseReadiness;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let path = Path::new("artifacts/catalogs/release-readiness-v0.json");

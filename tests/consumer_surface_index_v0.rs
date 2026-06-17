@@ -5,7 +5,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use condor::{ConsumerSurfaceDomain, ConsumerSurfaceIndex, ConsumerSurfaceKind};
+use condor::consumer_surface_index::{
+    ConsumerSurfaceDomain, ConsumerSurfaceIndex, ConsumerSurfaceKind,
+};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -97,7 +99,7 @@ fn capture_consumer_surface_index_writes_json() {
     );
     assert_eq!(
         replanning.rust_entrypoint.as_deref(),
-        Some("InterpolatedReplanningCaptureCatalog::catalog")
+        Some("condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog")
     );
     assert_eq!(
         replanning.artifact_path.as_deref(),

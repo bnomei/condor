@@ -95,7 +95,7 @@ assert!(result.is_found());
 ### Exact Polygonal Example
 
 ```rust
-use condor::{PolygonPathfinder, VisibilityGraph, load_polygon_scene_pack};
+use condor::{PolygonPathfinder, VisibilityGraph, polygonal::load_polygon_scene_pack};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pack = load_polygon_scene_pack()?;
@@ -117,7 +117,7 @@ This is a preprocess/query API, not another `PolygonPathfinder`.
 ```rust
 use condor::{
     ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuilder,
-    load_polygon_scene_pack,
+    polygonal::load_polygon_scene_pack,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -135,7 +135,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### Exact Navmesh Example
 
 ```rust
-use condor::{NavmeshFixtureOracle, NavmeshPathfinder, Polyanya, load_navmesh_fixture_pack};
+use condor::{
+    NavmeshPathfinder, Polyanya,
+    navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack},
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pack = load_navmesh_fixture_pack()?;
@@ -157,7 +160,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Public API Entry Points
 
 The curated entrypoint map in [`docs/public-api-curation-v0.md`](docs/public-api-curation-v0.md)
-names the literal crate-root imports that matter. All of the following groups remain the
+names the literal crate-root algorithm imports that matter and the module-owned
+support surfaces that surround them. All of the following groups remain the
 preferred external entrypoints for the stated problem models:
 
 ### Primary entrypoints by problem model
@@ -169,9 +173,9 @@ preferred external entrypoints for the stated problem models:
 
 ### Supporting recommendation, discovery, and capture surfaces
 - `docs/solver-portfolio-integration-guide-v0.md` shows how to bridge the recommendations into the curated entrypoints.
-- `ConsumerSurfaceIndex::catalog` indexes the recommendation, guide, catalog, and export packets.
-- `InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
-- `PublicSurfaceAudit::catalog` publishes the audit baseline that anchors this curation.
+- `condor::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendation, guide, catalog, and export packets.
+- `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
+- `condor::public_surface_audit::PublicSurfaceAudit::catalog` publishes the audit baseline that anchors this curation.
 
 ## Best Current Picks
 
@@ -283,8 +287,8 @@ upstream suites.
 
 Use:
 
-- `CommunityBenchmarkAtlas::families()`
-- `CommunityBenchmarkAtlas::scenario_index()`
+- `condor::community_benchmark_atlas::CommunityBenchmarkAtlas::families()`
+- `condor::community_benchmark_atlas::CommunityBenchmarkAtlas::scenario_index()`
 
 The canonical machine-readable export is described in
 [`docs/community-benchmark-atlas-v0.md`](docs/community-benchmark-atlas-v0.md)

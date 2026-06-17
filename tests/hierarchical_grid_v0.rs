@@ -1,4 +1,5 @@
-use condor::{HPAStarBuilder, HierarchicalGridBuilder, PreparedHierarchicalGrid, ScenarioPackKind};
+use condor::benchmark_scenario_pack::ScenarioPackKind;
+use condor::{HPAStarBuilder, HierarchicalGridBuilder, PreparedHierarchicalGrid};
 
 #[test]
 fn hpa_star_finds_path_on_atlas_map() {

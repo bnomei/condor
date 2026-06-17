@@ -5,9 +5,9 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+use condor::benchmark_scenario_pack::ScenarioPackKind;
 use condor::{
     AStar, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, PreparedHierarchicalGrid,
-    ScenarioPackKind,
 };
 use serde::Deserialize;
 

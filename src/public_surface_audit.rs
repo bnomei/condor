@@ -7,7 +7,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{PublicSurfaceAudit, PublicSurfaceRole};
+//! use condor::public_surface_audit::{PublicSurfaceAudit, PublicSurfaceRole};
 //!
 //! let primary_rows = PublicSurfaceAudit::catalog()
 //!     .iter()
@@ -468,7 +468,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 31] = [
         artifact_path: None,
     },
     PublicSurfaceAuditRow {
-        surface_name: "ConsumerSurfaceIndex::catalog",
+        surface_name: "condor::consumer_surface_index::ConsumerSurfaceIndex::catalog",
         category: PublicSurfaceCategory::Discovery,
         role: PublicSurfaceRole::Supporting,
         domain: PublicSurfaceDomain::ConsumerDiscovery,
@@ -478,7 +478,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 31] = [
         artifact_path: Some("artifacts/catalogs/consumer-surface-index-v0.json"),
     },
     PublicSurfaceAuditRow {
-        surface_name: "InterpolatedReplanningCaptureCatalog::catalog",
+        surface_name: "condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
         category: PublicSurfaceCategory::CaptureReport,
         role: PublicSurfaceRole::Supporting,
         domain: PublicSurfaceDomain::InterpolatedReplanning,
@@ -496,7 +496,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 31] = [
 /// # Examples
 ///
 /// ```
-/// use condor::{PublicSurfaceAudit, PublicSurfaceDomain};
+/// use condor::public_surface_audit::{PublicSurfaceAudit, PublicSurfaceDomain};
 ///
 /// assert!(PublicSurfaceAudit::catalog()
 ///     .iter()

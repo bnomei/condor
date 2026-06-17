@@ -87,7 +87,10 @@ fn from_external_vec2(point: Vec2) -> Point2 {
 #[cfg(test)]
 mod tests {
     use super::Polyanya;
-    use crate::{NavmeshFixtureOracle, NavmeshPathfinder, load_navmesh_fixture_pack};
+    use crate::{
+        NavmeshPathfinder,
+        navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack},
+    };
 
     #[test]
     fn bend_fixture_stays_exact_and_walkable() {

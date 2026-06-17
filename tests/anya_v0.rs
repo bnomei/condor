@@ -5,9 +5,9 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+use condor::any_angle::load_any_angle_benchmark_pack;
 use condor::{
     AnyAnglePathfinder, AnyAngleSearchRequest, Anya, Grid, LazyThetaStar, Point, Point2, ThetaStar,
-    load_any_angle_benchmark_pack,
 };
 use serde_json::Value;
 

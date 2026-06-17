@@ -1,9 +1,7 @@
 mod support;
 
-use condor::{
-    PolygonPathfinder, PolygonSceneOracle, TopologicalFractureSearch, VisibilityGraph,
-    load_polygon_scene_pack,
-};
+use condor::polygonal::{PolygonSceneOracle, load_polygon_scene_pack};
+use condor::{PolygonPathfinder, TopologicalFractureSearch, VisibilityGraph};
 use support::{
     assert_polygon_path_valid, assert_polygon_search_exact_cost, assert_polygon_search_no_path,
     expect_found_polygon_path,

@@ -5,7 +5,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use condor::{AnyAnglePathfinder, LazyThetaStar, load_any_angle_benchmark_pack};
+use condor::any_angle::load_any_angle_benchmark_pack;
+use condor::{AnyAnglePathfinder, LazyThetaStar};
 
 #[path = "../examples/capture_benchmark_report.rs"]
 #[allow(dead_code)]

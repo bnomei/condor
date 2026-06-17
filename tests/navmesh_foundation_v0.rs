@@ -1,12 +1,9 @@
-use condor::{
-    Navmesh, NavmeshCell, NavmeshFixtureOracle, NavmeshPortal, NavmeshQuery, NavmeshQueryResult,
-    Point2, load_navmesh_fixture_pack,
+use condor::navmesh::{
+    NavmeshFixture, NavmeshFixtureOracle, NavmeshFixturePack, load_navmesh_fixture_pack,
 };
+use condor::{Navmesh, NavmeshCell, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2};
 
-fn fixture<'a>(
-    pack: &'a condor::NavmeshFixturePack,
-    fixture_id: &str,
-) -> &'a condor::NavmeshFixture {
+fn fixture<'a>(pack: &'a NavmeshFixturePack, fixture_id: &str) -> &'a NavmeshFixture {
     pack.fixtures
         .iter()
         .find(|fixture| fixture.fixture_id == fixture_id)

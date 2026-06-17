@@ -1,7 +1,7 @@
 # Consumer Surface Index v0
 
-`ConsumerSurfaceIndex` is the canonical discovery surface for Condor's current
-user-facing ecosystem packet set.
+`condor::consumer_surface_index::ConsumerSurfaceIndex` is the canonical
+discovery surface for Condor's current user-facing ecosystem packet set.
 
 It indexes the landed solver-portfolio and replanning catalog packets so users
 and tooling can find the right doc, Rust entrypoint, example command, or
@@ -11,7 +11,7 @@ machine-readable artifact without reconstructing that map by hand.
 
 Use:
 
-- `ConsumerSurfaceIndex::catalog()`
+- `condor::consumer_surface_index::ConsumerSurfaceIndex::catalog()`
 
 Each row exposes:
 

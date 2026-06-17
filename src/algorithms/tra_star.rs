@@ -2175,7 +2175,7 @@ mod tests {
         PreparedTRAStarWaypointDatabaseFixedDemotionRule,
         PreparedTRAStarWaypointDatabaseFixedPromotionRule, TRAStarBuilder,
     };
-    use crate::{PreparedNavmeshBuilder, load_navmesh_fixture_pack};
+    use crate::{PreparedNavmeshBuilder, navmesh::load_navmesh_fixture_pack};
 
     #[test]
     fn fixed_demotion_rule_evicts_oldest_protected_entry_under_pressure() {

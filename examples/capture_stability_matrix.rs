@@ -1,6 +1,6 @@
 use std::{error::Error, fs, path::Path};
 
-use condor::StabilityMatrix;
+use condor::stability_matrix::StabilityMatrix;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(StabilityMatrix::rows())?;

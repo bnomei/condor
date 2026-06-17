@@ -1,9 +1,10 @@
 mod support;
 
+use condor::polygonal::{PolygonSceneOracle, load_polygon_scene_pack};
 use condor::{
     ContinuousShortestPathMap, Point2, Polygon, PolygonPathfinder, PolygonScene,
-    PolygonSceneOracle, PolygonSearchRequest, PolygonShortestPathMap,
-    PolygonShortestPathMapBuilder, VisibilityGraph, WorldBounds, load_polygon_scene_pack,
+    PolygonSearchRequest, PolygonShortestPathMap, PolygonShortestPathMapBuilder, VisibilityGraph,
+    WorldBounds,
 };
 use support::{
     assert_polygon_path_valid, assert_polygon_search_exact_cost, assert_polygon_search_no_path,

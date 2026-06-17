@@ -7,7 +7,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{ReleaseGateStatus, ReleaseReadiness};
+//! use condor::release_readiness::{ReleaseGateStatus, ReleaseReadiness};
 //!
 //! let gates = ReleaseReadiness::gates();
 //! assert!(gates
@@ -114,7 +114,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
 /// # Examples
 ///
 /// ```
-/// use condor::ReleaseReadiness;
+/// use condor::release_readiness::ReleaseReadiness;
 ///
 /// let checklist_gate = ReleaseReadiness::gates()
 ///     .iter()

@@ -1,6 +1,6 @@
+use condor::any_angle::load_any_angle_benchmark_pack;
 use condor::{
     AnyAnglePathfinder, AnyAngleSearchRequest, Grid, LazyThetaStar, Point, Point2, ThetaStar,
-    load_any_angle_benchmark_pack,
 };
 
 const EPSILON: f64 = 1e-9;

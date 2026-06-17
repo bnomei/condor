@@ -5,10 +5,12 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+use condor::navmesh::{
+    NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
+};
 use condor::{
-    ChannelSearch, NavmeshFixtureOracle, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult,
-    Point2, Polyanya, PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder,
-    TRAStarBuilder, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
+    ChannelSearch, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult, Point2, Polyanya,
+    PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder, TRAStarBuilder,
 };
 use serde::Deserialize;
 

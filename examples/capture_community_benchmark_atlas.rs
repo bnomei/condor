@@ -5,7 +5,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use condor::{COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH, CommunityBenchmarkAtlas};
+use condor::community_benchmark_atlas::{
+    COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH, CommunityBenchmarkAtlas,
+};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]

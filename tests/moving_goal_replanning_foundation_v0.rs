@@ -2,8 +2,8 @@ use condor::{
     Cell, Grid, GridTraversalCostError, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedPath, InterpolatedSearchRequest,
     InterpolatedSearchResult, InterpolatedTraversalCostModel, Point, Point2,
-    interpolated_path_cost, load_interpolated_moving_goal_replan_trace_pack,
-    query_interpolated_grid,
+    interpolated_path_cost, query_interpolated_grid,
+    replanning::load_interpolated_moving_goal_replan_trace_pack,
 };
 
 const EPSILON: f64 = 1e-9;

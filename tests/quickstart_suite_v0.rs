@@ -1,10 +1,11 @@
 use std::error::Error;
 
+use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 use condor::{
     AStar, Cell, ContinuousShortestPathMap, Grid, NavmeshPathfinder, Pathfinder, Point, Point2,
     Polyanya, Polygon, PolygonPathfinder, PolygonScene, PolygonSearchRequest,
     PolygonShortestPathMap, PolygonShortestPathMapBuilder, SearchRequest, SolverPortfolio,
-    SolverUseCase, VisibilityGraph, load_navmesh_fixture_pack,
+    SolverUseCase, VisibilityGraph,
 };
 
 #[test]
@@ -41,10 +42,7 @@ fn quickstart_suite_v0_smoke() -> Result<(), Box<dyn Error>> {
     let navmesh_result = pathfinder.search(&fixture.navmesh, fixture.query);
     assert_eq!(
         navmesh_result.is_found(),
-        matches!(
-            fixture.oracle,
-            condor::NavmeshFixtureOracle::ExactPath { .. }
-        )
+        matches!(fixture.oracle, NavmeshFixtureOracle::ExactPath { .. })
     );
 
     Ok(())

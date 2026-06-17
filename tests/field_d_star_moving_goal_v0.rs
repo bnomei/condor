@@ -1,7 +1,8 @@
 use condor::{
     Cell, FieldDStar, Grid, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedSearchResult, InterpolatedTraversalCostModel,
-    Point, Point2, interpolated_path_cost, load_interpolated_moving_goal_replan_trace_pack,
+    Point, Point2, interpolated_path_cost,
+    replanning::load_interpolated_moving_goal_replan_trace_pack,
 };
 
 const EPSILON: f64 = 1e-9;

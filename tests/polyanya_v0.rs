@@ -1,6 +1,7 @@
 mod support;
 
-use condor::{NavmeshFixtureOracle, NavmeshPathfinder, Polyanya, load_navmesh_fixture_pack};
+use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
+use condor::{NavmeshPathfinder, Polyanya};
 use support::{
     assert_navmesh_path_valid, assert_navmesh_search_exact_cost, assert_navmesh_search_no_path,
     expect_found_navmesh_path,

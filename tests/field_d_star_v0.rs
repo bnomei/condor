@@ -1,6 +1,8 @@
 use condor::{
-    Cell, FieldDStar, Grid, InterpolatedExpectedKind, Point, load_interpolated_replan_trace_pack,
-    replanning::{InterpolatedGridReplanner, interpolated_path_cost},
+    Cell, FieldDStar, Grid, InterpolatedExpectedKind, Point,
+    replanning::{
+        InterpolatedGridReplanner, interpolated_path_cost, load_interpolated_replan_trace_pack,
+    },
 };
 
 fn approx_eq(left: f64, right: f64) {

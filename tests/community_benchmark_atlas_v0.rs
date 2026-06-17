@@ -5,7 +5,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use condor::{CommunityBenchmarkAtlas, CommunityBenchmarkDerivationMode};
+use condor::community_benchmark_atlas::{
+    CommunityBenchmarkAtlas, CommunityBenchmarkDerivationMode,
+};
 use serde::Deserialize;
 
 #[allow(dead_code)]

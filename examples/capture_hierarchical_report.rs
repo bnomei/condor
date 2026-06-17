@@ -7,9 +7,8 @@ use std::{
 
 use condor::{
     AStar, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, PreparedHierarchicalGrid,
-    ScenarioPackKind,
     benchmark_capture::resolve_estimate_coverage,
-    benchmark_scenario_pack::{BenchmarkScenario, BenchmarkScenarioPack},
+    benchmark_scenario_pack::{BenchmarkScenario, BenchmarkScenarioPack, ScenarioPackKind},
 };
 use serde::{Deserialize, Serialize};
 

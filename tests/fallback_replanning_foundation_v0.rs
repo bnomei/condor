@@ -1,9 +1,10 @@
+use condor::replanning::load_interpolated_fallback_replan_trace_pack;
 use condor::{
     Cell, Grid, GridTraversalCostError, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedPath, InterpolatedSearchRequest,
     InterpolatedSearchResult, InterpolatedTraversalCostModel, Point, Point2,
     best_fallback_interpolated_path, best_partial_interpolated_path, interpolated_path_cost,
-    load_interpolated_fallback_replan_trace_pack, query_interpolated_grid,
+    query_interpolated_grid,
 };
 
 const EPSILON: f64 = 1e-9;

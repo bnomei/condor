@@ -1,10 +1,11 @@
 use std::error::Error;
 
+use condor::navmesh::load_navmesh_fixture_pack;
 use condor::{
     AStar, Cell, ContinuousShortestPathMap, Grid, NavmeshPathfinder, Pathfinder, Point, Point2,
     Polyanya, Polygon, PolygonPathfinder, PolygonScene, PolygonSearchRequest,
     PolygonShortestPathMap, PolygonShortestPathMapBuilder, SearchRequest, SolverPortfolio,
-    SolverUseCase, VisibilityGraph, load_navmesh_fixture_pack,
+    SolverUseCase, VisibilityGraph,
 };
 
 fn main() -> Result<(), Box<dyn Error>> {

@@ -5,7 +5,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use condor::{AStar, Bfs, Pathfinder, Point, ScenarioPackKind, benchmark_scenario_pack};
+use condor::benchmark_scenario_pack::ScenarioPackKind;
+use condor::{AStar, Bfs, Pathfinder, Point, benchmark_scenario_pack};
 
 const DEFAULT_SCENARIO_ID: &str = "corpus-rooms-84x60";
 const DEFAULT_OUTPUT_DIR: &str = "loops/pathfinding-algorithm-bakeoff/artifacts";

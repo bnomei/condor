@@ -1,6 +1,6 @@
 use condor::{
     DStarLite, Grid, GridReplanner, LifelongPlanningAStar, Point, SearchRequest,
-    load_replan_trace_pack,
+    replanning::load_replan_trace_pack,
 };
 
 #[test]

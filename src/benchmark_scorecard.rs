@@ -7,7 +7,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{BenchmarkScorecard, CoverageStatus};
+//! use condor::benchmark_scorecard::{BenchmarkScorecard, CoverageStatus};
 //!
 //! let rows = BenchmarkScorecard::rows();
 //! assert!(rows
@@ -165,7 +165,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 11] = [
 /// # Examples
 ///
 /// ```
-/// use condor::BenchmarkScorecard;
+/// use condor::benchmark_scorecard::BenchmarkScorecard;
 ///
 /// let navmesh_row = BenchmarkScorecard::rows()
 ///     .iter()

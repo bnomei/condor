@@ -6,7 +6,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{
+//! use condor::replanning_capture_catalog::{
 //!     InterpolatedReplanningCaptureCatalog,
 //!     InterpolatedReplanningCaptureFamily,
 //! };
@@ -184,7 +184,7 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
 /// # Examples
 ///
 /// ```
-/// use condor::{
+/// use condor::replanning_capture_catalog::{
 ///     InterpolatedReplanningCaptureCatalog,
 ///     InterpolatedReplanningCaptureStage,
 /// };

@@ -1,7 +1,8 @@
 # Interpolated Replanning Capture Catalog v0
 
-`InterpolatedReplanningCaptureCatalog` is the canonical catalog for the landed
-interpolated replanning capture/report matrix.
+`condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog` is
+the canonical catalog for the landed interpolated replanning capture/report
+matrix.
 
 It covers the current fixed-goal, moving-goal, partial-path, and fallback
 surfaces at both the foundation and direct `FieldDStar` stages.
@@ -10,7 +11,7 @@ surfaces at both the foundation and direct `FieldDStar` stages.
 
 Use:
 
-- `InterpolatedReplanningCaptureCatalog::catalog()`
+- `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog()`
 
 Each row exposes:
 

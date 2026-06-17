@@ -4,17 +4,18 @@ use condor::{
     AStar, AnyAnglePathfinder, Anya, Bfs, BidirectionalBfs, ChannelSearch, Dijkstra,
     HPAStarBuilder, HierarchicalGridBuilder, JumpPointSearch, LazyThetaStar, NavmeshPathfinder,
     Pathfinder, Polyanya, PolygonPathfinder, PreparedHierarchicalGrid, PreparedNavmeshBuilder,
-    RectangularSymmetryReduction, ScenarioPackKind, TAStar, TRAStarBuilder,
-    TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
-    TRAStarWaypointDatabaseCostAwareEvictionBuilder,
+    RectangularSymmetryReduction, TAStar, TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
+    TRAStarWaypointDatabaseAdaptiveLruBuilder, TRAStarWaypointDatabaseCostAwareEvictionBuilder,
     TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
     TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
     TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
     TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
     TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar, TopologicalFractureSearch,
     VisibilityGraph,
-    benchmark_scenario_pack::{self, BenchmarkScenarioPack},
-    load_any_angle_benchmark_pack, load_navmesh_benchmark_pack, load_polygon_scene_pack,
+    any_angle::{AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, load_any_angle_benchmark_pack},
+    benchmark_scenario_pack::{self, BenchmarkScenarioPack, ScenarioPackKind},
+    navmesh::{NavmeshBenchmarkPack, NavmeshBenchmarkScenario, load_navmesh_benchmark_pack},
+    polygonal::{PolygonSceneFixture, PolygonScenePack, load_polygon_scene_pack},
 };
 use criterion::{Criterion, criterion_group, criterion_main};
 
@@ -147,7 +148,7 @@ fn benchmark_pathfinder<P: Pathfinder + Copy>(
 
 fn benchmark_polygon_pathfinder<P: PolygonPathfinder + Copy>(
     c: &mut Criterion,
-    scenes: &[condor::PolygonSceneFixture],
+    scenes: &[PolygonSceneFixture],
     pathfinder: P,
 ) {
     for fixture in scenes {
@@ -164,7 +165,7 @@ fn benchmark_polygon_pathfinder<P: PolygonPathfinder + Copy>(
 
 fn benchmark_navmesh_pathfinder<P: NavmeshPathfinder + Copy>(
     c: &mut Criterion,
-    scenarios: &[condor::NavmeshBenchmarkScenario],
+    scenarios: &[NavmeshBenchmarkScenario],
     pathfinder: P,
 ) {
     for scenario in scenarios {
@@ -181,7 +182,7 @@ fn benchmark_navmesh_pathfinder<P: NavmeshPathfinder + Copy>(
 
 fn benchmark_prepared_navmesh_pathfinder<B>(
     c: &mut Criterion,
-    scenarios: &[condor::NavmeshBenchmarkScenario],
+    scenarios: &[NavmeshBenchmarkScenario],
     builder: B,
 ) where
     B: PreparedNavmeshBuilder + Copy,
@@ -283,7 +284,7 @@ impl PreparedNavmeshSearch for condor::PreparedTRAStarWaypointDatabasePolicyProf
 
 fn benchmark_any_angle_pathfinder<P: AnyAnglePathfinder + Copy>(
     c: &mut Criterion,
-    scenarios: &[condor::AnyAngleBenchmarkScenario],
+    scenarios: &[AnyAngleBenchmarkScenario],
     pathfinder: P,
 ) {
     for scenario in scenarios {
@@ -350,7 +351,7 @@ fn validate_pack(pack: &BenchmarkScenarioPack, expected_cost_model: &str) {
     }
 }
 
-fn validate_polygon_pack(pack: &condor::PolygonScenePack) {
+fn validate_polygon_pack(pack: &PolygonScenePack) {
     assert_eq!(
         pack.format_version, 1,
         "unexpected polygon scene-pack format version"
@@ -367,7 +368,7 @@ fn validate_polygon_pack(pack: &condor::PolygonScenePack) {
     }
 }
 
-fn validate_navmesh_pack(pack: &condor::NavmeshBenchmarkPack) {
+fn validate_navmesh_pack(pack: &NavmeshBenchmarkPack) {
     assert_eq!(
         pack.format_version, 1,
         "unexpected navmesh benchmark-pack format version"
@@ -385,7 +386,7 @@ fn validate_navmesh_pack(pack: &condor::NavmeshBenchmarkPack) {
     }
 }
 
-fn validate_any_angle_pack(pack: &condor::AnyAngleBenchmarkPack) {
+fn validate_any_angle_pack(pack: &AnyAngleBenchmarkPack) {
     assert_eq!(
         pack.format_version, 1,
         "unexpected any-angle benchmark-pack format version"

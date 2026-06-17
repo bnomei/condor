@@ -9,10 +9,8 @@
 //! for a problem model, then move to the concrete solver or workflow type for
 //! that model.
 //!
-//! Public-readiness surfaces such as [`BenchmarkScorecard`],
-//! [`StabilityMatrix`], and [`ReleaseReadiness`] expose the current benchmark
-//! coverage, support classification, and manual pre-release checklist without
-//! changing solver semantics.
+//! Project support catalogs, capture reports, and readiness checklists live in
+//! their modules rather than the crate-root import surface.
 //!
 //! # Examples
 //!
@@ -100,25 +98,8 @@ pub use algorithms::tra_star::{
     TRAStarWaypointDatabaseStaticBuilder, TRAStarWaypointDatabaseTwoTierLruBuilder,
 };
 pub use any_angle::{
-    AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePath, AnyAnglePathBuildError,
-    AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
-    load_any_angle_benchmark_pack,
-};
-pub use benchmark_scenario_pack::{
-    BenchmarkScenario, BenchmarkScenarioPack, ScenarioPackKind, load_atlas_scenario_pack,
-    load_community_benchmark_derived_scenario_pack, load_scenario_pack,
-    load_weighted_scenario_pack,
-};
-#[doc(inline)]
-pub use benchmark_scorecard::{BenchmarkScorecard, BenchmarkScorecardRow, CoverageStatus};
-#[doc(inline)]
-pub use community_benchmark_atlas::{
-    COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH, CommunityBenchmarkAtlas,
-    CommunityBenchmarkDerivationMode, CommunityBenchmarkFamily, CommunityBenchmarkScenarioRow,
-};
-#[doc(inline)]
-pub use consumer_surface_index::{
-    ConsumerSurfaceDomain, ConsumerSurfaceEntry, ConsumerSurfaceIndex, ConsumerSurfaceKind,
+    AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchRequest,
+    AnyAngleSearchResult, AnyAngleSearchStats,
 };
 pub use continuous::{
     PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchResult, PolygonSearchStats,
@@ -128,47 +109,25 @@ pub use hierarchical::{
     HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid,
 };
 pub use navmesh::{
-    Navmesh, NavmeshBenchmarkPack, NavmeshBenchmarkScenario, NavmeshCell, NavmeshFixture,
-    NavmeshFixtureOracle, NavmeshFixturePack, NavmeshPath, NavmeshPathfinder, NavmeshPortal,
-    NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, NavmeshSearchStats, PreparedNavmesh,
+    Navmesh, NavmeshCell, NavmeshPath, NavmeshPathfinder, NavmeshPortal, NavmeshQuery,
+    NavmeshQueryResult, NavmeshSearchResult, NavmeshSearchStats, PreparedNavmesh,
     PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
-    StaticPreparedNavmeshBuilder, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
-    load_practical_navmesh_fixture_pack,
+    StaticPreparedNavmeshBuilder,
 };
 pub use path::{Path, PathBuildError};
 pub use point::Point;
 pub use polyanya::Polyanya;
 pub use polygonal::{
-    NoPathProof, Point2, Polygon, PolygonScene, PolygonSceneFixture, PolygonSceneOracle,
-    PolygonScenePack, PolygonSearchRequest, SeparationAxis, WorldBounds, load_polygon_scene_pack,
+    NoPathProof, Point2, Polygon, PolygonScene, PolygonSearchRequest, SeparationAxis, WorldBounds,
 };
-#[doc(inline)]
-pub use public_surface_audit::{
-    PublicSurfaceAudit, PublicSurfaceAuditRow, PublicSurfaceCategory, PublicSurfaceDomain,
-    PublicSurfaceRole,
-};
-#[doc(inline)]
-pub use release_readiness::{ReleaseGateStatus, ReleaseReadiness, ReleaseReadinessGate};
-pub use replanning::{GridReplanner, ReplanTrace, TraceStep, UpdateTrace, load_replan_trace_pack};
+pub use replanning::GridReplanner;
 pub use replanning::{
-    InterpolatedExpectedKind, InterpolatedFallbackTrace, InterpolatedFallbackTracePack,
-    InterpolatedFallbackTraceStep, InterpolatedGridReplanner, InterpolatedMovingGoalReplanner,
-    InterpolatedMovingGoalTrace, InterpolatedMovingGoalTracePack, InterpolatedMovingGoalTraceStep,
-    InterpolatedPartialPathTrace, InterpolatedPartialPathTracePack,
-    InterpolatedPartialPathTraceStep, InterpolatedPath, InterpolatedPathBuildError,
-    InterpolatedPathOutcomeKind, InterpolatedPathOutcomeRef, InterpolatedQueryResult,
-    InterpolatedReplanTrace, InterpolatedSearchRequest, InterpolatedSearchResult,
-    InterpolatedSearchStats, InterpolatedTraceStep, InterpolatedTraversalCostModel,
-    InterpolatedUpdateTracePack, best_fallback_interpolated_path, best_partial_interpolated_path,
-    interpolated_path_cost, interpolated_segment_cost,
-    load_interpolated_fallback_replan_trace_pack, load_interpolated_moving_goal_replan_trace_pack,
-    load_interpolated_partial_path_replan_trace_pack, load_interpolated_replan_trace_pack,
-    query_interpolated_grid,
-};
-#[doc(inline)]
-pub use replanning_capture_catalog::{
-    InterpolatedReplanningCaptureCatalog, InterpolatedReplanningCaptureFamily,
-    InterpolatedReplanningCaptureStage, InterpolatedReplanningCaptureSurface,
+    InterpolatedExpectedKind, InterpolatedGridReplanner, InterpolatedMovingGoalReplanner,
+    InterpolatedPath, InterpolatedPathBuildError, InterpolatedPathOutcomeKind,
+    InterpolatedPathOutcomeRef, InterpolatedQueryResult, InterpolatedSearchRequest,
+    InterpolatedSearchResult, InterpolatedSearchStats, InterpolatedTraversalCostModel,
+    best_fallback_interpolated_path, best_partial_interpolated_path, interpolated_path_cost,
+    interpolated_segment_cost, query_interpolated_grid,
 };
 pub use search::{Pathfinder, SearchRequest, SearchResult, SearchStats};
 pub use shortest_path_map::{
@@ -180,7 +139,5 @@ pub use solver_portfolio::{
     SolverPortfolio, SolverPortfolioRecommendation, SolverRecommendationStatus, SolverSurface,
     SolverUseCase,
 };
-#[doc(inline)]
-pub use stability_matrix::{StabilityClass, StabilityMatrix, StabilityMatrixRow};
 pub use topological_fracture_search::TopologicalFractureSearch;
 pub use visibility_graph::VisibilityGraph;

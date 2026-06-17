@@ -6,7 +6,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{StabilityClass, StabilityMatrix};
+//! use condor::stability_matrix::{StabilityClass, StabilityMatrix};
 //!
 //! let rows = StabilityMatrix::rows();
 //! assert!(rows
@@ -144,7 +144,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 11] = [
     StabilityMatrixRow {
         surface: "Consumer surface index discovery",
         stability_class: StabilityClass::Supporting,
-        entrypoint: "ConsumerSurfaceIndex::catalog",
+        entrypoint: "condor::consumer_surface_index::ConsumerSurfaceIndex::catalog",
         evidence: &[
             "docs/consumer-surface-index-v0.md",
             "examples/capture_consumer_surface_index.rs",
@@ -154,7 +154,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 11] = [
     StabilityMatrixRow {
         surface: "Interpolated replanning capture catalog",
         stability_class: StabilityClass::Supporting,
-        entrypoint: "InterpolatedReplanningCaptureCatalog::catalog",
+        entrypoint: "condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
         evidence: &[
             "artifacts/replanning/interpolated-replanning-capture-catalog-v0.json",
             "docs/interpolated-replanning-capture-catalog-v0.md",
@@ -168,7 +168,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 11] = [
 /// # Examples
 ///
 /// ```
-/// use condor::{StabilityClass, StabilityMatrix};
+/// use condor::stability_matrix::{StabilityClass, StabilityMatrix};
 ///
 /// let stable_count = StabilityMatrix::rows()
 ///     .iter()
