@@ -121,7 +121,7 @@ pub use consumer_surface_index::{
     ConsumerSurfaceDomain, ConsumerSurfaceEntry, ConsumerSurfaceIndex, ConsumerSurfaceKind,
 };
 pub use continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult, PolygonSearchStats};
-pub use grid::{Cell, Grid};
+pub use grid::{Cell, Grid, GridBuildError, GridTraversalCostError};
 pub use hierarchical::{
     HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid,
 };

@@ -1,3 +1,5 @@
+use std::{error::Error, fmt};
+
 use crate::point::Point;
 
 pub mod reachability;
@@ -9,6 +11,54 @@ pub enum Cell {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GridBuildError {
+    message: &'static str,
+}
+
+impl GridBuildError {
+    const fn new(message: &'static str) -> Self {
+        Self { message }
+    }
+
+    #[must_use]
+    pub const fn message(&self) -> &'static str {
+        self.message
+    }
+}
+
+impl fmt::Display for GridBuildError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message)
+    }
+}
+
+impl Error for GridBuildError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GridTraversalCostError {
+    message: &'static str,
+}
+
+impl GridTraversalCostError {
+    const fn new(message: &'static str) -> Self {
+        Self { message }
+    }
+
+    #[must_use]
+    pub const fn message(&self) -> &'static str {
+        self.message
+    }
+}
+
+impl fmt::Display for GridTraversalCostError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message)
+    }
+}
+
+impl Error for GridTraversalCostError {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grid {
     width: usize,
     height: usize,
@@ -18,18 +68,33 @@ pub struct Grid {
 }
 
 impl Grid {
+    /// Creates a grid with non-zero dimensions.
+    ///
+    /// # Panics
+    ///
+    /// Panics when either dimension is zero. Use [`Grid::try_new`] when dimensions
+    /// come from user-controlled input and should be reported as recoverable
+    /// validation errors instead.
     #[must_use]
     pub fn new(width: usize, height: usize) -> Self {
-        assert!(width > 0, "grid width must be greater than zero");
-        assert!(height > 0, "grid height must be greater than zero");
+        Self::try_new(width, height).expect("grid dimensions must be greater than zero")
+    }
 
-        Self {
+    pub fn try_new(width: usize, height: usize) -> Result<Self, GridBuildError> {
+        if width == 0 {
+            return Err(GridBuildError::new("grid width must be greater than zero"));
+        }
+        if height == 0 {
+            return Err(GridBuildError::new("grid height must be greater than zero"));
+        }
+
+        Ok(Self {
             width,
             height,
             cells: vec![Cell::Open; width * height],
             traversal_costs: vec![1; width * height],
             reachability: None,
-        }
+        })
     }
 
     pub fn index_reachability(&mut self) {
@@ -126,18 +191,37 @@ impl Grid {
             .then_some(self.traversal_costs[index])
     }
 
+    /// Sets a positive traversal cost for a walkable cell.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `cost` is zero. Use [`Grid::try_set_traversal_cost`] for
+    /// user-controlled cost updates that should be recoverable validation errors.
     pub fn set_traversal_cost(&mut self, point: Point, cost: usize) -> bool {
-        assert!(cost > 0, "traversal cost must be greater than zero");
+        self.try_set_traversal_cost(point, cost)
+            .expect("traversal cost must be greater than zero")
+    }
+
+    pub fn try_set_traversal_cost(
+        &mut self,
+        point: Point,
+        cost: usize,
+    ) -> Result<bool, GridTraversalCostError> {
+        if cost == 0 {
+            return Err(GridTraversalCostError::new(
+                "traversal cost must be greater than zero",
+            ));
+        }
 
         let Some(index) = self.index_of(point) else {
-            return false;
+            return Ok(false);
         };
         if !matches!(self.cells[index], Cell::Open) {
-            return false;
+            return Ok(false);
         }
 
         self.traversal_costs[index] = cost;
-        true
+        Ok(true)
     }
 
     #[must_use]
