@@ -49,7 +49,8 @@ impl NavmeshPathfinder for FixtureWitnessNavmeshPathfinder {
 
         match &fixture.oracle {
             NavmeshFixtureOracle::ExactPath { witness_path, .. } => PolygonSearchResult::found(
-                PolygonPath::from_points(witness_path.clone()),
+                PolygonPath::from_points(witness_path.clone())
+                    .expect("polygon path contains at least one point"),
                 witness_path.len(),
             ),
             NavmeshFixtureOracle::NoPath => PolygonSearchResult::not_found(0),

@@ -1,5 +1,5 @@
 use condor::{
-    Cell, Grid, InterpolatedExpectedKind, InterpolatedGridReplanner,
+    Cell, Grid, GridTraversalCostError, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedPath, InterpolatedSearchRequest,
     InterpolatedSearchResult, InterpolatedTraversalCostModel, Point, Point2,
     interpolated_path_cost, load_interpolated_moving_goal_replan_trace_pack,
@@ -69,10 +69,11 @@ impl InterpolatedGridReplanner for FoundationMovingGoalReplanner {
         }
     }
 
-    fn update_cost(&mut self, point: Point, cost: usize) {
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError> {
         if let Some(grid) = &mut self.grid {
-            let _ = grid.set_traversal_cost(point, cost);
+            return grid.set_traversal_cost(point, cost);
         }
+        Ok(false)
     }
 
     fn replan(&mut self) -> InterpolatedSearchResult {
@@ -103,7 +104,7 @@ fn moving_goal_foundation_keeps_fixed_goal_contract_and_explicit_goal_updates_se
     );
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             let _ = grid.set_cell(Point::new(blocked[0], blocked[1]), Cell::Blocked);
         }
@@ -124,7 +125,7 @@ fn moving_goal_foundation_keeps_fixed_goal_contract_and_explicit_goal_updates_se
                 for cost_update in &step.cost_updates {
                     let point = Point::new(cost_update.point[0], cost_update.point[1]);
                     let _ = grid.set_traversal_cost(point, cost_update.cost);
-                    replanner.update_cost(point, cost_update.cost);
+                    assert_eq!(replanner.update_cost(point, cost_update.cost), Ok(true));
                 }
                 if let Some(goal) = step.goal_point() {
                     request.goal = goal;

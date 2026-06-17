@@ -12,7 +12,7 @@ fn field_d_star_reuses_the_landed_partial_path_trace_pack() {
         .expect("partial-path interpolated trace pack should load");
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             let _ = grid.set_cell(Point::new(blocked[0], blocked[1]), Cell::Blocked);
         }
@@ -33,7 +33,7 @@ fn field_d_star_reuses_the_landed_partial_path_trace_pack() {
                 for cost_update in &step.cost_updates {
                     let point = Point::new(cost_update.point[0], cost_update.point[1]);
                     let _ = grid.set_traversal_cost(point, cost_update.cost);
-                    replanner.update_cost(point, cost_update.cost);
+                    assert_eq!(replanner.update_cost(point, cost_update.cost), Ok(true));
                 }
                 if let Some(goal) = step.goal_point() {
                     request.goal = goal;
@@ -56,7 +56,7 @@ fn field_d_star_reuses_the_landed_partial_path_trace_pack() {
 
 #[test]
 fn field_d_star_keeps_partial_path_and_invalid_goal_distinct() {
-    let mut grid = Grid::new(4, 1);
+    let mut grid = Grid::new(4, 1).expect("grid dimensions are valid");
     let request =
         condor::InterpolatedSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(3.5, 0.5));
     let mut replanner = FieldDStar::new();

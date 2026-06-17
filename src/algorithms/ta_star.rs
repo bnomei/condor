@@ -27,7 +27,11 @@ impl NavmeshPathfinder for TAStar {
         };
 
         if points_equal(query.start, query.goal) {
-            return NavmeshSearchResult::found(PolygonPath::from_points(vec![query.start]), 1);
+            return NavmeshSearchResult::found(
+                PolygonPath::from_points(vec![query.start])
+                    .expect("polygon path contains at least one point"),
+                1,
+            );
         }
 
         let (Some(cells), visited_nodes) = search_cell_corridor(navmesh, start_cell, goal_cell)
@@ -67,7 +71,11 @@ impl NavmeshPathfinder for TAStar {
             baseline_points
         };
 
-        NavmeshSearchResult::found(PolygonPath::from_points(chosen_points), visited_nodes)
+        NavmeshSearchResult::found(
+            PolygonPath::from_points(chosen_points)
+                .expect("polygon path contains at least one point"),
+            visited_nodes,
+        )
     }
 }
 

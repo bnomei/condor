@@ -21,7 +21,7 @@ where
     let mut replanner = Replanner::default();
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
         }

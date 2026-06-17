@@ -199,7 +199,7 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
 
     let start = point(spec.start);
     let goal = point(spec.goal);
-    let mut grid = Grid::new(spec.width, spec.height);
+    let mut grid = Grid::new(spec.width, spec.height).expect("grid dimensions are valid");
     let mut provenance = None;
 
     match spec.generator {
@@ -417,12 +417,22 @@ fn apply_cost_rectangles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box
                     .into());
                 }
 
-                if !grid.set_traversal_cost(point, rectangle.cost) {
-                    return Err(format!(
-                        "scenario '{}' assigns traversal cost to a blocked or invalid cell at ({x}, {y})",
-                        spec.scenario_id
-                    )
-                    .into());
+                match grid.set_traversal_cost(point, rectangle.cost) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        return Err(format!(
+                            "scenario '{}' assigns traversal cost to a blocked or invalid cell at ({x}, {y})",
+                            spec.scenario_id
+                        )
+                        .into());
+                    }
+                    Err(error) => {
+                        return Err(format!(
+                            "scenario '{}' assigns invalid traversal cost at ({x}, {y}): {error}",
+                            spec.scenario_id
+                        )
+                        .into());
+                    }
                 }
             }
         }

@@ -1,4 +1,5 @@
 use serde::Deserialize;
+use std::{error::Error, fmt};
 
 use crate::{grid::Grid, point::Point, polygonal::Point2};
 
@@ -85,7 +86,7 @@ struct AnyAngleBenchmarkScenarioSpec {
 fn build_benchmark_scenario(
     spec: AnyAngleBenchmarkScenarioSpec,
 ) -> Result<AnyAngleBenchmarkScenario, Box<dyn std::error::Error>> {
-    let mut grid = Grid::new(spec.width, spec.height);
+    let mut grid = Grid::new(spec.width, spec.height)?;
     for blocked in spec.blocked_cells {
         grid.set_cell(
             Point::new(blocked[0], blocked[1]),
@@ -130,19 +131,54 @@ pub struct AnyAnglePath {
     cost: f64,
 }
 
-impl AnyAnglePath {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AnyAnglePathBuildError {
+    message: &'static str,
+}
+
+impl AnyAnglePathBuildError {
+    const fn new(message: &'static str) -> Self {
+        Self { message }
+    }
+
     #[must_use]
-    pub fn from_points(points: Vec<Point2>) -> Self {
+    pub const fn message(self) -> &'static str {
+        self.message
+    }
+}
+
+impl fmt::Display for AnyAnglePathBuildError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message)
+    }
+}
+
+impl Error for AnyAnglePathBuildError {}
+
+impl AnyAnglePath {
+    pub fn from_points(points: Vec<Point2>) -> Result<Self, AnyAnglePathBuildError> {
+        if points.is_empty() {
+            return Err(AnyAnglePathBuildError::new(
+                "any-angle paths must contain at least one point",
+            ));
+        }
         let cost = points
             .windows(2)
             .map(|pair| pair[0].distance_to(pair[1]))
             .sum();
-        Self { points, cost }
+        Ok(Self { points, cost })
     }
 
-    #[must_use]
-    pub fn from_points_with_cost(points: Vec<Point2>, cost: f64) -> Self {
-        Self { points, cost }
+    pub fn from_points_with_cost(
+        points: Vec<Point2>,
+        cost: f64,
+    ) -> Result<Self, AnyAnglePathBuildError> {
+        if points.is_empty() {
+            return Err(AnyAnglePathBuildError::new(
+                "any-angle paths must contain at least one point",
+            ));
+        }
+        Ok(Self { points, cost })
     }
 
     #[must_use]

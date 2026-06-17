@@ -31,7 +31,10 @@ impl Pathfinder for BidirectionalBfs {
         }
 
         if request.start == request.goal {
-            return SearchResult::found(Path::from_steps(vec![request.start]), 1);
+            return SearchResult::found(
+                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
+                1,
+            );
         }
 
         let mut start_frontier = VecDeque::from([start_index]);
@@ -195,7 +198,7 @@ fn reconstruct_path(
         steps.push(grid.point_from_index(current_index));
     }
 
-    Path::from_steps(steps)
+    Path::from_steps(steps).expect("path contains at least one point")
 }
 
 #[cfg(test)]
@@ -209,7 +212,7 @@ mod tests {
 
     #[test]
     fn finds_a_shortest_path_through_the_only_gap() {
-        let mut grid = Grid::new(5, 5);
+        let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
                 assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
@@ -233,7 +236,7 @@ mod tests {
 
     #[test]
     fn reports_when_no_path_exists() {
-        let mut grid = Grid::new(3, 3);
+        let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
             assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
         }

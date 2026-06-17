@@ -16,7 +16,7 @@ fn interpolated_trace_pack_validates_expected_outcomes_and_witness_costs() {
     let pack = load_interpolated_replan_trace_pack().expect("interpolated pack should load");
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             grid.set_cell(Point::new(blocked[0], blocked[1]), Cell::Blocked);
         }
@@ -36,9 +36,10 @@ fn interpolated_trace_pack_validates_expected_outcomes_and_witness_costs() {
                         cost_update.cost,
                     );
                     assert!(
-                        updated,
+                        matches!(updated, Ok(true)),
                         "trace {} step {} should accept traversal cost updates",
-                        trace.trace_id, step_index
+                        trace.trace_id,
+                        step_index
                     );
                 }
             }

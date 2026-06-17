@@ -55,7 +55,7 @@ algorithms do not share one universal trait.
 ```rust
 use condor::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};
 
-let mut grid = Grid::new(8, 8);
+let mut grid = Grid::new(8, 8).expect("grid dimensions are valid");
 grid.set_cell(Point::new(3, 2), Cell::Blocked);
 grid.set_cell(Point::new(3, 3), Cell::Blocked);
 grid.set_cell(Point::new(3, 4), Cell::Blocked);
@@ -76,9 +76,13 @@ For weighted grids, use the same API and set traversal costs on open cells:
 ```rust
 use condor::{Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 
-let mut grid = Grid::new(4, 4);
-grid.set_traversal_cost(Point::new(1, 0), 5);
-grid.set_traversal_cost(Point::new(1, 1), 5);
+let mut grid = Grid::new(4, 4).expect("grid dimensions are valid");
+grid
+    .set_traversal_cost(Point::new(1, 0), 5)
+    .expect("traversal cost is positive");
+grid
+    .set_traversal_cost(Point::new(1, 1), 5)
+    .expect("traversal cost is positive");
 
 let result = Dijkstra.search(
     &grid,

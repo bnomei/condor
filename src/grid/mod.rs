@@ -68,31 +68,39 @@ pub struct Grid {
 }
 
 impl Grid {
-    /// Creates a grid with non-zero dimensions.
-    ///
-    /// # Panics
-    ///
-    /// Panics when either dimension is zero. Use [`Grid::try_new`] when dimensions
-    /// come from user-controlled input and should be reported as recoverable
-    /// validation errors instead.
-    #[must_use]
-    pub fn new(width: usize, height: usize) -> Self {
-        Self::try_new(width, height).expect("grid dimensions must be greater than zero")
+    pub fn try_new(width: usize, height: usize) -> Result<Self, GridBuildError> {
+        Self::new(width, height)
     }
 
-    pub fn try_new(width: usize, height: usize) -> Result<Self, GridBuildError> {
+    /// Creates a grid with non-zero dimensions.
+    pub fn new(width: usize, height: usize) -> Result<Self, GridBuildError> {
         if width == 0 {
             return Err(GridBuildError::new("grid width must be greater than zero"));
         }
         if height == 0 {
             return Err(GridBuildError::new("grid height must be greater than zero"));
         }
+        let Some(cell_count) = width.checked_mul(height) else {
+            return Err(GridBuildError::new("grid cell count overflows usize"));
+        };
+
+        let mut cells = Vec::new();
+        cells
+            .try_reserve_exact(cell_count)
+            .map_err(|_| GridBuildError::new("grid cells exceed available capacity"))?;
+        cells.resize(cell_count, Cell::Open);
+
+        let mut traversal_costs = Vec::new();
+        traversal_costs
+            .try_reserve_exact(cell_count)
+            .map_err(|_| GridBuildError::new("grid traversal costs exceed available capacity"))?;
+        traversal_costs.resize(cell_count, 1);
 
         Ok(Self {
             width,
             height,
-            cells: vec![Cell::Open; width * height],
-            traversal_costs: vec![1; width * height],
+            cells,
+            traversal_costs,
             reachability: None,
         })
     }
@@ -191,18 +199,16 @@ impl Grid {
             .then_some(self.traversal_costs[index])
     }
 
-    /// Sets a positive traversal cost for a walkable cell.
-    ///
-    /// # Panics
-    ///
-    /// Panics when `cost` is zero. Use [`Grid::try_set_traversal_cost`] for
-    /// user-controlled cost updates that should be recoverable validation errors.
-    pub fn set_traversal_cost(&mut self, point: Point, cost: usize) -> bool {
-        self.try_set_traversal_cost(point, cost)
-            .expect("traversal cost must be greater than zero")
+    pub fn try_set_traversal_cost(
+        &mut self,
+        point: Point,
+        cost: usize,
+    ) -> Result<bool, GridTraversalCostError> {
+        self.set_traversal_cost(point, cost)
     }
 
-    pub fn try_set_traversal_cost(
+    /// Sets a positive traversal cost for a walkable cell.
+    pub fn set_traversal_cost(
         &mut self,
         point: Point,
         cost: usize,

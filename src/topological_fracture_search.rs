@@ -20,7 +20,11 @@ impl PolygonPathfinder for TopologicalFractureSearch {
         }
 
         if points_equal(request.start, request.goal) {
-            return PolygonSearchResult::found(PolygonPath::from_points(vec![request.start]), 1);
+            return PolygonSearchResult::found(
+                PolygonPath::from_points(vec![request.start])
+                    .expect("polygon path contains at least one point"),
+                1,
+            );
         }
 
         let root = FractureNode::new(scene, vec![request.start, request.goal]);
@@ -35,7 +39,8 @@ impl PolygonPathfinder for TopologicalFractureSearch {
             let Some((segment_index, obstacle_index)) = first_collision(scene, node.taut_path())
             else {
                 return PolygonSearchResult::found(
-                    PolygonPath::from_points_with_cost(node.taut_path().to_vec(), node.cost),
+                    PolygonPath::from_points_with_cost(node.taut_path().to_vec(), node.cost)
+                        .expect("polygon path contains at least one point"),
                     visited_nodes,
                 );
             };

@@ -35,7 +35,11 @@ impl PolygonPathfinder for VisibilityGraph {
         }
 
         if points_equal(request.start, request.goal) {
-            return PolygonSearchResult::found(PolygonPath::from_points(vec![request.start]), 1);
+            return PolygonSearchResult::found(
+                PolygonPath::from_points(vec![request.start])
+                    .expect("polygon path contains at least one point"),
+                1,
+            );
         }
 
         let nodes = collect_nodes(scene, request);
@@ -46,7 +50,8 @@ impl PolygonPathfinder for VisibilityGraph {
             Some(goal_cost) => {
                 let points = reconstruct_path(&nodes, &predecessors, 1);
                 PolygonSearchResult::found(
-                    PolygonPath::from_points_with_cost(points, goal_cost),
+                    PolygonPath::from_points_with_cost(points, goal_cost)
+                        .expect("polygon path contains at least one point"),
                     visited_nodes,
                 )
             }

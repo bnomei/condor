@@ -1,11 +1,11 @@
 use crate::{
-    grid::{Cell, Grid},
+    grid::{Cell, Grid, GridTraversalCostError},
     point::Point,
     polygonal::Point2,
     search::{SearchRequest, SearchResult},
 };
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
+use std::{collections::VecDeque, error::Error, fmt};
 
 const INTERPOLATED_EPSILON: f64 = 1e-9;
 
@@ -20,7 +20,7 @@ pub trait GridReplanner {
     fn update_cell(&mut self, point: Point, cell: Cell);
 
     /// Inform the replanner that a cell's traversal cost has changed.
-    fn update_cost(&mut self, point: Point, cost: usize);
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError>;
 
     /// Re-calculate the shortest path based on the updated grid.
     /// This should reuse prior search state to be more efficient than a full re-search.
@@ -121,10 +121,38 @@ pub struct InterpolatedPath {
     cost: f64,
 }
 
-impl InterpolatedPath {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InterpolatedPathBuildError {
+    message: &'static str,
+}
+
+impl InterpolatedPathBuildError {
+    const fn new(message: &'static str) -> Self {
+        Self { message }
+    }
+
     #[must_use]
-    pub fn from_points(points: Vec<Point2>, cost: f64) -> Self {
-        Self { points, cost }
+    pub const fn message(self) -> &'static str {
+        self.message
+    }
+}
+
+impl fmt::Display for InterpolatedPathBuildError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message)
+    }
+}
+
+impl Error for InterpolatedPathBuildError {}
+
+impl InterpolatedPath {
+    pub fn from_points(points: Vec<Point2>, cost: f64) -> Result<Self, InterpolatedPathBuildError> {
+        if points.is_empty() {
+            return Err(InterpolatedPathBuildError::new(
+                "interpolated paths must contain at least one point",
+            ));
+        }
+        Ok(Self { points, cost })
     }
 
     pub fn from_points_on_grid(
@@ -133,7 +161,7 @@ impl InterpolatedPath {
         cost_model: InterpolatedTraversalCostModel,
     ) -> Option<Self> {
         let cost = interpolated_path_cost(grid, &points, cost_model)?;
-        Some(Self { points, cost })
+        Self::from_points(points, cost).ok()
     }
 
     #[must_use]
@@ -357,7 +385,7 @@ pub trait InterpolatedGridReplanner {
 
     fn update_cell(&mut self, point: Point, cell: Cell);
 
-    fn update_cost(&mut self, point: Point, cost: usize);
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError>;
 
     fn replan(&mut self) -> InterpolatedSearchResult;
 }

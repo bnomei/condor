@@ -31,7 +31,7 @@
 //! ```
 //! use condor::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};
 //!
-//! let mut grid = Grid::new(5, 5);
+//! let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
 //! grid.set_cell(Point::new(2, 2), Cell::Blocked);
 //!
 //! let result = AStar.search(
@@ -100,8 +100,8 @@ pub use algorithms::tra_star::{
     TRAStarWaypointDatabaseStaticBuilder, TRAStarWaypointDatabaseTwoTierLruBuilder,
 };
 pub use any_angle::{
-    AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePath, AnyAnglePathfinder,
-    AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
+    AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, AnyAnglePath, AnyAnglePathBuildError,
+    AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
     load_any_angle_benchmark_pack,
 };
 pub use benchmark_scenario_pack::{
@@ -120,7 +120,9 @@ pub use community_benchmark_atlas::{
 pub use consumer_surface_index::{
     ConsumerSurfaceDomain, ConsumerSurfaceEntry, ConsumerSurfaceIndex, ConsumerSurfaceKind,
 };
-pub use continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult, PolygonSearchStats};
+pub use continuous::{
+    PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchResult, PolygonSearchStats,
+};
 pub use grid::{Cell, Grid, GridBuildError, GridTraversalCostError};
 pub use hierarchical::{
     HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid,
@@ -133,7 +135,7 @@ pub use navmesh::{
     StaticPreparedNavmeshBuilder, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
     load_practical_navmesh_fixture_pack,
 };
-pub use path::Path;
+pub use path::{Path, PathBuildError};
 pub use point::Point;
 pub use polyanya::Polyanya;
 pub use polygonal::{
@@ -153,13 +155,13 @@ pub use replanning::{
     InterpolatedFallbackTraceStep, InterpolatedGridReplanner, InterpolatedMovingGoalReplanner,
     InterpolatedMovingGoalTrace, InterpolatedMovingGoalTracePack, InterpolatedMovingGoalTraceStep,
     InterpolatedPartialPathTrace, InterpolatedPartialPathTracePack,
-    InterpolatedPartialPathTraceStep, InterpolatedPath, InterpolatedPathOutcomeKind,
-    InterpolatedPathOutcomeRef, InterpolatedQueryResult, InterpolatedReplanTrace,
-    InterpolatedSearchRequest, InterpolatedSearchResult, InterpolatedSearchStats,
-    InterpolatedTraceStep, InterpolatedTraversalCostModel, InterpolatedUpdateTracePack,
-    best_fallback_interpolated_path, best_partial_interpolated_path, interpolated_path_cost,
-    interpolated_segment_cost, load_interpolated_fallback_replan_trace_pack,
-    load_interpolated_moving_goal_replan_trace_pack,
+    InterpolatedPartialPathTraceStep, InterpolatedPath, InterpolatedPathBuildError,
+    InterpolatedPathOutcomeKind, InterpolatedPathOutcomeRef, InterpolatedQueryResult,
+    InterpolatedReplanTrace, InterpolatedSearchRequest, InterpolatedSearchResult,
+    InterpolatedSearchStats, InterpolatedTraceStep, InterpolatedTraversalCostModel,
+    InterpolatedUpdateTracePack, best_fallback_interpolated_path, best_partial_interpolated_path,
+    interpolated_path_cost, interpolated_segment_cost,
+    load_interpolated_fallback_replan_trace_pack, load_interpolated_moving_goal_replan_trace_pack,
     load_interpolated_partial_path_replan_trace_pack, load_interpolated_replan_trace_pack,
     query_interpolated_grid,
 };

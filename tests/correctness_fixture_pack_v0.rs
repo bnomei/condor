@@ -50,7 +50,7 @@ fn run_pathfinder(
 
 #[test]
 fn unique_path_toy_requires_exact_shape_and_cost() {
-    let mut grid = Grid::new(4, 2);
+    let mut grid = Grid::new(4, 2).expect("grid dimensions are valid");
     block_cells(&mut grid, &[(1, 0), (2, 0)]);
 
     let start = point(0, 0);
@@ -78,7 +78,7 @@ fn unique_path_toy_requires_exact_shape_and_cost() {
 
 #[test]
 fn unreachable_toy_requires_explicit_no_path() {
-    let mut grid = Grid::new(3, 3);
+    let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
     block_cells(&mut grid, &[(0, 1), (1, 1), (2, 1)]);
 
     with_pathfinders(|name, pathfinder| {
@@ -93,7 +93,7 @@ fn unreachable_toy_requires_explicit_no_path() {
 
 #[test]
 fn multi_shortest_path_toy_checks_cost_without_forcing_shape() {
-    let mut grid = Grid::new(3, 3);
+    let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
     block_cells(&mut grid, &[(1, 1)]);
 
     let start = point(0, 0);
@@ -120,7 +120,7 @@ fn multi_shortest_path_toy_checks_cost_without_forcing_shape() {
 
 #[test]
 fn chokepoint_toy_requires_correct_path_through_bridge() {
-    let mut grid = Grid::new(5, 3);
+    let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
     block_cells(&mut grid, &[(0, 1), (1, 1), (3, 1), (4, 1)]);
 
     let start = point(0, 0);

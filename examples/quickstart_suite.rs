@@ -44,7 +44,7 @@ fn print_solver_portfolio() {
 
 fn run_grid_search() {
     println!("quickstart: grid search with AStar");
-    let mut grid = Grid::new(5, 5);
+    let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
     grid.set_cell(Point::new(2, 2), Cell::Blocked);
     let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 4));
     let result = AStar.search(&grid, request);

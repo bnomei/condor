@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeSet, BinaryHeap};
 
 use crate::{
-    grid::{Cell, Grid},
+    grid::{Cell, Grid, GridTraversalCostError},
     path::Path,
     point::Point,
     replanning::GridReplanner,
@@ -28,7 +28,7 @@ impl LifelongPlanningAStar {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            grid: Grid::new(1, 1), // Placeholder
+            grid: Grid::new(1, 1).expect("grid dimensions are valid"), // Placeholder
             request: SearchRequest::new(Point::new(0, 0), Point::new(0, 0)),
             g_costs: Vec::new(),
             rhs_costs: Vec::new(),
@@ -155,7 +155,10 @@ impl LifelongPlanningAStar {
             }
         }
         steps.reverse();
-        Some(Path::from_steps_with_cost(steps, total_cost))
+        Some(
+            Path::from_steps_with_cost(steps, total_cost)
+                .expect("path contains at least one point"),
+        )
     }
 }
 
@@ -178,7 +181,10 @@ impl GridReplanner for LifelongPlanningAStar {
             return SearchResult::not_found(0);
         }
         if request.start == request.goal {
-            return SearchResult::found(Path::from_steps(vec![request.start]), 1);
+            return SearchResult::found(
+                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
+                1,
+            );
         }
 
         let n = self.grid.cell_count();
@@ -215,12 +221,15 @@ impl GridReplanner for LifelongPlanningAStar {
         }
     }
 
-    fn update_cost(&mut self, point: Point, cost: usize) {
-        self.grid.set_traversal_cost(point, cost);
-        self.update_vertex(point);
-        for neighbor in self.grid.neighbors4(point) {
-            self.update_vertex(neighbor);
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError> {
+        let updated = self.grid.set_traversal_cost(point, cost)?;
+        if updated {
+            self.update_vertex(point);
+            for neighbor in self.grid.neighbors4(point) {
+                self.update_vertex(neighbor);
+            }
         }
+        Ok(updated)
     }
 
     fn replan(&mut self) -> SearchResult {
@@ -282,7 +291,7 @@ mod tests {
 
     #[test]
     fn blocking_the_only_bridge_cell_removes_the_path() {
-        let grid = Grid::new(3, 1);
+        let grid = Grid::new(3, 1).expect("grid dimensions are valid");
         let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
         let mut replanner = LifelongPlanningAStar::new();
 
@@ -297,7 +306,7 @@ mod tests {
 
     #[test]
     fn blocking_the_goal_removes_the_path() {
-        let grid = Grid::new(3, 1);
+        let grid = Grid::new(3, 1).expect("grid dimensions are valid");
         let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
         let mut replanner = LifelongPlanningAStar::new();
 

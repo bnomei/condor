@@ -302,7 +302,7 @@ fn benchmark_hierarchical_pathfinder(
     c: &mut Criterion,
     scenarios: &[benchmark_scenario_pack::BenchmarkScenario],
 ) {
-    let builder = HPAStarBuilder::new(10);
+    let builder = HPAStarBuilder::new(10).expect("cluster size is positive");
 
     for scenario in scenarios {
         let preprocess_id = format!("hpa-star-preprocess/{}", scenario.benchmark_path);

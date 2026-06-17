@@ -50,7 +50,7 @@ impl AtlasMap {
             return Err("invalid map dimensions".into());
         }
 
-        let mut grid = Grid::new(width, height);
+        let mut grid = Grid::new(width, height).expect("grid dimensions are valid");
         for y in 0..height {
             let line = lines.next().ok_or("unexpected end of map file")??;
             let chars: Vec<char> = line.chars().collect();

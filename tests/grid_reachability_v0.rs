@@ -2,7 +2,7 @@ use condor::{AStar, Bfs, BidirectionalBfs, Dijkstra, Grid, Pathfinder, Point, Se
 
 #[test]
 fn pathfinders_short_circuit_on_disconnected_islands() {
-    let mut grid = Grid::new(10, 10);
+    let mut grid = Grid::new(10, 10).expect("grid dimensions are valid");
     // Create a wall that splits the grid
     for y in 0..10 {
         grid.set_cell(Point::new(5, y), condor::Cell::Blocked);
@@ -41,7 +41,7 @@ fn pathfinders_short_circuit_on_disconnected_islands() {
 
 #[test]
 fn pathfinders_work_normally_when_no_index_present() {
-    let mut grid = Grid::new(3, 3);
+    let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
     for x in 0..3 {
         grid.set_cell(Point::new(x, 1), condor::Cell::Blocked);
     }

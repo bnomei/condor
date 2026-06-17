@@ -12,7 +12,7 @@ fn quickstart_suite_v0_smoke() -> Result<(), Box<dyn Error>> {
     let recommendation = SolverPortfolio::recommend(SolverUseCase::StaticUnweightedGrid);
     assert_eq!(recommendation.solver_surface().public_entrypoint(), "AStar");
 
-    let mut grid = Grid::new(5, 5);
+    let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
     grid.set_cell(Point::new(2, 2), Cell::Blocked);
     let grid_result = AStar.search(
         &grid,
