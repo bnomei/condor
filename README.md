@@ -243,6 +243,10 @@ to regenerate `artifacts/catalogs/release-readiness-v0.json`. That doc and
 artifact keep the manual pre-release checklist explicit without claiming the
 crate is already published.
 
+For dependency and security update expectations, see
+[`docs/dependency-maintenance.md`](docs/dependency-maintenance.md). The
+repository keeps this gate intentionally narrow around RustSec advisories.
+
 If you need the full current recommendation matrix for tooling, docs, or other
 consumer-facing surfaces, use `SolverPortfolio::catalog()`.
 
@@ -288,6 +292,7 @@ and can be regenerated with
 - `cargo test`
 - `cargo fmt --all`
 - `cargo clippy --all-targets --all-features -- -D warnings`
+- `cargo audit --deny warnings`
 - `cargo bench --bench baseline`
 - `cargo run --example capture_benchmark_report -- uniform bfs`
 - `cargo run --example capture_benchmark_report -- community-derived astar`
