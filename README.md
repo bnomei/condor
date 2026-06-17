@@ -40,10 +40,14 @@ It currently exposes public APIs for:
 - `ContinuousShortestPathMap`: preprocess once, then answer many goals from the
   same source
 
-### Exact Navmesh (`NavmeshPathfinder`)
+### Navmesh Routing (`NavmeshPathfinder` / `PreparedNavmeshBuilder`)
 
-- `Polyanya`: first exact navmesh algorithm on the current deterministic
-  navmesh substrate
+- `Polyanya`: exact online navmesh baseline on the current deterministic
+  substrate
+- `ChannelSearch`: static corridor-search navmesh competitor
+- `TAStar`: tactical online navmesh route search
+- `TRAStarBuilder`: prepared TRA* routing and the current recommended navmesh
+  entrypoint
 
 ## Using The Library
 
@@ -131,14 +135,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### Exact Navmesh Example
 
 ```rust
-use condor::{NavmeshFixtureOracle, NavmeshPathfinder, Polyanya, load_navmesh_fixture_pack};
+use condor::{
+    NavmeshFixtureOracle, PreparedNavmeshBuilder, TRAStarBuilder,
+    load_navmesh_fixture_pack,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pack = load_navmesh_fixture_pack()?;
     let fixture = &pack.fixtures[0];
 
-    let pathfinder = Polyanya;
-    let result = pathfinder.search(&fixture.navmesh, fixture.query);
+    let prepared = TRAStarBuilder.preprocess(&fixture.navmesh)?;
+    let result = prepared.search(fixture.query);
 
     match &fixture.oracle {
         NavmeshFixtureOracle::ExactPath { .. } => assert!(result.is_found()),

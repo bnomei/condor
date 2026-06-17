@@ -1,10 +1,10 @@
 use std::error::Error;
 
 use condor::{
-    AStar, Cell, ContinuousShortestPathMap, Grid, NavmeshPathfinder, Pathfinder, Point, Point2,
-    Polyanya, Polygon, PolygonPathfinder, PolygonScene, PolygonSearchRequest,
-    PolygonShortestPathMap, PolygonShortestPathMapBuilder, SearchRequest, SolverPortfolio,
-    SolverUseCase, VisibilityGraph, load_navmesh_fixture_pack,
+    AStar, Cell, ContinuousShortestPathMap, Grid, Pathfinder, Point, Point2, Polygon,
+    PolygonPathfinder, PolygonScene, PolygonSearchRequest, PolygonShortestPathMap,
+    PolygonShortestPathMapBuilder, PreparedNavmeshBuilder, SearchRequest, SolverPortfolio,
+    SolverUseCase, TRAStarBuilder, VisibilityGraph, load_navmesh_fixture_pack,
 };
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -87,11 +87,11 @@ fn run_repeated_polygon_map(scene: &PolygonScene) -> Result<(), Box<dyn Error>> 
 }
 
 fn run_navmesh_query() -> Result<(), Box<dyn Error>> {
-    println!("quickstart: navmesh query with Polyanya");
+    println!("quickstart: navmesh query with TRAStarBuilder");
     let pack = load_navmesh_fixture_pack()?;
     let fixture = &pack.fixtures[0];
-    let pathfinder = Polyanya;
-    let result = pathfinder.search(&fixture.navmesh, fixture.query);
+    let prepared = TRAStarBuilder.preprocess(&fixture.navmesh)?;
+    let result = prepared.search(fixture.query);
     println!(
         "  fixture={fixture_id} path found={} (oracle={oracle:?})",
         result.is_found(),

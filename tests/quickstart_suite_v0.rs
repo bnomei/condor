@@ -1,10 +1,10 @@
 use std::error::Error;
 
 use condor::{
-    AStar, Cell, ContinuousShortestPathMap, Grid, NavmeshPathfinder, Pathfinder, Point, Point2,
-    Polyanya, Polygon, PolygonPathfinder, PolygonScene, PolygonSearchRequest,
-    PolygonShortestPathMap, PolygonShortestPathMapBuilder, SearchRequest, SolverPortfolio,
-    SolverUseCase, VisibilityGraph, load_navmesh_fixture_pack,
+    AStar, Cell, ContinuousShortestPathMap, Grid, Pathfinder, Point, Point2, Polygon,
+    PolygonPathfinder, PolygonScene, PolygonSearchRequest, PolygonShortestPathMap,
+    PolygonShortestPathMapBuilder, PreparedNavmeshBuilder, SearchRequest, SolverPortfolio,
+    SolverUseCase, TRAStarBuilder, VisibilityGraph, load_navmesh_fixture_pack,
 };
 
 #[test]
@@ -37,8 +37,8 @@ fn quickstart_suite_v0_smoke() -> Result<(), Box<dyn Error>> {
 
     let pack = load_navmesh_fixture_pack()?;
     let fixture = &pack.fixtures[0];
-    let pathfinder = Polyanya;
-    let navmesh_result = pathfinder.search(&fixture.navmesh, fixture.query);
+    let prepared = TRAStarBuilder.preprocess(&fixture.navmesh)?;
+    let navmesh_result = prepared.search(fixture.query);
     assert_eq!(
         navmesh_result.is_found(),
         matches!(

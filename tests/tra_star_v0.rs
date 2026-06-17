@@ -190,6 +190,18 @@ fn capture_selection_supports_tra_star_for_navmesh() {
         explicit.algorithm,
         capture_benchmark_report::AlgorithmKind::TRAStar
     );
+
+    let default_for_pack =
+        capture_benchmark_report::capture_selection_from_args(&["navmesh".to_string()])
+            .expect("navmesh pack should default to the recommended TRA* surface");
+    assert_eq!(
+        default_for_pack.pack_kind,
+        capture_benchmark_report::PackKind::Navmesh
+    );
+    assert_eq!(
+        default_for_pack.algorithm,
+        capture_benchmark_report::AlgorithmKind::TRAStar
+    );
 }
 
 #[test]

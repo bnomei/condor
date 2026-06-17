@@ -1,0 +1,10 @@
+spec_id = "003-mapf-foundation"
+name = "MAPF Foundation"
+depends_on = []
+global_scope = ["src/", "fixtures/", "tests/", "examples/", "docs/", "README.md"]
+spec_kind = "feature"
+execution_policy = "pause-after-done"
+fanout_policy = "serial"
+human_checkpoint = "none"
+commit_policy = "after-validation"
+review_policy = "required"

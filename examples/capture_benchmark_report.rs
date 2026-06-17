@@ -706,7 +706,7 @@ impl AlgorithmKind {
             PackKind::CommunityDerived => Self::AStar,
             PackKind::Weighted => Self::Dijkstra,
             PackKind::Continuous => Self::VisibilityGraph,
-            PackKind::Navmesh => Self::Polyanya,
+            PackKind::Navmesh => Self::TRAStar,
             PackKind::AnyAngle => Self::ThetaStar,
         }
     }

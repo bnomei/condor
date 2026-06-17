@@ -31,13 +31,13 @@ selection to an exact navmesh query without chasing scattered snippets.
   the path cost for the first query to prove the preprocessed map works.
 - Supporting discovery surface: [`docs/consumer-surface-index-v0.md`](docs/consumer-surface-index-v0.md).
 
-## 5. Run an exact navmesh query with `Polyanya`
-- The quickstart example loads the canonical navmesh fixture pack, runs `Polyanya`
-  on the first fixture, and reports whether the oracle expectation matches the
-  computed path.
+## 5. Run an exact navmesh query with `TRAStarBuilder`
+- The quickstart example loads the canonical navmesh fixture pack, preprocesses
+  it with `TRAStarBuilder`, and reports whether the oracle expectation matches
+  the computed path.
 - The curated map keeps `TRAStarBuilder` and the prepared navmesh builders as
-  the endorsed navmesh entrypoints, and the quickstart demonstrates one of
-  those prepared queries without opening new preprocessing families.
+  the endorsed navmesh entrypoints, and the quickstart demonstrates that
+  prepared query path without opening new preprocessing families.
 
 ## Watch-only lanes
 - `FieldDStar` (interpolated dynamic replanning) is still an active, watch-only

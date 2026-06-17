@@ -1,0 +1,10 @@
+spec_id = "001-condor-lab-tui"
+name = "Condor Lab TUI"
+depends_on = []
+global_scope = ["src/", "tests/", "docs/", "README.md", "Cargo.toml"]
+spec_kind = "feature"
+execution_policy = "pause-after-tracer"
+fanout_policy = "serial"
+human_checkpoint = "after-tracer"
+commit_policy = "after-validation"
+review_policy = "required"

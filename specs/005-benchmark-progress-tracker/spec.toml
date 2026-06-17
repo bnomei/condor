@@ -1,0 +1,10 @@
+spec_id = "005-benchmark-progress-tracker"
+name = "Benchmark Progress Tracker"
+depends_on = ["001-condor-lab-tui", "002-preprocessed-grid-foundation", "003-mapf-foundation", "004-dynamic-navmesh-update-foundation"]
+global_scope = ["src/", "examples/", "tests/", "docs/", "artifacts/catalogs/", "README.md"]
+spec_kind = "feature"
+execution_policy = "pause-after-done"
+fanout_policy = "serial"
+human_checkpoint = "none"
+commit_policy = "after-validation"
+review_policy = "required"
