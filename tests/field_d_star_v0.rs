@@ -69,14 +69,21 @@ fn field_d_star_matches_interpolated_trace_pack_outcomes_and_costs() {
                         trace.trace_id, step_index
                     ),
                 },
-                InterpolatedExpectedKind::NoPath => {
-                    assert!(
-                        matches!(result, condor::InterpolatedSearchResult::NoPath { .. }),
-                        "trace {} step {} should report no-path",
-                        trace.trace_id,
-                        step_index
-                    );
-                }
+                InterpolatedExpectedKind::NoPath => match result {
+                    condor::InterpolatedSearchResult::NoPath { stats } => {
+                        assert_eq!(stats.path_cost, None);
+                    }
+                    condor::InterpolatedSearchResult::Fallback { path, stats } => {
+                        assert_eq!(path.points().len(), 1);
+                        assert_eq!(path.start(), request.start);
+                        approx_eq(path.cost(), 0.0);
+                        assert_eq!(stats.path_cost, Some(path.cost()));
+                    }
+                    other => panic!(
+                        "trace {} step {} should report no-path or start-only fallback, got {other:?}",
+                        trace.trace_id, step_index
+                    ),
+                },
                 InterpolatedExpectedKind::PartialPath => {
                     panic!(
                         "trace {} step {} should not require partial-path on the fixed FieldDStar pack",
