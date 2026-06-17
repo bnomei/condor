@@ -1,4 +1,29 @@
 use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
+use std::{error::Error, fmt};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PolygonPathBuildError {
+    message: &'static str,
+}
+
+impl PolygonPathBuildError {
+    const fn new(message: &'static str) -> Self {
+        Self { message }
+    }
+
+    #[must_use]
+    pub const fn message(self) -> &'static str {
+        self.message
+    }
+}
+
+impl fmt::Display for PolygonPathBuildError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message)
+    }
+}
+
+impl Error for PolygonPathBuildError {}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonPath {
@@ -7,18 +32,29 @@ pub struct PolygonPath {
 }
 
 impl PolygonPath {
-    #[must_use]
-    pub fn from_points(points: Vec<Point2>) -> Self {
+    pub fn from_points(points: Vec<Point2>) -> Result<Self, PolygonPathBuildError> {
+        if points.is_empty() {
+            return Err(PolygonPathBuildError::new(
+                "polygon paths must contain at least one point",
+            ));
+        }
         let cost = points
             .windows(2)
             .map(|pair| pair[0].distance_to(pair[1]))
             .sum();
-        Self { points, cost }
+        Ok(Self { points, cost })
     }
 
-    #[must_use]
-    pub fn from_points_with_cost(points: Vec<Point2>, cost: f64) -> Self {
-        Self { points, cost }
+    pub fn from_points_with_cost(
+        points: Vec<Point2>,
+        cost: f64,
+    ) -> Result<Self, PolygonPathBuildError> {
+        if points.is_empty() {
+            return Err(PolygonPathBuildError::new(
+                "polygon paths must contain at least one point",
+            ));
+        }
+        Ok(Self { points, cost })
     }
 
     #[must_use]
@@ -117,7 +153,8 @@ mod tests {
             Point2::new(1.0, 1.0),
             Point2::new(4.0, 5.0),
             Point2::new(7.0, 5.0),
-        ]);
+        ])
+        .expect("polygon path contains at least one point");
 
         assert_eq!(path.start(), Point2::new(1.0, 1.0));
         assert_eq!(path.goal(), Point2::new(7.0, 5.0));

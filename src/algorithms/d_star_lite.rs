@@ -6,14 +6,14 @@
 //! use condor::{DStarLite, Grid, Point, SearchRequest, GridReplanner};
 //!
 //! let mut replanner = DStarLite::default();
-//! let grid = Grid::new(3, 3);
+//! let grid = Grid::new(3, 3).expect("grid dimensions are valid");
 //! let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
 //! let initial = replanner.initialize(&grid, request);
 //! assert!(initial.is_found());
 //! ```
 use crate::algorithms::lifelong_planning_astar::LifelongPlanningAStar;
 use crate::{
-    grid::Grid,
+    grid::{Grid, GridTraversalCostError},
     point::Point,
     replanning::GridReplanner,
     search::{SearchRequest, SearchResult},
@@ -52,7 +52,7 @@ impl GridReplanner for DStarLite {
         self.replanner.update_cell(point, cell)
     }
 
-    fn update_cost(&mut self, point: Point, cost: usize) {
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError> {
         self.replanner.update_cost(point, cost)
     }
 

@@ -1978,7 +1978,11 @@ fn search_with_midpoint_seed(
     };
 
     if points_equal(query.start, query.goal) {
-        return NavmeshSearchResult::found(PolygonPath::from_points(vec![query.start]), 1);
+        return NavmeshSearchResult::found(
+            PolygonPath::from_points(vec![query.start])
+                .expect("polygon path contains at least one point"),
+            1,
+        );
     }
 
     let (Some(cells), visited_nodes) =
@@ -2011,7 +2015,10 @@ fn search_with_midpoint_seed(
         baseline_points
     };
 
-    NavmeshSearchResult::found(PolygonPath::from_points(chosen_points), visited_nodes)
+    NavmeshSearchResult::found(
+        PolygonPath::from_points(chosen_points).expect("polygon path contains at least one point"),
+        visited_nodes,
+    )
 }
 
 fn default_midpoint_seed(
@@ -2168,7 +2175,7 @@ mod tests {
         PreparedTRAStarWaypointDatabaseFixedDemotionRule,
         PreparedTRAStarWaypointDatabaseFixedPromotionRule, TRAStarBuilder,
     };
-    use crate::{PreparedNavmeshBuilder, load_navmesh_fixture_pack};
+    use crate::{PreparedNavmeshBuilder, navmesh::load_navmesh_fixture_pack};
 
     #[test]
     fn fixed_demotion_rule_evicts_oldest_protected_entry_under_pressure() {

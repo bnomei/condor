@@ -1,4 +1,29 @@
 use crate::point::Point;
+use std::{error::Error, fmt};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PathBuildError {
+    message: &'static str,
+}
+
+impl PathBuildError {
+    const fn new(message: &'static str) -> Self {
+        Self { message }
+    }
+
+    #[must_use]
+    pub const fn message(self) -> &'static str {
+        self.message
+    }
+}
+
+impl fmt::Display for PathBuildError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.message)
+    }
+}
+
+impl Error for PathBuildError {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Path {
@@ -7,17 +32,19 @@ pub struct Path {
 }
 
 impl Path {
-    #[must_use]
-    pub fn from_steps(steps: Vec<Point>) -> Self {
-        assert!(!steps.is_empty(), "paths must contain at least one point");
+    pub fn from_steps(steps: Vec<Point>) -> Result<Self, PathBuildError> {
+        if steps.is_empty() {
+            return Err(PathBuildError::new("paths must contain at least one point"));
+        }
         let cost = steps.len().saturating_sub(1);
-        Self { steps, cost }
+        Ok(Self { steps, cost })
     }
 
-    #[must_use]
-    pub fn from_steps_with_cost(steps: Vec<Point>, cost: usize) -> Self {
-        assert!(!steps.is_empty(), "paths must contain at least one point");
-        Self { steps, cost }
+    pub fn from_steps_with_cost(steps: Vec<Point>, cost: usize) -> Result<Self, PathBuildError> {
+        if steps.is_empty() {
+            return Err(PathBuildError::new("paths must contain at least one point"));
+        }
+        Ok(Self { steps, cost })
     }
 
     #[must_use]

@@ -7,20 +7,25 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HPAStarBuilder {
     cluster_size: usize,
 }
 
 impl HPAStarBuilder {
-    #[must_use]
-    pub fn new(cluster_size: usize) -> Self {
-        Self { cluster_size }
+    pub fn new(cluster_size: usize) -> Result<Self, HierarchicalGridBuildError> {
+        if cluster_size == 0 {
+            return Err(HierarchicalGridBuildError::new(
+                "HPA* cluster size must be greater than zero",
+            ));
+        }
+        Ok(Self { cluster_size })
     }
 }
 
 impl Default for HPAStarBuilder {
     fn default() -> Self {
-        Self::new(10)
+        Self { cluster_size: 10 }
     }
 }
 
@@ -163,8 +168,15 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
     }
 
     fn search(&self, request: SearchRequest) -> SearchResult {
+        if !self.grid.is_walkable(request.start) || !self.grid.is_walkable(request.goal) {
+            return SearchResult::not_found(0);
+        }
+
         if request.start == request.goal {
-            return SearchResult::found(Path::from_steps(vec![request.start]), 1);
+            return SearchResult::found(
+                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
+                1,
+            );
         }
 
         // 1. Temporarily add start and goal to abstract graph
@@ -236,7 +248,10 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             concrete_steps.extend(edge_path.iter().skip(skip));
         }
 
-        SearchResult::found(Path::from_steps(concrete_steps), visited_nodes)
+        SearchResult::found(
+            Path::from_steps(concrete_steps).expect("path contains at least one point"),
+            visited_nodes,
+        )
     }
 }
 
@@ -305,7 +320,7 @@ fn intra_cluster_search(
                 c = parents[&p];
             }
             steps.reverse();
-            return Some(Path::from_steps(steps));
+            return Some(Path::from_steps(steps).expect("path contains at least one point"));
         }
 
         for next in grid.neighbors4(curr) {

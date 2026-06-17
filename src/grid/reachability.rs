@@ -87,7 +87,7 @@ mod tests {
 
     #[test]
     fn open_field_has_one_component() {
-        let grid = Grid::new(10, 10);
+        let grid = Grid::new(10, 10).expect("grid dimensions are valid");
         let index = GridReachabilityIndex::from_grid(&grid);
         assert_eq!(index.component_count(), 1);
         assert!(index.is_reachable(Point::new(0, 0), Point::new(9, 9)));
@@ -95,7 +95,7 @@ mod tests {
 
     #[test]
     fn blocked_wall_splits_components() {
-        let mut grid = Grid::new(10, 10);
+        let mut grid = Grid::new(10, 10).expect("grid dimensions are valid");
         for y in 0..10 {
             grid.set_cell(Point::new(5, y), Cell::Blocked);
         }
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn blocked_cells_have_no_component() {
-        let mut grid = Grid::new(10, 10);
+        let mut grid = Grid::new(10, 10).expect("grid dimensions are valid");
         grid.set_cell(Point::new(5, 5), Cell::Blocked);
         let index = GridReachabilityIndex::from_grid(&grid);
         assert_eq!(index.component_id(Point::new(5, 5)), None);
@@ -116,7 +116,7 @@ mod tests {
 
     #[test]
     fn out_of_bounds_points_have_no_component() {
-        let grid = Grid::new(4, 4);
+        let grid = Grid::new(4, 4).expect("grid dimensions are valid");
         let index = GridReachabilityIndex::from_grid(&grid);
         assert_eq!(index.component_id(Point::new(4, 0)), None);
         assert_eq!(index.component_id(Point::new(0, 4)), None);

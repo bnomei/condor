@@ -21,10 +21,10 @@ fn with_weighted_pathfinders(mut f: impl FnMut(&str, &dyn Pathfinder)) {
 
 #[test]
 fn weighted_detour_toy_prefers_lower_total_cost_over_fewer_steps() {
-    let mut grid = Grid::new(5, 3);
-    assert!(grid.set_traversal_cost(point(1, 1), 5));
-    assert!(grid.set_traversal_cost(point(2, 1), 5));
-    assert!(grid.set_traversal_cost(point(3, 1), 5));
+    let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
+    assert_eq!(grid.set_traversal_cost(point(1, 1), 5), Ok(true));
+    assert_eq!(grid.set_traversal_cost(point(2, 1), 5), Ok(true));
+    assert_eq!(grid.set_traversal_cost(point(3, 1), 5), Ok(true));
 
     let start = point(0, 1);
     let goal = point(4, 1);
@@ -48,13 +48,13 @@ fn weighted_detour_toy_prefers_lower_total_cost_over_fewer_steps() {
 
 #[test]
 fn weighted_chokepoint_toy_uses_expensive_bridge_only_when_required() {
-    let mut grid = Grid::new(5, 3);
+    let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
     for x in 0..5 {
         if x != 2 {
             assert!(grid.set_cell(point(x, 1), Cell::Blocked));
         }
     }
-    assert!(grid.set_traversal_cost(point(2, 1), 7));
+    assert_eq!(grid.set_traversal_cost(point(2, 1), 7), Ok(true));
 
     let start = point(0, 0);
     let goal = point(4, 2);
@@ -77,12 +77,12 @@ fn weighted_chokepoint_toy_uses_expensive_bridge_only_when_required() {
 
 #[test]
 fn weighted_unreachable_toy_reports_no_path() {
-    let mut grid = Grid::new(3, 3);
+    let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
     for x in 0..3 {
         assert!(grid.set_cell(point(x, 1), Cell::Blocked));
     }
-    assert!(grid.set_traversal_cost(point(0, 0), 3));
-    assert!(grid.set_traversal_cost(point(2, 2), 4));
+    assert_eq!(grid.set_traversal_cost(point(0, 0), 3), Ok(true));
+    assert_eq!(grid.set_traversal_cost(point(2, 2), 4), Ok(true));
 
     with_weighted_pathfinders(|name, pathfinder| {
         let result = pathfinder.search(&grid, SearchRequest::new(point(0, 0), point(2, 2)));

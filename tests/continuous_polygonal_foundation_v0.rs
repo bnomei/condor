@@ -2,7 +2,7 @@ mod support;
 
 use std::collections::BTreeSet;
 
-use condor::{PolygonSceneOracle, load_polygon_scene_pack};
+use condor::polygonal::{PolygonSceneOracle, load_polygon_scene_pack};
 use support::{assert_polygon_exact_path_cost, assert_polygon_no_path_proof};
 
 #[test]

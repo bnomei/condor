@@ -1,8 +1,8 @@
 # Community Benchmark Atlas v0
 
-`CommunityBenchmarkAtlas` is the canonical Condor-owned atlas surface for the
-first benchmark families derived from community suites such as Moving AI and
-Iron Harvest.
+`condor::community_benchmark_atlas::CommunityBenchmarkAtlas` is the canonical
+Condor-owned atlas surface for the first benchmark families derived from
+community suites such as Moving AI and Iron Harvest.
 
 It records local family metadata, provenance notes, and normalized scenario
 rows for Condor-authored starter fixtures. It does not claim official benchmark
@@ -13,8 +13,8 @@ or scenario files.
 
 Use:
 
-- `CommunityBenchmarkAtlas::families()`
-- `CommunityBenchmarkAtlas::scenario_index()`
+- `condor::community_benchmark_atlas::CommunityBenchmarkAtlas::families()`
+- `condor::community_benchmark_atlas::CommunityBenchmarkAtlas::scenario_index()`
 
 Each family row exposes:
 

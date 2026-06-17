@@ -1,6 +1,8 @@
 use condor::{
-    Cell, FieldDStar, Grid, InterpolatedExpectedKind, Point, load_interpolated_replan_trace_pack,
-    replanning::{InterpolatedGridReplanner, interpolated_path_cost},
+    Cell, FieldDStar, Grid, InterpolatedExpectedKind, Point,
+    replanning::{
+        InterpolatedGridReplanner, interpolated_path_cost, load_interpolated_replan_trace_pack,
+    },
 };
 
 fn approx_eq(left: f64, right: f64) {
@@ -16,7 +18,7 @@ fn field_d_star_matches_interpolated_trace_pack_outcomes_and_costs() {
     let pack = load_interpolated_replan_trace_pack().expect("interpolated pack should load");
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             grid.set_cell(Point::new(blocked[0], blocked[1]), Cell::Blocked);
         }
@@ -38,11 +40,12 @@ fn field_d_star_matches_interpolated_trace_pack_outcomes_and_costs() {
                     let point = Point::new(cost_update.point[0], cost_update.point[1]);
                     let updated = grid.set_traversal_cost(point, cost_update.cost);
                     assert!(
-                        updated,
+                        matches!(updated, Ok(true)),
                         "trace {} step {} should accept traversal cost updates",
-                        trace.trace_id, step_index
+                        trace.trace_id,
+                        step_index
                     );
-                    replanner.update_cost(point, cost_update.cost);
+                    assert_eq!(replanner.update_cost(point, cost_update.cost), Ok(true));
                 }
                 replanner.replan()
             };

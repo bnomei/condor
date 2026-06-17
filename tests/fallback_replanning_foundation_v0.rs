@@ -1,9 +1,10 @@
+use condor::replanning::load_interpolated_fallback_replan_trace_pack;
 use condor::{
-    Cell, Grid, InterpolatedExpectedKind, InterpolatedGridReplanner,
+    Cell, Grid, GridTraversalCostError, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedPath, InterpolatedSearchRequest,
     InterpolatedSearchResult, InterpolatedTraversalCostModel, Point, Point2,
     best_fallback_interpolated_path, best_partial_interpolated_path, interpolated_path_cost,
-    load_interpolated_fallback_replan_trace_pack, query_interpolated_grid,
+    query_interpolated_grid,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -76,10 +77,11 @@ impl InterpolatedGridReplanner for FoundationFallbackReplanner {
         }
     }
 
-    fn update_cost(&mut self, point: Point, cost: usize) {
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError> {
         if let Some(grid) = &mut self.grid {
-            let _ = grid.set_traversal_cost(point, cost);
+            return grid.set_traversal_cost(point, cost);
         }
+        Ok(false)
     }
 
     fn replan(&mut self) -> InterpolatedSearchResult {
@@ -110,7 +112,7 @@ fn fallback_foundation_reuses_one_surface_for_fixed_and_moving_goal_traces() {
     );
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             let _ = grid.set_cell(Point::new(blocked[0], blocked[1]), Cell::Blocked);
         }
@@ -131,7 +133,7 @@ fn fallback_foundation_reuses_one_surface_for_fixed_and_moving_goal_traces() {
                 for cost_update in &step.cost_updates {
                     let point = Point::new(cost_update.point[0], cost_update.point[1]);
                     let _ = grid.set_traversal_cost(point, cost_update.cost);
-                    replanner.update_cost(point, cost_update.cost);
+                    assert_eq!(replanner.update_cost(point, cost_update.cost), Ok(true));
                 }
                 if let Some(goal) = step.goal_point() {
                     request.goal = goal;
@@ -154,7 +156,7 @@ fn fallback_foundation_reuses_one_surface_for_fixed_and_moving_goal_traces() {
 
 #[test]
 fn fallback_foundation_keeps_partial_path_and_invalid_goal_distinct() {
-    let mut grid = Grid::new(4, 1);
+    let mut grid = Grid::new(4, 1).expect("grid dimensions are valid");
     let request =
         condor::InterpolatedSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(3.5, 0.5));
     let mut replanner =

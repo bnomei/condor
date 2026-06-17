@@ -5,10 +5,10 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use condor::{
-    ChannelSearch, NavmeshFixtureOracle, NavmeshPathfinder, Polyanya, load_navmesh_benchmark_pack,
-    load_navmesh_fixture_pack,
+use condor::navmesh::{
+    NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
 };
+use condor::{ChannelSearch, NavmeshPathfinder, Polyanya};
 use serde::Deserialize;
 
 #[path = "../examples/capture_benchmark_report.rs"]

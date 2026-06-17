@@ -7,7 +7,9 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{CommunityBenchmarkAtlas, CommunityBenchmarkDerivationMode};
+//! use condor::community_benchmark_atlas::{
+//!     CommunityBenchmarkAtlas, CommunityBenchmarkDerivationMode,
+//! };
 //!
 //! let families = CommunityBenchmarkAtlas::families();
 //! assert!(families.iter().any(|family| {
@@ -17,7 +19,9 @@
 
 use std::error::Error;
 
-use crate::{BenchmarkScenarioPack, load_community_benchmark_derived_scenario_pack};
+use crate::benchmark_scenario_pack::{
+    BenchmarkScenarioPack, load_community_benchmark_derived_scenario_pack,
+};
 
 /// Canonical manifest path for the first derived community benchmark pack.
 pub const COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH: &str =

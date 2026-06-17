@@ -5,9 +5,9 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+use condor::any_angle::load_any_angle_benchmark_pack;
 use condor::{
     AnyAnglePathfinder, AnyAngleSearchRequest, Anya, Grid, LazyThetaStar, Point, Point2, ThetaStar,
-    load_any_angle_benchmark_pack,
 };
 use serde_json::Value;
 
@@ -202,7 +202,7 @@ fn assert_any_angle_scenarios<P: AnyAnglePathfinder + Copy>(algorithm_name: &str
 }
 
 fn assert_no_path<P: AnyAnglePathfinder + Copy>(algorithm_name: &str, algorithm: P) {
-    let mut grid = Grid::new(2, 2);
+    let mut grid = Grid::new(2, 2).expect("grid dimensions are valid");
     for x in 0..2 {
         for y in 0..2 {
             grid.set_cell(Point::new(x, y), condor::Cell::Blocked);

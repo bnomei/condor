@@ -1,4 +1,4 @@
-use condor::{BenchmarkScorecard, CoverageStatus};
+use condor::benchmark_scorecard::{BenchmarkScorecard, CoverageStatus};
 
 #[test]
 fn benchmark_scorecard_rows_are_stable() {

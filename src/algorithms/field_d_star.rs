@@ -6,7 +6,7 @@
 //! use condor::{FieldDStar, Grid, InterpolatedGridReplanner, replanning::InterpolatedSearchRequest};
 //!
 //! let mut replanner = FieldDStar::new();
-//! let grid = Grid::new(3, 3);
+//! let grid = Grid::new(3, 3).expect("grid dimensions are valid");
 //! let request = InterpolatedSearchRequest::new(
 //!     condor::polygonal::Point2::new(0.5, 0.5),
 //!     condor::polygonal::Point2::new(2.5, 2.5),
@@ -15,7 +15,7 @@
 //! assert!(result.expected_kind() != condor::replanning::InterpolatedExpectedKind::InvalidStart);
 //! ```
 use crate::{
-    grid::{Cell, Grid},
+    grid::{Cell, Grid, GridTraversalCostError},
     point::Point,
     polygonal::Point2,
     replanning::{
@@ -97,10 +97,11 @@ impl InterpolatedGridReplanner for FieldDStar {
         }
     }
 
-    fn update_cost(&mut self, point: Point, cost: usize) {
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError> {
         if let Some(grid) = &mut self.grid {
-            let _ = grid.set_traversal_cost(point, cost);
+            return grid.set_traversal_cost(point, cost);
         }
+        Ok(false)
     }
 
     fn replan(&mut self) -> InterpolatedSearchResult {

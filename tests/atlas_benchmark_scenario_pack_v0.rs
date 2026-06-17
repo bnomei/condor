@@ -1,4 +1,5 @@
-use condor::{Point, ScenarioPackKind};
+use condor::Point;
+use condor::benchmark_scenario_pack::ScenarioPackKind;
 
 #[test]
 fn atlas_pack_loads_expected_metadata_and_grid() {

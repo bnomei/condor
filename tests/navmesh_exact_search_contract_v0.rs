@@ -1,18 +1,17 @@
 mod support;
 
+use condor::navmesh::{
+    NavmeshFixture, NavmeshFixtureOracle, NavmeshFixturePack, load_navmesh_fixture_pack,
+};
 use condor::{
-    NavmeshFixture, NavmeshFixtureOracle, NavmeshPathfinder, NavmeshQuery, NavmeshSearchResult,
-    PolygonPath, PolygonSearchResult, load_navmesh_fixture_pack,
+    NavmeshPathfinder, NavmeshQuery, NavmeshSearchResult, PolygonPath, PolygonSearchResult,
 };
 use support::{
     assert_navmesh_exact_path_cost, assert_navmesh_path_valid, assert_navmesh_search_exact_cost,
     assert_navmesh_search_no_path, expect_found_navmesh_path,
 };
 
-fn fixture<'a>(
-    pack: &'a condor::NavmeshFixturePack,
-    fixture_id: &str,
-) -> &'a condor::NavmeshFixture {
+fn fixture<'a>(pack: &'a NavmeshFixturePack, fixture_id: &str) -> &'a NavmeshFixture {
     pack.fixtures
         .iter()
         .find(|fixture| fixture.fixture_id == fixture_id)
@@ -49,7 +48,8 @@ impl NavmeshPathfinder for FixtureWitnessNavmeshPathfinder {
 
         match &fixture.oracle {
             NavmeshFixtureOracle::ExactPath { witness_path, .. } => PolygonSearchResult::found(
-                PolygonPath::from_points(witness_path.clone()),
+                PolygonPath::from_points(witness_path.clone())
+                    .expect("polygon path contains at least one point"),
                 witness_path.len(),
             ),
             NavmeshFixtureOracle::NoPath => PolygonSearchResult::not_found(0),

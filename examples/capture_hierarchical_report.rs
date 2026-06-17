@@ -7,9 +7,8 @@ use std::{
 
 use condor::{
     AStar, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, PreparedHierarchicalGrid,
-    ScenarioPackKind,
     benchmark_capture::resolve_estimate_coverage,
-    benchmark_scenario_pack::{BenchmarkScenario, BenchmarkScenarioPack},
+    benchmark_scenario_pack::{BenchmarkScenario, BenchmarkScenarioPack, ScenarioPackKind},
 };
 use serde::{Deserialize, Serialize};
 
@@ -101,7 +100,7 @@ pub fn capture_report(criterion_root: &Path, output_path: &Path) -> Result<(), B
     let resolved_preprocess =
         resolve_estimate_coverage(criterion_root, "hpa-star-preprocess", preprocess_ids)?;
 
-    let builder = HPAStarBuilder::new(CLUSTER_SIZE);
+    let builder = HPAStarBuilder::new(CLUSTER_SIZE).expect("cluster size is positive");
     let scenarios = scenarios
         .iter()
         .zip(resolved_queries.iter())

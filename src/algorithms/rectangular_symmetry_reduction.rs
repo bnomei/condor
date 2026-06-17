@@ -32,7 +32,10 @@ impl Pathfinder for RectangularSymmetryReduction {
         }
 
         if request.start == request.goal {
-            return SearchResult::found(Path::from_steps(vec![request.start]), 1);
+            return SearchResult::found(
+                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
+                1,
+            );
         }
 
         let decomposition = RoomDecomposition::new(grid);
@@ -47,7 +50,8 @@ impl Pathfinder for RectangularSymmetryReduction {
 
         if start_room_id == goal_room_id {
             return SearchResult::found(
-                Path::from_steps(direct_room_path(request.start, request.goal)),
+                Path::from_steps(direct_room_path(request.start, request.goal))
+                    .expect("path contains at least one point"),
                 1,
             );
         }
@@ -733,7 +737,7 @@ fn reconstruct_path(
         steps.extend(segment.iter().copied());
     }
 
-    Path::from_steps(steps)
+    Path::from_steps(steps).expect("path contains at least one point")
 }
 
 fn manhattan_distance(from: Point, to: Point) -> usize {
@@ -751,7 +755,7 @@ mod tests {
 
     #[test]
     fn finds_a_shortest_path_through_the_only_gap() {
-        let mut grid = Grid::new(5, 5);
+        let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
                 assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
@@ -775,7 +779,7 @@ mod tests {
 
     #[test]
     fn reports_when_no_path_exists() {
-        let mut grid = Grid::new(3, 3);
+        let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
             assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
         }
@@ -793,7 +797,7 @@ mod tests {
 
     #[test]
     fn directly_connects_points_inside_the_same_empty_room() {
-        let grid = Grid::new(6, 5);
+        let grid = Grid::new(6, 5).expect("grid dimensions are valid");
         let rsr = RectangularSymmetryReduction;
         let result = rsr.search(
             &grid,
@@ -807,7 +811,7 @@ mod tests {
 
     #[test]
     fn connects_inserted_room_endpoints_through_a_doorway() {
-        let mut grid = Grid::new(8, 5);
+        let mut grid = Grid::new(8, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
                 assert!(grid.set_cell(Point::new(4, y), Cell::Blocked));
@@ -831,7 +835,7 @@ mod tests {
 
     #[test]
     fn materializes_non_trivial_room_perimeter_metadata() {
-        let grid = Grid::new(4, 4);
+        let grid = Grid::new(4, 4).expect("grid dimensions are valid");
         let decomposition = super::RoomDecomposition::new(&grid);
         let room = decomposition.room(0);
 
@@ -858,7 +862,7 @@ mod tests {
 
     #[test]
     fn materializes_trivial_rooms_as_search_nodes_without_macro_sides() {
-        let grid = Grid::new(2, 2);
+        let grid = Grid::new(2, 2).expect("grid dimensions are valid");
         let decomposition = super::RoomDecomposition::new(&grid);
         let room = decomposition.room(0);
 

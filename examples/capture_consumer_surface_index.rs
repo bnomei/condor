@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use condor::ConsumerSurfaceIndex;
+use condor::consumer_surface_index::ConsumerSurfaceIndex;
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]

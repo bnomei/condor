@@ -1,4 +1,5 @@
-use condor::{HPAStarBuilder, HierarchicalGridBuilder, PreparedHierarchicalGrid, ScenarioPackKind};
+use condor::benchmark_scenario_pack::ScenarioPackKind;
+use condor::{HPAStarBuilder, HierarchicalGridBuilder, PreparedHierarchicalGrid};
 
 #[test]
 fn hpa_star_finds_path_on_atlas_map() {
@@ -11,7 +12,7 @@ fn hpa_star_finds_path_on_atlas_map() {
         .find(|s| s.scenario_id == "large-atlas-1")
         .expect("scenario should exist");
 
-    let builder = HPAStarBuilder::new(10);
+    let builder = HPAStarBuilder::new(10).expect("cluster size is positive");
     let map = builder
         .preprocess(&scenario.grid)
         .expect("should preprocess");
@@ -36,7 +37,7 @@ fn hpa_star_matches_exact_cost_on_simple_path() {
         .find(|s| s.scenario_id == "large-atlas-2")
         .expect("scenario should exist");
 
-    let builder = HPAStarBuilder::new(10);
+    let builder = HPAStarBuilder::new(10).expect("cluster size is positive");
     let map = builder
         .preprocess(&scenario.grid)
         .expect("should preprocess");

@@ -32,7 +32,8 @@ impl AnyAnglePathfinder for ThetaStar {
 
         if start_v == goal_v {
             return AnyAngleSearchResult::found(
-                AnyAnglePath::from_points(vec![request.start, request.goal]),
+                AnyAnglePath::from_points(vec![request.start, request.goal])
+                    .expect("any-angle path contains at least one point"),
                 1,
             );
         }
@@ -130,7 +131,10 @@ impl AnyAnglePathfinder for ThetaStar {
         }
         points.reverse();
 
-        AnyAngleSearchResult::found(AnyAnglePath::from_points(points), visited_nodes)
+        AnyAngleSearchResult::found(
+            AnyAnglePath::from_points(points).expect("any-angle path contains at least one point"),
+            visited_nodes,
+        )
     }
 }
 
@@ -295,7 +299,7 @@ mod tests {
 
     #[test]
     fn theta_star_finds_direct_path_in_open_field() {
-        let grid = Grid::new(10, 10);
+        let grid = Grid::new(10, 10).expect("grid dimensions are valid");
         let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(9.0, 9.0));
         let result = ThetaStar.search(&grid, request);
 
@@ -308,7 +312,7 @@ mod tests {
 
     #[test]
     fn theta_star_detours_around_wall() {
-        let mut grid = Grid::new(10, 10);
+        let mut grid = Grid::new(10, 10).expect("grid dimensions are valid");
         for x in 0..8 {
             grid.set_cell(Point::new(x, 5), Cell::Blocked);
         }
@@ -325,7 +329,7 @@ mod tests {
 
     #[test]
     fn theta_star_rejects_non_grid_aligned_inputs() {
-        let grid = Grid::new(10, 10);
+        let grid = Grid::new(10, 10).expect("grid dimensions are valid");
         let request = AnyAngleSearchRequest::new(Point2::new(0.25, 0.0), Point2::new(9.0, 9.0));
         let result = ThetaStar.search(&grid, request);
 

@@ -7,7 +7,7 @@
 //! ```
 //! use condor::{AStar, Grid, Pathfinder, Point, SearchRequest, Cell};
 //!
-//! let mut grid = Grid::new(3, 3);
+//! let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
 //! grid.set_cell(Point::new(1, 1), Cell::Blocked);
 //! let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
 //! let result = AStar.search(&grid, request);
@@ -144,7 +144,10 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 
     if request.start == request.goal {
         return SearchExecution {
-            result: SearchResult::found(Path::from_steps(vec![request.start]), 1),
+            result: SearchResult::found(
+                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
+                1,
+            ),
             diagnostics,
         };
     }
@@ -432,7 +435,7 @@ fn reconstruct_path(
     }
 
     steps.reverse();
-    Path::from_steps_with_cost(steps, total_cost)
+    Path::from_steps_with_cost(steps, total_cost).expect("path contains at least one point")
 }
 
 fn reverse_cost_map_from_goal(grid: &Grid, goal: Point) -> Vec<Option<usize>> {
@@ -591,7 +594,7 @@ mod tests {
 
     #[test]
     fn finds_a_shortest_path_through_the_only_gap() {
-        let mut grid = Grid::new(5, 5);
+        let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
                 assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
@@ -615,7 +618,7 @@ mod tests {
 
     #[test]
     fn reports_when_no_path_exists() {
-        let mut grid = Grid::new(3, 3);
+        let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
             assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
         }
@@ -633,10 +636,10 @@ mod tests {
 
     #[test]
     fn prefers_a_cheaper_weighted_detour() {
-        let mut grid = Grid::new(5, 3);
-        assert!(grid.set_traversal_cost(Point::new(1, 1), 5));
-        assert!(grid.set_traversal_cost(Point::new(2, 1), 5));
-        assert!(grid.set_traversal_cost(Point::new(3, 1), 5));
+        let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(2, 1), 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(true));
 
         let astar = AStar;
         let result = astar.search(
@@ -655,7 +658,7 @@ mod tests {
 
     #[test]
     fn inspection_tracks_frontier_churn_metrics() {
-        let mut grid = Grid::new(5, 5);
+        let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
                 assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
@@ -768,10 +771,10 @@ mod tests {
 
     #[test]
     fn inspection_reports_weighted_path_cost() {
-        let mut grid = Grid::new(5, 3);
-        assert!(grid.set_traversal_cost(Point::new(1, 1), 5));
-        assert!(grid.set_traversal_cost(Point::new(2, 1), 5));
-        assert!(grid.set_traversal_cost(Point::new(3, 1), 5));
+        let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(2, 1), 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(true));
 
         let inspection = AStar.inspect(
             &grid,

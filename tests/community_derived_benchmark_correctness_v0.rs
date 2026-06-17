@@ -1,8 +1,8 @@
 mod support;
 
+use condor::benchmark_scenario_pack::ScenarioPackKind;
 use condor::{
     AStar, Bfs, BidirectionalBfs, JumpPointSearch, Pathfinder, RectangularSymmetryReduction,
-    ScenarioPackKind,
 };
 use support::{assert_exact_path_cost, assert_path_valid, expect_found_path};
 

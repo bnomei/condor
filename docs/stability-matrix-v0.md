@@ -27,8 +27,8 @@ transparency without claiming a primary default.
 | Interpolated dynamic replanning (FieldDStar) | watch-only | `FieldDStar` | solver-portfolio watch status + deterministic capture |
 | Repeated polygonal queries (ContinuousShortestPathMap) | supporting | `ContinuousShortestPathMap` | catalog doc + supported note |
 | Solver portfolio catalog | supporting | `SolverPortfolio::catalog` | catalog artifact |
-| Consumer surface index | supporting | `ConsumerSurfaceIndex::catalog` | discovery doc + example |
-| Interpolated replanning capture catalog | supporting | `InterpolatedReplanningCaptureCatalog::catalog` | capture catalog artifact |
+| Consumer surface index | supporting | `condor::consumer_surface_index::ConsumerSurfaceIndex::catalog` | discovery doc + example |
+| Interpolated replanning capture catalog | supporting | `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` | capture catalog artifact |
 
 ## Export
 

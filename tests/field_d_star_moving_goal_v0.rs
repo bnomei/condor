@@ -1,7 +1,8 @@
 use condor::{
     Cell, FieldDStar, Grid, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedSearchResult, InterpolatedTraversalCostModel,
-    Point, Point2, interpolated_path_cost, load_interpolated_moving_goal_replan_trace_pack,
+    Point, Point2, interpolated_path_cost,
+    replanning::load_interpolated_moving_goal_replan_trace_pack,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -12,7 +13,7 @@ fn field_d_star_reuses_the_landed_moving_goal_trace_pack() {
         .expect("moving-goal interpolated trace pack should load");
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             let _ = grid.set_cell(Point::new(blocked[0], blocked[1]), Cell::Blocked);
         }
@@ -33,7 +34,7 @@ fn field_d_star_reuses_the_landed_moving_goal_trace_pack() {
                 for cost_update in &step.cost_updates {
                     let point = Point::new(cost_update.point[0], cost_update.point[1]);
                     let _ = grid.set_traversal_cost(point, cost_update.cost);
-                    replanner.update_cost(point, cost_update.cost);
+                    assert_eq!(replanner.update_cost(point, cost_update.cost), Ok(true));
                 }
                 if let Some(goal) = step.goal_point() {
                     request.goal = goal;
@@ -57,7 +58,7 @@ fn field_d_star_reuses_the_landed_moving_goal_trace_pack() {
 
 #[test]
 fn field_d_star_fixed_goal_lane_uses_start_only_fallback() {
-    let mut grid = Grid::new(3, 1);
+    let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
     let request =
         condor::InterpolatedSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(2.5, 0.5));
     let mut replanner = FieldDStar::new();

@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use condor::PublicSurfaceAudit;
+use condor::public_surface_audit::PublicSurfaceAudit;
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]

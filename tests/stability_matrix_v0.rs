@@ -1,4 +1,4 @@
-use condor::{StabilityClass, StabilityMatrix};
+use condor::stability_matrix::{StabilityClass, StabilityMatrix};
 
 #[test]
 fn stability_matrix_values_stable() {

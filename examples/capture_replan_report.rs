@@ -7,14 +7,14 @@ use std::{
 
 use condor::{
     DStarLite, FieldDStar, Grid, InterpolatedPath, LifelongPlanningAStar, Point, SearchRequest,
-    best_fallback_interpolated_path, best_partial_interpolated_path,
-    load_interpolated_fallback_replan_trace_pack, load_interpolated_moving_goal_replan_trace_pack,
-    load_interpolated_partial_path_replan_trace_pack, load_interpolated_replan_trace_pack,
-    load_replan_trace_pack, query_interpolated_grid,
+    best_fallback_interpolated_path, best_partial_interpolated_path, query_interpolated_grid,
     replanning::{
         GridReplanner, InterpolatedExpectedKind, InterpolatedGridReplanner,
         InterpolatedMovingGoalReplanner, InterpolatedSearchResult, InterpolatedTraversalCostModel,
-        interpolated_path_cost,
+        interpolated_path_cost, load_interpolated_fallback_replan_trace_pack,
+        load_interpolated_moving_goal_replan_trace_pack,
+        load_interpolated_partial_path_replan_trace_pack, load_interpolated_replan_trace_pack,
+        load_replan_trace_pack,
     },
 };
 use serde::Serialize;
@@ -88,7 +88,7 @@ fn capture_integer_report(algorithm: ReplannerKind) -> Result<(), Box<dyn Error>
     let mut trace_reports = Vec::new();
     for trace in &pack.traces {
         let mut step_reports = Vec::new();
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
         }
@@ -119,7 +119,7 @@ fn capture_integer_report(algorithm: ReplannerKind) -> Result<(), Box<dyn Error>
                 );
             }
             for cost_update in &step.cost_updates {
-                replanner.update_cost(
+                let _ = replanner.update_cost(
                     Point::new(cost_update.point[0], cost_update.point[1]),
                     cost_update.cost,
                 );
@@ -196,7 +196,7 @@ fn capture_interpolated_report(kind: InterpolatedCaptureTarget) -> Result<(), Bo
     let mut trace_reports = Vec::new();
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
         }
@@ -216,7 +216,7 @@ fn capture_interpolated_report(kind: InterpolatedCaptureTarget) -> Result<(), Bo
                             );
                         }
                         for cost_update in &step.cost_updates {
-                            grid.set_traversal_cost(
+                            let _ = grid.set_traversal_cost(
                                 Point::new(cost_update.point[0], cost_update.point[1]),
                                 cost_update.cost,
                             );
@@ -248,8 +248,8 @@ fn capture_interpolated_report(kind: InterpolatedCaptureTarget) -> Result<(), Bo
                         }
                         for cost_update in &step.cost_updates {
                             let point = Point::new(cost_update.point[0], cost_update.point[1]);
-                            grid.set_traversal_cost(point, cost_update.cost);
-                            replanner
+                            let _ = grid.set_traversal_cost(point, cost_update.cost);
+                            let _ = replanner
                                 .as_mut()
                                 .expect("field-d-star target needs a replanner")
                                 .update_cost(point, cost_update.cost);
@@ -346,7 +346,7 @@ fn capture_interpolated_moving_goal_report(
     let mut trace_reports = Vec::new();
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
         }
@@ -368,8 +368,8 @@ fn capture_interpolated_moving_goal_report(
                     }
                     for cost_update in &step.cost_updates {
                         let point = Point::new(cost_update.point[0], cost_update.point[1]);
-                        grid.set_traversal_cost(point, cost_update.cost);
-                        replanner.update_cost(point, cost_update.cost);
+                        let _ = grid.set_traversal_cost(point, cost_update.cost);
+                        let _ = replanner.update_cost(point, cost_update.cost);
                     }
                     if let Some(goal) = step.goal_point() {
                         request.goal = goal;
@@ -392,7 +392,7 @@ fn capture_interpolated_moving_goal_report(
                         );
                     }
                     for cost_update in &step.cost_updates {
-                        grid.set_traversal_cost(
+                        let _ = grid.set_traversal_cost(
                             Point::new(cost_update.point[0], cost_update.point[1]),
                             cost_update.cost,
                         );
@@ -459,7 +459,7 @@ fn capture_interpolated_partial_path_report(
     let mut trace_reports = Vec::new();
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
         }
@@ -481,8 +481,8 @@ fn capture_interpolated_partial_path_report(
                     }
                     for cost_update in &step.cost_updates {
                         let point = Point::new(cost_update.point[0], cost_update.point[1]);
-                        grid.set_traversal_cost(point, cost_update.cost);
-                        replanner.update_cost(point, cost_update.cost);
+                        let _ = grid.set_traversal_cost(point, cost_update.cost);
+                        let _ = replanner.update_cost(point, cost_update.cost);
                     }
                     if let Some(goal) = step.goal_point() {
                         request.goal = goal;
@@ -499,7 +499,7 @@ fn capture_interpolated_partial_path_report(
                         );
                     }
                     for cost_update in &step.cost_updates {
-                        grid.set_traversal_cost(
+                        let _ = grid.set_traversal_cost(
                             Point::new(cost_update.point[0], cost_update.point[1]),
                             cost_update.cost,
                         );
@@ -589,7 +589,7 @@ fn capture_interpolated_fallback_report(
     let mut trace_reports = Vec::new();
 
     for trace in &pack.traces {
-        let mut grid = Grid::new(trace.width, trace.height);
+        let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
             grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
         }
@@ -611,8 +611,8 @@ fn capture_interpolated_fallback_report(
                     }
                     for cost_update in &step.cost_updates {
                         let point = Point::new(cost_update.point[0], cost_update.point[1]);
-                        grid.set_traversal_cost(point, cost_update.cost);
-                        replanner.update_cost(point, cost_update.cost);
+                        let _ = grid.set_traversal_cost(point, cost_update.cost);
+                        let _ = replanner.update_cost(point, cost_update.cost);
                     }
                     if let Some(goal) = step.goal_point() {
                         request.goal = goal;
@@ -629,7 +629,7 @@ fn capture_interpolated_fallback_report(
                         );
                     }
                     for cost_update in &step.cost_updates {
-                        grid.set_traversal_cost(
+                        let _ = grid.set_traversal_cost(
                             Point::new(cost_update.point[0], cost_update.point[1]),
                             cost_update.cost,
                         );

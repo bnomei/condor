@@ -1,15 +1,15 @@
 # public-surface-audit-v0
 
-`PublicSurfaceAudit` is the canonical baseline inventory for Condor's current
-external-facing surfaces.
+`condor::public_surface_audit::PublicSurfaceAudit` is the canonical baseline
+inventory for Condor's current external-facing surfaces.
 
 It centralizes the surfaces that Condor currently presents across:
 
 - crate-root public entrypoints in `src/lib.rs`
 - README public API entrypoints and best-current-pick guidance
 - `SolverPortfolio`
-- `ConsumerSurfaceIndex`
-- `InterpolatedReplanningCaptureCatalog`
+- `condor::consumer_surface_index::ConsumerSurfaceIndex`
+- `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog`
 
 Use this audit as the baseline input for:
 
@@ -21,7 +21,7 @@ Use this audit as the baseline input for:
 
 ## Canonical surfaces
 
-- `PublicSurfaceAudit::catalog()`
+- `condor::public_surface_audit::PublicSurfaceAudit::catalog()`
 - `cargo run --example capture_public_surface_audit`
 - `artifacts/catalogs/public-surface-audit-v0.json`
 

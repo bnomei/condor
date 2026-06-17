@@ -100,7 +100,10 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 
     if request.start == request.goal {
         return SearchExecution {
-            result: SearchResult::found(Path::from_steps(vec![request.start]), 1),
+            result: SearchResult::found(
+                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
+                1,
+            ),
             diagnostics,
         };
     }
@@ -388,7 +391,7 @@ fn reconstruct_path(
         steps.extend(segment.iter().copied());
     }
 
-    Path::from_steps(steps)
+    Path::from_steps(steps).expect("path contains at least one point")
 }
 
 fn straight_segment(from: Point, to: Point) -> Vec<Point> {
@@ -431,7 +434,7 @@ mod tests {
 
     #[test]
     fn finds_a_shortest_path_through_the_only_gap() {
-        let mut grid = Grid::new(5, 5);
+        let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
                 assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
@@ -452,7 +455,7 @@ mod tests {
 
     #[test]
     fn reports_when_no_path_exists() {
-        let mut grid = Grid::new(3, 3);
+        let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
             assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
         }
@@ -470,7 +473,7 @@ mod tests {
 
     #[test]
     fn skips_a_straight_corridor() {
-        let grid = Grid::new(8, 1);
+        let grid = Grid::new(8, 1).expect("grid dimensions are valid");
         let jps = JumpPointSearch;
         let result = jps.search(
             &grid,
@@ -486,7 +489,7 @@ mod tests {
 
     #[test]
     fn stops_at_goal_inside_a_straight_corridor() {
-        let grid = Grid::new(8, 1);
+        let grid = Grid::new(8, 1).expect("grid dimensions are valid");
         let jps = JumpPointSearch;
         let result = jps.search(
             &grid,
@@ -503,7 +506,7 @@ mod tests {
 
     #[test]
     fn finds_a_shortest_path_inside_an_open_room() {
-        let grid = Grid::new(5, 5);
+        let grid = Grid::new(5, 5).expect("grid dimensions are valid");
         let jps = JumpPointSearch;
         let result = jps.search(
             &grid,
@@ -519,7 +522,7 @@ mod tests {
 
     #[test]
     fn turns_at_a_t_junction_when_goal_leaves_the_corridor() {
-        let mut grid = Grid::new(5, 3);
+        let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
         for y in 0..3 {
             for x in 0..5 {
                 if y != 1 && x != 2 {
@@ -543,7 +546,7 @@ mod tests {
 
     #[test]
     fn turns_at_an_elbow_corridor() {
-        let mut grid = Grid::new(5, 5);
+        let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             for x in 0..5 {
                 if x != 0 && y != 4 {
@@ -568,7 +571,7 @@ mod tests {
 
     #[test]
     fn inspection_tracks_branch_and_jump_length_metrics() {
-        let grid = Grid::new(8, 1);
+        let grid = Grid::new(8, 1).expect("grid dimensions are valid");
 
         let inspection = JumpPointSearch.inspect(
             &grid,
@@ -587,7 +590,7 @@ mod tests {
 
     #[test]
     fn classifies_open_room_cells_as_branches() {
-        let grid = Grid::new(3, 3);
+        let grid = Grid::new(3, 3).expect("grid dimensions are valid");
 
         assert_eq!(
             classify_point_kind(&grid, Point::new(1, 1)),

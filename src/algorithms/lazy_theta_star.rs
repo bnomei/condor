@@ -34,7 +34,8 @@ impl AnyAnglePathfinder for LazyThetaStar {
 
         if start_v == goal_v {
             return AnyAngleSearchResult::found(
-                AnyAnglePath::from_points(vec![request.start, request.goal]),
+                AnyAnglePath::from_points(vec![request.start, request.goal])
+                    .expect("any-angle path contains at least one point"),
                 1,
             );
         }
@@ -154,7 +155,10 @@ impl AnyAnglePathfinder for LazyThetaStar {
         }
         points.reverse();
 
-        AnyAngleSearchResult::found(AnyAnglePath::from_points(points), visited_nodes)
+        AnyAngleSearchResult::found(
+            AnyAnglePath::from_points(points).expect("any-angle path contains at least one point"),
+            visited_nodes,
+        )
     }
 }
 

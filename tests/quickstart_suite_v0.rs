@@ -1,10 +1,11 @@
 use std::error::Error;
 
+use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 use condor::{
     AStar, Cell, ContinuousShortestPathMap, Grid, Pathfinder, Point, Point2, Polygon,
     PolygonPathfinder, PolygonScene, PolygonSearchRequest, PolygonShortestPathMap,
     PolygonShortestPathMapBuilder, PreparedNavmeshBuilder, SearchRequest, SolverPortfolio,
-    SolverUseCase, TRAStarBuilder, VisibilityGraph, load_navmesh_fixture_pack,
+    SolverUseCase, TRAStarBuilder, VisibilityGraph,
 };
 
 #[test]
@@ -12,7 +13,7 @@ fn quickstart_suite_v0_smoke() -> Result<(), Box<dyn Error>> {
     let recommendation = SolverPortfolio::recommend(SolverUseCase::StaticUnweightedGrid);
     assert_eq!(recommendation.solver_surface().public_entrypoint(), "AStar");
 
-    let mut grid = Grid::new(5, 5);
+    let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
     grid.set_cell(Point::new(2, 2), Cell::Blocked);
     let grid_result = AStar.search(
         &grid,
@@ -41,10 +42,7 @@ fn quickstart_suite_v0_smoke() -> Result<(), Box<dyn Error>> {
     let navmesh_result = prepared.search(fixture.query);
     assert_eq!(
         navmesh_result.is_found(),
-        matches!(
-            fixture.oracle,
-            condor::NavmeshFixtureOracle::ExactPath { .. }
-        )
+        matches!(fixture.oracle, NavmeshFixtureOracle::ExactPath { .. })
     );
 
     Ok(())

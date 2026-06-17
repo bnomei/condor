@@ -5,9 +5,9 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+use condor::benchmark_scenario_pack::ScenarioPackKind;
 use condor::{
     AStar, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, PreparedHierarchicalGrid,
-    ScenarioPackKind,
 };
 use serde::Deserialize;
 
@@ -57,7 +57,7 @@ fn hierarchical_capture_report_records_preprocess_query_and_suboptimality() {
         .iter()
         .filter(|scenario| scenario.width >= 16 || scenario.height >= 16)
         .collect::<Vec<_>>();
-    let builder = HPAStarBuilder::new(10);
+    let builder = HPAStarBuilder::new(10).expect("cluster size is positive");
 
     let expected = scenarios
         .iter()

@@ -1,8 +1,9 @@
 use std::collections::VecDeque;
 
+use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 use condor::{
-    Navmesh, NavmeshFixtureOracle, NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh,
-    PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder, load_navmesh_fixture_pack,
+    Navmesh, NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh, PreparedNavmeshBuilder,
+    StaticPreparedNavmeshBuilder,
 };
 
 #[test]

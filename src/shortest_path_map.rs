@@ -109,7 +109,11 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
 
     fn query(&self, goal: Point2) -> PolygonSearchResult {
         if points_equal(self.source, goal) {
-            return PolygonSearchResult::found(PolygonPath::from_points(vec![self.source]), 1);
+            return PolygonSearchResult::found(
+                PolygonPath::from_points(vec![self.source])
+                    .expect("polygon path contains at least one point"),
+                1,
+            );
         }
 
         if self.scene.validate_goal(goal).is_err() {
@@ -147,7 +151,8 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
                 }
 
                 PolygonSearchResult::found(
-                    PolygonPath::from_points_with_cost(points, best_cost),
+                    PolygonPath::from_points_with_cost(points, best_cost)
+                        .expect("polygon path contains at least one point"),
                     visited_nodes,
                 )
             }

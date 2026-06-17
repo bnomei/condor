@@ -9,7 +9,7 @@ const EPSILON: f64 = 1e-9;
 
 #[test]
 fn shared_result_surface_classifies_all_interpolated_outcomes() {
-    let grid = Grid::new(2, 1);
+    let grid = Grid::new(2, 1).expect("grid dimensions are valid");
     let cost_model = InterpolatedTraversalCostModel::CellLengthWeightedV0;
     let path = InterpolatedPath::from_points_on_grid(
         &grid,
@@ -69,7 +69,7 @@ fn shared_result_surface_classifies_all_interpolated_outcomes() {
 
 #[test]
 fn shared_result_surface_reuses_fixed_and_moving_goal_field_d_star_outputs() {
-    let mut partial_grid = Grid::new(4, 1);
+    let mut partial_grid = Grid::new(4, 1).expect("grid dimensions are valid");
     let request = InterpolatedSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(3.5, 0.5));
     let mut replanner = FieldDStar::new();
 
@@ -127,7 +127,7 @@ fn shared_result_surface_reuses_fixed_and_moving_goal_field_d_star_outputs() {
     );
     assert!(invalid.path_outcome().is_none());
 
-    let mut fallback_grid = Grid::new(3, 1);
+    let mut fallback_grid = Grid::new(3, 1).expect("grid dimensions are valid");
     let fallback_request =
         InterpolatedSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(2.5, 0.5));
     let _ = replanner.initialize(&fallback_grid, fallback_request);

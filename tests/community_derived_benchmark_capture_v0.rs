@@ -5,7 +5,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use condor::{AStar, Pathfinder, load_community_benchmark_derived_scenario_pack};
+use condor::benchmark_scenario_pack::load_community_benchmark_derived_scenario_pack;
+use condor::{AStar, Pathfinder};
 
 #[path = "../examples/capture_benchmark_report.rs"]
 #[allow(dead_code)]

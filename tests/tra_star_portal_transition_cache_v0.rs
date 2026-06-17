@@ -1,7 +1,9 @@
+use condor::navmesh::{
+    NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
+};
 use condor::{
-    NavmeshFixtureOracle, NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh,
-    PreparedNavmeshBuilder, TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
-    load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
+    NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh, PreparedNavmeshBuilder,
+    TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
 };
 
 const EPSILON: f64 = 1e-9;

@@ -6,7 +6,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::ConsumerSurfaceIndex;
+//! use condor::consumer_surface_index::ConsumerSurfaceIndex;
 //!
 //! let entries = ConsumerSurfaceIndex::catalog();
 //! assert!(entries.iter().any(|entry| entry.packet_id() == "solver-portfolio-api-v0"));
@@ -167,7 +167,9 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 5] = [
         domain: ConsumerSurfaceDomain::Replanning,
         kind: ConsumerSurfaceKind::CatalogExport,
         doc_path: "docs/interpolated-replanning-capture-catalog-v0.md",
-        rust_entrypoint: Some("InterpolatedReplanningCaptureCatalog::catalog"),
+        rust_entrypoint: Some(
+            "condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
+        ),
         example_command: Some(
             "cargo run --example capture_interpolated_replanning_capture_catalog",
         ),
@@ -181,7 +183,7 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 5] = [
 /// # Examples
 ///
 /// ```
-/// use condor::{ConsumerSurfaceIndex, ConsumerSurfaceKind};
+/// use condor::consumer_surface_index::{ConsumerSurfaceIndex, ConsumerSurfaceKind};
 ///
 /// let entries = ConsumerSurfaceIndex::catalog();
 /// assert!(entries

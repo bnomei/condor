@@ -14,7 +14,7 @@
 //! let recommendation = SolverPortfolio::recommend(SolverUseCase::AnyAngleGrid);
 //! assert_eq!(recommendation.solver(), "Anya");
 //! let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(2.0, 2.0));
-//! let result = Anya.search(&Grid::new(3, 3), request);
+//! let result = Anya.search(&Grid::new(3, 3).expect("grid dimensions are valid"), request);
 //! assert!(result.is_found());
 //! ```
 use crate::{

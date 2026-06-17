@@ -1,4 +1,4 @@
-use condor::{PublicSurfaceAudit, PublicSurfaceCategory, PublicSurfaceRole};
+use condor::public_surface_audit::{PublicSurfaceAudit, PublicSurfaceCategory, PublicSurfaceRole};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -72,8 +72,8 @@ fn public_surface_audit_catalog_has_expected_surface_set() {
             "SolverPortfolio::recommend",
             "SolverPortfolio::catalog",
             "Solver portfolio integration guide",
-            "ConsumerSurfaceIndex::catalog",
-            "InterpolatedReplanningCaptureCatalog::catalog",
+            "condor::consumer_surface_index::ConsumerSurfaceIndex::catalog",
+            "condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
         ]
     );
 }
@@ -144,7 +144,9 @@ fn public_surface_audit_export_shape_remains_parseable() {
 
     let discovery = rows
         .iter()
-        .find(|row| row.surface_name == "ConsumerSurfaceIndex::catalog")
+        .find(|row| {
+            row.surface_name == "condor::consumer_surface_index::ConsumerSurfaceIndex::catalog"
+        })
         .expect("consumer surface index row");
     assert_eq!(discovery.category, "discovery");
     assert_eq!(

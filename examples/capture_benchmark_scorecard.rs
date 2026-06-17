@@ -1,6 +1,6 @@
 use std::{error::Error, fs, path::Path};
 
-use condor::BenchmarkScorecard;
+use condor::benchmark_scorecard::BenchmarkScorecard;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(BenchmarkScorecard::rows())?;

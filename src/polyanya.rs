@@ -23,7 +23,11 @@ impl NavmeshPathfinder for Polyanya {
         }
 
         if points_equal(query.start, query.goal) {
-            return NavmeshSearchResult::found(PolygonPath::from_points(vec![query.start]), 1);
+            return NavmeshSearchResult::found(
+                PolygonPath::from_points(vec![query.start])
+                    .expect("polygon path contains at least one point"),
+                1,
+            );
         }
 
         let adapter = match PolyanyaMeshAdapter::from_navmesh(navmesh) {
@@ -68,7 +72,11 @@ impl NavmeshPathfinder for Polyanya {
             return NavmeshSearchResult::not_found(visited_nodes);
         }
 
-        NavmeshSearchResult::found(PolygonPath::from_points(adapted_points), visited_nodes)
+        NavmeshSearchResult::found(
+            PolygonPath::from_points(adapted_points)
+                .expect("polygon path contains at least one point"),
+            visited_nodes,
+        )
     }
 }
 
@@ -79,7 +87,10 @@ fn from_external_vec2(point: Vec2) -> Point2 {
 #[cfg(test)]
 mod tests {
     use super::Polyanya;
-    use crate::{NavmeshFixtureOracle, NavmeshPathfinder, load_navmesh_fixture_pack};
+    use crate::{
+        NavmeshPathfinder,
+        navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack},
+    };
 
     #[test]
     fn bend_fixture_stays_exact_and_walkable() {

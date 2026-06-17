@@ -5,7 +5,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use condor::{PolygonPathfinder, VisibilityGraph, load_polygon_scene_pack};
+use condor::polygonal::load_polygon_scene_pack;
+use condor::{PolygonPathfinder, VisibilityGraph};
 
 #[path = "../examples/capture_benchmark_report.rs"]
 #[allow(dead_code)]

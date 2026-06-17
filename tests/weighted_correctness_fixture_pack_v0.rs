@@ -61,7 +61,7 @@ fn weighted_manifest_scenarios_require_exact_cost_and_valid_paths() {
 
 #[test]
 fn weighted_toy_unreachable_case_requires_explicit_no_path() {
-    let mut grid = Grid::new(3, 3);
+    let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
     for x in 0..3 {
         assert!(grid.set_cell(point(x, 1), Cell::Blocked));
     }

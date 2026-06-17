@@ -1,7 +1,5 @@
-use condor::{
-    Point2, load_practical_navmesh_fixture_pack, navmesh::corridor::NavmeshCorridor,
-    navmesh::funnel::pull_string,
-};
+use condor::navmesh::load_practical_navmesh_fixture_pack;
+use condor::{Point2, navmesh::corridor::NavmeshCorridor, navmesh::funnel::pull_string};
 
 #[test]
 fn shared_corridor_can_be_built_from_cell_sequence() {
