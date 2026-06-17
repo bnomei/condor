@@ -45,6 +45,7 @@ fn field_d_star_reuses_the_landed_moving_goal_trace_pack() {
             assert_step_result(
                 &grid,
                 pack.cost_model,
+                request.start,
                 step.expected_kind,
                 step.expected_cost,
                 &step.witness_points(),
@@ -55,7 +56,7 @@ fn field_d_star_reuses_the_landed_moving_goal_trace_pack() {
 }
 
 #[test]
-fn field_d_star_fixed_goal_lane_remains_explicit() {
+fn field_d_star_fixed_goal_lane_uses_start_only_fallback() {
     let mut grid = Grid::new(3, 1);
     let request =
         condor::InterpolatedSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(2.5, 0.5));
@@ -69,12 +70,19 @@ fn field_d_star_fixed_goal_lane_remains_explicit() {
     replanner.update_cell(barrier, Cell::Blocked);
 
     let repaired = replanner.replan();
-    assert!(matches!(repaired, InterpolatedSearchResult::NoPath { .. }));
+    let InterpolatedSearchResult::Fallback { path, stats } = repaired else {
+        panic!("expected start-only fallback, got {repaired:?}");
+    };
+    assert_eq!(path.points().len(), 1);
+    assert_point_eq(path.points()[0], request.start);
+    assert!((path.cost() - 0.0).abs() <= EPSILON);
+    assert_eq!(stats.path_cost, Some(path.cost()));
 }
 
 fn assert_step_result(
     grid: &Grid,
     cost_model: InterpolatedTraversalCostModel,
+    request_start: Point2,
     expected_kind: InterpolatedExpectedKind,
     expected_cost: Option<f64>,
     witness_points: &[Point2],
@@ -101,6 +109,13 @@ fn assert_step_result(
         (InterpolatedExpectedKind::NoPath, InterpolatedSearchResult::NoPath { stats }) => {
             assert!(expected_cost.is_none());
             assert_eq!(stats.path_cost, None);
+        }
+        (InterpolatedExpectedKind::NoPath, InterpolatedSearchResult::Fallback { path, stats }) => {
+            assert!(expected_cost.is_none());
+            assert_eq!(path.points().len(), 1);
+            assert_point_eq(path.points()[0], request_start);
+            assert!((path.cost() - 0.0).abs() <= EPSILON);
+            assert_eq!(stats.path_cost, Some(path.cost()));
         }
         (InterpolatedExpectedKind::PartialPath, InterpolatedSearchResult::PartialPath { .. }) => {
             panic!("moving-goal FieldDStar pack should not require partial-path semantics yet");
