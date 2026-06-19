@@ -6,9 +6,8 @@ use std::{
 };
 
 use condor::{
-    DynamicNavmeshQueryExpectation, DynamicNavmeshUpdate, PreparedNavmesh,
-    StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
-    navmesh::DynamicPreparedNavmeshQuery,
+    DynamicNavmeshQueryExpectation, DynamicNavmeshUpdate, DynamicPreparedNavmeshQuery,
+    PreparedNavmesh, StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
 };
 use serde::Serialize;
 

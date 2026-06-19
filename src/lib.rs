@@ -121,7 +121,9 @@ pub use mapf::{
 pub use navmesh::{
     DynamicNavmeshPortalKey, DynamicNavmeshQueryExpectation, DynamicNavmeshQueryOutcomeKind,
     DynamicNavmeshState, DynamicNavmeshUpdate, DynamicNavmeshUpdateStep, DynamicNavmeshUpdateTrace,
-    DynamicNavmeshUpdateTracePack, Navmesh, NavmeshCell, NavmeshPath, NavmeshPathfinder,
+    DynamicNavmeshUpdateTracePack, DynamicPreparedNavmeshQuery,
+    DynamicPreparedNavmeshQueryMetadata, DynamicPreparedNavmeshQueryResult,
+    DynamicPreparedNavmeshRebuildStatus, Navmesh, NavmeshCell, NavmeshPath, NavmeshPathfinder,
     NavmeshPortal, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, NavmeshSearchStats,
     PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
     StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,

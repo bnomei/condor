@@ -1,4 +1,4 @@
-use condor::navmesh::{
+use condor::{
     DynamicNavmeshQueryExpectation, DynamicNavmeshUpdate, DynamicPreparedNavmeshQuery,
     DynamicPreparedNavmeshRebuildStatus, NavmeshQueryResult, PreparedNavmesh,
     StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
