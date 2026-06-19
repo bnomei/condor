@@ -114,8 +114,9 @@ pub use hierarchical::{
 };
 pub use mapf::{
     MapfAgent, MapfAgentPath, MapfConflict, MapfFixture, MapfFixturePack, MapfFixtureProvenance,
-    MapfObjective, MapfPlan, MapfPlanMetrics, MapfProblem, MapfValidationReport,
-    load_mapf_fixture_pack,
+    MapfObjective, MapfPlan, MapfPlanMetrics, MapfProblem, MapfStarterPlanner,
+    MapfStarterPlannerFailure, MapfStarterPlannerOutcome, MapfStarterPlannerResult,
+    MapfValidationReport, load_mapf_fixture_pack,
 };
 pub use navmesh::{
     DynamicNavmeshPortalKey, DynamicNavmeshQueryExpectation, DynamicNavmeshQueryOutcomeKind,

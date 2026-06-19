@@ -16,8 +16,10 @@ Use:
 - `condor::MapfValidationReport`
 - `condor::MapfFixturePack`
 - `condor::load_mapf_fixture_pack()`
-- `condor::mapf::MapfStarterPlanner`
-- `condor::mapf::MapfStarterPlannerResult`
+- `condor::MapfStarterPlanner`
+- `condor::MapfStarterPlannerResult`
+- `condor::MapfStarterPlannerOutcome`
+- `condor::MapfStarterPlannerFailure`
 
 The fixture pack lives at `fixtures/mapf_fixture_pack_v0.toml` and contains
 Condor-owned starter cases only. Fixture `slice` values are `foundation` for

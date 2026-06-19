@@ -1,6 +1,6 @@
 use condor::{
-    Grid, MapfAgent, MapfObjective, MapfProblem, Point, load_mapf_fixture_pack,
-    mapf::{MapfStarterPlanner, MapfStarterPlannerFailure, MapfStarterPlannerOutcome},
+    Grid, MapfAgent, MapfObjective, MapfProblem, MapfStarterPlanner, MapfStarterPlannerFailure,
+    MapfStarterPlannerOutcome, Point, load_mapf_fixture_pack,
 };
 
 fn wait_required_problem() -> MapfProblem {
