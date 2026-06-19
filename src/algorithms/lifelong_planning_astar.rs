@@ -51,11 +51,23 @@ impl LifelongPlanningAStar {
             + (p.y as f64 - self.request.goal.y as f64).abs()
     }
 
+    fn search_state_is_ready(&self) -> bool {
+        let cell_count = self.grid.cell_count();
+        self.g_costs.len() == cell_count && self.rhs_costs.len() == cell_count
+    }
+
     fn update_vertex(&mut self, p: Point) {
-        let idx = self.grid.index_of(p).unwrap();
+        if !self.search_state_is_ready() {
+            return;
+        }
+        let Some(idx) = self.grid.index_of(p) else {
+            return;
+        };
         if !self.grid.is_walkable(p) {
             self.rhs_costs[idx] = f64::INFINITY;
-        } else if p != self.request.start {
+        } else if p == self.request.start {
+            self.rhs_costs[idx] = 0.0;
+        } else {
             let mut min_rhs = f64::INFINITY;
             let cost = self
                 .grid
@@ -81,7 +93,12 @@ impl LifelongPlanningAStar {
     }
 
     fn compute_shortest_path(&mut self) {
-        let goal_idx = self.grid.index_of(self.request.goal).unwrap();
+        if !self.search_state_is_ready() {
+            return;
+        }
+        let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
+            return;
+        };
 
         while let Some(top) = self.queue.peek() {
             let top_key = top.key;
@@ -118,6 +135,9 @@ impl LifelongPlanningAStar {
     }
 
     fn reconstruct_path(&self) -> Option<Path> {
+        if !self.search_state_is_ready() {
+            return None;
+        }
         if !self.grid.is_walkable(self.request.start) || !self.grid.is_walkable(self.request.goal) {
             return None;
         }
@@ -170,6 +190,10 @@ impl GridReplanner for LifelongPlanningAStar {
     fn initialize(&mut self, grid: &Grid, request: SearchRequest) -> SearchResult {
         self.grid = grid.clone();
         self.request = request;
+        self.g_costs.clear();
+        self.rhs_costs.clear();
+        self.queue.clear();
+        self.visited_nodes = 0;
 
         let Some(start_idx) = self.grid.index_of(request.start) else {
             return SearchResult::not_found(0);
@@ -180,20 +204,20 @@ impl GridReplanner for LifelongPlanningAStar {
         if !self.grid.is_walkable(request.start) || !self.grid.is_walkable(request.goal) {
             return SearchResult::not_found(0);
         }
+
+        let n = self.grid.cell_count();
+        self.g_costs = vec![f64::INFINITY; n];
+        self.rhs_costs = vec![f64::INFINITY; n];
+
+        self.rhs_costs[start_idx] = 0.0;
         if request.start == request.goal {
+            self.g_costs[start_idx] = 0.0;
             return SearchResult::found(
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
             );
         }
 
-        let n = self.grid.cell_count();
-        self.g_costs = vec![f64::INFINITY; n];
-        self.rhs_costs = vec![f64::INFINITY; n];
-        self.queue.clear();
-        self.visited_nodes = 0;
-
-        self.rhs_costs[start_idx] = 0.0;
         self.queue.push(PriorityEntry {
             point: request.start,
             key: self.calculate_key(request.start),
@@ -213,7 +237,9 @@ impl GridReplanner for LifelongPlanningAStar {
     }
 
     fn update_cell(&mut self, point: Point, cell: Cell) {
-        self.grid.set_cell(point, cell);
+        if !self.grid.set_cell(point, cell) {
+            return;
+        }
         // LPA* update: update the vertex and its neighbors
         self.update_vertex(point);
         for neighbor in self.grid.neighbors4(point) {
@@ -236,7 +262,12 @@ impl GridReplanner for LifelongPlanningAStar {
         self.visited_nodes = 0;
         self.compute_shortest_path();
 
-        let goal_idx = self.grid.index_of(self.request.goal).unwrap();
+        let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
+            return SearchResult::not_found(self.visited_nodes);
+        };
+        if !self.search_state_is_ready() {
+            return SearchResult::not_found(self.visited_nodes);
+        }
         if self.g_costs[goal_idx] == f64::INFINITY {
             return SearchResult::not_found(self.visited_nodes);
         }
@@ -316,5 +347,24 @@ mod tests {
         replanner.update_cell(Point::new(2, 0), Cell::Blocked);
         let repaired = replanner.replan();
         assert!(!repaired.is_found());
+    }
+
+    #[test]
+    fn reopening_the_start_restores_the_path() {
+        let grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+
+        let initial = replanner.initialize(&grid, request);
+        assert!(initial.is_found());
+
+        replanner.update_cell(Point::new(0, 0), Cell::Blocked);
+        let blocked = replanner.replan();
+        assert!(!blocked.is_found());
+
+        replanner.update_cell(Point::new(0, 0), Cell::Open);
+        let reopened = replanner.replan();
+        assert!(reopened.is_found());
+        assert_eq!(reopened.stats.path_cost, Some(2));
     }
 }

@@ -161,6 +161,22 @@ fn public_replanner_cost_updates_return_typed_errors_without_panicking() {
 }
 
 #[test]
+fn public_replanner_cell_updates_ignore_invalid_points_without_panicking() {
+    let grid = Grid::new(3, 3).expect("grid dimensions are valid");
+    let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
+
+    let mut d_star = DStarLite::new();
+    let initial = d_star.initialize(&grid, request);
+    assert!(initial.is_found());
+
+    does_not_panic(|| d_star.update_cell(Point::new(9, 9), Cell::Blocked));
+    let repaired = does_not_panic(|| d_star.replan());
+
+    assert!(repaired.is_found());
+    assert_eq!(repaired.stats.path_cost, initial.stats.path_cost);
+}
+
+#[test]
 fn empty_public_path_builders_return_typed_errors_without_panicking() {
     let error = does_not_panic(|| Path::from_steps(Vec::new()))
         .expect_err("empty grid paths should return an error");
