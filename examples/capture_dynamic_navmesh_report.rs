@@ -6,8 +6,9 @@ use std::{
 };
 
 use condor::{
-    DynamicNavmeshQueryExpectation, DynamicNavmeshUpdate, PreparedNavmesh, PreparedNavmeshBuilder,
+    DynamicNavmeshQueryExpectation, DynamicNavmeshUpdate, PreparedNavmesh,
     StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
+    navmesh::DynamicPreparedNavmeshQuery,
 };
 use serde::Serialize;
 
@@ -70,30 +71,32 @@ fn main() -> Result<(), Box<dyn Error>> {
         let mut steps = Vec::new();
 
         for step in &trace.steps {
-            state.apply_update(&step.update)?;
-            let prepared_stale_after_update = state.prepared_stale();
-            let navmesh = state.materialize()?;
-            let actual_raw =
-                DynamicNavmeshQueryExpectation::from_result(&navmesh, navmesh.query(trace.query));
-
-            let prepared = builder.preprocess(&navmesh)?;
-            let actual_rebuilt_prepared = DynamicNavmeshQueryExpectation::from_result(
-                prepared.navmesh(),
-                prepared.query(trace.query),
+            let result = DynamicPreparedNavmeshQuery::run(
+                &mut state,
+                [step.update.clone()],
+                trace.query,
+                &builder,
+            )?;
+            let actual_raw = DynamicNavmeshQueryExpectation::from_result(
+                &result.materialized_navmesh,
+                result.raw_result,
             );
-            state.mark_prepared_rebuilt();
+            let actual_rebuilt_prepared = DynamicNavmeshQueryExpectation::from_result(
+                result.prepared_navmesh.navmesh(),
+                result.rebuilt_prepared_result,
+            );
 
             steps.push(StepReport {
                 step_id: step.step_id.clone(),
                 update: update_report(&step.update),
-                prepared_stale_after_update,
+                prepared_stale_after_update: result.metadata.prepared_stale_after_updates,
                 expected_raw_result: query_report(&step.expected_raw_result),
                 actual_raw_result: query_report(&actual_raw),
                 expected_rebuilt_prepared_result: query_report(
                     &step.expected_rebuilt_prepared_result,
                 ),
                 actual_rebuilt_prepared_result: query_report(&actual_rebuilt_prepared),
-                rebuild_status: "rebuilt-from-materialized-snapshot".to_string(),
+                rebuild_status: result.metadata.rebuild_status.as_str().to_string(),
             });
         }
 

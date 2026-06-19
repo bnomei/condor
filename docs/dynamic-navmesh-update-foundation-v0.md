@@ -11,8 +11,9 @@ It extends exact and practical navmesh routing without replacing those APIs:
 - prepared queries still rebuild through `PreparedNavmeshBuilder`
 - dynamic state owns a base `Navmesh` plus disabled cell and portal sets
 - every applied availability update marks existing prepared data stale
-- callers rebuild from `DynamicNavmeshState::materialize()` before prepared
-  requery
+- `DynamicPreparedNavmeshQuery::run` applies ordered updates, materializes the
+  current state, rebuilds through the supplied `PreparedNavmeshBuilder`, and
+  returns raw and rebuilt-prepared query results from that same snapshot
 
 The foundation deliberately does not implement arbitrary polygon edits, mesh
 carving, triangulation, tactical scoring, threat fields, local steering, or
@@ -37,3 +38,6 @@ cargo run --example capture_dynamic_navmesh_report
 
 The report emits each step's update, expected and actual raw result, prepared
 stale status, expected and actual rebuilt-prepared result, and rebuild status.
+The rebuild status is `rebuilt-from-materialized-snapshot`, which means the
+prepared data was discarded and rebuilt after materialization rather than
+patched in place.

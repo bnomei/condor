@@ -1,4 +1,5 @@
 use std::{
+    borrow::Borrow,
     collections::{BTreeMap, BTreeSet, VecDeque},
     error::Error,
 };
@@ -645,6 +646,90 @@ impl DynamicNavmeshState {
             )
             .into())
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DynamicPreparedNavmeshRebuildStatus {
+    RebuiltFromMaterializedSnapshot,
+}
+
+impl DynamicPreparedNavmeshRebuildStatus {
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::RebuiltFromMaterializedSnapshot => "rebuilt-from-materialized-snapshot",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DynamicPreparedNavmeshQueryMetadata {
+    pub builder_name: &'static str,
+    pub applied_update_count: usize,
+    pub prepared_stale_before_updates: bool,
+    pub prepared_stale_after_updates: bool,
+    pub prepared_stale_after_rebuild: bool,
+    pub materialized_cell_count: usize,
+    pub materialized_portal_count: usize,
+    pub rebuild_status: DynamicPreparedNavmeshRebuildStatus,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DynamicPreparedNavmeshQueryResult<M> {
+    pub materialized_navmesh: Navmesh,
+    pub prepared_navmesh: M,
+    pub raw_result: NavmeshQueryResult,
+    pub rebuilt_prepared_result: NavmeshQueryResult,
+    pub metadata: DynamicPreparedNavmeshQueryMetadata,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DynamicPreparedNavmeshQuery;
+
+impl DynamicPreparedNavmeshQuery {
+    pub fn run<B, U>(
+        state: &mut DynamicNavmeshState,
+        updates: impl IntoIterator<Item = U>,
+        query: NavmeshQuery,
+        builder: &B,
+    ) -> Result<DynamicPreparedNavmeshQueryResult<B::Map>, Box<dyn Error>>
+    where
+        B: PreparedNavmeshBuilder,
+        U: Borrow<DynamicNavmeshUpdate>,
+    {
+        let prepared_stale_before_updates = state.prepared_stale();
+        let mut applied_update_count = 0;
+        for update in updates {
+            state.apply_update(update.borrow())?;
+            applied_update_count += 1;
+        }
+        let prepared_stale_after_updates = state.prepared_stale();
+
+        let materialized_navmesh = state.materialize()?;
+        let raw_result = materialized_navmesh.query(query);
+        let prepared_navmesh = builder.preprocess(&materialized_navmesh)?;
+        let rebuilt_prepared_result = prepared_navmesh.query(query);
+        state.mark_prepared_rebuilt();
+
+        let metadata = DynamicPreparedNavmeshQueryMetadata {
+            builder_name: builder.name(),
+            applied_update_count,
+            prepared_stale_before_updates,
+            prepared_stale_after_updates,
+            prepared_stale_after_rebuild: state.prepared_stale(),
+            materialized_cell_count: materialized_navmesh.cells().len(),
+            materialized_portal_count: materialized_navmesh.portals().len(),
+            rebuild_status: DynamicPreparedNavmeshRebuildStatus::RebuiltFromMaterializedSnapshot,
+        };
+
+        Ok(DynamicPreparedNavmeshQueryResult {
+            materialized_navmesh,
+            prepared_navmesh,
+            raw_result,
+            rebuilt_prepared_result,
+            metadata,
+        })
     }
 }
 
