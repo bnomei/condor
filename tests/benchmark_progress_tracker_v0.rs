@@ -24,15 +24,29 @@ struct BenchmarkProgressExportRow {
     tracked_surface: String,
     status: String,
     evidence_kind: String,
+    evidence: BenchmarkProgressEvidencePointers,
+    standing_summary: Option<String>,
+    gap_note: Option<String>,
+    rationale: String,
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Deserialize)]
+struct BenchmarkProgressEvidencePointers {
     artifact_path: Option<String>,
     doc_path: Option<String>,
     capture_target: Option<String>,
     atlas_family_id: Option<String>,
     atlas_source_name: Option<String>,
     atlas_provenance: Option<String>,
-    standing_summary: Option<String>,
-    gap_note: Option<String>,
-    rationale: String,
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Deserialize)]
+struct BenchmarkProgressExport {
+    schema_version: String,
+    generated_by: String,
+    rows: Vec<BenchmarkProgressExportRow>,
 }
 
 #[test]
@@ -126,6 +140,21 @@ fn benchmark_progress_tracker_keeps_gap_and_atlas_provenance_explicit() {
 }
 
 #[test]
+fn benchmark_progress_tracker_has_unique_stable_ids_and_sorted_export() {
+    let rows = BenchmarkProgressTracker::rows();
+    let unique_row_ids = rows.iter().map(|row| row.row_id).collect::<HashSet<_>>();
+    assert_eq!(unique_row_ids.len(), rows.len());
+
+    let export = BenchmarkProgressTracker::export();
+    let exported_row_ids = export.rows.iter().map(|row| row.row_id).collect::<Vec<_>>();
+    let mut sorted_row_ids = exported_row_ids.clone();
+    sorted_row_ids.sort_unstable();
+
+    assert_eq!(export.schema_version, "benchmark-progress-tracker-v0");
+    assert_eq!(exported_row_ids, sorted_row_ids);
+}
+
+#[test]
 fn capture_benchmark_progress_tracker_writes_canonical_json() {
     let output_path = temp_output_path();
     let status = Command::new("cargo")
@@ -147,13 +176,19 @@ fn capture_benchmark_progress_tracker_writes_canonical_json() {
     );
 
     let raw = fs::read_to_string(&output_path).expect("tracker export should be readable");
-    let rows: Vec<BenchmarkProgressExportRow> =
+    let export: BenchmarkProgressExport =
         serde_json::from_str(&raw).expect("tracker export should parse as JSON");
+    let rows = export.rows;
 
     assert_eq!(rows.len(), BenchmarkProgressTracker::rows().len());
-    assert_eq!(rows[0].row_id, "grid-static-astar-bfs");
+    assert_eq!(export.schema_version, "benchmark-progress-tracker-v0");
+    assert_eq!(rows[0].row_id, "atlas-ih-raster-choke");
     assert_eq!(rows[0].status, "covered");
-    assert_eq!(rows[0].evidence_kind, "artifact");
+    assert_eq!(rows[0].evidence_kind, "atlas-provenance");
+    assert_eq!(
+        rows[0].evidence.doc_path.as_deref(),
+        Some("docs/community-benchmark-atlas-v0.md")
+    );
 
     let capture_row = rows
         .iter()
@@ -162,7 +197,7 @@ fn capture_benchmark_progress_tracker_writes_canonical_json() {
     assert_eq!(capture_row.status, "capture-only");
     assert_eq!(capture_row.evidence_kind, "capture");
     assert_eq!(
-        capture_row.capture_target.as_deref(),
+        capture_row.evidence.capture_target.as_deref(),
         Some("capture_dynamic_navmesh_report")
     );
 
@@ -171,7 +206,7 @@ fn capture_benchmark_progress_tracker_writes_canonical_json() {
         .find(|row| row.row_id == "polygonal-repeated-fixed-source")
         .expect("gap row should export");
     assert_eq!(gap_row.status, "gap");
-    assert!(gap_row.artifact_path.is_none());
+    assert!(gap_row.evidence.artifact_path.is_none());
     assert!(gap_row.gap_note.is_some());
 
     fs::remove_file(output_path).expect("temporary tracker export should be removable");

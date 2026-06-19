@@ -325,7 +325,12 @@ rows, and community-atlas provenance pointers, read
 [`docs/benchmark-progress-tracker-v0.md`](docs/benchmark-progress-tracker-v0.md)
 and run
 [`cargo run --example capture_benchmark_progress_tracker`](examples/capture_benchmark_progress_tracker.rs)
-to emit `artifacts/catalogs/benchmark-progress-tracker-v0.json`.
+to emit `artifacts/catalogs/benchmark-progress-tracker-v0.json`. The tracker
+artifact is a versioned JSON object with rows sorted by stable `row_id`,
+structured `evidence` pointers, and a companion schema at
+`artifacts/catalogs/benchmark-progress-tracker-v0.schema.json`. As with the
+other checked-in `artifacts/**` outputs, these files are repository and release
+evidence; `Cargo.toml` excludes them from crate package contents.
 
 MAPF foundation fixtures
 ------------------------

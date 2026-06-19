@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     fs::write(
         &output_path,
-        serde_json::to_string_pretty(BenchmarkProgressTracker::rows())?,
+        serde_json::to_string_pretty(&BenchmarkProgressTracker::export())?,
     )?;
     println!(
         "wrote benchmark progress tracker to {}",

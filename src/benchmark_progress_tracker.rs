@@ -94,6 +94,83 @@ pub struct BenchmarkProgressRow {
     pub rationale: &'static str,
 }
 
+/// Versioned machine-readable tracker export.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BenchmarkProgressExport {
+    /// Stable schema version for the export envelope.
+    pub schema_version: &'static str,
+    /// Export producer for audit trails and release evidence.
+    pub generated_by: &'static str,
+    /// Canonical deterministic row set.
+    pub rows: Vec<BenchmarkProgressExportRow>,
+}
+
+/// One row in the versioned machine-readable tracker export.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BenchmarkProgressExportRow {
+    /// Stable machine-readable row id.
+    pub row_id: &'static str,
+    /// Broad benchmark or productization domain.
+    pub domain: &'static str,
+    /// Optional family/group inside the domain.
+    pub family: Option<&'static str>,
+    /// Human-readable tracked surface.
+    pub tracked_surface: &'static str,
+    /// Stable progress status label.
+    pub status: &'static str,
+    /// Primary evidence class label.
+    pub evidence_kind: &'static str,
+    /// Structured evidence pointers for this row.
+    pub evidence: BenchmarkProgressEvidencePointers,
+    /// Optional evidence-pointer standing summary.
+    pub standing_summary: Option<&'static str>,
+    /// Explicit note for a known public coverage gap.
+    pub gap_note: Option<&'static str>,
+    /// Short rationale explaining the row.
+    pub rationale: &'static str,
+}
+
+/// Structured evidence pointers for a tracker export row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BenchmarkProgressEvidencePointers {
+    /// Canonical benchmark or catalog artifact path, if one exists.
+    pub artifact_path: Option<&'static str>,
+    /// Canonical documentation path, if one exists.
+    pub doc_path: Option<&'static str>,
+    /// Capture target or example command, when applicable.
+    pub capture_target: Option<&'static str>,
+    /// Community atlas family id, when this row is atlas-derived.
+    pub atlas_family_id: Option<&'static str>,
+    /// Cited community source name for atlas-derived rows.
+    pub atlas_source_name: Option<&'static str>,
+    /// Condor-owned provenance note for atlas-derived rows.
+    pub atlas_provenance: Option<&'static str>,
+}
+
+impl From<&BenchmarkProgressRow> for BenchmarkProgressExportRow {
+    fn from(row: &BenchmarkProgressRow) -> Self {
+        Self {
+            row_id: row.row_id,
+            domain: row.domain,
+            family: row.family,
+            tracked_surface: row.tracked_surface,
+            status: row.status.label(),
+            evidence_kind: row.evidence_kind.label(),
+            evidence: BenchmarkProgressEvidencePointers {
+                artifact_path: row.artifact_path,
+                doc_path: row.doc_path,
+                capture_target: row.capture_target,
+                atlas_family_id: row.atlas_family_id,
+                atlas_source_name: row.atlas_source_name,
+                atlas_provenance: row.atlas_provenance,
+            },
+            standing_summary: row.standing_summary,
+            gap_note: row.gap_note,
+            rationale: row.rationale,
+        }
+    }
+}
+
 const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 18] = [
     BenchmarkProgressRow {
         row_id: "grid-static-astar-bfs",
@@ -439,5 +516,21 @@ impl BenchmarkProgressTracker {
     #[must_use]
     pub const fn rows() -> &'static [BenchmarkProgressRow] {
         &BENCHMARK_PROGRESS_ROWS
+    }
+
+    /// Returns the versioned export envelope with rows ordered by stable row id.
+    #[must_use]
+    pub fn export() -> BenchmarkProgressExport {
+        let mut rows = BENCHMARK_PROGRESS_ROWS
+            .iter()
+            .map(BenchmarkProgressExportRow::from)
+            .collect::<Vec<_>>();
+        rows.sort_by(|left, right| left.row_id.cmp(right.row_id));
+
+        BenchmarkProgressExport {
+            schema_version: "benchmark-progress-tracker-v0",
+            generated_by: "condor::benchmark_progress_tracker::BenchmarkProgressTracker::export",
+            rows,
+        }
     }
 }
