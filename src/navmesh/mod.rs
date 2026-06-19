@@ -1269,10 +1269,20 @@ fn validate_dynamic_update_trace(trace: &DynamicNavmeshUpdateTrace) -> Result<()
             )
             .into());
         }
-        if raw != step.expected_rebuilt_prepared_result {
+        let prepared = StaticPreparedNavmeshBuilder.preprocess(&navmesh).map_err(|error| {
+            format!(
+                "dynamic navmesh trace '{}' step '{}' rebuilt-prepared preprocess failed: {error}",
+                trace.trace_id, step.step_id
+            )
+        })?;
+        let rebuilt = DynamicNavmeshQueryExpectation::from_result(
+            prepared.navmesh(),
+            prepared.query(trace.query),
+        );
+        if rebuilt != step.expected_rebuilt_prepared_result {
             return Err(format!(
                 "dynamic navmesh trace '{}' step '{}' rebuilt-prepared expectation mismatch: expected {:?}, got {:?}",
-                trace.trace_id, step.step_id, step.expected_rebuilt_prepared_result, raw
+                trace.trace_id, step.step_id, step.expected_rebuilt_prepared_result, rebuilt
             )
             .into());
         }
