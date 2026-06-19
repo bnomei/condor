@@ -246,9 +246,39 @@ fn render_footer(frame: &mut Frame<'_>, area: Rect) {
 }
 
 fn compact_metadata(row: &CondorLabRow) -> String {
-    row.metadata()
+    let mut selected = Vec::new();
+    for priority in [
+        "status",
+        "artifact",
+        "command",
+        "capture_target",
+        "doc",
+        "provenance",
+        "gap_note",
+    ] {
+        if let Some((label, value)) = row.metadata().iter().find(|(label, _)| *label == priority) {
+            selected.push((*label, value));
+            if selected.len() == 3 {
+                break;
+            }
+        }
+    }
+
+    for (label, value) in row.metadata() {
+        if selected.len() == 3 {
+            break;
+        }
+        if selected
+            .iter()
+            .any(|(selected_label, _)| selected_label == label)
+        {
+            continue;
+        }
+        selected.push((*label, value));
+    }
+
+    selected
         .iter()
-        .take(3)
         .map(|(label, value)| format!("{label}: {value}"))
         .collect::<Vec<_>>()
         .join(" | ")

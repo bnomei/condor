@@ -223,6 +223,15 @@ fn condor_lab_tui_renders_120x40_stability_statuses() {
 }
 
 #[test]
+fn condor_lab_tui_prioritizes_actionable_metadata() {
+    let snapshot = render_app_to_string(&app_with_section("consumer-surfaces"), 160, 40);
+
+    assert!(snapshot.contains("Consumer Surfaces"));
+    assert!(snapshot.contains("command: cargo run"));
+    assert!(snapshot.contains("doc:"));
+}
+
+#[test]
 fn condor_lab_tui_renders_120x40_atlas_provenance() {
     let snapshot = render_app_to_string(&app_with_section("atlas-scenarios"), 120, 40);
 
