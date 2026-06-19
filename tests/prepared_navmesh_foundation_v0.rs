@@ -2,17 +2,26 @@ use std::collections::VecDeque;
 
 use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 use condor::{
-    Navmesh, NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh, PreparedNavmeshBuilder,
-    StaticPreparedNavmeshBuilder,
+    Navmesh, NavmeshCell, NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh,
+    PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder,
 };
 
 #[test]
 fn prepared_navmesh_builder_rejects_invalid_navmesh() {
     let error = StaticPreparedNavmeshBuilder
-        .preprocess(&Navmesh::new(Vec::new(), Vec::new()))
+        .preprocess(&Navmesh::new(
+            vec![NavmeshCell::new(
+                "degenerate",
+                vec![Point2::new(0.0, 0.0), Point2::new(1.0, 0.0)],
+            )],
+            Vec::new(),
+        ))
         .expect_err("preparing an invalid navmesh should fail");
 
-    assert_eq!(error.message(), "navmesh must contain at least one cell");
+    assert_eq!(
+        error.message(),
+        "navmesh cell 'degenerate' must have at least three vertices"
+    );
 }
 
 #[test]
