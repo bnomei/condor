@@ -1,8 +1,8 @@
 use std::error::Error;
 
 use crate::{
-    SolverPortfolio, benchmark_scorecard::BenchmarkScorecard,
-    community_benchmark_atlas::CommunityBenchmarkAtlas,
+    SolverPortfolio, benchmark_progress_tracker::BenchmarkProgressTracker,
+    benchmark_scorecard::BenchmarkScorecard, community_benchmark_atlas::CommunityBenchmarkAtlas,
     consumer_surface_index::ConsumerSurfaceIndex, stability_matrix::StabilityMatrix,
 };
 
@@ -23,6 +23,7 @@ impl CondorLabModel {
                 solver_pick_section(),
                 consumer_surface_section(),
                 benchmark_coverage_section(),
+                benchmark_progress_section(),
                 stability_section(),
                 atlas_family_section(),
                 atlas_scenario_section()?,
@@ -236,6 +237,45 @@ fn benchmark_coverage_section() -> CondorLabSection {
         .collect();
 
     CondorLabSection::new("benchmark-coverage", "Benchmark Coverage", rows)
+}
+
+fn benchmark_progress_section() -> CondorLabSection {
+    let rows = BenchmarkProgressTracker::rows()
+        .iter()
+        .map(|row| {
+            let mut metadata = vec![
+                ("status", row.status.label().to_owned()),
+                ("domain", row.domain.to_owned()),
+                ("evidence_kind", row.evidence_kind.label().to_owned()),
+            ];
+            push_optional(&mut metadata, "family", row.family);
+            push_optional(&mut metadata, "artifact", row.artifact_path);
+            push_optional(&mut metadata, "doc", row.doc_path);
+            push_optional(&mut metadata, "capture_target", row.capture_target);
+            push_optional(&mut metadata, "gap_note", row.gap_note);
+            push_optional(&mut metadata, "provenance", row.atlas_provenance);
+
+            CondorLabRow::new(
+                row.row_id,
+                format!("{} {}", row.domain, row.status.label()),
+                metadata,
+                CondorLabDetail::new(format!(
+                    "Benchmark progress\nSurface: {}\nStatus: {}\nEvidence kind: {}\nArtifact: {}\nDocumentation: {}\nCapture target: {}\nStanding: {}\nGap note: {}\nRationale: {}",
+                    row.tracked_surface,
+                    row.status.label(),
+                    row.evidence_kind.label(),
+                    row.artifact_path.unwrap_or("No artifact"),
+                    row.doc_path.unwrap_or("No documentation path"),
+                    row.capture_target.unwrap_or("No capture target"),
+                    row.standing_summary.unwrap_or("No standing summary"),
+                    row.gap_note.unwrap_or("No gap note"),
+                    row.rationale
+                )),
+            )
+        })
+        .collect();
+
+    CondorLabSection::new("benchmark-progress", "Benchmark Progress", rows)
 }
 
 fn stability_section() -> CondorLabSection {

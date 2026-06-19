@@ -11,13 +11,14 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     let model = CondorLabModel::from_catalogs().expect("lab model should build");
     let sections = model.sections();
 
-    assert_eq!(sections.len(), 6);
+    assert_eq!(sections.len(), 7);
     assert_eq!(sections[0].id(), "solver-picks");
     assert_eq!(sections[1].id(), "consumer-surfaces");
     assert_eq!(sections[2].id(), "benchmark-coverage");
-    assert_eq!(sections[3].id(), "stability");
-    assert_eq!(sections[4].id(), "atlas-families");
-    assert_eq!(sections[5].id(), "atlas-scenarios");
+    assert_eq!(sections[3].id(), "benchmark-progress");
+    assert_eq!(sections[4].id(), "stability");
+    assert_eq!(sections[5].id(), "atlas-families");
+    assert_eq!(sections[6].id(), "atlas-scenarios");
 
     assert!(sections[0].rows().iter().any(|row| {
         row.title() == "exact-navmesh-routing"
@@ -49,12 +50,19 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
                 .any(|(label, _)| *label == "capture_target")
     }));
 
-    assert!(sections[4].rows().iter().all(|row| {
+    assert!(sections[3].rows().iter().any(|row| {
+        row.title() == "condor-lab-readiness-browser"
+            && row.metadata().iter().any(|(label, value)| {
+                *label == "capture_target" && value == "cargo run --bin condor-lab -- --summary"
+            })
+    }));
+
+    assert!(sections[5].rows().iter().all(|row| {
         row.metadata()
             .iter()
             .any(|(label, _)| *label == "provenance")
     }));
-    assert!(sections[5].rows().iter().all(|row| {
+    assert!(sections[6].rows().iter().all(|row| {
         row.metadata()
             .iter()
             .any(|(label, _)| *label == "provenance")
@@ -111,6 +119,7 @@ fn condor_lab_summary_is_deterministic_and_read_only() {
     assert!(first.contains("Solver Picks"));
     assert!(first.contains("Consumer Surfaces"));
     assert!(first.contains("Benchmark Coverage"));
+    assert!(first.contains("Benchmark Progress"));
     assert!(first.contains("Stability"));
     assert!(first.contains("Atlas Families"));
     assert!(first.contains("Atlas Scenarios"));
@@ -141,6 +150,7 @@ fn condor_lab_details_are_section_specific() {
     assert!(detail_for("solver-picks").contains("Solver pick"));
     assert!(detail_for("consumer-surfaces").contains("Consumer surface"));
     assert!(detail_for("benchmark-coverage").contains("Benchmark coverage"));
+    assert!(detail_for("benchmark-progress").contains("Benchmark progress"));
     assert!(detail_for("stability").contains("Stability row"));
     assert!(detail_for("atlas-families").contains("Atlas family"));
     assert!(detail_for("atlas-scenarios").contains("Atlas scenario"));
