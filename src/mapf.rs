@@ -325,6 +325,17 @@ pub enum MapfConflict {
         from: Point,
         to: Point,
     },
+    GoalNotReached {
+        agent_id: String,
+        expected: Point,
+        actual: Point,
+    },
+    GoalDeparted {
+        agent_id: String,
+        timestep: usize,
+        goal: Point,
+        actual: Point,
+    },
     Vertex {
         timestep: usize,
         point: Point,
@@ -353,6 +364,8 @@ impl MapfConflict {
             Self::OutOfBoundsCell { .. } => "out-of-bounds-cell",
             Self::BlockedCell { .. } => "blocked-cell",
             Self::IllegalTransition { .. } => "illegal-transition",
+            Self::GoalNotReached { .. } => "goal-not-reached",
+            Self::GoalDeparted { .. } => "goal-departed",
             Self::Vertex { .. } => "vertex",
             Self::EdgeSwap { .. } => "edge-swap",
         }
@@ -608,6 +621,31 @@ fn validate_agent_path(
                 to: pair[1],
             });
         }
+    }
+
+    let Some(first_arrival) = path.positions.iter().position(|&point| point == agent.goal) else {
+        conflicts.push(MapfConflict::GoalNotReached {
+            agent_id: agent.agent_id.clone(),
+            expected: agent.goal,
+            actual: *path
+                .positions
+                .last()
+                .expect("non-empty path should still have a last point"),
+        });
+        return;
+    };
+
+    if let Some((offset, &actual)) = path.positions[first_arrival + 1..]
+        .iter()
+        .enumerate()
+        .find(|(_, point)| **point != agent.goal)
+    {
+        conflicts.push(MapfConflict::GoalDeparted {
+            agent_id: agent.agent_id.clone(),
+            timestep: first_arrival + 1 + offset,
+            goal: agent.goal,
+            actual,
+        });
     }
 }
 

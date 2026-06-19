@@ -59,7 +59,8 @@ starter planner, not a complete, optimal, or benchmark-comparable MAPF solver.
 - Edge-swap conflicts report two agents traversing the same edge in opposite
   directions during the same timestep transition.
 - Validation reports blocked cells, out-of-bounds cells, illegal transitions,
-  invalid starts, and invalid goals.
+  invalid starts, invalid goals, paths that never reach the declared goal, and
+  paths that depart the goal after first arrival.
 - The starter planner owns only bounded fixed-order baseline behavior. It does
   not backtrack over earlier agents, prove optimality, import third-party
   benchmark corpora, or model lifelong assignment/local avoidance.

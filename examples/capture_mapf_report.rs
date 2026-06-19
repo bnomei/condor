@@ -158,7 +158,9 @@ fn conflict_row(conflict: &MapfConflict) -> MapfConflictRow {
         | MapfConflict::StartMismatch { agent_id, .. }
         | MapfConflict::OutOfBoundsCell { agent_id, .. }
         | MapfConflict::BlockedCell { agent_id, .. }
-        | MapfConflict::IllegalTransition { agent_id, .. } => MapfConflictRow {
+        | MapfConflict::IllegalTransition { agent_id, .. }
+        | MapfConflict::GoalNotReached { agent_id, .. }
+        | MapfConflict::GoalDeparted { agent_id, .. } => MapfConflictRow {
             kind: conflict.kind().to_string(),
             timestep: conflict_timestep(conflict),
             agents: vec![agent_id.clone()],
@@ -189,7 +191,8 @@ fn conflict_timestep(conflict: &MapfConflict) -> Option<usize> {
     match conflict {
         MapfConflict::OutOfBoundsCell { timestep, .. }
         | MapfConflict::BlockedCell { timestep, .. }
-        | MapfConflict::IllegalTransition { timestep, .. } => Some(*timestep),
+        | MapfConflict::IllegalTransition { timestep, .. }
+        | MapfConflict::GoalDeparted { timestep, .. } => Some(*timestep),
         _ => None,
     }
 }
