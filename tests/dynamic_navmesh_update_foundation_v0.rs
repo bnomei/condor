@@ -19,6 +19,7 @@ fn dynamic_update_trace_pack_covers_required_availability_transitions() {
         .collect::<Vec<_>>();
     assert!(trace_ids.contains(&"connected-to-no-path-disable-portal"));
     assert!(trace_ids.contains(&"no-path-to-connected-enable-portal"));
+    assert!(trace_ids.contains(&"no-path-to-connected-enable-cell"));
     assert!(trace_ids.contains(&"invalid-start-after-cell-disable"));
     assert!(trace_ids.contains(&"all-disabled-cells-invalid-start"));
     assert!(trace_ids.contains(&"prepared-rebuild-parity-toggle-cell"));

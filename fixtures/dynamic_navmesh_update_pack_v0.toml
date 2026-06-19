@@ -66,6 +66,36 @@ right = "right"
 enabled = true
 
 [[traces]]
+trace_id = "no-path-to-connected-enable-cell"
+family = "dynamic-navmesh-availability"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+initial_disabled_cells = ["right"]
+
+[[traces.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[traces.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[traces.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+
+[[traces.steps]]
+step_id = "enable-goal-cell"
+expected_raw = { kind = "connected", start_cell = "left", goal_cell = "right" }
+expected_rebuilt_prepared = { kind = "connected", start_cell = "left", goal_cell = "right" }
+
+[traces.steps.update]
+kind = "set-cell-enabled"
+cell_id = "right"
+enabled = true
+
+[[traces]]
 trace_id = "invalid-start-after-cell-disable"
 family = "dynamic-navmesh-availability"
 start = [1.0, 1.0]

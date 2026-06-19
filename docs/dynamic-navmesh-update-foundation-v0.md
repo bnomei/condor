@@ -34,6 +34,7 @@ and covers:
 
 - connected-to-no-path through a portal disable
 - no-path-to-connected through a portal enable
+- no-path-to-connected through a cell enable
 - invalid endpoint behavior after a cell disable
 - invalid-start behavior after all cells are disabled
 - raw and rebuilt-prepared parity after materialization
