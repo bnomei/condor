@@ -23,12 +23,17 @@ transparency without claiming a primary default.
 | Any-angle grid paths (Anya) | stable | `Anya` | solver-portfolio + Anya pack |
 | Exact polygonal scenes (VisibilityGraph) | stable | `VisibilityGraph` | solver-portfolio + visibility pack |
 | Exact navmesh routing (TRAStarBuilder) | stable | `TRAStarBuilder` | solver-portfolio + TA* navmesh pack |
+| Dynamic navmesh availability foundation | supporting | `DynamicNavmeshState` | dynamic navmesh doc + capture target |
 | Dynamic grid replanning (D* Lite) | watch-only | `DStarLite` | solver-portfolio watch status + deterministic capture |
 | Interpolated dynamic replanning (FieldDStar) | watch-only | `FieldDStar` | solver-portfolio watch status + deterministic capture |
+| Prepared static grid baseline (StaticPreparedGrid) | supporting | `StaticPreparedGrid` | prepared-grid doc + static prepared-grid report |
+| Prepared grid HPA* consumer (HPAStarBuilder) | watch-only | `HPAStarBuilder` | prepared-grid doc + static prepared-grid report |
+| MAPF foundation and starter baseline | supporting | `condor::mapf` | MAPF doc + capture target |
 | Repeated polygonal queries (ContinuousShortestPathMap) | supporting | `ContinuousShortestPathMap` | catalog doc + supported note |
 | Solver portfolio catalog | supporting | `SolverPortfolio::catalog` | catalog artifact |
 | Consumer surface index | supporting | `condor::consumer_surface_index::ConsumerSurfaceIndex::catalog` | discovery doc + example |
 | Interpolated replanning capture catalog | supporting | `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` | capture catalog artifact |
+| Benchmark progress tracker | supporting | `condor::benchmark_progress_tracker::BenchmarkProgressTracker::rows` | tracker artifact + capture command |
 
 ## Export
 

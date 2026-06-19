@@ -44,9 +44,19 @@
     "domain": "replanning",
     "kind": "catalog-export",
     "doc_path": "docs/interpolated-replanning-capture-catalog-v0.md",
-    "rust_entrypoint": "InterpolatedReplanningCaptureCatalog::catalog",
+    "rust_entrypoint": "condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
     "example_command": "cargo run --example capture_interpolated_replanning_capture_catalog",
     "artifact_path": "artifacts/replanning/interpolated-replanning-capture-catalog-v0.json",
     "rationale": "Stable capture/report catalog over the landed fixed-goal, moving-goal, partial-path, and fallback interpolated replanning surfaces."
+  },
+  {
+    "packet_id": "benchmark-progress-tracker-v0",
+    "domain": "benchmarking",
+    "kind": "catalog-export",
+    "doc_path": "docs/benchmark-progress-tracker-v0.md",
+    "rust_entrypoint": "condor::benchmark_progress_tracker::BenchmarkProgressTracker::rows",
+    "example_command": "cargo run --example capture_benchmark_progress_tracker",
+    "artifact_path": "artifacts/catalogs/benchmark-progress-tracker-v0.json",
+    "rationale": "Static export-first benchmark progress tracker with stable row ids, status labels, and evidence pointers."
   }
 ]

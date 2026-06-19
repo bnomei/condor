@@ -60,6 +60,16 @@
     "note": null
   },
   {
+    "surface": "Dynamic navmesh availability foundation",
+    "stability_class": "Supporting",
+    "entrypoint": "DynamicNavmeshState",
+    "evidence": [
+      "docs/dynamic-navmesh-update-foundation-v0.md",
+      "capture target capture_dynamic_navmesh_report"
+    ],
+    "note": "Rebuild-only foundation for bounded cell/portal availability updates; prepared data is invalidated and rebuilt, not repaired in place."
+  },
+  {
     "surface": "Dynamic grid replanning (D* Lite)",
     "stability_class": "WatchOnly",
     "entrypoint": "DStarLite",
@@ -80,6 +90,36 @@
     "note": "FieldDStar remains watch-only until the interpolated lane settles further."
   },
   {
+    "surface": "Prepared static grid baseline (StaticPreparedGrid)",
+    "stability_class": "Supporting",
+    "entrypoint": "StaticPreparedGrid",
+    "evidence": [
+      "docs/preprocessed-grid-foundation-v0.md",
+      "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"
+    ],
+    "note": "This is a pass-through contract proof with separated build metadata, not an acceleration claim."
+  },
+  {
+    "surface": "Prepared grid HPA* consumer (HPAStarBuilder)",
+    "stability_class": "WatchOnly",
+    "entrypoint": "HPAStarBuilder",
+    "evidence": [
+      "docs/preprocessed-grid-foundation-v0.md",
+      "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"
+    ],
+    "note": "HPA* is the first concrete prepared-grid consumer; broader prepared-grid acceleration families remain outside this foundation."
+  },
+  {
+    "surface": "MAPF foundation and starter baseline",
+    "stability_class": "Supporting",
+    "entrypoint": "condor::mapf",
+    "evidence": [
+      "docs/mapf-foundation-v0.md",
+      "capture target capture_mapf_report"
+    ],
+    "note": "Supports validation semantics and a bounded fixed-order starter baseline only; no complete, optimal, or benchmark-comparable MAPF solver is claimed."
+  },
+  {
     "surface": "Solver portfolio catalog",
     "stability_class": "Supporting",
     "entrypoint": "SolverPortfolio::catalog",
@@ -91,7 +131,7 @@
   {
     "surface": "Consumer surface index discovery",
     "stability_class": "Supporting",
-    "entrypoint": "ConsumerSurfaceIndex::catalog",
+    "entrypoint": "condor::consumer_surface_index::ConsumerSurfaceIndex::catalog",
     "evidence": [
       "docs/consumer-surface-index-v0.md",
       "examples/capture_consumer_surface_index.rs"
@@ -101,11 +141,21 @@
   {
     "surface": "Interpolated replanning capture catalog",
     "stability_class": "Supporting",
-    "entrypoint": "InterpolatedReplanningCaptureCatalog::catalog",
+    "entrypoint": "condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
     "evidence": [
       "artifacts/replanning/interpolated-replanning-capture-catalog-v0.json",
       "docs/interpolated-replanning-capture-catalog-v0.md"
     ],
     "note": null
+  },
+  {
+    "surface": "Benchmark progress tracker",
+    "stability_class": "Supporting",
+    "entrypoint": "condor::benchmark_progress_tracker::BenchmarkProgressTracker::rows",
+    "evidence": [
+      "artifacts/catalogs/benchmark-progress-tracker-v0.json",
+      "cargo run --example capture_benchmark_progress_tracker"
+    ],
+    "note": "Static/export-first progress catalog; consumers can use the Rust API or regenerated JSON without a hosted service."
   }
 ]

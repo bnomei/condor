@@ -56,6 +56,14 @@
     "rationale": "Navmesh benchmark pack records the TA*/TRA* prepared intervals for practical navmesh routing."
   },
   {
+    "surface": "Dynamic navmesh availability foundation",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": null,
+    "capture_target": "capture_dynamic_navmesh_report",
+    "gap_note": null,
+    "rationale": "Dynamic navmesh evidence is limited to bounded cell/portal availability updates, prepared invalidation, and rebuild-backed prepared requery; it does not claim incremental repair, tactical routing, steering, or mesh generation."
+  },
+  {
     "surface": "Dynamic grid replanning (D* Lite capture)",
     "coverage_status": "CaptureOnly",
     "artifact_path": null,
@@ -70,6 +78,30 @@
     "capture_target": "field-d-star",
     "gap_note": null,
     "rationale": "FieldDStar trace packs document the interpolated replanning lane but still rely on capture artifacts."
+  },
+  {
+    "surface": "Prepared static grid baseline (StaticPreparedGrid)",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
+    "capture_target": "capture_preprocessed_grid_report",
+    "gap_note": null,
+    "rationale": "The preprocessed-grid report records the pass-through static baseline as a contract proof without claiming acceleration."
+  },
+  {
+    "surface": "Prepared grid HPA* consumer (HPAStarBuilder)",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
+    "capture_target": "capture_preprocessed_grid_report",
+    "gap_note": null,
+    "rationale": "The same report labels HPA* separately as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration coverage."
+  },
+  {
+    "surface": "MAPF foundation and starter baseline",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": null,
+    "capture_target": "capture_mapf_report",
+    "gap_note": null,
+    "rationale": "MAPF evidence is limited to Condor-owned validation fixtures and a bounded fixed-order starter planner baseline; it does not claim complete, optimal, or benchmark-comparable solver coverage."
   },
   {
     "surface": "Solver portfolio catalog",

@@ -15,8 +15,12 @@ performance ranking or benchmark driver.
 | Exact polygonal scenes (VisibilityGraph) | covered | `artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json` | |
 | Repeated polygonal queries (ContinuousShortestPathMap) | gap | (no artifact yet) | No shipped ContinuousShortestPathMap artifact yet; reuse still relies on existing fixtures. |
 | Exact navmesh routing (TRAStarBuilder/TA*) | covered | `artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json` | |
+| Dynamic navmesh availability foundation | capture-only | capture target `capture_dynamic_navmesh_report` | |
 | Dynamic grid replanning (D* Lite) | capture-only | capture target `d-star-lite` | |
 | Interpolated dynamic replanning (FieldDStar) | capture-only | capture target `field-d-star` | |
+| Prepared static grid baseline (StaticPreparedGrid) | capture-only | `artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json` / capture target `capture_preprocessed_grid_report` | |
+| Prepared grid HPA* consumer (HPAStarBuilder) | capture-only | `artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json` / capture target `capture_preprocessed_grid_report` | |
+| MAPF foundation and starter baseline | capture-only | capture target `capture_mapf_report` | |
 | Solver portfolio catalog | covered | `artifacts/solver-portfolios/solver-portfolio-catalog-v0.json` | |
 | Interpolated replanning capture catalog | covered | `artifacts/replanning/interpolated-replanning-capture-catalog-v0.json` | |
 
@@ -37,8 +41,9 @@ projects can consume the coverage baseline directly.
 - The community-derived row is still a Condor-owned internal-improvement pack.
   It is public here because the benchmark artifact and command surface are now
   stable, not because Condor claims official upstream benchmark parity.
-- `capture-only` rows rely on trace/capture artifact packs (for example,
-  D* Lite and FieldDStar) rather than a dedicated benchmark scenario pack.
+- `capture-only` rows rely on trace/capture artifact packs or capture-only
+  examples (for example, D* Lite, FieldDStar, dynamic navmesh, prepared-grid,
+  and MAPF) rather than a dedicated benchmark scenario pack.
 - `gap` rows explicitly call out missing artifacts so the public story does not
   pretend the repo already solves a measure of coverage for that surface.
 
