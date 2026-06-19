@@ -102,9 +102,10 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 16] = [
         evidence: &[
             "SolverPortfolio UseNow pick",
             "docs/consumer-surface-index-v0.md",
+            "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
         ],
         note: Some(
-            "The public repo does not yet track a ContinuousShortestPathMap benchmark artifact.",
+            "Capture evidence exists for fixed-source repeated polygonal queries; this remains supporting because the lane is not yet a Criterion-backed canonical benchmark pack.",
         ),
     },
     StabilityMatrixRow {

@@ -29,7 +29,7 @@ transparency without claiming a primary default.
 | Prepared static grid baseline (StaticPreparedGrid) | supporting | `StaticPreparedGrid` | prepared-grid doc + static prepared-grid report |
 | Prepared grid HPA* consumer (HPAStarBuilder) | watch-only | `HPAStarBuilder` | prepared-grid doc + static prepared-grid report |
 | MAPF foundation and starter baseline | supporting | `condor::mapf` | MAPF doc + capture target |
-| Repeated polygonal queries (ContinuousShortestPathMap) | supporting | `ContinuousShortestPathMap` | catalog doc + supported note |
+| Repeated polygonal queries (ContinuousShortestPathMap) | supporting | `ContinuousShortestPathMap` | repeated-query capture artifact + catalog doc |
 | Solver portfolio catalog | supporting | `SolverPortfolio::catalog` | catalog artifact |
 | Consumer surface index | supporting | `condor::consumer_surface_index::ConsumerSurfaceIndex::catalog` | discovery doc + example |
 | Interpolated replanning capture catalog | supporting | `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` | capture catalog artifact |

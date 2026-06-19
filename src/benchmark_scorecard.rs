@@ -12,7 +12,7 @@
 //! let rows = BenchmarkScorecard::rows();
 //! assert!(rows
 //!     .iter()
-//!     .any(|row| row.coverage_status == CoverageStatus::Gap));
+//!     .any(|row| row.coverage_status == CoverageStatus::CaptureOnly));
 //! ```
 
 use serde::Serialize;
@@ -108,13 +108,13 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 15] = [
     },
     BenchmarkScorecardRow {
         surface: "Repeated polygonal fixed-source queries",
-        coverage_status: CoverageStatus::Gap,
-        artifact_path: None,
-        capture_target: None,
-        gap_note: Some(
-            "No shipped ContinuousShortestPathMap artifact yet; planned access will reuse existing repeated-query fixtures.",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
         ),
-        rationale: "ContinuousShortestPathMap is endorsed but the repository lacks a tracked public artifact for repeated-query latency/meters.",
+        capture_target: Some("capture_continuous_shortest_path_map_report"),
+        gap_note: None,
+        rationale: "ContinuousShortestPathMap now has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse; it is not yet a Criterion-backed canonical benchmark pack.",
     },
     BenchmarkScorecardRow {
         surface: "Exact navmesh routing (TRAStarBuilder/TA*)",

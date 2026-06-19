@@ -66,6 +66,20 @@ fn stability_matrix_values_stable() {
             .expect("MAPF row should explain its limits")
             .contains("bounded fixed-order starter baseline only")
     );
+    let repeated_polygon = rows
+        .iter()
+        .find(|row| row.surface == "Repeated polygonal fixed-source queries")
+        .expect("repeated polygonal row missing");
+    assert_eq!(repeated_polygon.stability_class, StabilityClass::Supporting);
+    assert_eq!(repeated_polygon.entrypoint, "ContinuousShortestPathMap");
+    assert!(repeated_polygon.evidence.contains(
+        &"artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
+    ));
+    let repeated_note = repeated_polygon
+        .note
+        .expect("repeated polygonal row should explain its limits");
+    assert!(repeated_note.contains("Capture evidence exists"));
+    assert!(!repeated_note.contains("does not yet track"));
     let benchmark_tracker = rows
         .iter()
         .find(|row| row.surface == "Benchmark progress tracker")

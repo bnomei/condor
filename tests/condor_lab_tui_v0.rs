@@ -37,12 +37,6 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert!(sections[2].rows().iter().any(|row| {
         row.metadata()
             .iter()
-            .any(|(label, value)| *label == "status" && value == "gap")
-            && row.metadata().iter().any(|(label, _)| *label == "gap_note")
-    }));
-    assert!(sections[2].rows().iter().any(|row| {
-        row.metadata()
-            .iter()
             .any(|(label, value)| *label == "status" && value == "capture-only")
             && row
                 .metadata()
@@ -123,7 +117,6 @@ fn condor_lab_summary_is_deterministic_and_read_only() {
     assert!(first.contains("Stability"));
     assert!(first.contains("Atlas Families"));
     assert!(first.contains("Atlas Scenarios"));
-    assert!(first.contains("status: gap"));
     assert!(first.contains("status: capture-only"));
     assert!(first.contains("status: covered"));
     assert!(first.contains("provenance:"));
@@ -207,7 +200,7 @@ fn condor_lab_tui_renders_80x24_benchmark_statuses() {
 
     assert!(snapshot.contains("Benchmark Coverage"));
     assert!(snapshot.contains("covered"));
-    assert!(snapshot.contains("gap"));
+    assert!(snapshot.contains("capture-only"));
     assert!(snapshot.contains("Benchmark coverage"));
 }
 

@@ -71,31 +71,35 @@ fn benchmark_progress_tracker_covers_scorecard_surfaces() {
         row.status == BenchmarkProgressStatus::CaptureOnly
             && row.status.label() == CoverageStatus::CaptureOnly.label()
     }));
-    assert!(rows.iter().any(|row| {
-        row.status == BenchmarkProgressStatus::Gap
-            && row.status.label() == CoverageStatus::Gap.label()
-    }));
 }
 
 #[test]
-fn benchmark_progress_tracker_keeps_gap_and_atlas_provenance_explicit() {
+fn benchmark_progress_tracker_keeps_repeated_query_capture_and_atlas_provenance_explicit() {
     let rows = BenchmarkProgressTracker::rows();
 
-    let repeated_gap = rows
+    let repeated_capture = rows
         .iter()
         .find(|row| row.row_id == "polygonal-repeated-fixed-source")
-        .expect("repeated polygonal gap row should exist");
-    assert_eq!(repeated_gap.status, BenchmarkProgressStatus::Gap);
+        .expect("repeated polygonal progress row should exist");
     assert_eq!(
-        repeated_gap.evidence_kind,
-        BenchmarkProgressEvidenceKind::Gap
+        repeated_capture.status,
+        BenchmarkProgressStatus::CaptureOnly
     );
-    assert!(
-        repeated_gap
-            .gap_note
-            .expect("gap note")
-            .contains("No shipped ContinuousShortestPathMap artifact")
+    assert_eq!(
+        repeated_capture.evidence_kind,
+        BenchmarkProgressEvidenceKind::Capture
     );
+    assert_eq!(
+        repeated_capture.artifact_path,
+        Some(
+            "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
+        )
+    );
+    assert_eq!(
+        repeated_capture.capture_target,
+        Some("capture_continuous_shortest_path_map_report")
+    );
+    assert!(repeated_capture.gap_note.is_none());
 
     let atlas_family_ids = CommunityBenchmarkAtlas::families()
         .iter()
@@ -201,13 +205,23 @@ fn capture_benchmark_progress_tracker_writes_canonical_json() {
         Some("capture_dynamic_navmesh_report")
     );
 
-    let gap_row = rows
+    let repeated_row = rows
         .iter()
         .find(|row| row.row_id == "polygonal-repeated-fixed-source")
-        .expect("gap row should export");
-    assert_eq!(gap_row.status, "gap");
-    assert!(gap_row.evidence.artifact_path.is_none());
-    assert!(gap_row.gap_note.is_some());
+        .expect("repeated row should export");
+    assert_eq!(repeated_row.status, "capture-only");
+    assert_eq!(repeated_row.evidence_kind, "capture");
+    assert_eq!(
+        repeated_row.evidence.artifact_path.as_deref(),
+        Some(
+            "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
+        )
+    );
+    assert_eq!(
+        repeated_row.evidence.capture_target.as_deref(),
+        Some("capture_continuous_shortest_path_map_report")
+    );
+    assert!(repeated_row.gap_note.is_none());
 
     fs::remove_file(output_path).expect("temporary tracker export should be removable");
 }

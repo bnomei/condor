@@ -380,7 +380,10 @@ currently covers:
 
 - uniform grid benchmarks
 - weighted grid benchmarks
+- community-derived and atlas grid benchmarks
 - exact polygonal benchmarks
+- exact navmesh benchmarks
+- any-angle grid benchmarks
 
 The report capture tool at
 [`examples/capture_benchmark_report.rs`](examples/capture_benchmark_report.rs)
@@ -388,10 +391,17 @@ currently supports:
 
 - `uniform`
 - `weighted`
+- `community-derived`
 - `continuous`
+- `atlas`
+- `navmesh`
+- `any-angle`
 
-Navmesh benchmarking exists as implemented API surface today, but it is not yet
-wired into the benchmark/report pipeline.
+Repeated fixed-source polygonal query evidence is captured separately through
+[`examples/capture_continuous_shortest_path_map_report.rs`](examples/capture_continuous_shortest_path_map_report.rs).
+That report records `ContinuousShortestPathMap` preprocessing and repeated query
+results against the polygon scene pack without claiming Criterion-backed
+benchmark coverage for that lane yet.
 
 ## Derived Community Atlas
 
@@ -452,6 +462,7 @@ graphical playback. See
 - `cargo run --example capture_benchmark_report -- uniform bfs`
 - `cargo run --example capture_benchmark_report -- community-derived astar`
 - `cargo run --example capture_benchmark_report -- atlas astar`
+- `cargo run --example capture_continuous_shortest_path_map_report`
 - `cargo run --example capture_benchmark_progress_tracker`
 - `cargo run --example capture_community_benchmark_atlas`
 - `cargo run --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`

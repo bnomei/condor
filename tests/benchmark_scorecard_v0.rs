@@ -16,11 +16,31 @@ fn benchmark_scorecard_rows_are_stable() {
         rows.iter()
             .any(|row| row.surface.contains("Solver portfolio catalog"))
     );
-    let gap_row = rows
+    assert!(
+        rows.iter()
+            .any(|row| row.coverage_status == CoverageStatus::Covered)
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row.coverage_status == CoverageStatus::CaptureOnly)
+    );
+    let repeated_row = rows
         .iter()
-        .find(|row| row.coverage_status == CoverageStatus::Gap)
-        .expect("missing gap row");
-    assert!(gap_row.gap_note.is_some());
+        .find(|row| row.surface == "Repeated polygonal fixed-source queries")
+        .expect("repeated polygonal row missing");
+    assert_eq!(repeated_row.coverage_status, CoverageStatus::CaptureOnly);
+    assert_eq!(
+        repeated_row.artifact_path,
+        Some(
+            "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
+        )
+    );
+    assert_eq!(
+        repeated_row.capture_target,
+        Some("capture_continuous_shortest_path_map_report")
+    );
+    assert!(repeated_row.gap_note.is_none());
+    assert!(repeated_row.rationale.contains("preprocess-once"));
     let navmesh_row = rows
         .iter()
         .find(|row| row.surface.contains("Exact navmesh routing"))

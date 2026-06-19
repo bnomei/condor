@@ -1,15 +1,26 @@
 mod support;
 
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use condor::polygonal::{PolygonSceneOracle, load_polygon_scene_pack};
 use condor::{
     ContinuousShortestPathMap, Point2, Polygon, PolygonPathfinder, PolygonScene,
     PolygonSearchRequest, PolygonShortestPathMap, PolygonShortestPathMapBuilder, VisibilityGraph,
     WorldBounds,
 };
+use serde_json::Value;
 use support::{
     assert_polygon_path_valid, assert_polygon_search_exact_cost, assert_polygon_search_no_path,
     expect_found_polygon_path,
 };
+
+#[path = "../examples/capture_continuous_shortest_path_map_report.rs"]
+#[allow(dead_code)]
+mod capture_continuous_shortest_path_map_report;
 
 #[test]
 fn continuous_shortest_path_map_matches_polygon_scene_pack_oracles() {
@@ -91,4 +102,61 @@ fn continuous_shortest_path_map_reuses_preprocessed_source_for_multiple_goals() 
             fixture_name
         );
     }
+}
+
+#[test]
+fn continuous_shortest_path_map_capture_report_matches_checked_in_artifact_after_normalizing_runtime_fields()
+ {
+    let output_path = temp_output_path("continuous-shortest-path-map-report");
+    capture_continuous_shortest_path_map_report::capture_report(&output_path)
+        .expect("continuous shortest-path map report capture should succeed");
+
+    let generated_raw =
+        fs::read_to_string(&output_path).expect("generated report should be readable");
+    let checked_in_raw = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+        "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
+    ))
+    .expect("checked-in continuous shortest-path map report should be readable");
+
+    let mut generated: Value =
+        serde_json::from_str(&generated_raw).expect("generated report should parse as JSON");
+    let mut checked_in: Value =
+        serde_json::from_str(&checked_in_raw).expect("checked-in report should parse as JSON");
+
+    normalize_continuous_shortest_path_map_report(&mut generated);
+    normalize_continuous_shortest_path_map_report(&mut checked_in);
+
+    assert_eq!(
+        generated, checked_in,
+        "capture_continuous_shortest_path_map_report should match the checked-in artifact"
+    );
+
+    fs::remove_file(output_path).expect("temporary report should be removable");
+}
+
+fn normalize_continuous_shortest_path_map_report(report: &mut Value) {
+    report["captured_at_epoch_seconds"] = Value::from(0);
+
+    for scene in report["scenes"]
+        .as_array_mut()
+        .expect("report scenes should be an array")
+    {
+        scene["preprocess_timing_ns"] = Value::from(0);
+
+        for query in scene["queries"]
+            .as_array_mut()
+            .expect("scene queries should be an array")
+        {
+            query["query_timing_ns"] = Value::from(0);
+        }
+    }
+}
+
+fn temp_output_path(prefix: &str) -> PathBuf {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system time should be valid")
+        .as_nanos();
+
+    std::env::temp_dir().join(format!("{prefix}-{unique}.json"))
 }

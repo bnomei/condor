@@ -41,11 +41,11 @@
   },
   {
     "surface": "Repeated polygonal fixed-source queries",
-    "coverage_status": "Gap",
-    "artifact_path": null,
-    "capture_target": null,
-    "gap_note": "No shipped ContinuousShortestPathMap artifact yet; planned access will reuse existing repeated-query fixtures.",
-    "rationale": "ContinuousShortestPathMap is endorsed but the repository lacks a tracked public artifact for repeated-query latency/meters."
+    "coverage_status": "CaptureOnly",
+    "artifact_path": "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
+    "capture_target": "capture_continuous_shortest_path_map_report",
+    "gap_note": null,
+    "rationale": "ContinuousShortestPathMap now has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse; it is not yet a Criterion-backed canonical benchmark pack."
   },
   {
     "surface": "Exact navmesh routing (TRAStarBuilder/TA*)",

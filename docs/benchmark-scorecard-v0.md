@@ -1,8 +1,8 @@
 # Benchmark Scorecard v0
 
 This scorecard lays out which curated Condor surfaces currently have benchmark
-or capture artifacts and where gaps remain. The goal is transparency, not a new
-performance ranking or benchmark driver.
+or capture artifacts and where gaps would be listed when present. The goal is
+transparency, not a new performance ranking or benchmark driver.
 
 ## Scorecard highlights
 
@@ -13,7 +13,7 @@ performance ranking or benchmark driver.
 | Community-derived grid stress pack (AStar) | covered | `artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json` | |
 | Any-angle grid paths (Anya) | covered | `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json` | |
 | Exact polygonal scenes (VisibilityGraph) | covered | `artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json` | |
-| Repeated polygonal queries (ContinuousShortestPathMap) | gap | (no artifact yet) | No shipped ContinuousShortestPathMap artifact yet; reuse still relies on existing fixtures. |
+| Repeated polygonal queries (ContinuousShortestPathMap) | capture-only | `artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json` / capture target `capture_continuous_shortest_path_map_report` | |
 | Exact navmesh routing (TRAStarBuilder/TA*) | covered | `artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json` | |
 | Dynamic navmesh availability foundation | capture-only | capture target `capture_dynamic_navmesh_report` | |
 | Dynamic grid replanning (D* Lite) | capture-only | capture target `d-star-lite` | |
@@ -42,10 +42,12 @@ projects can consume the coverage baseline directly.
   It is public here because the benchmark artifact and command surface are now
   stable, not because Condor claims official upstream benchmark parity.
 - `capture-only` rows rely on trace/capture artifact packs or capture-only
-  examples (for example, D* Lite, FieldDStar, dynamic navmesh, prepared-grid,
-  and MAPF) rather than a dedicated benchmark scenario pack.
-- `gap` rows explicitly call out missing artifacts so the public story does not
-  pretend the repo already solves a measure of coverage for that surface.
+  examples (for example, ContinuousShortestPathMap, D* Lite, FieldDStar,
+  dynamic navmesh, prepared-grid, and MAPF) rather than a dedicated benchmark
+  scenario pack.
+- `gap` rows, when present, explicitly call out missing artifacts so the public
+  story does not pretend the repo already solves a measure of coverage for that
+  surface.
 
 Link this scorecard from the README and from the release/stability packets so
 external adopters immediately see where Condor already publishes proof and
