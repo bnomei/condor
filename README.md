@@ -15,6 +15,7 @@ navmesh fixtures.
 It currently exposes public APIs for:
 
 - grid search through the `Pathfinder` trait
+- static grid preprocessing through `PreprocessedGridBuilder`
 - exact polygonal search through the `PolygonPathfinder` trait
 - exact navmesh search through the `NavmeshPathfinder` trait
 - repeated-query polygonal preprocessing through `ContinuousShortestPathMap`
@@ -29,6 +30,11 @@ It currently exposes public APIs for:
 - `Dijkstra`: weighted-grid baseline
 - `JumpPointSearch`: 4-way jump-point search
 - `RectangularSymmetryReduction`: 4-way room/corridor specialist
+
+### Preprocessed Static Grid (`PreprocessedGridBuilder`)
+
+- `StaticPreparedGridBuilder`: build-once/query-many contract proof that owns a
+  grid snapshot and delegates queries to A*
 
 ### Exact Polygonal Scenes (`PolygonPathfinder`)
 
@@ -73,6 +79,28 @@ let result = pathfinder.search(
 assert!(result.is_found());
 println!("visited nodes: {}", result.stats.visited_nodes);
 println!("path cost: {:?}", result.stats.path_cost);
+```
+
+### Preprocessed Grid Example
+
+This is a preprocess/query API for repeated static-grid requests. The starter
+baseline records build metadata separately from query `SearchStats` and does
+not claim acceleration.
+
+```rust
+use condor::{
+    Grid, Point, PreparedGridSearch, PreprocessedGridBuilder, SearchRequest,
+    StaticPreparedGrid,
+};
+
+let grid = Grid::new(8, 8).expect("grid dimensions are valid");
+let prepared = StaticPreparedGrid::builder()
+    .preprocess(&grid)
+    .expect("grid should preprocess");
+let result = prepared.search(SearchRequest::new(Point::new(0, 0), Point::new(7, 7)));
+
+assert!(result.is_found());
+assert_eq!(prepared.metadata().builder_name, "static-prepared-grid");
 ```
 
 For weighted grids, use the same API and set traversal costs on open cells:
@@ -170,6 +198,7 @@ preferred external entrypoints for the stated problem models:
 
 ### Primary entrypoints by problem model
 - **Grid and dynamic-grid pathfinding:** `Grid`, `Point`, `SearchRequest`, `Pathfinder`, `AStar`, `Dijkstra`, `Bfs`, `BidirectionalBfs`, `JumpPointSearch`, `RectangularSymmetryReduction`, `GridReplanner`, and `DStarLite`.
+- **Preprocessed static grids:** `PreprocessedGridBuilder`, `PreparedGridSearch`, and `StaticPreparedGridBuilder`.
 - **Any-angle grid paths:** `AnyAnglePathfinder`, `ThetaStar`, `LazyThetaStar`, and `Anya`.
 - **Polygonal scenes:** `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`, `VisibilityGraph`, and `ContinuousShortestPathMap`.
 - **Navmesh routing:** `Navmesh`, `NavmeshQuery`, `NavmeshPathfinder`, `PreparedNavmeshBuilder`, and `TRAStarBuilder`.

@@ -57,6 +57,7 @@ pub mod path;
 pub mod point;
 pub mod polyanya;
 pub mod polygonal;
+pub mod preprocessed_grid;
 pub mod public_surface_audit;
 pub mod release_readiness;
 pub mod replanning;
@@ -120,6 +121,10 @@ pub use point::Point;
 pub use polyanya::Polyanya;
 pub use polygonal::{
     NoPathProof, Point2, Polygon, PolygonScene, PolygonSearchRequest, SeparationAxis, WorldBounds,
+};
+pub use preprocessed_grid::{
+    PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
+    PreprocessedGridMetadata, StaticPreparedGrid, StaticPreparedGridBuilder,
 };
 pub use replanning::GridReplanner;
 pub use replanning::{
