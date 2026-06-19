@@ -231,7 +231,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 See
 [`docs/dynamic-navmesh-update-foundation-v0.md`](docs/dynamic-navmesh-update-foundation-v0.md)
 and run `cargo run --example capture_dynamic_navmesh_report` for per-step
-update, invalidation, raw query, and rebuilt-prepared evidence.
+update, prepared invalidation, raw query outcome, rebuild status, and
+rebuilt-prepared evidence. This lane is rebuild-only for bounded cell and portal
+availability updates; it does not claim incremental prepared repair, tactical
+routing, local steering, or mesh generation.
 
 ## Public API Entry Points
 

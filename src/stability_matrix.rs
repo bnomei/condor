@@ -54,7 +54,7 @@ pub struct StabilityMatrixRow {
     pub note: Option<&'static str>,
 }
 
-const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 14] = [
+const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 15] = [
     StabilityMatrixRow {
         surface: "Static grid search (AStar/Bfs)",
         stability_class: StabilityClass::Stable,
@@ -116,6 +116,18 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 14] = [
             "artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json",
         ],
         note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Dynamic navmesh availability foundation",
+        stability_class: StabilityClass::Supporting,
+        entrypoint: "DynamicNavmeshState",
+        evidence: &[
+            "docs/dynamic-navmesh-update-foundation-v0.md",
+            "capture target capture_dynamic_navmesh_report",
+        ],
+        note: Some(
+            "Rebuild-only foundation for bounded cell/portal availability updates; prepared data is invalidated and rebuilt, not repaired in place.",
+        ),
     },
     StabilityMatrixRow {
         surface: "Dynamic grid replanning (D* Lite)",

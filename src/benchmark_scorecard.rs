@@ -57,7 +57,7 @@ pub struct BenchmarkScorecardRow {
     pub rationale: &'static str,
 }
 
-const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 14] = [
+const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 15] = [
     BenchmarkScorecardRow {
         surface: "Static grid search (AStar/Bfs)",
         coverage_status: CoverageStatus::Covered,
@@ -125,6 +125,14 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 14] = [
         capture_target: None,
         gap_note: None,
         rationale: "Navmesh benchmark pack records the TA*/TRA* prepared intervals for practical navmesh routing.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Dynamic navmesh availability foundation",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: None,
+        capture_target: Some("capture_dynamic_navmesh_report"),
+        gap_note: None,
+        rationale: "Dynamic navmesh evidence is limited to bounded cell/portal availability updates, prepared invalidation, and rebuild-backed prepared requery; it does not claim incremental repair, tactical routing, steering, or mesh generation.",
     },
     BenchmarkScorecardRow {
         surface: "Dynamic grid replanning (D* Lite capture)",

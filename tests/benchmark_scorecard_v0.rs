@@ -3,7 +3,7 @@ use condor::benchmark_scorecard::{BenchmarkScorecard, CoverageStatus};
 #[test]
 fn benchmark_scorecard_rows_are_stable() {
     let rows = BenchmarkScorecard::rows();
-    assert_eq!(rows.len(), 14);
+    assert_eq!(rows.len(), 15);
     assert!(
         rows.iter()
             .any(|row| row.surface.contains("Static grid search"))
@@ -29,6 +29,24 @@ fn benchmark_scorecard_rows_are_stable() {
         navmesh_row.artifact_path,
         Some("artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json")
     );
+    let dynamic_navmesh_row = rows
+        .iter()
+        .find(|row| row.surface == "Dynamic navmesh availability foundation")
+        .expect("dynamic navmesh row missing");
+    assert_eq!(
+        dynamic_navmesh_row.coverage_status,
+        CoverageStatus::CaptureOnly
+    );
+    assert_eq!(
+        dynamic_navmesh_row.capture_target,
+        Some("capture_dynamic_navmesh_report")
+    );
+    assert!(
+        dynamic_navmesh_row
+            .rationale
+            .contains("rebuild-backed prepared requery")
+    );
+    assert!(dynamic_navmesh_row.rationale.contains("does not claim"));
     let community_row = rows
         .iter()
         .find(|row| row.surface.contains("Community-derived"))

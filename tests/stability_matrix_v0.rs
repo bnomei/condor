@@ -18,6 +18,18 @@ fn stability_matrix_values_stable() {
             .any(|row| row.surface == "Consumer surface index discovery"
                 && row.stability_class == StabilityClass::Supporting)
     );
+    let dynamic_navmesh = rows
+        .iter()
+        .find(|row| row.surface == "Dynamic navmesh availability foundation")
+        .expect("dynamic navmesh row missing");
+    assert_eq!(dynamic_navmesh.stability_class, StabilityClass::Supporting);
+    assert_eq!(dynamic_navmesh.entrypoint, "DynamicNavmeshState");
+    assert!(
+        dynamic_navmesh
+            .note
+            .expect("dynamic navmesh row should explain its limits")
+            .contains("not repaired in place")
+    );
     let prepared_baseline = rows
         .iter()
         .find(|row| row.surface == "Prepared static grid baseline (StaticPreparedGrid)")

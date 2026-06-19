@@ -41,3 +41,9 @@ stale status, expected and actual rebuilt-prepared result, and rebuild status.
 The rebuild status is `rebuilt-from-materialized-snapshot`, which means the
 prepared data was discarded and rebuilt after materialization rather than
 patched in place.
+
+The benchmark scorecard lists this lane as capture-only, and the stability
+matrix lists it as supporting evidence. That is intentional: the public surface
+is ready for deterministic availability-update traces and rebuild-backed
+prepared requery checks, but it is not an incremental navmesh repair system or a
+tactical-routing default.
