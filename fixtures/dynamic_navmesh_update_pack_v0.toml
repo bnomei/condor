@@ -1,0 +1,124 @@
+pack_id = "dynamic-navmesh-update-pack-v0-alpha"
+format_version = 1
+
+[[traces]]
+trace_id = "connected-to-no-path-disable-portal"
+family = "dynamic-navmesh-availability"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+
+[[traces.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[traces.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[traces.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+
+[[traces.steps]]
+step_id = "disable-shared-portal"
+expected_raw = { kind = "no-path", start_cell = "left", goal_cell = "right" }
+expected_rebuilt_prepared = { kind = "no-path", start_cell = "left", goal_cell = "right" }
+
+[traces.steps.update]
+kind = "set-portal-enabled"
+left = "left"
+right = "right"
+enabled = false
+
+[[traces]]
+trace_id = "no-path-to-connected-enable-portal"
+family = "dynamic-navmesh-availability"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+
+[[traces.initial_disabled_portals]]
+left = "left"
+right = "right"
+
+[[traces.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[traces.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[traces.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+
+[[traces.steps]]
+step_id = "enable-shared-portal"
+expected_raw = { kind = "connected", start_cell = "left", goal_cell = "right" }
+expected_rebuilt_prepared = { kind = "connected", start_cell = "left", goal_cell = "right" }
+
+[traces.steps.update]
+kind = "set-portal-enabled"
+left = "left"
+right = "right"
+enabled = true
+
+[[traces]]
+trace_id = "invalid-start-after-cell-disable"
+family = "dynamic-navmesh-availability"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+
+[[traces.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[traces.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[traces.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+
+[[traces.steps]]
+step_id = "disable-start-cell"
+expected_raw = { kind = "invalid-start" }
+expected_rebuilt_prepared = { kind = "invalid-start" }
+
+[traces.steps.update]
+kind = "set-cell-enabled"
+cell_id = "left"
+enabled = false
+
+[[traces]]
+trace_id = "prepared-rebuild-parity-toggle-cell"
+family = "dynamic-navmesh-prepared-rebuild"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+
+[[traces.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[traces.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[traces.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+
+[[traces.steps]]
+step_id = "disable-goal-cell"
+expected_raw = { kind = "invalid-goal" }
+expected_rebuilt_prepared = { kind = "invalid-goal" }
+
+[traces.steps.update]
+kind = "set-cell-enabled"
+cell_id = "right"
+enabled = false

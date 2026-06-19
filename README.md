@@ -55,6 +55,12 @@ It currently exposes public APIs for:
 - `TRAStarBuilder`: prepared TRA* routing and the current recommended navmesh
   entrypoint
 
+### Dynamic Navmesh Availability
+
+- `DynamicNavmeshState`: bounded cell and portal availability updates over an
+  existing navmesh, with materialized static snapshots for raw query and
+  prepared rebuild
+
 ## Using The Library
 
 The public API is split by problem model. Grid, polygonal, and navmesh
@@ -194,6 +200,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+### Dynamic Navmesh Update Example
+
+Dynamic navmesh updates are availability changes over the current cells and
+portals. They invalidate prepared data; rebuild from the materialized snapshot
+before issuing a prepared query.
+
+```rust
+use condor::{
+    DynamicNavmeshUpdate, PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder,
+    navmesh::load_dynamic_navmesh_update_trace_pack,
+};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let pack = load_dynamic_navmesh_update_trace_pack()?;
+    let trace = &pack.traces[0];
+    let mut state = trace.initial_state()?;
+
+    state.apply_update(&DynamicNavmeshUpdate::set_portal_enabled("left", "right", false))?;
+    assert!(state.prepared_stale());
+
+    let snapshot = state.materialize()?;
+    let prepared = StaticPreparedNavmeshBuilder.preprocess(&snapshot)?;
+
+    assert_eq!(snapshot.query(trace.query), prepared.query(trace.query));
+    Ok(())
+}
+```
+
+See
+[`docs/dynamic-navmesh-update-foundation-v0.md`](docs/dynamic-navmesh-update-foundation-v0.md)
+and run `cargo run --example capture_dynamic_navmesh_report` for per-step
+update, invalidation, raw query, and rebuilt-prepared evidence.
+
 ## Public API Entry Points
 
 The curated entrypoint map in [`docs/public-api-curation-v0.md`](docs/public-api-curation-v0.md)
@@ -226,6 +265,8 @@ preferred external entrypoints for the stated problem models:
 - For repeated polygonal queries from one fixed source, use
   `ContinuousShortestPathMap`.
 - For exact navmesh routing, use `TRAStarBuilder`.
+- For dynamic navmesh availability changes, use `DynamicNavmeshState` and
+  rebuild prepared data from its materialized snapshot after each update.
 - For interpolated dynamic replanning, watch `FieldDStar`; that lane is active
   but still expanding.
 
@@ -399,6 +440,7 @@ graphical playback. See
 - `cargo run --example capture_community_benchmark_atlas`
 - `cargo run --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`
 - `cargo run --example capture_benchmark_report -- navmesh polyanya`
+- `cargo run --example capture_dynamic_navmesh_report`
 - `cargo run --example capture_preprocessed_grid_report`
 - `cargo run --bin condor-lab`
 - `cargo run --bin condor-lab -- --summary`

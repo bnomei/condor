@@ -117,10 +117,12 @@ pub use mapf::{
     load_mapf_fixture_pack,
 };
 pub use navmesh::{
-    Navmesh, NavmeshCell, NavmeshPath, NavmeshPathfinder, NavmeshPortal, NavmeshQuery,
-    NavmeshQueryResult, NavmeshSearchResult, NavmeshSearchStats, PreparedNavmesh,
-    PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
-    StaticPreparedNavmeshBuilder,
+    DynamicNavmeshPortalKey, DynamicNavmeshQueryExpectation, DynamicNavmeshQueryOutcomeKind,
+    DynamicNavmeshState, DynamicNavmeshUpdate, DynamicNavmeshUpdateStep, DynamicNavmeshUpdateTrace,
+    DynamicNavmeshUpdateTracePack, Navmesh, NavmeshCell, NavmeshPath, NavmeshPathfinder,
+    NavmeshPortal, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, NavmeshSearchStats,
+    PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
+    StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
 };
 pub use path::{Path, PathBuildError};
 pub use point::Point;

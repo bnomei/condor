@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     error::Error,
 };
 
@@ -21,6 +21,8 @@ use crate::{
 };
 
 const MANIFEST: &str = include_str!("../../fixtures/navmesh_pack_v0.toml");
+const DYNAMIC_UPDATE_MANIFEST: &str =
+    include_str!("../../fixtures/dynamic_navmesh_update_pack_v0.toml");
 const EPSILON: f64 = 1e-9;
 const ENDPOINT_PROBE_PARAMETER: f64 = 1e-6;
 
@@ -418,6 +420,345 @@ pub type NavmeshPath = PolygonPath;
 pub type NavmeshSearchResult = PolygonSearchResult;
 pub type NavmeshSearchStats = PolygonSearchStats;
 
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct DynamicNavmeshPortalKey {
+    left_cell_id: String,
+    right_cell_id: String,
+}
+
+impl DynamicNavmeshPortalKey {
+    #[must_use]
+    pub fn new(left_cell_id: impl Into<String>, right_cell_id: impl Into<String>) -> Self {
+        let left_cell_id = left_cell_id.into();
+        let right_cell_id = right_cell_id.into();
+        if left_cell_id <= right_cell_id {
+            Self {
+                left_cell_id,
+                right_cell_id,
+            }
+        } else {
+            Self {
+                left_cell_id: right_cell_id,
+                right_cell_id: left_cell_id,
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn left_cell_id(&self) -> &str {
+        &self.left_cell_id
+    }
+
+    #[must_use]
+    pub fn right_cell_id(&self) -> &str {
+        &self.right_cell_id
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DynamicNavmeshUpdate {
+    SetCellEnabled {
+        cell_id: String,
+        enabled: bool,
+    },
+    SetPortalEnabled {
+        left_cell_id: String,
+        right_cell_id: String,
+        enabled: bool,
+    },
+}
+
+impl DynamicNavmeshUpdate {
+    #[must_use]
+    pub fn set_cell_enabled(cell_id: impl Into<String>, enabled: bool) -> Self {
+        Self::SetCellEnabled {
+            cell_id: cell_id.into(),
+            enabled,
+        }
+    }
+
+    #[must_use]
+    pub fn set_portal_enabled(
+        left_cell_id: impl Into<String>,
+        right_cell_id: impl Into<String>,
+        enabled: bool,
+    ) -> Self {
+        Self::SetPortalEnabled {
+            left_cell_id: left_cell_id.into(),
+            right_cell_id: right_cell_id.into(),
+            enabled,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DynamicNavmeshState {
+    base: Navmesh,
+    disabled_cells: BTreeSet<String>,
+    disabled_portals: BTreeSet<DynamicNavmeshPortalKey>,
+    prepared_stale: bool,
+}
+
+impl DynamicNavmeshState {
+    pub fn new(base: Navmesh) -> Result<Self, Box<dyn Error>> {
+        base.validate()?;
+        Ok(Self {
+            base,
+            disabled_cells: BTreeSet::new(),
+            disabled_portals: BTreeSet::new(),
+            prepared_stale: false,
+        })
+    }
+
+    pub fn with_disabled_availability(
+        base: Navmesh,
+        disabled_cells: impl IntoIterator<Item = String>,
+        disabled_portals: impl IntoIterator<Item = DynamicNavmeshPortalKey>,
+    ) -> Result<Self, Box<dyn Error>> {
+        let mut state = Self::new(base)?;
+        for cell_id in disabled_cells {
+            state.ensure_cell_exists(&cell_id)?;
+            state.disabled_cells.insert(cell_id);
+        }
+        for portal in disabled_portals {
+            state.ensure_portal_exists(&portal)?;
+            state.disabled_portals.insert(portal);
+        }
+        Ok(state)
+    }
+
+    #[must_use]
+    pub fn base(&self) -> &Navmesh {
+        &self.base
+    }
+
+    #[must_use]
+    pub fn disabled_cells(&self) -> &BTreeSet<String> {
+        &self.disabled_cells
+    }
+
+    #[must_use]
+    pub fn disabled_portals(&self) -> &BTreeSet<DynamicNavmeshPortalKey> {
+        &self.disabled_portals
+    }
+
+    #[must_use]
+    pub fn prepared_stale(&self) -> bool {
+        self.prepared_stale
+    }
+
+    pub fn mark_prepared_rebuilt(&mut self) {
+        self.prepared_stale = false;
+    }
+
+    pub fn apply_update(&mut self, update: &DynamicNavmeshUpdate) -> Result<(), Box<dyn Error>> {
+        match update {
+            DynamicNavmeshUpdate::SetCellEnabled { cell_id, enabled } => {
+                self.ensure_cell_exists(cell_id)?;
+                if *enabled {
+                    self.disabled_cells.remove(cell_id);
+                } else {
+                    self.disabled_cells.insert(cell_id.clone());
+                }
+            }
+            DynamicNavmeshUpdate::SetPortalEnabled {
+                left_cell_id,
+                right_cell_id,
+                enabled,
+            } => {
+                let portal = DynamicNavmeshPortalKey::new(left_cell_id, right_cell_id);
+                self.ensure_portal_exists(&portal)?;
+                if *enabled {
+                    self.disabled_portals.remove(&portal);
+                } else {
+                    self.disabled_portals.insert(portal);
+                }
+            }
+        }
+
+        self.prepared_stale = true;
+        Ok(())
+    }
+
+    pub fn materialize(&self) -> Result<Navmesh, Box<dyn Error>> {
+        let mut source_to_materialized = BTreeMap::new();
+        let mut cells = Vec::new();
+        for (source_index, cell) in self.base.cells().iter().enumerate() {
+            if self.disabled_cells.contains(cell.cell_id()) {
+                continue;
+            }
+
+            let materialized_index = cells.len();
+            source_to_materialized.insert(source_index, materialized_index);
+            cells.push(cell.clone());
+        }
+
+        let portals = self
+            .base
+            .portals()
+            .iter()
+            .filter_map(|portal| {
+                let left = &self.base.cells()[portal.left_cell];
+                let right = &self.base.cells()[portal.right_cell];
+                let portal_key = DynamicNavmeshPortalKey::new(left.cell_id(), right.cell_id());
+                let left_cell = *source_to_materialized.get(&portal.left_cell)?;
+                let right_cell = *source_to_materialized.get(&portal.right_cell)?;
+                (!self.disabled_portals.contains(&portal_key)).then_some(NavmeshPortal {
+                    left_cell,
+                    right_cell,
+                    start: portal.start,
+                    end: portal.end,
+                })
+            })
+            .collect::<Vec<_>>();
+
+        let navmesh = Navmesh::new(cells, portals);
+        navmesh.validate()?;
+        Ok(navmesh)
+    }
+
+    fn ensure_cell_exists(&self, cell_id: &str) -> Result<(), Box<dyn Error>> {
+        if self
+            .base
+            .cells()
+            .iter()
+            .any(|cell| cell.cell_id() == cell_id)
+        {
+            Ok(())
+        } else {
+            Err(format!("dynamic navmesh update references missing cell '{cell_id}'").into())
+        }
+    }
+
+    fn ensure_portal_exists(&self, portal: &DynamicNavmeshPortalKey) -> Result<(), Box<dyn Error>> {
+        if self.base.portals().iter().any(|candidate| {
+            let left = &self.base.cells()[candidate.left_cell];
+            let right = &self.base.cells()[candidate.right_cell];
+            DynamicNavmeshPortalKey::new(left.cell_id(), right.cell_id()) == *portal
+        }) {
+            Ok(())
+        } else {
+            Err(format!(
+                "dynamic navmesh update references missing portal '{}'<->'{}'",
+                portal.left_cell_id(),
+                portal.right_cell_id()
+            )
+            .into())
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DynamicNavmeshQueryOutcomeKind {
+    Connected,
+    NoPath,
+    InvalidStart,
+    InvalidGoal,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DynamicNavmeshQueryExpectation {
+    pub kind: DynamicNavmeshQueryOutcomeKind,
+    pub start_cell_id: Option<String>,
+    pub goal_cell_id: Option<String>,
+}
+
+impl DynamicNavmeshQueryExpectation {
+    #[must_use]
+    pub fn invalid_start() -> Self {
+        Self {
+            kind: DynamicNavmeshQueryOutcomeKind::InvalidStart,
+            start_cell_id: None,
+            goal_cell_id: None,
+        }
+    }
+
+    #[must_use]
+    pub fn invalid_goal() -> Self {
+        Self {
+            kind: DynamicNavmeshQueryOutcomeKind::InvalidGoal,
+            start_cell_id: None,
+            goal_cell_id: None,
+        }
+    }
+
+    #[must_use]
+    pub fn connected(start_cell_id: impl Into<String>, goal_cell_id: impl Into<String>) -> Self {
+        Self {
+            kind: DynamicNavmeshQueryOutcomeKind::Connected,
+            start_cell_id: Some(start_cell_id.into()),
+            goal_cell_id: Some(goal_cell_id.into()),
+        }
+    }
+
+    #[must_use]
+    pub fn no_path(start_cell_id: impl Into<String>, goal_cell_id: impl Into<String>) -> Self {
+        Self {
+            kind: DynamicNavmeshQueryOutcomeKind::NoPath,
+            start_cell_id: Some(start_cell_id.into()),
+            goal_cell_id: Some(goal_cell_id.into()),
+        }
+    }
+
+    #[must_use]
+    pub fn from_result(navmesh: &Navmesh, result: NavmeshQueryResult) -> Self {
+        match result {
+            NavmeshQueryResult::Connected {
+                start_cell,
+                goal_cell,
+            } => Self::connected(
+                navmesh.cells()[start_cell].cell_id(),
+                navmesh.cells()[goal_cell].cell_id(),
+            ),
+            NavmeshQueryResult::NoPath {
+                start_cell,
+                goal_cell,
+            } => Self::no_path(
+                navmesh.cells()[start_cell].cell_id(),
+                navmesh.cells()[goal_cell].cell_id(),
+            ),
+            NavmeshQueryResult::InvalidStart => Self::invalid_start(),
+            NavmeshQueryResult::InvalidGoal => Self::invalid_goal(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DynamicNavmeshUpdateStep {
+    pub step_id: String,
+    pub update: DynamicNavmeshUpdate,
+    pub expected_raw_result: DynamicNavmeshQueryExpectation,
+    pub expected_rebuilt_prepared_result: DynamicNavmeshQueryExpectation,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DynamicNavmeshUpdateTrace {
+    pub trace_id: String,
+    pub family: String,
+    pub navmesh: Navmesh,
+    pub query: NavmeshQuery,
+    pub initial_disabled_cells: Vec<String>,
+    pub initial_disabled_portals: Vec<DynamicNavmeshPortalKey>,
+    pub steps: Vec<DynamicNavmeshUpdateStep>,
+}
+
+impl DynamicNavmeshUpdateTrace {
+    pub fn initial_state(&self) -> Result<DynamicNavmeshState, Box<dyn Error>> {
+        DynamicNavmeshState::with_disabled_availability(
+            self.navmesh.clone(),
+            self.initial_disabled_cells.clone(),
+            self.initial_disabled_portals.clone(),
+        )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DynamicNavmeshUpdateTracePack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub traces: Vec<DynamicNavmeshUpdateTrace>,
+}
+
 pub trait NavmeshPathfinder {
     fn name(&self) -> &'static str;
 
@@ -493,6 +834,11 @@ pub fn load_practical_navmesh_fixture_pack() -> Result<NavmeshFixturePack, Box<d
     ))
 }
 
+pub fn load_dynamic_navmesh_update_trace_pack()
+-> Result<DynamicNavmeshUpdateTracePack, Box<dyn Error>> {
+    load_dynamic_navmesh_update_trace_pack_from_str(DYNAMIC_UPDATE_MANIFEST)
+}
+
 fn load_navmesh_fixture_pack_from_str(
     manifest: &str,
 ) -> Result<NavmeshFixturePack, Box<dyn Error>> {
@@ -564,6 +910,13 @@ struct NavmeshBenchmarkPackManifest {
 }
 
 #[derive(Debug, Deserialize)]
+struct DynamicNavmeshUpdateTracePackManifest {
+    pack_id: String,
+    format_version: u32,
+    traces: Vec<DynamicNavmeshUpdateTraceSpec>,
+}
+
+#[derive(Debug, Deserialize)]
 struct NavmeshFixtureSpec {
     fixture_id: String,
     family: String,
@@ -591,6 +944,22 @@ struct NavmeshBenchmarkScenarioSpec {
 }
 
 #[derive(Debug, Deserialize)]
+struct DynamicNavmeshUpdateTraceSpec {
+    trace_id: String,
+    family: String,
+    start: [f64; 2],
+    goal: [f64; 2],
+    #[serde(default)]
+    initial_disabled_cells: Vec<String>,
+    #[serde(default)]
+    initial_disabled_portals: Vec<DynamicNavmeshPortalSpec>,
+    cells: Vec<NavmeshCellSpec>,
+    #[serde(default)]
+    portals: Vec<NavmeshPortalSpec>,
+    steps: Vec<DynamicNavmeshUpdateStepSpec>,
+}
+
+#[derive(Debug, Deserialize)]
 struct NavmeshCellSpec {
     cell_id: String,
     vertices: Vec<[f64; 2]>,
@@ -601,6 +970,41 @@ struct NavmeshPortalSpec {
     left: String,
     right: String,
     segment: [[f64; 2]; 2],
+}
+
+#[derive(Debug, Deserialize)]
+struct DynamicNavmeshPortalSpec {
+    left: String,
+    right: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct DynamicNavmeshUpdateStepSpec {
+    step_id: String,
+    update: DynamicNavmeshUpdateSpec,
+    expected_raw: DynamicNavmeshExpectedResultSpec,
+    expected_rebuilt_prepared: DynamicNavmeshExpectedResultSpec,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+enum DynamicNavmeshUpdateSpec {
+    SetCellEnabled {
+        cell_id: String,
+        enabled: bool,
+    },
+    SetPortalEnabled {
+        left: String,
+        right: String,
+        enabled: bool,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+struct DynamicNavmeshExpectedResultSpec {
+    kind: String,
+    start_cell: Option<String>,
+    goal_cell: Option<String>,
 }
 
 fn build_fixture(spec: NavmeshFixtureSpec) -> Result<NavmeshFixture, Box<dyn Error>> {
@@ -660,6 +1064,136 @@ fn build_benchmark_scenario(
         navmesh,
         query,
     })
+}
+
+fn load_dynamic_navmesh_update_trace_pack_from_str(
+    manifest: &str,
+) -> Result<DynamicNavmeshUpdateTracePack, Box<dyn Error>> {
+    let pack: DynamicNavmeshUpdateTracePackManifest = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected dynamic navmesh update trace-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+    if pack.pack_id.trim().is_empty() {
+        return Err("dynamic navmesh update trace-pack id must not be empty".into());
+    }
+
+    let traces = pack
+        .traces
+        .into_iter()
+        .map(build_dynamic_update_trace)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(DynamicNavmeshUpdateTracePack {
+        pack_id: pack.pack_id,
+        format_version: pack.format_version,
+        traces,
+    })
+}
+
+fn build_dynamic_update_trace(
+    spec: DynamicNavmeshUpdateTraceSpec,
+) -> Result<DynamicNavmeshUpdateTrace, Box<dyn Error>> {
+    let (navmesh, query) = build_navmesh_and_query(
+        &spec.trace_id,
+        spec.start,
+        spec.goal,
+        spec.cells,
+        spec.portals,
+    )?;
+    let initial_disabled_portals = spec
+        .initial_disabled_portals
+        .into_iter()
+        .map(|portal| DynamicNavmeshPortalKey::new(portal.left, portal.right))
+        .collect::<Vec<_>>();
+    let steps = spec
+        .steps
+        .into_iter()
+        .map(build_dynamic_update_step)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    let trace = DynamicNavmeshUpdateTrace {
+        trace_id: spec.trace_id,
+        family: spec.family,
+        navmesh,
+        query,
+        initial_disabled_cells: spec.initial_disabled_cells,
+        initial_disabled_portals,
+        steps,
+    };
+    validate_dynamic_update_trace(&trace)?;
+    Ok(trace)
+}
+
+fn build_dynamic_update_step(
+    spec: DynamicNavmeshUpdateStepSpec,
+) -> Result<DynamicNavmeshUpdateStep, Box<dyn Error>> {
+    Ok(DynamicNavmeshUpdateStep {
+        step_id: spec.step_id,
+        update: match spec.update {
+            DynamicNavmeshUpdateSpec::SetCellEnabled { cell_id, enabled } => {
+                DynamicNavmeshUpdate::set_cell_enabled(cell_id, enabled)
+            }
+            DynamicNavmeshUpdateSpec::SetPortalEnabled {
+                left,
+                right,
+                enabled,
+            } => DynamicNavmeshUpdate::set_portal_enabled(left, right, enabled),
+        },
+        expected_raw_result: build_dynamic_expected_result(spec.expected_raw)?,
+        expected_rebuilt_prepared_result: build_dynamic_expected_result(
+            spec.expected_rebuilt_prepared,
+        )?,
+    })
+}
+
+fn build_dynamic_expected_result(
+    spec: DynamicNavmeshExpectedResultSpec,
+) -> Result<DynamicNavmeshQueryExpectation, Box<dyn Error>> {
+    match spec.kind.as_str() {
+        "connected" => Ok(DynamicNavmeshQueryExpectation::connected(
+            spec.start_cell
+                .ok_or("connected expectation requires a start cell")?,
+            spec.goal_cell
+                .ok_or("connected expectation requires a goal cell")?,
+        )),
+        "no-path" => Ok(DynamicNavmeshQueryExpectation::no_path(
+            spec.start_cell
+                .ok_or("no-path expectation requires a start cell")?,
+            spec.goal_cell
+                .ok_or("no-path expectation requires a goal cell")?,
+        )),
+        "invalid-start" => Ok(DynamicNavmeshQueryExpectation::invalid_start()),
+        "invalid-goal" => Ok(DynamicNavmeshQueryExpectation::invalid_goal()),
+        other => Err(format!("unsupported dynamic navmesh expectation kind '{other}'").into()),
+    }
+}
+
+fn validate_dynamic_update_trace(trace: &DynamicNavmeshUpdateTrace) -> Result<(), Box<dyn Error>> {
+    let mut state = trace.initial_state()?;
+    for step in &trace.steps {
+        state.apply_update(&step.update)?;
+        let navmesh = state.materialize()?;
+        let raw = DynamicNavmeshQueryExpectation::from_result(&navmesh, navmesh.query(trace.query));
+        if raw != step.expected_raw_result {
+            return Err(format!(
+                "dynamic navmesh trace '{}' step '{}' raw expectation mismatch: expected {:?}, got {:?}",
+                trace.trace_id, step.step_id, step.expected_raw_result, raw
+            )
+            .into());
+        }
+        if raw != step.expected_rebuilt_prepared_result {
+            return Err(format!(
+                "dynamic navmesh trace '{}' step '{}' rebuilt-prepared expectation mismatch: expected {:?}, got {:?}",
+                trace.trace_id, step.step_id, step.expected_rebuilt_prepared_result, raw
+            )
+            .into());
+        }
+    }
+    Ok(())
 }
 
 fn build_navmesh_and_query(
