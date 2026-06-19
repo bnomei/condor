@@ -673,8 +673,18 @@ fn validate_agent_path(
 
 fn vertex_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
     let mut occupancy: BTreeMap<(usize, Point), Vec<String>> = BTreeMap::new();
+    let horizon = plan
+        .agent_paths
+        .iter()
+        .map(|path| path.positions.len())
+        .max()
+        .unwrap_or(0);
+
     for path in &plan.agent_paths {
-        for (timestep, &point) in path.positions.iter().enumerate() {
+        for timestep in 0..horizon {
+            let Some(point) = path_position_at_or_after(path, timestep) else {
+                continue;
+            };
             occupancy
                 .entry((timestep, point))
                 .or_default()
@@ -700,14 +710,28 @@ fn vertex_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
 
 fn edge_swap_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
     let mut conflicts = Vec::new();
+    let horizon = plan
+        .agent_paths
+        .iter()
+        .map(|path| path.positions.len())
+        .max()
+        .unwrap_or(0);
+
     for (left_index, left) in plan.agent_paths.iter().enumerate() {
         for right in plan.agent_paths.iter().skip(left_index + 1) {
-            let transition_count = left.positions.len().min(right.positions.len());
-            for timestep in 1..transition_count {
-                let left_from = left.positions[timestep - 1];
-                let left_to = left.positions[timestep];
-                let right_from = right.positions[timestep - 1];
-                let right_to = right.positions[timestep];
+            for timestep in 1..horizon {
+                let Some(left_from) = path_position_at_or_after(left, timestep - 1) else {
+                    continue;
+                };
+                let Some(left_to) = path_position_at_or_after(left, timestep) else {
+                    continue;
+                };
+                let Some(right_from) = path_position_at_or_after(right, timestep - 1) else {
+                    continue;
+                };
+                let Some(right_to) = path_position_at_or_after(right, timestep) else {
+                    continue;
+                };
 
                 if left_from == right_to && left_to == right_from && left_from != left_to {
                     conflicts.push(MapfConflict::EdgeSwap {
@@ -722,6 +746,13 @@ fn edge_swap_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
         }
     }
     conflicts
+}
+
+fn path_position_at_or_after(path: &MapfAgentPath, timestep: usize) -> Option<Point> {
+    path.positions
+        .get(timestep)
+        .copied()
+        .or_else(|| path.positions.last().copied())
 }
 
 fn metrics_for(

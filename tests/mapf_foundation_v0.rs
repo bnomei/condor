@@ -232,6 +232,43 @@ fn validator_reports_goal_departure_after_first_arrival() {
     );
 }
 
+#[test]
+fn validator_treats_missing_trailing_waits_as_held_goal_occupancy() {
+    let problem = MapfProblem {
+        problem_id: "held-goal-occupancy".to_string(),
+        grid: Grid::new(3, 1).expect("grid dimensions are valid"),
+        agents: vec![
+            MapfAgent::new("alpha", Point::new(0, 0), Point::new(1, 0)),
+            MapfAgent::new("bravo", Point::new(2, 0), Point::new(1, 0)),
+        ],
+        objective: MapfObjective::SumOfCosts,
+    };
+    let plan = MapfPlan::new(vec![
+        MapfAgentPath::new("alpha", vec![Point::new(0, 0), Point::new(1, 0)]),
+        MapfAgentPath::new(
+            "bravo",
+            vec![Point::new(2, 0), Point::new(2, 0), Point::new(1, 0)],
+        ),
+    ]);
+
+    let report = problem.validate_plan(&plan);
+
+    assert!(!report.valid);
+    assert!(
+        report.conflicts.iter().any(|conflict| matches!(
+            conflict,
+            MapfConflict::Vertex {
+                timestep: 2,
+                point,
+                agent_ids,
+            } if *point == Point::new(1, 0)
+                && agent_ids == &vec!["alpha".to_string(), "bravo".to_string()]
+        )),
+        "held goal occupancy should be reported: {:?}",
+        report.conflicts
+    );
+}
+
 fn single_agent_problem(problem_id: &str) -> MapfProblem {
     MapfProblem {
         problem_id: problem_id.to_string(),
