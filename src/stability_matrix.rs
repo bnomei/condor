@@ -54,7 +54,7 @@ pub struct StabilityMatrixRow {
     pub note: Option<&'static str>,
 }
 
-const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 13] = [
+const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 14] = [
     StabilityMatrixRow {
         surface: "Static grid search (AStar/Bfs)",
         stability_class: StabilityClass::Stable,
@@ -156,6 +156,18 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 13] = [
         ],
         note: Some(
             "HPA* is the first concrete prepared-grid consumer; broader prepared-grid acceleration families remain outside this foundation.",
+        ),
+    },
+    StabilityMatrixRow {
+        surface: "MAPF foundation and starter baseline",
+        stability_class: StabilityClass::Supporting,
+        entrypoint: "condor::mapf",
+        evidence: &[
+            "docs/mapf-foundation-v0.md",
+            "capture target capture_mapf_report",
+        ],
+        note: Some(
+            "Supports validation semantics and a bounded fixed-order starter baseline only; no complete, optimal, or benchmark-comparable MAPF solver is claimed.",
         ),
     },
     StabilityMatrixRow {

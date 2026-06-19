@@ -43,6 +43,17 @@ fn stability_matrix_values_stable() {
             .expect("HPA* consumer should explain its maturity")
             .contains("first concrete prepared-grid consumer")
     );
+    let mapf = rows
+        .iter()
+        .find(|row| row.surface == "MAPF foundation and starter baseline")
+        .expect("MAPF row missing");
+    assert_eq!(mapf.stability_class, StabilityClass::Supporting);
+    assert_eq!(mapf.entrypoint, "condor::mapf");
+    assert!(
+        mapf.note
+            .expect("MAPF row should explain its limits")
+            .contains("bounded fixed-order starter baseline only")
+    );
     let watch_notes: Vec<_> = rows
         .iter()
         .filter(|row| row.stability_class == StabilityClass::WatchOnly)

@@ -279,13 +279,18 @@ to emit `artifacts/catalogs/benchmark-scorecard-v0.json`.
 MAPF foundation fixtures
 ------------------------
 
-The first multi-agent pathfinding surface is validation-only. It models agents,
-static 4-way grids, time-stepped plans, vertex conflicts, edge-swap conflicts,
-makespan, and sum-of-costs metrics without adding a MAPF solver. See
-[`docs/mapf-foundation-v0.md`](docs/mapf-foundation-v0.md), the starter
+The first multi-agent pathfinding surface is a foundation plus a bounded starter
+baseline. It models agents, static 4-way grids, time-stepped plans, wait and
+cardinal movement, vertex conflicts, edge-swap conflicts, makespan, and
+sum-of-costs metrics. `MapfStarterPlanner` adds a deterministic fixed-order
+reservation-table baseline with an explicit finite horizon; it is not complete,
+optimal, benchmark-comparable MAPF solving, CBS/ICBS/ECBS, lifelong assignment,
+or local avoidance. See
+[`docs/mapf-foundation-v0.md`](docs/mapf-foundation-v0.md), the Condor-owned
 fixtures in
 [`fixtures/mapf_fixture_pack_v0.toml`](fixtures/mapf_fixture_pack_v0.toml), and
-the JSON capture example:
+the JSON capture example, which labels validation-only and planner-owned rows
+separately:
 
 ```sh
 cargo run --example capture_mapf_report
@@ -413,7 +418,7 @@ benchmarks.
 - [ ] Extend prepared static-grid solver evidence beyond the current neutral
       baseline and HPA* consumer to families such as subgoal and database-backed
       approaches.
-- [ ] Add starter multi-agent pathfinding planning on top of the MAPF
+- [x] Add starter multi-agent pathfinding planning on top of the MAPF
       validation foundation.
 - [ ] Add dynamic and tactical navmesh routing, including update-aware mesh
       handling and replanning.

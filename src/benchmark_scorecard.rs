@@ -57,7 +57,7 @@ pub struct BenchmarkScorecardRow {
     pub rationale: &'static str,
 }
 
-const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 13] = [
+const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 14] = [
     BenchmarkScorecardRow {
         surface: "Static grid search (AStar/Bfs)",
         coverage_status: CoverageStatus::Covered,
@@ -157,6 +157,14 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 13] = [
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: None,
         rationale: "The same report labels HPA* separately as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration coverage.",
+    },
+    BenchmarkScorecardRow {
+        surface: "MAPF foundation and starter baseline",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: None,
+        capture_target: Some("capture_mapf_report"),
+        gap_note: None,
+        rationale: "MAPF evidence is limited to Condor-owned validation fixtures and a bounded fixed-order starter planner baseline; it does not claim complete, optimal, or benchmark-comparable solver coverage.",
     },
     BenchmarkScorecardRow {
         surface: "Solver portfolio catalog",

@@ -22,6 +22,18 @@ Use:
 The fixture pack lives at `fixtures/mapf_fixture_pack_v0.toml` and contains
 Condor-owned starter cases only.
 
+## Evidence roles
+
+The shipped fixtures have two distinct jobs:
+
+- `validation-only` rows exercise the solver-independent model, plan validator,
+  conflict detection, and objective metrics. They are not planner wins.
+- `planner-owned` rows are bounded cases for `MapfStarterPlanner`, the
+  deterministic fixed-order reservation-table baseline.
+
+The capture report keeps these roles separate so downstream evidence can cite
+the validation substrate without implying complete MAPF solver coverage.
+
 ## Starter planner
 
 `MapfStarterPlanner` is a deterministic fixed-order reservation-table starter
@@ -45,6 +57,9 @@ starter planner, not a complete, optimal, or benchmark-comparable MAPF solver.
   directions during the same timestep transition.
 - Validation reports blocked cells, out-of-bounds cells, illegal transitions,
   invalid starts, and invalid goals.
+- The starter planner owns only bounded fixed-order baseline behavior. It does
+  not backtrack over earlier agents, prove optimality, import third-party
+  benchmark corpora, or model lifelong assignment/local avoidance.
 
 ## Objective semantics
 
@@ -61,10 +76,14 @@ goal.
 cargo run --example capture_mapf_report
 ```
 
-The example prints JSON with fixture id, agent count, grid size, validity,
-conflict summaries, makespan, sum of costs, and provenance for each starter
-fixture. It also labels the available planner as the fixed-order reservation
-table starter baseline with its bounded horizon and non-goal caveat.
+The example prints JSON with separate row sets for validation fixtures and
+starter-planner runs. Validation fixture rows carry `evidence_role:
+validation-only` with fixture id, agent count, grid size, validity, conflict
+summaries, makespan, sum of costs, and provenance. Planner run rows carry
+`evidence_role: planner-owned` with solved status, validation status when
+solved, bounded failure labels, and objective metrics when available. The same
+report labels the available planner as the fixed-order reservation table
+starter baseline with its bounded horizon and non-goal caveat.
 
 ## Non-goals
 

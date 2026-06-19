@@ -3,7 +3,7 @@ use condor::benchmark_scorecard::{BenchmarkScorecard, CoverageStatus};
 #[test]
 fn benchmark_scorecard_rows_are_stable() {
     let rows = BenchmarkScorecard::rows();
-    assert_eq!(rows.len(), 13);
+    assert_eq!(rows.len(), 14);
     assert!(
         rows.iter()
             .any(|row| row.surface.contains("Static grid search"))
@@ -65,4 +65,16 @@ fn benchmark_scorecard_rows_are_stable() {
             .rationale
             .contains("first concrete prepared-grid consumer")
     );
+    let mapf_row = rows
+        .iter()
+        .find(|row| row.surface == "MAPF foundation and starter baseline")
+        .expect("MAPF row missing");
+    assert_eq!(mapf_row.coverage_status, CoverageStatus::CaptureOnly);
+    assert_eq!(mapf_row.capture_target, Some("capture_mapf_report"));
+    assert!(
+        mapf_row
+            .rationale
+            .contains("bounded fixed-order starter planner baseline")
+    );
+    assert!(mapf_row.rationale.contains("does not claim complete"));
 }

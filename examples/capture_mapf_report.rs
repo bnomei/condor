@@ -1,6 +1,9 @@
 use std::error::Error;
 
-use condor::{MapfConflict, load_mapf_fixture_pack, mapf::MapfStarterPlanner};
+use condor::{
+    MapfConflict, load_mapf_fixture_pack,
+    mapf::{MapfStarterPlanner, MapfStarterPlannerFailure, MapfStarterPlannerOutcome},
+};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -9,6 +12,7 @@ struct MapfValidationCapture {
     pack_id: String,
     manifest_path: String,
     starter_planner: MapfStarterPlannerRow,
+    planner_runs: Vec<MapfPlannerRunRow>,
     fixtures: Vec<MapfFixtureRow>,
 }
 
@@ -22,6 +26,7 @@ struct MapfStarterPlannerRow {
 #[derive(Debug, Serialize)]
 struct MapfFixtureRow {
     fixture_id: String,
+    evidence_role: String,
     agent_count: usize,
     grid_width: usize,
     grid_height: usize,
@@ -31,6 +36,17 @@ struct MapfFixtureRow {
     makespan: usize,
     sum_of_costs: usize,
     provenance: MapfProvenanceRow,
+}
+
+#[derive(Debug, Serialize)]
+struct MapfPlannerRunRow {
+    fixture_id: String,
+    evidence_role: String,
+    solved: bool,
+    valid_when_solved: Option<bool>,
+    failure: Option<String>,
+    makespan: Option<usize>,
+    sum_of_costs: Option<usize>,
 }
 
 #[derive(Debug, Serialize)]
@@ -51,11 +67,17 @@ fn main() -> Result<(), Box<dyn Error>> {
     let pack = load_mapf_fixture_pack()?;
     let starter_planner = MapfStarterPlanner::default();
     let mut fixtures = Vec::new();
+    let mut planner_runs = Vec::new();
 
     for fixture in &pack.fixtures {
         let report = fixture.problem.validate_plan(&fixture.plan);
+        planner_runs.push(planner_run_row(
+            &fixture.fixture_id,
+            starter_planner.plan(&fixture.problem),
+        ));
         fixtures.push(MapfFixtureRow {
             fixture_id: fixture.fixture_id.clone(),
+            evidence_role: "validation-only".to_string(),
             agent_count: fixture.problem.agents.len(),
             grid_width: fixture.problem.grid.width(),
             grid_height: fixture.problem.grid.height(),
@@ -82,11 +104,45 @@ fn main() -> Result<(), Box<dyn Error>> {
             caveat: "bounded baseline only; not complete, optimal, or benchmark-comparable"
                 .to_string(),
         },
+        planner_runs,
         fixtures,
     };
 
     println!("{}", serde_json::to_string_pretty(&capture)?);
     Ok(())
+}
+
+fn planner_run_row(
+    fixture_id: &str,
+    result: condor::mapf::MapfStarterPlannerResult,
+) -> MapfPlannerRunRow {
+    match result.outcome {
+        MapfStarterPlannerOutcome::Solved { validation, .. } => MapfPlannerRunRow {
+            fixture_id: fixture_id.to_string(),
+            evidence_role: "planner-owned".to_string(),
+            solved: true,
+            valid_when_solved: Some(validation.valid),
+            failure: None,
+            makespan: Some(validation.metrics.makespan),
+            sum_of_costs: Some(validation.metrics.sum_of_costs),
+        },
+        MapfStarterPlannerOutcome::Failed { reason, .. } => MapfPlannerRunRow {
+            fixture_id: fixture_id.to_string(),
+            evidence_role: "planner-owned".to_string(),
+            solved: false,
+            valid_when_solved: None,
+            failure: Some(planner_failure_label(&reason).to_string()),
+            makespan: None,
+            sum_of_costs: None,
+        },
+    }
+}
+
+fn planner_failure_label(reason: &MapfStarterPlannerFailure) -> &'static str {
+    match reason {
+        MapfStarterPlannerFailure::NoPathWithinHorizon { .. } => "no-path-within-horizon",
+        MapfStarterPlannerFailure::UnvalidatedPlan { .. } => "unvalidated-plan",
+    }
 }
 
 fn conflict_row(conflict: &MapfConflict) -> MapfConflictRow {
