@@ -4,6 +4,10 @@ use std::collections::{BTreeMap, BinaryHeap, VecDeque};
 use crate::{
     Grid, Path, Point,
     hierarchical::{HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid},
+    preprocessed_grid::{
+        PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
+        PreprocessedGridMetadata, metadata_for_grid,
+    },
     search::{SearchRequest, SearchResult},
 };
 
@@ -124,7 +128,25 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             grid: grid.clone(),
             cluster_size: self.cluster_size,
             abstract_graph,
+            metadata: metadata_for_grid(
+                grid,
+                <Self as HierarchicalGridBuilder>::name(self),
+                <Self as HierarchicalGridBuilder>::name(self),
+            ),
         })
+    }
+}
+
+impl PreprocessedGridBuilder for HPAStarBuilder {
+    type Map = PreparedHPAStar;
+
+    fn name(&self) -> &'static str {
+        <Self as HierarchicalGridBuilder>::name(self)
+    }
+
+    fn preprocess(&self, grid: &Grid) -> Result<Self::Map, PreprocessedGridBuildError> {
+        <Self as HierarchicalGridBuilder>::preprocess(self, grid)
+            .map_err(|error| PreprocessedGridBuildError::new(error.to_string()))
     }
 }
 
@@ -160,6 +182,7 @@ pub struct PreparedHPAStar {
     grid: Grid,
     cluster_size: usize,
     abstract_graph: AbstractGraph,
+    metadata: PreprocessedGridMetadata,
 }
 
 impl PreparedHierarchicalGrid for PreparedHPAStar {
@@ -252,6 +275,24 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             Path::from_steps(concrete_steps).expect("path contains at least one point"),
             visited_nodes,
         )
+    }
+}
+
+impl PreparedGridSearch for PreparedHPAStar {
+    fn name(&self) -> &'static str {
+        <Self as PreparedHierarchicalGrid>::name(self)
+    }
+
+    fn grid(&self) -> &Grid {
+        &self.grid
+    }
+
+    fn metadata(&self) -> &PreprocessedGridMetadata {
+        &self.metadata
+    }
+
+    fn search(&self, request: SearchRequest) -> SearchResult {
+        <Self as PreparedHierarchicalGrid>::search(self, request)
     }
 }
 

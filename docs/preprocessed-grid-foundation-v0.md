@@ -37,10 +37,22 @@ build/query timings for starter scenarios from
 because the existing uniform scenario pack already covers the pass-through
 contract proof.
 
+## HPA* Consumer
+
+`HPAStarBuilder` is the first concrete consumer of the neutral prepared-grid
+contract. It still supports the existing `HierarchicalGridBuilder` and
+`PreparedHierarchicalGrid` surface, and it now also builds `PreparedHPAStar`
+through `PreprocessedGridBuilder`. Queries through `PreparedGridSearch` delegate
+to the existing HPA* prepared-map behavior and return normal `SearchResult`
+values for static 4-way grid requests.
+
+The adapter carries `PreprocessedGridMetadata` beside the existing prepared HPA*
+state so build-time facts remain separate from per-query `SearchStats`.
+`Pathfinder` is unchanged.
+
 ## Future Descendants
 
 Future prepared-grid descendants can implement the same neutral contract while
-keeping their family-specific internals private. HPA* is the first existing
-prepared-grid consumer planned for this lane. Subgoal graphs, compressed path
+keeping their family-specific internals private. Subgoal graphs, compressed path
 databases, and new hierarchical acceleration families are intentionally outside
 this foundation.

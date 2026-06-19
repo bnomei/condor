@@ -132,7 +132,7 @@ impl PreparedGridSearch for StaticPreparedGrid {
     }
 }
 
-fn metadata_for_grid(
+pub(crate) fn metadata_for_grid(
     grid: &Grid,
     builder_name: &'static str,
     query_algorithm: &'static str,
