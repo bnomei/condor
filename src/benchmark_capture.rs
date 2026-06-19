@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     error::Error,
     fmt, fs,
     path::{Path, PathBuf},
@@ -26,6 +27,10 @@ pub enum CriterionCoverageError {
     Ambiguous {
         benchmark_id: String,
         candidates: Vec<PathBuf>,
+    },
+    DuplicateEstimatePath {
+        estimates_path: PathBuf,
+        benchmark_ids: Vec<String>,
     },
     ReadDir {
         criterion_root: PathBuf,
@@ -66,6 +71,20 @@ impl fmt::Display for CriterionCoverageError {
                 )?;
                 for candidate in candidates {
                     writeln!(f, "- {}", candidate.display())?;
+                }
+                Ok(())
+            }
+            Self::DuplicateEstimatePath {
+                estimates_path,
+                benchmark_ids,
+            } => {
+                writeln!(
+                    f,
+                    "resolved the same Criterion estimates path for multiple benchmarks:"
+                )?;
+                writeln!(f, "- {}", estimates_path.display())?;
+                for benchmark_id in benchmark_ids {
+                    writeln!(f, "- {benchmark_id}")?;
                 }
                 Ok(())
             }
@@ -121,6 +140,7 @@ pub fn resolve_estimate_coverage(
     }
 
     if missing.is_empty() {
+        reject_duplicate_estimate_paths(&resolved)?;
         Ok(resolved)
     } else {
         Err(CriterionCoverageError::Missing {
@@ -129,6 +149,29 @@ pub fn resolve_estimate_coverage(
             missing,
         })
     }
+}
+
+fn reject_duplicate_estimate_paths(
+    resolved: &[ResolvedCriterionBenchmark],
+) -> Result<(), CriterionCoverageError> {
+    let mut benchmark_ids_by_path: BTreeMap<PathBuf, Vec<String>> = BTreeMap::new();
+    for benchmark in resolved {
+        benchmark_ids_by_path
+            .entry(benchmark.estimates_path.clone())
+            .or_default()
+            .push(benchmark.benchmark_id.clone());
+    }
+
+    for (estimates_path, benchmark_ids) in benchmark_ids_by_path {
+        if benchmark_ids.len() > 1 {
+            return Err(CriterionCoverageError::DuplicateEstimatePath {
+                estimates_path,
+                benchmark_ids,
+            });
+        }
+    }
+
+    Ok(())
 }
 
 fn resolve_estimates_path(
@@ -335,6 +378,50 @@ mod tests {
                 .estimates_path
                 .ends_with("rectangular-symmetry-reduction_corpus/new/estimates.json")
         );
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn rejects_one_truncated_directory_for_multiple_benchmarks() {
+        let root = fresh_temp_dir("truncated-duplicate");
+        write_estimates(
+            &root,
+            "rectangular-symmetry-reduction/corpus/synthetic-rooms/first-scenario",
+            Some("rectangular-symmetry-reduction_corpus"),
+        );
+
+        let error = resolve_estimate_coverage(
+            &root,
+            "rectangular-symmetry-reduction",
+            vec![
+                "rectangular-symmetry-reduction/corpus/synthetic-rooms/first-scenario".to_string(),
+                "rectangular-symmetry-reduction/corpus/synthetic-rooms/second-scenario".to_string(),
+            ],
+        )
+        .expect_err("one truncated directory should not cover multiple benchmarks");
+
+        match error {
+            CriterionCoverageError::DuplicateEstimatePath {
+                estimates_path,
+                benchmark_ids,
+            } => {
+                assert!(
+                    estimates_path
+                        .ends_with("rectangular-symmetry-reduction_corpus/new/estimates.json")
+                );
+                assert_eq!(
+                    benchmark_ids,
+                    vec![
+                        "rectangular-symmetry-reduction/corpus/synthetic-rooms/first-scenario"
+                            .to_string(),
+                        "rectangular-symmetry-reduction/corpus/synthetic-rooms/second-scenario"
+                            .to_string(),
+                    ]
+                );
+            }
+            other => panic!("expected duplicate estimate path error, got {other:?}"),
+        }
 
         cleanup_temp_dir(&root);
     }
