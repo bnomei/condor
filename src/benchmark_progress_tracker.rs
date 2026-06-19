@@ -94,7 +94,7 @@ pub struct BenchmarkProgressRow {
     pub rationale: &'static str,
 }
 
-const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 17] = [
+const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 18] = [
     BenchmarkProgressRow {
         row_id: "grid-static-astar-bfs",
         domain: "grid",
@@ -371,6 +371,25 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 17] = [
         standing_summary: Some("Capture catalog export is published."),
         gap_note: None,
         rationale: "The capture catalog artifact keeps the interpolated trace pack matrix recorded.",
+    },
+    BenchmarkProgressRow {
+        row_id: "condor-lab-readiness-browser",
+        domain: "productization",
+        family: Some("condor-lab"),
+        tracked_surface: "Condor Lab readiness browser",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: None,
+        doc_path: Some("docs/condor-lab-tui-v0.md"),
+        capture_target: Some("cargo run --bin condor-lab -- --summary"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "Read-only TUI summary consumes public catalogs and readiness APIs.",
+        ),
+        gap_note: None,
+        rationale: "Condor Lab is represented as a consumer of public tracker/readiness surfaces rather than an owner of tracker data.",
     },
     BenchmarkProgressRow {
         row_id: "atlas-mai-rts-frontier",

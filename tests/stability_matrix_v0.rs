@@ -66,6 +66,28 @@ fn stability_matrix_values_stable() {
             .expect("MAPF row should explain its limits")
             .contains("bounded fixed-order starter baseline only")
     );
+    let benchmark_tracker = rows
+        .iter()
+        .find(|row| row.surface == "Benchmark progress tracker")
+        .expect("benchmark progress tracker row missing");
+    assert_eq!(
+        benchmark_tracker.stability_class,
+        StabilityClass::Supporting
+    );
+    assert_eq!(
+        benchmark_tracker.entrypoint,
+        "condor::benchmark_progress_tracker::BenchmarkProgressTracker::rows"
+    );
+    assert!(
+        benchmark_tracker
+            .evidence
+            .contains(&"artifacts/catalogs/benchmark-progress-tracker-v0.json")
+    );
+    assert!(
+        benchmark_tracker
+            .evidence
+            .contains(&"cargo run --example capture_benchmark_progress_tracker")
+    );
     let watch_notes: Vec<_> = rows
         .iter()
         .filter(|row| row.stability_class == StabilityClass::WatchOnly)

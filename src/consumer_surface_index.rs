@@ -17,6 +17,8 @@
 pub enum ConsumerSurfaceDomain {
     /// Solver-selection and recommendation surfaces.
     SolverPortfolio,
+    /// Benchmark transparency and progress-tracking surfaces.
+    Benchmarking,
     /// Replanning discovery or capture surfaces.
     Replanning,
 }
@@ -27,6 +29,7 @@ impl ConsumerSurfaceDomain {
     pub const fn slug(self) -> &'static str {
         match self {
             Self::SolverPortfolio => "solver-portfolio",
+            Self::Benchmarking => "benchmarking",
             Self::Replanning => "replanning",
         }
     }
@@ -121,7 +124,7 @@ impl ConsumerSurfaceEntry {
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 5] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -175,6 +178,16 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 5] = [
         ),
         artifact_path: Some("artifacts/replanning/interpolated-replanning-capture-catalog-v0.json"),
         rationale: "Stable capture/report catalog over the landed fixed-goal, moving-goal, partial-path, and fallback interpolated replanning surfaces.",
+    },
+    ConsumerSurfaceEntry {
+        packet_id: "benchmark-progress-tracker-v0",
+        domain: ConsumerSurfaceDomain::Benchmarking,
+        kind: ConsumerSurfaceKind::CatalogExport,
+        doc_path: "docs/benchmark-progress-tracker-v0.md",
+        rust_entrypoint: Some("condor::benchmark_progress_tracker::BenchmarkProgressTracker::rows"),
+        example_command: Some("cargo run --example capture_benchmark_progress_tracker"),
+        artifact_path: Some("artifacts/catalogs/benchmark-progress-tracker-v0.json"),
+        rationale: "Static export-first benchmark progress tracker with stable row ids, status labels, and evidence pointers.",
     },
 ];
 

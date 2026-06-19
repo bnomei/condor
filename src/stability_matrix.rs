@@ -54,7 +54,7 @@ pub struct StabilityMatrixRow {
     pub note: Option<&'static str>,
 }
 
-const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 15] = [
+const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 16] = [
     StabilityMatrixRow {
         surface: "Static grid search (AStar/Bfs)",
         stability_class: StabilityClass::Stable,
@@ -208,6 +208,18 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 15] = [
             "docs/interpolated-replanning-capture-catalog-v0.md",
         ],
         note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Benchmark progress tracker",
+        stability_class: StabilityClass::Supporting,
+        entrypoint: "condor::benchmark_progress_tracker::BenchmarkProgressTracker::rows",
+        evidence: &[
+            "artifacts/catalogs/benchmark-progress-tracker-v0.json",
+            "cargo run --example capture_benchmark_progress_tracker",
+        ],
+        note: Some(
+            "Static/export-first progress catalog; consumers can use the Rust API or regenerated JSON without a hosted service.",
+        ),
     },
 ];
 

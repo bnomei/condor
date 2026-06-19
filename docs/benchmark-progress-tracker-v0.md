@@ -51,3 +51,18 @@ The crate excludes `artifacts/**` from package publishing, so the checked-in
 catalog is a repository artifact for docs, local tooling, and release review.
 Consumers that install the crate should use the Rust API and regenerate the
 JSON when they need the machine-readable catalog.
+
+## Public readiness discovery
+
+Tools can discover the tracker through the same static readiness surfaces used
+for the rest of Condor's public catalogs:
+
+- `ConsumerSurfaceIndex::catalog()` includes `benchmark-progress-tracker-v0`
+  with the `cargo run --example capture_benchmark_progress_tracker` command and
+  `artifacts/catalogs/benchmark-progress-tracker-v0.json` artifact path.
+- `StabilityMatrix::rows()` marks the tracker as a supporting surface and
+  points at the same export command and artifact path.
+
+No hosted service is required. Consumers can link against
+`BenchmarkProgressTracker::rows()` for structured data, or run the capture
+example during their own release or documentation workflow to regenerate JSON.
