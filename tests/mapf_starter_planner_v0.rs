@@ -1,18 +1,16 @@
 use condor::{
-    Grid, MapfAgent, MapfObjective, MapfProblem, Point,
+    Grid, MapfAgent, MapfObjective, MapfProblem, Point, load_mapf_fixture_pack,
     mapf::{MapfStarterPlanner, MapfStarterPlannerFailure, MapfStarterPlannerOutcome},
 };
 
 fn wait_required_problem() -> MapfProblem {
-    MapfProblem {
-        problem_id: "starter-wait-required".to_string(),
-        grid: Grid::new(3, 2).expect("grid dimensions are valid"),
-        agents: vec![
-            MapfAgent::new("alpha", Point::new(0, 0), Point::new(2, 0)),
-            MapfAgent::new("bravo", Point::new(1, 1), Point::new(1, 0)),
-        ],
-        objective: MapfObjective::SumOfCosts,
-    }
+    load_mapf_fixture_pack()
+        .expect("MAPF fixture pack should load")
+        .fixtures
+        .into_iter()
+        .find(|fixture| fixture.fixture_id == "starter-wait-required")
+        .expect("starter wait-required fixture should exist")
+        .problem
 }
 
 #[test]

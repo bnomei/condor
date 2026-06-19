@@ -71,10 +71,12 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     for fixture in &pack.fixtures {
         let report = fixture.problem.validate_plan(&fixture.plan);
-        planner_runs.push(planner_run_row(
-            &fixture.fixture_id,
-            starter_planner.plan(&fixture.problem),
-        ));
+        if fixture.slice == "planner" {
+            planner_runs.push(planner_run_row(
+                &fixture.fixture_id,
+                starter_planner.plan(&fixture.problem),
+            ));
+        }
         fixtures.push(MapfFixtureRow {
             fixture_id: fixture.fixture_id.clone(),
             evidence_role: "validation-only".to_string(),

@@ -18,9 +18,20 @@ fn mapf_fixture_pack_matches_declared_expectations() {
     let pack = load_mapf_fixture_pack().expect("MAPF fixture pack should load");
 
     assert_eq!(pack.format_version, 1);
-    assert!(pack.fixtures.len() >= 4);
+    assert!(pack.fixtures.len() >= 5);
+    assert!(
+        pack.fixtures.iter().any(|fixture| {
+            fixture.fixture_id == "starter-wait-required" && fixture.slice == "planner"
+        }),
+        "fixture pack should include a planner-owned wait-required case"
+    );
 
     for fixture in &pack.fixtures {
+        assert!(
+            matches!(fixture.slice.as_str(), "foundation" | "planner"),
+            "{} should use a documented fixture slice",
+            fixture.fixture_id
+        );
         let report = fixture.problem.validate_plan(&fixture.plan);
         assert_eq!(
             report.valid, fixture.expected_valid,
@@ -28,6 +39,16 @@ fn mapf_fixture_pack_matches_declared_expectations() {
             fixture.fixture_id, report.conflicts
         );
     }
+}
+
+#[test]
+fn wait_required_fixture_reports_fixed_objective_metrics() {
+    let report = fixture_report("starter-wait-required");
+
+    assert!(report.valid);
+    assert!(report.conflicts.is_empty());
+    assert_eq!(report.metrics.makespan, 2);
+    assert_eq!(report.metrics.sum_of_costs, 4);
 }
 
 #[test]

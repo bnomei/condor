@@ -36,6 +36,39 @@ derivation_mode = "authored"
 note = "Local validation fixture for MAPF-style static grids; not an official third-party benchmark import."
 
 [[fixtures]]
+fixture_id = "starter-wait-required"
+family = "mapf-starter-planner"
+slice = "planner"
+movement_model = "4-way-with-wait"
+objective = "sum-of-costs"
+width = 3
+height = 2
+expected_valid = true
+
+[[fixtures.agents]]
+agent_id = "alpha"
+start = [0, 0]
+goal = [2, 0]
+
+[[fixtures.agents]]
+agent_id = "bravo"
+start = [1, 1]
+goal = [1, 0]
+
+[[fixtures.plan]]
+agent_id = "alpha"
+positions = [[0, 0], [1, 0], [2, 0], [2, 0]]
+
+[[fixtures.plan]]
+agent_id = "bravo"
+positions = [[1, 1], [1, 1], [1, 0]]
+
+[fixtures.provenance]
+source_name = "Condor-owned starter fixture"
+derivation_mode = "authored"
+note = "Planner-owned fixture that requires the fixed-order starter baseline to wait before entering a reserved vertex; not an official third-party benchmark import."
+
+[[fixtures]]
 fixture_id = "starter-vertex-conflict"
 family = "mapf-validation-foundation"
 slice = "foundation"

@@ -20,16 +20,19 @@ Use:
 - `condor::mapf::MapfStarterPlannerResult`
 
 The fixture pack lives at `fixtures/mapf_fixture_pack_v0.toml` and contains
-Condor-owned starter cases only.
+Condor-owned starter cases only. Fixture `slice` values are `foundation` for
+validator cases and `planner` for starter-planner-owned cases.
 
 ## Evidence roles
 
 The shipped fixtures have two distinct jobs:
 
-- `validation-only` rows exercise the solver-independent model, plan validator,
-  conflict detection, and objective metrics. They are not planner wins.
+- validation rows exercise the solver-independent model, plan validator,
+  conflict detection, and objective metrics for every declared fixture. They
+  are not planner wins by themselves.
 - `planner-owned` rows are bounded cases for `MapfStarterPlanner`, the
-  deterministic fixed-order reservation-table baseline.
+  deterministic fixed-order reservation-table baseline. The first planner
+  fixture requires a wait before entering a reserved vertex.
 
 The capture report keeps these roles separate so downstream evidence can cite
 the validation substrate without implying complete MAPF solver coverage.
