@@ -190,6 +190,28 @@ impl MapfStarterPlannerResult {
         matches!(self.outcome, MapfStarterPlannerOutcome::Solved { .. })
     }
 
+    /// Returns the solved plan only when the planner outcome is solved.
+    #[must_use]
+    pub const fn solved_plan(&self) -> Option<&MapfPlan> {
+        match &self.outcome {
+            MapfStarterPlannerOutcome::Solved { plan, .. } => Some(plan),
+            MapfStarterPlannerOutcome::Failed { .. } => None,
+        }
+    }
+
+    /// Returns the partial plan only when the planner outcome is failed.
+    #[must_use]
+    pub const fn partial_plan(&self) -> Option<&MapfPlan> {
+        match &self.outcome {
+            MapfStarterPlannerOutcome::Solved { .. } => None,
+            MapfStarterPlannerOutcome::Failed { partial_plan, .. } => Some(partial_plan),
+        }
+    }
+
+    /// Returns any plan payload carried by the result.
+    ///
+    /// Use [`Self::solved_plan`] or [`Self::partial_plan`] when the outcome
+    /// distinction matters.
     #[must_use]
     pub const fn plan(&self) -> Option<&MapfPlan> {
         match &self.outcome {

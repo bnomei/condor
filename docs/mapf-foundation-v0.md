@@ -46,8 +46,11 @@ vertices and directed edge transitions from earlier agents, permits waits and
 
 The planner returns an explicit failed outcome when no bounded plan is found.
 Solved outcomes carry a normal `MapfPlan` plus the `MapfValidationReport`
-returned by the foundation validator. The baseline is intended as a conservative
-starter planner, not a complete, optimal, or benchmark-comparable MAPF solver.
+returned by the foundation validator. Use `solved_plan()` for solved outcomes
+and `partial_plan()` for failed outcomes; `plan()` remains available as a
+compatibility accessor for either payload. The baseline is intended as a
+conservative starter planner, not a complete, optimal, or benchmark-comparable
+MAPF solver.
 
 ## Assumptions
 

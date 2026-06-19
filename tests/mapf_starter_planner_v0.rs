@@ -25,7 +25,11 @@ fn starter_planner_solves_wait_required_fixture() {
     assert!(validation.valid);
     assert!(validation.conflicts.is_empty());
 
-    let plan = result.plan().expect("solved result carries a plan");
+    assert!(result.partial_plan().is_none());
+    let plan = result
+        .solved_plan()
+        .expect("solved result carries a solved plan");
+    assert_eq!(result.plan(), Some(plan));
     let bravo = plan
         .agent_paths
         .iter()
@@ -49,6 +53,14 @@ fn starter_planner_reports_explicit_bounded_failure() {
     let result = MapfStarterPlanner::new(1).plan(&problem);
 
     assert!(!result.is_solved());
+    assert!(result.solved_plan().is_none());
+    assert!(
+        result
+            .partial_plan()
+            .expect("failed result carries partial plan")
+            .agent_paths
+            .is_empty()
+    );
     match result.outcome {
         MapfStarterPlannerOutcome::Failed {
             reason:
@@ -76,6 +88,8 @@ fn starter_planner_revalidates_before_reporting_solved() {
             assert_eq!(validation, &problem.validate_plan(plan));
             assert!(validation.valid);
             assert!(validation.conflicts.is_empty());
+            assert_eq!(result.solved_plan(), Some(plan));
+            assert!(result.partial_plan().is_none());
         }
         other => panic!("expected solved result, got {other:?}"),
     }
