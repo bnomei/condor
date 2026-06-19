@@ -21,6 +21,11 @@ in-place prepared repair. A disabled cell removes that cell from the
 materialized snapshot. A disabled portal removes connectivity between the two
 stable cell ids while leaving both cells in place.
 
+If availability updates disable every cell, the materialized dynamic snapshot
+is an empty `Navmesh` and queries return `InvalidStart`. A dynamic base mesh
+must still start with at least one cell; only update materialization may produce
+an empty snapshot.
+
 The deterministic trace pack lives at
 [`fixtures/dynamic_navmesh_update_pack_v0.toml`](../fixtures/dynamic_navmesh_update_pack_v0.toml)
 and covers:
@@ -28,6 +33,7 @@ and covers:
 - connected-to-no-path through a portal disable
 - no-path-to-connected through a portal enable
 - invalid endpoint behavior after a cell disable
+- invalid-start behavior after all cells are disabled
 - raw and rebuilt-prepared parity after materialization
 
 Regenerate the JSON evidence with:

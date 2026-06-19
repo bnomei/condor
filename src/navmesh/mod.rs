@@ -142,10 +142,6 @@ impl Navmesh {
     }
 
     pub fn validate(&self) -> Result<(), Box<dyn Error>> {
-        if self.cells.is_empty() {
-            return Err("navmesh must contain at least one cell".into());
-        }
-
         let mut cell_ids = BTreeMap::new();
         for (index, cell) in self.cells.iter().enumerate() {
             cell.validate()?;
@@ -502,6 +498,9 @@ pub struct DynamicNavmeshState {
 
 impl DynamicNavmeshState {
     pub fn new(base: Navmesh) -> Result<Self, Box<dyn Error>> {
+        if base.cells().is_empty() {
+            return Err("dynamic navmesh base must contain at least one cell".into());
+        }
         base.validate()?;
         Ok(Self {
             base,

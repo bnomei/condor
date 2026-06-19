@@ -95,6 +95,45 @@ cell_id = "left"
 enabled = false
 
 [[traces]]
+trace_id = "all-disabled-cells-invalid-start"
+family = "dynamic-navmesh-availability"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+
+[[traces.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[traces.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[traces.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+
+[[traces.steps]]
+step_id = "disable-start-cell"
+expected_raw = { kind = "invalid-start" }
+expected_rebuilt_prepared = { kind = "invalid-start" }
+
+[traces.steps.update]
+kind = "set-cell-enabled"
+cell_id = "left"
+enabled = false
+
+[[traces.steps]]
+step_id = "disable-final-cell"
+expected_raw = { kind = "invalid-start" }
+expected_rebuilt_prepared = { kind = "invalid-start" }
+
+[traces.steps.update]
+kind = "set-cell-enabled"
+cell_id = "right"
+enabled = false
+
+[[traces]]
 trace_id = "prepared-rebuild-parity-toggle-cell"
 family = "dynamic-navmesh-prepared-rebuild"
 start = [1.0, 1.0]
