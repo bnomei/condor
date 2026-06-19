@@ -55,14 +55,14 @@ impl Pathfinder for Dijkstra {
             cost_so_far: 0,
             index: start_index,
         }]);
-        let mut best_costs = vec![usize::MAX; grid.cell_count()];
+        let mut best_costs = vec![None; grid.cell_count()];
         let mut parents = vec![None; grid.cell_count()];
         let mut visited_nodes = 0usize;
 
-        best_costs[start_index] = 0;
+        best_costs[start_index] = Some(0);
 
         while let Some(entry) = frontier.pop() {
-            if entry.cost_so_far != best_costs[entry.index] {
+            if best_costs[entry.index] != Some(entry.cost_so_far) {
                 continue;
             }
 
@@ -79,13 +79,15 @@ impl Pathfinder for Dijkstra {
                 let edge_cost = grid
                     .traversal_cost(neighbor)
                     .expect("walkable neighbors must have a traversal cost");
-                let next_cost = entry.cost_so_far + edge_cost;
+                let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
+                    continue;
+                };
 
-                if next_cost >= best_costs[neighbor_index] {
+                if best_costs[neighbor_index].is_some_and(|best_cost| next_cost >= best_cost) {
                     continue;
                 }
 
-                best_costs[neighbor_index] = next_cost;
+                best_costs[neighbor_index] = Some(next_cost);
                 parents[neighbor_index] = Some(entry.index);
                 frontier.push(FrontierEntry {
                     cost_so_far: next_cost,
@@ -94,18 +96,12 @@ impl Pathfinder for Dijkstra {
             }
         }
 
-        if best_costs[goal_index] == usize::MAX {
+        let Some(goal_cost) = best_costs[goal_index] else {
             return SearchResult::not_found(visited_nodes);
-        }
+        };
 
         SearchResult::found(
-            reconstruct_path(
-                grid,
-                &parents,
-                start_index,
-                goal_index,
-                best_costs[goal_index],
-            ),
+            reconstruct_path(grid, &parents, start_index, goal_index, goal_cost),
             visited_nodes,
         )
     }
@@ -220,5 +216,23 @@ mod tests {
             path.steps().contains(&Point::new(0, 0)) || path.steps().contains(&Point::new(0, 2))
         );
         assert_eq!(path.cost(), 6);
+    }
+
+    #[test]
+    fn supports_maximum_single_edge_cost() {
+        let mut grid = Grid::new(2, 1).expect("grid dimensions are valid");
+        assert_eq!(
+            grid.set_traversal_cost(Point::new(1, 0), usize::MAX),
+            Ok(true)
+        );
+
+        let result = Dijkstra.search(
+            &grid,
+            SearchRequest::new(Point::new(0, 0), Point::new(1, 0)),
+        );
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(usize::MAX));
+        assert_eq!(result.path.expect("path should exist").cost(), usize::MAX);
     }
 }

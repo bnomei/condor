@@ -159,7 +159,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         cost_so_far: 0,
         index: start_index,
     }]);
-    let mut best_costs = vec![usize::MAX; grid.cell_count()];
+    let mut best_costs = vec![None; grid.cell_count()];
     let mut parents = vec![None; grid.cell_count()];
     let mut visited_nodes = 0;
     let mut last_popped_estimated_total_cost = None;
@@ -168,7 +168,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     let goal_distance_map =
         TRACK_DIAGNOSTICS.then(|| reverse_cost_map_from_goal(grid, request.goal));
 
-    best_costs[start_index] = 0;
+    best_costs[start_index] = Some(0);
 
     if TRACK_DIAGNOSTICS {
         diagnostics.frontier_pushes = 1;
@@ -180,7 +180,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             diagnostics.frontier_pops += 1;
         }
 
-        if entry.cost_so_far != best_costs[entry.index] {
+        if best_costs[entry.index] != Some(entry.cost_so_far) {
             if TRACK_DIAGNOSTICS {
                 diagnostics.stale_pops_skipped += 1;
                 if let Some(goal_cost) = diagnostics.goal_first_discovery_path_cost {
@@ -284,17 +284,19 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let edge_cost = grid
                 .traversal_cost(neighbor)
                 .expect("walkable neighbors must have a traversal cost");
-            let next_cost = entry.cost_so_far + edge_cost;
-            let was_unseen = best_costs[neighbor_index] == usize::MAX;
+            let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
+                continue;
+            };
+            let was_unseen = best_costs[neighbor_index].is_none();
 
-            if next_cost >= best_costs[neighbor_index] {
+            if best_costs[neighbor_index].is_some_and(|best_cost| next_cost >= best_cost) {
                 continue;
             }
 
             let heuristic_cost = manhattan_distance(neighbor, request.goal);
-            let estimated_total_cost = next_cost + heuristic_cost;
+            let estimated_total_cost = next_cost.saturating_add(heuristic_cost);
 
-            best_costs[neighbor_index] = next_cost;
+            best_costs[neighbor_index] = Some(next_cost);
             parents[neighbor_index] = Some(entry.index);
             let first_goal_discovery = TRACK_DIAGNOSTICS
                 && neighbor_index == goal_index
@@ -367,24 +369,17 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         }
     }
 
-    let result = if best_costs[goal_index] == usize::MAX {
-        SearchResult::not_found(visited_nodes)
-    } else {
+    let result = if let Some(goal_cost) = best_costs[goal_index] {
         if let Some(histogram) = popped_by_estimated_total_cost {
-            diagnostics.goal_cost_plateau_pops =
-                histogram.get(&best_costs[goal_index]).copied().unwrap_or(0);
+            diagnostics.goal_cost_plateau_pops = histogram.get(&goal_cost).copied().unwrap_or(0);
         }
 
         SearchResult::found(
-            reconstruct_path(
-                grid,
-                &parents,
-                start_index,
-                goal_index,
-                best_costs[goal_index],
-            ),
+            reconstruct_path(grid, &parents, start_index, goal_index, goal_cost),
             visited_nodes,
         )
+    } else {
+        SearchResult::not_found(visited_nodes)
     };
 
     SearchExecution {
@@ -471,7 +466,9 @@ fn reverse_cost_map_from_goal(grid: &Grid, goal: Point) -> Vec<Option<usize>> {
             let neighbor_index = grid
                 .index_of(neighbor)
                 .expect("walkable neighbors must exist inside the grid");
-            let next_cost = cost_from_point + reverse_edge_cost;
+            let Some(next_cost) = cost_from_point.checked_add(reverse_edge_cost) else {
+                continue;
+            };
             if costs[neighbor_index].is_some_and(|best| next_cost >= best) {
                 continue;
             }
@@ -654,6 +651,24 @@ mod tests {
         assert!(
             path.steps().contains(&Point::new(0, 0)) || path.steps().contains(&Point::new(0, 2))
         );
+    }
+
+    #[test]
+    fn supports_maximum_single_edge_cost() {
+        let mut grid = Grid::new(2, 1).expect("grid dimensions are valid");
+        assert_eq!(
+            grid.set_traversal_cost(Point::new(1, 0), usize::MAX),
+            Ok(true)
+        );
+
+        let result = AStar.search(
+            &grid,
+            SearchRequest::new(Point::new(0, 0), Point::new(1, 0)),
+        );
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(usize::MAX));
+        assert_eq!(result.path.expect("path should exist").cost(), usize::MAX);
     }
 
     #[test]
