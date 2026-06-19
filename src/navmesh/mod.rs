@@ -333,8 +333,10 @@ impl Navmesh {
 
     #[must_use]
     pub fn path_is_walkable(&self, path: &[Point2]) -> bool {
-        if path.len() < 2 {
-            return false;
+        match path {
+            [] => return false,
+            [point] => return self.locate_point(*point).is_some(),
+            _ => {}
         }
 
         for pair in path.windows(2) {
@@ -1697,6 +1699,26 @@ mod tests {
 
         let error = navmesh.validate().expect_err("invalid portal should fail");
         assert!(error.to_string().contains("must lie on the boundary"));
+    }
+
+    #[test]
+    fn one_point_paths_are_walkable_when_the_point_is_on_the_navmesh() {
+        let navmesh = Navmesh::new(
+            vec![NavmeshCell::new(
+                "cell",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(4.0, 0.0),
+                    Point2::new(4.0, 4.0),
+                    Point2::new(0.0, 4.0),
+                ],
+            )],
+            Vec::new(),
+        );
+
+        assert!(!navmesh.path_is_walkable(&[]));
+        assert!(navmesh.path_is_walkable(&[Point2::new(2.0, 2.0)]));
+        assert!(!navmesh.path_is_walkable(&[Point2::new(8.0, 8.0)]));
     }
 
     #[test]
