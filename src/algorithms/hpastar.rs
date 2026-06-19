@@ -41,6 +41,8 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
     }
 
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, HierarchicalGridBuildError> {
+        ensure_uniform_traversal_costs(grid)?;
+
         let mut abstract_graph = AbstractGraph::new();
         let width = grid.width();
         let height = grid.height();
@@ -148,6 +150,23 @@ impl PreprocessedGridBuilder for HPAStarBuilder {
         <Self as HierarchicalGridBuilder>::preprocess(self, grid)
             .map_err(|error| PreprocessedGridBuildError::new(error.to_string()))
     }
+}
+
+fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), HierarchicalGridBuildError> {
+    for y in 0..grid.height() {
+        for x in 0..grid.width() {
+            let point = Point::new(x, y);
+            if let Some(cost) = grid.traversal_cost(point)
+                && cost != 1
+            {
+                return Err(HierarchicalGridBuildError::new(format!(
+                    "HPA* supports only uniform-cost grids; cell ({x},{y}) has traversal cost {cost}"
+                )));
+            }
+        }
+    }
+
+    Ok(())
 }
 
 fn add_entrances(

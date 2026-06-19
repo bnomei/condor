@@ -62,6 +62,38 @@ fn hpa_star_neutral_adapter_matches_existing_hierarchical_entrypoint() {
 }
 
 #[test]
+fn hpa_star_rejects_weighted_grids_before_reporting_unit_cost_paths() {
+    let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+    grid.set_traversal_cost(Point::new(1, 0), 5)
+        .expect("walkable weighted cell should accept positive cost");
+    let builder = HPAStarBuilder::new(1).expect("cluster size is positive");
+
+    let neutral_error =
+        match <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(&builder, &grid) {
+            Ok(_) => panic!("neutral HPA* adapter should reject weighted grids"),
+            Err(error) => error,
+        };
+    assert!(
+        neutral_error.message().contains("uniform-cost grids"),
+        "unexpected neutral adapter error: {neutral_error}"
+    );
+    assert!(
+        neutral_error.message().contains("(1,0)"),
+        "error should identify the weighted cell: {neutral_error}"
+    );
+
+    let hierarchical_error =
+        match <HPAStarBuilder as HierarchicalGridBuilder>::preprocess(&builder, &grid) {
+            Ok(_) => panic!("hierarchical HPA* builder should reject weighted grids"),
+            Err(error) => error,
+        };
+    assert!(
+        hierarchical_error.message().contains("uniform-cost grids"),
+        "unexpected hierarchical adapter error: {hierarchical_error}"
+    );
+}
+
+#[test]
 fn hpa_star_neutral_adapter_returns_normal_not_found_result() {
     let mut grid = Grid::new(5, 1).expect("grid dimensions are valid");
     grid.set_cell(Point::new(2, 0), Cell::Blocked);

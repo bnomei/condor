@@ -52,6 +52,10 @@ The adapter carries `PreprocessedGridMetadata` beside the existing prepared HPA*
 state so build-time facts remain separate from per-query `SearchStats`.
 `Pathfinder` is unchanged.
 
+`HPAStarBuilder` is a uniform-cost HPA* consumer. It rejects grids with any
+walkable traversal cost other than `1` at preprocessing time so callers do not
+mistake its unit-step abstract edges for weighted-grid path costs.
+
 The same capture report records HPA* under an `hpa-star-consumer` evidence lane
 so consumers can distinguish the first concrete adapter from the neutral static
 baseline.
