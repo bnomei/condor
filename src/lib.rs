@@ -52,6 +52,7 @@ pub mod consumer_surface_index;
 pub mod continuous;
 pub mod grid;
 pub mod hierarchical;
+pub mod mapf;
 pub mod navmesh;
 pub mod path;
 pub mod point;
@@ -109,6 +110,11 @@ pub use continuous::{
 pub use grid::{Cell, Grid, GridBuildError, GridTraversalCostError};
 pub use hierarchical::{
     HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid,
+};
+pub use mapf::{
+    MapfAgent, MapfAgentPath, MapfConflict, MapfFixture, MapfFixturePack, MapfFixtureProvenance,
+    MapfObjective, MapfPlan, MapfPlanMetrics, MapfProblem, MapfValidationReport,
+    load_mapf_fixture_pack,
 };
 pub use navmesh::{
     Navmesh, NavmeshCell, NavmeshPath, NavmeshPathfinder, NavmeshPortal, NavmeshQuery,

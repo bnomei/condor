@@ -1,0 +1,151 @@
+use condor::{
+    Cell, Grid, MapfAgent, MapfAgentPath, MapfConflict, MapfObjective, MapfPlan, MapfProblem,
+    Point, load_mapf_fixture_pack,
+};
+
+fn fixture_report(fixture_id: &str) -> condor::MapfValidationReport {
+    let pack = load_mapf_fixture_pack().expect("MAPF fixture pack should load");
+    let fixture = pack
+        .fixtures
+        .iter()
+        .find(|fixture| fixture.fixture_id == fixture_id)
+        .unwrap_or_else(|| panic!("missing MAPF fixture {fixture_id}"));
+    fixture.problem.validate_plan(&fixture.plan)
+}
+
+#[test]
+fn mapf_fixture_pack_matches_declared_expectations() {
+    let pack = load_mapf_fixture_pack().expect("MAPF fixture pack should load");
+
+    assert_eq!(pack.format_version, 1);
+    assert!(pack.fixtures.len() >= 4);
+
+    for fixture in &pack.fixtures {
+        let report = fixture.problem.validate_plan(&fixture.plan);
+        assert_eq!(
+            report.valid, fixture.expected_valid,
+            "{} validity should match its manifest expectation: {:?}",
+            fixture.fixture_id, report.conflicts
+        );
+    }
+}
+
+#[test]
+fn conflict_free_fixture_reports_fixed_objective_metrics() {
+    let report = fixture_report("starter-conflict-free-corridor");
+
+    assert!(report.valid);
+    assert!(report.conflicts.is_empty());
+    assert_eq!(report.metrics.makespan, 4);
+    assert_eq!(report.metrics.sum_of_costs, 8);
+}
+
+#[test]
+fn validator_reports_vertex_conflicts() {
+    let report = fixture_report("starter-vertex-conflict");
+
+    assert!(!report.valid);
+    assert!(
+        report.conflicts.iter().any(|conflict| matches!(
+            conflict,
+            MapfConflict::Vertex {
+                timestep: 1,
+                point,
+                agent_ids
+            } if *point == Point::new(1, 1)
+                && agent_ids == &vec!["alpha".to_string(), "bravo".to_string()]
+        )),
+        "vertex conflict should be reported: {:?}",
+        report.conflicts
+    );
+}
+
+#[test]
+fn validator_reports_edge_swap_conflicts() {
+    let report = fixture_report("starter-edge-swap-conflict");
+
+    assert!(!report.valid);
+    assert!(
+        report
+            .conflicts
+            .iter()
+            .any(|conflict| matches!(conflict, MapfConflict::EdgeSwap { timestep: 1, .. })),
+        "edge-swap conflict should be reported: {:?}",
+        report.conflicts
+    );
+}
+
+#[test]
+fn validator_reports_blocked_cells_and_illegal_transitions() {
+    let report = fixture_report("starter-invalid-move");
+
+    assert!(!report.valid);
+    assert!(
+        report
+            .conflicts
+            .iter()
+            .any(|conflict| matches!(conflict, MapfConflict::BlockedCell { .. })),
+        "blocked cell should be reported: {:?}",
+        report.conflicts
+    );
+    assert!(
+        report
+            .conflicts
+            .iter()
+            .any(|conflict| matches!(conflict, MapfConflict::IllegalTransition { .. })),
+        "illegal transition should be reported: {:?}",
+        report.conflicts
+    );
+}
+
+#[test]
+fn validator_reports_invalid_starts_and_goals() {
+    let report = fixture_report("starter-invalid-start-goal");
+
+    assert!(!report.valid);
+    assert!(
+        report
+            .conflicts
+            .iter()
+            .any(|conflict| matches!(conflict, MapfConflict::InvalidStart { .. })),
+        "invalid start should be reported: {:?}",
+        report.conflicts
+    );
+    assert!(
+        report
+            .conflicts
+            .iter()
+            .any(|conflict| matches!(conflict, MapfConflict::InvalidGoal { .. })),
+        "invalid goal should be reported: {:?}",
+        report.conflicts
+    );
+}
+
+#[test]
+fn waits_are_legal_and_trailing_goal_waits_do_not_increase_cost() {
+    let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+    grid.set_cell(Point::new(1, 0), Cell::Open);
+    let problem = MapfProblem {
+        problem_id: "waits".to_string(),
+        grid,
+        agents: vec![MapfAgent::new("alpha", Point::new(0, 0), Point::new(2, 0))],
+        objective: MapfObjective::SumOfCosts,
+    };
+    let plan = MapfPlan::new(vec![MapfAgentPath::new(
+        "alpha",
+        vec![
+            Point::new(0, 0),
+            Point::new(0, 0),
+            Point::new(1, 0),
+            Point::new(2, 0),
+            Point::new(2, 0),
+            Point::new(2, 0),
+        ],
+    )]);
+
+    let report = problem.validate_plan(&plan);
+
+    assert!(report.valid);
+    assert_eq!(report.metrics.makespan, 3);
+    assert_eq!(report.metrics.sum_of_costs, 3);
+}

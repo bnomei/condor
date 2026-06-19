@@ -204,6 +204,7 @@ preferred external entrypoints for the stated problem models:
 ### Primary entrypoints by problem model
 - **Grid and dynamic-grid pathfinding:** `Grid`, `Point`, `SearchRequest`, `Pathfinder`, `AStar`, `Dijkstra`, `Bfs`, `BidirectionalBfs`, `JumpPointSearch`, `RectangularSymmetryReduction`, `GridReplanner`, and `DStarLite`.
 - **Preprocessed static grids:** `PreprocessedGridBuilder`, `PreparedGridSearch`, and `StaticPreparedGridBuilder`.
+- **MAPF validation foundation:** `MapfProblem`, `MapfPlan`, `MapfConflict`, `MapfPlanMetrics`, and `load_mapf_fixture_pack`.
 - **Any-angle grid paths:** `AnyAnglePathfinder`, `ThetaStar`, `LazyThetaStar`, and `Anya`.
 - **Polygonal scenes:** `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`, `VisibilityGraph`, and `ContinuousShortestPathMap`.
 - **Navmesh routing:** `Navmesh`, `NavmeshQuery`, `NavmeshPathfinder`, `PreparedNavmeshBuilder`, and `TRAStarBuilder`.
@@ -274,6 +275,21 @@ For transparency about the current benchmark/report coverage, read
 [`docs/benchmark-scorecard-v0.md`](docs/benchmark-scorecard-v0.md) and run
 [`cargo run --example capture_benchmark_scorecard`](examples/capture_benchmark_scorecard.rs)
 to emit `artifacts/catalogs/benchmark-scorecard-v0.json`.
+
+MAPF foundation fixtures
+------------------------
+
+The first multi-agent pathfinding surface is validation-only. It models agents,
+static 4-way grids, time-stepped plans, vertex conflicts, edge-swap conflicts,
+makespan, and sum-of-costs metrics without adding a MAPF solver. See
+[`docs/mapf-foundation-v0.md`](docs/mapf-foundation-v0.md), the starter
+fixtures in
+[`fixtures/mapf_fixture_pack_v0.toml`](fixtures/mapf_fixture_pack_v0.toml), and
+the JSON capture example:
+
+```sh
+cargo run --example capture_mapf_report
+```
 
 For explicit readiness guidance, read
 [`docs/stability-matrix-v0.md`](docs/stability-matrix-v0.md) and run
@@ -397,8 +413,8 @@ benchmarks.
 - [ ] Extend prepared static-grid solver evidence beyond the current neutral
       baseline and HPA* consumer to families such as subgoal and database-backed
       approaches.
-- [ ] Add multi-agent pathfinding support on top of standard benchmark
-      assumptions and datasets.
+- [ ] Add starter multi-agent pathfinding planning on top of the MAPF
+      validation foundation.
 - [ ] Add dynamic and tactical navmesh routing, including update-aware mesh
       handling and replanning.
 - [ ] Add a public benchmark tracker that makes progress, gaps, and standings
