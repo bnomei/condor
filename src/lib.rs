@@ -44,6 +44,7 @@ pub mod algorithms;
 pub mod any_angle;
 pub mod atlas;
 pub mod benchmark_capture;
+pub mod benchmark_progress_tracker;
 pub mod benchmark_scenario_pack;
 pub mod benchmark_scorecard;
 pub mod community_benchmark_atlas;

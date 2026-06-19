@@ -320,6 +320,13 @@ For transparency about the current benchmark/report coverage, read
 [`cargo run --example capture_benchmark_scorecard`](examples/capture_benchmark_scorecard.rs)
 to emit `artifacts/catalogs/benchmark-scorecard-v0.json`.
 
+For a grouped progress view with stable row ids, evidence kinds, explicit gap
+rows, and community-atlas provenance pointers, read
+[`docs/benchmark-progress-tracker-v0.md`](docs/benchmark-progress-tracker-v0.md)
+and run
+[`cargo run --example capture_benchmark_progress_tracker`](examples/capture_benchmark_progress_tracker.rs)
+to emit `artifacts/catalogs/benchmark-progress-tracker-v0.json`.
+
 MAPF foundation fixtures
 ------------------------
 
@@ -440,6 +447,7 @@ graphical playback. See
 - `cargo run --example capture_benchmark_report -- uniform bfs`
 - `cargo run --example capture_benchmark_report -- community-derived astar`
 - `cargo run --example capture_benchmark_report -- atlas astar`
+- `cargo run --example capture_benchmark_progress_tracker`
 - `cargo run --example capture_community_benchmark_atlas`
 - `cargo run --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`
 - `cargo run --example capture_benchmark_report -- navmesh polyanya`
@@ -467,5 +475,5 @@ benchmarks.
       validation foundation.
 - [ ] Add dynamic and tactical navmesh routing, including update-aware mesh
       handling and replanning.
-- [ ] Add a public benchmark tracker that makes progress, gaps, and standings
+- [x] Add a public benchmark tracker that makes progress, gaps, and standings
       easier to inspect than raw artifacts alone.

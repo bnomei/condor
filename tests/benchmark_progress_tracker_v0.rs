@@ -1,0 +1,187 @@
+use std::{
+    collections::HashSet,
+    fs,
+    path::PathBuf,
+    process::Command,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use condor::{
+    benchmark_progress_tracker::{
+        BenchmarkProgressEvidenceKind, BenchmarkProgressStatus, BenchmarkProgressTracker,
+    },
+    benchmark_scorecard::{BenchmarkScorecard, CoverageStatus},
+    community_benchmark_atlas::CommunityBenchmarkAtlas,
+};
+use serde::Deserialize;
+
+#[allow(dead_code)]
+#[derive(Debug, Deserialize)]
+struct BenchmarkProgressExportRow {
+    row_id: String,
+    domain: String,
+    family: Option<String>,
+    tracked_surface: String,
+    status: String,
+    evidence_kind: String,
+    artifact_path: Option<String>,
+    doc_path: Option<String>,
+    capture_target: Option<String>,
+    atlas_family_id: Option<String>,
+    atlas_source_name: Option<String>,
+    atlas_provenance: Option<String>,
+    standing_summary: Option<String>,
+    gap_note: Option<String>,
+    rationale: String,
+}
+
+#[test]
+fn benchmark_progress_tracker_covers_scorecard_surfaces() {
+    let rows = BenchmarkProgressTracker::rows();
+    assert_eq!(rows.len(), 17);
+
+    for scorecard_row in BenchmarkScorecard::rows() {
+        assert!(
+            rows.iter()
+                .any(|row| row.tracked_surface == scorecard_row.surface),
+            "tracker should include scorecard surface {}",
+            scorecard_row.surface
+        );
+    }
+
+    assert!(rows.iter().any(|row| {
+        row.status == BenchmarkProgressStatus::Covered
+            && row.status.label() == CoverageStatus::Covered.label()
+    }));
+    assert!(rows.iter().any(|row| {
+        row.status == BenchmarkProgressStatus::CaptureOnly
+            && row.status.label() == CoverageStatus::CaptureOnly.label()
+    }));
+    assert!(rows.iter().any(|row| {
+        row.status == BenchmarkProgressStatus::Gap
+            && row.status.label() == CoverageStatus::Gap.label()
+    }));
+}
+
+#[test]
+fn benchmark_progress_tracker_keeps_gap_and_atlas_provenance_explicit() {
+    let rows = BenchmarkProgressTracker::rows();
+
+    let repeated_gap = rows
+        .iter()
+        .find(|row| row.row_id == "polygonal-repeated-fixed-source")
+        .expect("repeated polygonal gap row should exist");
+    assert_eq!(repeated_gap.status, BenchmarkProgressStatus::Gap);
+    assert_eq!(
+        repeated_gap.evidence_kind,
+        BenchmarkProgressEvidenceKind::Gap
+    );
+    assert!(
+        repeated_gap
+            .gap_note
+            .expect("gap note")
+            .contains("No shipped ContinuousShortestPathMap artifact")
+    );
+
+    let atlas_family_ids = CommunityBenchmarkAtlas::families()
+        .iter()
+        .map(|family| family.family_id())
+        .collect::<HashSet<_>>();
+
+    for row_id in ["atlas-mai-rts-frontier", "atlas-ih-raster-choke"] {
+        let row = rows
+            .iter()
+            .find(|row| row.row_id == row_id)
+            .expect("atlas progress row should exist");
+        let family_id = row
+            .atlas_family_id
+            .expect("atlas row should carry a family id");
+
+        assert!(atlas_family_ids.contains(family_id));
+        assert_eq!(
+            row.evidence_kind,
+            BenchmarkProgressEvidenceKind::AtlasProvenance
+        );
+        assert!(
+            row.atlas_provenance
+                .expect("atlas row should carry provenance")
+                .contains("Condor-owned")
+                || row
+                    .atlas_provenance
+                    .expect("atlas row should carry provenance")
+                    .contains("not an official Moving AI map")
+        );
+    }
+
+    let community_summary = rows
+        .iter()
+        .find(|row| row.row_id == "grid-community-derived-astar")
+        .expect("community benchmark row should exist");
+    assert!(
+        community_summary
+            .atlas_provenance
+            .expect("community row should carry provenance")
+            .contains("no official upstream parity is claimed")
+    );
+}
+
+#[test]
+fn capture_benchmark_progress_tracker_writes_canonical_json() {
+    let output_path = temp_output_path();
+    let status = Command::new("cargo")
+        .args([
+            "run",
+            "--quiet",
+            "--example",
+            "capture_benchmark_progress_tracker",
+            "--",
+        ])
+        .arg(&output_path)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .status()
+        .expect("benchmark progress tracker export example should run");
+
+    assert!(
+        status.success(),
+        "benchmark progress tracker export example should succeed"
+    );
+
+    let raw = fs::read_to_string(&output_path).expect("tracker export should be readable");
+    let rows: Vec<BenchmarkProgressExportRow> =
+        serde_json::from_str(&raw).expect("tracker export should parse as JSON");
+
+    assert_eq!(rows.len(), BenchmarkProgressTracker::rows().len());
+    assert_eq!(rows[0].row_id, "grid-static-astar-bfs");
+    assert_eq!(rows[0].status, "covered");
+    assert_eq!(rows[0].evidence_kind, "artifact");
+
+    let capture_row = rows
+        .iter()
+        .find(|row| row.row_id == "navmesh-dynamic-availability-foundation")
+        .expect("dynamic navmesh row should export");
+    assert_eq!(capture_row.status, "capture-only");
+    assert_eq!(capture_row.evidence_kind, "capture");
+    assert_eq!(
+        capture_row.capture_target.as_deref(),
+        Some("capture_dynamic_navmesh_report")
+    );
+
+    let gap_row = rows
+        .iter()
+        .find(|row| row.row_id == "polygonal-repeated-fixed-source")
+        .expect("gap row should export");
+    assert_eq!(gap_row.status, "gap");
+    assert!(gap_row.artifact_path.is_none());
+    assert!(gap_row.gap_note.is_some());
+
+    fs::remove_file(output_path).expect("temporary tracker export should be removable");
+}
+
+fn temp_output_path() -> PathBuf {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system time should be valid")
+        .as_nanos();
+
+    std::env::temp_dir().join(format!("benchmark-progress-tracker-v0-{unique}.json"))
+}

@@ -1,0 +1,424 @@
+//! Static benchmark progress tracker over Condor's curated benchmark surfaces.
+//!
+//! The tracker is an export-first catalog. It reuses the public coverage labels
+//! from the benchmark scorecard while adding stable row ids, domain/family
+//! grouping, evidence kinds, and optional community-atlas provenance.
+
+use serde::Serialize;
+
+use crate::benchmark_scorecard::CoverageStatus;
+
+/// Stable progress status used by [`BenchmarkProgressRow`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BenchmarkProgressStatus {
+    /// A tracked benchmark or catalog artifact exists.
+    Covered,
+    /// Coverage exists through a capture target or trace pack only.
+    CaptureOnly,
+    /// No public benchmark artifact currently exists.
+    Gap,
+}
+
+impl BenchmarkProgressStatus {
+    /// Returns the stable export label for this progress class.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Covered => CoverageStatus::Covered.label(),
+            Self::CaptureOnly => CoverageStatus::CaptureOnly.label(),
+            Self::Gap => CoverageStatus::Gap.label(),
+        }
+    }
+}
+
+/// Primary evidence class for a benchmark progress row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BenchmarkProgressEvidenceKind {
+    /// Canonical benchmark or catalog artifact.
+    Artifact,
+    /// Capture command or trace-pack evidence without a dedicated benchmark artifact.
+    Capture,
+    /// Community-atlas provenance for Condor-owned derived families.
+    AtlasProvenance,
+    /// Explicitly tracked missing benchmark artifact.
+    Gap,
+}
+
+impl BenchmarkProgressEvidenceKind {
+    /// Returns the stable export label for this evidence class.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Artifact => "artifact",
+            Self::Capture => "capture",
+            Self::AtlasProvenance => "atlas-provenance",
+            Self::Gap => "gap",
+        }
+    }
+}
+
+/// One static row in the benchmark progress tracker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct BenchmarkProgressRow {
+    /// Stable machine-readable row id.
+    pub row_id: &'static str,
+    /// Broad benchmark or productization domain.
+    pub domain: &'static str,
+    /// Optional family/group inside the domain.
+    pub family: Option<&'static str>,
+    /// Human-readable tracked surface.
+    pub tracked_surface: &'static str,
+    /// Stable progress status.
+    pub status: BenchmarkProgressStatus,
+    /// Primary evidence class.
+    pub evidence_kind: BenchmarkProgressEvidenceKind,
+    /// Canonical benchmark or catalog artifact path, if one exists.
+    pub artifact_path: Option<&'static str>,
+    /// Canonical documentation path, if one exists.
+    pub doc_path: Option<&'static str>,
+    /// Capture target or example command, when applicable.
+    pub capture_target: Option<&'static str>,
+    /// Community atlas family id, when this row is atlas-derived.
+    pub atlas_family_id: Option<&'static str>,
+    /// Cited community source name for atlas-derived rows.
+    pub atlas_source_name: Option<&'static str>,
+    /// Condor-owned provenance note for atlas-derived rows.
+    pub atlas_provenance: Option<&'static str>,
+    /// Optional evidence-pointer standing summary.
+    pub standing_summary: Option<&'static str>,
+    /// Explicit note for a known public coverage gap.
+    pub gap_note: Option<&'static str>,
+    /// Short rationale explaining the row.
+    pub rationale: &'static str,
+}
+
+const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 17] = [
+    BenchmarkProgressRow {
+        row_id: "grid-static-astar-bfs",
+        domain: "grid",
+        family: Some("static-grid"),
+        tracked_surface: "Static grid search (AStar/Bfs)",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
+        artifact_path: Some("artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json"),
+        doc_path: Some("docs/benchmark-scorecard-v0.md"),
+        capture_target: None,
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Canonical uniform grid scenario pack is published."),
+        gap_note: None,
+        rationale: "Uniform grid scenario pack keeps AStar/BFS on record for static pathfinding.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-weighted-dijkstra",
+        domain: "grid",
+        family: Some("weighted-grid"),
+        tracked_surface: "Weighted grid search (Dijkstra)",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
+        ),
+        doc_path: Some("docs/benchmark-scorecard-v0.md"),
+        capture_target: None,
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Canonical weighted grid benchmark pack is published."),
+        gap_note: None,
+        rationale: "Fixed weighted benchmark pack documents the current Dijkstra coverage.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-community-derived-astar",
+        domain: "grid",
+        family: Some("community-derived"),
+        tracked_surface: "Community-derived grid stress pack (AStar)",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::AtlasProvenance,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json",
+        ),
+        doc_path: Some("docs/community-benchmark-atlas-v0.md"),
+        capture_target: None,
+        atlas_family_id: Some("mai-rts-frontier,ih-raster-choke"),
+        atlas_source_name: Some("Moving AI Benchmarks; Iron Harvest Benchmarks"),
+        atlas_provenance: Some(
+            "Condor-owned local fixtures derived from Moving AI-style frontier pressure and inspired by Iron Harvest raster choke pressure; no official upstream parity is claimed.",
+        ),
+        standing_summary: Some(
+            "Canonical community-derived AStar benchmark artifact is published.",
+        ),
+        gap_note: None,
+        rationale: "Condor-owned derived families now have a canonical public benchmark artifact with atlas provenance.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-any-angle-anya",
+        domain: "grid",
+        family: Some("any-angle"),
+        tracked_surface: "Any-angle grid paths (Anya)",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
+        ),
+        doc_path: Some("docs/benchmark-scorecard-v0.md"),
+        capture_target: None,
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Canonical any-angle benchmark pack is published."),
+        gap_note: None,
+        rationale: "Anya benchmark pack records the current any-angle recommendations.",
+    },
+    BenchmarkProgressRow {
+        row_id: "polygonal-visibility-graph",
+        domain: "polygonal",
+        family: Some("exact-scenes"),
+        tracked_surface: "Exact polygonal scenes (VisibilityGraph)",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
+        ),
+        doc_path: Some("docs/benchmark-scorecard-v0.md"),
+        capture_target: None,
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Canonical exact polygonal scene pack is published."),
+        gap_note: None,
+        rationale: "VisibilityGraph polygon scene pack serves as the exact polygonal baseline.",
+    },
+    BenchmarkProgressRow {
+        row_id: "polygonal-repeated-fixed-source",
+        domain: "polygonal",
+        family: Some("repeated-query"),
+        tracked_surface: "Repeated polygonal fixed-source queries",
+        status: BenchmarkProgressStatus::Gap,
+        evidence_kind: BenchmarkProgressEvidenceKind::Gap,
+        artifact_path: None,
+        doc_path: Some("docs/benchmark-scorecard-v0.md"),
+        capture_target: None,
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: None,
+        gap_note: Some(
+            "No shipped ContinuousShortestPathMap artifact yet; planned access will reuse existing repeated-query fixtures.",
+        ),
+        rationale: "ContinuousShortestPathMap is endorsed but the repository lacks a tracked public artifact for repeated-query latency/meters.",
+    },
+    BenchmarkProgressRow {
+        row_id: "navmesh-ta-star",
+        domain: "navmesh",
+        family: Some("exact-routing"),
+        tracked_surface: "Exact navmesh routing (TRAStarBuilder/TA*)",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json",
+        ),
+        doc_path: Some("docs/benchmark-scorecard-v0.md"),
+        capture_target: None,
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Canonical TA*/TRA* navmesh benchmark pack is published."),
+        gap_note: None,
+        rationale: "Navmesh benchmark pack records the prepared intervals for practical navmesh routing.",
+    },
+    BenchmarkProgressRow {
+        row_id: "navmesh-dynamic-availability-foundation",
+        domain: "navmesh",
+        family: Some("dynamic-availability"),
+        tracked_surface: "Dynamic navmesh availability foundation",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: None,
+        doc_path: Some("docs/dynamic-navmesh-update-foundation-v0.md"),
+        capture_target: Some("capture_dynamic_navmesh_report"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Capture evidence covers rebuild-backed availability updates only."),
+        gap_note: None,
+        rationale: "Dynamic navmesh evidence is bounded to cell/portal availability updates, prepared invalidation, and rebuild-backed prepared requery.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-dstar-lite-capture",
+        domain: "grid",
+        family: Some("dynamic-replanning"),
+        tracked_surface: "Dynamic grid replanning (D* Lite capture)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: None,
+        doc_path: Some("docs/benchmark-scorecard-v0.md"),
+        capture_target: Some("d-star-lite"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "Deterministic trace-pack coverage exists without a benchmark artifact.",
+        ),
+        gap_note: None,
+        rationale: "D* Lite coverage lives in its deterministic capture trace pack without a separate benchmark artifact.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-field-d-star-capture",
+        domain: "grid",
+        family: Some("dynamic-replanning"),
+        tracked_surface: "Interpolated dynamic replanning (FieldDStar capture)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: None,
+        doc_path: Some("docs/interpolated-replanning-capture-catalog-v0.md"),
+        capture_target: Some("field-d-star"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Interpolated replanning evidence is currently trace-pack based."),
+        gap_note: None,
+        rationale: "FieldDStar trace packs document the interpolated replanning lane but still rely on capture artifacts.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-static-prepared-baseline",
+        domain: "grid",
+        family: Some("preprocessed-grid"),
+        tracked_surface: "Prepared static grid baseline (StaticPreparedGrid)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        doc_path: Some("docs/preprocessed-grid-foundation-v0.md"),
+        capture_target: Some("capture_preprocessed_grid_report"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Foundation report records the pass-through baseline contract."),
+        gap_note: None,
+        rationale: "The preprocessed-grid report records the pass-through static baseline without claiming acceleration.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-hpa-star-consumer",
+        domain: "grid",
+        family: Some("preprocessed-grid"),
+        tracked_surface: "Prepared grid HPA* consumer (HPAStarBuilder)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        doc_path: Some("docs/preprocessed-grid-foundation-v0.md"),
+        capture_target: Some("capture_preprocessed_grid_report"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "Foundation report labels HPA* as the first prepared-grid consumer.",
+        ),
+        gap_note: None,
+        rationale: "The report labels HPA* separately as a concrete prepared-grid consumer, not broad prepared-grid acceleration coverage.",
+    },
+    BenchmarkProgressRow {
+        row_id: "mapf-foundation-starter-baseline",
+        domain: "mapf",
+        family: Some("foundation"),
+        tracked_surface: "MAPF foundation and starter baseline",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: None,
+        doc_path: Some("docs/mapf-foundation-v0.md"),
+        capture_target: Some("capture_mapf_report"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "Capture evidence covers fixtures and bounded fixed-order starter planning.",
+        ),
+        gap_note: None,
+        rationale: "MAPF evidence is limited to validation fixtures and a bounded fixed-order starter planner baseline.",
+    },
+    BenchmarkProgressRow {
+        row_id: "solver-portfolio-catalog",
+        domain: "productization",
+        family: Some("solver-portfolio"),
+        tracked_surface: "Solver portfolio catalog",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
+        artifact_path: Some("artifacts/solver-portfolios/solver-portfolio-catalog-v0.json"),
+        doc_path: Some("docs/solver-portfolio-catalog-export-v0.md"),
+        capture_target: Some("capture_solver_portfolio_catalog"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Recommendation matrix export is published."),
+        gap_note: None,
+        rationale: "The solver catalog artifact enumerates the current recommendation matrix.",
+    },
+    BenchmarkProgressRow {
+        row_id: "interpolated-replanning-capture-catalog",
+        domain: "productization",
+        family: Some("replanning"),
+        tracked_surface: "Interpolated replanning capture catalog",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
+        artifact_path: Some("artifacts/replanning/interpolated-replanning-capture-catalog-v0.json"),
+        doc_path: Some("docs/interpolated-replanning-capture-catalog-v0.md"),
+        capture_target: Some("capture_interpolated_replanning_capture_catalog"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some("Capture catalog export is published."),
+        gap_note: None,
+        rationale: "The capture catalog artifact keeps the interpolated trace pack matrix recorded.",
+    },
+    BenchmarkProgressRow {
+        row_id: "atlas-mai-rts-frontier",
+        domain: "community-atlas",
+        family: Some("mai-rts-frontier"),
+        tracked_surface: "Moving AI RTS Frontier derived family",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::AtlasProvenance,
+        artifact_path: Some("artifacts/catalogs/community-benchmark-atlas-v0.json"),
+        doc_path: Some("docs/community-benchmark-atlas-v0.md"),
+        capture_target: Some("capture_community_benchmark_atlas"),
+        atlas_family_id: Some("mai-rts-frontier"),
+        atlas_source_name: Some("Moving AI Benchmarks"),
+        atlas_provenance: Some(
+            "Derived from Moving AI's RTS-style low-linearity frontier layouts and bucketed scenario-selection discipline; not an official Moving AI map.",
+        ),
+        standing_summary: Some("Atlas export records the local family and staged scenario rows."),
+        gap_note: None,
+        rationale: "Atlas provenance keeps the community-derived benchmark evidence auditable without redistributing upstream assets.",
+    },
+    BenchmarkProgressRow {
+        row_id: "atlas-ih-raster-choke",
+        domain: "community-atlas",
+        family: Some("ih-raster-choke"),
+        tracked_surface: "Iron Harvest Raster Choke inspired family",
+        status: BenchmarkProgressStatus::Covered,
+        evidence_kind: BenchmarkProgressEvidenceKind::AtlasProvenance,
+        artifact_path: Some("artifacts/catalogs/community-benchmark-atlas-v0.json"),
+        doc_path: Some("docs/community-benchmark-atlas-v0.md"),
+        capture_target: Some("capture_community_benchmark_atlas"),
+        atlas_family_id: Some("ih-raster-choke"),
+        atlas_source_name: Some("Iron Harvest Benchmarks"),
+        atlas_provenance: Some(
+            "Inspired by Iron Harvest rasterization-sensitive choke pressure and cross-surface intent; uses only Condor-owned local fixtures.",
+        ),
+        standing_summary: Some("Atlas export records the local family and staged scenario rows."),
+        gap_note: None,
+        rationale: "Atlas provenance keeps the community-inspired benchmark evidence auditable without claiming official upstream parity.",
+    },
+];
+
+/// Static export-first benchmark progress tracker.
+pub struct BenchmarkProgressTracker;
+
+impl BenchmarkProgressTracker {
+    /// Returns the static tracker rows in deterministic export order.
+    #[must_use]
+    pub const fn rows() -> &'static [BenchmarkProgressRow] {
+        &BENCHMARK_PROGRESS_ROWS
+    }
+}
