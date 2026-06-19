@@ -1,7 +1,18 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use condor::{
     Cell, Grid, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, Point, PreparedGridSearch,
     PreprocessedGridBuilder, SearchRequest,
 };
+use serde_json::Value;
+
+#[path = "../examples/capture_preprocessed_grid_report.rs"]
+#[allow(dead_code)]
+mod capture_preprocessed_grid_report;
 
 #[test]
 fn hpa_star_builder_preprocesses_through_neutral_contract() {
@@ -128,4 +139,55 @@ fn hpa_star_adapter_does_not_replace_online_pathfinder_surface() {
     assert!(online.is_found());
     assert!(prepared_result.is_found());
     assert_eq!(online.stats.path_cost, prepared_result.stats.path_cost);
+}
+
+#[test]
+fn preprocessed_grid_capture_report_matches_checked_in_artifact_after_normalizing_runtime_fields() {
+    let output_path = temp_output_path("preprocessed-grid-report");
+    capture_preprocessed_grid_report::capture_report(&output_path)
+        .expect("preprocessed grid report capture should succeed");
+
+    let generated_raw =
+        fs::read_to_string(&output_path).expect("generated report should be readable");
+    let checked_in_raw = fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+    )
+    .expect("checked-in prepared-grid report should be readable");
+
+    let mut generated: Value =
+        serde_json::from_str(&generated_raw).expect("generated report should parse as JSON");
+    let mut checked_in: Value =
+        serde_json::from_str(&checked_in_raw).expect("checked-in report should parse as JSON");
+
+    normalize_preprocessed_grid_report(&mut generated);
+    normalize_preprocessed_grid_report(&mut checked_in);
+
+    assert_eq!(
+        generated, checked_in,
+        "capture_preprocessed_grid_report should match the checked-in artifact"
+    );
+
+    fs::remove_file(output_path).expect("temporary report should be removable");
+}
+
+fn normalize_preprocessed_grid_report(report: &mut Value) {
+    report["captured_at_epoch_seconds"] = Value::from(0);
+
+    for scenario in report["scenarios"]
+        .as_array_mut()
+        .expect("report scenarios should be an array")
+    {
+        scenario["build_timing_ns"] = Value::from(0);
+        scenario["query_timing_ns"] = Value::from(0);
+    }
+}
+
+fn temp_output_path(prefix: &str) -> PathBuf {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("system time should be valid")
+        .as_nanos();
+
+    std::env::temp_dir().join(format!("{prefix}-{unique}.json"))
 }
