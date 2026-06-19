@@ -14,6 +14,8 @@ It extends exact and practical navmesh routing without replacing those APIs:
 - `DynamicPreparedNavmeshQuery::run` applies ordered updates, materializes the
   current state, rebuilds through the supplied `PreparedNavmeshBuilder`, and
   returns raw and rebuilt-prepared query results from that same snapshot
+- stale prepared state is cleared only by `DynamicPreparedNavmeshQuery::run`
+  after a successful rebuild-backed query
 
 The foundation deliberately does not implement arbitrary polygon edits, mesh
 carving, triangulation, tactical scoring, threat fields, local steering, or

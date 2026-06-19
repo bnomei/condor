@@ -98,10 +98,9 @@ fn rebuilt_prepared_navmesh_matches_raw_dynamic_snapshot() {
                 step.step_id
             );
 
-            state.mark_prepared_rebuilt();
             assert!(
-                !state.prepared_stale(),
-                "{} should clear stale status after rebuild acknowledgement",
+                state.prepared_stale(),
+                "{} should remain stale after a manual rebuild; only the rebuild-backed helper clears stale status",
                 step.step_id
             );
         }

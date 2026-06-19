@@ -547,7 +547,7 @@ impl DynamicNavmeshState {
         self.prepared_stale
     }
 
-    pub fn mark_prepared_rebuilt(&mut self) {
+    fn mark_prepared_rebuilt(&mut self) {
         self.prepared_stale = false;
     }
 
