@@ -6,13 +6,14 @@ use std::{
 };
 
 use condor::{
-    AStar, Pathfinder, PreparedGridSearch, PreprocessedGridBuilder, PreprocessedGridMetadata,
-    SearchStats, StaticPreparedGrid,
+    AStar, HPAStarBuilder, Pathfinder, PreparedGridSearch, PreprocessedGridBuilder,
+    PreprocessedGridMetadata, SearchStats, StaticPreparedGrid,
     benchmark_scenario_pack::{BenchmarkScenario, ScenarioPackKind},
 };
 use serde::Serialize;
 
 const MANIFEST_PATH: &str = "fixtures/benchmark_scenario_pack_v0.toml";
+const HPA_STAR_CLUSTER_SIZE: usize = 8;
 
 #[derive(Debug, Serialize)]
 struct PreprocessedGridReport {
@@ -23,11 +24,22 @@ struct PreprocessedGridReport {
     pack_id: String,
     manifest_path: String,
     captured_at_epoch_seconds: u64,
+    evidence_lanes: Vec<PreprocessedGridEvidenceLaneReport>,
     scenarios: Vec<PreprocessedGridScenarioReport>,
 }
 
 #[derive(Debug, Serialize)]
+struct PreprocessedGridEvidenceLaneReport {
+    evidence_lane: String,
+    builder_name: String,
+    query_algorithm: String,
+    role: String,
+    acceleration_claim: String,
+}
+
+#[derive(Debug, Serialize)]
 struct PreprocessedGridScenarioReport {
+    evidence_lane: String,
     benchmark_id: String,
     scenario_id: String,
     family: String,
@@ -75,20 +87,39 @@ fn main() -> Result<(), Box<dyn Error>> {
 pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let pack = ScenarioPackKind::Uniform.load()?;
     let scenarios = starter_scenarios(&pack.scenarios);
+    let hpa_star = HPAStarBuilder::new(HPA_STAR_CLUSTER_SIZE)?;
 
     let scenarios = scenarios
-        .into_iter()
-        .map(capture_scenario)
+        .iter()
+        .flat_map(|scenario| {
+            [
+                capture_prepared_scenario(
+                    "pass-through-static-baseline",
+                    "contract-proof",
+                    "none-pass-through-contract-proof",
+                    StaticPreparedGrid::builder(),
+                    scenario,
+                ),
+                capture_prepared_scenario(
+                    "hpa-star-consumer",
+                    "first-concrete-prepared-grid-consumer",
+                    "family-specific-hpa-star-consumer",
+                    hpa_star,
+                    scenario,
+                ),
+            ]
+        })
         .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
 
     let report = PreprocessedGridReport {
         format_version: 1,
-        algorithm: "static-prepared-grid".to_string(),
+        algorithm: "preprocessed-grid-foundation".to_string(),
         baseline_algorithm: "astar".to_string(),
-        acceleration_claim: "none-pass-through-contract-proof".to_string(),
+        acceleration_claim: "baseline-none-hpa-star-consumer-only".to_string(),
         pack_id: pack.pack_id,
         manifest_path: MANIFEST_PATH.to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        evidence_lanes: evidence_lanes(),
         scenarios,
     };
 
@@ -99,11 +130,15 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn capture_scenario(
+fn capture_prepared_scenario(
+    evidence_lane: &str,
+    benchmark_role: &str,
+    acceleration_claim: &str,
+    builder: impl PreprocessedGridBuilder,
     scenario: &BenchmarkScenario,
 ) -> Result<PreprocessedGridScenarioReport, Box<dyn Error>> {
     let build_started = Instant::now();
-    let prepared = StaticPreparedGrid::builder().preprocess(&scenario.grid)?;
+    let prepared = builder.preprocess(&scenario.grid)?;
     let build_timing_ns = build_started.elapsed().as_nanos();
 
     let query_started = Instant::now();
@@ -112,6 +147,7 @@ fn capture_scenario(
     let exact_result = AStar.search(&scenario.grid, scenario.request);
 
     Ok(PreprocessedGridScenarioReport {
+        evidence_lane: evidence_lane.to_string(),
         benchmark_id: scenario.benchmark_id(prepared.name()),
         scenario_id: scenario.scenario_id.clone(),
         family: scenario.family.clone(),
@@ -120,7 +156,10 @@ fn capture_scenario(
         height: scenario.height,
         movement_model: scenario.movement_model.clone(),
         cost_model: scenario.cost_model.clone(),
-        benchmark_reason: scenario.benchmark_reason.clone(),
+        benchmark_reason: format!(
+            "{}; {}; acceleration_claim={}",
+            benchmark_role, scenario.benchmark_reason, acceleration_claim
+        ),
         build_metadata: metadata_report(prepared.metadata()),
         build_timing_ns,
         query_timing_ns,
@@ -133,6 +172,26 @@ fn capture_scenario(
 
 fn starter_scenarios(scenarios: &[BenchmarkScenario]) -> Vec<&BenchmarkScenario> {
     scenarios.iter().take(4).collect()
+}
+
+fn evidence_lanes() -> Vec<PreprocessedGridEvidenceLaneReport> {
+    vec![
+        PreprocessedGridEvidenceLaneReport {
+            evidence_lane: "pass-through-static-baseline".to_string(),
+            builder_name: "static-prepared-grid".to_string(),
+            query_algorithm: "astar".to_string(),
+            role: "neutral contract proof with build metadata separated from query stats"
+                .to_string(),
+            acceleration_claim: "none".to_string(),
+        },
+        PreprocessedGridEvidenceLaneReport {
+            evidence_lane: "hpa-star-consumer".to_string(),
+            builder_name: "hpa-star".to_string(),
+            query_algorithm: "hpa-star".to_string(),
+            role: "first concrete consumer of the neutral prepared-grid contract".to_string(),
+            acceleration_claim: "family-specific-consumer-only".to_string(),
+        },
+    ]
 }
 
 fn metadata_report(metadata: &PreprocessedGridMetadata) -> PreprocessedGridMetadataReport {

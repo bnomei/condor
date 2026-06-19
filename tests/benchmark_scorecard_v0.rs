@@ -3,7 +3,7 @@ use condor::benchmark_scorecard::{BenchmarkScorecard, CoverageStatus};
 #[test]
 fn benchmark_scorecard_rows_are_stable() {
     let rows = BenchmarkScorecard::rows();
-    assert_eq!(rows.len(), 11);
+    assert_eq!(rows.len(), 13);
     assert!(
         rows.iter()
             .any(|row| row.surface.contains("Static grid search"))
@@ -38,5 +38,31 @@ fn benchmark_scorecard_rows_are_stable() {
         Some(
             "artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json"
         )
+    );
+    let prepared_baseline_row = rows
+        .iter()
+        .find(|row| row.surface == "Prepared static grid baseline (StaticPreparedGrid)")
+        .expect("prepared baseline row missing");
+    assert_eq!(
+        prepared_baseline_row.coverage_status,
+        CoverageStatus::CaptureOnly
+    );
+    assert!(
+        prepared_baseline_row
+            .rationale
+            .contains("without claiming acceleration")
+    );
+    let hpa_consumer_row = rows
+        .iter()
+        .find(|row| row.surface == "Prepared grid HPA* consumer (HPAStarBuilder)")
+        .expect("prepared HPA* consumer row missing");
+    assert_eq!(
+        hpa_consumer_row.artifact_path,
+        Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json")
+    );
+    assert!(
+        hpa_consumer_row
+            .rationale
+            .contains("first concrete prepared-grid consumer")
     );
 }

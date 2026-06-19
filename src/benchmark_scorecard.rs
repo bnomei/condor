@@ -57,7 +57,7 @@ pub struct BenchmarkScorecardRow {
     pub rationale: &'static str,
 }
 
-const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 11] = [
+const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 13] = [
     BenchmarkScorecardRow {
         surface: "Static grid search (AStar/Bfs)",
         coverage_status: CoverageStatus::Covered,
@@ -141,6 +141,22 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 11] = [
         capture_target: Some("field-d-star"),
         gap_note: None,
         rationale: "FieldDStar trace packs document the interpolated replanning lane but still rely on capture artifacts.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Prepared static grid baseline (StaticPreparedGrid)",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        capture_target: Some("capture_preprocessed_grid_report"),
+        gap_note: None,
+        rationale: "The preprocessed-grid report records the pass-through static baseline as a contract proof without claiming acceleration.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Prepared grid HPA* consumer (HPAStarBuilder)",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        capture_target: Some("capture_preprocessed_grid_report"),
+        gap_note: None,
+        rationale: "The same report labels HPA* separately as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration coverage.",
     },
     BenchmarkScorecardRow {
         surface: "Solver portfolio catalog",

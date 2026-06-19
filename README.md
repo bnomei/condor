@@ -85,7 +85,8 @@ println!("path cost: {:?}", result.stats.path_cost);
 
 This is a preprocess/query API for repeated static-grid requests. The starter
 baseline records build metadata separately from query `SearchStats` and does
-not claim acceleration.
+not claim acceleration. `HPAStarBuilder` is also exposed through the same
+neutral contract as the first concrete prepared-grid consumer.
 
 ```rust
 use condor::{
@@ -102,6 +103,10 @@ let result = prepared.search(SearchRequest::new(Point::new(0, 0), Point::new(7, 
 assert!(result.is_found());
 assert_eq!(prepared.metadata().builder_name, "static-prepared-grid");
 ```
+
+Run `cargo run --example capture_preprocessed_grid_report` to emit
+`artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json`. The
+report labels the pass-through baseline and HPA* consumer lanes separately.
 
 For weighted grids, use the same API and set traversal costs on open cells:
 
@@ -373,6 +378,7 @@ graphical playback. See
 - `cargo run --example capture_community_benchmark_atlas`
 - `cargo run --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`
 - `cargo run --example capture_benchmark_report -- navmesh polyanya`
+- `cargo run --example capture_preprocessed_grid_report`
 - `cargo run --bin condor-lab`
 - `cargo run --bin condor-lab -- --summary`
 
@@ -388,8 +394,9 @@ benchmarks.
 - [x] Add `condor-lab`, a read-only terminal workspace for browsing solver
       picks, consumer surfaces, benchmark coverage, stability rows, and atlas
       metadata.
-- [ ] Add faster preprocessed static-grid solver families such as subgoal,
-      hierarchical, and database-backed approaches.
+- [ ] Extend prepared static-grid solver evidence beyond the current neutral
+      baseline and HPA* consumer to families such as subgoal and database-backed
+      approaches.
 - [ ] Add multi-agent pathfinding support on top of standard benchmark
       assumptions and datasets.
 - [ ] Add dynamic and tactical navmesh routing, including update-aware mesh

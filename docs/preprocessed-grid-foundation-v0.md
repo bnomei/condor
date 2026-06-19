@@ -30,9 +30,11 @@ cargo run --example capture_preprocessed_grid_report
 ```
 
 writes `artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json`.
-The report includes build metadata, per-query stats, and simple wall-clock
-build/query timings for starter scenarios from
-`fixtures/benchmark_scenario_pack_v0.toml`. No separate
+The report labels the pass-through static baseline separately from the HPA*
+consumer lane. For each lane, it includes build metadata, per-query stats, and
+simple wall-clock build/query timings for starter scenarios from
+`fixtures/benchmark_scenario_pack_v0.toml`. The baseline lane is a contract
+proof only; it does not claim acceleration. No separate
 `fixtures/preprocessed_grid_pack_v0.toml` is needed for this foundation slice
 because the existing uniform scenario pack already covers the pass-through
 contract proof.
@@ -50,9 +52,13 @@ The adapter carries `PreprocessedGridMetadata` beside the existing prepared HPA*
 state so build-time facts remain separate from per-query `SearchStats`.
 `Pathfinder` is unchanged.
 
+The same capture report records HPA* under an `hpa-star-consumer` evidence lane
+so consumers can distinguish the first concrete adapter from the neutral static
+baseline.
+
 ## Future Descendants
 
 Future prepared-grid descendants can implement the same neutral contract while
 keeping their family-specific internals private. Subgoal graphs, compressed path
-databases, and new hierarchical acceleration families are intentionally outside
-this foundation.
+databases, broad prepared-grid acceleration coverage, and new hierarchical
+acceleration families are intentionally outside this foundation.

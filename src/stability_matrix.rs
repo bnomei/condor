@@ -54,7 +54,7 @@ pub struct StabilityMatrixRow {
     pub note: Option<&'static str>,
 }
 
-const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 11] = [
+const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 13] = [
     StabilityMatrixRow {
         surface: "Static grid search (AStar/Bfs)",
         stability_class: StabilityClass::Stable,
@@ -133,6 +133,30 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 11] = [
             "capture target field-d-star",
         ],
         note: Some("FieldDStar remains watch-only until the interpolated lane settles further."),
+    },
+    StabilityMatrixRow {
+        surface: "Prepared static grid baseline (StaticPreparedGrid)",
+        stability_class: StabilityClass::Supporting,
+        entrypoint: "StaticPreparedGrid",
+        evidence: &[
+            "docs/preprocessed-grid-foundation-v0.md",
+            "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
+        ],
+        note: Some(
+            "This is a pass-through contract proof with separated build metadata, not an acceleration claim.",
+        ),
+    },
+    StabilityMatrixRow {
+        surface: "Prepared grid HPA* consumer (HPAStarBuilder)",
+        stability_class: StabilityClass::WatchOnly,
+        entrypoint: "HPAStarBuilder",
+        evidence: &[
+            "docs/preprocessed-grid-foundation-v0.md",
+            "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
+        ],
+        note: Some(
+            "HPA* is the first concrete prepared-grid consumer; broader prepared-grid acceleration families remain outside this foundation.",
+        ),
     },
     StabilityMatrixRow {
         surface: "Solver portfolio catalog",
