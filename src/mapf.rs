@@ -1,6 +1,9 @@
 //! Solver-independent multi-agent pathfinding model and validation.
 
-use std::{collections::BTreeMap, error::Error};
+use std::{
+    collections::{BTreeMap, BTreeSet, VecDeque},
+    error::Error,
+};
 
 use serde::Deserialize;
 
@@ -58,6 +61,194 @@ impl MapfProblem {
     pub fn validate_plan(&self, plan: &MapfPlan) -> MapfValidationReport {
         validate_mapf_plan(self, plan)
     }
+}
+
+/// Deterministic fixed-order reservation-table starter baseline for MAPF problems.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MapfStarterPlanner {
+    max_timesteps: usize,
+}
+
+impl MapfStarterPlanner {
+    /// Creates a bounded starter planner with an inclusive maximum timestep.
+    #[must_use]
+    pub const fn new(max_timesteps: usize) -> Self {
+        Self { max_timesteps }
+    }
+
+    #[must_use]
+    pub const fn max_timesteps(self) -> usize {
+        self.max_timesteps
+    }
+
+    /// Plans agents in problem order and validates the final plan before reporting success.
+    #[must_use]
+    pub fn plan(&self, problem: &MapfProblem) -> MapfStarterPlannerResult {
+        let mut reservations = ReservationTable::default();
+        let mut planned_paths = Vec::with_capacity(problem.agents.len());
+
+        for agent in &problem.agents {
+            let Some(path) = self.plan_agent_path(problem, agent, &reservations) else {
+                return MapfStarterPlannerResult::failed(
+                    MapfStarterPlannerFailure::NoPathWithinHorizon {
+                        agent_id: agent.agent_id.clone(),
+                        max_timesteps: self.max_timesteps,
+                    },
+                    MapfPlan::new(planned_paths),
+                );
+            };
+
+            reservations.reserve_path(&path, self.max_timesteps);
+            planned_paths.push(MapfAgentPath::new(
+                agent.agent_id.clone(),
+                pad_path_to_horizon(path, self.max_timesteps),
+            ));
+        }
+
+        let plan = MapfPlan::new(planned_paths);
+        let validation = problem.validate_plan(&plan);
+        if validation.valid {
+            MapfStarterPlannerResult::solved(plan, validation)
+        } else {
+            MapfStarterPlannerResult::failed(
+                MapfStarterPlannerFailure::UnvalidatedPlan { validation },
+                plan,
+            )
+        }
+    }
+
+    fn plan_agent_path(
+        &self,
+        problem: &MapfProblem,
+        agent: &MapfAgent,
+        reservations: &ReservationTable,
+    ) -> Option<Vec<Point>> {
+        if !problem.grid.is_walkable(agent.start) || !problem.grid.is_walkable(agent.goal) {
+            return None;
+        }
+        if reservations.vertex_reserved(0, agent.start) {
+            return None;
+        }
+
+        let start_state = TimedPoint {
+            timestep: 0,
+            point: agent.start,
+        };
+        let mut frontier = VecDeque::from([start_state]);
+        let mut parents = BTreeMap::from([(start_state, None)]);
+
+        while let Some(state) = frontier.pop_front() {
+            if state.point == agent.goal
+                && reservations.vertex_available_from(
+                    state.timestep,
+                    agent.goal,
+                    self.max_timesteps,
+                )
+            {
+                return Some(reconstruct_timed_path(state, &parents));
+            }
+
+            if state.timestep >= self.max_timesteps {
+                continue;
+            }
+
+            for next_point in ordered_mapf_moves(&problem.grid, state.point, agent.goal) {
+                let next_state = TimedPoint {
+                    timestep: state.timestep + 1,
+                    point: next_point,
+                };
+                if parents.contains_key(&next_state)
+                    || !reservations.transition_allowed(state.timestep + 1, state.point, next_point)
+                {
+                    continue;
+                }
+
+                parents.insert(next_state, Some(state));
+                frontier.push_back(next_state);
+            }
+        }
+
+        None
+    }
+}
+
+impl Default for MapfStarterPlanner {
+    fn default() -> Self {
+        Self::new(64)
+    }
+}
+
+/// Result from the bounded MAPF starter planner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MapfStarterPlannerResult {
+    pub outcome: MapfStarterPlannerOutcome,
+}
+
+impl MapfStarterPlannerResult {
+    #[must_use]
+    pub const fn is_solved(&self) -> bool {
+        matches!(self.outcome, MapfStarterPlannerOutcome::Solved { .. })
+    }
+
+    #[must_use]
+    pub const fn plan(&self) -> Option<&MapfPlan> {
+        match &self.outcome {
+            MapfStarterPlannerOutcome::Solved { plan, .. } => Some(plan),
+            MapfStarterPlannerOutcome::Failed { partial_plan, .. } => Some(partial_plan),
+        }
+    }
+
+    #[must_use]
+    pub const fn validation_report(&self) -> Option<&MapfValidationReport> {
+        match &self.outcome {
+            MapfStarterPlannerOutcome::Solved { validation, .. } => Some(validation),
+            MapfStarterPlannerOutcome::Failed {
+                reason: MapfStarterPlannerFailure::UnvalidatedPlan { validation, .. },
+                ..
+            } => Some(validation),
+            MapfStarterPlannerOutcome::Failed { .. } => None,
+        }
+    }
+
+    fn solved(plan: MapfPlan, validation: MapfValidationReport) -> Self {
+        Self {
+            outcome: MapfStarterPlannerOutcome::Solved { plan, validation },
+        }
+    }
+
+    fn failed(reason: MapfStarterPlannerFailure, partial_plan: MapfPlan) -> Self {
+        Self {
+            outcome: MapfStarterPlannerOutcome::Failed {
+                reason,
+                partial_plan,
+            },
+        }
+    }
+}
+
+/// Explicit solved or failed starter-planner outcome.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MapfStarterPlannerOutcome {
+    Solved {
+        plan: MapfPlan,
+        validation: MapfValidationReport,
+    },
+    Failed {
+        reason: MapfStarterPlannerFailure,
+        partial_plan: MapfPlan,
+    },
+}
+
+/// Explicit bounded-failure reason for the starter planner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MapfStarterPlannerFailure {
+    NoPathWithinHorizon {
+        agent_id: String,
+        max_timesteps: usize,
+    },
+    UnvalidatedPlan {
+        validation: MapfValidationReport,
+    },
 }
 
 /// Time-indexed path for one agent.
@@ -215,6 +406,94 @@ pub struct MapfFixturePack {
 /// Loads the built-in Condor-owned MAPF starter fixture pack.
 pub fn load_mapf_fixture_pack() -> Result<MapfFixturePack, Box<dyn Error>> {
     load_mapf_fixture_pack_from_str(MAPF_MANIFEST)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct TimedPoint {
+    timestep: usize,
+    point: Point,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct ReservationTable {
+    vertices: BTreeSet<(usize, Point)>,
+    edges: BTreeSet<(usize, Point, Point)>,
+}
+
+impl ReservationTable {
+    fn reserve_path(&mut self, path: &[Point], max_timesteps: usize) {
+        let Some(&last) = path.last() else {
+            return;
+        };
+
+        for timestep in 0..=max_timesteps {
+            let point = path.get(timestep).copied().unwrap_or(last);
+            self.vertices.insert((timestep, point));
+
+            if timestep > 0 {
+                let previous = path.get(timestep - 1).copied().unwrap_or(last);
+                self.edges.insert((timestep, previous, point));
+            }
+        }
+    }
+
+    fn vertex_reserved(&self, timestep: usize, point: Point) -> bool {
+        self.vertices.contains(&(timestep, point))
+    }
+
+    fn vertex_available_from(
+        &self,
+        start_timestep: usize,
+        point: Point,
+        max_timestep: usize,
+    ) -> bool {
+        (start_timestep..=max_timestep).all(|timestep| !self.vertex_reserved(timestep, point))
+    }
+
+    fn transition_allowed(&self, timestep: usize, from: Point, to: Point) -> bool {
+        !self.vertex_reserved(timestep, to) && !self.edges.contains(&(timestep, to, from))
+    }
+}
+
+fn ordered_mapf_moves(grid: &Grid, current: Point, goal: Point) -> Vec<Point> {
+    let mut candidates = Vec::with_capacity(5);
+    candidates.push(current);
+    candidates.extend(grid.neighbors4(current));
+    candidates.sort_by_key(|point| (manhattan_distance(*point, goal), *point));
+    candidates
+}
+
+fn reconstruct_timed_path(
+    end_state: TimedPoint,
+    parents: &BTreeMap<TimedPoint, Option<TimedPoint>>,
+) -> Vec<Point> {
+    let mut states = vec![end_state];
+    let mut current = end_state;
+
+    while let Some(parent) = parents
+        .get(&current)
+        .expect("timed path reconstruction requires known states")
+    {
+        states.push(*parent);
+        current = *parent;
+    }
+
+    states.reverse();
+    states.into_iter().map(|state| state.point).collect()
+}
+
+fn pad_path_to_horizon(mut path: Vec<Point>, max_timesteps: usize) -> Vec<Point> {
+    let target_len = max_timesteps + 1;
+    let last = path
+        .last()
+        .copied()
+        .expect("planned agent paths always include a start point");
+    path.resize(target_len, last);
+    path
+}
+
+fn manhattan_distance(from: Point, to: Point) -> usize {
+    from.x.abs_diff(to.x) + from.y.abs_diff(to.y)
 }
 
 fn validate_mapf_plan(problem: &MapfProblem, plan: &MapfPlan) -> MapfValidationReport {

@@ -1,6 +1,6 @@
 use std::error::Error;
 
-use condor::{MapfConflict, load_mapf_fixture_pack};
+use condor::{MapfConflict, load_mapf_fixture_pack, mapf::MapfStarterPlanner};
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -8,7 +8,15 @@ struct MapfValidationCapture {
     format_version: u32,
     pack_id: String,
     manifest_path: String,
+    starter_planner: MapfStarterPlannerRow,
     fixtures: Vec<MapfFixtureRow>,
+}
+
+#[derive(Debug, Serialize)]
+struct MapfStarterPlannerRow {
+    label: String,
+    max_timesteps: usize,
+    caveat: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -41,6 +49,7 @@ struct MapfProvenanceRow {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let pack = load_mapf_fixture_pack()?;
+    let starter_planner = MapfStarterPlanner::default();
     let mut fixtures = Vec::new();
 
     for fixture in &pack.fixtures {
@@ -67,6 +76,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         format_version: 1,
         pack_id: pack.pack_id,
         manifest_path: "fixtures/mapf_fixture_pack_v0.toml".to_string(),
+        starter_planner: MapfStarterPlannerRow {
+            label: "fixed-order reservation-table starter baseline".to_string(),
+            max_timesteps: starter_planner.max_timesteps(),
+            caveat: "bounded baseline only; not complete, optimal, or benchmark-comparable"
+                .to_string(),
+        },
         fixtures,
     };
 

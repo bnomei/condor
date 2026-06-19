@@ -16,9 +16,23 @@ Use:
 - `condor::MapfValidationReport`
 - `condor::MapfFixturePack`
 - `condor::load_mapf_fixture_pack()`
+- `condor::mapf::MapfStarterPlanner`
+- `condor::mapf::MapfStarterPlannerResult`
 
 The fixture pack lives at `fixtures/mapf_fixture_pack_v0.toml` and contains
 Condor-owned starter cases only.
+
+## Starter planner
+
+`MapfStarterPlanner` is a deterministic fixed-order reservation-table starter
+baseline. It plans agents in `MapfProblem::agents` order, reserves occupied
+vertices and directed edge transitions from earlier agents, permits waits and
+4-way cardinal moves, and stops at an explicit finite horizon.
+
+The planner returns an explicit failed outcome when no bounded plan is found.
+Solved outcomes carry a normal `MapfPlan` plus the `MapfValidationReport`
+returned by the foundation validator. The baseline is intended as a conservative
+starter planner, not a complete, optimal, or benchmark-comparable MAPF solver.
 
 ## Assumptions
 
@@ -49,7 +63,8 @@ cargo run --example capture_mapf_report
 
 The example prints JSON with fixture id, agent count, grid size, validity,
 conflict summaries, makespan, sum of costs, and provenance for each starter
-fixture.
+fixture. It also labels the available planner as the fixed-order reservation
+table starter baseline with its bounded horizon and non-goal caveat.
 
 ## Non-goals
 
