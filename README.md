@@ -413,8 +413,8 @@ and can be regenerated with
 ## Condor Lab TUI
 
 Condor includes a read-only terminal lab for repeated inspection of the current
-solver picks, consumer surfaces, benchmark coverage, stability rows, and
-community atlas families and scenarios.
+solver picks, consumer surfaces, benchmark coverage, benchmark progress,
+stability rows, and community atlas families and scenarios.
 
 Run the full-screen TUI:
 

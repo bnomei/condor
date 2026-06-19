@@ -1,7 +1,8 @@
 # Condor Lab TUI v0
 
 `condor-lab` is a read-only terminal lab over Condor's current public catalog,
-benchmark, stability, and community atlas surfaces.
+benchmark coverage, benchmark progress, stability, and community atlas
+surfaces.
 
 ## Launch
 
@@ -40,6 +41,7 @@ Summary mode and the full-screen TUI use the same model sections:
 - Solver Picks from `SolverPortfolio::catalog()`
 - Consumer Surfaces from `ConsumerSurfaceIndex::catalog()`
 - Benchmark Coverage from `BenchmarkScorecard::rows()`
+- Benchmark Progress from `BenchmarkProgressTracker::rows()`
 - Stability from `StabilityMatrix::rows()`
 - Atlas Families from `CommunityBenchmarkAtlas::families()`
 - Atlas Scenarios from `CommunityBenchmarkAtlas::scenario_index()`

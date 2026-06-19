@@ -1,7 +1,8 @@
-//! Read-only model and summary foundation for the `condor-lab` terminal lab.
+//! Read-only model, summary, and full-screen TUI for the `condor-lab` terminal lab.
 //!
-//! The full-screen renderer is intentionally staged separately. This module
-//! owns the catalog adapters and pure navigation state that renderer will use.
+//! The lab browses solver picks, consumer surfaces, benchmark coverage,
+//! benchmark progress, stability, and community atlas rows through the same
+//! transient catalog model. It does not execute benchmarks or mutate artifacts.
 
 mod app;
 mod model;
