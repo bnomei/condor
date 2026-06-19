@@ -18,8 +18,10 @@ name = "condor"
 bench = false
 
 [dependencies]
+crossterm = "0.28.1"
 glam = "0.30.8"
 polyanya = { version = "0.16.1", default-features = false }
+ratatui = "0.29.0"
 serde = { version = "1.0", features = ["derive"] }
 toml = "0.8.23"
 

@@ -299,6 +299,38 @@ The canonical machine-readable export is described in
 and can be regenerated with
 [`examples/capture_community_benchmark_atlas.rs`](examples/capture_community_benchmark_atlas.rs).
 
+## Condor Lab TUI
+
+Condor includes a read-only terminal lab for repeated inspection of the current
+solver picks, consumer surfaces, benchmark coverage, stability rows, and
+community atlas families and scenarios.
+
+Run the full-screen TUI:
+
+```sh
+cargo run --bin condor-lab
+```
+
+Run the deterministic noninteractive summary:
+
+```sh
+cargo run --bin condor-lab -- --summary
+```
+
+Run help:
+
+```sh
+cargo run --bin condor-lab -- --help
+```
+
+The TUI exposes section-specific details, including available documentation
+paths, example commands, benchmark artifacts, capture targets, explicit
+`covered`, `capture-only`, `gap`, `stable`, `watch-only`, and `supporting`
+statuses, and atlas provenance notes. It does not execute benchmarks, mutate
+artifacts, download datasets, claim upstream benchmark parity, or perform
+graphical playback. See
+[`docs/condor-lab-tui-v0.md`](docs/condor-lab-tui-v0.md).
+
 ## Useful Commands
 
 - `cargo test`
@@ -312,6 +344,8 @@ and can be regenerated with
 - `cargo run --example capture_community_benchmark_atlas`
 - `cargo run --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`
 - `cargo run --example capture_benchmark_report -- navmesh polyanya`
+- `cargo run --bin condor-lab`
+- `cargo run --bin condor-lab -- --summary`
 
 ## Roadmap
 
@@ -322,8 +356,9 @@ benchmarks.
 - [ ] Broaden the benchmark atlas with further derived families informed by
       community datasets such as Moving AI and cross-representation sets like
       Iron Harvest.
-- [ ] Add `condor lab`, an interactive terminal workspace for browsing
-      fixtures, solver picks, captures, and benchmark artifacts.
+- [x] Add `condor-lab`, a read-only terminal workspace for browsing solver
+      picks, consumer surfaces, benchmark coverage, stability rows, and atlas
+      metadata.
 - [ ] Add faster preprocessed static-grid solver families such as subgoal,
       hierarchical, and database-backed approaches.
 - [ ] Add multi-agent pathfinding support on top of standard benchmark

@@ -47,6 +47,7 @@ pub mod benchmark_capture;
 pub mod benchmark_scenario_pack;
 pub mod benchmark_scorecard;
 pub mod community_benchmark_atlas;
+pub mod condor_lab;
 pub mod consumer_surface_index;
 pub mod continuous;
 pub mod grid;
