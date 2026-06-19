@@ -1,0 +1,307 @@
+{
+  "format_version": 1,
+  "algorithm": "preprocessed-grid-foundation",
+  "baseline_algorithm": "astar",
+  "acceleration_claim": "baseline-none-hpa-star-consumer-only",
+  "pack_id": "scenario-pack-v0-alpha",
+  "manifest_path": "fixtures/benchmark_scenario_pack_v0.toml",
+  "captured_at_epoch_seconds": 1781866176,
+  "evidence_lanes": [
+    {
+      "evidence_lane": "pass-through-static-baseline",
+      "builder_name": "static-prepared-grid",
+      "query_algorithm": "astar",
+      "role": "neutral contract proof with build metadata separated from query stats",
+      "acceleration_claim": "none"
+    },
+    {
+      "evidence_lane": "hpa-star-consumer",
+      "builder_name": "hpa-star",
+      "query_algorithm": "hpa-star",
+      "role": "first concrete consumer of the neutral prepared-grid contract",
+      "acceleration_claim": "family-specific-consumer-only"
+    }
+  ],
+  "scenarios": [
+    {
+      "evidence_lane": "pass-through-static-baseline",
+      "benchmark_id": "static-prepared-grid/corpus/synthetic-density/corpus-density-96",
+      "scenario_id": "corpus-density-96",
+      "family": "synthetic-density",
+      "slice": "corpus",
+      "width": 96,
+      "height": 96,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "contract-proof; Density-driven Tier 1 synthetic comparison case; acceleration_claim=none-pass-through-contract-proof",
+      "build_metadata": {
+        "builder_name": "static-prepared-grid",
+        "query_algorithm": "astar",
+        "width": 96,
+        "height": 96,
+        "cell_count": 9216,
+        "walkable_cell_count": 6545,
+        "blocked_cell_count": 2671,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 265250,
+      "query_timing_ns": 241708,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 191,
+        "path_cost": 190
+      },
+      "exact_query_stats": {
+        "visited_nodes": 191,
+        "path_cost": 190
+      }
+    },
+    {
+      "evidence_lane": "hpa-star-consumer",
+      "benchmark_id": "hpa-star/corpus/synthetic-density/corpus-density-96",
+      "scenario_id": "corpus-density-96",
+      "family": "synthetic-density",
+      "slice": "corpus",
+      "width": 96,
+      "height": 96,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "first-concrete-prepared-grid-consumer; Density-driven Tier 1 synthetic comparison case; acceleration_claim=family-specific-hpa-star-consumer",
+      "build_metadata": {
+        "builder_name": "hpa-star",
+        "query_algorithm": "hpa-star",
+        "width": 96,
+        "height": 96,
+        "cell_count": 9216,
+        "walkable_cell_count": 6545,
+        "blocked_cell_count": 2671,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 95873208,
+      "query_timing_ns": 6125708,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 1150,
+        "path_cost": 192
+      },
+      "exact_query_stats": {
+        "visited_nodes": 191,
+        "path_cost": 190
+      }
+    },
+    {
+      "evidence_lane": "pass-through-static-baseline",
+      "benchmark_id": "static-prepared-grid/corpus/synthetic-rooms/corpus-rooms-84x60",
+      "scenario_id": "corpus-rooms-84x60",
+      "family": "synthetic-rooms",
+      "slice": "corpus",
+      "width": 84,
+      "height": 60,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "contract-proof; Structural Tier 1 rooms-and-corridors case; acceleration_claim=none-pass-through-contract-proof",
+      "build_metadata": {
+        "builder_name": "static-prepared-grid",
+        "query_algorithm": "astar",
+        "width": 84,
+        "height": 60,
+        "cell_count": 5040,
+        "walkable_cell_count": 4698,
+        "blocked_cell_count": 342,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 145458,
+      "query_timing_ns": 5754125,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 4000,
+        "path_cost": 400
+      },
+      "exact_query_stats": {
+        "visited_nodes": 4000,
+        "path_cost": 400
+      }
+    },
+    {
+      "evidence_lane": "hpa-star-consumer",
+      "benchmark_id": "hpa-star/corpus/synthetic-rooms/corpus-rooms-84x60",
+      "scenario_id": "corpus-rooms-84x60",
+      "family": "synthetic-rooms",
+      "slice": "corpus",
+      "width": 84,
+      "height": 60,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "first-concrete-prepared-grid-consumer; Structural Tier 1 rooms-and-corridors case; acceleration_claim=family-specific-hpa-star-consumer",
+      "build_metadata": {
+        "builder_name": "hpa-star",
+        "query_algorithm": "hpa-star",
+        "width": 84,
+        "height": 60,
+        "cell_count": 5040,
+        "walkable_cell_count": 4698,
+        "blocked_cell_count": 342,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 28356625,
+      "query_timing_ns": 1767625,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 414,
+        "path_cost": 400
+      },
+      "exact_query_stats": {
+        "visited_nodes": 4000,
+        "path_cost": 400
+      }
+    },
+    {
+      "evidence_lane": "pass-through-static-baseline",
+      "benchmark_id": "static-prepared-grid/corpus/structured-warehouse/corpus-warehouse-96x64",
+      "scenario_id": "corpus-warehouse-96x64",
+      "family": "structured-warehouse",
+      "slice": "corpus",
+      "width": 96,
+      "height": 64,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "contract-proof; Tier 2 structured synthetic warehouse case; acceleration_claim=none-pass-through-contract-proof",
+      "build_metadata": {
+        "builder_name": "static-prepared-grid",
+        "query_algorithm": "astar",
+        "width": 96,
+        "height": 64,
+        "cell_count": 6144,
+        "walkable_cell_count": 5304,
+        "blocked_cell_count": 840,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 184917,
+      "query_timing_ns": 223750,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 159,
+        "path_cost": 158
+      },
+      "exact_query_stats": {
+        "visited_nodes": 159,
+        "path_cost": 158
+      }
+    },
+    {
+      "evidence_lane": "hpa-star-consumer",
+      "benchmark_id": "hpa-star/corpus/structured-warehouse/corpus-warehouse-96x64",
+      "scenario_id": "corpus-warehouse-96x64",
+      "family": "structured-warehouse",
+      "slice": "corpus",
+      "width": 96,
+      "height": 64,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "first-concrete-prepared-grid-consumer; Tier 2 structured synthetic warehouse case; acceleration_claim=family-specific-hpa-star-consumer",
+      "build_metadata": {
+        "builder_name": "hpa-star",
+        "query_algorithm": "hpa-star",
+        "width": 96,
+        "height": 64,
+        "cell_count": 6144,
+        "walkable_cell_count": 5304,
+        "blocked_cell_count": 840,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 58966834,
+      "query_timing_ns": 3430875,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 585,
+        "path_cost": 158
+      },
+      "exact_query_stats": {
+        "visited_nodes": 159,
+        "path_cost": 158
+      }
+    },
+    {
+      "evidence_lane": "pass-through-static-baseline",
+      "benchmark_id": "static-prepared-grid/corpus/synthetic-chokepoint/corpus-gap-wall-128",
+      "scenario_id": "corpus-gap-wall-128",
+      "family": "synthetic-chokepoint",
+      "slice": "corpus",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "contract-proof; Preserve the existing bootstrap choke-point benchmark; acceleration_claim=none-pass-through-contract-proof",
+      "build_metadata": {
+        "builder_name": "static-prepared-grid",
+        "query_algorithm": "astar",
+        "width": 128,
+        "height": 128,
+        "cell_count": 16384,
+        "walkable_cell_count": 16257,
+        "blocked_cell_count": 127,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 515750,
+      "query_timing_ns": 462666,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 255,
+        "path_cost": 254
+      },
+      "exact_query_stats": {
+        "visited_nodes": 255,
+        "path_cost": 254
+      }
+    },
+    {
+      "evidence_lane": "hpa-star-consumer",
+      "benchmark_id": "hpa-star/corpus/synthetic-chokepoint/corpus-gap-wall-128",
+      "scenario_id": "corpus-gap-wall-128",
+      "family": "synthetic-chokepoint",
+      "slice": "corpus",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "first-concrete-prepared-grid-consumer; Preserve the existing bootstrap choke-point benchmark; acceleration_claim=family-specific-hpa-star-consumer",
+      "build_metadata": {
+        "builder_name": "hpa-star",
+        "query_algorithm": "hpa-star",
+        "width": 128,
+        "height": 128,
+        "cell_count": 16384,
+        "walkable_cell_count": 16257,
+        "blocked_cell_count": 127,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 84598125,
+      "query_timing_ns": 5963917,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 1018,
+        "path_cost": 254
+      },
+      "exact_query_stats": {
+        "visited_nodes": 255,
+        "path_cost": 254
+      }
+    }
+  ]
+}
