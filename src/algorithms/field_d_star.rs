@@ -28,6 +28,22 @@ use crate::{
 
 const EPSILON: f64 = 1e-9;
 
+/// Interpolated dynamic replanner over a weighted grid.
+///
+/// # Optimality contract (approximation)
+///
+/// `Found` results are the least-cost path over a **restricted candidate
+/// graph** — the start, the goal, and walkable cell centers, connected by
+/// axis-aligned hops plus a direct start↔goal edge — scored with the
+/// configured [`InterpolatedTraversalCostModel`]. This is *not* the global
+/// continuous optimum: under `CellLengthWeightedV0` the cost integrates
+/// per-cell weights along arbitrary segments, so a truly optimal route may
+/// hug cell boundaries (refracting at weight discontinuities, à la the
+/// weighted-region problem) through points the candidate graph never
+/// represents. On strongly asymmetric weightings with endpoints near cell
+/// boundaries, the reported path and cost can therefore exceed the true
+/// minimum. Callers needing a certified continuous optimum must brute-force
+/// or densely sample boundaries with [`interpolated_segment_cost`] instead.
 pub struct FieldDStar {
     grid: Option<Grid>,
     request: Option<InterpolatedSearchRequest>,
@@ -120,6 +136,15 @@ impl InterpolatedMovingGoalReplanner for FieldDStar {
     }
 }
 
+/// Least-cost path over the restricted candidate graph (start, goal, and
+/// walkable cell centers, linked by axis-aligned hops plus a direct
+/// start↔goal edge).
+///
+/// This is an approximation of the continuous optimum under the weighted
+/// interpolation model, not a global shortest path — see the optimality
+/// contract on [`FieldDStar`]. The candidate node set deliberately excludes
+/// boundary-hugging waypoints, so the returned path is optimal *only* with
+/// respect to this node set.
 fn shortest_interpolated_path(
     grid: &Grid,
     request: InterpolatedSearchRequest,
