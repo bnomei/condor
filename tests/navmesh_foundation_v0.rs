@@ -238,3 +238,29 @@ fn query_routes_through_overlapping_cell_that_connects_to_goal() {
         "expected Connected via overlapping cell, got {result:?}"
     );
 }
+
+#[test]
+fn path_is_walkable_accepts_zero_length_wait_step() {
+    // A path with duplicate consecutive vertices is a zero-length wait step;
+    // since segment_is_walkable(p, p) is true for a covered point,
+    // path_is_walkable([p, p]) must be true (matching grid semantics).
+    let navmesh = Navmesh::new(
+        vec![NavmeshCell::new(
+            "cell",
+            vec![
+                Point2::new(0.0, 0.0),
+                Point2::new(4.0, 0.0),
+                Point2::new(4.0, 4.0),
+                Point2::new(0.0, 4.0),
+            ],
+        )],
+        Vec::new(),
+    );
+    navmesh.validate().expect("single cell navmesh is valid");
+
+    let point = Point2::new(2.0, 2.0);
+    assert!(navmesh.segment_is_walkable(point, point));
+    assert!(navmesh.path_is_walkable(&[point, point]));
+    // A longer path containing a wait step is also walkable.
+    assert!(navmesh.path_is_walkable(&[Point2::new(1.0, 1.0), point, point, Point2::new(3.0, 3.0)]));
+}

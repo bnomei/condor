@@ -358,7 +358,10 @@ impl Navmesh {
         }
 
         for pair in path.windows(2) {
-            if points_equal(pair[0], pair[1]) || !self.segment_is_walkable(pair[0], pair[1]) {
+            // Equal consecutive vertices are zero-length wait steps; defer to
+            // segment_is_walkable (which accepts a covered degenerate segment),
+            // matching grid path_is_walkable semantics instead of hard-rejecting.
+            if !self.segment_is_walkable(pair[0], pair[1]) {
                 return false;
             }
         }
