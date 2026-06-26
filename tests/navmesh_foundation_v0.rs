@@ -182,3 +182,59 @@ fn query_does_not_panic_on_out_of_bounds_portal_indices() {
 
     assert!(matches!(result, NavmeshQueryResult::NoPath { .. }));
 }
+
+#[test]
+fn query_routes_through_overlapping_cell_that_connects_to_goal() {
+    // Cells 0 and 1 occupy the same [0,2]x[0,2] region (overlap). Only cell 1
+    // has a portal to goal cell 2. A query starting in the overlap must report
+    // Connected by routing through cell 1, not NoPath from arbitrarily picking
+    // cell 0.
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new(
+                "overlap-a",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(2.0, 0.0),
+                    Point2::new(2.0, 2.0),
+                    Point2::new(0.0, 2.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "overlap-b",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(2.0, 0.0),
+                    Point2::new(2.0, 2.0),
+                    Point2::new(0.0, 2.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "goal-c",
+                vec![
+                    Point2::new(2.0, 0.0),
+                    Point2::new(4.0, 0.0),
+                    Point2::new(4.0, 2.0),
+                    Point2::new(2.0, 2.0),
+                ],
+            ),
+        ],
+        vec![NavmeshPortal {
+            left_cell: 1,
+            right_cell: 2,
+            start: Point2::new(2.0, 0.0),
+            end: Point2::new(2.0, 2.0),
+        }],
+    );
+
+    navmesh.validate().expect("overlapping cells are permitted");
+
+    let result = navmesh.query(NavmeshQuery::new(
+        Point2::new(1.0, 1.0),
+        Point2::new(3.0, 1.0),
+    ));
+    assert!(
+        matches!(result, NavmeshQueryResult::Connected { .. }),
+        "expected Connected via overlapping cell, got {result:?}"
+    );
+}
