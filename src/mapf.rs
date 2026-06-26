@@ -70,9 +70,27 @@ pub struct MapfStarterPlanner {
 }
 
 impl MapfStarterPlanner {
+    /// Practical upper bound on the inclusive maximum timestep.
+    ///
+    /// Goal acceptance (`vertex_available_from`), reservation
+    /// (`reserve_path`), and horizon padding (`pad_path_to_horizon`) all
+    /// iterate or allocate proportionally to `max_timesteps`. Without a
+    /// ceiling, a horizon near `usize::MAX` causes effectively unbounded
+    /// iteration (CPU exhaustion) and overflows `max_timesteps + 1` during
+    /// padding. Horizons above this constant are saturated to it in `new`.
+    pub const MAX_TIMESTEPS: usize = 1 << 20;
+
     /// Creates a bounded starter planner with an inclusive maximum timestep.
+    ///
+    /// `max_timesteps` is saturated to [`Self::MAX_TIMESTEPS`] so the planner
+    /// stays bounded for any caller-supplied horizon.
     #[must_use]
     pub const fn new(max_timesteps: usize) -> Self {
+        let max_timesteps = if max_timesteps > Self::MAX_TIMESTEPS {
+            Self::MAX_TIMESTEPS
+        } else {
+            max_timesteps
+        };
         Self { max_timesteps }
     }
 
