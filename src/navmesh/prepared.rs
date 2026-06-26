@@ -140,8 +140,17 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
             portals_from[portal.left_cell].push(portal);
             portals_from[portal.right_cell].push(portal);
 
-            portal_lookup.insert((portal.left_cell, portal.right_cell), portal);
-            portal_lookup.insert((portal.right_cell, portal.left_cell), portal);
+            // First-portal-wins for duplicate cell pairs, so `portal_between`
+            // (and the TRA* waypoint caches keyed on it) agrees with
+            // NavmeshCorridor::from_cells, which selects the first matching
+            // portal via `.find()`. Last-insert-wins here would seed waypoints
+            // from a different portal than the corridor actually traverses.
+            portal_lookup
+                .entry((portal.left_cell, portal.right_cell))
+                .or_insert(portal);
+            portal_lookup
+                .entry((portal.right_cell, portal.left_cell))
+                .or_insert(portal);
         }
 
         Ok(StaticPreparedNavmesh {
@@ -187,5 +196,73 @@ impl PreparedNavmesh for StaticPreparedNavmesh {
 
     fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<NavmeshPortal> {
         self.portal_lookup.get(&(left_cell, right_cell)).copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmesh};
+    use crate::{Navmesh, NavmeshCell, NavmeshPortal, Point2};
+    use crate::navmesh::corridor::NavmeshCorridor;
+
+    #[test]
+    fn portal_between_selects_same_portal_as_corridor_for_duplicate_pair() {
+        // Two portals connect cells 0 and 1 on different sub-segments of their
+        // shared edge (x = 2). portal_between must return the first one (P0),
+        // matching NavmeshCorridor::from_cells which selects the first match,
+        // so TRA* waypoint caches keyed on portal_between stay consistent.
+        let p0 = NavmeshPortal {
+            left_cell: 0,
+            right_cell: 1,
+            start: Point2::new(2.0, 0.0),
+            end: Point2::new(2.0, 2.0),
+        };
+        let p1 = NavmeshPortal {
+            left_cell: 0,
+            right_cell: 1,
+            start: Point2::new(2.0, 2.0),
+            end: Point2::new(2.0, 4.0),
+        };
+        let navmesh = Navmesh::new(
+            vec![
+                NavmeshCell::new(
+                    "left",
+                    vec![
+                        Point2::new(0.0, 0.0),
+                        Point2::new(2.0, 0.0),
+                        Point2::new(2.0, 4.0),
+                        Point2::new(0.0, 4.0),
+                    ],
+                ),
+                NavmeshCell::new(
+                    "right",
+                    vec![
+                        Point2::new(2.0, 0.0),
+                        Point2::new(4.0, 0.0),
+                        Point2::new(4.0, 4.0),
+                        Point2::new(2.0, 4.0),
+                    ],
+                ),
+            ],
+            vec![p0, p1],
+        );
+        navmesh.validate().expect("two-portal navmesh should validate");
+
+        let prepared = StaticPreparedNavmesh::builder()
+            .preprocess(&navmesh)
+            .expect("preprocess should succeed");
+
+        // Prepared lookup agrees with corridor selection (both pick P0).
+        assert_eq!(prepared.portal_between(0, 1), Some(p0));
+        assert_eq!(prepared.portal_between(1, 0), Some(p0));
+
+        let corridor = NavmeshCorridor::from_cells(
+            &navmesh,
+            Point2::new(1.0, 1.0),
+            Point2::new(3.0, 1.0),
+            &[0, 1],
+        )
+        .expect("corridor should build");
+        assert_eq!(corridor.portals[0], p0);
     }
 }
