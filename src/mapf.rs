@@ -106,14 +106,11 @@ impl MapfStarterPlanner {
         let mut planned_paths = Vec::with_capacity(problem.agents.len());
 
         for agent in &problem.agents {
-            let Some(path) = self.plan_agent_path(problem, agent, &reservations) else {
-                return MapfStarterPlannerResult::failed(
-                    MapfStarterPlannerFailure::NoPathWithinHorizon {
-                        agent_id: agent.agent_id.clone(),
-                        max_timesteps: self.max_timesteps,
-                    },
-                    MapfPlan::new(planned_paths),
-                );
+            let path = match self.plan_agent_path(problem, agent, &reservations) {
+                Ok(path) => path,
+                Err(reason) => {
+                    return MapfStarterPlannerResult::failed(reason, MapfPlan::new(planned_paths));
+                }
             };
 
             reservations.reserve_path(&path, self.max_timesteps);
@@ -140,12 +137,24 @@ impl MapfStarterPlanner {
         problem: &MapfProblem,
         agent: &MapfAgent,
         reservations: &ReservationTable,
-    ) -> Option<Vec<Point>> {
-        if !problem.grid.is_walkable(agent.start) || !problem.grid.is_walkable(agent.goal) {
-            return None;
+    ) -> Result<Vec<Point>, MapfStarterPlannerFailure> {
+        if !problem.grid.is_walkable(agent.start) {
+            return Err(MapfStarterPlannerFailure::InvalidStart {
+                agent_id: agent.agent_id.clone(),
+                point: agent.start,
+            });
+        }
+        if !problem.grid.is_walkable(agent.goal) {
+            return Err(MapfStarterPlannerFailure::InvalidGoal {
+                agent_id: agent.agent_id.clone(),
+                point: agent.goal,
+            });
         }
         if reservations.vertex_reserved(0, agent.start) {
-            return None;
+            return Err(MapfStarterPlannerFailure::StartReserved {
+                agent_id: agent.agent_id.clone(),
+                point: agent.start,
+            });
         }
 
         let start_state = TimedPoint {
@@ -163,7 +172,7 @@ impl MapfStarterPlanner {
                     self.max_timesteps,
                 )
             {
-                return Some(reconstruct_timed_path(state, &parents));
+                return Ok(reconstruct_timed_path(state, &parents));
             }
 
             if state.timestep >= self.max_timesteps {
@@ -186,7 +195,10 @@ impl MapfStarterPlanner {
             }
         }
 
-        None
+        Err(MapfStarterPlannerFailure::NoPathWithinHorizon {
+            agent_id: agent.agent_id.clone(),
+            max_timesteps: self.max_timesteps,
+        })
     }
 }
 
@@ -282,6 +294,23 @@ pub enum MapfStarterPlannerOutcome {
 /// Explicit bounded-failure reason for the starter planner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MapfStarterPlannerFailure {
+    /// The agent's start cell is not walkable (invalid placement, not a
+    /// horizon limit).
+    InvalidStart {
+        agent_id: String,
+        point: Point,
+    },
+    /// The agent's goal cell is not walkable.
+    InvalidGoal {
+        agent_id: String,
+        point: Point,
+    },
+    /// The agent's start cell is already reserved at timestep 0 by an
+    /// earlier-planned agent.
+    StartReserved {
+        agent_id: String,
+        point: Point,
+    },
     NoPathWithinHorizon {
         agent_id: String,
         max_timesteps: usize,

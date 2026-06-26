@@ -142,6 +142,9 @@ fn planner_run_row(
 
 fn planner_failure_label(reason: &MapfStarterPlannerFailure) -> &'static str {
     match reason {
+        MapfStarterPlannerFailure::InvalidStart { .. } => "invalid-start",
+        MapfStarterPlannerFailure::InvalidGoal { .. } => "invalid-goal",
+        MapfStarterPlannerFailure::StartReserved { .. } => "start-reserved",
         MapfStarterPlannerFailure::NoPathWithinHorizon { .. } => "no-path-within-horizon",
         MapfStarterPlannerFailure::UnvalidatedPlan { .. } => "unvalidated-plan",
     }
