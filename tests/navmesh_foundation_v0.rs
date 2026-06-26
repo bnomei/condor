@@ -136,3 +136,49 @@ fn navmesh_rejects_invalid_portal_geometry() {
         .expect_err("invalid portal geometry should fail");
     assert!(error.to_string().contains("must lie on the boundary"));
 }
+
+#[test]
+fn query_does_not_panic_on_out_of_bounds_portal_indices() {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    // A navmesh built via `Navmesh::new` without `validate()` whose portal
+    // references a missing cell index must not panic during connectivity BFS.
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new(
+                "left",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(5.0, 0.0),
+                    Point2::new(5.0, 4.0),
+                    Point2::new(0.0, 4.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "right",
+                vec![
+                    Point2::new(5.0, 0.0),
+                    Point2::new(10.0, 0.0),
+                    Point2::new(10.0, 4.0),
+                    Point2::new(5.0, 4.0),
+                ],
+            ),
+        ],
+        vec![NavmeshPortal {
+            left_cell: 0,
+            right_cell: 99,
+            start: Point2::new(5.0, 0.0),
+            end: Point2::new(5.0, 4.0),
+        }],
+    );
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        navmesh.query(NavmeshQuery::new(
+            Point2::new(1.0, 1.0),
+            Point2::new(9.0, 1.0),
+        ))
+    }))
+    .expect("query must not panic on out-of-bounds portal indices");
+
+    assert!(matches!(result, NavmeshQueryResult::NoPath { .. }));
+}

@@ -253,7 +253,7 @@ impl Navmesh {
             }
 
             for neighbor in self.neighbors(cell_index) {
-                if seen[neighbor] {
+                if neighbor >= seen.len() || seen[neighbor] {
                     continue;
                 }
                 seen[neighbor] = true;
