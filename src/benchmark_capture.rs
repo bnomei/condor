@@ -184,6 +184,15 @@ fn resolve_estimates_path(
     }
 
     let expected_name = criterion_directory_name(benchmark_id);
+    // Criterion truncates each directory-name component to `MAX_DIRECTORY_NAME_LEN`
+    // (64 in criterion 0.8, src/report.rs). A shorter on-disk directory can
+    // therefore only legitimately stand in for a benchmark whose expected name
+    // exceeds that limit. For names within the limit, only the exact match
+    // handled above is valid — accepting an arbitrary prefix would bind a
+    // different benchmark's estimates (e.g. group dir `bfs` for `bfs_corpus-a`).
+    const CRITERION_MAX_DIRECTORY_NAME_LEN: usize = 64;
+    let truncation_possible = expected_name.len() > CRITERION_MAX_DIRECTORY_NAME_LEN;
+
     let entries =
         fs::read_dir(criterion_root).map_err(|error| CriterionCoverageError::ReadDir {
             criterion_root: criterion_root.to_path_buf(),
@@ -208,7 +217,9 @@ fn resolve_estimates_path(
 
         let directory_name = entry.file_name();
         let directory_name = directory_name.to_string_lossy();
-        if !expected_name.starts_with(directory_name.as_ref()) {
+        // Only fall back to a prefix (truncated) directory when truncation
+        // could actually have occurred. The exact-name case is handled above.
+        if !truncation_possible || !expected_name.starts_with(directory_name.as_ref()) {
             continue;
         }
 
@@ -421,6 +432,28 @@ mod tests {
                 );
             }
             other => panic!("expected duplicate estimate path error, got {other:?}"),
+        }
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn rejects_short_group_prefix_directory_for_single_benchmark() {
+        // Only a `bfs/` group directory exists (e.g. from an older run). A
+        // resolve for `bfs/corpus-a` must not bind those estimates merely
+        // because "bfs_corpus-a".starts_with("bfs").
+        let root = fresh_temp_dir("prefix-collision");
+        write_estimates(&root, "bfs", None);
+
+        let error = resolve_estimate_coverage(&root, "bfs", vec!["bfs/corpus-a".to_string()])
+            .expect_err("short group prefix must not satisfy coverage");
+
+        match error {
+            CriterionCoverageError::Missing { missing, .. } => {
+                assert_eq!(missing.len(), 1);
+                assert_eq!(missing[0].benchmark_id, "bfs/corpus-a");
+            }
+            other => panic!("expected missing coverage error, got {other:?}"),
         }
 
         cleanup_temp_dir(&root);
