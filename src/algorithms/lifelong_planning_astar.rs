@@ -147,12 +147,13 @@ impl LifelongPlanningAStar {
         steps.push(current);
         let mut seen = BTreeSet::from([current]);
 
-        let mut total_cost = 0;
+        let mut total_cost: usize = 0;
 
         while current != self.request.start {
             let mut best_neighbor = None;
             let mut min_candidate_cost = f64::INFINITY;
-            let step_cost = self.grid.traversal_cost(current)? as f64;
+            let step_cost_raw = self.grid.traversal_cost(current)?;
+            let step_cost = step_cost_raw as f64;
 
             for neighbor in self.grid.neighbors4(current) {
                 let neighbor_idx = self.grid.index_of(neighbor).unwrap();
@@ -167,7 +168,10 @@ impl LifelongPlanningAStar {
                 if !seen.insert(next) {
                     return None;
                 }
-                total_cost += step_cost as usize;
+                // Accumulate the exact integer traversal cost and saturate on
+                // overflow rather than wrapping (mirrors Dijkstra/AStar, which
+                // treat usize::MAX as a representable maximum reported cost).
+                total_cost = total_cost.saturating_add(step_cost_raw);
                 current = next;
                 steps.push(current);
             } else {
@@ -366,5 +370,28 @@ mod tests {
         let reopened = replanner.replan();
         assert!(reopened.is_found());
         assert_eq!(reopened.stats.path_cost, Some(2));
+    }
+
+    #[test]
+    fn reports_saturated_cost_on_large_traversal_cost() {
+        // Middle cell has the maximum traversal cost; the true reconstructed
+        // cost (MAX + 1) overflows usize and must saturate to usize::MAX rather
+        // than wrapping to a small value.
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        assert_eq!(
+            grid.set_traversal_cost(Point::new(1, 0), usize::MAX),
+            Ok(true)
+        );
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+
+        let initial = replanner.initialize(&grid, request);
+        assert!(initial.is_found());
+        assert_eq!(initial.stats.path_cost, Some(usize::MAX));
+        assert_eq!(
+            initial.path.expect("path should exist").cost(),
+            usize::MAX
+        );
     }
 }
