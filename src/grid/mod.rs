@@ -156,9 +156,10 @@ impl Grid {
         }
 
         self.cells[index] = cell;
-        if matches!(cell, Cell::Blocked) {
-            self.traversal_costs[index] = 1;
-        }
+        // Preserve the cell's custom traversal cost across block/reopen cycles.
+        // `traversal_cost` already gates on `is_walkable`, so a blocked cell's
+        // stored weight is never exposed; resetting it here would silently drop
+        // weighted terrain when a temporarily blocked cell is reopened.
         self.reachability = None;
         true
     }
@@ -279,5 +280,27 @@ impl Grid {
         let x = index % self.width;
         let y = index / self.width;
         Point::new(x, y)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Cell, Grid, Point};
+
+    #[test]
+    fn blocking_and_reopening_preserves_custom_traversal_cost() {
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        let point = Point::new(1, 0);
+
+        assert_eq!(grid.set_traversal_cost(point, 5), Ok(true));
+        assert_eq!(grid.traversal_cost(point), Some(5));
+
+        // While blocked, no traversal cost is exposed.
+        assert!(grid.set_cell(point, Cell::Blocked));
+        assert_eq!(grid.traversal_cost(point), None);
+
+        // Reopening must restore the custom weight, not reset it to 1.
+        assert!(grid.set_cell(point, Cell::Open));
+        assert_eq!(grid.traversal_cost(point), Some(5));
     }
 }
