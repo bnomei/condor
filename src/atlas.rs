@@ -13,6 +13,19 @@ pub struct AtlasMap {
 }
 
 impl AtlasMap {
+    /// Maximum width or height accepted from a map header.
+    ///
+    /// Map files are untrusted input; a header may declare large but
+    /// non-overflowing dimensions to drive memory exhaustion. Headers above
+    /// this bound are rejected before any allocation.
+    pub const MAX_MAP_DIMENSION: usize = 1 << 16;
+
+    /// Maximum total cell count (`width * height`) accepted from a header.
+    ///
+    /// Bounds the grid allocation (~9 bytes/cell) regardless of the declared
+    /// aspect ratio. Comfortably covers standard Moving AI benchmark maps.
+    pub const MAX_MAP_CELLS: usize = 1 << 24;
+
     pub fn load(path: impl AsRef<Path>) -> Result<Self, Box<dyn Error>> {
         let file = File::open(resolve_repo_path(path))?;
         let reader = BufReader::new(file);
@@ -49,8 +62,25 @@ impl AtlasMap {
         if width == 0 || height == 0 {
             return Err("invalid map dimensions".into());
         }
+        if width > Self::MAX_MAP_DIMENSION || height > Self::MAX_MAP_DIMENSION {
+            return Err(format!(
+                "map dimensions {width}x{height} exceed the maximum of {}",
+                Self::MAX_MAP_DIMENSION
+            )
+            .into());
+        }
+        let cell_count = width
+            .checked_mul(height)
+            .ok_or("map cell count overflows usize")?;
+        if cell_count > Self::MAX_MAP_CELLS {
+            return Err(format!(
+                "map cell count {cell_count} exceeds the maximum of {}",
+                Self::MAX_MAP_CELLS
+            )
+            .into());
+        }
 
-        let mut grid = Grid::new(width, height).expect("grid dimensions are valid");
+        let mut grid = Grid::new(width, height)?;
         for y in 0..height {
             let line = lines.next().ok_or("unexpected end of map file")??;
             let chars: Vec<char> = line.chars().collect();
@@ -141,5 +171,50 @@ fn resolve_repo_path(path: impl AsRef<Path>) -> std::path::PathBuf {
         path.to_path_buf()
     } else {
         Path::new(env!("CARGO_MANIFEST_DIR")).join(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AtlasMap;
+    use std::io::Write;
+
+    fn write_temp_map(name: &str, contents: &str) -> std::path::PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("condor-atlas-{name}.map"));
+        let mut file = std::fs::File::create(&path).expect("temp map file should be creatable");
+        file.write_all(contents.as_bytes())
+            .expect("temp map file should be writable");
+        path
+    }
+
+    #[test]
+    fn load_rejects_oversized_dimensions_without_allocating() {
+        // Header declares feasible-but-huge dimensions (product fits in usize).
+        // Must fail fast with a structured error rather than allocating
+        // billions of cells or panicking via `.expect`.
+        let path = write_temp_map(
+            "oversized",
+            "type octile\nheight 100000\nwidth 100000\nmap\n",
+        );
+
+        let error = AtlasMap::load(&path).expect_err("oversized header should be rejected");
+        assert!(
+            error.to_string().contains("exceed"),
+            "unexpected error: {error}"
+        );
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_accepts_small_trusted_map() {
+        let path = write_temp_map("small", "type octile\nheight 2\nwidth 2\nmap\n..\n.@\n");
+
+        let map = AtlasMap::load(&path).expect("small map should load");
+        assert_eq!(map.width, 2);
+        assert_eq!(map.height, 2);
+
+        let _ = std::fs::remove_file(&path);
     }
 }
