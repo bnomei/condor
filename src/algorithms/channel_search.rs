@@ -71,8 +71,13 @@ pub(crate) fn search_cell_corridor(
     start_cell: usize,
     goal_cell: usize,
 ) -> (Option<Vec<usize>>, usize) {
-    let mut seen = vec![false; navmesh.cells().len()];
-    let mut parents = vec![None; navmesh.cells().len()];
+    let cell_count = navmesh.cells().len();
+    if start_cell >= cell_count || goal_cell >= cell_count {
+        return (None, 0);
+    }
+
+    let mut seen = vec![false; cell_count];
+    let mut parents = vec![None; cell_count];
     let mut frontier = VecDeque::from([start_cell]);
     let mut visited_nodes = 0;
 
@@ -91,7 +96,7 @@ pub(crate) fn search_cell_corridor(
         let mut neighbors = navmesh.neighbors(cell_index);
         neighbors.sort_unstable();
         for neighbor in neighbors {
-            if seen[neighbor] {
+            if neighbor >= seen.len() || seen[neighbor] {
                 continue;
             }
 

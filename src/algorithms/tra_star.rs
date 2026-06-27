@@ -2038,6 +2038,10 @@ fn search_prepared_cell_corridor(
     goal_cell: usize,
 ) -> (Option<Vec<usize>>, usize) {
     let cell_count = prepared.navmesh().cells().len();
+    if start_cell >= cell_count || goal_cell >= cell_count {
+        return (None, 0);
+    }
+
     let mut seen = vec![false; cell_count];
     let mut parents = vec![None; cell_count];
     let mut frontier = std::collections::VecDeque::from([start_cell]);
@@ -2062,7 +2066,7 @@ fn search_prepared_cell_corridor(
         neighbors.sort_unstable();
 
         for neighbor in neighbors {
-            if seen[neighbor] {
+            if neighbor >= seen.len() || seen[neighbor] {
                 continue;
             }
 

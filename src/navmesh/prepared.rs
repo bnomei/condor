@@ -60,7 +60,7 @@ pub trait PreparedNavmesh {
             };
 
             for &neighbor in neighbors {
-                if seen[neighbor] {
+                if neighbor >= seen.len() || seen[neighbor] {
                     continue;
                 }
                 seen[neighbor] = true;

@@ -8,7 +8,10 @@ use std::{
 use condor::navmesh::{
     NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
 };
-use condor::{ChannelSearch, NavmeshPathfinder, Polyanya};
+use condor::{
+    ChannelSearch, Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2,
+    Polyanya, TAStar,
+};
 use serde::Deserialize;
 
 #[path = "../examples/capture_benchmark_report.rs"]
@@ -101,6 +104,55 @@ fn channel_search_reports_no_path_for_invalid_and_disconnected_queries() {
         !invalid.is_found(),
         "channel-search should not return a path when the start is outside the navmesh"
     );
+}
+
+#[test]
+fn channel_and_ta_search_ignore_out_of_bounds_portal_neighbors() {
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new(
+                "left",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(2.0, 0.0),
+                    Point2::new(2.0, 2.0),
+                    Point2::new(0.0, 2.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "right",
+                vec![
+                    Point2::new(2.0, 0.0),
+                    Point2::new(4.0, 0.0),
+                    Point2::new(4.0, 2.0),
+                    Point2::new(2.0, 2.0),
+                ],
+            ),
+        ],
+        vec![
+            NavmeshPortal {
+                left_cell: 0,
+                right_cell: 1,
+                start: Point2::new(2.0, 0.0),
+                end: Point2::new(2.0, 2.0),
+            },
+            NavmeshPortal {
+                left_cell: 0,
+                right_cell: 99,
+                start: Point2::new(2.0, 0.0),
+                end: Point2::new(2.0, 2.0),
+            },
+        ],
+    );
+    let query = NavmeshQuery::new(Point2::new(1.0, 1.0), Point2::new(3.0, 1.0));
+
+    let channel = std::panic::catch_unwind(|| ChannelSearch.search(&navmesh, query))
+        .expect("channel-search must not panic on malformed portal neighbor");
+    assert!(channel.is_found());
+
+    let ta = std::panic::catch_unwind(|| TAStar.search(&navmesh, query))
+        .expect("ta-star must not panic on malformed portal neighbor");
+    assert!(ta.is_found());
 }
 
 #[test]
