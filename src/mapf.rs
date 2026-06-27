@@ -1,4 +1,9 @@
 //! Solver-independent multi-agent pathfinding model and validation.
+//!
+//! [`MapfProblem`] and [`MapfPlan`] define the static problem and time-indexed
+//! solution shape. [`MapfStarterPlanner`] is a bounded reservation-table baseline:
+//! agents are planned in problem order within an inclusive `max_timesteps` horizon,
+//! then paths are padded to `max_timesteps + 1` positions (wait-in-place after arrival).
 
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -47,7 +52,7 @@ impl MapfObjective {
     }
 }
 
-/// Static-grid MAPF problem definition.
+/// Static-grid MAPF problem: grid, agents, and objective label.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfProblem {
     pub problem_id: String,
@@ -64,26 +69,18 @@ impl MapfProblem {
 }
 
 /// Deterministic fixed-order reservation-table starter baseline for MAPF problems.
+///
+/// Search and validation are bounded by [`Self::max_timesteps`]. Failure at any
+/// agent yields a partial plan for already-planned agents only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MapfStarterPlanner {
     max_timesteps: usize,
 }
 
 impl MapfStarterPlanner {
-    /// Practical upper bound on the inclusive maximum timestep.
-    ///
-    /// Goal acceptance (`vertex_available_from`), reservation
-    /// (`reserve_path`), and horizon padding (`pad_path_to_horizon`) all
-    /// iterate or allocate proportionally to `max_timesteps`. Without a
-    /// ceiling, a horizon near `usize::MAX` causes effectively unbounded
-    /// iteration (CPU exhaustion) and overflows `max_timesteps + 1` during
-    /// padding. Horizons above this constant are saturated to it in `new`.
     pub const MAX_TIMESTEPS: usize = 1 << 20;
 
     /// Creates a bounded starter planner with an inclusive maximum timestep.
-    ///
-    /// `max_timesteps` is saturated to [`Self::MAX_TIMESTEPS`] so the planner
-    /// stays bounded for any caller-supplied horizon.
     #[must_use]
     pub const fn new(max_timesteps: usize) -> Self {
         let max_timesteps = if max_timesteps > Self::MAX_TIMESTEPS {
@@ -239,7 +236,6 @@ impl MapfStarterPlannerResult {
     }
 
     /// Returns any plan payload carried by the result.
-    ///
     /// Use [`Self::solved_plan`] or [`Self::partial_plan`] when the outcome
     /// distinction matters.
     #[must_use]
@@ -294,19 +290,14 @@ pub enum MapfStarterPlannerOutcome {
 /// Explicit bounded-failure reason for the starter planner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MapfStarterPlannerFailure {
-    /// The agent's start cell is not walkable (invalid placement, not a
-    /// horizon limit).
     InvalidStart {
         agent_id: String,
         point: Point,
     },
-    /// The agent's goal cell is not walkable.
     InvalidGoal {
         agent_id: String,
         point: Point,
     },
-    /// The agent's start cell is already reserved at timestep 0 by an
-    /// earlier-planned agent.
     StartReserved {
         agent_id: String,
         point: Point,
@@ -337,7 +328,7 @@ impl MapfAgentPath {
     }
 }
 
-/// Time-stepped multi-agent plan.
+/// Time-stepped multi-agent plan indexed by timestep.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfPlan {
     pub agent_paths: Vec<MapfAgentPath>,
@@ -539,7 +530,7 @@ impl ReservationTable {
 
 fn ordered_mapf_moves(grid: &Grid, current: Point, goal: Point) -> Vec<Point> {
     let mut candidates = Vec::with_capacity(5);
-    candidates.push(current);
+    candidates.push(current); // wait step: stay in place for one timestep
     candidates.extend(grid.neighbors4(current));
     candidates.sort_by_key(|point| (manhattan_distance(*point, goal), *point));
     candidates
@@ -565,6 +556,7 @@ fn reconstruct_timed_path(
 }
 
 fn pad_path_to_horizon(mut path: Vec<Point>, max_timesteps: usize) -> Vec<Point> {
+    // Horizon includes timestep 0; pad with goal hold after first arrival.
     let target_len = max_timesteps + 1;
     let last = path
         .last()

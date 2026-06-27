@@ -1,3 +1,15 @@
+//! Read-only Condor Lab binary: TUI browser or `--summary` plain-text dump.
+//!
+//! # Modes
+//!
+//! | Invocation | Behavior |
+//! |------------|----------|
+//! | `condor-lab` | Full-screen TUI over [`condor::condor_lab::CondorLabModel`] |
+//! | `condor-lab --summary` | Deterministic text summary to stdout |
+//! | `condor-lab --help` | Usage text |
+//!
+//! Exit code 2 on argument or catalog-build errors.
+
 use std::{env, error::Error, process::ExitCode};
 
 use condor::condor_lab::{CondorLabApp, CondorLabModel, render_summary, run_tui};

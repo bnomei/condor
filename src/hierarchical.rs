@@ -1,3 +1,5 @@
+//! Build-once hierarchical grid preprocess and query contracts.
+
 use std::error::Error;
 use std::fmt;
 
@@ -6,6 +8,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+/// Preprocesses a grid into a hierarchical search structure.
 pub trait HierarchicalGridBuilder {
     type Map: PreparedHierarchicalGrid;
 
@@ -14,12 +17,14 @@ pub trait HierarchicalGridBuilder {
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, HierarchicalGridBuildError>;
 }
 
+/// Prepared hierarchical grid that answers point-to-point search requests.
 pub trait PreparedHierarchicalGrid {
     fn name(&self) -> &'static str;
 
     fn search(&self, request: SearchRequest) -> SearchResult;
 }
 
+/// Error returned when hierarchical grid preprocessing fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HierarchicalGridBuildError {
     message: String,

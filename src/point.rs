@@ -1,3 +1,6 @@
+//! Integer grid coordinates for discrete pathfinding.
+
+/// A grid cell position with zero-based `x` and `y`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Point {
     pub x: usize,

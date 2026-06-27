@@ -1,3 +1,24 @@
+//! Criterion `estimates.json` coverage resolver for benchmark capture.
+//!
+//! Given a list of benchmark ids, maps each id to exactly one
+//! `target/criterion/<dir>/new/estimates.json` under `criterion_root`.
+//!
+//! # Filesystem boundary
+//!
+//! Reads only under `criterion_root`. Does not run `cargo bench` or write files.
+//!
+//! # Identity contract
+//!
+//! Resolution order per `benchmark_id`:
+//!
+//! 1. Exact directory: `benchmark_id` with `/` replaced by `_`.
+//! 2. Truncated-prefix scan: directory name is a strict prefix of the expected
+//!    name (must contain `_`), and `new/benchmark.json` has `full_id` equal to
+//!    `benchmark_id`.
+//!
+//! Errors when coverage is incomplete, multiple candidates match, or two ids
+//! resolve to the same `estimates.json` path.
+
 use std::{
     collections::BTreeMap,
     error::Error,
@@ -7,18 +28,21 @@ use std::{
 
 use serde::Deserialize;
 
+/// One benchmark id paired with its resolved Criterion estimates path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedCriterionBenchmark {
     pub benchmark_id: String,
     pub estimates_path: PathBuf,
 }
 
+/// Expected estimates path for a benchmark id that could not be resolved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MissingCriterionArtifact {
     pub benchmark_id: String,
     pub expected_path: PathBuf,
 }
 
+/// Coverage resolution failure with enough context to rerun the right benches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CriterionCoverageError {
     Missing {
@@ -104,6 +128,10 @@ impl fmt::Display for CriterionCoverageError {
 
 impl Error for CriterionCoverageError {}
 
+/// Resolves `benchmark_ids` to Criterion estimate paths in input order.
+///
+/// `algorithm` is used only for multi-missing rerun hints (e.g. `cargo bench
+/// --bench baseline '<algorithm>/'`).
 pub fn resolve_estimate_coverage(
     criterion_root: &Path,
     algorithm: &str,
@@ -211,16 +239,6 @@ fn resolve_estimates_path(
 
         let directory_name = entry.file_name();
         let directory_name = directory_name.to_string_lossy();
-        // Fall back to a truncated directory only when it is a genuine
-        // truncation of this benchmark's flattened name: a strict prefix that
-        // ends at a component boundary (the next char is the `/`->`_` separator)
-        // and itself spans at least two components (contains a separator).
-        //
-        // This rejects borrowing a sibling group's directory — e.g. an older
-        // `bfs` group run must not satisfy `bfs/corpus-a` (expected
-        // `bfs_corpus-a`), since `bfs` is a single-component group name, not a
-        // truncation of `bfs_corpus-a` — while still resolving real truncations
-        // like `bfs_corpus` for `bfs/corpus/synthetic-chokepoint/...`.
         if !is_truncated_prefix_directory(&expected_name, directory_name.as_ref()) {
             continue;
         }
@@ -271,15 +289,6 @@ fn criterion_benchmark_identity_matches(candidate_dir: &Path, benchmark_id: &str
     identity.full_id == benchmark_id
 }
 
-/// Returns whether `directory_name` is a legitimate truncated stand-in for the
-/// benchmark whose flattened name is `expected_name`.
-///
-/// A genuine truncation drops trailing components, so the directory must be a
-/// strict prefix that ends exactly at a component boundary (the following char
-/// in `expected_name` is the `_` separator) and must itself span at least two
-/// components (contain a separator). The latter excludes a bare single-component
-/// group directory such as `bfs`, which is a sibling benchmark rather than a
-/// truncation of, say, `bfs_corpus-a`.
 fn is_truncated_prefix_directory(expected_name: &str, directory_name: &str) -> bool {
     if directory_name.len() >= expected_name.len() {
         return false;
@@ -471,9 +480,6 @@ mod tests {
 
     #[test]
     fn rejects_short_group_prefix_directory_for_single_benchmark() {
-        // Only a `bfs/` group directory exists (e.g. from an older run). A
-        // resolve for `bfs/corpus-a` must not bind those estimates merely
-        // because "bfs_corpus-a".starts_with("bfs").
         let root = fresh_temp_dir("prefix-collision");
         write_estimates(&root, "bfs", None);
 
@@ -493,8 +499,6 @@ mod tests {
 
     #[test]
     fn rejects_stale_multi_component_prefix_directory_for_single_benchmark() {
-        // `bfs_corpus` is a structural prefix of the requested benchmark, but
-        // the Criterion identity file says it belongs to a shorter stale run.
         let root = fresh_temp_dir("multi-component-prefix-collision");
         write_estimates(&root, "bfs/corpus", Some("bfs_corpus"));
 

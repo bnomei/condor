@@ -62,12 +62,6 @@ fn rebuild_backed_helper_applies_ordered_updates_and_returns_metadata() {
 
 #[test]
 fn held_prepared_snapshot_keeps_pre_update_topology_until_rebuilt() {
-    // A PreparedNavmesh is an immutable snapshot: applying a dynamic update
-    // marks the state stale but does not mutate a previously built prepared
-    // object, which keeps routing against the pre-update topology. Only a
-    // rebuild (here via the helper) observes the disabled portal. This pins the
-    // documented snapshot/rebuild contract (Devana dynamic-navmesh-stale-prepared:
-    // by design, not auto-invalidating held snapshots).
     let pack =
         load_dynamic_navmesh_update_trace_pack().expect("dynamic navmesh trace pack should load");
     let trace = pack
@@ -78,7 +72,6 @@ fn held_prepared_snapshot_keeps_pre_update_topology_until_rebuilt() {
     let mut state = trace.initial_state().expect("initial state should load");
     let builder = StaticPreparedNavmeshBuilder;
 
-    // Build a prepared snapshot before any update: start and goal are connected.
     let snapshot = state
         .materialize()
         .expect("initial snapshot should materialize");
@@ -86,12 +79,13 @@ fn held_prepared_snapshot_keeps_pre_update_topology_until_rebuilt() {
         .preprocess(&snapshot)
         .expect("initial snapshot should support prepared rebuild");
     assert!(
-        matches!(held.query(trace.query), NavmeshQueryResult::Connected { .. }),
+        matches!(
+            held.query(trace.query),
+            NavmeshQueryResult::Connected { .. }
+        ),
         "held prepared should start connected"
     );
 
-    // Disable the shared portal. The state is now stale, but the held snapshot
-    // is detached and unchanged.
     state
         .apply_update(&DynamicNavmeshUpdate::set_portal_enabled(
             "left", "right", false,
@@ -99,12 +93,13 @@ fn held_prepared_snapshot_keeps_pre_update_topology_until_rebuilt() {
         .expect("portal disable should apply");
     assert!(state.prepared_stale());
 
-    // Held prepared still reports the pre-update Connected result by design...
     assert!(
-        matches!(held.query(trace.query), NavmeshQueryResult::Connected { .. }),
+        matches!(
+            held.query(trace.query),
+            NavmeshQueryResult::Connected { .. }
+        ),
         "held prepared keeps pre-update topology until rebuilt"
     );
-    // ...while a fresh materialization reflects the disabled portal...
     let updated = state
         .materialize()
         .expect("updated snapshot should materialize");
@@ -112,7 +107,6 @@ fn held_prepared_snapshot_keeps_pre_update_topology_until_rebuilt() {
         updated.query(trace.query),
         NavmeshQueryResult::NoPath { .. }
     ));
-    // ...and the rebuild-backed helper returns the current (no-path) result.
     let result = DynamicPreparedNavmeshQuery::run(
         &mut state,
         std::iter::empty::<DynamicNavmeshUpdate>(),

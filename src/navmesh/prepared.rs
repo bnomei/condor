@@ -1,3 +1,9 @@
+//! Build-once/query-many contracts for navmesh search structures.
+//!
+//! [`PreparedNavmeshBuilder::preprocess`] captures an immutable [`Navmesh`] snapshot.
+//! Dynamic availability changes invalidate any existing prepared map until rebuilt
+//! from a fresh materialized navmesh.
+
 use std::{
     collections::{BTreeMap, VecDeque},
     error::Error,
@@ -9,6 +15,7 @@ use crate::{
     navmesh::corridor::NavmeshCorridor,
 };
 
+/// Preprocesses a validated navmesh into a query-ready prepared map.
 pub trait PreparedNavmeshBuilder {
     type Map: PreparedNavmesh;
 
@@ -17,22 +24,7 @@ pub trait PreparedNavmeshBuilder {
     fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError>;
 }
 
-/// A prepared (preprocessed) navmesh accelerator.
-///
-/// A prepared navmesh is an **immutable snapshot** of the navmesh it was built
-/// from at `preprocess` time, not a live view. It embeds its own copy of the
-/// navmesh plus caches keyed to that snapshot, so it does not observe later
-/// mutations of any source — in particular it is *not* tied to a
-/// [`DynamicNavmeshState`](crate::navmesh::DynamicNavmeshState). After a dynamic
-/// update marks
-/// [`prepared_stale`](crate::navmesh::DynamicNavmeshState::prepared_stale),
-/// previously built
-/// prepared objects keep routing against the pre-update topology; callers must
-/// rebuild from a fresh `materialize()` (or use
-/// [`DynamicPreparedNavmeshQuery::run`](crate::navmesh::DynamicPreparedNavmeshQuery::run),
-/// which rebuilds automatically) before trusting prepared results. Queries are
-/// point-based and resolved within the snapshot, so a held prepared object stays
-/// internally consistent — its answers are merely stale, never corrupt.
+/// Immutable prepared navmesh snapshot with fast adjacency and portal lookup.
 pub trait PreparedNavmesh {
     fn name(&self) -> &'static str;
 
@@ -130,6 +122,7 @@ impl From<Box<dyn Error>> for PreparedNavmeshBuildError {
     }
 }
 
+/// Starter builder that indexes neighbors and portals from a static navmesh.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StaticPreparedNavmeshBuilder;
 
@@ -156,11 +149,7 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
             portals_from[portal.left_cell].push(portal);
             portals_from[portal.right_cell].push(portal);
 
-            // First-portal-wins for duplicate cell pairs, so `portal_between`
-            // (and the TRA* waypoint caches keyed on it) agrees with
-            // NavmeshCorridor::from_cells, which selects the first matching
-            // portal via `.find()`. Last-insert-wins here would seed waypoints
-            // from a different portal than the corridor actually traverses.
+            // First portal in navmesh order wins for duplicate cell pairs.
             portal_lookup
                 .entry((portal.left_cell, portal.right_cell))
                 .or_insert(portal);
@@ -178,6 +167,7 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
     }
 }
 
+/// Pass-through prepared snapshot owning a cloned navmesh and adjacency indexes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StaticPreparedNavmesh {
     navmesh: Navmesh,
@@ -218,15 +208,11 @@ impl PreparedNavmesh for StaticPreparedNavmesh {
 #[cfg(test)]
 mod tests {
     use super::{PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmesh};
-    use crate::{Navmesh, NavmeshCell, NavmeshPortal, Point2};
     use crate::navmesh::corridor::NavmeshCorridor;
+    use crate::{Navmesh, NavmeshCell, NavmeshPortal, Point2};
 
     #[test]
     fn portal_between_selects_same_portal_as_corridor_for_duplicate_pair() {
-        // Two portals connect cells 0 and 1 on different sub-segments of their
-        // shared edge (x = 2). portal_between must return the first one (P0),
-        // matching NavmeshCorridor::from_cells which selects the first match,
-        // so TRA* waypoint caches keyed on portal_between stay consistent.
         let p0 = NavmeshPortal {
             left_cell: 0,
             right_cell: 1,
@@ -262,13 +248,14 @@ mod tests {
             ],
             vec![p0, p1],
         );
-        navmesh.validate().expect("two-portal navmesh should validate");
+        navmesh
+            .validate()
+            .expect("two-portal navmesh should validate");
 
         let prepared = StaticPreparedNavmesh::builder()
             .preprocess(&navmesh)
             .expect("preprocess should succeed");
 
-        // Prepared lookup agrees with corridor selection (both pick P0).
         assert_eq!(prepared.portal_between(0, 1), Some(p0));
         assert_eq!(prepared.portal_between(1, 0), Some(p0));
 

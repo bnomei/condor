@@ -1,5 +1,8 @@
+//! Portal chain along a known cell sequence between start and goal.
+
 use crate::{Navmesh, NavmeshPortal, Point2};
 
+/// Ordered portal crossings and cells linking two navmesh points.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshCorridor {
     pub start: Point2,
@@ -24,6 +27,8 @@ impl NavmeshCorridor {
         }
     }
 
+    /// Builds the portal chain for adjacent cells in `cells`; returns `None` when empty
+    /// or when any consecutive pair lacks a portal.
     #[must_use]
     pub fn from_cells(
         navmesh: &Navmesh,
@@ -40,7 +45,7 @@ impl NavmeshCorridor {
             let left = window[0];
             let right = window[1];
 
-            // Find the portal between left and right
+            // First matching portal wins when multiple portals connect the same pair.
             let portal = *navmesh.portals().iter().find(|p| {
                 (p.left_cell == left && p.right_cell == right)
                     || (p.left_cell == right && p.right_cell == left)

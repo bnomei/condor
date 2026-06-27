@@ -1,6 +1,11 @@
+//! Keyboard navigation state over a frozen [`CondorLabModel`] snapshot.
+
 use super::{CondorLabDetail, CondorLabModel, CondorLabRow, CondorLabSection};
 
 /// Pure selection/navigation state over a [`CondorLabModel`].
+///
+/// Holds section/row indices only; does not mutate the underlying model or
+/// touch the filesystem.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CondorLabApp {
     model: CondorLabModel,

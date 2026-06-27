@@ -1,3 +1,9 @@
+//! Jump Point Search on 4-connected grids with cardinal jump pruning.
+//!
+//! Cost model: jump edges sum per-cell [`traversal_cost`](crate::grid::Grid::traversal_cost) along the
+//! scanned segment (matches Dijkstra on cardinal-only grids). Heuristic: Manhattan distance.
+//! Open rooms classify interior cells as branches, so pruning is limited there.
+
 use std::{cmp::Ordering, collections::BinaryHeap};
 
 use crate::{
@@ -7,22 +13,11 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Jump Point Search over a [`Grid`].
-///
-/// # Cost model
-///
-/// `path_cost` is the sum of [`Grid::traversal_cost`] of the entered cells,
-/// matching `AStar`/`Dijkstra` (the shared grid cost model). On a uniform
-/// (all-unit-cost) grid this equals the step count.
-///
-/// JPS's symmetry-breaking pruning is derived for uniform-cost grids, so on
-/// grids carrying non-unit `traversal_cost` the returned path is guided by
-/// jump-point geometry and may be cost-suboptimal even though the reported
-/// `path_cost` accurately reflects that path. Use `Dijkstra` (or `AStar`)
-/// when guaranteed cost-optimality on a weighted grid is required.
+/// Cardinal JPS pathfinder with weighted jump edges and Manhattan A* ordering.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct JumpPointSearch;
 
+/// Frontier and jump-scan counters from [`JumpPointSearch::inspect`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct JumpPointSearchDiagnostics {
     pub frontier_pushes: usize,
@@ -45,6 +40,7 @@ pub struct JumpPointSearchDiagnostics {
     pub dead_end_stops: usize,
 }
 
+/// Search outcome paired with jump-pruning diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JumpPointSearchInspection {
     pub result: SearchResult,
@@ -239,11 +235,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ScanStop {
     target_index: usize,
-    /// Number of cells stepped over to reach `target_index` (jump length).
-    /// Used for diagnostics only.
     edge_cost: usize,
-    /// Sum of `Grid::traversal_cost` of the cells entered along the jump.
-    /// This is the relaxation cost, matching the A*/Dijkstra cost model.
     edge_weight: usize,
     reason: StopReason,
 }
@@ -318,8 +310,6 @@ fn jump_in_direction(
         point = next_point;
         index = next_index;
         edge_cost += 1;
-        // Charge the traversal cost of the entered cell (always walkable here,
-        // so traversal_cost is Some) to match the A*/Dijkstra cost model.
         edge_weight += grid.traversal_cost(point).unwrap_or(1);
 
         if index == goal_index {
@@ -422,8 +412,6 @@ fn reconstruct_path(
         steps.extend(segment.iter().copied());
     }
 
-    // Use the weighted search cost (sum of traversal_cost of entered cells),
-    // not the step count, so path_cost matches the A*/Dijkstra cost model.
     Path::from_steps_with_cost(steps, goal_cost).expect("path contains at least one point")
 }
 
@@ -522,9 +510,6 @@ mod tests {
 
     #[test]
     fn charges_per_cell_traversal_cost_matching_dijkstra() {
-        // Report counterexample: a single expensive cell in a straight
-        // corridor. path_cost must be the weighted sum (11), not the step
-        // count (7), and must agree with Dijkstra on the same grid.
         let mut grid = Grid::new(8, 1).expect("grid dimensions are valid");
         assert_eq!(grid.set_traversal_cost(Point::new(4, 0), 5), Ok(true));
 

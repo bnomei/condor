@@ -1,3 +1,13 @@
+//! Convex-cell navmesh model, walkability queries, and dynamic availability.
+//!
+//! A [`Navmesh`] is the authoritative geometry graph. [`PreparedNavmesh`] snapshots
+//! (see [`prepared`]) precompute adjacency for repeated search. [`DynamicNavmeshState`]
+//! layers cell/portal enable flags on the base mesh; each update marks prepared data
+//! stale until a caller rebuilds from a fresh [`DynamicNavmeshState::materialize`] snapshot.
+//!
+//! Submodules: [`adapter`] (Polyanya mesh conversion), [`corridor`] (portal chains),
+//! [`funnel`] (string pulling), [`prepared`] (preprocess/query contracts).
+
 use std::{
     borrow::Borrow,
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -27,6 +37,7 @@ const DYNAMIC_UPDATE_MANIFEST: &str =
 const EPSILON: f64 = 1e-9;
 const ENDPOINT_PROBE_PARAMETER: f64 = 1e-6;
 
+/// One convex walkable polygon in a navmesh, keyed by stable `cell_id`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshCell {
     cell_id: String,
@@ -111,6 +122,7 @@ impl NavmeshCell {
     }
 }
 
+/// Directed adjacency segment between two cells; endpoints must lie on both boundaries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavmeshPortal {
     pub left_cell: usize,
@@ -119,6 +131,7 @@ pub struct NavmeshPortal {
     pub end: Point2,
 }
 
+/// Validated graph of convex cells and portal segments for connectivity and walkability.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Navmesh {
     cells: Vec<NavmeshCell>,
@@ -222,6 +235,7 @@ impl Navmesh {
 
     #[must_use]
     pub fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
+        // First located cell wins when start/goal overlap multiple polygons.
         let start_cells = self.locate_cells(query.start);
         let Some(&start_cell) = start_cells.first() else {
             return NavmeshQueryResult::InvalidStart;
@@ -244,11 +258,6 @@ impl Navmesh {
         }
     }
 
-    /// Returns a connected pair of cells containing the start and goal points.
-    ///
-    /// Multi-source/multi-target BFS: when overlapping cells contain a point,
-    /// routing must begin from the containing cell that actually reaches a goal
-    /// cell, not the arbitrary first-cell choice of `locate_point`.
     fn connected_cell_pair(
         &self,
         start_cells: &[usize],
@@ -361,9 +370,6 @@ impl Navmesh {
         }
 
         for pair in path.windows(2) {
-            // Equal consecutive vertices are zero-length wait steps; defer to
-            // segment_is_walkable (which accepts a covered degenerate segment),
-            // matching grid path_is_walkable semantics instead of hard-rejecting.
             if !self.segment_is_walkable(pair[0], pair[1]) {
                 return false;
             }
@@ -411,6 +417,7 @@ impl Navmesh {
     }
 }
 
+/// Start/goal point pair for navmesh connectivity queries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavmeshQuery {
     pub start: Point2,
@@ -443,6 +450,7 @@ pub type NavmeshPath = PolygonPath;
 pub type NavmeshSearchResult = PolygonSearchResult;
 pub type NavmeshSearchStats = PolygonSearchStats;
 
+/// Canonical undirected portal identity for dynamic enable/disable updates.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DynamicNavmeshPortalKey {
     left_cell_id: String,
@@ -478,6 +486,7 @@ impl DynamicNavmeshPortalKey {
     }
 }
 
+/// Single availability mutation applied to a [`DynamicNavmeshState`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DynamicNavmeshUpdate {
     SetCellEnabled {
@@ -514,6 +523,12 @@ impl DynamicNavmeshUpdate {
     }
 }
 
+/// Mutable availability overlay on a validated base [`Navmesh`].
+///
+/// `apply_update` sets [`Self::prepared_stale`]; callers must rebuild prepared
+/// search structures from [`Self::materialize`] after changes. Staleness clears
+/// only when a prepared snapshot is rebuilt (for example via
+/// [`DynamicPreparedNavmeshQuery::run`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshState {
     base: Navmesh,
@@ -568,14 +583,6 @@ impl DynamicNavmeshState {
         &self.disabled_portals
     }
 
-    /// Whether a prepared navmesh built from a prior `materialize()` is stale.
-    ///
-    /// Set by [`apply_update`](Self::apply_update) and cleared only when a
-    /// rebuild is recorded. The flag is **advisory**: prepared objects are
-    /// detached snapshots ([`PreparedNavmesh`])
-    /// with no back-reference to this state, so they cannot self-invalidate.
-    /// When this returns `true`, rebuild from a fresh `materialize()` before
-    /// trusting any held prepared object's queries.
     #[must_use]
     pub fn prepared_stale(&self) -> bool {
         self.prepared_stale
@@ -585,14 +592,6 @@ impl DynamicNavmeshState {
         self.prepared_stale = false;
     }
 
-    /// Apply a dynamic availability update to this state.
-    ///
-    /// Updates change which cells/portals are enabled and mark
-    /// [`prepared_stale`](Self::prepared_stale). They do **not** mutate any
-    /// previously built [`PreparedNavmesh`]:
-    /// those are detached snapshots and keep routing against the pre-update
-    /// topology until rebuilt from a fresh `materialize()`. This lane is
-    /// rebuild-only; it does not incrementally repair prepared data in place.
     pub fn apply_update(&mut self, update: &DynamicNavmeshUpdate) -> Result<(), Box<dyn Error>> {
         match update {
             DynamicNavmeshUpdate::SetCellEnabled { cell_id, enabled } => {
@@ -716,6 +715,7 @@ pub struct DynamicPreparedNavmeshQueryMetadata {
     pub rebuild_status: DynamicPreparedNavmeshRebuildStatus,
 }
 
+/// Materialized navmesh, rebuilt prepared map, and before/after query outcomes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicPreparedNavmeshQueryResult<M> {
     pub materialized_navmesh: Navmesh,
@@ -725,6 +725,7 @@ pub struct DynamicPreparedNavmeshQueryResult<M> {
     pub metadata: DynamicPreparedNavmeshQueryMetadata,
 }
 
+/// Applies dynamic updates, materializes, and rebuilds a prepared navmesh snapshot.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DynamicPreparedNavmeshQuery;
 
@@ -885,6 +886,7 @@ pub struct DynamicNavmeshUpdateTracePack {
     pub traces: Vec<DynamicNavmeshUpdateTrace>,
 }
 
+/// Navmesh search backend over a validated [`Navmesh`] snapshot.
 pub trait NavmeshPathfinder {
     fn name(&self) -> &'static str;
 

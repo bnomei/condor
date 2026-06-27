@@ -1,3 +1,9 @@
+//! Lifelong Planning A* (LPA*) incremental replanner for dynamic weighted grids.
+//!
+//! Maintains `g`/`rhs` costs and a priority queue keyed by Manhattan heuristic plus
+//! one-step lookahead. Cost model: per-cell [`traversal_cost`](crate::grid::Grid::traversal_cost)
+//! on 4-connected edges. Backing implementation for [`DStarLite`](crate::DStarLite).
+
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, BinaryHeap};
 
@@ -9,6 +15,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+/// LPA* grid replanner; incremental repair after cell or traversal-cost updates.
 pub struct LifelongPlanningAStar {
     grid: Grid,
     request: SearchRequest,
@@ -28,7 +35,8 @@ impl LifelongPlanningAStar {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            grid: Grid::new(1, 1).expect("grid dimensions are valid"), // Placeholder
+            // Placeholder grid until initialize(); g/rhs stay empty so search_state_is_ready() is false.
+            grid: Grid::new(1, 1).expect("grid dimensions are valid"),
             request: SearchRequest::new(Point::new(0, 0), Point::new(0, 0)),
             g_costs: Vec::new(),
             rhs_costs: Vec::new(),
@@ -168,9 +176,6 @@ impl LifelongPlanningAStar {
                 if !seen.insert(next) {
                     return None;
                 }
-                // Accumulate the exact integer traversal cost and saturate on
-                // overflow rather than wrapping (mirrors Dijkstra/AStar, which
-                // treat usize::MAX as a representable maximum reported cost).
                 total_cost = total_cost.saturating_add(step_cost_raw);
                 current = next;
                 steps.push(current);
@@ -232,11 +237,6 @@ impl GridReplanner for LifelongPlanningAStar {
         }
 
         if !start_walkable || !goal_walkable {
-            // The endpoints are unwalkable, but the per-cell search state stays
-            // allocated (and the start is already seeded when walkable). Later
-            // update_cell/update_cost calls that make the endpoints walkable can
-            // then boot the queue through update_vertex and replan() recovers,
-            // without forcing callers to re-initialize.
             return SearchResult::not_found(self.visited_nodes);
         }
 
@@ -385,10 +385,6 @@ mod tests {
 
     #[test]
     fn unblocking_a_start_blocked_at_init_recovers_via_update_then_replan() {
-        // The start is unwalkable when initialize runs, so the initial search
-        // fails. A failed init must still allocate the per-cell search state so
-        // that unblocking the start with update_cell boots the queue and the
-        // following replan finds a path, without re-initializing.
         let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
         assert!(grid.set_cell(Point::new(0, 0), Cell::Blocked));
         let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
@@ -405,9 +401,6 @@ mod tests {
 
     #[test]
     fn unblocking_a_goal_blocked_at_init_recovers_via_update_then_replan() {
-        // Symmetric to the start case: the goal is unwalkable at init time. The
-        // walkable start is seeded during the failed init so that unblocking the
-        // goal later lets replan reconstruct a path.
         let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
         assert!(grid.set_cell(Point::new(2, 0), Cell::Blocked));
         let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
@@ -424,9 +417,6 @@ mod tests {
 
     #[test]
     fn reports_saturated_cost_on_large_traversal_cost() {
-        // Middle cell has the maximum traversal cost; the true reconstructed
-        // cost (MAX + 1) overflows usize and must saturate to usize::MAX rather
-        // than wrapping to a small value.
         let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
         assert_eq!(
             grid.set_traversal_cost(Point::new(1, 0), usize::MAX),
@@ -439,9 +429,6 @@ mod tests {
         let initial = replanner.initialize(&grid, request);
         assert!(initial.is_found());
         assert_eq!(initial.stats.path_cost, Some(usize::MAX));
-        assert_eq!(
-            initial.path.expect("path should exist").cost(),
-            usize::MAX
-        );
+        assert_eq!(initial.path.expect("path should exist").cost(), usize::MAX);
     }
 }

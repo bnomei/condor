@@ -1,3 +1,10 @@
+//! Navmesh channel search: cell-corridor BFS plus funnel string-pull.
+//!
+//! Pipeline: BFS over navmesh cells, build a portal corridor, seed funnel with portal
+//! midpoints, then [`pull_string`](crate::navmesh::funnel::pull_string). Cost model: BFS
+//! stats count cell hops; returned [`PolygonPath`] length is geometric
+//! (no per-cell weights).
+
 use std::collections::VecDeque;
 
 use crate::{
@@ -5,6 +12,7 @@ use crate::{
     PolygonPath, navmesh::adapter::points_equal,
 };
 
+/// Navmesh pathfinder using cell-corridor BFS and midpoint funnel seeding.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ChannelSearch;
 

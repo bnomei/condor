@@ -1,3 +1,8 @@
+//! Exact polygonal pathfinder using topological fracture search.
+//!
+//! Expands taut paths by fracturing the first obstructed segment against
+//! obstacle boundary vertices until a fully walkable route is found.
+
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashSet};
 
@@ -6,6 +11,7 @@ use crate::polygonal::{Point2, Polygon, PolygonScene, PolygonSearchRequest, Worl
 
 const EPSILON: f64 = 1e-9;
 
+/// Exact continuous polygon pathfinder based on topological fracture search.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TopologicalFractureSearch;
 

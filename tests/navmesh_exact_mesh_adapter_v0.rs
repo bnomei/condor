@@ -157,11 +157,6 @@ fn adapter_reports_degenerate_cell_when_f32_quantization_collapses_triangles() {
     use condor::navmesh::adapter::PolyanyaMeshAdapterError;
     use condor::{Navmesh, NavmeshCell};
 
-    // A 0.01-side square near (1e6, 1e6): non-degenerate in f64 (area 1e-4),
-    // but every vertex rounds to the same f32 value (f32 resolution at 1e6 is
-    // ~0.06), collapsing all triangles. The adapter must surface this as a
-    // DegenerateCell error rather than silently emitting a cell with no
-    // triangles (which would yield false no-path results downstream).
     let base = 1.0e6;
     let side = 0.01;
     let navmesh = Navmesh::new(
@@ -176,7 +171,6 @@ fn adapter_reports_degenerate_cell_when_f32_quantization_collapses_triangles() {
         )],
         Vec::new(),
     );
-    // The cell is valid under the f64 navmesh contract.
     navmesh.validate().expect("f64 cell geometry is valid");
 
     match PolyanyaMeshAdapter::from_navmesh(&navmesh) {

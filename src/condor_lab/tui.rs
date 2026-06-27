@@ -1,3 +1,8 @@
+//! Full-screen terminal UI for Condor Lab.
+//!
+//! Takes over stdout with raw mode and an alternate screen. Restored on normal
+//! exit or via the [`TerminalRestore`] drop guard on error.
+
 use std::{error::Error, io, time::Duration};
 
 use crossterm::{

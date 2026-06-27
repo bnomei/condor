@@ -1,3 +1,8 @@
+//! Source-rooted shortest-path maps for repeated polygonal goal queries.
+//!
+//! Preprocess once from a fixed [`PolygonScene`] source, then answer many goal
+//! queries by stitching precomputed distances with a final visibility segment.
+
 use std::{cmp::Ordering, collections::BinaryHeap, error::Error, fmt};
 
 use crate::continuous::{PolygonPath, PolygonSearchResult};
@@ -5,6 +10,7 @@ use crate::polygonal::{Point2, PolygonScene};
 
 const EPSILON: f64 = 1e-9;
 
+/// Prepared map that answers shortest-path queries from a fixed source.
 pub trait PolygonShortestPathMap {
     fn name(&self) -> &'static str;
 
@@ -13,6 +19,7 @@ pub trait PolygonShortestPathMap {
     fn query(&self, goal: Point2) -> PolygonSearchResult;
 }
 
+/// Preprocesses a polygon scene into a source-rooted shortest-path map.
 pub trait PolygonShortestPathMapBuilder {
     type Map: PolygonShortestPathMap;
 
@@ -25,6 +32,7 @@ pub trait PolygonShortestPathMapBuilder {
     ) -> Result<Self::Map, PolygonShortestPathMapBuildError>;
 }
 
+/// Error returned when shortest-path map preprocessing fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PolygonShortestPathMapBuildError {
     message: String,
@@ -58,9 +66,11 @@ impl From<Box<dyn Error>> for PolygonShortestPathMapBuildError {
     }
 }
 
+/// Visibility-graph builder for source-rooted continuous shortest-path maps.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ContinuousShortestPathMap;
 
+/// Precomputed visibility-graph distances from one fixed source.
 #[derive(Debug, Clone)]
 pub struct PreparedContinuousShortestPathMap {
     scene: PolygonScene,

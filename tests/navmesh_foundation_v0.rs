@@ -141,8 +141,6 @@ fn navmesh_rejects_invalid_portal_geometry() {
 fn query_does_not_panic_on_out_of_bounds_portal_indices() {
     use std::panic::{AssertUnwindSafe, catch_unwind};
 
-    // A navmesh built via `Navmesh::new` without `validate()` whose portal
-    // references a missing cell index must not panic during connectivity BFS.
     let navmesh = Navmesh::new(
         vec![
             NavmeshCell::new(
@@ -185,10 +183,6 @@ fn query_does_not_panic_on_out_of_bounds_portal_indices() {
 
 #[test]
 fn query_routes_through_overlapping_cell_that_connects_to_goal() {
-    // Cells 0 and 1 occupy the same [0,2]x[0,2] region (overlap). Only cell 1
-    // has a portal to goal cell 2. A query starting in the overlap must report
-    // Connected by routing through cell 1, not NoPath from arbitrarily picking
-    // cell 0.
     let navmesh = Navmesh::new(
         vec![
             NavmeshCell::new(
@@ -245,9 +239,6 @@ fn query_routes_through_overlapping_cell_that_connects_to_goal() {
 
 #[test]
 fn path_is_walkable_accepts_zero_length_wait_step() {
-    // A path with duplicate consecutive vertices is a zero-length wait step;
-    // since segment_is_walkable(p, p) is true for a covered point,
-    // path_is_walkable([p, p]) must be true (matching grid semantics).
     let navmesh = Navmesh::new(
         vec![NavmeshCell::new(
             "cell",
@@ -265,6 +256,10 @@ fn path_is_walkable_accepts_zero_length_wait_step() {
     let point = Point2::new(2.0, 2.0);
     assert!(navmesh.segment_is_walkable(point, point));
     assert!(navmesh.path_is_walkable(&[point, point]));
-    // A longer path containing a wait step is also walkable.
-    assert!(navmesh.path_is_walkable(&[Point2::new(1.0, 1.0), point, point, Point2::new(3.0, 3.0)]));
+    assert!(navmesh.path_is_walkable(&[
+        Point2::new(1.0, 1.0),
+        point,
+        point,
+        Point2::new(3.0, 3.0)
+    ]));
 }

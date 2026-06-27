@@ -1,3 +1,9 @@
+//! Converts a [`Navmesh`] into a Polyanya triangle mesh.
+//!
+//! Each convex cell is fan-triangulated from its centroid. Portal endpoints are
+//! welded across cells; `triangle_to_cell` maps each output triangle back to its
+//! source cell index.
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -9,6 +15,7 @@ use crate::{Navmesh, Point2};
 const EPSILON: f64 = 1e-9;
 const KEY_SCALE: f64 = 1_000_000_000.0;
 
+/// Failure while adapting or validating a navmesh for Polyanya.
 #[derive(Debug)]
 pub enum PolyanyaMeshAdapterError {
     DegenerateCell { cell_index: usize },
@@ -37,6 +44,7 @@ impl From<polyanya::MeshError> for PolyanyaMeshAdapterError {
     }
 }
 
+/// Intermediate triangle mesh plus per-triangle source-cell mapping.
 #[derive(Debug)]
 pub struct PolyanyaMeshAdapter {
     vertices: Vec<Vec2>,
@@ -71,12 +79,6 @@ impl PolyanyaMeshAdapter {
 
             let centroid_index = push_vertex(&mut vertices, polygon_centroid(cell.vertices()));
             let new_triangles = triangulate_convex_ring(&vertices, centroid_index, &ring);
-            // A cell that is non-degenerate in f64 (passes NavmeshCell::validate)
-            // can collapse to zero non-degenerate triangles once vertices are
-            // quantized to f32 (e.g. large world coordinates with sub-f32-epsilon
-            // edges). Surface that as an adaptation failure instead of silently
-            // dropping the cell, which would yield false no-path results while
-            // navmesh.query still reports Connected.
             if new_triangles.is_empty() {
                 return Err(PolyanyaMeshAdapterError::DegenerateCell { cell_index });
             }

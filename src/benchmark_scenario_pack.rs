@@ -1,3 +1,24 @@
+//! Versioned TOML scenario packs for Criterion benchmark harnesses.
+//!
+//! Manifests are embedded at compile time from `fixtures/`. Each pack expands
+//! into in-memory [`Grid`] + [`SearchRequest`] pairs with a stable
+//! [`BenchmarkScenario::benchmark_id`].
+//!
+//! # Pack kinds
+//!
+//! | [`ScenarioPackKind`] | Fixture |
+//! |----------------------|---------|
+//! | `Uniform` | `benchmark_scenario_pack_v0.toml` |
+//! | `Weighted` | `weighted_benchmark_scenario_pack_v0.toml` |
+//! | `Atlas` | `atlas_scenario_pack_v0.toml` |
+//! | `CommunityDerived` | `community_benchmark_derived_scenario_pack_v0.toml` |
+//!
+//! # Filesystem boundary
+//!
+//! Synthetic generators build grids in memory. The `atlas` generator calls
+//! [`crate::atlas::load_atlas_request`] and therefore reads `.map`/`.scen` from
+//! disk. Reachability is verified with Bfs (uniform) or Dijkstra (weighted).
+
 use std::error::Error;
 
 use crate::{Bfs, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
@@ -10,6 +31,7 @@ const ATLAS_MANIFEST: &str = include_str!("../fixtures/atlas_scenario_pack_v0.to
 const COMMUNITY_DERIVED_MANIFEST: &str =
     include_str!("../fixtures/community_benchmark_derived_scenario_pack_v0.toml");
 
+/// Selects which embedded scenario-pack manifest to load.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScenarioPackKind {
     Uniform,
@@ -19,6 +41,7 @@ pub enum ScenarioPackKind {
 }
 
 impl ScenarioPackKind {
+    /// Loads the embedded manifest for this pack kind.
     pub fn load(self) -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
         match self {
             Self::Uniform => load_scenario_pack(),
@@ -29,6 +52,7 @@ impl ScenarioPackKind {
     }
 }
 
+/// Loaded scenario pack: id, format version, and materialized scenarios.
 #[derive(Debug)]
 pub struct BenchmarkScenarioPack {
     pub pack_id: String,
@@ -36,6 +60,7 @@ pub struct BenchmarkScenarioPack {
     pub scenarios: Vec<BenchmarkScenario>,
 }
 
+/// One benchmark-ready grid search scenario from a pack manifest.
 #[derive(Debug)]
 pub struct BenchmarkScenario {
     pub benchmark_path: String,
@@ -52,6 +77,7 @@ pub struct BenchmarkScenario {
     pub provenance: Option<AtlasProvenance>,
 }
 
+/// Source Moving AI files when a scenario was built from the `atlas` generator.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AtlasProvenance {
     pub source_map: String,
@@ -61,6 +87,7 @@ pub struct AtlasProvenance {
 }
 
 impl BenchmarkScenario {
+    /// Returns the Criterion benchmark id: `{algorithm}/{benchmark_path}`.
     #[must_use]
     pub fn benchmark_id(&self, algorithm: &str) -> String {
         format!("{algorithm}/{}", self.benchmark_path)
@@ -125,18 +152,22 @@ enum GeneratorKind {
     Atlas,
 }
 
+/// Loads the uniform-cost synthetic scenario pack.
 pub fn load_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(MANIFEST)
 }
 
+/// Loads the weighted-cost synthetic scenario pack.
 pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(WEIGHTED_MANIFEST)
 }
 
+/// Loads the Moving AI atlas-backed scenario pack (reads `.map`/`.scen` from disk).
 pub fn load_atlas_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(ATLAS_MANIFEST)
 }
 
+/// Loads the community-atlas-derived local fixture scenario pack.
 pub fn load_community_benchmark_derived_scenario_pack()
 -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(COMMUNITY_DERIVED_MANIFEST)
@@ -463,11 +494,6 @@ fn expect_param<T: Copy>(
     value.ok_or_else(|| format!("scenario '{scenario_id}' is missing '{name}'").into())
 }
 
-/// Like [`expect_param`], but also rejects a zero value with a named error.
-///
-/// Generator spacing/modulus parameters feed `step_by` and `%`, both of which
-/// panic on zero. A zero in the manifest must surface a descriptive load error
-/// like every other malformed field, not abort the process.
 fn expect_nonzero_param<T>(
     value: Option<T>,
     name: &str,
@@ -478,9 +504,10 @@ where
 {
     let value = expect_param(value, name, scenario_id)?;
     if value == T::from(0u8) {
-        return Err(
-            format!("scenario '{scenario_id}' parameter '{name}' must be greater than zero").into(),
-        );
+        return Err(format!(
+            "scenario '{scenario_id}' parameter '{name}' must be greater than zero"
+        )
+        .into());
     }
     Ok(value)
 }
@@ -491,8 +518,6 @@ mod tests {
 
     #[test]
     fn zero_grid_dimensions_return_error_instead_of_panicking() {
-        // A manifest declaring a zero dimension must surface a structured load
-        // error from Grid::new rather than panicking via `.expect`.
         let manifest = r#"
 pack_id = "zero-dimension-pack"
 format_version = 1
@@ -541,15 +566,15 @@ benchmark_reason = "zero-width dimension guard"
 
     #[test]
     fn zero_valued_generator_parameters_return_error_instead_of_panicking() {
-        // Each generator's spacing/modulus parameter feeds `step_by` or `%`,
-        // both of which panic on zero. A zero value must yield a descriptive
-        // load error naming the parameter, not abort the process.
         let cases = [
             (
                 "density-scatter",
                 "seed = 1\nblock_modulus = 0\nblock_threshold = 1",
             ),
-            ("rooms-and-corridors", "partition_spacing = 0\ngap_width = 2"),
+            (
+                "rooms-and-corridors",
+                "partition_spacing = 0\ngap_width = 2",
+            ),
             (
                 "warehouse-aisles",
                 "aisle_spacing = 0\ncross_aisle_spacing = 2",

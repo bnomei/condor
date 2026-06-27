@@ -1,6 +1,9 @@
+//! Continuous polygon path types and [`PolygonPathfinder`] trait.
+
 use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
 use std::{error::Error, fmt};
 
+/// Error returned when polygon path construction violates invariants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PolygonPathBuildError {
     message: &'static str,
@@ -25,6 +28,7 @@ impl fmt::Display for PolygonPathBuildError {
 
 impl Error for PolygonPathBuildError {}
 
+/// Non-empty polyline in scene coordinates with Euclidean traversal cost.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonPath {
     points: Vec<Point2>,
@@ -94,12 +98,14 @@ impl PolygonPath {
     }
 }
 
+/// Counters and cost summary produced by a polygon search.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PolygonSearchStats {
     pub visited_nodes: usize,
     pub path_cost: Option<f64>,
 }
 
+/// Outcome of a polygon scene search, including an optional [`PolygonPath`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonSearchResult {
     pub path: Option<PolygonPath>,
@@ -136,6 +142,7 @@ impl PolygonSearchResult {
     }
 }
 
+/// Polygon scene pathfinding algorithm entrypoint.
 pub trait PolygonPathfinder {
     fn name(&self) -> &'static str;
 

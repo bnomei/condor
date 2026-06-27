@@ -1,3 +1,12 @@
+//! Incremental grid replanning contracts and interpolated continuous-grid lanes.
+//!
+//! Discrete lane: [`GridReplanner`] — `initialize` cold-starts, `update_cell` /
+//! `update_cost` apply deltas, `replan` reuses prior search state.
+//!
+//! Interpolated lane: [`InterpolatedGridReplanner`] — same lifecycle over
+//! [`InterpolatedSearchRequest`] with fractional coordinates; [`InterpolatedMovingGoalReplanner`]
+//! adds `update_goal` for moving-goal traces.
+
 use crate::{
     grid::{Cell, Grid, GridTraversalCostError},
     point::Point,
@@ -9,21 +18,20 @@ use std::{collections::VecDeque, error::Error, fmt};
 
 const INTERPOLATED_EPSILON: f64 = 1e-9;
 
+/// Discrete-grid replanner: initialize once, apply cell/cost deltas, then replan.
 pub trait GridReplanner {
     fn name(&self) -> &'static str;
 
-    /// Initialize the replanner with an initial grid and request.
-    /// This is typically a cold start search.
+    /// Cold-start search on the current grid snapshot.
     fn initialize(&mut self, grid: &Grid, request: SearchRequest) -> SearchResult;
 
-    /// Inform the replanner that a cell's walkability has changed.
+    /// Record a walkability change; takes effect on the next [`Self::replan`].
     fn update_cell(&mut self, point: Point, cell: Cell);
 
-    /// Inform the replanner that a cell's traversal cost has changed.
+    /// Record a traversal-cost change; takes effect on the next [`Self::replan`].
     fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError>;
 
-    /// Re-calculate the shortest path based on the updated grid.
-    /// This should reuse prior search state to be more efficient than a full re-search.
+    /// Recompute the shortest path, reusing prior search state when possible.
     fn replan(&mut self) -> SearchResult;
 }
 
@@ -102,6 +110,7 @@ pub enum InterpolatedTraversalCostModel {
     CellLengthWeightedV0,
 }
 
+/// Fractional start/goal coordinates for interpolated grid search.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InterpolatedSearchRequest {
     pub start: Point2,
@@ -191,6 +200,7 @@ pub struct InterpolatedSearchStats {
     pub path_cost: Option<f64>,
 }
 
+/// Interpolated search outcome, including partial and fallback path lanes.
 #[derive(Debug, Clone, PartialEq)]
 pub enum InterpolatedSearchResult {
     Found {
@@ -374,6 +384,7 @@ impl InterpolatedSearchResult {
     }
 }
 
+/// Continuous-coordinate replanner over a discrete grid backing store.
 pub trait InterpolatedGridReplanner {
     fn name(&self) -> &'static str;
 
@@ -390,6 +401,7 @@ pub trait InterpolatedGridReplanner {
     fn replan(&mut self) -> InterpolatedSearchResult;
 }
 
+/// Interpolated replanner lane that also accepts moving-goal updates between replans.
 pub trait InterpolatedMovingGoalReplanner: InterpolatedGridReplanner {
     fn update_goal(&mut self, goal: Point2);
 }

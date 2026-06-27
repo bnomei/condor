@@ -2,6 +2,9 @@
 //!
 //! These builders back the curated navmesh recommendation and expose the policy-profile/waypoint surfaces.
 //!
+//! Cost model: Euclidean segment length over funnel-pulled [`PolygonPath`]
+//! waypoints; waypoint-database variants differ only in portal-midpoint caching policy.
+//!
 //! # Examples
 //!
 //! ```

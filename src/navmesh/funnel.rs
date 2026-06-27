@@ -1,14 +1,14 @@
+//! String pulling over a navmesh corridor to shorten a polyline.
+
 use super::corridor::NavmeshCorridor;
 use crate::{Navmesh, Point2};
 
+/// Tautens `initial_points` inside `corridor` using navmesh segment walkability.
 pub fn pull_string(
     navmesh: &Navmesh,
     corridor: &NavmeshCorridor,
     initial_points: Vec<Point2>,
 ) -> Vec<Point2> {
-    // Rehome the original tautening logic from Polyanya.
-    // It takes a sequence of points (corridor traversal) and tautens them.
-
     let mut deduped = Vec::with_capacity(initial_points.len() + 2);
     deduped.push(corridor.start);
     for point in initial_points {

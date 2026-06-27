@@ -151,9 +151,6 @@ fn starter_planner_reports_invalid_goal_for_blocked_goal_cell() {
 
 #[test]
 fn starter_planner_saturates_unbounded_horizon() {
-    // A near-`usize::MAX` horizon must be clamped to MAX_TIMESTEPS so goal
-    // acceptance, reservation, and padding stay bounded instead of iterating
-    // ~2^64 reservation checks or overflowing `max_timesteps + 1`.
     let planner = MapfStarterPlanner::new(usize::MAX);
     assert_eq!(planner.max_timesteps(), MapfStarterPlanner::MAX_TIMESTEPS);
 
@@ -164,7 +161,6 @@ fn starter_planner_saturates_unbounded_horizon() {
         objective: MapfObjective::SumOfCosts,
     };
 
-    // Completes promptly (no hang / OOM) and produces a valid plan.
     let result = planner.plan(&problem);
     assert!(result.is_solved());
 }

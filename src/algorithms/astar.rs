@@ -2,6 +2,9 @@
 //!
 //! This is the curated static grid entrypoint referenced by the solver portfolio and README quickstarts.
 //!
+//! Cost model: sums per-cell [`traversal_cost`](crate::grid::Grid::traversal_cost) on 4-connected
+//! edges; Manhattan distance heuristic.
+//!
 //! # Examples
 //!
 //! ```

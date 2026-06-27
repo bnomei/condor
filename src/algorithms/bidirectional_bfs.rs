@@ -1,3 +1,8 @@
+//! Bidirectional breadth-first search meeting in the middle.
+//!
+//! Cost model: unit hop count per cardinal edge; [`Grid::traversal_cost`](crate::grid::Grid::traversal_cost)
+//! is ignored. Alternates frontier expansion from start and goal until frontiers meet.
+
 use std::collections::VecDeque;
 
 use crate::{
@@ -6,6 +11,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
+/// Bidirectional BFS pathfinder; shortest hop-count paths on uniform-cost grids.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct BidirectionalBfs;
 

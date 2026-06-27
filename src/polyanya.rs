@@ -1,3 +1,8 @@
+//! Polyanya-backed [`NavmeshPathfinder`] over validated navmeshes.
+//!
+//! Pipeline: connectivity precheck → [`PolyanyaMeshAdapter`]
+//! → cell corridor → [`pull_string`](crate::navmesh::funnel::pull_string) → walkability validation.
+
 use glam::Vec2;
 
 use crate::{
@@ -6,6 +11,7 @@ use crate::{
     navmesh::adapter::{PolyanyaMeshAdapter, points_equal, to_external_vec2},
 };
 
+/// Navmesh pathfinder that adapts geometry to Polyanya and string-pulls the result.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Polyanya;
 
