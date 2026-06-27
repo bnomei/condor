@@ -199,7 +199,12 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
 
     let start = point(spec.start);
     let goal = point(spec.goal);
-    let mut grid = Grid::new(spec.width, spec.height).expect("grid dimensions are valid");
+    let mut grid = Grid::new(spec.width, spec.height).map_err(|error| {
+        format!(
+            "scenario '{}' has invalid grid dimensions {}x{}: {error}",
+            spec.scenario_id, spec.width, spec.height
+        )
+    })?;
     let mut provenance = None;
 
     match spec.generator {
@@ -454,4 +459,39 @@ fn expect_param<T: Copy>(
     scenario_id: &str,
 ) -> Result<T, Box<dyn Error>> {
     value.ok_or_else(|| format!("scenario '{scenario_id}' is missing '{name}'").into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::load_scenario_pack_from_str;
+
+    #[test]
+    fn zero_grid_dimensions_return_error_instead_of_panicking() {
+        // A manifest declaring a zero dimension must surface a structured load
+        // error from Grid::new rather than panicking via `.expect`.
+        let manifest = r#"
+pack_id = "zero-dimension-pack"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "zero-width"
+family = "synthetic"
+slice = "test"
+generator = "open-field"
+width = 0
+height = 5
+start = [0, 0]
+goal = [0, 4]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "zero-width dimension guard"
+"#;
+
+        let error = load_scenario_pack_from_str(manifest)
+            .expect_err("zero width should return a structured error");
+        assert!(
+            error.to_string().contains("invalid grid dimensions"),
+            "unexpected error: {error}"
+        );
+    }
 }
