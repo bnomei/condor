@@ -7,6 +7,19 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
+/// Jump Point Search over a [`Grid`].
+///
+/// # Cost model
+///
+/// `path_cost` is the sum of [`Grid::traversal_cost`] of the entered cells,
+/// matching `AStar`/`Dijkstra` (the shared grid cost model). On a uniform
+/// (all-unit-cost) grid this equals the step count.
+///
+/// JPS's symmetry-breaking pruning is derived for uniform-cost grids, so on
+/// grids carrying non-unit `traversal_cost` the returned path is guided by
+/// jump-point geometry and may be cost-suboptimal even though the reported
+/// `path_cost` accurately reflects that path. Use `Dijkstra` (or `AStar`)
+/// when guaranteed cost-optimality on a weighted grid is required.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct JumpPointSearch;
 
@@ -178,7 +191,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                 diagnostics.relaxation_attempts += 1;
             }
 
-            let next_cost = entry.cost_so_far + scan_stop.edge_cost;
+            let next_cost = entry.cost_so_far + scan_stop.edge_weight;
             if next_cost >= best_costs[scan_stop.target_index] {
                 continue;
             }
@@ -206,7 +219,13 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         SearchResult::not_found(visited_nodes)
     } else {
         SearchResult::found(
-            reconstruct_path(grid, &parents, start_index, goal_index),
+            reconstruct_path(
+                grid,
+                &parents,
+                start_index,
+                goal_index,
+                best_costs[goal_index],
+            ),
             visited_nodes,
         )
     };
@@ -220,7 +239,12 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ScanStop {
     target_index: usize,
+    /// Number of cells stepped over to reach `target_index` (jump length).
+    /// Used for diagnostics only.
     edge_cost: usize,
+    /// Sum of `Grid::traversal_cost` of the cells entered along the jump.
+    /// This is the relaxation cost, matching the A*/Dijkstra cost model.
+    edge_weight: usize,
     reason: StopReason,
 }
 
@@ -287,17 +311,22 @@ fn jump_in_direction(
     let mut point = start;
     let mut index = start_index;
     let mut edge_cost = 0usize;
+    let mut edge_weight = 0usize;
 
     loop {
         let (next_point, next_index) = step(grid, point, index, direction)?;
         point = next_point;
         index = next_index;
         edge_cost += 1;
+        // Charge the traversal cost of the entered cell (always walkable here,
+        // so traversal_cost is Some) to match the A*/Dijkstra cost model.
+        edge_weight += grid.traversal_cost(point).unwrap_or(1);
 
         if index == goal_index {
             return Some(ScanStop {
                 target_index: index,
                 edge_cost,
+                edge_weight,
                 reason: StopReason::Goal,
             });
         }
@@ -307,6 +336,7 @@ fn jump_in_direction(
             return Some(ScanStop {
                 target_index: index,
                 edge_cost,
+                edge_weight,
                 reason: match point_kind {
                     PointKind::StraightCorridor => unreachable!("straight corridor handled above"),
                     PointKind::Branch => StopReason::Branch,
@@ -375,6 +405,7 @@ fn reconstruct_path(
     parents: &[Option<usize>],
     start_index: usize,
     goal_index: usize,
+    goal_cost: usize,
 ) -> Path {
     let mut segments = Vec::new();
     let mut current_index = goal_index;
@@ -391,7 +422,9 @@ fn reconstruct_path(
         steps.extend(segment.iter().copied());
     }
 
-    Path::from_steps(steps).expect("path contains at least one point")
+    // Use the weighted search cost (sum of traversal_cost of entered cells),
+    // not the step count, so path_cost matches the A*/Dijkstra cost model.
+    Path::from_steps_with_cost(steps, goal_cost).expect("path contains at least one point")
 }
 
 fn straight_segment(from: Point, to: Point) -> Vec<Point> {
@@ -485,6 +518,22 @@ mod tests {
         assert_eq!(result.stats.visited_nodes, 2);
         let path = result.path.expect("path should exist");
         assert_eq!(path.len(), 8);
+    }
+
+    #[test]
+    fn charges_per_cell_traversal_cost_matching_dijkstra() {
+        // Report counterexample: a single expensive cell in a straight
+        // corridor. path_cost must be the weighted sum (11), not the step
+        // count (7), and must agree with Dijkstra on the same grid.
+        let mut grid = Grid::new(8, 1).expect("grid dimensions are valid");
+        assert_eq!(grid.set_traversal_cost(Point::new(4, 0), 5), Ok(true));
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(7, 0));
+        let jps_cost = JumpPointSearch.search(&grid, request).stats.path_cost;
+        let dijkstra_cost = crate::Dijkstra.search(&grid, request).stats.path_cost;
+
+        assert_eq!(jps_cost, Some(11));
+        assert_eq!(jps_cost, dijkstra_cost);
     }
 
     #[test]
