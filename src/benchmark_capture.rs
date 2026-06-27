@@ -5,6 +5,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use serde::Deserialize;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedCriterionBenchmark {
     pub benchmark_id: String,
@@ -223,8 +225,11 @@ fn resolve_estimates_path(
             continue;
         }
 
-        let candidate_path = entry.path().join("new").join("estimates.json");
-        if candidate_path.exists() {
+        let candidate_dir = entry.path().join("new");
+        let candidate_path = candidate_dir.join("estimates.json");
+        if candidate_path.exists()
+            && criterion_benchmark_identity_matches(&candidate_dir, benchmark_id)
+        {
             matches.push(candidate_path);
         }
     }
@@ -248,6 +253,22 @@ fn exact_estimates_path(criterion_root: &Path, benchmark_id: &str) -> PathBuf {
 
 fn criterion_directory_name(benchmark_id: &str) -> String {
     benchmark_id.replace('/', "_")
+}
+
+#[derive(Debug, Deserialize)]
+struct CriterionBenchmarkIdentity {
+    full_id: String,
+}
+
+fn criterion_benchmark_identity_matches(candidate_dir: &Path, benchmark_id: &str) -> bool {
+    let Ok(raw) = fs::read_to_string(candidate_dir.join("benchmark.json")) else {
+        return false;
+    };
+    let Ok(identity) = serde_json::from_str::<CriterionBenchmarkIdentity>(&raw) else {
+        return false;
+    };
+
+    identity.full_id == benchmark_id
 }
 
 /// Returns whether `directory_name` is a legitimate truncated stand-in for the
@@ -416,7 +437,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_one_truncated_directory_for_multiple_benchmarks() {
+    fn reports_missing_when_truncated_identity_matches_only_one_benchmark() {
         let root = fresh_temp_dir("truncated-duplicate");
         write_estimates(
             &root,
@@ -435,25 +456,14 @@ mod tests {
         .expect_err("one truncated directory should not cover multiple benchmarks");
 
         match error {
-            CriterionCoverageError::DuplicateEstimatePath {
-                estimates_path,
-                benchmark_ids,
-            } => {
-                assert!(
-                    estimates_path
-                        .ends_with("rectangular-symmetry-reduction_corpus/new/estimates.json")
-                );
+            CriterionCoverageError::Missing { missing, .. } => {
+                assert_eq!(missing.len(), 1);
                 assert_eq!(
-                    benchmark_ids,
-                    vec![
-                        "rectangular-symmetry-reduction/corpus/synthetic-rooms/first-scenario"
-                            .to_string(),
-                        "rectangular-symmetry-reduction/corpus/synthetic-rooms/second-scenario"
-                            .to_string(),
-                    ]
+                    missing[0].benchmark_id,
+                    "rectangular-symmetry-reduction/corpus/synthetic-rooms/second-scenario"
                 );
             }
-            other => panic!("expected duplicate estimate path error, got {other:?}"),
+            other => panic!("expected missing coverage error, got {other:?}"),
         }
 
         cleanup_temp_dir(&root);
@@ -481,6 +491,34 @@ mod tests {
         cleanup_temp_dir(&root);
     }
 
+    #[test]
+    fn rejects_stale_multi_component_prefix_directory_for_single_benchmark() {
+        // `bfs_corpus` is a structural prefix of the requested benchmark, but
+        // the Criterion identity file says it belongs to a shorter stale run.
+        let root = fresh_temp_dir("multi-component-prefix-collision");
+        write_estimates(&root, "bfs/corpus", Some("bfs_corpus"));
+
+        let error = resolve_estimate_coverage(
+            &root,
+            "bfs",
+            vec!["bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128".to_string()],
+        )
+        .expect_err("stale prefix directory must not satisfy coverage");
+
+        match error {
+            CriterionCoverageError::Missing { missing, .. } => {
+                assert_eq!(missing.len(), 1);
+                assert_eq!(
+                    missing[0].benchmark_id,
+                    "bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128"
+                );
+            }
+            other => panic!("expected missing coverage error, got {other:?}"),
+        }
+
+        cleanup_temp_dir(&root);
+    }
+
     fn write_estimates(root: &Path, benchmark_id: &str, directory_override: Option<&str>) {
         let owned_name;
         let directory_name = match directory_override {
@@ -493,6 +531,11 @@ mod tests {
         let path = root.join(directory_name).join("new");
         fs::create_dir_all(&path).expect("estimate dir should be created");
         fs::write(path.join("estimates.json"), "{}").expect("estimates file should be written");
+        fs::write(
+            path.join("benchmark.json"),
+            format!(r#"{{"full_id":"{benchmark_id}"}}"#),
+        )
+        .expect("benchmark identity file should be written");
     }
 
     fn fresh_temp_dir(label: &str) -> PathBuf {
