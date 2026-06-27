@@ -7,6 +7,21 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
+/// Rectangular Symmetry Reduction pathfinder over a [`Grid`].
+///
+/// # Cost model
+///
+/// `path_cost` is the sum of [`Grid::traversal_cost`] of the entered cells,
+/// matching `AStar`/`Dijkstra`. On a uniform (all-unit-cost) grid this equals
+/// the step count.
+///
+/// RSR collapses empty rectangles into macro-edges, an abstraction that is
+/// only valid when interior cells are interchangeable — i.e. under uniform
+/// cost. On grids carrying non-unit `traversal_cost` the route is chosen by
+/// that uniform-cost abstraction and may be cost-suboptimal, even though the
+/// reported `path_cost` is recomputed to accurately reflect the returned
+/// path. Use `Dijkstra` (or `AStar`) when guaranteed cost-optimality on a
+/// weighted grid is required.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RectangularSymmetryReduction;
 
@@ -49,8 +64,10 @@ impl Pathfinder for RectangularSymmetryReduction {
         let goal_room = decomposition.room(goal_room_id);
 
         if start_room_id == goal_room_id {
+            let steps = direct_room_path(request.start, request.goal);
+            let cost = weighted_path_cost(grid, &steps);
             return SearchResult::found(
-                Path::from_steps(direct_room_path(request.start, request.goal))
+                Path::from_steps_with_cost(steps, cost)
                     .expect("path contains at least one point"),
                 1,
             );
@@ -737,7 +754,19 @@ fn reconstruct_path(
         steps.extend(segment.iter().copied());
     }
 
-    Path::from_steps(steps).expect("path contains at least one point")
+    let cost = weighted_path_cost(grid, &steps);
+    Path::from_steps_with_cost(steps, cost).expect("path contains at least one point")
+}
+
+/// Sum of `traversal_cost` of the entered cells (every step except the start),
+/// matching the A*/Dijkstra cost model. RSR's search uses a uniform-cost
+/// symmetry abstraction internally, so the reported cost is recomputed here
+/// from the materialized path rather than taken from the search's step/distance
+/// accounting. Each step lies on a walkable path, so `traversal_cost` is `Some`.
+fn weighted_path_cost(grid: &Grid, steps: &[Point]) -> usize {
+    steps.iter().skip(1).fold(0usize, |total, point| {
+        total.saturating_add(grid.traversal_cost(*point).unwrap_or(1))
+    })
 }
 
 fn manhattan_distance(from: Point, to: Point) -> usize {
@@ -752,6 +781,34 @@ mod tests {
         point::Point,
         search::{Pathfinder, SearchRequest},
     };
+
+    #[test]
+    fn charges_per_cell_traversal_cost_matching_dijkstra() {
+        // One expensive cell on the only route through a 1-row corridor.
+        // path_cost must be the weighted sum (11), not the step/distance count
+        // (7), and must equal both the manual weighted sum over the returned
+        // path and Dijkstra's cost on the same grid.
+        let mut grid = Grid::new(8, 1).expect("grid dimensions are valid");
+        assert_eq!(grid.set_traversal_cost(Point::new(4, 0), 5), Ok(true));
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(7, 0));
+        let result = RectangularSymmetryReduction.search(&grid, request);
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(11));
+
+        let path = result.path.expect("path should exist");
+        let manual: usize = path
+            .steps()
+            .iter()
+            .skip(1)
+            .map(|p| grid.traversal_cost(*p).expect("walkable cell has cost"))
+            .sum();
+        assert_eq!(Some(manual), result.stats.path_cost);
+
+        let dijkstra_cost = crate::Dijkstra.search(&grid, request).stats.path_cost;
+        assert_eq!(result.stats.path_cost, dijkstra_cost);
+    }
 
     #[test]
     fn finds_a_shortest_path_through_the_only_gap() {
