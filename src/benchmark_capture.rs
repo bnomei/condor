@@ -184,14 +184,6 @@ fn resolve_estimates_path(
     }
 
     let expected_name = criterion_directory_name(benchmark_id);
-    // Criterion truncates each directory-name component to `MAX_DIRECTORY_NAME_LEN`
-    // (64 in criterion 0.8, src/report.rs). A shorter on-disk directory can
-    // therefore only legitimately stand in for a benchmark whose expected name
-    // exceeds that limit. For names within the limit, only the exact match
-    // handled above is valid — accepting an arbitrary prefix would bind a
-    // different benchmark's estimates (e.g. group dir `bfs` for `bfs_corpus-a`).
-    const CRITERION_MAX_DIRECTORY_NAME_LEN: usize = 64;
-    let truncation_possible = expected_name.len() > CRITERION_MAX_DIRECTORY_NAME_LEN;
 
     let entries =
         fs::read_dir(criterion_root).map_err(|error| CriterionCoverageError::ReadDir {
@@ -217,9 +209,17 @@ fn resolve_estimates_path(
 
         let directory_name = entry.file_name();
         let directory_name = directory_name.to_string_lossy();
-        // Only fall back to a prefix (truncated) directory when truncation
-        // could actually have occurred. The exact-name case is handled above.
-        if !truncation_possible || !expected_name.starts_with(directory_name.as_ref()) {
+        // Fall back to a truncated directory only when it is a genuine
+        // truncation of this benchmark's flattened name: a strict prefix that
+        // ends at a component boundary (the next char is the `/`->`_` separator)
+        // and itself spans at least two components (contains a separator).
+        //
+        // This rejects borrowing a sibling group's directory — e.g. an older
+        // `bfs` group run must not satisfy `bfs/corpus-a` (expected
+        // `bfs_corpus-a`), since `bfs` is a single-component group name, not a
+        // truncation of `bfs_corpus-a` — while still resolving real truncations
+        // like `bfs_corpus` for `bfs/corpus/synthetic-chokepoint/...`.
+        if !is_truncated_prefix_directory(&expected_name, directory_name.as_ref()) {
             continue;
         }
 
@@ -248,6 +248,28 @@ fn exact_estimates_path(criterion_root: &Path, benchmark_id: &str) -> PathBuf {
 
 fn criterion_directory_name(benchmark_id: &str) -> String {
     benchmark_id.replace('/', "_")
+}
+
+/// Returns whether `directory_name` is a legitimate truncated stand-in for the
+/// benchmark whose flattened name is `expected_name`.
+///
+/// A genuine truncation drops trailing components, so the directory must be a
+/// strict prefix that ends exactly at a component boundary (the following char
+/// in `expected_name` is the `_` separator) and must itself span at least two
+/// components (contain a separator). The latter excludes a bare single-component
+/// group directory such as `bfs`, which is a sibling benchmark rather than a
+/// truncation of, say, `bfs_corpus-a`.
+fn is_truncated_prefix_directory(expected_name: &str, directory_name: &str) -> bool {
+    if directory_name.len() >= expected_name.len() {
+        return false;
+    }
+    if !directory_name.contains('_') {
+        return false;
+    }
+    let Some(remainder) = expected_name.strip_prefix(directory_name) else {
+        return false;
+    };
+    remainder.starts_with('_')
 }
 
 fn rerun_hint(algorithm: &str, missing: &[MissingCriterionArtifact]) -> String {
