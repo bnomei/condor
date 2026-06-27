@@ -49,10 +49,12 @@ impl AtlasMap {
                     }
                 }
                 "height" => {
-                    height = parts[1].parse()?;
+                    let value = parts.get(1).ok_or("map height header is missing a value")?;
+                    height = value.parse()?;
                 }
                 "width" => {
-                    width = parts[1].parse()?;
+                    let value = parts.get(1).ok_or("map width header is missing a value")?;
+                    width = value.parse()?;
                 }
                 "map" => break,
                 _ => {}
@@ -205,6 +207,25 @@ mod tests {
         );
 
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_returns_error_on_value_less_dimension_header() {
+        // A bare `height` token (no value) must surface a structured error,
+        // not panic on parts[1].
+        for (name, header) in [
+            ("missing-height", "type octile\nheight\nwidth 2\nmap\n"),
+            ("missing-width", "type octile\nheight 2\nwidth\nmap\n"),
+        ] {
+            let path = write_temp_map(name, header);
+            let error = AtlasMap::load(&path)
+                .expect_err("value-less dimension header should be rejected");
+            assert!(
+                error.to_string().contains("missing a value"),
+                "unexpected error: {error}"
+            );
+            let _ = std::fs::remove_file(&path);
+        }
     }
 
     #[test]
