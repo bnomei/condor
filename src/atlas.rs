@@ -5,6 +5,81 @@ use std::path::Path;
 
 use crate::{Cell, Grid, Point, SearchRequest};
 
+/// Maximum bytes accepted for a single header line (before the `map` keyword).
+///
+/// Header lines are short keywords (`type octile`, `height N`, ...); this caps
+/// the in-flight allocation for untrusted header input.
+const MAX_ATLAS_HEADER_LINE_BYTES: usize = 1 << 10;
+
+/// Slack added to the width-relative map-row byte cap.
+///
+/// A valid row is one character per cell; the cap allows up to 4 bytes per
+/// character (worst-case UTF-8) plus this slack for trailing whitespace or a
+/// carriage return, so legitimate rows are never rejected.
+const ATLAS_MAP_ROW_BYTE_SLACK: usize = 16;
+
+/// Maximum bytes accepted for a single scenario line.
+///
+/// Scenario lines are a short map name plus eight numeric fields; this bounds
+/// the per-line allocation while loading untrusted `.scen` files.
+const MAX_ATLAS_SCENARIO_LINE_BYTES: usize = 1 << 13;
+
+/// Reads one line from `reader` (up to, but excluding, the next `\n`), rejecting
+/// lines longer than `max_bytes` before the whole line is buffered.
+///
+/// Atlas `.map`/`.scen` files are untrusted input, and [`BufRead::read_line`]
+/// (and `BufRead::lines`) are unbounded: a single newline-free line can exhaust
+/// memory regardless of the header dimension caps. This grows the buffer
+/// incrementally and errors as soon as the cap is exceeded. A trailing `\r` is
+/// stripped to match `BufRead::lines` for CRLF input. Returns `Ok(None)` at EOF
+/// when no bytes were buffered.
+fn read_capped_line<R: BufRead>(
+    reader: &mut R,
+    max_bytes: usize,
+) -> Result<Option<String>, Box<dyn Error>> {
+    let mut buf: Vec<u8> = Vec::new();
+
+    loop {
+        let available = reader.fill_buf()?;
+        if available.is_empty() {
+            break;
+        }
+
+        if let Some(newline) = available.iter().position(|&byte| byte == b'\n') {
+            if buf.len() + newline > max_bytes {
+                return Err(line_too_long_error(max_bytes));
+            }
+            buf.extend_from_slice(&available[..newline]);
+            reader.consume(newline + 1);
+            return Ok(Some(finish_capped_line(buf)?));
+        }
+
+        let len = available.len();
+        if buf.len() + len > max_bytes {
+            return Err(line_too_long_error(max_bytes));
+        }
+        buf.extend_from_slice(available);
+        reader.consume(len);
+    }
+
+    if buf.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(finish_capped_line(buf)?))
+    }
+}
+
+fn finish_capped_line(mut buf: Vec<u8>) -> Result<String, Box<dyn Error>> {
+    if buf.last() == Some(&b'\r') {
+        buf.pop();
+    }
+    Ok(String::from_utf8(buf)?)
+}
+
+fn line_too_long_error(max_bytes: usize) -> Box<dyn Error> {
+    format!("atlas line exceeds the maximum of {max_bytes} bytes").into()
+}
+
 #[derive(Debug)]
 pub struct AtlasMap {
     pub width: usize,
@@ -28,15 +103,13 @@ impl AtlasMap {
 
     pub fn load(path: impl AsRef<Path>) -> Result<Self, Box<dyn Error>> {
         let file = File::open(resolve_repo_path(path))?;
-        let reader = BufReader::new(file);
-        let mut lines = reader.lines();
+        let mut reader = BufReader::new(file);
 
         let mut width = 0;
         let mut height = 0;
 
         // Header
-        for line in lines.by_ref() {
-            let line = line?;
+        while let Some(line) = read_capped_line(&mut reader, MAX_ATLAS_HEADER_LINE_BYTES)? {
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.is_empty() {
                 continue;
@@ -83,8 +156,15 @@ impl AtlasMap {
         }
 
         let mut grid = Grid::new(width, height)?;
+        // A valid row is `width` characters; cap the per-row read relative to
+        // the declared width so an over-long row is rejected before it is fully
+        // buffered, instead of allocating an unbounded String and Vec<char>.
+        let max_row_bytes = width
+            .saturating_mul(4)
+            .saturating_add(ATLAS_MAP_ROW_BYTE_SLACK);
         for y in 0..height {
-            let line = lines.next().ok_or("unexpected end of map file")??;
+            let line =
+                read_capped_line(&mut reader, max_row_bytes)?.ok_or("unexpected end of map file")?;
             let chars: Vec<char> = line.chars().collect();
             if chars.len() < width {
                 return Err(format!("map line {y} is too short").into());
@@ -125,17 +205,18 @@ pub struct AtlasScenario {
 impl AtlasScenario {
     pub fn load_line(path: impl AsRef<Path>, line_index: usize) -> Result<Self, Box<dyn Error>> {
         let file = File::open(resolve_repo_path(path))?;
-        let reader = BufReader::new(file);
-        let mut lines = reader.lines();
+        let mut reader = BufReader::new(file);
 
         // Skip header
-        lines.next().ok_or("empty scenario file")??;
+        read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?.ok_or("empty scenario file")?;
 
         for _ in 0..line_index {
-            lines.next().ok_or("scenario line index out of bounds")??;
+            read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?
+                .ok_or("scenario line index out of bounds")?;
         }
 
-        let line = lines.next().ok_or("scenario line index out of bounds")??;
+        let line = read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?
+            .ok_or("scenario line index out of bounds")?;
         let parts: Vec<&str> = line.split_whitespace().collect();
         if parts.len() < 9 {
             return Err("invalid scenario line format".into());
@@ -226,6 +307,43 @@ mod tests {
             );
             let _ = std::fs::remove_file(&path);
         }
+    }
+
+    #[test]
+    fn load_rejects_overlong_map_row_before_buffering_it() {
+        // A small valid header (width 2) followed by a row far longer than the
+        // declared width must be rejected by the per-row byte cap rather than
+        // allocating the whole line into a String and Vec<char>.
+        let mut contents = String::from("type octile\nheight 1\nwidth 2\nmap\n");
+        contents.push_str(&".".repeat(100_000));
+        contents.push('\n');
+        let path = write_temp_map("overlong-row", &contents);
+
+        let error = AtlasMap::load(&path).expect_err("overlong map row should be rejected");
+        assert!(
+            error.to_string().contains("exceeds the maximum"),
+            "unexpected error: {error}"
+        );
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_rejects_overlong_header_line() {
+        // Header lines are capped too, so a single giant pre-`map` line cannot
+        // exhaust memory before dimensions are even known.
+        let mut contents = String::from("type ");
+        contents.push_str(&"x".repeat(5_000));
+        contents.push('\n');
+        let path = write_temp_map("overlong-header", &contents);
+
+        let error = AtlasMap::load(&path).expect_err("overlong header line should be rejected");
+        assert!(
+            error.to_string().contains("exceeds the maximum"),
+            "unexpected error: {error}"
+        );
+
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
