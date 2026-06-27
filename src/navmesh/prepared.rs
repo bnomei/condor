@@ -17,6 +17,22 @@ pub trait PreparedNavmeshBuilder {
     fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError>;
 }
 
+/// A prepared (preprocessed) navmesh accelerator.
+///
+/// A prepared navmesh is an **immutable snapshot** of the navmesh it was built
+/// from at `preprocess` time, not a live view. It embeds its own copy of the
+/// navmesh plus caches keyed to that snapshot, so it does not observe later
+/// mutations of any source — in particular it is *not* tied to a
+/// [`DynamicNavmeshState`](crate::navmesh::DynamicNavmeshState). After a dynamic
+/// update marks
+/// [`prepared_stale`](crate::navmesh::DynamicNavmeshState::prepared_stale),
+/// previously built
+/// prepared objects keep routing against the pre-update topology; callers must
+/// rebuild from a fresh `materialize()` (or use
+/// [`DynamicPreparedNavmeshQuery::run`](crate::navmesh::DynamicPreparedNavmeshQuery::run),
+/// which rebuilds automatically) before trusting prepared results. Queries are
+/// point-based and resolved within the snapshot, so a held prepared object stays
+/// internally consistent — its answers are merely stale, never corrupt.
 pub trait PreparedNavmesh {
     fn name(&self) -> &'static str;
 

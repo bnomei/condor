@@ -568,6 +568,14 @@ impl DynamicNavmeshState {
         &self.disabled_portals
     }
 
+    /// Whether a prepared navmesh built from a prior `materialize()` is stale.
+    ///
+    /// Set by [`apply_update`](Self::apply_update) and cleared only when a
+    /// rebuild is recorded. The flag is **advisory**: prepared objects are
+    /// detached snapshots ([`PreparedNavmesh`])
+    /// with no back-reference to this state, so they cannot self-invalidate.
+    /// When this returns `true`, rebuild from a fresh `materialize()` before
+    /// trusting any held prepared object's queries.
     #[must_use]
     pub fn prepared_stale(&self) -> bool {
         self.prepared_stale
@@ -577,6 +585,14 @@ impl DynamicNavmeshState {
         self.prepared_stale = false;
     }
 
+    /// Apply a dynamic availability update to this state.
+    ///
+    /// Updates change which cells/portals are enabled and mark
+    /// [`prepared_stale`](Self::prepared_stale). They do **not** mutate any
+    /// previously built [`PreparedNavmesh`]:
+    /// those are detached snapshots and keep routing against the pre-update
+    /// topology until rebuilt from a fresh `materialize()`. This lane is
+    /// rebuild-only; it does not incrementally repair prepared data in place.
     pub fn apply_update(&mut self, update: &DynamicNavmeshUpdate) -> Result<(), Box<dyn Error>> {
         match update {
             DynamicNavmeshUpdate::SetCellEnabled { cell_id, enabled } => {
