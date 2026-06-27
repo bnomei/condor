@@ -233,9 +233,13 @@ fn query_routes_through_overlapping_cell_that_connects_to_goal() {
         Point2::new(1.0, 1.0),
         Point2::new(3.0, 1.0),
     ));
-    assert!(
-        matches!(result, NavmeshQueryResult::Connected { .. }),
-        "expected Connected via overlapping cell, got {result:?}"
+    assert_eq!(
+        result,
+        NavmeshQueryResult::Connected {
+            start_cell: 1,
+            goal_cell: 2,
+        },
+        "query should report the connected overlap cell pair"
     );
 }
 

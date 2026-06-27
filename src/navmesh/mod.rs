@@ -231,7 +231,7 @@ impl Navmesh {
             return NavmeshQueryResult::InvalidGoal;
         };
 
-        if self.cells_connected(&start_cells, &goal_cells) {
+        if let Some((start_cell, goal_cell)) = self.connected_cell_pair(&start_cells, &goal_cells) {
             NavmeshQueryResult::Connected {
                 start_cell,
                 goal_cell,
@@ -244,13 +244,16 @@ impl Navmesh {
         }
     }
 
-    /// Returns whether any cell containing the start point is connected
-    /// (through portals) to any cell containing the goal point.
+    /// Returns a connected pair of cells containing the start and goal points.
     ///
     /// Multi-source/multi-target BFS: when overlapping cells contain a point,
-    /// routing is valid if *any* containing cell reaches a goal cell, so the
-    /// arbitrary first-cell choice of `locate_point` must not gate the result.
-    fn cells_connected(&self, start_cells: &[usize], goal_cells: &[usize]) -> bool {
+    /// routing must begin from the containing cell that actually reaches a goal
+    /// cell, not the arbitrary first-cell choice of `locate_point`.
+    fn connected_cell_pair(
+        &self,
+        start_cells: &[usize],
+        goal_cells: &[usize],
+    ) -> Option<(usize, usize)> {
         let goal_set: BTreeSet<usize> = goal_cells.iter().copied().collect();
         let mut seen = vec![false; self.cells.len()];
         let mut frontier = VecDeque::new();
@@ -260,26 +263,26 @@ impl Navmesh {
                 continue;
             }
             if goal_set.contains(&start_cell) {
-                return true;
+                return Some((start_cell, start_cell));
             }
             seen[start_cell] = true;
-            frontier.push_back(start_cell);
+            frontier.push_back((start_cell, start_cell));
         }
 
-        while let Some(cell_index) = frontier.pop_front() {
+        while let Some((cell_index, source_start_cell)) = frontier.pop_front() {
             for neighbor in self.neighbors(cell_index) {
                 if neighbor >= seen.len() || seen[neighbor] {
                     continue;
                 }
                 if goal_set.contains(&neighbor) {
-                    return true;
+                    return Some((source_start_cell, neighbor));
                 }
                 seen[neighbor] = true;
-                frontier.push_back(neighbor);
+                frontier.push_back((neighbor, source_start_cell));
             }
         }
 
-        false
+        None
     }
 
     #[must_use]

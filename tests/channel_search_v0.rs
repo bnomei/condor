@@ -10,7 +10,7 @@ use condor::navmesh::{
 };
 use condor::{
     ChannelSearch, Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2,
-    Polyanya, TAStar,
+    Polyanya, PreparedNavmeshBuilder, TAStar, TRAStarBuilder,
 };
 use serde::Deserialize;
 
@@ -153,6 +153,57 @@ fn channel_and_ta_search_ignore_out_of_bounds_portal_neighbors() {
     let ta = std::panic::catch_unwind(|| TAStar.search(&navmesh, query))
         .expect("ta-star must not panic on malformed portal neighbor");
     assert!(ta.is_found());
+}
+
+#[test]
+fn navmesh_pathfinders_use_connected_overlap_cells_from_query() {
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new(
+                "overlap-a",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(2.0, 0.0),
+                    Point2::new(2.0, 2.0),
+                    Point2::new(0.0, 2.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "overlap-b",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(2.0, 0.0),
+                    Point2::new(2.0, 2.0),
+                    Point2::new(0.0, 2.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "goal-c",
+                vec![
+                    Point2::new(2.0, 0.0),
+                    Point2::new(4.0, 0.0),
+                    Point2::new(4.0, 2.0),
+                    Point2::new(2.0, 2.0),
+                ],
+            ),
+        ],
+        vec![NavmeshPortal {
+            left_cell: 1,
+            right_cell: 2,
+            start: Point2::new(2.0, 0.0),
+            end: Point2::new(2.0, 2.0),
+        }],
+    );
+    navmesh.validate().expect("overlapping cells are permitted");
+    let query = NavmeshQuery::new(Point2::new(1.0, 1.0), Point2::new(3.0, 1.0));
+
+    assert!(ChannelSearch.search(&navmesh, query).is_found());
+    assert!(TAStar.search(&navmesh, query).is_found());
+
+    let prepared = TRAStarBuilder
+        .preprocess(&navmesh)
+        .expect("overlapping navmesh should prepare");
+    assert!(prepared.search(query).is_found());
 }
 
 #[test]
