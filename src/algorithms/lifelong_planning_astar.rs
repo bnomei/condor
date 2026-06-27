@@ -205,29 +205,40 @@ impl GridReplanner for LifelongPlanningAStar {
         let Some(goal_idx) = self.grid.index_of(request.goal) else {
             return SearchResult::not_found(0);
         };
-        if !self.grid.is_walkable(request.start) || !self.grid.is_walkable(request.goal) {
-            return SearchResult::not_found(0);
-        }
-
         let n = self.grid.cell_count();
         self.g_costs = vec![f64::INFINITY; n];
         self.rhs_costs = vec![f64::INFINITY; n];
 
-        self.rhs_costs[start_idx] = 0.0;
-        if request.start == request.goal {
-            self.g_costs[start_idx] = 0.0;
-            return SearchResult::found(
-                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
-                1,
-            );
+        let start_walkable = self.grid.is_walkable(request.start);
+        let goal_walkable = self.grid.is_walkable(request.goal);
+
+        if start_walkable {
+            self.rhs_costs[start_idx] = 0.0;
+            if request.start == request.goal {
+                self.g_costs[start_idx] = 0.0;
+                return SearchResult::found(
+                    Path::from_steps(vec![request.start])
+                        .expect("path contains at least one point"),
+                    1,
+                );
+            }
+
+            self.queue.push(PriorityEntry {
+                point: request.start,
+                key: self.calculate_key(request.start),
+            });
+
+            self.compute_shortest_path();
         }
 
-        self.queue.push(PriorityEntry {
-            point: request.start,
-            key: self.calculate_key(request.start),
-        });
-
-        self.compute_shortest_path();
+        if !start_walkable || !goal_walkable {
+            // The endpoints are unwalkable, but the per-cell search state stays
+            // allocated (and the start is already seeded when walkable). Later
+            // update_cell/update_cost calls that make the endpoints walkable can
+            // then boot the queue through update_vertex and replan() recovers,
+            // without forcing callers to re-initialize.
+            return SearchResult::not_found(self.visited_nodes);
+        }
 
         if self.g_costs[goal_idx] == f64::INFINITY {
             return SearchResult::not_found(self.visited_nodes);
@@ -370,6 +381,45 @@ mod tests {
         let reopened = replanner.replan();
         assert!(reopened.is_found());
         assert_eq!(reopened.stats.path_cost, Some(2));
+    }
+
+    #[test]
+    fn unblocking_a_start_blocked_at_init_recovers_via_update_then_replan() {
+        // The start is unwalkable when initialize runs, so the initial search
+        // fails. A failed init must still allocate the per-cell search state so
+        // that unblocking the start with update_cell boots the queue and the
+        // following replan finds a path, without re-initializing.
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        assert!(grid.set_cell(Point::new(0, 0), Cell::Blocked));
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+
+        let initial = replanner.initialize(&grid, request);
+        assert!(!initial.is_found());
+
+        replanner.update_cell(Point::new(0, 0), Cell::Open);
+        let recovered = replanner.replan();
+        assert!(recovered.is_found());
+        assert_eq!(recovered.stats.path_cost, Some(2));
+    }
+
+    #[test]
+    fn unblocking_a_goal_blocked_at_init_recovers_via_update_then_replan() {
+        // Symmetric to the start case: the goal is unwalkable at init time. The
+        // walkable start is seeded during the failed init so that unblocking the
+        // goal later lets replan reconstruct a path.
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        assert!(grid.set_cell(Point::new(2, 0), Cell::Blocked));
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+
+        let initial = replanner.initialize(&grid, request);
+        assert!(!initial.is_found());
+
+        replanner.update_cell(Point::new(2, 0), Cell::Open);
+        let recovered = replanner.replan();
+        assert!(recovered.is_found());
+        assert_eq!(recovered.stats.path_cost, Some(2));
     }
 
     #[test]
