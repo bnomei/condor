@@ -71,6 +71,15 @@ impl PolyanyaMeshAdapter {
 
             let centroid_index = push_vertex(&mut vertices, polygon_centroid(cell.vertices()));
             let new_triangles = triangulate_convex_ring(&vertices, centroid_index, &ring);
+            // A cell that is non-degenerate in f64 (passes NavmeshCell::validate)
+            // can collapse to zero non-degenerate triangles once vertices are
+            // quantized to f32 (e.g. large world coordinates with sub-f32-epsilon
+            // edges). Surface that as an adaptation failure instead of silently
+            // dropping the cell, which would yield false no-path results while
+            // navmesh.query still reports Connected.
+            if new_triangles.is_empty() {
+                return Err(PolyanyaMeshAdapterError::DegenerateCell { cell_index });
+            }
             for _ in 0..new_triangles.len() {
                 triangle_to_cell.push(cell_index);
             }
