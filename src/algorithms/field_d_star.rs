@@ -34,7 +34,8 @@ const EPSILON: f64 = 1e-9;
 ///
 /// `Found` results are the least-cost path over a **restricted candidate
 /// graph** — the start, the goal, and walkable cell centers, connected by
-/// axis-aligned hops plus a direct start↔goal edge — scored with the
+/// axis-aligned hops, a direct start↔goal edge, and anchor edges joining the
+/// start and goal to their own containing cell centers — scored with the
 /// configured [`InterpolatedTraversalCostModel`]. This is *not* the global
 /// continuous optimum: under `CellLengthWeightedV0` the cost integrates
 /// per-cell weights along arbitrary segments, so a truly optimal route may
@@ -137,8 +138,8 @@ impl InterpolatedMovingGoalReplanner for FieldDStar {
 }
 
 /// Least-cost path over the restricted candidate graph (start, goal, and
-/// walkable cell centers, linked by axis-aligned hops plus a direct
-/// start↔goal edge).
+/// walkable cell centers, linked by axis-aligned hops, a direct start↔goal
+/// edge, and anchor edges joining start/goal to their containing cell centers).
 ///
 /// This is an approximation of the continuous optimum under the weighted
 /// interpolation model, not a global shortest path — see the optimality
@@ -214,12 +215,56 @@ fn candidate_step_cost(
     neighbor: usize,
     cost_model: InterpolatedTraversalCostModel,
 ) -> Option<f64> {
-    let direct_start_to_goal = (current == 0 && neighbor == 1) || (current == 1 && neighbor == 0);
-    if !direct_start_to_goal && !axis_aligned(nodes[current], nodes[neighbor]) {
+    if !candidate_edge_allowed(nodes, current, neighbor) {
         return None;
     }
 
     interpolated_segment_cost(grid, nodes[current], nodes[neighbor], cost_model)
+}
+
+/// Whether an edge between two candidate nodes is admitted into the graph.
+///
+/// Edges are the direct start↔goal edge, axis-aligned hops between cell
+/// centers, and anchor edges that connect the start or goal to the center of
+/// its own containing cell. Off-center endpoints share no row or column with
+/// any cell center, so without the anchor edges they could not attach to the
+/// axis-aligned center lattice — yielding a false `NoPath` even when cell-level
+/// connectivity reports the endpoints reachable. The anchor segment stays
+/// inside a single walkable cell, so its cost remains well defined.
+fn candidate_edge_allowed(nodes: &[Point2], current: usize, neighbor: usize) -> bool {
+    let direct_start_to_goal = (current == 0 && neighbor == 1) || (current == 1 && neighbor == 0);
+    if direct_start_to_goal || axis_aligned(nodes[current], nodes[neighbor]) {
+        return true;
+    }
+
+    const START_INDEX: usize = 0;
+    const GOAL_INDEX: usize = 1;
+    edge_anchors_endpoint_to_its_cell(nodes, current, neighbor, START_INDEX)
+        || edge_anchors_endpoint_to_its_cell(nodes, current, neighbor, GOAL_INDEX)
+}
+
+/// Whether `current`/`neighbor` is the edge linking `endpoint` (start or goal)
+/// to the center of the cell that contains it.
+fn edge_anchors_endpoint_to_its_cell(
+    nodes: &[Point2],
+    current: usize,
+    neighbor: usize,
+    endpoint: usize,
+) -> bool {
+    let other = if current == endpoint {
+        neighbor
+    } else if neighbor == endpoint {
+        current
+    } else {
+        return false;
+    };
+
+    same_point(nodes[other], containing_cell_center(nodes[endpoint]))
+}
+
+/// Center of the grid cell that contains `point`.
+fn containing_cell_center(point: Point2) -> Point2 {
+    Point2::new(point.x.floor() + 0.5, point.y.floor() + 0.5)
 }
 
 fn next_unvisited_node(distances: &[f64], visited: &[bool]) -> Option<usize> {
