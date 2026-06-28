@@ -8,6 +8,7 @@
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
+use super::dijkstra::Dijkstra;
 use crate::{
     grid::Grid,
     path::Path,
@@ -60,6 +61,9 @@ impl Pathfinder for RectangularSymmetryReduction {
         if start_room_id == goal_room_id {
             let steps = direct_room_path(request.start, request.goal);
             let cost = weighted_path_cost(grid, &steps);
+            if cost > manhattan_distance(request.start, request.goal) {
+                return Dijkstra.search(grid, request);
+            }
             return SearchResult::found(
                 Path::from_steps_with_cost(steps, cost).expect("path contains at least one point"),
                 1,
@@ -848,6 +852,27 @@ mod tests {
         assert!(result.is_found());
         assert_eq!(result.stats.path_cost, Some(5));
         assert_eq!(result.stats.visited_nodes, 1);
+    }
+
+    #[test]
+    fn same_room_weighted_route_matches_dijkstra() {
+        let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 100), Ok(true));
+
+        let request = SearchRequest::new(Point::new(0, 1), Point::new(2, 1));
+        let result = RectangularSymmetryReduction.search(&grid, request);
+        let dijkstra = crate::Dijkstra.search(&grid, request);
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(4));
+        assert_eq!(result.stats.path_cost, dijkstra.stats.path_cost);
+        assert!(
+            !result
+                .path
+                .expect("path should exist")
+                .steps()
+                .contains(&Point::new(1, 1))
+        );
     }
 
     #[test]
