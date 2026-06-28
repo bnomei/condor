@@ -124,7 +124,9 @@ impl SolverSurface {
     }
 }
 
-/// Recommendation row returned by [`SolverPortfolio`].
+/// One static recommendation row from [`SolverPortfolio::catalog`].
+///
+/// Always paired with exactly one [`SolverUseCase`]; not a runtime dispatch result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SolverPortfolioRecommendation {
     use_case: SolverUseCase,
@@ -238,6 +240,13 @@ const SOLVER_PORTFOLIO_CATALOG: [SolverPortfolioRecommendation; 8] = [
 ];
 
 /// Static recommendation facade over Condor's current public problem models.
+///
+/// # Contract
+///
+/// - Recommendations are compile-time catalog rows, not runtime solver dispatch.
+/// - [`Self::recommend`] always returns a row from [`Self::catalog`]; there is
+///   no fallback or dynamic selection.
+/// - `UseNow` vs `Watch` signals public readiness, not algorithmic correctness.
 ///
 /// # Examples
 ///

@@ -1,3 +1,10 @@
+//! Hierarchical Pathfinding A* with cluster abstraction and intra-cluster BFS.
+//!
+//! Preprocess partitions the grid into clusters, discovers inter-cluster entrances, and
+//! materializes intra-cluster edges via constrained BFS. Cost model: uniform traversal
+//! cost 1 only—preprocess rejects any cell with `traversal_cost != 1`. Abstract edge
+//! weights are hop counts from intra-cluster search.
+
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap, VecDeque};
 
@@ -11,6 +18,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+/// Builder that preprocesses a uniform-cost grid into an HPA* abstract graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HPAStarBuilder {
     cluster_size: usize,
@@ -197,6 +205,7 @@ fn add_entrances(
     }
 }
 
+/// Preprocessed HPA* map; queries stitch intra-cluster concrete paths from abstract hops.
 pub struct PreparedHPAStar {
     grid: Grid,
     cluster_size: usize,

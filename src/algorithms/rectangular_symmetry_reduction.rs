@@ -1,5 +1,14 @@
+//! Rectangular Symmetry Reduction via room decomposition and abstract A*.
+//!
+//! Decomposes open rectangular rooms, searches perimeter and macro edges only, then
+//! materializes straight cardinal segments. Cost model: macro-edge geometry uses
+//! Manhattan distances; reported path cost recomputes per-cell
+//! [`traversal_cost`](crate::grid::Grid::traversal_cost) over the final steps (matches Dijkstra on
+//! tested weighted corridors).
+
 use std::{cmp::Ordering, collections::BinaryHeap};
 
+use super::dijkstra::Dijkstra;
 use crate::{
     grid::Grid,
     path::Path,
@@ -7,6 +16,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
+/// RSR pathfinder; room-symmetry pruning with weighted final path costing.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RectangularSymmetryReduction;
 
@@ -49,9 +59,13 @@ impl Pathfinder for RectangularSymmetryReduction {
         let goal_room = decomposition.room(goal_room_id);
 
         if start_room_id == goal_room_id {
+            let steps = direct_room_path(request.start, request.goal);
+            let cost = weighted_path_cost(grid, &steps);
+            if cost > manhattan_distance(request.start, request.goal) {
+                return Dijkstra.search(grid, request);
+            }
             return SearchResult::found(
-                Path::from_steps(direct_room_path(request.start, request.goal))
-                    .expect("path contains at least one point"),
+                Path::from_steps_with_cost(steps, cost).expect("path contains at least one point"),
                 1,
             );
         }
@@ -737,7 +751,14 @@ fn reconstruct_path(
         steps.extend(segment.iter().copied());
     }
 
-    Path::from_steps(steps).expect("path contains at least one point")
+    let cost = weighted_path_cost(grid, &steps);
+    Path::from_steps_with_cost(steps, cost).expect("path contains at least one point")
+}
+
+fn weighted_path_cost(grid: &Grid, steps: &[Point]) -> usize {
+    steps.iter().skip(1).fold(0usize, |total, point| {
+        total.saturating_add(grid.traversal_cost(*point).unwrap_or(1))
+    })
 }
 
 fn manhattan_distance(from: Point, to: Point) -> usize {
@@ -752,6 +773,30 @@ mod tests {
         point::Point,
         search::{Pathfinder, SearchRequest},
     };
+
+    #[test]
+    fn charges_per_cell_traversal_cost_matching_dijkstra() {
+        let mut grid = Grid::new(8, 1).expect("grid dimensions are valid");
+        assert_eq!(grid.set_traversal_cost(Point::new(4, 0), 5), Ok(true));
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(7, 0));
+        let result = RectangularSymmetryReduction.search(&grid, request);
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(11));
+
+        let path = result.path.expect("path should exist");
+        let manual: usize = path
+            .steps()
+            .iter()
+            .skip(1)
+            .map(|p| grid.traversal_cost(*p).expect("walkable cell has cost"))
+            .sum();
+        assert_eq!(Some(manual), result.stats.path_cost);
+
+        let dijkstra_cost = crate::Dijkstra.search(&grid, request).stats.path_cost;
+        assert_eq!(result.stats.path_cost, dijkstra_cost);
+    }
 
     #[test]
     fn finds_a_shortest_path_through_the_only_gap() {
@@ -807,6 +852,27 @@ mod tests {
         assert!(result.is_found());
         assert_eq!(result.stats.path_cost, Some(5));
         assert_eq!(result.stats.visited_nodes, 1);
+    }
+
+    #[test]
+    fn same_room_weighted_route_matches_dijkstra() {
+        let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 100), Ok(true));
+
+        let request = SearchRequest::new(Point::new(0, 1), Point::new(2, 1));
+        let result = RectangularSymmetryReduction.search(&grid, request);
+        let dijkstra = crate::Dijkstra.search(&grid, request);
+
+        assert!(result.is_found());
+        assert_eq!(result.stats.path_cost, Some(4));
+        assert_eq!(result.stats.path_cost, dijkstra.stats.path_cost);
+        assert!(
+            !result
+                .path
+                .expect("path should exist")
+                .steps()
+                .contains(&Point::new(1, 1))
+        );
     }
 
     #[test]

@@ -1,4 +1,7 @@
-//! Exact polygonal constructor using the visibility graph baseline.
+//! Exact polygonal pathfinder using a visibility graph over scene vertices.
+//!
+//! Nodes are the request endpoints plus obstacle vertices. Edges connect mutually
+//! visible pairs with Euclidean cost.
 //!
 //! # Examples
 //!
@@ -21,6 +24,7 @@ use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
 
 const EPSILON: f64 = 1e-9;
 
+/// Visibility-graph baseline for exact continuous polygon pathfinding.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VisibilityGraph;
 

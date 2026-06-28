@@ -102,6 +102,11 @@ fn write_estimates(root: &Path, benchmark_id: &str, directory_override: Option<&
     let path = root.join(directory_name).join("new");
     fs::create_dir_all(&path).expect("estimate dir should be created");
     fs::write(path.join("estimates.json"), "{}").expect("estimates file should be written");
+    fs::write(
+        path.join("benchmark.json"),
+        format!(r#"{{"full_id":"{benchmark_id}"}}"#),
+    )
+    .expect("benchmark identity file should be written");
 }
 
 fn fresh_temp_dir(label: &str) -> PathBuf {

@@ -1,3 +1,8 @@
+//! Lazy Theta* variant that defers line-of-sight validation until vertex expansion.
+//!
+//! Shares Theta* vertex grid, no-corner-cut neighbor rules, and Euclidean segment costs.
+//! Parent chains are repaired at expansion time when a popped vertex lacks LOS to its parent.
+
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
@@ -12,6 +17,7 @@ use crate::{
 
 const EPSILON: f64 = 1e-9;
 
+/// Any-angle pathfinder using lazy Theta* with deferred LOS checks.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LazyThetaStar;
 

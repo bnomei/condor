@@ -1,3 +1,8 @@
+//! Full-screen terminal UI for Condor Lab.
+//!
+//! Takes over stdout with raw mode and an alternate screen. Restored on normal
+//! exit or via the [`TerminalRestore`] drop guard on error.
+
 use std::{error::Error, io, time::Duration};
 
 use crossterm::{
@@ -40,7 +45,11 @@ pub fn run_tui(mut app: CondorLabApp) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn run_tui_loop<B: Backend>(terminal: &mut Terminal<B>, app: &mut CondorLabApp) -> io::Result<()> {
+fn run_tui_loop<B>(terminal: &mut Terminal<B>, app: &mut CondorLabApp) -> Result<(), Box<dyn Error>>
+where
+    B: Backend,
+    B::Error: Error + 'static,
+{
     loop {
         terminal.draw(|frame| render_tui(frame, app))?;
 

@@ -136,3 +136,130 @@ fn navmesh_rejects_invalid_portal_geometry() {
         .expect_err("invalid portal geometry should fail");
     assert!(error.to_string().contains("must lie on the boundary"));
 }
+
+#[test]
+fn query_does_not_panic_on_out_of_bounds_portal_indices() {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new(
+                "left",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(5.0, 0.0),
+                    Point2::new(5.0, 4.0),
+                    Point2::new(0.0, 4.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "right",
+                vec![
+                    Point2::new(5.0, 0.0),
+                    Point2::new(10.0, 0.0),
+                    Point2::new(10.0, 4.0),
+                    Point2::new(5.0, 4.0),
+                ],
+            ),
+        ],
+        vec![NavmeshPortal {
+            left_cell: 0,
+            right_cell: 99,
+            start: Point2::new(5.0, 0.0),
+            end: Point2::new(5.0, 4.0),
+        }],
+    );
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        navmesh.query(NavmeshQuery::new(
+            Point2::new(1.0, 1.0),
+            Point2::new(9.0, 1.0),
+        ))
+    }))
+    .expect("query must not panic on out-of-bounds portal indices");
+
+    assert!(matches!(result, NavmeshQueryResult::NoPath { .. }));
+}
+
+#[test]
+fn query_routes_through_overlapping_cell_that_connects_to_goal() {
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new(
+                "overlap-a",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(2.0, 0.0),
+                    Point2::new(2.0, 2.0),
+                    Point2::new(0.0, 2.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "overlap-b",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(2.0, 0.0),
+                    Point2::new(2.0, 2.0),
+                    Point2::new(0.0, 2.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "goal-c",
+                vec![
+                    Point2::new(2.0, 0.0),
+                    Point2::new(4.0, 0.0),
+                    Point2::new(4.0, 2.0),
+                    Point2::new(2.0, 2.0),
+                ],
+            ),
+        ],
+        vec![NavmeshPortal {
+            left_cell: 1,
+            right_cell: 2,
+            start: Point2::new(2.0, 0.0),
+            end: Point2::new(2.0, 2.0),
+        }],
+    );
+
+    navmesh.validate().expect("overlapping cells are permitted");
+
+    let result = navmesh.query(NavmeshQuery::new(
+        Point2::new(1.0, 1.0),
+        Point2::new(3.0, 1.0),
+    ));
+    assert_eq!(
+        result,
+        NavmeshQueryResult::Connected {
+            start_cell: 1,
+            goal_cell: 2,
+        },
+        "query should report the connected overlap cell pair"
+    );
+}
+
+#[test]
+fn path_is_walkable_accepts_zero_length_wait_step() {
+    let navmesh = Navmesh::new(
+        vec![NavmeshCell::new(
+            "cell",
+            vec![
+                Point2::new(0.0, 0.0),
+                Point2::new(4.0, 0.0),
+                Point2::new(4.0, 4.0),
+                Point2::new(0.0, 4.0),
+            ],
+        )],
+        Vec::new(),
+    );
+    navmesh.validate().expect("single cell navmesh is valid");
+
+    let point = Point2::new(2.0, 2.0);
+    assert!(navmesh.segment_is_walkable(point, point));
+    assert!(navmesh.path_is_walkable(&[point, point]));
+    assert!(navmesh.path_is_walkable(&[
+        Point2::new(1.0, 1.0),
+        point,
+        point,
+        Point2::new(3.0, 3.0)
+    ]));
+}

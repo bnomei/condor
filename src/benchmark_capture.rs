@@ -1,3 +1,24 @@
+//! Criterion `estimates.json` coverage resolver for benchmark capture.
+//!
+//! Given a list of benchmark ids, maps each id to exactly one
+//! `target/criterion/<dir>/new/estimates.json` under `criterion_root`.
+//!
+//! # Filesystem boundary
+//!
+//! Reads only under `criterion_root`. Does not run `cargo bench` or write files.
+//!
+//! # Identity contract
+//!
+//! Resolution order per `benchmark_id`:
+//!
+//! 1. Exact directory: `benchmark_id` with `/` replaced by `_`.
+//! 2. Truncated-prefix scan: directory name is a strict prefix of the expected
+//!    name (must contain `_`), and `new/benchmark.json` has `full_id` equal to
+//!    `benchmark_id`.
+//!
+//! Errors when coverage is incomplete, multiple candidates match, or two ids
+//! resolve to the same `estimates.json` path.
+
 use std::{
     collections::BTreeMap,
     error::Error,
@@ -5,18 +26,23 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use serde::Deserialize;
+
+/// One benchmark id paired with its resolved Criterion estimates path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedCriterionBenchmark {
     pub benchmark_id: String,
     pub estimates_path: PathBuf,
 }
 
+/// Expected estimates path for a benchmark id that could not be resolved.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MissingCriterionArtifact {
     pub benchmark_id: String,
     pub expected_path: PathBuf,
 }
 
+/// Coverage resolution failure with enough context to rerun the right benches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CriterionCoverageError {
     Missing {
@@ -102,6 +128,10 @@ impl fmt::Display for CriterionCoverageError {
 
 impl Error for CriterionCoverageError {}
 
+/// Resolves `benchmark_ids` to Criterion estimate paths in input order.
+///
+/// `algorithm` is used only for multi-missing rerun hints (e.g. `cargo bench
+/// --bench baseline '<algorithm>/'`).
 pub fn resolve_estimate_coverage(
     criterion_root: &Path,
     algorithm: &str,
@@ -184,6 +214,7 @@ fn resolve_estimates_path(
     }
 
     let expected_name = criterion_directory_name(benchmark_id);
+
     let entries =
         fs::read_dir(criterion_root).map_err(|error| CriterionCoverageError::ReadDir {
             criterion_root: criterion_root.to_path_buf(),
@@ -208,12 +239,15 @@ fn resolve_estimates_path(
 
         let directory_name = entry.file_name();
         let directory_name = directory_name.to_string_lossy();
-        if !expected_name.starts_with(directory_name.as_ref()) {
+        if !is_truncated_prefix_directory(&expected_name, directory_name.as_ref()) {
             continue;
         }
 
-        let candidate_path = entry.path().join("new").join("estimates.json");
-        if candidate_path.exists() {
+        let candidate_dir = entry.path().join("new");
+        let candidate_path = candidate_dir.join("estimates.json");
+        if candidate_path.exists()
+            && criterion_benchmark_identity_matches(&candidate_dir, benchmark_id)
+        {
             matches.push(candidate_path);
         }
     }
@@ -237,6 +271,35 @@ fn exact_estimates_path(criterion_root: &Path, benchmark_id: &str) -> PathBuf {
 
 fn criterion_directory_name(benchmark_id: &str) -> String {
     benchmark_id.replace('/', "_")
+}
+
+#[derive(Debug, Deserialize)]
+struct CriterionBenchmarkIdentity {
+    full_id: String,
+}
+
+fn criterion_benchmark_identity_matches(candidate_dir: &Path, benchmark_id: &str) -> bool {
+    let Ok(raw) = fs::read_to_string(candidate_dir.join("benchmark.json")) else {
+        return false;
+    };
+    let Ok(identity) = serde_json::from_str::<CriterionBenchmarkIdentity>(&raw) else {
+        return false;
+    };
+
+    identity.full_id == benchmark_id
+}
+
+fn is_truncated_prefix_directory(expected_name: &str, directory_name: &str) -> bool {
+    if directory_name.len() >= expected_name.len() {
+        return false;
+    }
+    if !directory_name.contains('_') {
+        return false;
+    }
+    let Some(remainder) = expected_name.strip_prefix(directory_name) else {
+        return false;
+    };
+    remainder.starts_with('_')
 }
 
 fn rerun_hint(algorithm: &str, missing: &[MissingCriterionArtifact]) -> String {
@@ -383,7 +446,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_one_truncated_directory_for_multiple_benchmarks() {
+    fn reports_missing_when_truncated_identity_matches_only_one_benchmark() {
         let root = fresh_temp_dir("truncated-duplicate");
         write_estimates(
             &root,
@@ -402,25 +465,59 @@ mod tests {
         .expect_err("one truncated directory should not cover multiple benchmarks");
 
         match error {
-            CriterionCoverageError::DuplicateEstimatePath {
-                estimates_path,
-                benchmark_ids,
-            } => {
-                assert!(
-                    estimates_path
-                        .ends_with("rectangular-symmetry-reduction_corpus/new/estimates.json")
-                );
+            CriterionCoverageError::Missing { missing, .. } => {
+                assert_eq!(missing.len(), 1);
                 assert_eq!(
-                    benchmark_ids,
-                    vec![
-                        "rectangular-symmetry-reduction/corpus/synthetic-rooms/first-scenario"
-                            .to_string(),
-                        "rectangular-symmetry-reduction/corpus/synthetic-rooms/second-scenario"
-                            .to_string(),
-                    ]
+                    missing[0].benchmark_id,
+                    "rectangular-symmetry-reduction/corpus/synthetic-rooms/second-scenario"
                 );
             }
-            other => panic!("expected duplicate estimate path error, got {other:?}"),
+            other => panic!("expected missing coverage error, got {other:?}"),
+        }
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn rejects_short_group_prefix_directory_for_single_benchmark() {
+        let root = fresh_temp_dir("prefix-collision");
+        write_estimates(&root, "bfs", None);
+
+        let error = resolve_estimate_coverage(&root, "bfs", vec!["bfs/corpus-a".to_string()])
+            .expect_err("short group prefix must not satisfy coverage");
+
+        match error {
+            CriterionCoverageError::Missing { missing, .. } => {
+                assert_eq!(missing.len(), 1);
+                assert_eq!(missing[0].benchmark_id, "bfs/corpus-a");
+            }
+            other => panic!("expected missing coverage error, got {other:?}"),
+        }
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn rejects_stale_multi_component_prefix_directory_for_single_benchmark() {
+        let root = fresh_temp_dir("multi-component-prefix-collision");
+        write_estimates(&root, "bfs/corpus", Some("bfs_corpus"));
+
+        let error = resolve_estimate_coverage(
+            &root,
+            "bfs",
+            vec!["bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128".to_string()],
+        )
+        .expect_err("stale prefix directory must not satisfy coverage");
+
+        match error {
+            CriterionCoverageError::Missing { missing, .. } => {
+                assert_eq!(missing.len(), 1);
+                assert_eq!(
+                    missing[0].benchmark_id,
+                    "bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128"
+                );
+            }
+            other => panic!("expected missing coverage error, got {other:?}"),
         }
 
         cleanup_temp_dir(&root);
@@ -438,6 +535,11 @@ mod tests {
         let path = root.join(directory_name).join("new");
         fs::create_dir_all(&path).expect("estimate dir should be created");
         fs::write(path.join("estimates.json"), "{}").expect("estimates file should be written");
+        fs::write(
+            path.join("benchmark.json"),
+            format!(r#"{{"full_id":"{benchmark_id}"}}"#),
+        )
+        .expect("benchmark identity file should be written");
     }
 
     fn fresh_temp_dir(label: &str) -> PathBuf {

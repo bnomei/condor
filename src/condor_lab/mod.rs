@@ -1,8 +1,22 @@
-//! Read-only model, summary, and full-screen TUI for the `condor-lab` terminal lab.
+//! Read-only terminal lab over Condor's public catalog surfaces.
 //!
-//! The lab browses solver picks, consumer surfaces, benchmark coverage,
-//! benchmark progress, stability, and community atlas rows through the same
-//! transient catalog model. It does not execute benchmarks or mutate artifacts.
+//! # Sections (via [`CondorLabModel::from_catalogs`])
+//!
+//! | Section id | Source API |
+//! |------------|------------|
+//! | `solver-picks` | [`crate::SolverPortfolio::catalog`] |
+//! | `consumer-surfaces` | [`crate::consumer_surface_index::ConsumerSurfaceIndex::catalog`] |
+//! | `benchmark-coverage` | [`crate::benchmark_scorecard::BenchmarkScorecard::rows`] |
+//! | `benchmark-progress` | [`crate::benchmark_progress_tracker::BenchmarkProgressTracker::rows`] |
+//! | `stability` | [`crate::stability_matrix::StabilityMatrix::rows`] |
+//! | `atlas-families` | [`crate::community_benchmark_atlas::CommunityBenchmarkAtlas::families`] |
+//! | `atlas-scenarios` | [`crate::community_benchmark_atlas::CommunityBenchmarkAtlas::scenario_index`] |
+//!
+//! # Process boundary
+//!
+//! No benchmarks, artifact writes, network I/O, or exported JSON parsing.
+//! Summary mode prints to stdout; TUI mode owns the terminal (raw mode +
+//! alternate screen) until exit.
 
 mod app;
 mod model;

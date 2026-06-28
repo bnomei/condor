@@ -18,16 +18,19 @@ name = "condor"
 bench = false
 
 [dependencies]
-crossterm = "0.28.1"
+crossterm = "0.29.0"
 glam = "0.30.8"
 polyanya = { version = "0.16.1", default-features = false }
-ratatui = "0.29.0"
+ratatui = { version = "0.30.2", default-features = false, features = [
+    "crossterm",
+    "underline-color",
+] }
 serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 toml = "0.8.23"
 
 [dev-dependencies]
 criterion = "0.8.2"
-serde_json = "1.0"
 
 [[bench]]
 name = "baseline"

@@ -1,6 +1,10 @@
+//! Plain-text summary renderer for Condor Lab catalog rows.
+
 use super::CondorLabModel;
 
-/// Renders deterministic grouped text over the same model the TUI will use.
+/// Renders deterministic grouped plain text from `model` (stdout-safe, no ANSI).
+///
+/// Section order and row order match [`CondorLabModel::sections`].
 #[must_use]
 pub fn render_summary(model: &CondorLabModel) -> String {
     let mut output = String::from("Condor Lab Summary\n");

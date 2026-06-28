@@ -1,8 +1,11 @@
+//! Connected-component index for walkable cells on a [`Grid`].
+
 use std::collections::VecDeque;
 
 use super::Grid;
 use crate::Point;
 
+/// Maps each walkable cell to a 4-connected component id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridReachabilityIndex {
     width: usize,
@@ -12,6 +15,7 @@ pub struct GridReachabilityIndex {
 }
 
 impl GridReachabilityIndex {
+    /// Flood-fills walkable cells into 4-connected components.
     #[must_use]
     pub fn from_grid(grid: &Grid) -> Self {
         let width = grid.width();
@@ -54,6 +58,7 @@ impl GridReachabilityIndex {
         }
     }
 
+    /// Returns the component id for a walkable in-bounds cell; blocked and OOB cells return `None`.
     #[must_use]
     pub fn component_id(&self, point: Point) -> Option<u32> {
         if point.x >= self.width || point.y >= self.height {
@@ -63,6 +68,7 @@ impl GridReachabilityIndex {
         self.components[index]
     }
 
+    /// Returns whether `start` and `goal` lie in the same walkable component.
     #[must_use]
     pub fn is_reachable(&self, start: Point, goal: Point) -> bool {
         let start_comp = self.component_id(start);
@@ -74,6 +80,7 @@ impl GridReachabilityIndex {
         }
     }
 
+    /// Number of distinct walkable components in the indexed grid.
     #[must_use]
     pub fn component_count(&self) -> u32 {
         self.component_count

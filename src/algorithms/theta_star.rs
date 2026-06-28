@@ -1,3 +1,9 @@
+//! Theta* any-angle search on grid corner vertices with line-of-sight shortcuts.
+//!
+//! Cost model: Euclidean distance between vertex [`Point2`] coordinates.
+//! Start and goal must be grid-aligned vertices. Neighbor moves obey no-corner-cut cell
+//! legality; parent shortcuts require [`has_line_of_sight`].
+
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
@@ -10,6 +16,7 @@ use crate::{
     polygonal::Point2,
 };
 
+/// Any-angle pathfinder using Theta* vertex expansion and LOS parent shortcuts.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ThetaStar;
 

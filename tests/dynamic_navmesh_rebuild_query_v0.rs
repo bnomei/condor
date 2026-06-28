@@ -1,7 +1,7 @@
 use condor::{
     DynamicNavmeshQueryExpectation, DynamicNavmeshUpdate, DynamicPreparedNavmeshQuery,
     DynamicPreparedNavmeshRebuildStatus, NavmeshQueryResult, PreparedNavmesh,
-    StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
+    PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
 };
 
 #[test]
@@ -58,6 +58,67 @@ fn rebuild_backed_helper_applies_ordered_updates_and_returns_metadata() {
         !state.prepared_stale(),
         "helper should clear stale status after the rebuild"
     );
+}
+
+#[test]
+fn held_prepared_snapshot_keeps_pre_update_topology_until_rebuilt() {
+    let pack =
+        load_dynamic_navmesh_update_trace_pack().expect("dynamic navmesh trace pack should load");
+    let trace = pack
+        .traces
+        .iter()
+        .find(|trace| trace.trace_id == "connected-to-no-path-disable-portal")
+        .expect("trace pack should include connected-to-no-path coverage");
+    let mut state = trace.initial_state().expect("initial state should load");
+    let builder = StaticPreparedNavmeshBuilder;
+
+    let snapshot = state
+        .materialize()
+        .expect("initial snapshot should materialize");
+    let held = builder
+        .preprocess(&snapshot)
+        .expect("initial snapshot should support prepared rebuild");
+    assert!(
+        matches!(
+            held.query(trace.query),
+            NavmeshQueryResult::Connected { .. }
+        ),
+        "held prepared should start connected"
+    );
+
+    state
+        .apply_update(&DynamicNavmeshUpdate::set_portal_enabled(
+            "left", "right", false,
+        ))
+        .expect("portal disable should apply");
+    assert!(state.prepared_stale());
+
+    assert!(
+        matches!(
+            held.query(trace.query),
+            NavmeshQueryResult::Connected { .. }
+        ),
+        "held prepared keeps pre-update topology until rebuilt"
+    );
+    let updated = state
+        .materialize()
+        .expect("updated snapshot should materialize");
+    assert!(matches!(
+        updated.query(trace.query),
+        NavmeshQueryResult::NoPath { .. }
+    ));
+    let result = DynamicPreparedNavmeshQuery::run(
+        &mut state,
+        std::iter::empty::<DynamicNavmeshUpdate>(),
+        trace.query,
+        &builder,
+    )
+    .expect("rebuild helper should succeed");
+    assert!(matches!(
+        result.rebuilt_prepared_result,
+        NavmeshQueryResult::NoPath { .. }
+    ));
+    assert!(!state.prepared_stale());
 }
 
 #[test]

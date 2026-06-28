@@ -1,8 +1,14 @@
+//! Any-angle grid pathfinding types, line-of-sight checks, and benchmark fixtures.
+//!
+//! Any-angle search uses continuous coordinates on a blocked grid with Euclidean
+//! edge costs between mutually visible points.
+
 use serde::Deserialize;
 use std::{error::Error, fmt};
 
 use crate::{grid::Grid, point::Point, polygonal::Point2};
 
+/// Embedded any-angle benchmark pack with prebuilt grids and requests.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnyAngleBenchmarkPack {
     pub pack_id: String,
@@ -10,6 +16,7 @@ pub struct AnyAngleBenchmarkPack {
     pub scenarios: Vec<AnyAngleBenchmarkScenario>,
 }
 
+/// One any-angle benchmark scenario with grid, request, and catalog metadata.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnyAngleBenchmarkScenario {
     pub benchmark_path: String,
@@ -30,6 +37,7 @@ impl AnyAngleBenchmarkScenario {
     }
 }
 
+/// Loads the embedded any-angle benchmark pack.
 pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, Box<dyn std::error::Error>>
 {
     load_any_angle_benchmark_pack_from_str(include_str!(
@@ -112,6 +120,7 @@ fn build_benchmark_scenario(
     })
 }
 
+/// Start and goal endpoints for an any-angle grid search.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AnyAngleSearchRequest {
     pub start: Point2,
@@ -125,12 +134,14 @@ impl AnyAngleSearchRequest {
     }
 }
 
+/// Non-empty polyline in grid coordinates with Euclidean traversal cost.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnyAnglePath {
     points: Vec<Point2>,
     cost: f64,
 }
 
+/// Error returned when any-angle path construction violates invariants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AnyAnglePathBuildError {
     message: &'static str,
@@ -212,12 +223,14 @@ impl AnyAnglePath {
     }
 }
 
+/// Counters and cost summary produced by an any-angle search.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct AnyAngleSearchStats {
     pub visited_nodes: usize,
     pub path_cost: Option<f64>,
 }
 
+/// Outcome of an any-angle search, including an optional [`AnyAnglePath`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnyAngleSearchResult {
     pub path: Option<AnyAnglePath>,
@@ -254,15 +267,17 @@ impl AnyAngleSearchResult {
     }
 }
 
+/// Any-angle grid pathfinding algorithm entrypoint.
 pub trait AnyAnglePathfinder {
     fn name(&self) -> &'static str;
 
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult;
 }
 
-/// Line-of-sight check using a grid-based traversal.
-/// This implementation follows "no-corner-cut" semantics.
-/// Based on the robust LOS algorithm for grid vertices.
+/// Returns whether `start` and `end` are mutually visible on `grid`.
+///
+/// Coordinates are rounded to cell centers. The check uses no-corner-cut
+/// semantics: diagonal sight lines cannot pass through opposite blocked corners.
 #[must_use]
 pub fn has_line_of_sight(grid: &Grid, start: Point2, end: Point2) -> bool {
     let mut x0 = start.x.round() as i64;

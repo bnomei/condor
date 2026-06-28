@@ -1,3 +1,5 @@
+//! Read-only catalog snapshot that backs Condor Lab sections and rows.
+
 use std::error::Error;
 
 use crate::{
@@ -6,7 +8,9 @@ use crate::{
     consumer_surface_index::ConsumerSurfaceIndex, stability_matrix::StabilityMatrix,
 };
 
-/// Owned read-only model for the `condor-lab` terminal surfaces.
+/// Owned read-only snapshot of all Condor Lab sections and rows.
+///
+/// Built once per process invocation; safe to clone for rendering.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CondorLabModel {
     sections: Vec<CondorLabSection>,
@@ -46,7 +50,7 @@ impl CondorLabModel {
     }
 }
 
-/// A grouped section in the Condor lab model.
+/// A grouped section in the Condor lab model (sidebar entry + row table).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CondorLabSection {
     id: &'static str,
@@ -78,7 +82,7 @@ impl CondorLabSection {
     }
 }
 
-/// A single row rendered by summary mode and selectable by the future TUI.
+/// One selectable catalog row: title, summary, metadata, and detail pane text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CondorLabRow {
     title: String,
@@ -127,7 +131,7 @@ impl CondorLabRow {
     }
 }
 
-/// Detail text associated with a selected row.
+/// Multi-line detail text shown when a row is selected in the TUI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CondorLabDetail {
     text: String,

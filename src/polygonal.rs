@@ -1,3 +1,9 @@
+//! Polygon obstacle scenes, geometry predicates, and benchmark fixture loading.
+//!
+//! [`PolygonScene`] defines traversable free space inside [`WorldBounds`] with
+//! simple polygon obstacles. Obstacle edges that coincide with the world
+//! boundary are sealed and cannot be traversed.
+
 use std::error::Error;
 
 use serde::Deserialize;
@@ -5,6 +11,7 @@ use serde::Deserialize;
 const MANIFEST: &str = include_str!("../fixtures/polygon_scene_pack_v0.toml");
 const EPSILON: f64 = 1e-9;
 
+/// Continuous 2D point in scene coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point2 {
     pub x: f64,
@@ -31,6 +38,7 @@ impl From<(f64, f64)> for Point2 {
     }
 }
 
+/// Axis-aligned rectangular world extent for a polygon scene.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldBounds {
     pub min: Point2,
@@ -60,6 +68,7 @@ impl WorldBounds {
     }
 }
 
+/// Simple polygon obstacle defined by an ordered vertex ring.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Polygon {
     vertices: Vec<Point2>,
@@ -85,6 +94,9 @@ impl Polygon {
         area / 2.0
     }
 
+    /// Returns whether `point` lies strictly inside the polygon interior.
+    ///
+    /// Points on any edge, including the boundary ring, return `false`.
     #[must_use]
     pub fn contains_point_strict(&self, point: Point2) -> bool {
         if polygon_edges(self.vertices()).any(|(start, end)| point_on_segment(point, start, end)) {
@@ -130,6 +142,7 @@ impl Polygon {
     }
 }
 
+/// Start and goal endpoints for a polygon scene search.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PolygonSearchRequest {
     pub start: Point2,
@@ -143,6 +156,7 @@ impl PolygonSearchRequest {
     }
 }
 
+/// Bounded free space with polygon obstacles and walkability predicates.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonScene {
     pub world_bounds: WorldBounds,
@@ -150,6 +164,7 @@ pub struct PolygonScene {
 }
 
 impl PolygonScene {
+    /// Returns whether `point` lies in traversable free space.
     #[must_use]
     pub fn is_walkable(&self, point: Point2) -> bool {
         self.world_bounds.contains(point)
@@ -159,6 +174,7 @@ impl PolygonScene {
                 .any(|obstacle| obstacle.contains_point_strict(point))
     }
 
+    /// Returns whether the open segment from `start` to `end` stays in traversable free space.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
         if !point_is_traversable(self, start) || !point_is_traversable(self, end) {
@@ -199,6 +215,7 @@ impl PolygonScene {
         true
     }
 
+    /// Validates world bounds, obstacle geometry, and pairwise obstacle disjointness.
     pub fn validate_static(&self) -> Result<(), Box<dyn Error>> {
         self.world_bounds.validate()?;
 
@@ -211,16 +228,19 @@ impl PolygonScene {
         Ok(())
     }
 
+    /// Validates static scene invariants and that `source` is traversable.
     pub fn validate_source(&self, source: Point2) -> Result<(), Box<dyn Error>> {
         self.validate_static()?;
         validate_traversable_endpoint(self, source, "source")
     }
 
+    /// Validates static scene invariants and that `goal` is traversable.
     pub fn validate_goal(&self, goal: Point2) -> Result<(), Box<dyn Error>> {
         self.validate_static()?;
         validate_traversable_endpoint(self, goal, "goal")
     }
 
+    /// Validates static scene invariants and that both endpoints are traversable.
     pub fn validate(&self, request: PolygonSearchRequest) -> Result<(), Box<dyn Error>> {
         self.validate_static()?;
         validate_traversable_endpoint(self, request.start, "start")?;
@@ -229,12 +249,14 @@ impl PolygonScene {
     }
 }
 
+/// Axis along which a boundary-separator no-path proof is oriented.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SeparationAxis {
     Vertical,
     Horizontal,
 }
 
+/// Structural proof that no continuous path exists between separated endpoints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoPathProof {
     BoundarySeparator {
@@ -243,6 +265,7 @@ pub enum NoPathProof {
     },
 }
 
+/// Expected search outcome attached to a benchmark fixture.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PolygonSceneOracle {
     ExactPathCost {
@@ -254,6 +277,7 @@ pub enum PolygonSceneOracle {
     },
 }
 
+/// One validated polygon benchmark scene with request and oracle metadata.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonSceneFixture {
     pub scene_id: String,
@@ -307,6 +331,7 @@ impl PolygonSceneFixture {
     }
 }
 
+/// Embedded polygon benchmark pack loaded from the v0 TOML manifest.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonScenePack {
     pub pack_id: String,
@@ -314,6 +339,7 @@ pub struct PolygonScenePack {
     pub scenes: Vec<PolygonSceneFixture>,
 }
 
+/// Loads the embedded polygon scene benchmark pack.
 pub fn load_polygon_scene_pack() -> Result<PolygonScenePack, Box<dyn Error>> {
     load_polygon_scene_pack_from_str(MANIFEST)
 }

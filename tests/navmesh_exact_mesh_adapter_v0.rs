@@ -151,3 +151,33 @@ fn adapter_refuses_illegal_boundary_transitions() {
         "path should NOT go through illegal corner (4.0, 4.0)"
     );
 }
+
+#[test]
+fn adapter_reports_degenerate_cell_when_f32_quantization_collapses_triangles() {
+    use condor::navmesh::adapter::PolyanyaMeshAdapterError;
+    use condor::{Navmesh, NavmeshCell};
+
+    let base = 1.0e6;
+    let side = 0.01;
+    let navmesh = Navmesh::new(
+        vec![NavmeshCell::new(
+            "far-tiny",
+            vec![
+                Point2::new(base, base),
+                Point2::new(base + side, base),
+                Point2::new(base + side, base + side),
+                Point2::new(base, base + side),
+            ],
+        )],
+        Vec::new(),
+    );
+    navmesh.validate().expect("f64 cell geometry is valid");
+
+    match PolyanyaMeshAdapter::from_navmesh(&navmesh) {
+        Err(PolyanyaMeshAdapterError::DegenerateCell { cell_index }) => {
+            assert_eq!(cell_index, 0);
+        }
+        Ok(_) => panic!("adapter must not silently drop an f32-collapsed cell"),
+        Err(other) => panic!("expected DegenerateCell, got {other:?}"),
+    }
+}

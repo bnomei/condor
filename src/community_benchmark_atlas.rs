@@ -48,6 +48,8 @@ impl CommunityBenchmarkDerivationMode {
 }
 
 /// One local derived benchmark family tracked in the community atlas.
+///
+/// Provenance is Condor-owned; upstream assets are cited but not redistributed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommunityBenchmarkFamily {
     family_id: &'static str,
@@ -297,12 +299,18 @@ impl CommunityBenchmarkAtlas {
         &COMMUNITY_BENCHMARK_FAMILIES
     }
 
-    /// Loads the local starter scenario pack behind the atlas.
+    /// Loads the embedded community-derived scenario pack from
+    /// [`COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH`].
+    ///
+    /// Does not download upstream corpora; only Condor-owned fixtures are read.
     pub fn load_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
         load_community_benchmark_derived_scenario_pack()
     }
 
     /// Returns normalized scenario rows for all locally staged starter scenarios.
+    ///
+    /// Joins [`Self::load_pack`] with [`Self::families`]; errors when a
+    /// scenario's `family` field does not match a known atlas family id.
     pub fn scenario_index() -> Result<Vec<CommunityBenchmarkScenarioRow>, Box<dyn Error>> {
         let pack = Self::load_pack()?;
         pack.scenarios

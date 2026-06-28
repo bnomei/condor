@@ -28,6 +28,11 @@ use crate::{
 
 const EPSILON: f64 = 1e-9;
 
+/// Interpolated grid replanner using cell-center Dijkstra and segment cost model.
+///
+/// Supports fractional start/goal via [`InterpolatedSearchRequest`].
+/// Cost model: [`InterpolatedTraversalCostModel::CellLengthWeightedV0`].
+/// Returns fallback or partial paths when start–goal connectivity is lost.
 pub struct FieldDStar {
     grid: Option<Grid>,
     request: Option<InterpolatedSearchRequest>,
@@ -189,12 +194,44 @@ fn candidate_step_cost(
     neighbor: usize,
     cost_model: InterpolatedTraversalCostModel,
 ) -> Option<f64> {
-    let direct_start_to_goal = (current == 0 && neighbor == 1) || (current == 1 && neighbor == 0);
-    if !direct_start_to_goal && !axis_aligned(nodes[current], nodes[neighbor]) {
+    if !candidate_edge_allowed(nodes, current, neighbor) {
         return None;
     }
 
     interpolated_segment_cost(grid, nodes[current], nodes[neighbor], cost_model)
+}
+
+fn candidate_edge_allowed(nodes: &[Point2], current: usize, neighbor: usize) -> bool {
+    let direct_start_to_goal = (current == 0 && neighbor == 1) || (current == 1 && neighbor == 0);
+    if direct_start_to_goal || axis_aligned(nodes[current], nodes[neighbor]) {
+        return true;
+    }
+
+    const START_INDEX: usize = 0;
+    const GOAL_INDEX: usize = 1;
+    edge_anchors_endpoint_to_its_cell(nodes, current, neighbor, START_INDEX)
+        || edge_anchors_endpoint_to_its_cell(nodes, current, neighbor, GOAL_INDEX)
+}
+
+fn edge_anchors_endpoint_to_its_cell(
+    nodes: &[Point2],
+    current: usize,
+    neighbor: usize,
+    endpoint: usize,
+) -> bool {
+    let other = if current == endpoint {
+        neighbor
+    } else if neighbor == endpoint {
+        current
+    } else {
+        return false;
+    };
+
+    same_point(nodes[other], containing_cell_center(nodes[endpoint]))
+}
+
+fn containing_cell_center(point: Point2) -> Point2 {
+    Point2::new(point.x.floor() + 0.5, point.y.floor() + 0.5)
 }
 
 fn next_unvisited_node(distances: &[f64], visited: &[bool]) -> Option<usize> {

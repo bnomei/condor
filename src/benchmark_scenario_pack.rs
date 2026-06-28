@@ -1,3 +1,24 @@
+//! Versioned TOML scenario packs for Criterion benchmark harnesses.
+//!
+//! Manifests are embedded at compile time from `fixtures/`. Each pack expands
+//! into in-memory [`Grid`] + [`SearchRequest`] pairs with a stable
+//! [`BenchmarkScenario::benchmark_id`].
+//!
+//! # Pack kinds
+//!
+//! | [`ScenarioPackKind`] | Fixture |
+//! |----------------------|---------|
+//! | `Uniform` | `benchmark_scenario_pack_v0.toml` |
+//! | `Weighted` | `weighted_benchmark_scenario_pack_v0.toml` |
+//! | `Atlas` | `atlas_scenario_pack_v0.toml` |
+//! | `CommunityDerived` | `community_benchmark_derived_scenario_pack_v0.toml` |
+//!
+//! # Filesystem boundary
+//!
+//! Synthetic generators build grids in memory. The `atlas` generator calls
+//! [`crate::atlas::load_atlas_request`] and therefore reads `.map`/`.scen` from
+//! disk. Reachability is verified with Bfs (uniform) or Dijkstra (weighted).
+
 use std::error::Error;
 
 use crate::{Bfs, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
@@ -10,6 +31,7 @@ const ATLAS_MANIFEST: &str = include_str!("../fixtures/atlas_scenario_pack_v0.to
 const COMMUNITY_DERIVED_MANIFEST: &str =
     include_str!("../fixtures/community_benchmark_derived_scenario_pack_v0.toml");
 
+/// Selects which embedded scenario-pack manifest to load.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScenarioPackKind {
     Uniform,
@@ -19,6 +41,7 @@ pub enum ScenarioPackKind {
 }
 
 impl ScenarioPackKind {
+    /// Loads the embedded manifest for this pack kind.
     pub fn load(self) -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
         match self {
             Self::Uniform => load_scenario_pack(),
@@ -29,6 +52,7 @@ impl ScenarioPackKind {
     }
 }
 
+/// Loaded scenario pack: id, format version, and materialized scenarios.
 #[derive(Debug)]
 pub struct BenchmarkScenarioPack {
     pub pack_id: String,
@@ -36,6 +60,7 @@ pub struct BenchmarkScenarioPack {
     pub scenarios: Vec<BenchmarkScenario>,
 }
 
+/// One benchmark-ready grid search scenario from a pack manifest.
 #[derive(Debug)]
 pub struct BenchmarkScenario {
     pub benchmark_path: String,
@@ -52,6 +77,7 @@ pub struct BenchmarkScenario {
     pub provenance: Option<AtlasProvenance>,
 }
 
+/// Source Moving AI files when a scenario was built from the `atlas` generator.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AtlasProvenance {
     pub source_map: String,
@@ -61,6 +87,7 @@ pub struct AtlasProvenance {
 }
 
 impl BenchmarkScenario {
+    /// Returns the Criterion benchmark id: `{algorithm}/{benchmark_path}`.
     #[must_use]
     pub fn benchmark_id(&self, algorithm: &str) -> String {
         format!("{algorithm}/{}", self.benchmark_path)
@@ -125,18 +152,22 @@ enum GeneratorKind {
     Atlas,
 }
 
+/// Loads the uniform-cost synthetic scenario pack.
 pub fn load_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(MANIFEST)
 }
 
+/// Loads the weighted-cost synthetic scenario pack.
 pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(WEIGHTED_MANIFEST)
 }
 
+/// Loads the Moving AI atlas-backed scenario pack (reads `.map`/`.scen` from disk).
 pub fn load_atlas_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(ATLAS_MANIFEST)
 }
 
+/// Loads the community-atlas-derived local fixture scenario pack.
 pub fn load_community_benchmark_derived_scenario_pack()
 -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(COMMUNITY_DERIVED_MANIFEST)
@@ -199,7 +230,12 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
 
     let start = point(spec.start);
     let goal = point(spec.goal);
-    let mut grid = Grid::new(spec.width, spec.height).expect("grid dimensions are valid");
+    let mut grid = Grid::new(spec.width, spec.height).map_err(|error| {
+        format!(
+            "scenario '{}' has invalid grid dimensions {}x{}: {error}",
+            spec.scenario_id, spec.width, spec.height
+        )
+    })?;
     let mut provenance = None;
 
     match spec.generator {
@@ -289,7 +325,7 @@ fn build_density_scatter(
     goal: Point,
 ) -> Result<(), Box<dyn Error>> {
     let seed = expect_param(spec.seed, "seed", &spec.scenario_id)?;
-    let modulus = u64::from(expect_param(
+    let modulus = u64::from(expect_nonzero_param(
         spec.block_modulus,
         "block_modulus",
         &spec.scenario_id,
@@ -318,7 +354,7 @@ fn build_density_scatter(
 }
 
 fn build_rooms_and_corridors(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {
-    let spacing = expect_param(
+    let spacing = expect_nonzero_param(
         spec.partition_spacing,
         "partition_spacing",
         &spec.scenario_id,
@@ -345,8 +381,9 @@ fn build_rooms_and_corridors(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(),
 }
 
 fn build_warehouse_aisles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {
-    let aisle_spacing = expect_param(spec.aisle_spacing, "aisle_spacing", &spec.scenario_id)?;
-    let cross_aisle_spacing = expect_param(
+    let aisle_spacing =
+        expect_nonzero_param(spec.aisle_spacing, "aisle_spacing", &spec.scenario_id)?;
+    let cross_aisle_spacing = expect_nonzero_param(
         spec.cross_aisle_spacing,
         "cross_aisle_spacing",
         &spec.scenario_id,
@@ -378,7 +415,8 @@ fn build_gap_wall(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Er
 }
 
 fn build_comb_teeth(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {
-    let tooth_spacing = expect_param(spec.tooth_spacing, "tooth_spacing", &spec.scenario_id)?;
+    let tooth_spacing =
+        expect_nonzero_param(spec.tooth_spacing, "tooth_spacing", &spec.scenario_id)?;
 
     for tooth_x in (2..spec.width.saturating_sub(1)).step_by(tooth_spacing) {
         for y in 1..spec.height {
@@ -454,4 +492,107 @@ fn expect_param<T: Copy>(
     scenario_id: &str,
 ) -> Result<T, Box<dyn Error>> {
     value.ok_or_else(|| format!("scenario '{scenario_id}' is missing '{name}'").into())
+}
+
+fn expect_nonzero_param<T>(
+    value: Option<T>,
+    name: &str,
+    scenario_id: &str,
+) -> Result<T, Box<dyn Error>>
+where
+    T: Copy + PartialEq + From<u8>,
+{
+    let value = expect_param(value, name, scenario_id)?;
+    if value == T::from(0u8) {
+        return Err(format!(
+            "scenario '{scenario_id}' parameter '{name}' must be greater than zero"
+        )
+        .into());
+    }
+    Ok(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::load_scenario_pack_from_str;
+
+    #[test]
+    fn zero_grid_dimensions_return_error_instead_of_panicking() {
+        let manifest = r#"
+pack_id = "zero-dimension-pack"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "zero-width"
+family = "synthetic"
+slice = "test"
+generator = "open-field"
+width = 0
+height = 5
+start = [0, 0]
+goal = [0, 4]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "zero-width dimension guard"
+"#;
+
+        let error = load_scenario_pack_from_str(manifest)
+            .expect_err("zero width should return a structured error");
+        assert!(
+            error.to_string().contains("invalid grid dimensions"),
+            "unexpected error: {error}"
+        );
+    }
+
+    fn manifest_with(generator: &str, extra: &str) -> String {
+        format!(
+            "pack_id = \"x\"\n\
+             format_version = 1\n\n\
+             [[scenarios]]\n\
+             scenario_id = \"s\"\n\
+             family = \"f\"\n\
+             slice = \"sl\"\n\
+             generator = \"{generator}\"\n\
+             width = 8\n\
+             height = 8\n\
+             start = [0, 0]\n\
+             goal = [7, 7]\n\
+             movement_model = \"4-way\"\n\
+             cost_model = \"uniform\"\n\
+             benchmark_reason = \"r\"\n\
+             {extra}\n"
+        )
+    }
+
+    #[test]
+    fn zero_valued_generator_parameters_return_error_instead_of_panicking() {
+        let cases = [
+            (
+                "density-scatter",
+                "seed = 1\nblock_modulus = 0\nblock_threshold = 1",
+            ),
+            (
+                "rooms-and-corridors",
+                "partition_spacing = 0\ngap_width = 2",
+            ),
+            (
+                "warehouse-aisles",
+                "aisle_spacing = 0\ncross_aisle_spacing = 2",
+            ),
+            (
+                "warehouse-aisles",
+                "aisle_spacing = 2\ncross_aisle_spacing = 0",
+            ),
+            ("comb-teeth", "tooth_spacing = 0"),
+        ];
+
+        for (generator, extra) in cases {
+            let manifest = manifest_with(generator, extra);
+            let error = load_scenario_pack_from_str(&manifest).unwrap_err();
+            assert!(
+                error.to_string().contains("must be greater than zero"),
+                "unexpected error for {generator} ({extra:?}): {error}"
+            );
+        }
+    }
 }

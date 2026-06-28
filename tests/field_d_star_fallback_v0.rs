@@ -92,6 +92,22 @@ fn field_d_star_keeps_fallback_partial_path_and_invalid_goal_distinct() {
     assert!(matches!(invalid, InterpolatedSearchResult::InvalidGoal));
 }
 
+#[test]
+fn field_d_star_finds_path_for_off_center_endpoints_around_blocked_center() {
+    let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
+    let _ = grid.set_cell(Point::new(1, 1), Cell::Blocked);
+
+    let request =
+        condor::InterpolatedSearchRequest::new(Point2::new(0.2, 0.2), Point2::new(2.8, 2.8));
+    let mut replanner = FieldDStar::new();
+    let result = replanner.initialize(&grid, request);
+
+    assert!(
+        matches!(result, InterpolatedSearchResult::Found { .. }),
+        "expected Found via detour around blocked center, got {result:?}"
+    );
+}
+
 fn assert_step_result(
     grid: &Grid,
     cost_model: InterpolatedTraversalCostModel,

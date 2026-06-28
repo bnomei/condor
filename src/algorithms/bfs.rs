@@ -1,3 +1,8 @@
+//! Unweighted 4-connected breadth-first search.
+//!
+//! Cost model: each cardinal step costs 1; [`Grid::traversal_cost`](crate::grid::Grid::traversal_cost)
+//! is ignored. Optimal when hop count equals path cost.
+
 use std::collections::VecDeque;
 
 use crate::{
@@ -6,6 +11,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
+/// Shortest hop-count pathfinder for uniform-cost 4-connected grids.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Bfs;
 

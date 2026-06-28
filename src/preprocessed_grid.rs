@@ -12,6 +12,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+/// Preprocesses a static grid into a queryable prepared map.
 pub trait PreprocessedGridBuilder {
     type Map: PreparedGridSearch;
 
@@ -20,6 +21,7 @@ pub trait PreprocessedGridBuilder {
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, PreprocessedGridBuildError>;
 }
 
+/// Prepared static grid that answers repeated point-to-point search requests.
 pub trait PreparedGridSearch {
     fn name(&self) -> &'static str;
 
@@ -30,6 +32,7 @@ pub trait PreparedGridSearch {
     fn search(&self, request: SearchRequest) -> SearchResult;
 }
 
+/// Build-time summary of grid shape, walkability, and movement model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PreprocessedGridMetadata {
     pub builder_name: &'static str,
@@ -43,6 +46,7 @@ pub struct PreprocessedGridMetadata {
     pub cost_model: &'static str,
 }
 
+/// Error returned when static grid preprocessing fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreprocessedGridBuildError {
     message: String,
@@ -76,6 +80,7 @@ impl From<Box<dyn Error>> for PreprocessedGridBuildError {
     }
 }
 
+/// Pass-through builder that clones the grid and delegates queries to [`AStar`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StaticPreparedGridBuilder;
 
@@ -101,6 +106,7 @@ impl PreprocessedGridBuilder for StaticPreparedGridBuilder {
     }
 }
 
+/// Immutable grid snapshot with metadata for repeated online search.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StaticPreparedGrid {
     grid: Grid,

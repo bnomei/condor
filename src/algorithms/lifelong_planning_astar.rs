@@ -1,3 +1,9 @@
+//! Lifelong Planning A* (LPA*) incremental replanner for dynamic weighted grids.
+//!
+//! Maintains `g`/`rhs` costs and a priority queue keyed by Manhattan heuristic plus
+//! one-step lookahead. Cost model: per-cell [`traversal_cost`](crate::grid::Grid::traversal_cost)
+//! on 4-connected edges. Backing implementation for [`DStarLite`](crate::DStarLite).
+
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, BinaryHeap};
 
@@ -9,6 +15,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+/// LPA* grid replanner; incremental repair after cell or traversal-cost updates.
 pub struct LifelongPlanningAStar {
     grid: Grid,
     request: SearchRequest,
@@ -28,7 +35,8 @@ impl LifelongPlanningAStar {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            grid: Grid::new(1, 1).expect("grid dimensions are valid"), // Placeholder
+            // Placeholder grid until initialize(); g/rhs stay empty so search_state_is_ready() is false.
+            grid: Grid::new(1, 1).expect("grid dimensions are valid"),
             request: SearchRequest::new(Point::new(0, 0), Point::new(0, 0)),
             g_costs: Vec::new(),
             rhs_costs: Vec::new(),
@@ -147,12 +155,13 @@ impl LifelongPlanningAStar {
         steps.push(current);
         let mut seen = BTreeSet::from([current]);
 
-        let mut total_cost = 0;
+        let mut total_cost: usize = 0;
 
         while current != self.request.start {
             let mut best_neighbor = None;
             let mut min_candidate_cost = f64::INFINITY;
-            let step_cost = self.grid.traversal_cost(current)? as f64;
+            let step_cost_raw = self.grid.traversal_cost(current)?;
+            let step_cost = step_cost_raw as f64;
 
             for neighbor in self.grid.neighbors4(current) {
                 let neighbor_idx = self.grid.index_of(neighbor).unwrap();
@@ -167,7 +176,7 @@ impl LifelongPlanningAStar {
                 if !seen.insert(next) {
                     return None;
                 }
-                total_cost += step_cost as usize;
+                total_cost = total_cost.saturating_add(step_cost_raw);
                 current = next;
                 steps.push(current);
             } else {
@@ -201,29 +210,35 @@ impl GridReplanner for LifelongPlanningAStar {
         let Some(goal_idx) = self.grid.index_of(request.goal) else {
             return SearchResult::not_found(0);
         };
-        if !self.grid.is_walkable(request.start) || !self.grid.is_walkable(request.goal) {
-            return SearchResult::not_found(0);
-        }
-
         let n = self.grid.cell_count();
         self.g_costs = vec![f64::INFINITY; n];
         self.rhs_costs = vec![f64::INFINITY; n];
 
-        self.rhs_costs[start_idx] = 0.0;
-        if request.start == request.goal {
-            self.g_costs[start_idx] = 0.0;
-            return SearchResult::found(
-                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
-                1,
-            );
+        let start_walkable = self.grid.is_walkable(request.start);
+        let goal_walkable = self.grid.is_walkable(request.goal);
+
+        if start_walkable {
+            self.rhs_costs[start_idx] = 0.0;
+            if request.start == request.goal {
+                self.g_costs[start_idx] = 0.0;
+                return SearchResult::found(
+                    Path::from_steps(vec![request.start])
+                        .expect("path contains at least one point"),
+                    1,
+                );
+            }
+
+            self.queue.push(PriorityEntry {
+                point: request.start,
+                key: self.calculate_key(request.start),
+            });
+
+            self.compute_shortest_path();
         }
 
-        self.queue.push(PriorityEntry {
-            point: request.start,
-            key: self.calculate_key(request.start),
-        });
-
-        self.compute_shortest_path();
+        if !start_walkable || !goal_walkable {
+            return SearchResult::not_found(self.visited_nodes);
+        }
 
         if self.g_costs[goal_idx] == f64::INFINITY {
             return SearchResult::not_found(self.visited_nodes);
@@ -366,5 +381,54 @@ mod tests {
         let reopened = replanner.replan();
         assert!(reopened.is_found());
         assert_eq!(reopened.stats.path_cost, Some(2));
+    }
+
+    #[test]
+    fn unblocking_a_start_blocked_at_init_recovers_via_update_then_replan() {
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        assert!(grid.set_cell(Point::new(0, 0), Cell::Blocked));
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+
+        let initial = replanner.initialize(&grid, request);
+        assert!(!initial.is_found());
+
+        replanner.update_cell(Point::new(0, 0), Cell::Open);
+        let recovered = replanner.replan();
+        assert!(recovered.is_found());
+        assert_eq!(recovered.stats.path_cost, Some(2));
+    }
+
+    #[test]
+    fn unblocking_a_goal_blocked_at_init_recovers_via_update_then_replan() {
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        assert!(grid.set_cell(Point::new(2, 0), Cell::Blocked));
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+
+        let initial = replanner.initialize(&grid, request);
+        assert!(!initial.is_found());
+
+        replanner.update_cell(Point::new(2, 0), Cell::Open);
+        let recovered = replanner.replan();
+        assert!(recovered.is_found());
+        assert_eq!(recovered.stats.path_cost, Some(2));
+    }
+
+    #[test]
+    fn reports_saturated_cost_on_large_traversal_cost() {
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        assert_eq!(
+            grid.set_traversal_cost(Point::new(1, 0), usize::MAX),
+            Ok(true)
+        );
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+
+        let initial = replanner.initialize(&grid, request);
+        assert!(initial.is_found());
+        assert_eq!(initial.stats.path_cost, Some(usize::MAX));
+        assert_eq!(initial.path.expect("path should exist").cost(), usize::MAX);
     }
 }

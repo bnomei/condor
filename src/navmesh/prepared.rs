@@ -1,3 +1,9 @@
+//! Build-once/query-many contracts for navmesh search structures.
+//!
+//! [`PreparedNavmeshBuilder::preprocess`] captures an immutable [`Navmesh`] snapshot.
+//! Dynamic availability changes invalidate any existing prepared map until rebuilt
+//! from a fresh materialized navmesh.
+
 use std::{
     collections::{BTreeMap, VecDeque},
     error::Error,
@@ -9,6 +15,7 @@ use crate::{
     navmesh::corridor::NavmeshCorridor,
 };
 
+/// Preprocesses a validated navmesh into a query-ready prepared map.
 pub trait PreparedNavmeshBuilder {
     type Map: PreparedNavmesh;
 
@@ -17,6 +24,7 @@ pub trait PreparedNavmeshBuilder {
     fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError>;
 }
 
+/// Immutable prepared navmesh snapshot with fast adjacency and portal lookup.
 pub trait PreparedNavmesh {
     fn name(&self) -> &'static str;
 
@@ -60,7 +68,7 @@ pub trait PreparedNavmesh {
             };
 
             for &neighbor in neighbors {
-                if seen[neighbor] {
+                if neighbor >= seen.len() || seen[neighbor] {
                     continue;
                 }
                 seen[neighbor] = true;
@@ -114,6 +122,7 @@ impl From<Box<dyn Error>> for PreparedNavmeshBuildError {
     }
 }
 
+/// Starter builder that indexes neighbors and portals from a static navmesh.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StaticPreparedNavmeshBuilder;
 
@@ -140,8 +149,13 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
             portals_from[portal.left_cell].push(portal);
             portals_from[portal.right_cell].push(portal);
 
-            portal_lookup.insert((portal.left_cell, portal.right_cell), portal);
-            portal_lookup.insert((portal.right_cell, portal.left_cell), portal);
+            // First portal in navmesh order wins for duplicate cell pairs.
+            portal_lookup
+                .entry((portal.left_cell, portal.right_cell))
+                .or_insert(portal);
+            portal_lookup
+                .entry((portal.right_cell, portal.left_cell))
+                .or_insert(portal);
         }
 
         Ok(StaticPreparedNavmesh {
@@ -153,6 +167,7 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
     }
 }
 
+/// Pass-through prepared snapshot owning a cloned navmesh and adjacency indexes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StaticPreparedNavmesh {
     navmesh: Navmesh,
@@ -187,5 +202,70 @@ impl PreparedNavmesh for StaticPreparedNavmesh {
 
     fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<NavmeshPortal> {
         self.portal_lookup.get(&(left_cell, right_cell)).copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmesh};
+    use crate::navmesh::corridor::NavmeshCorridor;
+    use crate::{Navmesh, NavmeshCell, NavmeshPortal, Point2};
+
+    #[test]
+    fn portal_between_selects_same_portal_as_corridor_for_duplicate_pair() {
+        let p0 = NavmeshPortal {
+            left_cell: 0,
+            right_cell: 1,
+            start: Point2::new(2.0, 0.0),
+            end: Point2::new(2.0, 2.0),
+        };
+        let p1 = NavmeshPortal {
+            left_cell: 0,
+            right_cell: 1,
+            start: Point2::new(2.0, 2.0),
+            end: Point2::new(2.0, 4.0),
+        };
+        let navmesh = Navmesh::new(
+            vec![
+                NavmeshCell::new(
+                    "left",
+                    vec![
+                        Point2::new(0.0, 0.0),
+                        Point2::new(2.0, 0.0),
+                        Point2::new(2.0, 4.0),
+                        Point2::new(0.0, 4.0),
+                    ],
+                ),
+                NavmeshCell::new(
+                    "right",
+                    vec![
+                        Point2::new(2.0, 0.0),
+                        Point2::new(4.0, 0.0),
+                        Point2::new(4.0, 4.0),
+                        Point2::new(2.0, 4.0),
+                    ],
+                ),
+            ],
+            vec![p0, p1],
+        );
+        navmesh
+            .validate()
+            .expect("two-portal navmesh should validate");
+
+        let prepared = StaticPreparedNavmesh::builder()
+            .preprocess(&navmesh)
+            .expect("preprocess should succeed");
+
+        assert_eq!(prepared.portal_between(0, 1), Some(p0));
+        assert_eq!(prepared.portal_between(1, 0), Some(p0));
+
+        let corridor = NavmeshCorridor::from_cells(
+            &navmesh,
+            Point2::new(1.0, 1.0),
+            Point2::new(3.0, 1.0),
+            &[0, 1],
+        )
+        .expect("corridor should build");
+        assert_eq!(corridor.portals[0], p0);
     }
 }

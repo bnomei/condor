@@ -1,5 +1,8 @@
+//! Shared request, result, and [`Pathfinder`] trait for grid search.
+
 use crate::{grid::Grid, path::Path, point::Point};
 
+/// Start and goal endpoints for a single grid search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchRequest {
     pub start: Point,
@@ -13,12 +16,14 @@ impl SearchRequest {
     }
 }
 
+/// Counters and cost summary produced by a grid search.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SearchStats {
     pub visited_nodes: usize,
     pub path_cost: Option<usize>,
 }
 
+/// Outcome of a grid search, including an optional [`Path`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SearchResult {
     pub path: Option<Path>,
@@ -55,6 +60,7 @@ impl SearchResult {
     }
 }
 
+/// Grid pathfinding algorithm entrypoint.
 pub trait Pathfinder {
     fn name(&self) -> &'static str;
 

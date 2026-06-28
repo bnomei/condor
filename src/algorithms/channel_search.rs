@@ -1,3 +1,10 @@
+//! Navmesh channel search: cell-corridor BFS plus funnel string-pull.
+//!
+//! Pipeline: BFS over navmesh cells, build a portal corridor, seed funnel with portal
+//! midpoints, then [`pull_string`](crate::navmesh::funnel::pull_string). Cost model: BFS
+//! stats count cell hops; returned [`PolygonPath`] length is geometric
+//! (no per-cell weights).
+
 use std::collections::VecDeque;
 
 use crate::{
@@ -5,6 +12,7 @@ use crate::{
     PolygonPath, navmesh::adapter::points_equal,
 };
 
+/// Navmesh pathfinder using cell-corridor BFS and midpoint funnel seeding.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ChannelSearch;
 
@@ -71,8 +79,13 @@ pub(crate) fn search_cell_corridor(
     start_cell: usize,
     goal_cell: usize,
 ) -> (Option<Vec<usize>>, usize) {
-    let mut seen = vec![false; navmesh.cells().len()];
-    let mut parents = vec![None; navmesh.cells().len()];
+    let cell_count = navmesh.cells().len();
+    if start_cell >= cell_count || goal_cell >= cell_count {
+        return (None, 0);
+    }
+
+    let mut seen = vec![false; cell_count];
+    let mut parents = vec![None; cell_count];
     let mut frontier = VecDeque::from([start_cell]);
     let mut visited_nodes = 0;
 
@@ -91,7 +104,7 @@ pub(crate) fn search_cell_corridor(
         let mut neighbors = navmesh.neighbors(cell_index);
         neighbors.sort_unstable();
         for neighbor in neighbors {
-            if seen[neighbor] {
+            if neighbor >= seen.len() || seen[neighbor] {
                 continue;
             }
 

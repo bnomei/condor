@@ -1,3 +1,20 @@
+//! Moving AI Benchmarks (`.map` / `.scen`) loader for the benchmark harness.
+//!
+//! Maps and scenarios are read from the local filesystem. Relative paths resolve
+//! under `CARGO_MANIFEST_DIR`; absolute paths are used as given.
+//!
+//! # Untrusted input bounds
+//!
+//! | Surface | Limit |
+//! |---------|-------|
+//! | Map width/height | [`AtlasMap::MAX_MAP_DIMENSION`] (65536) |
+//! | Map cells | [`AtlasMap::MAX_MAP_CELLS`] (16_777_216) |
+//! | Header line | 1024 bytes |
+//! | Map row | `width * 4 + 16` bytes |
+//! | Scenario line | 8192 bytes |
+//!
+//! Oversized dimensions or overlong lines fail before buffering the full row.
+
 use std::error::Error;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -5,6 +22,63 @@ use std::path::Path;
 
 use crate::{Cell, Grid, Point, SearchRequest};
 
+const MAX_ATLAS_HEADER_LINE_BYTES: usize = 1 << 10;
+
+const ATLAS_MAP_ROW_BYTE_SLACK: usize = 16;
+
+const MAX_ATLAS_SCENARIO_LINE_BYTES: usize = 1 << 13;
+
+fn read_capped_line<R: BufRead>(
+    reader: &mut R,
+    max_bytes: usize,
+) -> Result<Option<String>, Box<dyn Error>> {
+    let mut buf: Vec<u8> = Vec::new();
+
+    loop {
+        let available = reader.fill_buf()?;
+        if available.is_empty() {
+            break;
+        }
+
+        if let Some(newline) = available.iter().position(|&byte| byte == b'\n') {
+            if buf.len() + newline > max_bytes {
+                return Err(line_too_long_error(max_bytes));
+            }
+            buf.extend_from_slice(&available[..newline]);
+            reader.consume(newline + 1);
+            return Ok(Some(finish_capped_line(buf)?));
+        }
+
+        let len = available.len();
+        if buf.len() + len > max_bytes {
+            return Err(line_too_long_error(max_bytes));
+        }
+        buf.extend_from_slice(available);
+        reader.consume(len);
+    }
+
+    if buf.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(finish_capped_line(buf)?))
+    }
+}
+
+fn finish_capped_line(mut buf: Vec<u8>) -> Result<String, Box<dyn Error>> {
+    if buf.last() == Some(&b'\r') {
+        buf.pop();
+    }
+    Ok(String::from_utf8(buf)?)
+}
+
+fn line_too_long_error(max_bytes: usize) -> Box<dyn Error> {
+    format!("atlas line exceeds the maximum of {max_bytes} bytes").into()
+}
+
+/// Parsed Moving AI `.map` grid with enforced dimension and line-size caps.
+///
+/// Tile contract: `.`, `G`, and `S` are passable; `@`, `O`, `T`, `W`, and any
+/// unknown character are blocked.
 #[derive(Debug)]
 pub struct AtlasMap {
     pub width: usize,
@@ -13,17 +87,22 @@ pub struct AtlasMap {
 }
 
 impl AtlasMap {
+    /// Maximum allowed width or height before grid allocation.
+    pub const MAX_MAP_DIMENSION: usize = 1 << 16;
+
+    /// Maximum allowed `width * height` before grid allocation.
+    pub const MAX_MAP_CELLS: usize = 1 << 24;
+
+    /// Loads a `.map` file from disk, rejecting oversize headers and rows early.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, Box<dyn Error>> {
         let file = File::open(resolve_repo_path(path))?;
-        let reader = BufReader::new(file);
-        let mut lines = reader.lines();
+        let mut reader = BufReader::new(file);
 
         let mut width = 0;
         let mut height = 0;
 
         // Header
-        for line in lines.by_ref() {
-            let line = line?;
+        while let Some(line) = read_capped_line(&mut reader, MAX_ATLAS_HEADER_LINE_BYTES)? {
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.is_empty() {
                 continue;
@@ -36,10 +115,12 @@ impl AtlasMap {
                     }
                 }
                 "height" => {
-                    height = parts[1].parse()?;
+                    let value = parts.get(1).ok_or("map height header is missing a value")?;
+                    height = value.parse()?;
                 }
                 "width" => {
-                    width = parts[1].parse()?;
+                    let value = parts.get(1).ok_or("map width header is missing a value")?;
+                    width = value.parse()?;
                 }
                 "map" => break,
                 _ => {}
@@ -49,10 +130,31 @@ impl AtlasMap {
         if width == 0 || height == 0 {
             return Err("invalid map dimensions".into());
         }
+        if width > Self::MAX_MAP_DIMENSION || height > Self::MAX_MAP_DIMENSION {
+            return Err(format!(
+                "map dimensions {width}x{height} exceed the maximum of {}",
+                Self::MAX_MAP_DIMENSION
+            )
+            .into());
+        }
+        let cell_count = width
+            .checked_mul(height)
+            .ok_or("map cell count overflows usize")?;
+        if cell_count > Self::MAX_MAP_CELLS {
+            return Err(format!(
+                "map cell count {cell_count} exceeds the maximum of {}",
+                Self::MAX_MAP_CELLS
+            )
+            .into());
+        }
 
-        let mut grid = Grid::new(width, height).expect("grid dimensions are valid");
+        let mut grid = Grid::new(width, height)?;
+        let max_row_bytes = width
+            .saturating_mul(4)
+            .saturating_add(ATLAS_MAP_ROW_BYTE_SLACK);
         for y in 0..height {
-            let line = lines.next().ok_or("unexpected end of map file")??;
+            let line = read_capped_line(&mut reader, max_row_bytes)?
+                .ok_or("unexpected end of map file")?;
             let chars: Vec<char> = line.chars().collect();
             if chars.len() < width {
                 return Err(format!("map line {y} is too short").into());
@@ -83,6 +185,10 @@ impl AtlasMap {
     }
 }
 
+/// One scenario row from a Moving AI `.scen` file.
+///
+/// The first line is treated as a header and skipped; `line_index` selects the
+/// Nth data line (0-based) after that header.
 #[derive(Debug)]
 pub struct AtlasScenario {
     pub start: Point,
@@ -91,19 +197,22 @@ pub struct AtlasScenario {
 }
 
 impl AtlasScenario {
+    /// Loads scenario line `line_index` from a `.scen` file on disk.
     pub fn load_line(path: impl AsRef<Path>, line_index: usize) -> Result<Self, Box<dyn Error>> {
         let file = File::open(resolve_repo_path(path))?;
-        let reader = BufReader::new(file);
-        let mut lines = reader.lines();
+        let mut reader = BufReader::new(file);
 
         // Skip header
-        lines.next().ok_or("empty scenario file")??;
+        read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?
+            .ok_or("empty scenario file")?;
 
         for _ in 0..line_index {
-            lines.next().ok_or("scenario line index out of bounds")??;
+            read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?
+                .ok_or("scenario line index out of bounds")?;
         }
 
-        let line = lines.next().ok_or("scenario line index out of bounds")??;
+        let line = read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?
+            .ok_or("scenario line index out of bounds")?;
         let parts: Vec<&str> = line.split_whitespace().collect();
         if parts.len() < 9 {
             return Err("invalid scenario line format".into());
@@ -123,6 +232,10 @@ impl AtlasScenario {
     }
 }
 
+/// Loads a map and scenario pair into a [`Grid`], [`SearchRequest`], and optimal-length reference.
+///
+/// Combines [`AtlasMap::load`] and [`AtlasScenario::load_line`]; returns the
+/// third value for benchmark provenance, not solver input validation.
 pub fn load_atlas_request(
     map_path: impl AsRef<Path>,
     scen_path: impl AsRef<Path>,
@@ -141,5 +254,96 @@ fn resolve_repo_path(path: impl AsRef<Path>) -> std::path::PathBuf {
         path.to_path_buf()
     } else {
         Path::new(env!("CARGO_MANIFEST_DIR")).join(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AtlasMap;
+    use std::io::Write;
+
+    fn write_temp_map(name: &str, contents: &str) -> std::path::PathBuf {
+        let mut path = std::env::temp_dir();
+        path.push(format!("condor-atlas-{name}.map"));
+        let mut file = std::fs::File::create(&path).expect("temp map file should be creatable");
+        file.write_all(contents.as_bytes())
+            .expect("temp map file should be writable");
+        path
+    }
+
+    #[test]
+    fn load_rejects_oversized_dimensions_without_allocating() {
+        let path = write_temp_map(
+            "oversized",
+            "type octile\nheight 100000\nwidth 100000\nmap\n",
+        );
+
+        let error = AtlasMap::load(&path).expect_err("oversized header should be rejected");
+        assert!(
+            error.to_string().contains("exceed"),
+            "unexpected error: {error}"
+        );
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_returns_error_on_value_less_dimension_header() {
+        for (name, header) in [
+            ("missing-height", "type octile\nheight\nwidth 2\nmap\n"),
+            ("missing-width", "type octile\nheight 2\nwidth\nmap\n"),
+        ] {
+            let path = write_temp_map(name, header);
+            let error =
+                AtlasMap::load(&path).expect_err("value-less dimension header should be rejected");
+            assert!(
+                error.to_string().contains("missing a value"),
+                "unexpected error: {error}"
+            );
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+
+    #[test]
+    fn load_rejects_overlong_map_row_before_buffering_it() {
+        let mut contents = String::from("type octile\nheight 1\nwidth 2\nmap\n");
+        contents.push_str(&".".repeat(100_000));
+        contents.push('\n');
+        let path = write_temp_map("overlong-row", &contents);
+
+        let error = AtlasMap::load(&path).expect_err("overlong map row should be rejected");
+        assert!(
+            error.to_string().contains("exceeds the maximum"),
+            "unexpected error: {error}"
+        );
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_rejects_overlong_header_line() {
+        let mut contents = String::from("type ");
+        contents.push_str(&"x".repeat(5_000));
+        contents.push('\n');
+        let path = write_temp_map("overlong-header", &contents);
+
+        let error = AtlasMap::load(&path).expect_err("overlong header line should be rejected");
+        assert!(
+            error.to_string().contains("exceeds the maximum"),
+            "unexpected error: {error}"
+        );
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn load_accepts_small_trusted_map() {
+        let path = write_temp_map("small", "type octile\nheight 2\nwidth 2\nmap\n..\n.@\n");
+
+        let map = AtlasMap::load(&path).expect("small map should load");
+        assert_eq!(map.width, 2);
+        assert_eq!(map.height, 2);
+
+        let _ = std::fs::remove_file(&path);
     }
 }

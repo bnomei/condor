@@ -1,3 +1,13 @@
+//! Convex-cell navmesh model, walkability queries, and dynamic availability.
+//!
+//! A [`Navmesh`] is the authoritative geometry graph. [`PreparedNavmesh`] snapshots
+//! (see [`prepared`]) precompute adjacency for repeated search. [`DynamicNavmeshState`]
+//! layers cell/portal enable flags on the base mesh; each update marks prepared data
+//! stale until a caller rebuilds from a fresh [`DynamicNavmeshState::materialize`] snapshot.
+//!
+//! Submodules: [`adapter`] (Polyanya mesh conversion), [`corridor`] (portal chains),
+//! [`funnel`] (string pulling), [`prepared`] (preprocess/query contracts).
+
 use std::{
     borrow::Borrow,
     collections::{BTreeMap, BTreeSet, VecDeque},
@@ -27,6 +37,7 @@ const DYNAMIC_UPDATE_MANIFEST: &str =
 const EPSILON: f64 = 1e-9;
 const ENDPOINT_PROBE_PARAMETER: f64 = 1e-6;
 
+/// One convex walkable polygon in a navmesh, keyed by stable `cell_id`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshCell {
     cell_id: String,
@@ -111,6 +122,7 @@ impl NavmeshCell {
     }
 }
 
+/// Directed adjacency segment between two cells; endpoints must lie on both boundaries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavmeshPortal {
     pub left_cell: usize,
@@ -119,6 +131,7 @@ pub struct NavmeshPortal {
     pub end: Point2,
 }
 
+/// Validated graph of convex cells and portal segments for connectivity and walkability.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Navmesh {
     cells: Vec<NavmeshCell>,
@@ -222,14 +235,17 @@ impl Navmesh {
 
     #[must_use]
     pub fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
-        let Some(start_cell) = self.locate_point(query.start) else {
+        // First located cell wins when start/goal overlap multiple polygons.
+        let start_cells = self.locate_cells(query.start);
+        let Some(&start_cell) = start_cells.first() else {
             return NavmeshQueryResult::InvalidStart;
         };
-        let Some(goal_cell) = self.locate_point(query.goal) else {
+        let goal_cells = self.locate_cells(query.goal);
+        let Some(&goal_cell) = goal_cells.first() else {
             return NavmeshQueryResult::InvalidGoal;
         };
 
-        if start_cell == goal_cell || self.cells_connected(start_cell, goal_cell) {
+        if let Some((start_cell, goal_cell)) = self.connected_cell_pair(&start_cells, &goal_cells) {
             NavmeshQueryResult::Connected {
                 start_cell,
                 goal_cell,
@@ -242,26 +258,40 @@ impl Navmesh {
         }
     }
 
-    fn cells_connected(&self, start_cell: usize, goal_cell: usize) -> bool {
+    fn connected_cell_pair(
+        &self,
+        start_cells: &[usize],
+        goal_cells: &[usize],
+    ) -> Option<(usize, usize)> {
+        let goal_set: BTreeSet<usize> = goal_cells.iter().copied().collect();
         let mut seen = vec![false; self.cells.len()];
-        let mut frontier = VecDeque::from([start_cell]);
-        seen[start_cell] = true;
+        let mut frontier = VecDeque::new();
 
-        while let Some(cell_index) = frontier.pop_front() {
-            if cell_index == goal_cell {
-                return true;
+        for &start_cell in start_cells {
+            if start_cell >= seen.len() || seen[start_cell] {
+                continue;
             }
+            if goal_set.contains(&start_cell) {
+                return Some((start_cell, start_cell));
+            }
+            seen[start_cell] = true;
+            frontier.push_back((start_cell, start_cell));
+        }
 
+        while let Some((cell_index, source_start_cell)) = frontier.pop_front() {
             for neighbor in self.neighbors(cell_index) {
-                if seen[neighbor] {
+                if neighbor >= seen.len() || seen[neighbor] {
                     continue;
                 }
+                if goal_set.contains(&neighbor) {
+                    return Some((source_start_cell, neighbor));
+                }
                 seen[neighbor] = true;
-                frontier.push_back(neighbor);
+                frontier.push_back((neighbor, source_start_cell));
             }
         }
 
-        false
+        None
     }
 
     #[must_use]
@@ -340,7 +370,7 @@ impl Navmesh {
         }
 
         for pair in path.windows(2) {
-            if points_equal(pair[0], pair[1]) || !self.segment_is_walkable(pair[0], pair[1]) {
+            if !self.segment_is_walkable(pair[0], pair[1]) {
                 return false;
             }
         }
@@ -387,6 +417,7 @@ impl Navmesh {
     }
 }
 
+/// Start/goal point pair for navmesh connectivity queries.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavmeshQuery {
     pub start: Point2,
@@ -419,6 +450,7 @@ pub type NavmeshPath = PolygonPath;
 pub type NavmeshSearchResult = PolygonSearchResult;
 pub type NavmeshSearchStats = PolygonSearchStats;
 
+/// Canonical undirected portal identity for dynamic enable/disable updates.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DynamicNavmeshPortalKey {
     left_cell_id: String,
@@ -454,6 +486,7 @@ impl DynamicNavmeshPortalKey {
     }
 }
 
+/// Single availability mutation applied to a [`DynamicNavmeshState`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DynamicNavmeshUpdate {
     SetCellEnabled {
@@ -490,6 +523,12 @@ impl DynamicNavmeshUpdate {
     }
 }
 
+/// Mutable availability overlay on a validated base [`Navmesh`].
+///
+/// `apply_update` sets [`Self::prepared_stale`]; callers must rebuild prepared
+/// search structures from [`Self::materialize`] after changes. Staleness clears
+/// only when a prepared snapshot is rebuilt (for example via
+/// [`DynamicPreparedNavmeshQuery::run`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshState {
     base: Navmesh,
@@ -676,6 +715,7 @@ pub struct DynamicPreparedNavmeshQueryMetadata {
     pub rebuild_status: DynamicPreparedNavmeshRebuildStatus,
 }
 
+/// Materialized navmesh, rebuilt prepared map, and before/after query outcomes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicPreparedNavmeshQueryResult<M> {
     pub materialized_navmesh: Navmesh,
@@ -685,6 +725,7 @@ pub struct DynamicPreparedNavmeshQueryResult<M> {
     pub metadata: DynamicPreparedNavmeshQueryMetadata,
 }
 
+/// Applies dynamic updates, materializes, and rebuilds a prepared navmesh snapshot.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DynamicPreparedNavmeshQuery;
 
@@ -845,6 +886,7 @@ pub struct DynamicNavmeshUpdateTracePack {
     pub traces: Vec<DynamicNavmeshUpdateTrace>,
 }
 
+/// Navmesh search backend over a validated [`Navmesh`] snapshot.
 pub trait NavmeshPathfinder {
     fn name(&self) -> &'static str;
 

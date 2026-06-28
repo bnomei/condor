@@ -511,6 +511,9 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 18] = [
 ];
 
 /// Static export-first benchmark progress tracker.
+///
+/// Rows are defined at compile time. [`Self::export`] sorts by `row_id` for
+/// deterministic JSON capture; it does not read the filesystem.
 pub struct BenchmarkProgressTracker;
 
 impl BenchmarkProgressTracker {
