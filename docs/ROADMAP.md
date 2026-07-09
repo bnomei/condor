@@ -9,6 +9,9 @@ It does **not** replace:
 - `docs/pathfinding-program.md` — program control plane and north star
 - `docs/grand-plan-v2.md` — short position note after the last landed wave
 - `docs/exp-algo.md` / `docs/continuous-competitor-portfolio-v0.md` — research intake
+- `docs/synthetic-story-corpus-waves-v0.md` — synthetic map / story-corpus waves (S0–S5)
+- `docs/story-family-contract.md` — story family schema + CI policy (S0)
+- `docs/generator-inventory-v0.md` — grid generator params (S0)
 
 It **does** answer: what should we build next, in what order, and which
 algorithm groups must be signed off before implementation.

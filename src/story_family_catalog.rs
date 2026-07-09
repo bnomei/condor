@@ -1,0 +1,389 @@
+//! Export-first catalog of pathfinding **story families** (corpus wave S0).
+//!
+//! Rows declare candid thesis, algo focus, size class, and CI policy. They do
+//! not run benchmarks. See `docs/story-family-contract.md`.
+
+use serde::Serialize;
+
+/// Size class for a story family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum StorySizeClass {
+    Toy,
+    Lab,
+    Stress,
+    Scale,
+}
+
+impl StorySizeClass {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Toy => "toy",
+            Self::Lab => "lab",
+            Self::Stress => "stress",
+            Self::Scale => "scale",
+        }
+    }
+}
+
+/// How scenarios are sampled for the family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum StoryQueryPolicy {
+    Single,
+    MultiBucket,
+    FixedSourceMultiGoal,
+}
+
+impl StoryQueryPolicy {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Single => "single",
+            Self::MultiBucket => "multi-bucket",
+            Self::FixedSourceMultiGoal => "fixed-source-multi-goal",
+        }
+    }
+}
+
+/// Provenance class.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum StoryProvenance {
+    CondorAuthored,
+    CondorInspiredMai,
+    CondorInspiredIh,
+    LegacySeed,
+}
+
+impl StoryProvenance {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::CondorAuthored => "condor-authored",
+            Self::CondorInspiredMai => "condor-inspired-mai",
+            Self::CondorInspiredIh => "condor-inspired-ih",
+            Self::LegacySeed => "legacy-seed",
+        }
+    }
+}
+
+/// CI placement for the family.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum StoryCiPolicy {
+    /// Included in default `cargo test` / CI.
+    Lab,
+    /// Tests ignored unless `CONDOR_STORY_STRESS=1`.
+    StressNightly,
+}
+
+impl StoryCiPolicy {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Lab => "lab",
+            Self::StressNightly => "stress-nightly",
+        }
+    }
+}
+
+/// Lifecycle of a story row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum StoryFamilyStatus {
+    /// Existing pack referenced until multi-query upgrade.
+    Seed,
+    /// Active multi-query story family.
+    Active,
+    /// Gate failed or blocked.
+    Blocked,
+    Retired,
+}
+
+impl StoryFamilyStatus {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Seed => "seed",
+            Self::Active => "active",
+            Self::Blocked => "blocked",
+            Self::Retired => "retired",
+        }
+    }
+}
+
+/// One story family contract row.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct StoryFamilyRow {
+    pub story_id: &'static str,
+    pub thesis: &'static str,
+    pub primary_algos: &'static str,
+    pub counter_algos: &'static str,
+    pub fail_if: &'static str,
+    pub size_class: StorySizeClass,
+    pub query_policy: StoryQueryPolicy,
+    pub provenance: StoryProvenance,
+    pub success_metric: &'static str,
+    pub pack_path: &'static str,
+    pub ci_policy: StoryCiPolicy,
+    pub status: StoryFamilyStatus,
+    pub doc_path: Option<&'static str>,
+}
+
+const STORY_FAMILY_ROWS: [StoryFamilyRow; 12] = [
+    StoryFamilyRow {
+        story_id: "grid-synthetic-density-legacy",
+        thesis: "Density-driven uniform grid baseline for A*/BFS portfolio ranking.",
+        primary_algos: "AStar,Bfs,JumpPointSearch",
+        counter_algos: "RectangularSymmetryReduction",
+        fail_if: "All solvers visit nearly identical node counts on this single query.",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::LegacySeed,
+        success_metric: "visited_nodes",
+        pack_path: "fixtures/benchmark_scenario_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/map-corpus-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "grid-synthetic-rooms-legacy",
+        thesis: "Rooms-and-corridors structure for local-minima / door pressure.",
+        primary_algos: "AStar,RectangularSymmetryReduction",
+        counter_algos: "JumpPointSearch",
+        fail_if: "Structure does not change expansion ranking vs open field.",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::LegacySeed,
+        success_metric: "visited_nodes",
+        pack_path: "fixtures/benchmark_scenario_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/map-corpus-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "grid-structured-warehouse-legacy",
+        thesis: "Warehouse aisles as long corridor pressure.",
+        primary_algos: "AStar,Bfs",
+        counter_algos: "open-field optimizers without structure",
+        fail_if: "Indistinguishable from density-scatter ranking.",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::LegacySeed,
+        success_metric: "visited_nodes",
+        pack_path: "fixtures/benchmark_scenario_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/map-corpus-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "grid-adversarial-comb-legacy",
+        thesis: "Comb teeth stress heuristic expansion / dead ends.",
+        primary_algos: "AStar",
+        counter_algos: "Bfs",
+        fail_if: "No expansion gap vs open field on the single query.",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::LegacySeed,
+        success_metric: "visited_nodes",
+        pack_path: "fixtures/benchmark_scenario_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/map-corpus-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "grid-community-mai-rts-legacy",
+        thesis: "Condor-owned RTS-style low-linearity fronts inspired by Moving AI.",
+        primary_algos: "AStar,JumpPointSearch",
+        counter_algos: "Bfs",
+        fail_if: "Claims official Moving AI parity (must not).",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::CondorInspiredMai,
+        success_metric: "visited_nodes",
+        pack_path: "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/community-benchmark-atlas-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "grid-community-ih-choke-legacy",
+        thesis: "Choke/detour pressure inspired by Iron Harvest raster ideas.",
+        primary_algos: "AStar",
+        counter_algos: "Bfs",
+        fail_if: "Claims official Iron Harvest asset parity (must not).",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::CondorInspiredIh,
+        success_metric: "visited_nodes",
+        pack_path: "fixtures/community_benchmark_derived_scenario_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/community-benchmark-atlas-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "grid-weighted-legacy",
+        thesis: "Weighted terrain requires cost-aware search (not hop-count BFS).",
+        primary_algos: "Dijkstra,AStar",
+        counter_algos: "Bfs",
+        fail_if: "Only toy sizes forever without multi-query upgrade (S2).",
+        size_class: StorySizeClass::Toy,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::LegacySeed,
+        success_metric: "path_cost",
+        pack_path: "fixtures/weighted_benchmark_scenario_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/weighted-corpus-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "grid-any-angle-legacy",
+        thesis: "Any-angle paths shorter than 4-way grid on open LOS.",
+        primary_algos: "Anya,ThetaStar,LazyThetaStar",
+        counter_algos: "AStar",
+        fail_if: "Remains 10x10 only while claiming literature-scale gains.",
+        size_class: StorySizeClass::Toy,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::LegacySeed,
+        success_metric: "path_cost",
+        pack_path: "fixtures/any_angle_benchmark_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/story-family-contract.md"),
+    },
+    StoryFamilyRow {
+        story_id: "poly-starter-legacy",
+        thesis: "Exact continuous smoke for VisibilityGraph / TFS cost identity.",
+        primary_algos: "VisibilityGraph,TopologicalFractureSearch",
+        counter_algos: "grid raster AStar",
+        fail_if: "Used as sole evidence for TFS performance claims.",
+        size_class: StorySizeClass::Toy,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::LegacySeed,
+        success_metric: "path_cost",
+        pack_path: "fixtures/polygon_scene_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/continuous-competitor-portfolio-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "poly-macro-boulder-seed",
+        thesis: "Few large obstacles and free space (TFS thesis sketch).",
+        primary_algos: "TopologicalFractureSearch",
+        counter_algos: "VisibilityGraph",
+        fail_if: "No multi-query / larger scenes and still claims TFS win.",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::CondorAuthored,
+        success_metric: "visited_nodes,path_cost",
+        pack_path: "fixtures/polygon_scene_stress_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/continuous-stress-pack-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "poly-pillar-forest-seed",
+        thesis: "Dense small obstacles as anti-TFS honesty family.",
+        primary_algos: "VisibilityGraph",
+        counter_algos: "TopologicalFractureSearch",
+        fail_if: "Omitted while claiming TFS always better.",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::CondorAuthored,
+        success_metric: "visited_nodes,path_cost",
+        pack_path: "fixtures/polygon_scene_stress_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/continuous-stress-pack-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "poly-u-trap-seed",
+        thesis: "Concave U local-minimum pressure for continuous search.",
+        primary_algos: "TopologicalFractureSearch,VisibilityGraph",
+        counter_algos: "naive rubber-band without fracture",
+        fail_if: "Path costs disagree between exact solvers.",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::CondorAuthored,
+        success_metric: "path_cost",
+        pack_path: "fixtures/polygon_scene_stress_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/continuous-stress-pack-v0.md"),
+    },
+];
+
+/// Static story family catalog.
+///
+/// # Examples
+///
+/// ```
+/// use condor::story_family_catalog::StoryFamilyCatalog;
+///
+/// assert!(!StoryFamilyCatalog::rows().is_empty());
+/// ```
+pub struct StoryFamilyCatalog;
+
+impl StoryFamilyCatalog {
+    /// Returns static story family rows ordered by `story_id` as declared.
+    #[must_use]
+    pub const fn rows() -> &'static [StoryFamilyRow] {
+        &STORY_FAMILY_ROWS
+    }
+
+    /// JSON-friendly export with string labels for enums.
+    #[must_use]
+    pub fn export() -> StoryFamilyExport {
+        StoryFamilyExport {
+            schema_version: "story-family-catalog-v0",
+            generated_by: "condor::story_family_catalog::StoryFamilyCatalog::export",
+            rows: Self::rows()
+                .iter()
+                .map(StoryFamilyExportRow::from)
+                .collect(),
+        }
+    }
+}
+
+/// Versioned machine-readable catalog export.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StoryFamilyExport {
+    pub schema_version: &'static str,
+    pub generated_by: &'static str,
+    pub rows: Vec<StoryFamilyExportRow>,
+}
+
+/// One export row with stable string labels.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StoryFamilyExportRow {
+    pub story_id: &'static str,
+    pub thesis: &'static str,
+    pub primary_algos: &'static str,
+    pub counter_algos: &'static str,
+    pub fail_if: &'static str,
+    pub size_class: &'static str,
+    pub query_policy: &'static str,
+    pub provenance: &'static str,
+    pub success_metric: &'static str,
+    pub pack_path: &'static str,
+    pub ci_policy: &'static str,
+    pub status: &'static str,
+    pub doc_path: Option<&'static str>,
+}
+
+impl From<&StoryFamilyRow> for StoryFamilyExportRow {
+    fn from(row: &StoryFamilyRow) -> Self {
+        Self {
+            story_id: row.story_id,
+            thesis: row.thesis,
+            primary_algos: row.primary_algos,
+            counter_algos: row.counter_algos,
+            fail_if: row.fail_if,
+            size_class: row.size_class.label(),
+            query_policy: row.query_policy.label(),
+            provenance: row.provenance.label(),
+            success_metric: row.success_metric,
+            pack_path: row.pack_path,
+            ci_policy: row.ci_policy.label(),
+            status: row.status.label(),
+            doc_path: row.doc_path,
+        }
+    }
+}

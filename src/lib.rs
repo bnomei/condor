@@ -68,6 +68,7 @@ pub mod search;
 pub mod shortest_path_map;
 pub mod solver_portfolio;
 pub mod stability_matrix;
+pub mod story_family_catalog;
 pub mod topological_fracture_search;
 pub mod visibility_graph;
 
