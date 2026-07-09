@@ -62,6 +62,20 @@ fn benchmark_baseline(c: &mut Criterion) {
         RectangularSymmetryReduction,
     );
 
+    let story_grid_lab_pack = ScenarioPackKind::StoryGridLab
+        .load()
+        .expect("story grid lab pack should load");
+    validate_pack(&story_grid_lab_pack, "uniform");
+    benchmark_pathfinder(c, &story_grid_lab_pack.scenarios, Bfs);
+    benchmark_pathfinder(c, &story_grid_lab_pack.scenarios, AStar);
+    benchmark_pathfinder(c, &story_grid_lab_pack.scenarios, BidirectionalBfs);
+    benchmark_pathfinder(c, &story_grid_lab_pack.scenarios, JumpPointSearch);
+    benchmark_pathfinder(
+        c,
+        &story_grid_lab_pack.scenarios,
+        RectangularSymmetryReduction,
+    );
+
     let continuous_pack = load_polygon_scene_pack().expect("polygon scene pack should load");
     validate_polygon_pack(&continuous_pack);
     benchmark_polygon_pathfinder(c, &continuous_pack.scenes, VisibilityGraph);

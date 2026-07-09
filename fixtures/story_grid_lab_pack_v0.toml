@@ -1,0 +1,1178 @@
+pack_id = "story-grid-lab-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "open-field-96-q00"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [92, 75]
+goal = [77, 33]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q01"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [74, 84]
+goal = [35, 86]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q02"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [72, 92]
+goal = [73, 26]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q03"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [86, 94]
+goal = [95, 59]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q04"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "short"
+width = 96
+height = 96
+start = [52, 24]
+goal = [37, 36]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q05"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "short"
+width = 96
+height = 96
+start = [2, 77]
+goal = [27, 75]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q06"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "short"
+width = 96
+height = 96
+start = [32, 78]
+goal = [65, 79]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q07"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [14, 52]
+goal = [55, 83]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q08"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "short"
+width = 96
+height = 96
+start = [44, 88]
+goal = [29, 93]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q09"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "short"
+width = 96
+height = 96
+start = [90, 54]
+goal = [83, 77]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q10"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "short"
+width = 96
+height = 96
+start = [56, 0]
+goal = [57, 15]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q11"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "long"
+width = 96
+height = 96
+start = [6, 61]
+goal = [79, 31]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q12"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "long"
+width = 96
+height = 96
+start = [4, 39]
+goal = [85, 25]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q13"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [18, 49]
+goal = [75, 26]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q14"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [16, 10]
+goal = [81, 7]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q15"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "long"
+width = 96
+height = 96
+start = [30, 15]
+goal = [71, 86]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q16"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "short"
+width = 96
+height = 96
+start = [28, 71]
+goal = [13, 53]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q17"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [42, 57]
+goal = [3, 49]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q18"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [72, 70]
+goal = [41, 51]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q19"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [22, 85]
+goal = [63, 45]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q20"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "long"
+width = 96
+height = 96
+start = [20, 94]
+goal = [69, 26]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q21"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [66, 93]
+goal = [91, 77]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q22"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "medium"
+width = 96
+height = 96
+start = [14, 20]
+goal = [55, 53]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "open-field-96-q23"
+family = "story-open-field"
+slice = "story-lab"
+generator = "open-field"
+map_id = "open-field-96"
+difficulty_bucket = "long"
+width = 96
+height = 96
+start = [0, 0]
+goal = [95, 95]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q00"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "short"
+width = 84
+height = 60
+start = [64, 30]
+goal = [65, 56]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q01"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "medium"
+width = 84
+height = 60
+start = [6, 26]
+goal = [19, 44]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q02"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [8, 2]
+goal = [41, 53]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q03"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [74, 57]
+goal = [67, 50]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q04"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "medium"
+width = 84
+height = 60
+start = [32, 20]
+goal = [13, 50]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q05"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [6, 28]
+goal = [51, 50]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q06"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "medium"
+width = 84
+height = 60
+start = [44, 18]
+goal = [37, 56]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q07"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [46, 5]
+goal = [11, 33]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q08"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "medium"
+width = 84
+height = 60
+start = [32, 54]
+goal = [37, 13]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q09"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "short"
+width = 84
+height = 60
+start = [82, 52]
+goal = [83, 51]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q10"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [6, 9]
+goal = [59, 25]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q11"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "medium"
+width = 84
+height = 60
+start = [68, 35]
+goal = [57, 8]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q12"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [18, 2]
+goal = [71, 25]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q13"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "medium"
+width = 84
+height = 60
+start = [20, 7]
+goal = [5, 59]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q14"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [74, 48]
+goal = [51, 7]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q15"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "short"
+width = 84
+height = 60
+start = [4, 50]
+goal = [5, 21]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q16"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "medium"
+width = 84
+height = 60
+start = [58, 36]
+goal = [39, 35]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q17"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [32, 12]
+goal = [5, 20]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q18"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [10, 22]
+goal = [83, 44]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q19"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [50, 55]
+goal = [7, 58]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q20"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [20, 57]
+goal = [53, 21]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q21"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "medium"
+width = 84
+height = 60
+start = [58, 3]
+goal = [67, 43]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q22"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "long"
+width = 84
+height = 60
+start = [52, 44]
+goal = [33, 24]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "rooms-84x60-q23"
+family = "story-rooms-doors"
+slice = "story-lab"
+generator = "rooms-and-corridors"
+map_id = "rooms-84x60-p12"
+difficulty_bucket = "medium"
+width = 84
+height = 60
+start = [30, 41]
+goal = [23, 1]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Rooms-and-corridors multi-query lab for structure vs open-field optimizers"
+partition_spacing = 12
+gap_width = 3
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q00"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [8, 4]
+goal = [41, 14]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q01"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [20, 4]
+goal = [37, 31]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q02"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [2, 24]
+goal = [59, 33]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q03"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [32, 18]
+goal = [65, 28]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q04"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "long"
+width = 96
+height = 64
+start = [12, 50]
+goal = [93, 3]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q05"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [26, 56]
+goal = [19, 5]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q06"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "short"
+width = 96
+height = 64
+start = [70, 18]
+goal = [47, 25]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q07"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "short"
+width = 96
+height = 64
+start = [68, 26]
+goal = [53, 26]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q08"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [50, 14]
+goal = [11, 28]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q09"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [62, 20]
+goal = [7, 33]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q10"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "short"
+width = 96
+height = 64
+start = [42, 20]
+goal = [35, 3]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q11"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [72, 0]
+goal = [9, 2]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q12"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [86, 30]
+goal = [31, 63]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q13"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "long"
+width = 96
+height = 64
+start = [52, 3]
+goal = [5, 62]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q14"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [34, 23]
+goal = [59, 54]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q15"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "short"
+width = 96
+height = 64
+start = [64, 27]
+goal = [65, 61]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q16"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [90, 63]
+goal = [51, 14]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q17"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "short"
+width = 96
+height = 64
+start = [70, 8]
+goal = [79, 6]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q18"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [68, 21]
+goal = [21, 18]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q19"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "short"
+width = 96
+height = 64
+start = [82, 5]
+goal = [75, 3]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q20"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "short"
+width = 96
+height = 64
+start = [74, 59]
+goal = [67, 42]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q21"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "short"
+width = 96
+height = 64
+start = [86, 43]
+goal = [95, 42]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q22"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [20, 5]
+goal = [5, 62]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-q23"
+family = "story-warehouse"
+slice = "story-lab"
+generator = "warehouse-aisles"
+map_id = "warehouse-96x64-a6"
+difficulty_bucket = "medium"
+width = 96
+height = 64
+start = [2, 8]
+goal = [27, 54]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Warehouse aisle multi-query lab for long-corridor expansion baselines"
+aisle_spacing = 6
+cross_aisle_spacing = 10

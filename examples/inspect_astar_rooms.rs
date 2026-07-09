@@ -115,6 +115,7 @@ fn parse_pack_kind(value: &str) -> Option<ScenarioPackKind> {
         "community-derived" | "community-benchmark-derived-scenario-pack-v0-alpha" => {
             Some(ScenarioPackKind::CommunityDerived)
         }
+        "story-grid-lab" | "story-grid-lab-pack-v0-alpha" => Some(ScenarioPackKind::StoryGridLab),
         _ => None,
     }
 }
@@ -124,6 +125,7 @@ fn default_scenario_id(pack_kind: ScenarioPackKind) -> &'static str {
         ScenarioPackKind::Uniform => DEFAULT_SCENARIO_ID,
         ScenarioPackKind::Atlas => "tiny-atlas-1",
         ScenarioPackKind::CommunityDerived => "mai-rts-frontier-96x64",
+        ScenarioPackKind::StoryGridLab => "open-field-96-q00",
         ScenarioPackKind::Weighted => {
             unreachable!("weighted pack is not supported by this example")
         }
@@ -135,6 +137,7 @@ fn pack_slug(pack_kind: ScenarioPackKind) -> &'static str {
         ScenarioPackKind::Uniform => "uniform",
         ScenarioPackKind::Atlas => "atlas",
         ScenarioPackKind::CommunityDerived => "community-derived",
+        ScenarioPackKind::StoryGridLab => "story-grid-lab",
         ScenarioPackKind::Weighted => {
             unreachable!("weighted pack is not supported by this example")
         }
@@ -146,6 +149,7 @@ fn pack_label(pack_kind: ScenarioPackKind) -> &'static str {
         ScenarioPackKind::Uniform => "uniform",
         ScenarioPackKind::Atlas => "atlas",
         ScenarioPackKind::CommunityDerived => "community-derived",
+        ScenarioPackKind::StoryGridLab => "story-grid-lab",
         ScenarioPackKind::Weighted => {
             unreachable!("weighted pack is not supported by this example")
         }

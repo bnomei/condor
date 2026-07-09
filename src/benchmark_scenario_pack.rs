@@ -12,6 +12,7 @@
 //! | `Weighted` | `weighted_benchmark_scenario_pack_v0.toml` |
 //! | `Atlas` | `atlas_scenario_pack_v0.toml` |
 //! | `CommunityDerived` | `community_benchmark_derived_scenario_pack_v0.toml` |
+//! | `StoryGridLab` | `story_grid_lab_pack_v0.toml` |
 //!
 //! # Filesystem boundary
 //!
@@ -30,6 +31,7 @@ const WEIGHTED_MANIFEST: &str =
 const ATLAS_MANIFEST: &str = include_str!("../fixtures/atlas_scenario_pack_v0.toml");
 const COMMUNITY_DERIVED_MANIFEST: &str =
     include_str!("../fixtures/community_benchmark_derived_scenario_pack_v0.toml");
+const STORY_GRID_LAB_MANIFEST: &str = include_str!("../fixtures/story_grid_lab_pack_v0.toml");
 
 /// Selects which embedded scenario-pack manifest to load.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +40,8 @@ pub enum ScenarioPackKind {
     Weighted,
     Atlas,
     CommunityDerived,
+    /// Multi-query Condor story lab pack (corpus S1).
+    StoryGridLab,
 }
 
 impl ScenarioPackKind {
@@ -48,6 +52,7 @@ impl ScenarioPackKind {
             Self::Weighted => load_weighted_scenario_pack(),
             Self::Atlas => load_atlas_scenario_pack(),
             Self::CommunityDerived => load_community_benchmark_derived_scenario_pack(),
+            Self::StoryGridLab => load_story_grid_lab_pack(),
         }
     }
 }
@@ -67,6 +72,10 @@ pub struct BenchmarkScenario {
     pub scenario_id: String,
     pub family: String,
     pub slice: String,
+    /// Shared layout identity for multi-query story packs.
+    pub map_id: Option<String>,
+    /// Difficulty bucket label (`short` / `medium` / `long`), when present.
+    pub difficulty_bucket: Option<String>,
     pub width: usize,
     pub height: usize,
     pub movement_model: String,
@@ -107,6 +116,12 @@ struct ScenarioSpec {
     family: String,
     slice: String,
     generator: GeneratorKind,
+    /// Optional shared layout id for multi-query story families.
+    #[serde(default)]
+    map_id: Option<String>,
+    /// Optional difficulty bucket (`short` / `medium` / `long`).
+    #[serde(default)]
+    difficulty_bucket: Option<String>,
     width: usize,
     height: usize,
     start: [usize; 2],
@@ -165,6 +180,11 @@ pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Er
 /// Loads the Moving AI atlas-backed scenario pack (reads `.map`/`.scen` from disk).
 pub fn load_atlas_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(ATLAS_MANIFEST)
+}
+
+/// Loads the multi-query Condor story grid lab pack (corpus S1).
+pub fn load_story_grid_lab_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    load_scenario_pack_from_str(STORY_GRID_LAB_MANIFEST)
 }
 
 /// Loads the community-atlas-derived local fixture scenario pack.
@@ -307,6 +327,8 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
         scenario_id: spec.scenario_id,
         family: spec.family,
         slice: spec.slice,
+        map_id: spec.map_id,
+        difficulty_bucket: spec.difficulty_bucket,
         width: spec.width,
         height: spec.height,
         movement_model: spec.movement_model,
