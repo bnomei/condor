@@ -4,6 +4,8 @@ use condor::{
     SeparationAxis,
 };
 
+pub mod story_gate;
+
 const POLYGON_EPSILON: f64 = 1e-9;
 
 #[allow(dead_code)]

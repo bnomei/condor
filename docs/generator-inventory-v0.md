@@ -12,7 +12,7 @@ generator reads Moving AI `.map` / `.scen` from disk.
 
 - **Effect:** empty walkable rectangle (no blocks).
 - **Params:** none beyond width/height/start/goal.
-- **Story fit:** JPS / BiBFS open symmetry baselines.
+- **Story fit:** A\* vs BFS open-field expansion baseline (Condor 4-way). JPS open wins are not assumed on this generator.
 
 ### `density-scatter`
 
@@ -60,6 +60,8 @@ Every grid scenario also declares:
 - `movement_model` (`4-way`), `cost_model` (`uniform` \| `weighted`)
 - `benchmark_reason`
 - optional `cost_rectangles` when weighted
+- optional `map_id` (shared layout identity for multi-query families)
+- optional `difficulty_bucket` (e.g. short / medium / long expansion buckets)
 
 Reachability is checked at load with BFS (uniform) or Dijkstra (weighted).
 

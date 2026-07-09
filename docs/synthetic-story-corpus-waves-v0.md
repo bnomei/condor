@@ -162,10 +162,11 @@ Build **Condor-owned** packs (extend generators + new seeds), size class `lab`�
 
 **Candid intentions (grid S1):**
 
-1. **Not** “JPS always wins.” → “JPS wins on open-field; less on rooms.”
+1. **Not** “JPS always wins.” → “On Condor 4-way open lab, **A\* expands less than BFS**; JPS 4-way is **not** assumed to dominate A\*.”
 2. **Not** “A* is obsolete.” → “A* is the honest baseline on all families.”
-3. **Reject** maps where A*/JPS/BFS all visit almost the same nodes.
+3. **Reject** maps where A*/JPS/BFS all visit almost the same nodes (shared gate: ≥50% queries, ≥15% relative).
 4. Prefer **difficulty buckets** (short / medium / long path or high expansion) over random S–G only.
+5. **Rooms:** RSR cost-correct vs A\* **and** RSR expands less than A\* on the lab multi-query set.
 
 **Harness work:**
 
@@ -361,8 +362,8 @@ Before marking a pack “story-ready”:
 
 You can open the README or Lab and say:
 
-1. **On open lab fields**, JPS reduces expansions vs A* (table + pack link).
-2. **On rooms**, RSR/HPA matter more than on open fields.
+1. **On open lab fields**, A\* reduces expansions vs BFS (table + pack link); JPS 4-way is not assumed.
+2. **On rooms**, RSR stays cost-correct and often expands less than A\*.
 3. **On weighted bands**, Dijkstra/A* disagree with hop-count BFS.
 4. **On any-angle open**, Anya/Theta shorten paths vs 4-way grid.
 5. **On macro polygons**, TFS matches VG cost; expansions favor X/Y.

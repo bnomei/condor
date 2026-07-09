@@ -1,6 +1,18 @@
+//! Story grid lab pack gates (corpus S1).
+//!
+//! Discrimination contract: ≥50% of multi-query scenarios show ≥15% relative
+//! difference on the primary metric, or the family thesis is structural /
+//! cost-correctness only (see `docs/story-family-contract.md`).
+
+mod support;
+
 use condor::benchmark_scenario_pack::{ScenarioPackKind, load_story_grid_lab_pack};
 use condor::{AStar, Bfs, Pathfinder, RectangularSymmetryReduction};
 use std::collections::BTreeMap;
+use support::story_gate::{
+    MIN_FRACTION, MIN_RELATIVE, assert_fraction_gate, count_blocked, median_f64,
+    primary_expands_less,
+};
 
 #[test]
 fn story_grid_lab_pack_loads_six_families() {
@@ -31,9 +43,9 @@ fn story_grid_lab_pack_loads_six_families() {
 }
 
 #[test]
-fn story_open_field_astar_often_expands_less_than_bfs() {
+fn story_open_field_astar_expands_less_than_bfs() {
     // Candid: on Condor's 4-way open-field lab, JPS does not reliably beat A* by
-    // ≥15% expansions; A* vs BFS is the informative primary pair for this family.
+    // ≥15% expansions; A* vs BFS is the informative primary pair.
     let pack = load_story_grid_lab_pack().expect("load");
     let open: Vec<_> = pack
         .scenarios
@@ -42,95 +54,63 @@ fn story_open_field_astar_often_expands_less_than_bfs() {
         .collect();
     assert_eq!(open.len(), 24);
 
-    let mut wins = 0usize;
-    for s in &open {
-        let a = AStar.search(&s.grid, s.request);
-        let b = Bfs.search(&s.grid, s.request);
-        assert!(a.is_found() && b.is_found());
-        assert_eq!(a.stats.path_cost, b.stats.path_cost);
-        let bv = b.stats.visited_nodes.max(1);
-        let av = a.stats.visited_nodes;
-        if (bv as f64 - av as f64) / bv as f64 >= 0.15 {
-            wins += 1;
-        }
-    }
-    let ratio = wins as f64 / open.len() as f64;
-    assert!(
-        ratio >= 0.5,
-        "open-field discrimination: A* expands ≥15% less than BFS on {wins}/{} scenarios (need ≥50%)",
-        open.len()
+    assert_fraction_gate(
+        "story-open-field",
+        &open,
+        |s| {
+            let a = AStar.search(&s.grid, s.request);
+            let b = Bfs.search(&s.grid, s.request);
+            assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
+            assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
+            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+        },
+        "A* expands ≥15% less than BFS on ≥50% of queries",
     );
 }
 
 #[test]
-fn story_rooms_rsr_or_astar_costs_match() {
+fn story_rooms_rsr_cost_and_expansion_vs_astar() {
     let pack = load_story_grid_lab_pack().expect("load");
-    for s in pack
+    let rooms: Vec<_> = pack
         .scenarios
         .iter()
         .filter(|s| s.family == "story-rooms-doors")
-    {
+        .collect();
+    assert_eq!(rooms.len(), 24);
+
+    let sample = rooms[0];
+    let blocked = count_blocked(&sample.grid, sample.width, sample.height);
+    assert!(
+        blocked > 100,
+        "rooms-doors should have real walls (blocked={blocked})"
+    );
+
+    for s in &rooms {
         let a = AStar.search(&s.grid, s.request);
         let r = RectangularSymmetryReduction.search(&s.grid, s.request);
-        assert!(a.is_found(), "{}", s.scenario_id);
-        assert!(r.is_found(), "{}", s.scenario_id);
-        assert_eq!(a.stats.path_cost, r.stats.path_cost, "{}", s.scenario_id);
+        assert!(a.is_found() && r.is_found(), "{}", s.scenario_id);
+        assert_eq!(
+            a.stats.path_cost, r.stats.path_cost,
+            "RSR cost must match A* on {}",
+            s.scenario_id
+        );
     }
-}
 
-#[test]
-fn story_comb_choke_maze_have_structure() {
-    let pack = load_story_grid_lab_pack().expect("load");
-    let comb = pack
-        .scenarios
-        .iter()
-        .find(|s| s.family == "story-comb-traps")
-        .expect("comb");
-    let comb_blocked = (0..comb.height)
-        .flat_map(|y| (0..comb.width).map(move |x| (x, y)))
-        .filter(|&(x, y)| !comb.grid.is_walkable(condor::Point::new(x, y)))
-        .count();
-    assert!(
-        comb_blocked > 50,
-        "comb teeth should block cells ({comb_blocked})"
-    );
-
-    let choke = pack
-        .scenarios
-        .iter()
-        .filter(|s| s.family == "story-choke")
-        .collect::<Vec<_>>();
-    let mut cross = 0usize;
-    for s in &choke {
-        let left = s.request.start.x < 48;
-        let goal_left = s.request.goal.x < 48;
-        if left != goal_left {
-            cross += 1;
-        }
-    }
-    assert!(
-        cross * 2 >= choke.len(),
-        "majority of choke queries should cross gap (cross={cross}/{})",
-        choke.len()
-    );
-
-    let maze = pack
-        .scenarios
-        .iter()
-        .find(|s| s.family == "story-maze")
-        .expect("maze");
-    let maze_blocked = (0..maze.height)
-        .flat_map(|y| (0..maze.width).map(move |x| (x, y)))
-        .filter(|&(x, y)| !maze.grid.is_walkable(condor::Point::new(x, y)))
-        .count();
-    assert!(
-        maze_blocked > 100,
-        "maze layout should be structured ({maze_blocked})"
+    // On this lab pack RSR also expands less than A* on most room queries.
+    assert_fraction_gate(
+        "story-rooms-doors",
+        &rooms,
+        |s| {
+            let a = AStar.search(&s.grid, s.request);
+            let r = RectangularSymmetryReduction.search(&s.grid, s.request);
+            primary_expands_less(r.stats.visited_nodes, a.stats.visited_nodes)
+        },
+        "RSR expands ≥15% less than A* on ≥50% of room queries",
     );
 }
 
 #[test]
-fn story_warehouse_has_structure_and_cost_agreement() {
+fn story_warehouse_structure_and_astar_vs_bfs() {
     let pack = load_story_grid_lab_pack().expect("load");
     let warehouse: Vec<_> = pack
         .scenarios
@@ -138,19 +118,194 @@ fn story_warehouse_has_structure_and_cost_agreement() {
         .filter(|s| s.family == "story-warehouse")
         .collect();
     assert_eq!(warehouse.len(), 24);
+
     let sample = warehouse[0];
-    let blocked = (0..sample.height)
-        .flat_map(|y| (0..sample.width).map(move |x| (x, y)))
-        .filter(|&(x, y)| !sample.grid.is_walkable(condor::Point::new(x, y)))
-        .count();
+    let blocked = count_blocked(&sample.grid, sample.width, sample.height);
     assert!(
         blocked > 100,
         "warehouse should not be effectively open (blocked={blocked})"
     );
-    for s in warehouse {
-        let a = AStar.search(&s.grid, s.request);
-        let b = Bfs.search(&s.grid, s.request);
-        assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
-        assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
+
+    assert_fraction_gate(
+        "story-warehouse",
+        &warehouse,
+        |s| {
+            let a = AStar.search(&s.grid, s.request);
+            let b = Bfs.search(&s.grid, s.request);
+            assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
+            assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
+            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+        },
+        "A* expands ≥15% less than BFS on ≥50% of warehouse queries",
+    );
+}
+
+#[test]
+fn story_comb_has_teeth_and_higher_expansion_than_open() {
+    let pack = load_story_grid_lab_pack().expect("load");
+    let comb: Vec<_> = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-comb-traps")
+        .collect();
+    let open: Vec<_> = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-open-field")
+        .collect();
+    assert_eq!(comb.len(), 16);
+
+    let sample = comb[0];
+    let blocked = count_blocked(&sample.grid, sample.width, sample.height);
+    assert!(
+        blocked > 50,
+        "comb teeth should block cells (blocked={blocked})"
+    );
+
+    // Dead-end pressure: A* median expansions on comb should exceed open-field.
+    let comb_visits: Vec<f64> = comb
+        .iter()
+        .map(|s| AStar.search(&s.grid, s.request).stats.visited_nodes as f64)
+        .collect();
+    let open_visits: Vec<f64> = open
+        .iter()
+        .map(|s| AStar.search(&s.grid, s.request).stats.visited_nodes as f64)
+        .collect();
+    let comb_med = median_f64(&comb_visits);
+    let open_med = median_f64(&open_visits);
+    assert!(
+        comb_med >= open_med * (1.0 + MIN_RELATIVE),
+        "comb median A* visits {comb_med} should exceed open-field median {open_med} by ≥15%"
+    );
+
+    // Primary pair still discriminates A* vs BFS on comb layouts.
+    assert_fraction_gate(
+        "story-comb-traps",
+        &comb,
+        |s| {
+            let a = AStar.search(&s.grid, s.request);
+            let b = Bfs.search(&s.grid, s.request);
+            assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
+            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+        },
+        "A* expands ≥15% less than BFS on ≥50% of comb queries",
+    );
+}
+
+#[test]
+fn story_choke_majority_cross_gap_and_astar_vs_bfs() {
+    let pack = load_story_grid_lab_pack().expect("load");
+    let choke: Vec<_> = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-choke")
+        .collect();
+    assert_eq!(choke.len(), 16);
+
+    // Gap wall is mid-map (~x=48 on 96-wide); majority of queries must cross.
+    let mut cross = 0usize;
+    for s in &choke {
+        let start_left = s.request.start.x < 48;
+        let goal_left = s.request.goal.x < 48;
+        if start_left != goal_left {
+            cross += 1;
+        }
     }
+    assert!(
+        cross as f64 / choke.len() as f64 >= MIN_FRACTION,
+        "majority of choke queries should cross gap (cross={cross}/{})",
+        choke.len()
+    );
+
+    // Path cost must at least pay for the lateral gap crossing on cross-gap queries.
+    let cross_queries: Vec<_> = choke
+        .iter()
+        .filter(|s| {
+            let start_left = s.request.start.x < 48;
+            let goal_left = s.request.goal.x < 48;
+            start_left != goal_left
+        })
+        .copied()
+        .collect();
+    for s in &cross_queries {
+        let a = AStar.search(&s.grid, s.request);
+        assert!(a.is_found(), "{}", s.scenario_id);
+        let cost = a.stats.path_cost.expect("cost");
+        let man = s.request.start.x.abs_diff(s.request.goal.x)
+            + s.request.start.y.abs_diff(s.request.goal.y);
+        assert!(
+            cost >= man,
+            "choke path cost {cost} < manhattan {man} on {}",
+            s.scenario_id
+        );
+    }
+
+    assert_fraction_gate(
+        "story-choke",
+        &choke,
+        |s| {
+            let a = AStar.search(&s.grid, s.request);
+            let b = Bfs.search(&s.grid, s.request);
+            assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
+            assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
+            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+        },
+        "A* expands ≥15% less than BFS on ≥50% of choke queries",
+    );
+}
+
+#[test]
+fn story_maze_long_paths_and_structure() {
+    let pack = load_story_grid_lab_pack().expect("load");
+    let maze: Vec<_> = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-maze")
+        .collect();
+    let open: Vec<_> = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-open-field")
+        .collect();
+    assert_eq!(maze.len(), 16);
+
+    let sample = maze[0];
+    let blocked = count_blocked(&sample.grid, sample.width, sample.height);
+    assert!(
+        blocked > 100,
+        "maze layout should be structured (blocked={blocked})"
+    );
+
+    let maze_costs: Vec<f64> = maze
+        .iter()
+        .map(|s| {
+            let a = AStar.search(&s.grid, s.request);
+            assert!(a.is_found(), "{}", s.scenario_id);
+            a.stats.path_cost.expect("cost") as f64
+        })
+        .collect();
+    let open_costs: Vec<f64> = open
+        .iter()
+        .map(|s| AStar.search(&s.grid, s.request).stats.path_cost.expect("c") as f64)
+        .collect();
+    let maze_med = median_f64(&maze_costs);
+    let open_med = median_f64(&open_costs);
+    assert!(
+        maze_med >= open_med * (1.0 + MIN_RELATIVE),
+        "maze median path cost {maze_med} should exceed open-field median {open_med} by ≥15%"
+    );
+
+    // Forced corridors: path cost often exceeds pure manhattan hop distance.
+    assert_fraction_gate(
+        "story-maze",
+        &maze,
+        |s| {
+            let a = AStar.search(&s.grid, s.request);
+            let cost = a.stats.path_cost.expect("cost");
+            let man = s.request.start.x.abs_diff(s.request.goal.x)
+                + s.request.start.y.abs_diff(s.request.goal.y);
+            cost as f64 > man as f64 * (1.0 + MIN_RELATIVE)
+        },
+        "path cost > manhattan×1.15 on ≥50% of maze queries",
+    );
 }

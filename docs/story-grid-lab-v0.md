@@ -11,14 +11,14 @@ Corpus **S1** multi-query lab pack for candid grid algorithm stories.
 
 ## Families
 
-| Family | Queries | Layout | Primary comparison (candid) |
+| Family | Queries | Layout | Primary comparison (candid, gated) |
 | --- | ---: | --- | --- |
-| `story-open-field` | 24 | empty 96×96 | **A\* expands less than BFS** |
-| `story-rooms-doors` | 24 | rooms 84×60 | RSR cost identity with A\* |
-| `story-warehouse` | 24 | aisles 96×64 | Structured corridors (not open) |
-| `story-comb-traps` | 16 | comb 80×48 | Dead-end expansion pressure |
-| `story-choke` | 16 | gap wall 96×96 | Bottleneck |
-| `story-maze` | 16 | tight-door rooms 96×64 | Long forced paths |
+| `story-open-field` | 24 | empty 96×96 | **A\* expands less than BFS** (≥50%/≥15%) |
+| `story-rooms-doors` | 24 | rooms 84×60 | RSR cost identity + **RSR expands less than A\*** |
+| `story-warehouse` | 24 | aisles 96×64 | Structure + **A\* expands less than BFS** |
+| `story-comb-traps` | 16 | comb 80×48 | Median A\* visits > open-field + A\* vs BFS |
+| `story-choke` | 16 | gap wall 96×96 | Majority cross-gap + A\* vs BFS |
+| `story-maze` | 16 | tight-door rooms 96×64 | Longer paths than open-field; cost ≫ manhattan |
 
 Total **120** scenarios. Queries share `map_id` + generator params; rows vary start/goal and `difficulty_bucket`.
 
