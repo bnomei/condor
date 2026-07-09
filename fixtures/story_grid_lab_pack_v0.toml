@@ -14,7 +14,7 @@ start = [92, 75]
 goal = [77, 33]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q01"
@@ -29,7 +29,7 @@ start = [74, 84]
 goal = [35, 86]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q02"
@@ -44,7 +44,7 @@ start = [72, 92]
 goal = [73, 26]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q03"
@@ -59,7 +59,7 @@ start = [86, 94]
 goal = [95, 59]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q04"
@@ -74,7 +74,7 @@ start = [52, 24]
 goal = [37, 36]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q05"
@@ -89,7 +89,7 @@ start = [2, 77]
 goal = [27, 75]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q06"
@@ -104,7 +104,7 @@ start = [32, 78]
 goal = [65, 79]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q07"
@@ -119,7 +119,7 @@ start = [14, 52]
 goal = [55, 83]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q08"
@@ -134,7 +134,7 @@ start = [44, 88]
 goal = [29, 93]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q09"
@@ -149,7 +149,7 @@ start = [90, 54]
 goal = [83, 77]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q10"
@@ -164,7 +164,7 @@ start = [56, 0]
 goal = [57, 15]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q11"
@@ -179,7 +179,7 @@ start = [6, 61]
 goal = [79, 31]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q12"
@@ -194,7 +194,7 @@ start = [4, 39]
 goal = [85, 25]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q13"
@@ -209,7 +209,7 @@ start = [18, 49]
 goal = [75, 26]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q14"
@@ -224,7 +224,7 @@ start = [16, 10]
 goal = [81, 7]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q15"
@@ -239,7 +239,7 @@ start = [30, 15]
 goal = [71, 86]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q16"
@@ -254,7 +254,7 @@ start = [28, 71]
 goal = [13, 53]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q17"
@@ -269,7 +269,7 @@ start = [42, 57]
 goal = [3, 49]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q18"
@@ -284,7 +284,7 @@ start = [72, 70]
 goal = [41, 51]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q19"
@@ -299,7 +299,7 @@ start = [22, 85]
 goal = [63, 45]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q20"
@@ -314,7 +314,7 @@ start = [20, 94]
 goal = [69, 26]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q21"
@@ -329,7 +329,7 @@ start = [66, 93]
 goal = [91, 77]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q22"
@@ -344,7 +344,7 @@ start = [14, 20]
 goal = [55, 53]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "open-field-96-q23"
@@ -359,7 +359,7 @@ start = [0, 0]
 goal = [95, 95]
 movement_model = "4-way"
 cost_model = "uniform"
-benchmark_reason = "Open field multi-query lab for JPS vs A* expansion story"
+benchmark_reason = "Open field multi-query lab for A* vs BFS expansion story (4-way)"
 
 [[scenarios]]
 scenario_id = "rooms-84x60-q00"

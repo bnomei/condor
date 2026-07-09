@@ -74,3 +74,29 @@ fn story_rooms_rsr_or_astar_costs_match() {
         assert_eq!(a.stats.path_cost, r.stats.path_cost, "{}", s.scenario_id);
     }
 }
+
+#[test]
+fn story_warehouse_has_structure_and_cost_agreement() {
+    let pack = load_story_grid_lab_pack().expect("load");
+    let warehouse: Vec<_> = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-warehouse")
+        .collect();
+    assert_eq!(warehouse.len(), 24);
+    let sample = warehouse[0];
+    let blocked = (0..sample.height)
+        .flat_map(|y| (0..sample.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| !sample.grid.is_walkable(condor::Point::new(x, y)))
+        .count();
+    assert!(
+        blocked > 100,
+        "warehouse should not be effectively open (blocked={blocked})"
+    );
+    for s in warehouse {
+        let a = AStar.search(&s.grid, s.request);
+        let b = Bfs.search(&s.grid, s.request);
+        assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
+        assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
+    }
+}

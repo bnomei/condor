@@ -150,7 +150,7 @@ Build **Condor-owned** packs (extend generators + new seeds), size class `lab`�
 
 | Pack / family | Size class | Queries | Primary story | Counter story | Generator basis |
 | --- | --- | ---: | --- | --- | --- |
-| `story-open-field-v0` | lab + stress | 16–64 bucketed | JPS / BiBFS expand less than A* on open | RSR not special | open-field / low density-scatter |
+| `story-open-field-v0` | lab + stress | 16–64 bucketed | A* expands less than BFS on open (JPS 4-way not assumed) | BFS baseline | open-field |
 | `story-rooms-doors-v0` | lab + stress | 16–64 | RSR / hierarchical shine on rooms | JPS less dominant | rooms-and-corridors sweeps (room size, gap width) |
 | `story-warehouse-v0` | lab + stress | 16–64 | long aisles; prep + A* baseline | random density not similar | warehouse-aisles spacing sweeps |
 | `story-maze-v0` | lab | 16–32 | long forced paths; expansion cost | open-map methods don’t help | new maze generator or rooms with high partition |

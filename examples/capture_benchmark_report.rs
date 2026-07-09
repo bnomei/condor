@@ -90,6 +90,10 @@ struct ScenarioReport {
     family: String,
     slice: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    map_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    difficulty_bucket: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     width: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     height: Option<usize>,
@@ -400,6 +404,8 @@ fn capture_grid_report_for_pack(
                 scenario_id: scenario.scenario_id.clone(),
                 family: scenario.family.clone(),
                 slice: scenario.slice.clone(),
+                map_id: scenario.map_id.clone(),
+                difficulty_bucket: scenario.difficulty_bucket.clone(),
                 width: Some(scenario.width),
                 height: Some(scenario.height),
                 movement_model: scenario.movement_model.clone(),
@@ -469,6 +475,8 @@ fn capture_continuous_report_for_pack(
                 scenario_id: fixture.scene_id.clone(),
                 family: fixture.family.clone(),
                 slice: fixture.benchmark_slice().to_string(),
+                map_id: None,
+                difficulty_bucket: None,
                 width: None,
                 height: None,
                 movement_model: "continuous-2d".to_string(),
@@ -537,6 +545,8 @@ fn capture_navmesh_report_for_pack(
                 scenario_id: scenario.scenario_id.clone(),
                 family: scenario.family.clone(),
                 slice: scenario.slice.clone(),
+                map_id: None,
+                difficulty_bucket: None,
                 width: None,
                 height: None,
                 movement_model: "exact-navmesh".to_string(),
@@ -605,6 +615,8 @@ fn capture_any_angle_report_for_pack(
                 scenario_id: scenario.scenario_id.clone(),
                 family: scenario.family.clone(),
                 slice: scenario.slice.clone(),
+                map_id: None,
+                difficulty_bucket: None,
                 width: Some(scenario.width),
                 height: Some(scenario.height),
                 movement_model: "any-angle-grid".to_string(),
