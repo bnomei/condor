@@ -18,7 +18,8 @@ use support::story_gate::{
 fn story_grid_lab_pack_loads_six_families() {
     let pack = load_story_grid_lab_pack().expect("story lab pack should load");
     assert_eq!(pack.pack_id, "story-grid-lab-pack-v0-alpha");
-    assert_eq!(pack.scenarios.len(), 120);
+    // 120 lab + 8 stress-nightly open-field-128
+    assert_eq!(pack.scenarios.len(), 128);
 
     let mut by_family: BTreeMap<&str, usize> = BTreeMap::new();
     for s in &pack.scenarios {
@@ -32,13 +33,54 @@ fn story_grid_lab_pack_loads_six_families() {
     assert_eq!(by_family.get("story-comb-traps"), Some(&16));
     assert_eq!(by_family.get("story-choke"), Some(&16));
     assert_eq!(by_family.get("story-maze"), Some(&16));
+    assert_eq!(by_family.get("story-open-field-stress"), Some(&8));
     assert_eq!(
         ScenarioPackKind::StoryGridLab
             .load()
             .unwrap()
             .scenarios
             .len(),
-        120
+        128
+    );
+}
+
+/// Stress-nightly open-field 128×128 gate.
+///
+/// Default CI skips this test. Enable with:
+/// `CONDOR_STORY_STRESS=1 cargo test --test story_grid_lab_pack_v0 -- --ignored`
+#[test]
+#[ignore = "set CONDOR_STORY_STRESS=1 for stress-nightly story scenarios"]
+fn story_stress_open_field_128_astar_vs_bfs() {
+    assert_eq!(
+        std::env::var("CONDOR_STORY_STRESS").ok().as_deref(),
+        Some("1"),
+        "run with CONDOR_STORY_STRESS=1"
+    );
+    let pack = load_story_grid_lab_pack().expect("load");
+    let stress: Vec<_> = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-open-field-stress")
+        .collect();
+    assert_eq!(stress.len(), 8);
+    assert!(stress.iter().all(|s| s.width == 128 && s.height == 128));
+    assert!(
+        stress
+            .iter()
+            .all(|s| s.map_id.as_deref() == Some("open-field-128"))
+    );
+
+    assert_fraction_gate(
+        "story-open-field-stress",
+        &stress,
+        |s| {
+            let a = AStar.search(&s.grid, s.request);
+            let b = Bfs.search(&s.grid, s.request);
+            assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
+            assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
+            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+        },
+        "A* expands ≥15% less than BFS on ≥50% of stress open-field queries",
     );
 }
 

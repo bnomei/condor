@@ -32,6 +32,14 @@ See also: `docs/synthetic-story-corpus-waves-v0.md`,
 | `lab` | Included in default `cargo test` / CI |
 | `stress-nightly` | Tests use `#[ignore]` unless env `CONDOR_STORY_STRESS=1` |
 
+Executable as of G4: at least one stress-nightly family is wired —
+`grid-story-open-field-stress` (`open-field-128`, 8 queries) gated by
+`tests/story_grid_lab_pack_v0.rs::story_stress_open_field_128_astar_vs_bfs`.
+
+```sh
+CONDOR_STORY_STRESS=1 cargo test --test story_grid_lab_pack_v0 -- --ignored
+```
+
 Do not put `stress` or `scale` families into default CI without an explicit
 budget decision.
 

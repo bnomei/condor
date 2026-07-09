@@ -127,7 +127,22 @@ pub struct StoryFamilyRow {
     pub doc_path: Option<&'static str>,
 }
 
-const STORY_FAMILY_ROWS: [StoryFamilyRow; 25] = [
+const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
+    StoryFamilyRow {
+        story_id: "grid-story-open-field-stress",
+        thesis: "On open 128x128 fields, A* expands less than BFS (stress-nightly opt-in).",
+        primary_algos: "AStar",
+        counter_algos: "Bfs",
+        fail_if: "A* fails ≥50%/≥15% expansion reduction vs BFS on stress multi-query samples.",
+        size_class: StorySizeClass::Stress,
+        query_policy: StoryQueryPolicy::MultiBucket,
+        provenance: StoryProvenance::CondorAuthored,
+        success_metric: "visited_nodes",
+        pack_path: "fixtures/story_grid_lab_pack_v0.toml",
+        ci_policy: StoryCiPolicy::StressNightly,
+        status: StoryFamilyStatus::Active,
+        doc_path: Some("docs/story-grid-lab-v0.md"),
+    },
     StoryFamilyRow {
         story_id: "grid-story-weighted-bands-lab",
         thesis: "Weighted vertical bands require cost-aware search; Dijkstra and A* agree on cost.",

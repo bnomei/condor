@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 #[test]
 fn story_family_catalog_has_unique_ids_and_seed_rows() {
     let rows = StoryFamilyCatalog::rows();
-    assert_eq!(rows.len(), 25);
+    assert_eq!(rows.len(), 26);
 
     let ids = rows.iter().map(|row| row.story_id).collect::<BTreeSet<_>>();
     assert_eq!(ids.len(), rows.len());
@@ -24,7 +24,15 @@ fn story_family_catalog_has_unique_ids_and_seed_rows() {
         .iter()
         .filter(|row| row.status == StoryFamilyStatus::Active)
         .count();
-    assert_eq!(active_count, 15, "S1+S2+S3 active story families");
+    assert_eq!(
+        active_count, 16,
+        "S1+S2+S3 active story families including stress"
+    );
+    assert!(rows.iter().any(|row| {
+        row.story_id == "grid-story-open-field-stress"
+            && row.ci_policy == StoryCiPolicy::StressNightly
+            && row.size_class == StorySizeClass::Stress
+    }));
     assert!(
         rows.iter()
             .any(|row| row.story_id == "grid-synthetic-choke-legacy")

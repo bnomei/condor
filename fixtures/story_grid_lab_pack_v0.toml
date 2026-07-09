@@ -1929,3 +1929,123 @@ cost_model = "uniform"
 benchmark_reason = "Tight-door rooms maze multi-query lab for long forced paths"
 partition_spacing = 8
 gap_width = 1
+
+[[scenarios]]
+scenario_id = "open-field-128-q00"
+family = "story-open-field-stress"
+slice = "story-stress"
+generator = "open-field"
+map_id = "open-field-128"
+difficulty_bucket = "medium"
+width = 128
+height = 128
+start = [28, 6]
+goal = [70, 62]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)"
+
+[[scenarios]]
+scenario_id = "open-field-128-q01"
+family = "story-open-field-stress"
+slice = "story-stress"
+generator = "open-field"
+map_id = "open-field-128"
+difficulty_bucket = "short"
+width = 128
+height = 128
+start = [57, 35]
+goal = [26, 22]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)"
+
+[[scenarios]]
+scenario_id = "open-field-128-q02"
+family = "story-open-field-stress"
+slice = "story-stress"
+generator = "open-field"
+map_id = "open-field-128"
+difficulty_bucket = "medium"
+width = 128
+height = 128
+start = [108, 8]
+goal = [7, 23]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)"
+
+[[scenarios]]
+scenario_id = "open-field-128-q03"
+family = "story-open-field-stress"
+slice = "story-stress"
+generator = "open-field"
+map_id = "open-field-128"
+difficulty_bucket = "short"
+width = 128
+height = 128
+start = [55, 59]
+goal = [6, 50]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)"
+
+[[scenarios]]
+scenario_id = "open-field-128-q04"
+family = "story-open-field-stress"
+slice = "story-stress"
+generator = "open-field"
+map_id = "open-field-128"
+difficulty_bucket = "long"
+width = 128
+height = 128
+start = [1, 40]
+goal = [108, 87]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)"
+
+[[scenarios]]
+scenario_id = "open-field-128-q05"
+family = "story-open-field-stress"
+slice = "story-stress"
+generator = "open-field"
+map_id = "open-field-128"
+difficulty_bucket = "short"
+width = 128
+height = 128
+start = [71, 39]
+goal = [55, 86]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)"
+
+[[scenarios]]
+scenario_id = "open-field-128-q06"
+family = "story-open-field-stress"
+slice = "story-stress"
+generator = "open-field"
+map_id = "open-field-128"
+difficulty_bucket = "short"
+width = 128
+height = 128
+start = [26, 23]
+goal = [97, 24]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)"
+
+[[scenarios]]
+scenario_id = "open-field-128-q07"
+family = "story-open-field-stress"
+slice = "story-stress"
+generator = "open-field"
+map_id = "open-field-128"
+difficulty_bucket = "medium"
+width = 128
+height = 128
+start = [91, 88]
+goal = [67, 11]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)"
