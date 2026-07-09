@@ -15,51 +15,156 @@ const EPSILON: f64 = 1e-9;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TopologicalFractureSearch;
 
+/// Keep/revert counters for [`TopologicalFractureSearch::inspect`].
+///
+/// `memory_proxy` is `peak_frontier_len + visited_path_keys` (node-count proxy,
+/// not heap bytes).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct TfsDiagnostics {
+    pub visited_nodes: usize,
+    pub fractures: usize,
+    pub children_generated: usize,
+    pub children_admitted: usize,
+    pub max_anchors: usize,
+    pub max_taut_len: usize,
+    pub peak_frontier_len: usize,
+    pub memory_proxy: usize,
+}
+
+/// Result of an instrumented TFS search.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TfsInspection {
+    pub result: PolygonSearchResult,
+    pub diagnostics: TfsDiagnostics,
+}
+
+impl TopologicalFractureSearch {
+    /// Run search with instrumentation for stress-pack keep/revert analysis.
+    #[must_use]
+    pub fn inspect(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> TfsInspection {
+        let execution = search_impl::<true>(scene, request);
+        TfsInspection {
+            result: execution.result,
+            diagnostics: execution.diagnostics,
+        }
+    }
+}
+
 impl PolygonPathfinder for TopologicalFractureSearch {
     fn name(&self) -> &'static str {
         "topological-fracture-search"
     }
 
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult {
-        if scene.validate(request).is_err() {
-            return PolygonSearchResult::not_found(0);
+        search_impl::<false>(scene, request).result
+    }
+}
+
+struct SearchExecution {
+    result: PolygonSearchResult,
+    diagnostics: TfsDiagnostics,
+}
+
+fn search_impl<const TRACK: bool>(
+    scene: &PolygonScene,
+    request: PolygonSearchRequest,
+) -> SearchExecution {
+    let mut diagnostics = TfsDiagnostics::default();
+
+    if scene.validate(request).is_err() {
+        return SearchExecution {
+            result: PolygonSearchResult::not_found(0),
+            diagnostics,
+        };
+    }
+
+    if points_equal(request.start, request.goal) {
+        let result = PolygonSearchResult::found(
+            PolygonPath::from_points(vec![request.start])
+                .expect("polygon path contains at least one point"),
+            1,
+        );
+        if TRACK {
+            diagnostics.visited_nodes = 1;
+            diagnostics.max_anchors = 1;
+            diagnostics.max_taut_len = 1;
+            diagnostics.peak_frontier_len = 1;
+            diagnostics.memory_proxy = 1;
+        }
+        return SearchExecution {
+            result,
+            diagnostics,
+        };
+    }
+
+    let root = FractureNode::new(scene, vec![request.start, request.goal]);
+    let mut frontier = BinaryHeap::from([root]);
+    let mut visited = HashSet::from([path_key(frontier.peek().expect("root node").taut_path())]);
+    let mut visited_nodes = 0usize;
+
+    if TRACK {
+        diagnostics.peak_frontier_len = frontier.len();
+        diagnostics.max_anchors = frontier.peek().map(|node| node.anchors.len()).unwrap_or(0);
+        diagnostics.max_taut_len = frontier
+            .peek()
+            .map(|node| node.taut_path.len())
+            .unwrap_or(0);
+    }
+
+    while let Some(node) = frontier.pop() {
+        visited_nodes += 1;
+        if TRACK {
+            diagnostics.visited_nodes = visited_nodes;
+            diagnostics.max_anchors = diagnostics.max_anchors.max(node.anchors.len());
+            diagnostics.max_taut_len = diagnostics.max_taut_len.max(node.taut_path.len());
         }
 
-        if points_equal(request.start, request.goal) {
-            return PolygonSearchResult::found(
-                PolygonPath::from_points(vec![request.start])
-                    .expect("polygon path contains at least one point"),
-                1,
-            );
-        }
-
-        let root = FractureNode::new(scene, vec![request.start, request.goal]);
-        let mut frontier = BinaryHeap::from([root]);
-        let mut visited =
-            HashSet::from([path_key(frontier.peek().expect("root node").taut_path())]);
-        let mut visited_nodes = 0usize;
-
-        while let Some(node) = frontier.pop() {
-            visited_nodes += 1;
-
-            let Some((segment_index, obstacle_index)) = first_collision(scene, node.taut_path())
-            else {
-                return PolygonSearchResult::found(
+        let Some((segment_index, obstacle_index)) = first_collision(scene, node.taut_path()) else {
+            if TRACK {
+                diagnostics.memory_proxy = diagnostics.peak_frontier_len + visited.len();
+            }
+            return SearchExecution {
+                result: PolygonSearchResult::found(
                     PolygonPath::from_points_with_cost(node.taut_path().to_vec(), node.cost)
                         .expect("polygon path contains at least one point"),
                     visited_nodes,
-                );
+                ),
+                diagnostics,
             };
+        };
 
-            for child in fracture_node(scene, &node, segment_index, obstacle_index) {
-                let child_key = path_key(child.taut_path());
-                if visited.insert(child_key) {
-                    frontier.push(child);
-                }
-            }
+        if TRACK {
+            diagnostics.fractures += 1;
         }
 
-        PolygonSearchResult::not_found(visited_nodes)
+        let children = fracture_node(scene, &node, segment_index, obstacle_index);
+        if TRACK {
+            diagnostics.children_generated += children.len();
+        }
+        for child in children {
+            let child_key = path_key(child.taut_path());
+            if visited.insert(child_key) {
+                if TRACK {
+                    diagnostics.children_admitted += 1;
+                    diagnostics.max_anchors = diagnostics.max_anchors.max(child.anchors.len());
+                    diagnostics.max_taut_len = diagnostics.max_taut_len.max(child.taut_path.len());
+                }
+                frontier.push(child);
+            }
+        }
+        if TRACK {
+            diagnostics.peak_frontier_len = diagnostics.peak_frontier_len.max(frontier.len());
+        }
+    }
+
+    if TRACK {
+        diagnostics.visited_nodes = visited_nodes;
+        diagnostics.memory_proxy = diagnostics.peak_frontier_len + visited.len();
+    }
+
+    SearchExecution {
+        result: PolygonSearchResult::not_found(visited_nodes),
+        diagnostics,
     }
 }
 
@@ -458,5 +563,39 @@ mod tests {
         assert!(!result.is_found());
         assert!(result.path.is_none());
         assert_eq!(result.stats.path_cost, None);
+    }
+
+    #[test]
+    fn inspect_reports_zero_fractures_on_open_space() {
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(10.0, 10.0)),
+            obstacles: Vec::new(),
+        };
+        let request = PolygonSearchRequest::new(Point2::new(1.0, 1.0), Point2::new(9.0, 1.0));
+        let inspection = TopologicalFractureSearch.inspect(&scene, request);
+        assert!(inspection.result.is_found());
+        assert_eq!(inspection.diagnostics.fractures, 0);
+        assert_eq!(inspection.diagnostics.children_generated, 0);
+        assert_eq!(inspection.diagnostics.visited_nodes, 1);
+    }
+
+    #[test]
+    fn inspect_reports_fractures_on_blocked_rectangle() {
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(10.0, 10.0)),
+            obstacles: vec![Polygon::new(vec![
+                Point2::new(4.0, 3.0),
+                Point2::new(6.0, 3.0),
+                Point2::new(6.0, 7.0),
+                Point2::new(4.0, 7.0),
+            ])],
+        };
+        let request = PolygonSearchRequest::new(Point2::new(1.0, 5.0), Point2::new(9.0, 5.0));
+        let inspection = TopologicalFractureSearch.inspect(&scene, request);
+        assert!(inspection.result.is_found());
+        assert!(inspection.diagnostics.fractures > 0);
+        assert!(inspection.diagnostics.children_generated > 0);
+        assert!(inspection.diagnostics.children_admitted > 0);
+        assert!(inspection.diagnostics.memory_proxy > 0);
     }
 }

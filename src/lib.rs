@@ -159,5 +159,5 @@ pub use solver_portfolio::{
     SolverPortfolio, SolverPortfolioRecommendation, SolverRecommendationStatus, SolverSurface,
     SolverUseCase,
 };
-pub use topological_fracture_search::TopologicalFractureSearch;
+pub use topological_fracture_search::{TfsDiagnostics, TfsInspection, TopologicalFractureSearch};
 pub use visibility_graph::VisibilityGraph;
