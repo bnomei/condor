@@ -356,6 +356,9 @@ sign-off.
 
 ### Wave B — Original continuous proof
 
+**Status (2026-07-09):** diagnostics landed; engineering **baseline keep**
+(see `docs/tfs-engineering-baseline-keep-v0.md`).
+
 **Requires sign-off:** `G-CONT-ORIG` (and Wave A packs available)
 
 | Packet theme | Group | Outcome |
