@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 fn story_grid_lab_pack_loads_three_families() {
     let pack = load_story_grid_lab_pack().expect("story lab pack should load");
     assert_eq!(pack.pack_id, "story-grid-lab-pack-v0-alpha");
-    assert_eq!(pack.scenarios.len(), 72);
+    assert_eq!(pack.scenarios.len(), 120);
 
     let mut by_family: BTreeMap<&str, usize> = BTreeMap::new();
     for s in &pack.scenarios {
@@ -17,13 +17,16 @@ fn story_grid_lab_pack_loads_three_families() {
     assert_eq!(by_family.get("story-open-field"), Some(&24));
     assert_eq!(by_family.get("story-rooms-doors"), Some(&24));
     assert_eq!(by_family.get("story-warehouse"), Some(&24));
+    assert_eq!(by_family.get("story-comb-traps"), Some(&16));
+    assert_eq!(by_family.get("story-choke"), Some(&16));
+    assert_eq!(by_family.get("story-maze"), Some(&16));
     assert_eq!(
         ScenarioPackKind::StoryGridLab
             .load()
             .unwrap()
             .scenarios
             .len(),
-        72
+        120
     );
 }
 

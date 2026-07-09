@@ -9,15 +9,20 @@ Corpus **S1** multi-query lab pack for candid grid algorithm stories.
 - Loader: `ScenarioPackKind::StoryGridLab` / `load_story_grid_lab_pack()`
 - Capture: `cargo run --example capture_benchmark_report -- story-grid-lab astar`
 
-## Families (24 queries each)
+## Families
 
-| Family | Layout | Primary comparison (candid) |
-| --- | --- | --- |
-| `story-open-field` | empty 96×96 | **A\* expands less than BFS** (JPS 4-way did not pass ≥15% vs A\* gate) |
-| `story-rooms-doors` | rooms 84×60 | A\* cost identity with RSR; structure pressure |
-| `story-warehouse` | aisles 96×64 | Long corridor expansion baseline |
+| Family | Queries | Layout | Primary comparison (candid) |
+| --- | ---: | --- | --- |
+| `story-open-field` | 24 | empty 96×96 | **A\* expands less than BFS** |
+| `story-rooms-doors` | 24 | rooms 84×60 | RSR cost identity with A\* |
+| `story-warehouse` | 24 | aisles 96×64 | Structured corridors (not open) |
+| `story-comb-traps` | 16 | comb 80×48 | Dead-end expansion pressure |
+| `story-choke` | 16 | gap wall 96×96 | Bottleneck |
+| `story-maze` | 16 | tight-door rooms 96×64 | Long forced paths |
 
-Queries share `map_id` + generator params; rows vary start/goal and `difficulty_bucket`.
+Total **120** scenarios. Queries share `map_id` + generator params; rows vary start/goal and `difficulty_bucket`.
+
+See also `docs/story-when-which-grid-algo-v0.md`.
 
 ## CI
 
