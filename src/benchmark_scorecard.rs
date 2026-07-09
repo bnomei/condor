@@ -114,11 +114,11 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
         artifact_path: Some(
             "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
         ),
-        capture_target: Some("capture_benchmark_report any-angle anya"),
+        capture_target: Some("seed_any_angle_lab_reports"),
         gap_note: Some(
-            "Fixture pack now includes 64x64 story-lab families (26 scenarios); checked-in Criterion artifact may still be the older toy slice until wall-clock recapture.",
+            "Full-pack report scenario count matches the fixture; timing slopes are synthetic via seed_any_angle_lab_reports until wall-clock Criterion.",
         ),
-        rationale: "Any-angle fixture pack holds smoke plus S2 lab open/wall families; public timing coverage waits on honest recapture.",
+        rationale: "Any-angle fixture pack holds smoke plus S2 lab open/wall families; public timing coverage waits on honest wall-clock recapture.",
     },
     BenchmarkScorecardRow {
         surface: "Exact polygonal scenes (VisibilityGraph)",

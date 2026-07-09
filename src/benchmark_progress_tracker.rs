@@ -286,17 +286,17 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
             "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
         ),
         doc_path: Some("docs/story-weighted-any-angle-lab-v0.md"),
-        capture_target: Some("capture_benchmark_report any-angle anya"),
+        capture_target: Some("seed_any_angle_lab_reports"),
         atlas_family_id: None,
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "Fixture includes S2 64x64 story-lab families; timing artifact may lag until wall-clock recapture.",
+            "Full-pack seeded report matches fixture scenario count; timings synthetic until Criterion.",
         ),
         gap_note: Some(
-            "Promote to covered only after Criterion capture covers the expanded any-angle pack.",
+            "Promote to covered only after wall-clock Criterion capture of the full any-angle pack.",
         ),
-        rationale: "Any-angle fixture pack holds smoke plus S2 lab open/wall families; public timing coverage waits on honest recapture.",
+        rationale: "Any-angle fixture pack holds smoke plus S2 lab open/wall families; public timing coverage waits on honest wall-clock recapture.",
     },
     BenchmarkProgressRow {
         row_id: "polygonal-visibility-graph",

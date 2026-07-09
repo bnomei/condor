@@ -1,5 +1,13 @@
 use condor::any_angle::load_any_angle_benchmark_pack;
 use condor::{AStar, AnyAnglePathfinder, Anya, Pathfinder, Point, SearchRequest, ThetaStar};
+use serde::Deserialize;
+use std::fs;
+
+#[derive(Debug, Deserialize)]
+struct AnyAngleReport {
+    pack_id: String,
+    scenarios: Vec<serde_json::Value>,
+}
 
 #[test]
 fn any_angle_pack_includes_story_lab_families() {
@@ -18,6 +26,17 @@ fn any_angle_pack_includes_story_lab_families() {
     assert_eq!(open, 16);
     assert_eq!(walls, 8);
     assert!(pack.scenarios.iter().any(|s| s.width >= 64));
+
+    // Public timing artifact must cover the full fixture (not a lagging toy slice).
+    let report_path = "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json";
+    let raw = fs::read_to_string(report_path).expect("seeded any-angle report present");
+    let report: AnyAngleReport = serde_json::from_str(&raw).expect("parse any-angle report");
+    assert_eq!(report.pack_id, pack.pack_id);
+    assert_eq!(
+        report.scenarios.len(),
+        pack.scenarios.len(),
+        "anya report scenario count must match fixture (re-run seed_any_angle_lab_reports)"
+    );
 }
 
 #[test]

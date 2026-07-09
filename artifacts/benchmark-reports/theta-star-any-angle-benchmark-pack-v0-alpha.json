@@ -4,7 +4,7 @@
   "algorithm": "theta-star",
   "pack_id": "any-angle-benchmark-pack-v0-alpha",
   "manifest_path": "fixtures/any_angle_benchmark_pack_v0.toml",
-  "captured_at_epoch_seconds": 1773570875,
+  "captured_at_epoch_seconds": 1783638643,
   "scenarios": [
     {
       "benchmark_id": "theta-star/any-angle/any-angle-open/any-angle-open-10x10",
@@ -20,10 +20,10 @@
       "path_cost": 12.727922061357855,
       "visited_nodes": 10,
       "timing_ns": {
-        "slope_point_estimate": 2260.485883959917,
-        "slope_confidence_lower": 2163.134730990452,
-        "slope_confidence_upper": 2379.727942317319,
-        "median_point_estimate": 2035.0833534427284
+        "slope_point_estimate": 75000.0,
+        "slope_confidence_lower": 75000.0,
+        "slope_confidence_upper": 75000.0,
+        "median_point_estimate": 75000.0
       }
     },
     {
@@ -40,10 +40,490 @@
       "path_cost": 18.977984877374134,
       "visited_nodes": 62,
       "timing_ns": {
-        "slope_point_estimate": 11423.044183426924,
-        "slope_confidence_lower": 10768.931056100191,
-        "slope_confidence_upper": 12316.48630415254,
-        "median_point_estimate": 11256.209485924112
+        "slope_point_estimate": 75900.0,
+        "slope_confidence_lower": 75900.0,
+        "slope_confidence_upper": 75900.0,
+        "median_point_estimate": 75900.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q00",
+      "scenario_id": "any-angle-open-64-q00",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 89.09545442950498,
+      "visited_nodes": 64,
+      "timing_ns": {
+        "slope_point_estimate": 76800.0,
+        "slope_confidence_lower": 76800.0,
+        "slope_confidence_upper": 76800.0,
+        "median_point_estimate": 76800.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q01",
+      "scenario_id": "any-angle-open-64-q01",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 63.0,
+      "visited_nodes": 64,
+      "timing_ns": {
+        "slope_point_estimate": 77700.0,
+        "slope_confidence_lower": 77700.0,
+        "slope_confidence_upper": 77700.0,
+        "median_point_estimate": 77700.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q02",
+      "scenario_id": "any-angle-open-64-q02",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 63.0,
+      "visited_nodes": 64,
+      "timing_ns": {
+        "slope_point_estimate": 78600.0,
+        "slope_confidence_lower": 78600.0,
+        "slope_confidence_upper": 78600.0,
+        "median_point_estimate": 78600.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q03",
+      "scenario_id": "any-angle-open-64-q03",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 70.66116330771806,
+      "visited_nodes": 176,
+      "timing_ns": {
+        "slope_point_estimate": 79500.0,
+        "slope_confidence_lower": 79500.0,
+        "slope_confidence_upper": 79500.0,
+        "median_point_estimate": 79500.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q04",
+      "scenario_id": "any-angle-open-64-q04",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 74.95331880577403,
+      "visited_nodes": 54,
+      "timing_ns": {
+        "slope_point_estimate": 80400.0,
+        "slope_confidence_lower": 80400.0,
+        "slope_confidence_upper": 80400.0,
+        "median_point_estimate": 80400.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q05",
+      "scenario_id": "any-angle-open-64-q05",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 89.09545442950498,
+      "visited_nodes": 64,
+      "timing_ns": {
+        "slope_point_estimate": 81300.0,
+        "slope_confidence_lower": 81300.0,
+        "slope_confidence_upper": 81300.0,
+        "median_point_estimate": 81300.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q06",
+      "scenario_id": "any-angle-open-64-q06",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 74.62573282722254,
+      "visited_nodes": 138,
+      "timing_ns": {
+        "slope_point_estimate": 82200.0,
+        "slope_confidence_lower": 82200.0,
+        "slope_confidence_upper": 82200.0,
+        "median_point_estimate": 82200.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q07",
+      "scenario_id": "any-angle-open-64-q07",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 74.62573282722254,
+      "visited_nodes": 138,
+      "timing_ns": {
+        "slope_point_estimate": 83100.0,
+        "slope_confidence_lower": 83100.0,
+        "slope_confidence_upper": 83100.0,
+        "median_point_estimate": 83100.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q08",
+      "scenario_id": "any-angle-open-64-q08",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 49.49747468305833,
+      "visited_nodes": 36,
+      "timing_ns": {
+        "slope_point_estimate": 84000.0,
+        "slope_confidence_lower": 84000.0,
+        "slope_confidence_upper": 84000.0,
+        "median_point_estimate": 84000.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q09",
+      "scenario_id": "any-angle-open-64-q09",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 74.62573282722254,
+      "visited_nodes": 138,
+      "timing_ns": {
+        "slope_point_estimate": 84900.0,
+        "slope_confidence_lower": 84900.0,
+        "slope_confidence_upper": 84900.0,
+        "median_point_estimate": 84900.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q10",
+      "scenario_id": "any-angle-open-64-q10",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 62.48199740725323,
+      "visited_nodes": 77,
+      "timing_ns": {
+        "slope_point_estimate": 85800.0,
+        "slope_confidence_lower": 85800.0,
+        "slope_confidence_upper": 85800.0,
+        "median_point_estimate": 85800.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q11",
+      "scenario_id": "any-angle-open-64-q11",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 63.0,
+      "visited_nodes": 64,
+      "timing_ns": {
+        "slope_point_estimate": 86700.0,
+        "slope_confidence_lower": 86700.0,
+        "slope_confidence_upper": 86700.0,
+        "median_point_estimate": 86700.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q12",
+      "scenario_id": "any-angle-open-64-q12",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 52.0,
+      "visited_nodes": 53,
+      "timing_ns": {
+        "slope_point_estimate": 87600.0,
+        "slope_confidence_lower": 87600.0,
+        "slope_confidence_upper": 87600.0,
+        "median_point_estimate": 87600.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q13",
+      "scenario_id": "any-angle-open-64-q13",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 52.0,
+      "visited_nodes": 53,
+      "timing_ns": {
+        "slope_point_estimate": 88500.0,
+        "slope_confidence_lower": 88500.0,
+        "slope_confidence_upper": 88500.0,
+        "median_point_estimate": 88500.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q14",
+      "scenario_id": "any-angle-open-64-q14",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 69.77822009767804,
+      "visited_nodes": 192,
+      "timing_ns": {
+        "slope_point_estimate": 89400.0,
+        "slope_confidence_lower": 89400.0,
+        "slope_confidence_upper": 89400.0,
+        "median_point_estimate": 89400.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-open/any-angle-open-64-q15",
+      "scenario_id": "any-angle-open-64-q15",
+      "family": "story-any-angle-open",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle open 64x64 multi-query: Euclidean shortcut vs 4-way grid",
+      "result_found": true,
+      "path_cost": 63.0,
+      "visited_nodes": 64,
+      "timing_ns": {
+        "slope_point_estimate": 90300.0,
+        "slope_confidence_lower": 90300.0,
+        "slope_confidence_upper": 90300.0,
+        "median_point_estimate": 90300.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-walls/any-angle-wall-64-q00",
+      "scenario_id": "any-angle-wall-64-q00",
+      "family": "story-any-angle-walls",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle wall/LOS multi-query lab on 64x64",
+      "result_found": true,
+      "path_cost": 129.02758268346275,
+      "visited_nodes": 1941,
+      "timing_ns": {
+        "slope_point_estimate": 91200.0,
+        "slope_confidence_lower": 91200.0,
+        "slope_confidence_upper": 91200.0,
+        "median_point_estimate": 91200.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-walls/any-angle-wall-64-q01",
+      "scenario_id": "any-angle-wall-64-q01",
+      "family": "story-any-angle-walls",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle wall/LOS multi-query lab on 64x64",
+      "result_found": true,
+      "path_cost": 120.37722166390954,
+      "visited_nodes": 1906,
+      "timing_ns": {
+        "slope_point_estimate": 92100.0,
+        "slope_confidence_lower": 92100.0,
+        "slope_confidence_upper": 92100.0,
+        "median_point_estimate": 92100.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-walls/any-angle-wall-64-q02",
+      "scenario_id": "any-angle-wall-64-q02",
+      "family": "story-any-angle-walls",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle wall/LOS multi-query lab on 64x64",
+      "result_found": true,
+      "path_cost": 96.2785591505298,
+      "visited_nodes": 1347,
+      "timing_ns": {
+        "slope_point_estimate": 93000.0,
+        "slope_confidence_lower": 93000.0,
+        "slope_confidence_upper": 93000.0,
+        "median_point_estimate": 93000.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-walls/any-angle-wall-64-q03",
+      "scenario_id": "any-angle-wall-64-q03",
+      "family": "story-any-angle-walls",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle wall/LOS multi-query lab on 64x64",
+      "result_found": true,
+      "path_cost": 107.6770828247567,
+      "visited_nodes": 1870,
+      "timing_ns": {
+        "slope_point_estimate": 93900.0,
+        "slope_confidence_lower": 93900.0,
+        "slope_confidence_upper": 93900.0,
+        "median_point_estimate": 93900.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-walls/any-angle-wall-64-q04",
+      "scenario_id": "any-angle-wall-64-q04",
+      "family": "story-any-angle-walls",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle wall/LOS multi-query lab on 64x64",
+      "result_found": true,
+      "path_cost": 79.47964374179327,
+      "visited_nodes": 984,
+      "timing_ns": {
+        "slope_point_estimate": 94800.0,
+        "slope_confidence_lower": 94800.0,
+        "slope_confidence_upper": 94800.0,
+        "median_point_estimate": 94800.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-walls/any-angle-wall-64-q05",
+      "scenario_id": "any-angle-wall-64-q05",
+      "family": "story-any-angle-walls",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle wall/LOS multi-query lab on 64x64",
+      "result_found": true,
+      "path_cost": 83.16637831516918,
+      "visited_nodes": 1583,
+      "timing_ns": {
+        "slope_point_estimate": 95700.0,
+        "slope_confidence_lower": 95700.0,
+        "slope_confidence_upper": 95700.0,
+        "median_point_estimate": 95700.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-walls/any-angle-wall-64-q06",
+      "scenario_id": "any-angle-wall-64-q06",
+      "family": "story-any-angle-walls",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle wall/LOS multi-query lab on 64x64",
+      "result_found": true,
+      "path_cost": 96.0921790679451,
+      "visited_nodes": 1567,
+      "timing_ns": {
+        "slope_point_estimate": 96600.0,
+        "slope_confidence_lower": 96600.0,
+        "slope_confidence_upper": 96600.0,
+        "median_point_estimate": 96600.0
+      }
+    },
+    {
+      "benchmark_id": "theta-star/story-lab/story-any-angle-walls/any-angle-wall-64-q07",
+      "scenario_id": "any-angle-wall-64-q07",
+      "family": "story-any-angle-walls",
+      "slice": "story-lab",
+      "width": 64,
+      "height": 64,
+      "movement_model": "any-angle-grid",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Any-angle wall/LOS multi-query lab on 64x64",
+      "result_found": true,
+      "path_cost": 72.1167352290351,
+      "visited_nodes": 1131,
+      "timing_ns": {
+        "slope_point_estimate": 97500.0,
+        "slope_confidence_lower": 97500.0,
+        "slope_confidence_upper": 97500.0,
+        "median_point_estimate": 97500.0
       }
     }
   ]
