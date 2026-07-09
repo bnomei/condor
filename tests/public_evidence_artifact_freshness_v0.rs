@@ -7,6 +7,7 @@ use std::{
 use condor::{
     benchmark_progress_tracker::BenchmarkProgressTracker, benchmark_scorecard::BenchmarkScorecard,
     consumer_surface_index::ConsumerSurfaceIndex, stability_matrix::StabilityMatrix,
+    story_family_catalog::StoryFamilyCatalog,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -42,6 +43,10 @@ fn checked_in_public_evidence_exports_match_runtime_registries() {
         "artifacts/catalogs/benchmark-progress-tracker-v0.json",
         serde_json::to_value(BenchmarkProgressTracker::export())
             .expect("benchmark progress export serializes"),
+    );
+    assert_json_matches(
+        "artifacts/catalogs/story-family-catalog-v0.json",
+        serde_json::to_value(StoryFamilyCatalog::export()).expect("story family export serializes"),
     );
 }
 

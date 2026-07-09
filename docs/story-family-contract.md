@@ -13,8 +13,8 @@ See also: `docs/synthetic-story-corpus-waves-v0.md`,
 | --- | --- | --- |
 | `story_id` | string | Stable id, e.g. `grid-open-field-lab` |
 | `thesis` | string | What we hope measurements show |
-| `primary_algos` | list | Algos expected to look strong or be the subject |
-| `counter_algos` | list | Algos expected weaker or different model |
+| `primary_algos` | comma-separated string | Algos expected to look strong or be the subject |
+| `counter_algos` | comma-separated string | Algos expected weaker or different model |
 | `fail_if` | string | When the family is uninformative (drop or retune) |
 | `size_class` | enum | `toy` \| `lab` \| `stress` \| `scale` |
 | `query_policy` | enum | `single` \| `multi-bucket` \| `fixed-source-multi-goal` |
@@ -23,6 +23,7 @@ See also: `docs/synthetic-story-corpus-waves-v0.md`,
 | `pack_path` | string | Fixture or pack loader path |
 | `ci_policy` | enum | `lab` \| `stress-nightly` |
 | `status` | enum | `seed` \| `active` \| `blocked` \| `retired` |
+| `doc_path` | optional string | Pointer to human docs for the family |
 
 ## CI policy (locked)
 

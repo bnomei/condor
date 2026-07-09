@@ -127,7 +127,7 @@ pub struct StoryFamilyRow {
     pub doc_path: Option<&'static str>,
 }
 
-const STORY_FAMILY_ROWS: [StoryFamilyRow; 12] = [
+const STORY_FAMILY_ROWS: [StoryFamilyRow; 13] = [
     StoryFamilyRow {
         story_id: "grid-synthetic-density-legacy",
         thesis: "Density-driven uniform grid baseline for A*/BFS portfolio ranking.",
@@ -179,6 +179,21 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 12] = [
         primary_algos: "AStar",
         counter_algos: "Bfs",
         fail_if: "No expansion gap vs open field on the single query.",
+        size_class: StorySizeClass::Lab,
+        query_policy: StoryQueryPolicy::Single,
+        provenance: StoryProvenance::LegacySeed,
+        success_metric: "visited_nodes",
+        pack_path: "fixtures/benchmark_scenario_pack_v0.toml",
+        ci_policy: StoryCiPolicy::Lab,
+        status: StoryFamilyStatus::Seed,
+        doc_path: Some("docs/map-corpus-v0.md"),
+    },
+    StoryFamilyRow {
+        story_id: "grid-synthetic-choke-legacy",
+        thesis: "Single gap wall bottleneck forces corridor commitment.",
+        primary_algos: "AStar,Bfs,JumpPointSearch",
+        counter_algos: "open-field optimizers without choke",
+        fail_if: "Gap is not binding or all solvers expand identically.",
         size_class: StorySizeClass::Lab,
         query_policy: StoryQueryPolicy::Single,
         provenance: StoryProvenance::LegacySeed,
@@ -246,7 +261,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 12] = [
         pack_path: "fixtures/any_angle_benchmark_pack_v0.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/story-family-contract.md"),
+        doc_path: None,
     },
     StoryFamilyRow {
         story_id: "poly-starter-legacy",
@@ -322,7 +337,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 12] = [
 pub struct StoryFamilyCatalog;
 
 impl StoryFamilyCatalog {
-    /// Returns static story family rows ordered by `story_id` as declared.
+    /// Returns static story family rows in declaration order.
     #[must_use]
     pub const fn rows() -> &'static [StoryFamilyRow] {
         &STORY_FAMILY_ROWS

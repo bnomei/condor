@@ -124,8 +124,8 @@ They can run after current mainline or interleaved with Criterion promotion.
 
 ### Corpus Wave S0 — Story scaffolding (1–2 days)
 
-**Status:** implementation in progress / see `docs/story-family-contract.md`,
-`docs/generator-inventory-v0.md`, `StoryFamilyCatalog`.
+**Status:** **landed (seed catalog)** — `docs/story-family-contract.md`,
+`docs/generator-inventory-v0.md`, `StoryFamilyCatalog` with legacy-seed rows.
 
 **Intent:** make “story packs” a first-class concept without flooding CI.
 

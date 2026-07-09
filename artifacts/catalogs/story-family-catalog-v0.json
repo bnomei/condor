@@ -63,6 +63,21 @@
       "doc_path": "docs/map-corpus-v0.md"
     },
     {
+      "story_id": "grid-synthetic-choke-legacy",
+      "thesis": "Single gap wall bottleneck forces corridor commitment.",
+      "primary_algos": "AStar,Bfs,JumpPointSearch",
+      "counter_algos": "open-field optimizers without choke",
+      "fail_if": "Gap is not binding or all solvers expand identically.",
+      "size_class": "lab",
+      "query_policy": "single",
+      "provenance": "legacy-seed",
+      "success_metric": "visited_nodes",
+      "pack_path": "fixtures/benchmark_scenario_pack_v0.toml",
+      "ci_policy": "lab",
+      "status": "seed",
+      "doc_path": "docs/map-corpus-v0.md"
+    },
+    {
       "story_id": "grid-community-mai-rts-legacy",
       "thesis": "Condor-owned RTS-style low-linearity fronts inspired by Moving AI.",
       "primary_algos": "AStar,JumpPointSearch",
@@ -120,7 +135,7 @@
       "pack_path": "fixtures/any_angle_benchmark_pack_v0.toml",
       "ci_policy": "lab",
       "status": "seed",
-      "doc_path": "docs/story-family-contract.md"
+      "doc_path": null
     },
     {
       "story_id": "poly-starter-legacy",
