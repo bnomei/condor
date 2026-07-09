@@ -9,9 +9,11 @@ transparency, not a new performance ranking or benchmark driver.
 | Surface | Status | Artifact / Capture | Gap note |
 | --- | --- | --- | --- |
 | Static grid search (AStar/BFS) | covered | `artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json` | |
+| Story grid lab pack (AStar multi-query families) | capture-only | `artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json` / `seed_story_lab_reports` | timings synthetic until Criterion |
+| Story weighted lab pack (Dijkstra multi-query) | capture-only | `artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json` / `seed_story_lab_reports` | timings synthetic until Criterion |
 | Weighted grid search (Dijkstra) | covered | `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json` | |
 | Community-derived grid stress pack (AStar) | covered | `artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json` | |
-| Any-angle grid paths (Anya) | covered | `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json` | |
+| Any-angle grid paths (Anya) | capture-only | `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json` / `capture_benchmark_report any-angle anya` | fixture includes 64×64 story-lab; timing artifact may lag until wall-clock recapture |
 | Exact polygonal scenes (VisibilityGraph) | covered | `artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json` | |
 | Continuous stress pack (VisibilityGraph) | capture-only | stress report JSON / `seed_continuous_stress_reports` | timings synthetic until real Criterion |
 | Continuous stress pack (TopologicalFractureSearch) | capture-only | stress report JSON / `seed_continuous_stress_reports` | timings synthetic until real Criterion |

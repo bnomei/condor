@@ -320,6 +320,31 @@ For transparency about the current benchmark/report coverage, read
 [`cargo run --example capture_benchmark_scorecard`](examples/capture_benchmark_scorecard.rs)
 to emit `artifacts/catalogs/benchmark-scorecard-v0.json`.
 
+### Story packs (S0–S3 lab corpus)
+
+Condor-owned multi-query **story families** explain when algorithms look strong
+or weak. They are lab evidence, not Moving AI publication parity.
+
+| Wave | Pack / focus | Docs |
+| --- | --- | --- |
+| S0 | Story family contract + catalog | [`docs/story-family-contract.md`](docs/story-family-contract.md) |
+| S1 | Grid multi-query lab (120 scenarios) | [`docs/story-grid-lab-v0.md`](docs/story-grid-lab-v0.md), [`docs/story-when-which-grid-algo-v0.md`](docs/story-when-which-grid-algo-v0.md) |
+| S2 | Weighted + any-angle lab | [`docs/story-weighted-any-angle-lab-v0.md`](docs/story-weighted-any-angle-lab-v0.md) |
+| S3 | Continuous / TFS stress depth | [`docs/story-continuous-tfs-v0.md`](docs/story-continuous-tfs-v0.md) |
+
+Program overview: [`docs/synthetic-story-corpus-waves-v0.md`](docs/synthetic-story-corpus-waves-v0.md).
+
+```sh
+cargo test --test story_grid_lab_pack_v0
+cargo run --example capture_story_family_catalog
+cargo run --example seed_story_lab_reports
+cargo run --example capture_benchmark_report -- story-grid-lab astar
+cargo run --example capture_benchmark_report -- story-weighted-lab dijkstra
+```
+
+Seeded story reports use synthetic Criterion slopes for harness wiring; path
+costs and expansion stats come from live solvers. See scorecard gap notes.
+
 For a grouped progress view with stable row ids, evidence kinds, explicit gap
 rows, and community-atlas provenance pointers, read
 [`docs/benchmark-progress-tracker-v0.md`](docs/benchmark-progress-tracker-v0.md)

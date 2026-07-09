@@ -12,6 +12,9 @@ It does **not** replace:
 - `docs/synthetic-story-corpus-waves-v0.md` — synthetic map / story-corpus waves (S0–S5)
 - `docs/story-family-contract.md` — story family schema + CI policy (S0)
 - `docs/generator-inventory-v0.md` — grid generator params (S0)
+- `docs/story-grid-lab-v0.md` / `docs/story-when-which-grid-algo-v0.md` — S1 grid story lab
+- `docs/story-weighted-any-angle-lab-v0.md` — S2 weighted + any-angle lab
+- `docs/story-continuous-tfs-v0.md` — S3 continuous TFS depth
 
 It **does** answer: what should we build next, in what order, and which
 algorithm groups must be signed off before implementation.

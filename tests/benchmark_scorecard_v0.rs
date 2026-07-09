@@ -3,7 +3,15 @@ use condor::benchmark_scorecard::{BenchmarkScorecard, CoverageStatus};
 #[test]
 fn benchmark_scorecard_rows_are_stable() {
     let rows = BenchmarkScorecard::rows();
-    assert_eq!(rows.len(), 18);
+    assert_eq!(rows.len(), 20);
+    assert!(
+        rows.iter()
+            .any(|row| row.surface.contains("Story grid lab pack"))
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row.surface.contains("Story weighted lab pack"))
+    );
     assert!(
         rows.iter()
             .any(|row| row.surface.contains("Static grid search"))

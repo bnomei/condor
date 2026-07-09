@@ -171,7 +171,7 @@ impl From<&BenchmarkProgressRow> for BenchmarkProgressExportRow {
     }
 }
 
-const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 21] = [
+const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
     BenchmarkProgressRow {
         row_id: "grid-static-astar-bfs",
         domain: "grid",
@@ -188,6 +188,50 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 21] = [
         standing_summary: Some("Canonical uniform grid scenario pack is published."),
         gap_note: None,
         rationale: "Uniform grid scenario pack keeps AStar/BFS on record for static pathfinding.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-story-lab-astar",
+        domain: "grid",
+        family: Some("story-grid-lab"),
+        tracked_surface: "Story grid lab pack (AStar multi-query families)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: Some("artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json"),
+        doc_path: Some("docs/story-grid-lab-v0.md"),
+        capture_target: Some("seed_story_lab_reports"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "S1 multi-query story families with CI discrimination gates; timings seeded until Criterion.",
+        ),
+        gap_note: Some(
+            "Synthetic timing slopes via seed_story_lab_reports; promote after wall-clock capture_benchmark_report story-grid-lab.",
+        ),
+        rationale: "StoryFamilyCatalog active grid-story-* rows; candid A*/BFS/RSR gates in tests/story_grid_lab_pack_v0.rs.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-story-weighted-lab-dijkstra",
+        domain: "grid",
+        family: Some("story-weighted-lab"),
+        tracked_surface: "Story weighted lab pack (Dijkstra multi-query)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json",
+        ),
+        doc_path: Some("docs/story-weighted-any-angle-lab-v0.md"),
+        capture_target: Some("seed_story_lab_reports"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "S2 weighted multi-query bands/traps lab; cost gates real, timings seeded.",
+        ),
+        gap_note: Some(
+            "Synthetic timing slopes via seed_story_lab_reports; promote after wall-clock capture_benchmark_report story-weighted-lab.",
+        ),
+        rationale: "StoryFamilyCatalog active weighted story rows; see tests/story_weighted_lab_pack_v0.rs.",
     },
     BenchmarkProgressRow {
         row_id: "grid-weighted-dijkstra",
