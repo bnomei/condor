@@ -372,14 +372,14 @@ sign-off.
 
 **Chosen (2026-07-09):** **C1 Prepared-grid acceleration** (`G-PREP-GRID`).
 
+**Status (2026-07-09):** **subgoal-graph foundation landed**
+(`SubgoalGraphBuilder` / `PreparedSubgoalGraph`, capture lane, no acceleration claim).
+
 | Option | Sign-off group | This cycle |
 | --- | --- | --- |
-| **C1 Prepared-grid acceleration** | `G-PREP-GRID` | **Selected** — subgoal-graph foundation on `PreprocessedGridBuilder` after Wave A/B |
+| **C1 Prepared-grid acceleration** | `G-PREP-GRID` | **Landed foundation** — subgoal-graph on `PreprocessedGridBuilder` |
 | **C2 MAPF CBS** | `G-MAPF` | Deferred |
 | **C3 Lab v2** | `G-LAB-V2` | Deferred |
-
-Do not start C1 implementation until Wave A can measure prepared-grid wins
-(and Wave B TFS work is either done or explicitly paused).
 
 ### Explicit non-goals for this roadmap cycle
 

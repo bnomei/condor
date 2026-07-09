@@ -171,7 +171,7 @@ impl From<&BenchmarkProgressRow> for BenchmarkProgressExportRow {
     }
 }
 
-const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 20] = [
+const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 21] = [
     BenchmarkProgressRow {
         row_id: "grid-static-astar-bfs",
         domain: "grid",
@@ -424,6 +424,27 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 20] = [
         standing_summary: Some("Foundation report records the pass-through baseline contract."),
         gap_note: None,
         rationale: "The preprocessed-grid report records the pass-through static baseline without claiming acceleration.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-subgoal-graph-foundation",
+        domain: "grid",
+        family: Some("preprocessed-grid"),
+        tracked_surface: "Prepared grid subgoal-graph foundation (SubgoalGraphBuilder)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        doc_path: Some("docs/subgoal-graph-foundation-v0.md"),
+        capture_target: Some("capture_preprocessed_grid_report"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "Correctness-first subgoal-graph foundation is capture-only without acceleration claims.",
+        ),
+        gap_note: Some(
+            "Promote acceleration claims only after atlas/community large-map evidence.",
+        ),
+        rationale: "SubgoalGraphBuilder implements PreprocessedGridBuilder with A*-matched path costs on starter scenarios.",
     },
     BenchmarkProgressRow {
         row_id: "grid-hpa-star-consumer",

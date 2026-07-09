@@ -2,10 +2,10 @@
   "format_version": 1,
   "algorithm": "preprocessed-grid-foundation",
   "baseline_algorithm": "astar",
-  "acceleration_claim": "baseline-none-hpa-star-consumer-only",
+  "acceleration_claim": "baseline-none-hpa-and-subgoal-foundation-only",
   "pack_id": "scenario-pack-v0-alpha",
   "manifest_path": "fixtures/benchmark_scenario_pack_v0.toml",
-  "captured_at_epoch_seconds": 1781866176,
+  "captured_at_epoch_seconds": 1783631800,
   "evidence_lanes": [
     {
       "evidence_lane": "pass-through-static-baseline",
@@ -20,6 +20,13 @@
       "query_algorithm": "hpa-star",
       "role": "first concrete consumer of the neutral prepared-grid contract",
       "acceleration_claim": "family-specific-consumer-only"
+    },
+    {
+      "evidence_lane": "subgoal-graph-foundation",
+      "builder_name": "subgoal-graph",
+      "query_algorithm": "subgoal-graph-query",
+      "role": "correctness-first subgoal-graph foundation on PreprocessedGridBuilder",
+      "acceleration_claim": "none-until-large-map-evidence"
     }
   ],
   "scenarios": [
@@ -45,8 +52,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 265250,
-      "query_timing_ns": 241708,
+      "build_timing_ns": 528125,
+      "query_timing_ns": 430875,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -80,13 +87,48 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 95873208,
-      "query_timing_ns": 6125708,
+      "build_timing_ns": 221505791,
+      "query_timing_ns": 14396958,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
         "visited_nodes": 1150,
         "path_cost": 192
+      },
+      "exact_query_stats": {
+        "visited_nodes": 191,
+        "path_cost": 190
+      }
+    },
+    {
+      "evidence_lane": "subgoal-graph-foundation",
+      "benchmark_id": "subgoal-graph/corpus/synthetic-density/corpus-density-96",
+      "scenario_id": "corpus-density-96",
+      "family": "synthetic-density",
+      "slice": "corpus",
+      "width": 96,
+      "height": 96,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "prepared-grid-subgoal-foundation; Density-driven Tier 1 synthetic comparison case; acceleration_claim=none-correctness-first-foundation",
+      "build_metadata": {
+        "builder_name": "subgoal-graph",
+        "query_algorithm": "subgoal-graph-query",
+        "width": 96,
+        "height": 96,
+        "cell_count": 9216,
+        "walkable_cell_count": 6545,
+        "blocked_cell_count": 2671,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 6023334,
+      "query_timing_ns": 629000,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 191,
+        "path_cost": 190
       },
       "exact_query_stats": {
         "visited_nodes": 191,
@@ -115,8 +157,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 145458,
-      "query_timing_ns": 5754125,
+      "build_timing_ns": 277959,
+      "query_timing_ns": 14439250,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -150,12 +192,47 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 28356625,
-      "query_timing_ns": 1767625,
+      "build_timing_ns": 106213583,
+      "query_timing_ns": 4021500,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
         "visited_nodes": 414,
+        "path_cost": 400
+      },
+      "exact_query_stats": {
+        "visited_nodes": 4000,
+        "path_cost": 400
+      }
+    },
+    {
+      "evidence_lane": "subgoal-graph-foundation",
+      "benchmark_id": "subgoal-graph/corpus/synthetic-rooms/corpus-rooms-84x60",
+      "scenario_id": "corpus-rooms-84x60",
+      "family": "synthetic-rooms",
+      "slice": "corpus",
+      "width": 84,
+      "height": 60,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "prepared-grid-subgoal-foundation; Structural Tier 1 rooms-and-corridors case; acceleration_claim=none-correctness-first-foundation",
+      "build_metadata": {
+        "builder_name": "subgoal-graph",
+        "query_algorithm": "subgoal-graph-query",
+        "width": 84,
+        "height": 60,
+        "cell_count": 5040,
+        "walkable_cell_count": 4698,
+        "blocked_cell_count": 342,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 5209292,
+      "query_timing_ns": 1121203250,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 26,
         "path_cost": 400
       },
       "exact_query_stats": {
@@ -185,8 +262,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 184917,
-      "query_timing_ns": 223750,
+      "build_timing_ns": 347709,
+      "query_timing_ns": 376875,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -220,12 +297,47 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 58966834,
-      "query_timing_ns": 3430875,
+      "build_timing_ns": 283232250,
+      "query_timing_ns": 6255083,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
         "visited_nodes": 585,
+        "path_cost": 158
+      },
+      "exact_query_stats": {
+        "visited_nodes": 159,
+        "path_cost": 158
+      }
+    },
+    {
+      "evidence_lane": "subgoal-graph-foundation",
+      "benchmark_id": "subgoal-graph/corpus/structured-warehouse/corpus-warehouse-96x64",
+      "scenario_id": "corpus-warehouse-96x64",
+      "family": "structured-warehouse",
+      "slice": "corpus",
+      "width": 96,
+      "height": 64,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "prepared-grid-subgoal-foundation; Tier 2 structured synthetic warehouse case; acceleration_claim=none-correctness-first-foundation",
+      "build_metadata": {
+        "builder_name": "subgoal-graph",
+        "query_algorithm": "subgoal-graph-query",
+        "width": 96,
+        "height": 64,
+        "cell_count": 6144,
+        "walkable_cell_count": 5304,
+        "blocked_cell_count": 840,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 11038167,
+      "query_timing_ns": 3375875,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 159,
         "path_cost": 158
       },
       "exact_query_stats": {
@@ -255,8 +367,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 515750,
-      "query_timing_ns": 462666,
+      "build_timing_ns": 1880208,
+      "query_timing_ns": 994042,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -290,12 +402,47 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 84598125,
-      "query_timing_ns": 5963917,
+      "build_timing_ns": 260864584,
+      "query_timing_ns": 71220709,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
         "visited_nodes": 1018,
+        "path_cost": 254
+      },
+      "exact_query_stats": {
+        "visited_nodes": 255,
+        "path_cost": 254
+      }
+    },
+    {
+      "evidence_lane": "subgoal-graph-foundation",
+      "benchmark_id": "subgoal-graph/corpus/synthetic-chokepoint/corpus-gap-wall-128",
+      "scenario_id": "corpus-gap-wall-128",
+      "family": "synthetic-chokepoint",
+      "slice": "corpus",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "prepared-grid-subgoal-foundation; Preserve the existing bootstrap choke-point benchmark; acceleration_claim=none-correctness-first-foundation",
+      "build_metadata": {
+        "builder_name": "subgoal-graph",
+        "query_algorithm": "subgoal-graph-query",
+        "width": 128,
+        "height": 128,
+        "cell_count": 16384,
+        "walkable_cell_count": 16257,
+        "blocked_cell_count": 127,
+        "movement_model": "4-way",
+        "cost_model": "uniform"
+      },
+      "build_timing_ns": 50109083,
+      "query_timing_ns": 502017167,
+      "result_found": true,
+      "exact_result_found": true,
+      "query_stats": {
+        "visited_nodes": 4,
         "path_cost": 254
       },
       "exact_query_stats": {

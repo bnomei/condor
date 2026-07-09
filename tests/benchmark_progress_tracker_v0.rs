@@ -52,7 +52,7 @@ struct BenchmarkProgressExport {
 #[test]
 fn benchmark_progress_tracker_covers_scorecard_surfaces() {
     let rows = BenchmarkProgressTracker::rows();
-    assert_eq!(rows.len(), 20);
+    assert_eq!(rows.len(), 21);
 
     for scorecard_row in BenchmarkScorecard::rows() {
         assert!(

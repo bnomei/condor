@@ -12,7 +12,7 @@
 //!   [`anya`]
 //! - **Navmesh** ([`NavmeshPathfinder`](crate::NavmeshPathfinder)): [`channel_search`],
 //!   [`ta_star`]; prepared [`tra_star`] builders
-//! - **Preprocessed grid**: [`hpastar`]
+//! - **Preprocessed grid**: [`hpastar`], [`subgoal_graph`]
 //! - **Dynamic replanning** ([`GridReplanner`](crate::replanning::GridReplanner)):
 //!   [`lifelong_planning_astar`],
 //!   [`d_star_lite`]
@@ -40,6 +40,7 @@ pub mod jump_point_search;
 pub mod lazy_theta_star;
 pub mod lifelong_planning_astar;
 pub mod rectangular_symmetry_reduction;
+pub mod subgoal_graph;
 pub mod ta_star;
 pub mod theta_star;
 pub mod tra_star;

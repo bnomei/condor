@@ -84,6 +84,7 @@ pub use algorithms::jump_point_search::JumpPointSearch;
 pub use algorithms::lazy_theta_star::LazyThetaStar;
 pub use algorithms::lifelong_planning_astar::LifelongPlanningAStar;
 pub use algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction;
+pub use algorithms::subgoal_graph::{PreparedSubgoalGraph, SubgoalGraphBuilder};
 pub use algorithms::ta_star::TAStar;
 pub use algorithms::theta_star::ThetaStar;
 pub use algorithms::tra_star::{

@@ -193,6 +193,25 @@
       "rationale": "The preprocessed-grid report records the pass-through static baseline without claiming acceleration."
     },
     {
+      "row_id": "grid-subgoal-graph-foundation",
+      "domain": "grid",
+      "family": "preprocessed-grid",
+      "tracked_surface": "Prepared grid subgoal-graph foundation (SubgoalGraphBuilder)",
+      "status": "capture-only",
+      "evidence_kind": "capture",
+      "evidence": {
+        "artifact_path": "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
+        "doc_path": "docs/subgoal-graph-foundation-v0.md",
+        "capture_target": "capture_preprocessed_grid_report",
+        "atlas_family_id": null,
+        "atlas_source_name": null,
+        "atlas_provenance": null
+      },
+      "standing_summary": "Correctness-first subgoal-graph foundation is capture-only without acceleration claims.",
+      "gap_note": "Promote acceleration claims only after atlas/community large-map evidence.",
+      "rationale": "SubgoalGraphBuilder implements PreprocessedGridBuilder with A*-matched path costs on starter scenarios."
+    },
+    {
       "row_id": "grid-weighted-dijkstra",
       "domain": "grid",
       "family": "weighted-grid",

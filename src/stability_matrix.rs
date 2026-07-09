@@ -54,7 +54,7 @@ pub struct StabilityMatrixRow {
     pub note: Option<&'static str>,
 }
 
-const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 17] = [
+const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
     StabilityMatrixRow {
         surface: "Static grid search (AStar/Bfs)",
         stability_class: StabilityClass::Stable,
@@ -170,6 +170,18 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 17] = [
         ],
         note: Some(
             "This is a pass-through contract proof with separated build metadata, not an acceleration claim.",
+        ),
+    },
+    StabilityMatrixRow {
+        surface: "Prepared grid subgoal-graph foundation (SubgoalGraphBuilder)",
+        stability_class: StabilityClass::WatchOnly,
+        entrypoint: "SubgoalGraphBuilder",
+        evidence: &[
+            "docs/subgoal-graph-foundation-v0.md",
+            "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
+        ],
+        note: Some(
+            "Correctness-first subgoal foundation only; no large-map acceleration claim until atlas evidence.",
         ),
     },
     StabilityMatrixRow {

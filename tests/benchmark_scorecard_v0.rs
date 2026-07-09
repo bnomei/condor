@@ -3,7 +3,7 @@ use condor::benchmark_scorecard::{BenchmarkScorecard, CoverageStatus};
 #[test]
 fn benchmark_scorecard_rows_are_stable() {
     let rows = BenchmarkScorecard::rows();
-    assert_eq!(rows.len(), 17);
+    assert_eq!(rows.len(), 18);
     assert!(
         rows.iter()
             .any(|row| row.surface.contains("Static grid search"))

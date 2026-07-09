@@ -7,7 +7,7 @@ use std::{
 
 use condor::{
     AStar, HPAStarBuilder, Pathfinder, PreparedGridSearch, PreprocessedGridBuilder,
-    PreprocessedGridMetadata, SearchStats, StaticPreparedGrid,
+    PreprocessedGridMetadata, SearchStats, StaticPreparedGrid, SubgoalGraphBuilder,
     benchmark_scenario_pack::{BenchmarkScenario, ScenarioPackKind},
 };
 use serde::Serialize;
@@ -89,38 +89,41 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let scenarios = starter_scenarios(&pack.scenarios);
     let hpa_star = HPAStarBuilder::new(HPA_STAR_CLUSTER_SIZE)?;
 
-    let scenarios = scenarios
-        .iter()
-        .flat_map(|scenario| {
-            [
-                capture_prepared_scenario(
-                    "pass-through-static-baseline",
-                    "contract-proof",
-                    "none-pass-through-contract-proof",
-                    StaticPreparedGrid::builder(),
-                    scenario,
-                ),
-                capture_prepared_scenario(
-                    "hpa-star-consumer",
-                    "first-concrete-prepared-grid-consumer",
-                    "family-specific-hpa-star-consumer",
-                    hpa_star,
-                    scenario,
-                ),
-            ]
-        })
-        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+    let mut scenario_reports = Vec::new();
+    for scenario in scenarios {
+        scenario_reports.push(capture_prepared_scenario(
+            "pass-through-static-baseline",
+            "contract-proof",
+            "none-pass-through-contract-proof",
+            StaticPreparedGrid::builder(),
+            scenario,
+        )?);
+        scenario_reports.push(capture_prepared_scenario(
+            "hpa-star-consumer",
+            "first-concrete-prepared-grid-consumer",
+            "family-specific-hpa-star-consumer",
+            hpa_star,
+            scenario,
+        )?);
+        scenario_reports.push(capture_prepared_scenario(
+            "subgoal-graph-foundation",
+            "prepared-grid-subgoal-foundation",
+            "none-correctness-first-foundation",
+            SubgoalGraphBuilder::new(),
+            scenario,
+        )?);
+    }
 
     let report = PreprocessedGridReport {
         format_version: 1,
         algorithm: "preprocessed-grid-foundation".to_string(),
         baseline_algorithm: "astar".to_string(),
-        acceleration_claim: "baseline-none-hpa-star-consumer-only".to_string(),
+        acceleration_claim: "baseline-none-hpa-and-subgoal-foundation-only".to_string(),
         pack_id: pack.pack_id,
         manifest_path: MANIFEST_PATH.to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
         evidence_lanes: evidence_lanes(),
-        scenarios,
+        scenarios: scenario_reports,
     };
 
     if let Some(parent) = output_path.parent() {
@@ -190,6 +193,14 @@ fn evidence_lanes() -> Vec<PreprocessedGridEvidenceLaneReport> {
             query_algorithm: "hpa-star".to_string(),
             role: "first concrete consumer of the neutral prepared-grid contract".to_string(),
             acceleration_claim: "family-specific-consumer-only".to_string(),
+        },
+        PreprocessedGridEvidenceLaneReport {
+            evidence_lane: "subgoal-graph-foundation".to_string(),
+            builder_name: "subgoal-graph".to_string(),
+            query_algorithm: "subgoal-graph-query".to_string(),
+            role: "correctness-first subgoal-graph foundation on PreprocessedGridBuilder"
+                .to_string(),
+            acceleration_claim: "none-until-large-map-evidence".to_string(),
         },
     ]
 }

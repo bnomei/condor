@@ -104,6 +104,14 @@
     "rationale": "The preprocessed-grid report records the pass-through static baseline as a contract proof without claiming acceleration."
   },
   {
+    "surface": "Prepared grid subgoal-graph foundation (SubgoalGraphBuilder)",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
+    "capture_target": "capture_preprocessed_grid_report",
+    "gap_note": "Correctness-first foundation only; no large-map acceleration claim yet.",
+    "rationale": "SubgoalGraphBuilder is a PreprocessedGridBuilder consumer with A*-matched costs on starter scenarios; evidence lane is subgoal-graph-foundation."
+  },
+  {
     "surface": "Prepared grid HPA* consumer (HPAStarBuilder)",
     "coverage_status": "CaptureOnly",
     "artifact_path": "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",

@@ -112,6 +112,16 @@
     "note": "This is a pass-through contract proof with separated build metadata, not an acceleration claim."
   },
   {
+    "surface": "Prepared grid subgoal-graph foundation (SubgoalGraphBuilder)",
+    "stability_class": "WatchOnly",
+    "entrypoint": "SubgoalGraphBuilder",
+    "evidence": [
+      "docs/subgoal-graph-foundation-v0.md",
+      "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"
+    ],
+    "note": "Correctness-first subgoal foundation only; no large-map acceleration claim until atlas evidence."
+  },
+  {
     "surface": "Prepared grid HPA* consumer (HPAStarBuilder)",
     "stability_class": "WatchOnly",
     "entrypoint": "HPAStarBuilder",

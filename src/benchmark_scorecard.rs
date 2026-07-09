@@ -57,7 +57,7 @@ pub struct BenchmarkScorecardRow {
     pub rationale: &'static str,
 }
 
-const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 17] = [
+const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 18] = [
     BenchmarkScorecardRow {
         surface: "Static grid search (AStar/Bfs)",
         coverage_status: CoverageStatus::Covered,
@@ -181,6 +181,14 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 17] = [
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: None,
         rationale: "The preprocessed-grid report records the pass-through static baseline as a contract proof without claiming acceleration.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Prepared grid subgoal-graph foundation (SubgoalGraphBuilder)",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        capture_target: Some("capture_preprocessed_grid_report"),
+        gap_note: Some("Correctness-first foundation only; no large-map acceleration claim yet."),
+        rationale: "SubgoalGraphBuilder is a PreprocessedGridBuilder consumer with A*-matched costs on starter scenarios; evidence lane is subgoal-graph-foundation.",
     },
     BenchmarkScorecardRow {
         surface: "Prepared grid HPA* consumer (HPAStarBuilder)",
