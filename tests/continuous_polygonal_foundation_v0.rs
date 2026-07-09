@@ -59,7 +59,7 @@ fn polygon_scene_stress_pack_loads_expected_families() {
     let pack = load_polygon_scene_stress_pack().expect("stress pack should load");
     assert_eq!(pack.pack_id, PolygonScenePackKind::Stress.pack_id());
     assert_eq!(pack.format_version, 1);
-    assert_eq!(pack.scenes.len(), 10);
+    assert_eq!(pack.scenes.len(), 17);
 
     let families = pack
         .scenes
@@ -70,6 +70,7 @@ fn polygon_scene_stress_pack_loads_expected_families() {
         "macro-boulder-open",
         "u-trap-arena",
         "pillar-forest",
+        "poly-slalom",
         "repeated-query-static",
         "stress-no-path",
     ]

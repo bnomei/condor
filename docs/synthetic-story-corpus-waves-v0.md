@@ -211,6 +211,10 @@ in `any_angle_benchmark_pack_v0.toml`. See `docs/story-weighted-any-angle-lab-v0
 
 ### Corpus Wave S3 — Continuous / original-algo story depth
 
+**Status:** **landed (lab depth)** — stress pack expanded to 17 scenes with denser
+pillar anti-thesis, macro/slalom/repeated-query growth, and
+`docs/story-continuous-tfs-v0.md`.
+
 **Intent:** make VG vs TFS (and SPM) explainable beyond smoke.
 
 | Pack | Size | Scenes / queries | Candid intention |
