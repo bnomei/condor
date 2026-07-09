@@ -1,0 +1,433 @@
+# Condor Roadmap
+
+This document is the **active product roadmap** after the public-readiness chain
+and the first broader foundation wave (atlas, Condor Lab, prepared grid, MAPF
+foundation, dynamic navmesh, progress tracker).
+
+It does **not** replace:
+
+- `docs/pathfinding-program.md` — program control plane and north star
+- `docs/grand-plan-v2.md` — short position note after the last landed wave
+- `docs/exp-algo.md` / `docs/continuous-competitor-portfolio-v0.md` — research intake
+
+It **does** answer: what should we build next, in what order, and which
+algorithm groups must be signed off before implementation.
+
+## 1. Strategy
+
+Condor’s long-term shape remains:
+
+1. **Benchmark authority** — honest packs, comparable reports, keep/revert evidence
+2. **Reference implementation library** — stable surfaces per problem model
+3. **Interactive pathfinding lab** — inspect traces, diffs, and paths
+
+### What is exhausted
+
+Narrow **micro-descendant selection** is exhausted as a default mode:
+
+- further TRA* waypoint admission / promotion / demotion policy leaves
+- another A* tie-break or neighbor-order experiment without new corpora
+- family-level “maybe later” buckets without a concrete surface and pack
+
+Those loops parked honestly. Reopen them only when a **signed-off group** plus a
+**discriminating benchmark** forces a bounded packet.
+
+### What is not exhausted
+
+- Stress and portfolio benchmarks that can **measure** improvement
+- Promoting capture-only lanes to Criterion-backed coverage
+- Original continuous algorithms **behind packs that can crown or kill them**
+- One major new capability lane at a time (prepared-grid acceleration, MAPF CBS,
+  Lab inspection) once surfaces are signed off
+
+### Operating rule
+
+```text
+sign off surface group
+  → freeze intended public surface + pack expectations
+  → implement / measure only inside that group
+  → promote findings with keep/revert evidence
+  → do not open the next algorithm-heavy group by inertia
+```
+
+No algorithm implementation packet should land without an approved group row in
+§3 and a named intended surface.
+
+## 2. Sign-off process
+
+Each **surface group** below is a decision unit. Sign-off means:
+
+| Field | Meaning |
+| --- | --- |
+| **Problem model** | Inputs and optimality / movement contract |
+| **Intended surface** | Public trait, builder, or workflow type to own the group |
+| **In scope** | Algorithms or infrastructure allowed in this group |
+| **Out of scope** | Explicit non-goals so descendants do not leak in |
+| **Evidence bar** | What pack / report / scorecard status counts as “done enough” |
+| **Status** | `landed`, `partial`, `proposed`, `deferred` |
+| **Sign-off** | `pending` until explicitly approved; then `approved` + date |
+
+### How to sign off
+
+1. Read the group row (problem model + intended surface + in/out of scope).
+2. Approve or edit the intended surface **before** specs or loops emit work.
+3. Mark `Sign-off: approved (YYYY-MM-DD)` in this file (or note rejection / defer).
+4. Only then open a loop or `specs/` packet that cites the group id (e.g. `G-BENCH`).
+
+Until sign-off is `approved`, research may sketch designs, but implementation
+packets must not treat the group as committed.
+
+### Priority of sign-offs
+
+**Locked 2026-07-09** (see §5 checklist):
+
+1. `G-BENCH` + `G-CONT-STRESS` + `G-CONT-PREP` — Wave A (active)
+2. `G-CONT-EXACT` + `G-CONT-ORIG` — Wave B after packs exist
+3. `G-PREP-GRID` — Wave C default (prepared-grid acceleration)
+4. Deferred this cycle: `G-MAPF`, `G-LAB-V2`, `G-DYN-GRID` Criterion push,
+   `G-DYN-NAV`, `G-STEER`, practical-navmesh micro-leaves
+
+## 3. Surface groups (sign-off board)
+
+Legend for **Status**:
+
+- `landed` — public surface exists and is usable
+- `partial` — foundation or subset exists; group goal not finished
+- `proposed` — planned; needs sign-off before build
+- `deferred` — intentionally not next
+
+---
+
+### G-GRID — Static and weighted grid search
+
+| | |
+| --- | --- |
+| **Problem model** | Discrete grid; 4-way (and existing weighted) movement; one-shot query |
+| **Intended surface** | `Pathfinder` + `SearchRequest` / `SearchResult` on `Grid` |
+| **In scope (landed)** | `Bfs`, `AStar`, `BidirectionalBfs`, `Dijkstra`, `JumpPointSearch`, `RectangularSymmetryReduction` |
+| **Out of scope** | Any-angle float paths; multi-agent; preprocess acceleration (see other groups) |
+| **Evidence bar** | Scenario pack + weighted pack + community-derived pack covered |
+| **Status** | `landed` |
+| **Sign-off** | `approved` (baseline library — no new work unless a pack forces it) |
+| **Roadmap action** | Maintain only; no new micro-variants without `G-BENCH` evidence |
+
+---
+
+### G-ANY-ANGLE — Any-angle grid paths
+
+| | |
+| --- | --- |
+| **Problem model** | Grid occupancy; continuous path cost; line-of-sight parents |
+| **Intended surface** | `AnyAnglePathfinder` + `AnyAngleSearchRequest` / result types |
+| **In scope (landed)** | `ThetaStar`, `LazyThetaStar`, `Anya` |
+| **Out of scope** | Exact polygonal scenes; navmesh; grid `Pathfinder` mutation |
+| **Evidence bar** | Any-angle benchmark pack covered for primary solvers |
+| **Status** | `landed` |
+| **Sign-off** | `approved` (lane complete for v0) |
+| **Roadmap action** | No new any-angle algorithm unless stress packs show a gap |
+
+---
+
+### G-CONT-EXACT — Exact continuous polygonal search
+
+| | |
+| --- | --- |
+| **Problem model** | Continuous ℝ²; polygonal obstacles; exact Euclidean shortest path |
+| **Intended surface** | `PolygonPathfinder` on `PolygonScene` |
+| **In scope (landed)** | `VisibilityGraph` (reference), `TopologicalFractureSearch` (original) |
+| **Out of scope** | Navmesh-only methods; rasterized grid A* as primary comparator |
+| **Evidence bar** | Toy polygon pack proves cost consistency; **not** yet a discriminating stress suite |
+| **Status** | `partial` (algorithms landed; evaluation too thin) |
+| **Sign-off** | `approved` (2026-07-09) — `PolygonPathfinder` stays the home for exact online polygonal solvers |
+| **Roadmap action** | After stress packs land, measure and optionally optimize TFS here |
+
+---
+
+### G-CONT-PREP — Repeated-query polygonal preprocess
+
+| | |
+| --- | --- |
+| **Problem model** | Static polygonal domain; many queries after one build |
+| **Intended surface** | `ContinuousShortestPathMap` / `PolygonShortestPathMapBuilder` (+ prepared map types) |
+| **In scope (landed)** | Continuous shortest-path map preprocess + query |
+| **Out of scope** | Dynamic obstacles; online single-query competition with VG/TFS without preprocess accounting |
+| **Evidence bar** | Capture artifact exists; promote toward Criterion-backed pack when signed |
+| **Status** | `partial` (capture-only on scorecard) |
+| **Sign-off** | `approved` (2026-07-09) — promote under Benchmark Authority with repeated-query evidence |
+| **Roadmap action** | Wave A: clearer scorecard standing + repeated-query stress pack |
+
+---
+
+### G-NAVMESH — Exact and practical navmesh routing
+
+| | |
+| --- | --- |
+| **Problem model** | Deterministic navmesh cells/portals; one-shot or prepared query |
+| **Intended surface** | `NavmeshPathfinder` / `PreparedNavmeshBuilder` (recommended: `TRAStarBuilder`) |
+| **In scope (landed)** | `Polyanya`, `ChannelSearch`, `TAStar`, `TRAStarBuilder` + waypoint/cache descendants |
+| **Out of scope** | Further waypoint policy micro-leaves by default; local steering |
+| **Evidence bar** | Navmesh packs covered for primary solvers |
+| **Status** | `landed` (practical leaf-chasing deferred) |
+| **Sign-off** | `approved` for maintenance; **reject** new policy leaves unless a pack names a gap |
+| **Roadmap action** | Park micro-descendants; reopen only with benchmark-named failure mode |
+
+---
+
+### G-DYN-GRID — Dynamic grid replanning
+
+| | |
+| --- | --- |
+| **Problem model** | Grid changes or moving goals; stateful replan |
+| **Intended surface** | `GridReplanner` / interpolated replanner traits and result surfaces |
+| **In scope (landed)** | `LifelongPlanningAStar`, `DStarLite`, `FieldDStar`, partial/fallback/moving-goal foundations |
+| **Out of scope** | Multi-agent MAPF; continuous polygonal dynamics |
+| **Evidence bar** | Replan trace packs / capture catalog; Criterion promotion optional later |
+| **Status** | `partial` (capture-heavy) |
+| **Sign-off** | `deferred` (2026-07-09) — stay capture-only for this cycle unless a later re-approval |
+| **Roadmap action** | Keep capture catalogs honest; do not spend Wave A tokens on Criterion promotion |
+
+---
+
+### G-DYN-NAV — Dynamic navmesh availability
+
+| | |
+| --- | --- |
+| **Problem model** | Known cell/portal availability changes on an existing navmesh |
+| **Intended surface** | `DynamicNavmeshState` + update traces + prepared rebuild query path |
+| **In scope (landed)** | Availability updates, rebuild-backed prepared queries |
+| **Out of scope (for now)** | Incremental geometric repair, tactical threat fields, off-mesh links, ORCA |
+| **Evidence bar** | Capture report exists; not full incremental-repair claims |
+| **Status** | `partial` |
+| **Sign-off** | `deferred` until a benchmark or product use case names a gap |
+| **Roadmap action** | No incremental-repair packet without explicit re-approval |
+
+---
+
+### G-PREP-GRID — Prepared static grid acceleration
+
+| | |
+| --- | --- |
+| **Problem model** | Static grid; build once, many queries; optional hierarchical abstraction |
+| **Intended surface** | `PreprocessedGridBuilder` / `PreparedGridSearch` |
+| **In scope (landed)** | `StaticPreparedGridBuilder` (pass-through baseline), `HPAStarBuilder` |
+| **In scope (proposed)** | Subgoal-graph foundation; optional compressed path-database research slice |
+| **Out of scope** | Dynamic map edits inside this surface; MAPF |
+| **Evidence bar** | Atlas-sized or community-derived packs; query speed vs one-shot A*/JPS; build-cost reported |
+| **Status** | `partial` (contract + HPA*; acceleration story incomplete) |
+| **Sign-off** | `approved` (2026-07-09) — Wave C default track; surface stays `PreprocessedGridBuilder` |
+| **Roadmap action** | Do not implement acceleration descendants until Wave A (and preferably Wave B) land; then subgoal-graph first |
+
+---
+
+### G-MAPF — Multi-agent pathfinding
+
+| | |
+| --- | --- |
+| **Problem model** | N agents, shared grid, conflict-free plans, validation metrics |
+| **Intended surface** | `mapf` module types: problem, plan, validator, planner trait/workflow |
+| **In scope (landed)** | Model, fixtures, validator, fixed-order starter planner |
+| **In scope (proposed)** | CBS baseline; later ECBS/ICBS only after CBS evidence; optional MAPF import shape |
+| **Out of scope** | Claiming Moving AI MAPF parity before import + honest packs; local steering (ORCA) |
+| **Evidence bar** | MAPF fixture pack + capture → real solve reports with conflicts/cost |
+| **Status** | `partial` |
+| **Sign-off** | `deferred` (2026-07-09) — not the Wave C pick this cycle; revisit after prep-grid or new goals |
+| **Roadmap action** | Maintain foundation only; no CBS packet until explicit re-approval |
+
+---
+
+### G-BENCH — Benchmark authority
+
+| | |
+| --- | --- |
+| **Problem model** | Evaluation infrastructure (not a pathfinding algorithm) |
+| **Intended surface** | Scenario packs + capture examples + report schema + scorecard/tracker/atlas; later standing/diff summaries |
+| **In scope** | Promote capture-only → covered where justified; stress packs; portfolio / candidate-wave reports; provenance discipline |
+| **Out of scope** | Hosted leaderboard, online submission service, scraping raw third-party dumps without Condor-owned subsets |
+| **Evidence bar** | Scorecard rows honest; new packs machine-capturable; compare tools usable |
+| **Status** | `partial` (strong harness; weak stress discrimination on continuous + prep lanes) |
+| **Sign-off** | `approved` (2026-07-09) — **primary Wave A track** |
+| **Roadmap action** | Active: packs, portfolio reports, scorecard honesty; no hosted leaderboard |
+
+#### G-BENCH intended deliverables (when approved)
+
+1. Scenario-pack and report-schema expectations for the next wave (doc + examples).
+2. Continuous stress pack(s) for polygonal scenes (see `G-CONT-STRESS`).
+3. Promote selected capture-only rows (priority: ContinuousShortestPathMap, prepared grid / HPA*).
+4. Portfolio / incumbent-vs-candidate summaries that can evolve toward standings.
+5. Keep tracker/scorecard/stability matrix paths consistent after each pack lands.
+
+---
+
+### G-CONT-STRESS — Continuous and original-algo stress corpora
+
+| | |
+| --- | --- |
+| **Problem model** | Same as `G-CONT-EXACT` / `G-CONT-PREP`, but **fixture design** as the product |
+| **Intended surface** | Condor-owned polygon (and optional multi-view) fixture packs under `fixtures/` + capture pipeline |
+| **In scope (proposed families)** | |
+| | `macro-boulder-open` — few huge obstacles, long free space (TFS thesis) |
+| | `u-trap-arena` — deep local minima for bottom-up search |
+| | `pillar-forest` — dense vertex fields (expected VG/TFS pain) |
+| | `repeated-query-static` — one build, many S–G pairs (SPM lane) |
+| **Out of scope** | Redistributing third-party maps without license/provenance; mixing navmesh and raw polygons in one pack without adapters |
+| **Evidence bar** | Packs discriminate algorithms (not all ties); path-cost consistency vs VG where exact |
+| **Status** | `proposed` |
+| **Sign-off** | `approved` (2026-07-09) — Condor-owned families + provenance line; family list as written |
+| **Roadmap action** | Wave A companion to `G-BENCH`; required before declaring TFS wins/losses |
+
+---
+
+### G-CONT-ORIG — Original continuous algorithm program
+
+| | |
+| --- | --- |
+| **Problem model** | Exact continuous polygonal; research-derived solvers on `PolygonPathfinder` |
+| **Intended surface** | Stay on `PolygonPathfinder` (no new trait unless sign-off revises this) |
+| **In scope (landed)** | `TopologicalFractureSearch` (TFS) |
+| **In scope (proposed)** | TFS engineering loop driven by stress metrics; optional `SilhouetteDiffractionAStar` (SDA*) from `docs/exp-algo.md` |
+| **Out of scope (for now)** | BIHR / harmonic boundary methods until continuous substrate + packs are mature |
+| **Evidence bar** | On `G-CONT-STRESS` packs: cost match vs VG where claimed exact; nodes/time/memory proxy recorded; keep/revert logged |
+| **Status** | `partial` (TFS code exists; proof incomplete — toy pack favors VG) |
+| **Sign-off** | `approved` (2026-07-09) — measure TFS on stress packs before any new original (SDA*/BIHR) |
+| **Roadmap action** | Wave B after Wave A packs exist; TFS engineering only with keep/revert evidence |
+
+Known baseline fact to preserve honesty:
+
+- On `polygon-scene-pack-v0-alpha` (6 starter scenes), VisibilityGraph is faster
+  on 6/6 scenarios with matching path costs. That **does not** falsify TFS’s
+  macro-obstacle thesis; it shows the current pack is not discriminating.
+
+---
+
+### G-LAB-V2 — Condor Lab inspection
+
+| | |
+| --- | --- |
+| **Problem model** | Human inspection of catalogs, traces, paths, and diffs |
+| **Intended surface** | `condor_lab` / `condor-lab` binary (extend existing TUI) |
+| **In scope (landed)** | Read-only catalog browsing (scorecard, tracker, atlas, portfolio) |
+| **In scope (proposed)** | Trace playback; benchmark diff; path/corridor views; regenerate-evidence commands |
+| **Out of scope (for now)** | WASM/graphical lab before terminal workflow proves the data model |
+| **Evidence bar** | Lab can show a Wave A pack result and a pairwise diff without editing artifacts by hand |
+| **Status** | `partial` |
+| **Sign-off** | `deferred` (2026-07-09) — not Wave C this cycle; small Lab tweaks only if Wave A needs them |
+| **Roadmap action** | Revisit after prep-grid or when demos need trace playback |
+
+---
+
+### G-STEER — Local avoidance (adjacent layer)
+
+| | |
+| --- | --- |
+| **Problem model** | Multi-agent local velocity adjustment (ORCA/RVO); not global pathfinding |
+| **Intended surface** | **Not yet defined** — must not be stuffed into `Pathfinder` or MAPF CBS |
+| **In scope** | Deferred research only |
+| **Out of scope** | Implementation until MAPF or game integration demands it |
+| **Status** | `deferred` |
+| **Sign-off** | `deferred` |
+| **Roadmap action** | Do not implement in this roadmap wave |
+
+---
+
+## 4. Execution waves (after sign-off)
+
+Waves are **ordered delivery**, not parallel chaos. Start a wave only when its
+required groups are `approved`.
+
+### Wave A — Measure first (Benchmark Authority + stress)
+
+**Requires sign-off:** `G-BENCH`, `G-CONT-STRESS`, and preferably `G-CONT-PREP`
+
+| Packet theme | Group | Outcome |
+| --- | --- | --- |
+| Scenario-pack / report expectations doc | `G-BENCH` | Next-wave schema honesty |
+| Continuous stress packs | `G-CONT-STRESS` | Discriminating polygonal families |
+| VG vs TFS vs SPM portfolio on stress packs | `G-BENCH` + `G-CONT-EXACT` + `G-CONT-PREP` | Comparable reports |
+| Promote ContinuousShortestPathMap evidence | `G-CONT-PREP` | Clearer scorecard standing |
+| Promote prepared-grid / HPA* evidence | `G-PREP-GRID` | Acceleration claims become checkable |
+| Optional: atlas-scale grid portfolio (A*/JPS/HPA*) | `G-BENCH` + `G-GRID` + `G-PREP-GRID` | Large-map signal |
+
+**Do not** open new original algorithms or MAPF CBS mid-wave without a new
+sign-off.
+
+### Wave B — Original continuous proof
+
+**Requires sign-off:** `G-CONT-ORIG` (and Wave A packs available)
+
+| Packet theme | Group | Outcome |
+| --- | --- | --- |
+| TFS metric surface (fractures, anchors, memory proxy) | `G-CONT-ORIG` | Keep/revert knobs |
+| TFS engineering keep/revert cycles | `G-CONT-ORIG` | Only changes that win on stress families |
+| Optional SDA* only if packs show an open niche | `G-CONT-ORIG` | Second original, still on `PolygonPathfinder` |
+| Scorecard family: “where Condor originals win” | `G-BENCH` | Public honesty |
+
+### Wave C — One major capability (pick after Wave A)
+
+**Chosen (2026-07-09):** **C1 Prepared-grid acceleration** (`G-PREP-GRID`).
+
+| Option | Sign-off group | This cycle |
+| --- | --- | --- |
+| **C1 Prepared-grid acceleration** | `G-PREP-GRID` | **Selected** — subgoal-graph foundation on `PreprocessedGridBuilder` after Wave A/B |
+| **C2 MAPF CBS** | `G-MAPF` | Deferred |
+| **C3 Lab v2** | `G-LAB-V2` | Deferred |
+
+Do not start C1 implementation until Wave A can measure prepared-grid wins
+(and Wave B TFS work is either done or explicitly paused).
+
+### Explicit non-goals for this roadmap cycle
+
+- Hosted leaderboards or submission services
+- TRA* waypoint policy leaf chains
+- BIHR / exotic continuous methods before stress packs exist
+- ORCA/local steering as part of shortest-path APIs
+- Claiming upstream Moving AI / Iron Harvest parity without Condor-owned subsets
+  and provenance
+
+## 5. Sign-off checklist (session 2026-07-09)
+
+```text
+[x] G-BENCH        Benchmark Authority            approved 2026-07-09  (Wave A)
+[x] G-CONT-STRESS  Continuous stress corpora      approved 2026-07-09  (Wave A)
+[x] G-CONT-PREP    Repeated-query polygonal       approved 2026-07-09  (Wave A)
+[x] G-CONT-EXACT   Exact polygonal surface home   approved 2026-07-09
+[x] G-CONT-ORIG    Original continuous program    approved 2026-07-09  (Wave B)
+[x] G-PREP-GRID    Prepared-grid acceleration     approved 2026-07-09  (Wave C default)
+[ ] G-MAPF         MAPF CBS lane                  deferred this cycle
+[ ] G-LAB-V2       Condor Lab inspection          deferred this cycle
+[ ] G-DYN-GRID     Replanning Criterion promotion deferred this cycle
+[ ] G-DYN-NAV      Dynamic navmesh extensions     deferred
+[ ] G-STEER        Local avoidance                deferred
+```
+
+**Session decisions (plain language):**
+
+- Goal: prove solvers honestly (measurement first).
+- TFS: measure fairly on stress packs before new originals.
+- After measurement: faster static grid queries (prepared-grid / subgoal), not MAPF or Lab v2.
+
+Landed baselines (no re-approval needed unless scope changes):
+
+- `G-GRID`, `G-ANY-ANGLE`, `G-NAVMESH` (maintenance only)
+
+## 6. First implementation session (now unblocked)
+
+1. ~~Sign off Wave A / B / C defaults~~ done 2026-07-09.
+2. Emit bounded specs only for **Wave A**: stress packs + portfolio capture +
+   SPM/prepared-grid evidence promotion (`G-BENCH`, `G-CONT-STRESS`, `G-CONT-PREP`).
+3. Do **not** open MAPF CBS, Lab v2, subgoal-graph, or SDA* until their wave.
+4. Keep `loops/` and `specs/` packets citing group ids (`G-BENCH`, …).
+
+## 7. Relation to earlier plans
+
+| Document | Role vs this roadmap |
+| --- | --- |
+| `docs/grand-plan-v0.md` | Historical first post-adapter wave (landed) |
+| `docs/grand-plan-v1.md` | Historical any-angle / Field D* / TRA* leaf chain |
+| `docs/grand-plan-v2.md` | Immediate position after foundations; this file expands it |
+| `docs/suggestions_1.md` / `suggestions_2.md` | Product ideas; not binding without group sign-off |
+| `docs/exp-algo.md` | TFS / SDA* / BIHR research intake for `G-CONT-ORIG` |
+| `docs/continuous-competitor-portfolio-v0.md` | Continuous comparator staging for `G-CONT-*` |
+| `docs/community-benchmark-derived-research-v0.md` | Stress-family design notes for `G-BENCH` / corpus |
+
+When this roadmap and an older grand-plan delta disagree, **this file wins**
+for “what we build next,” provided the sign-off board is kept current.
