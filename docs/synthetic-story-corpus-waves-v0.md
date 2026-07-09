@@ -144,6 +144,9 @@ They can run after current mainline or interleaved with Criterion promotion.
 
 ### Corpus Wave S1 — Grid story lab packs (multi-query) ★ highest ROI
 
+**Status:** **landed (lab)** — `story-grid-lab-pack-v0-alpha` (120 scenarios, 6 families),
+`docs/story-when-which-grid-algo-v0.md`. Open-field gate is A\* vs BFS (candid JPS rewrite).
+
 **Intent:** stop one-query-per-map ranking noise; make grid algos comparable by family.
 
 Build **Condor-owned** packs (extend generators + new seeds), size class `lab`→`stress`:

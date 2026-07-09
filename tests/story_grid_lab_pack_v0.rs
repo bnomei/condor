@@ -3,7 +3,7 @@ use condor::{AStar, Bfs, Pathfinder, RectangularSymmetryReduction};
 use std::collections::BTreeMap;
 
 #[test]
-fn story_grid_lab_pack_loads_three_families() {
+fn story_grid_lab_pack_loads_six_families() {
     let pack = load_story_grid_lab_pack().expect("story lab pack should load");
     assert_eq!(pack.pack_id, "story-grid-lab-pack-v0-alpha");
     assert_eq!(pack.scenarios.len(), 120);
@@ -76,6 +76,57 @@ fn story_rooms_rsr_or_astar_costs_match() {
         assert!(r.is_found(), "{}", s.scenario_id);
         assert_eq!(a.stats.path_cost, r.stats.path_cost, "{}", s.scenario_id);
     }
+}
+
+#[test]
+fn story_comb_choke_maze_have_structure() {
+    let pack = load_story_grid_lab_pack().expect("load");
+    let comb = pack
+        .scenarios
+        .iter()
+        .find(|s| s.family == "story-comb-traps")
+        .expect("comb");
+    let comb_blocked = (0..comb.height)
+        .flat_map(|y| (0..comb.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| !comb.grid.is_walkable(condor::Point::new(x, y)))
+        .count();
+    assert!(
+        comb_blocked > 50,
+        "comb teeth should block cells ({comb_blocked})"
+    );
+
+    let choke = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-choke")
+        .collect::<Vec<_>>();
+    let mut cross = 0usize;
+    for s in &choke {
+        let left = s.request.start.x < 48;
+        let goal_left = s.request.goal.x < 48;
+        if left != goal_left {
+            cross += 1;
+        }
+    }
+    assert!(
+        cross * 2 >= choke.len(),
+        "majority of choke queries should cross gap (cross={cross}/{})",
+        choke.len()
+    );
+
+    let maze = pack
+        .scenarios
+        .iter()
+        .find(|s| s.family == "story-maze")
+        .expect("maze");
+    let maze_blocked = (0..maze.height)
+        .flat_map(|y| (0..maze.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| !maze.grid.is_walkable(condor::Point::new(x, y)))
+        .count();
+    assert!(
+        maze_blocked > 100,
+        "maze layout should be structured ({maze_blocked})"
+    );
 }
 
 #[test]
