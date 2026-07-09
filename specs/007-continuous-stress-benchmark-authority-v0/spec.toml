@@ -1,0 +1,10 @@
+spec_id = "007-continuous-stress-benchmark-authority-v0"
+name = "Continuous Stress Benchmark Authority v0"
+depends_on = ["006-continuous-stress-pack-v0", "005-benchmark-progress-tracker"]
+global_scope = ["src/", "benches/", "examples/", "tests/", "docs/", "artifacts/", "README.md"]
+spec_kind = "feature"
+execution_policy = "pause-after-done"
+fanout_policy = "serial"
+human_checkpoint = "none"
+commit_policy = "after-validation"
+review_policy = "required"

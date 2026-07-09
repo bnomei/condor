@@ -1,0 +1,10 @@
+spec_id = "009-subgoal-graph-foundation-v0"
+name = "Subgoal Graph Foundation v0"
+depends_on = ["002-preprocessed-grid-foundation"]
+global_scope = ["src/", "tests/", "examples/", "docs/", "artifacts/", "README.md"]
+spec_kind = "feature"
+execution_policy = "pause-after-done"
+fanout_policy = "serial"
+human_checkpoint = "none"
+commit_policy = "after-validation"
+review_policy = "required"
