@@ -47,7 +47,11 @@ fn benchmark_scorecard_rows_are_stable() {
         repeated_row.capture_target,
         Some("capture_continuous_shortest_path_map_report")
     );
-    assert!(repeated_row.gap_note.is_none());
+    assert!(
+        repeated_row
+            .gap_note
+            .is_some_and(|note| note.contains("SPM stress capture still deferred"))
+    );
     assert!(repeated_row.rationale.contains("preprocess-once"));
     let navmesh_row = rows
         .iter()

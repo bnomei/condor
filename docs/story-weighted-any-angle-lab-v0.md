@@ -26,3 +26,12 @@ Gate: on open lab, Anya Euclidean cost is often strictly below 4-way A* hop-coun
 ## Honesty
 
 Lab-scale Condor packs only. Do not claim literature-scale any-angle percentages from these alone.
+
+Timing artifacts:
+
+```sh
+cargo run --example seed_story_lab_reports
+cargo run --example seed_any_angle_lab_reports
+```
+
+Seeded slopes are synthetic; path costs come from live solvers. Scorecard status for any-angle remains **capture-only** until wall-clock Criterion.

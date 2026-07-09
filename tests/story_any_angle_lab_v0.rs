@@ -78,4 +78,49 @@ fn any_angle_open_often_shorter_than_four_way_astar_hops() {
         "any-angle should beat hop-count on diagonal-heavy opens ({shorter}/{})",
         open.len()
     );
+
+    // Anya and Theta* agree on open-lab Euclidean costs (tight portfolio identity).
+    for s in &open {
+        let anya = Anya.search(&s.grid, s.request);
+        let theta = ThetaStar.search(&s.grid, s.request);
+        let ac = anya.stats.path_cost.expect("anya");
+        let tc = theta.stats.path_cost.expect("theta");
+        assert!(
+            (ac - tc).abs() <= 1e-3,
+            "Anya vs Theta* cost mismatch on {}: {ac} vs {tc}",
+            s.scenario_id
+        );
+    }
+}
+
+#[test]
+fn any_angle_walls_found_and_not_longer_than_hop_count() {
+    let pack = load_any_angle_benchmark_pack().expect("load");
+    let walls: Vec<_> = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-any-angle-walls")
+        .collect();
+    assert_eq!(walls.len(), 8);
+    assert!(walls.iter().any(|s| {
+        (0..s.height)
+            .flat_map(|y| (0..s.width).map(move |x| (x, y)))
+            .any(|(x, y)| !s.grid.is_walkable(Point::new(x, y)))
+    }));
+
+    for s in &walls {
+        let anya = Anya.search(&s.grid, s.request);
+        assert!(anya.is_found(), "{}", s.scenario_id);
+        let anya_cost = anya.stats.path_cost.expect("anya");
+        let start = Point::new(s.request.start.x as usize, s.request.start.y as usize);
+        let goal = Point::new(s.request.goal.x as usize, s.request.goal.y as usize);
+        let grid_result = AStar.search(&s.grid, SearchRequest::new(start, goal));
+        assert!(grid_result.is_found(), "{}", s.scenario_id);
+        let hops = grid_result.stats.path_cost.expect("hops") as f64;
+        assert!(
+            anya_cost <= hops + 1e-6,
+            "Anya cost {anya_cost} > hops {hops} on wall scenario {}",
+            s.scenario_id
+        );
+    }
 }

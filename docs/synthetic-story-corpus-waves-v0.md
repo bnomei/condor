@@ -144,8 +144,10 @@ They can run after current mainline or interleaved with Criterion promotion.
 
 ### Corpus Wave S1 — Grid story lab packs (multi-query) ★ highest ROI
 
-**Status:** **landed (lab)** — `story-grid-lab-pack-v0-alpha` (120 scenarios, 6 families),
+**Status:** **complete (lab bar)** — `story-grid-lab-pack-v0-alpha` (120 lab + 8 stress
+open-field-128), six lab families + stress-nightly dual size,
 `docs/story-when-which-grid-algo-v0.md`. Open-field gate is A\* vs BFS (candid JPS rewrite).
+Specs: `specs/011-story-grid-lab-v0/`.
 
 **Intent:** stop one-query-per-map ranking noise; make grid algos comparable by family.
 
@@ -192,8 +194,9 @@ Build **Condor-owned** packs (extend generators + new seeds), size class `lab`�
 
 ### Corpus Wave S2 — Weighted + any-angle story (fill weak lanes)
 
-**Status:** **landed (lab)** — `story-weighted-lab-pack-v0-alpha` + any-angle 64² families
-in `any_angle_benchmark_pack_v0.toml`. See `docs/story-weighted-any-angle-lab-v0.md`.
+**Status:** **complete (lab bar)** — `story-weighted-lab-pack-v0-alpha` + any-angle 64² families
+in `any_angle_benchmark_pack_v0.toml`. See `docs/story-weighted-any-angle-lab-v0.md`
+(spec: `specs/012-story-weighted-any-angle-v0/`).
 
 **Intent:** stop explaining Dijkstra/Anya with toys only.
 
@@ -212,9 +215,9 @@ in `any_angle_benchmark_pack_v0.toml`. See `docs/story-weighted-any-angle-lab-v0
 
 ### Corpus Wave S3 — Continuous / original-algo story depth
 
-**Status:** **landed (lab depth)** — stress pack expanded to 17 scenes with denser
+**Status:** **complete (lab bar)** — stress pack expanded to 17 scenes with denser
 pillar anti-thesis, macro/slalom/repeated-query growth, and
-`docs/story-continuous-tfs-v0.md`.
+`docs/story-continuous-tfs-v0.md` (spec: `specs/013-story-continuous-depth-v0/`).
 
 **Intent:** make VG vs TFS (and SPM) explainable beyond smoke.
 

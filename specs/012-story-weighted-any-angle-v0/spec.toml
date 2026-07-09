@@ -1,0 +1,10 @@
+spec_id = "012-story-weighted-any-angle-v0"
+name = "Story Weighted + Any-Angle Lab v0"
+depends_on = ["010-story-family-contract-v0"]
+global_scope = ["src/", "fixtures/", "tests/", "examples/", "docs/", "artifacts/", "specs/012-story-weighted-any-angle-v0/"]
+spec_kind = "feature"
+execution_policy = "pause-after-done"
+fanout_policy = "serial"
+human_checkpoint = "none"
+commit_policy = "after-validation"
+review_policy = "required"

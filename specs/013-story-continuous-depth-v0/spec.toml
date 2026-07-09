@@ -1,0 +1,10 @@
+spec_id = "013-story-continuous-depth-v0"
+name = "Story Continuous TFS Depth v0"
+depends_on = ["006-continuous-stress-pack-v0", "010-story-family-contract-v0"]
+global_scope = ["src/", "fixtures/", "tests/", "examples/", "docs/", "artifacts/", "specs/013-story-continuous-depth-v0/"]
+spec_kind = "feature"
+execution_policy = "pause-after-done"
+fanout_policy = "serial"
+human_checkpoint = "none"
+commit_policy = "after-validation"
+review_policy = "required"
