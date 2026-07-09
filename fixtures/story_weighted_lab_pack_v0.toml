@@ -615,18 +615,17 @@ width = 24
 height = 2
 cost = 12
 
-
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q01"
 family = "story-weighted-traps"
 slice = "story-lab"
 generator = "open-field"
 map_id = "weighted-traps-32x20"
-difficulty_bucket = "long"
+difficulty_bucket = "short"
 width = 32
 height = 20
-start = [0, 0]
-goal = [31, 0]
+start = [0, 10]
+goal = [31, 10]
 movement_model = "4-way"
 cost_model = "weighted"
 benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
@@ -637,7 +636,6 @@ y = 9
 width = 24
 height = 2
 cost = 12
-
 
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q02"
@@ -645,11 +643,11 @@ family = "story-weighted-traps"
 slice = "story-lab"
 generator = "open-field"
 map_id = "weighted-traps-32x20"
-difficulty_bucket = "long"
+difficulty_bucket = "short"
 width = 32
 height = 20
-start = [0, 19]
-goal = [31, 19]
+start = [1, 9]
+goal = [30, 9]
 movement_model = "4-way"
 cost_model = "weighted"
 benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
@@ -660,7 +658,6 @@ y = 9
 width = 24
 height = 2
 cost = 12
-
 
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q03"
@@ -684,7 +681,6 @@ width = 24
 height = 2
 cost = 12
 
-
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q04"
 family = "story-weighted-traps"
@@ -706,7 +702,6 @@ y = 9
 width = 24
 height = 2
 cost = 12
-
 
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q05"
@@ -730,7 +725,6 @@ width = 24
 height = 2
 cost = 12
 
-
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q06"
 family = "story-weighted-traps"
@@ -740,8 +734,8 @@ map_id = "weighted-traps-32x20"
 difficulty_bucket = "medium"
 width = 32
 height = 20
-start = [0, 5]
-goal = [31, 15]
+start = [0, 8]
+goal = [31, 11]
 movement_model = "4-way"
 cost_model = "weighted"
 benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
@@ -752,7 +746,6 @@ y = 9
 width = 24
 height = 2
 cost = 12
-
 
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q07"
@@ -776,17 +769,82 @@ width = 24
 height = 2
 cost = 12
 
-
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q08"
 family = "story-weighted-traps"
 slice = "story-lab"
 generator = "open-field"
 map_id = "weighted-traps-32x20"
-difficulty_bucket = "long"
+difficulty_bucket = "medium"
 width = 32
 height = 20
-start = [0, 0]
+start = [0, 10]
+goal = [31, 8]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q09"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "short"
+width = 32
+height = 20
+start = [3, 9]
+goal = [28, 10]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q10"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "short"
+width = 32
+height = 20
+start = [0, 9]
+goal = [20, 9]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q11"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "medium"
+width = 32
+height = 20
+start = [0, 10]
 goal = [31, 19]
 movement_model = "4-way"
 cost_model = "weighted"
@@ -799,55 +857,8 @@ width = 24
 height = 2
 cost = 12
 
-
 [[scenarios]]
-scenario_id = "weighted-traps-32x20-q09"
-family = "story-weighted-traps"
-slice = "story-lab"
-generator = "open-field"
-map_id = "weighted-traps-32x20"
-difficulty_bucket = "long"
-width = 32
-height = 20
-start = [0, 19]
-goal = [31, 0]
-movement_model = "4-way"
-cost_model = "weighted"
-benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
-
-[[scenarios.cost_rectangles]]
-x = 4
-y = 9
-width = 24
-height = 2
-cost = 12
-
-
-[[scenarios]]
-scenario_id = "weighted-traps-32x20-q10"
-family = "story-weighted-traps"
-slice = "story-lab"
-generator = "open-field"
-map_id = "weighted-traps-32x20"
-difficulty_bucket = "medium"
-width = 32
-height = 20
-start = [5, 0]
-goal = [25, 19]
-movement_model = "4-way"
-cost_model = "weighted"
-benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
-
-[[scenarios.cost_rectangles]]
-x = 4
-y = 9
-width = 24
-height = 2
-cost = 12
-
-
-[[scenarios]]
-scenario_id = "weighted-traps-32x20-q11"
+scenario_id = "weighted-traps-32x20-q12"
 family = "story-weighted-traps"
 slice = "story-lab"
 generator = "open-field"
@@ -855,8 +866,8 @@ map_id = "weighted-traps-32x20"
 difficulty_bucket = "short"
 width = 32
 height = 20
-start = [0, 10]
-goal = [31, 10]
+start = [0, 8]
+goal = [31, 9]
 movement_model = "4-way"
 cost_model = "weighted"
 benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
@@ -867,30 +878,6 @@ y = 9
 width = 24
 height = 2
 cost = 12
-
-
-[[scenarios]]
-scenario_id = "weighted-traps-32x20-q12"
-family = "story-weighted-traps"
-slice = "story-lab"
-generator = "open-field"
-map_id = "weighted-traps-32x20"
-difficulty_bucket = "medium"
-width = 32
-height = 20
-start = [3, 3]
-goal = [28, 16]
-movement_model = "4-way"
-cost_model = "weighted"
-benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
-
-[[scenarios.cost_rectangles]]
-x = 4
-y = 9
-width = 24
-height = 2
-cost = 12
-
 
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q13"
@@ -898,11 +885,11 @@ family = "story-weighted-traps"
 slice = "story-lab"
 generator = "open-field"
 map_id = "weighted-traps-32x20"
-difficulty_bucket = "long"
+difficulty_bucket = "short"
 width = 32
 height = 20
-start = [0, 2]
-goal = [31, 17]
+start = [2, 10]
+goal = [29, 9]
 movement_model = "4-way"
 cost_model = "weighted"
 benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
@@ -913,7 +900,6 @@ y = 9
 width = 24
 height = 2
 cost = 12
-
 
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q14"
@@ -924,7 +910,7 @@ map_id = "weighted-traps-32x20"
 difficulty_bucket = "short"
 width = 32
 height = 20
-start = [8, 9]
+start = [0, 9]
 goal = [24, 9]
 movement_model = "4-way"
 cost_model = "weighted"
@@ -937,18 +923,17 @@ width = 24
 height = 2
 cost = 12
 
-
 [[scenarios]]
 scenario_id = "weighted-traps-32x20-q15"
 family = "story-weighted-traps"
 slice = "story-lab"
 generator = "open-field"
 map_id = "weighted-traps-32x20"
-difficulty_bucket = "medium"
+difficulty_bucket = "short"
 width = 32
 height = 20
-start = [0, 9]
-goal = [20, 0]
+start = [1, 10]
+goal = [30, 9]
 movement_model = "4-way"
 cost_model = "weighted"
 benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"

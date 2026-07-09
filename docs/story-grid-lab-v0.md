@@ -36,6 +36,9 @@ Stress open-field (`ci_policy = stress-nightly`):
 CONDOR_STORY_STRESS=1 cargo test --test story_grid_lab_pack_v0 -- --ignored
 ```
 
+Both the env var **and** `--ignored` are required. Default Criterion baseline also
+skips `story-open-field-stress` unless `CONDOR_STORY_STRESS=1`.
+
 ## Honesty
 
 Condor lab story pack only. Not Moving AI parity. Wall-clock Criterion capture is optional; expansion gates use `visited_nodes`.

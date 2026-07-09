@@ -19,10 +19,10 @@
     },
     {
       "story_id": "grid-story-weighted-bands-lab",
-      "thesis": "Weighted vertical bands require cost-aware search; Dijkstra and A* agree on cost.",
+      "thesis": "Weighted vertical bands: Dijkstra/A* agree; cost exceeds hop-distance by ≥15% on ≥50% of multi-query samples.",
       "primary_algos": "Dijkstra,AStar",
       "counter_algos": "Bfs",
-      "fail_if": "Only hop-count distances remain optimal for most multi-query samples.",
+      "fail_if": "Weighted cost fails ≥50%/≥15% relative excess vs manhattan hops, or Dijkstra/A* costs disagree.",
       "size_class": "lab",
       "query_policy": "multi-bucket",
       "provenance": "condor-authored",
@@ -34,10 +34,10 @@
     },
     {
       "story_id": "grid-story-weighted-traps-lab",
-      "thesis": "Expensive short corridors vs cheap detours change optimal path cost vs hop-count.",
+      "thesis": "Expensive short corridors vs cheap detours: majority of multi-query samples have weighted cost > hop-distance.",
       "primary_algos": "Dijkstra,AStar",
       "counter_algos": "Bfs",
-      "fail_if": "No query has weighted cost greater than manhattan hop-distance.",
+      "fail_if": "Fewer than half of trap queries have weighted cost greater than manhattan hop-distance.",
       "size_class": "lab",
       "query_policy": "multi-bucket",
       "provenance": "condor-authored",
@@ -49,10 +49,10 @@
     },
     {
       "story_id": "grid-story-any-angle-open-lab",
-      "thesis": "Any-angle open 64x64 paths are often shorter than 4-way hop-count paths.",
+      "thesis": "Any-angle open 64x64 paths are ≥15% shorter than 4-way hop-count on ≥50% of multi-query samples; Anya and Theta* agree.",
       "primary_algos": "Anya,ThetaStar",
       "counter_algos": "AStar",
-      "fail_if": "Remains only 10x10 smoke while claiming literature-scale gains.",
+      "fail_if": "Fails ≥50%/≥15% relative shortening vs hop-count, or Anya/Theta* costs disagree.",
       "size_class": "lab",
       "query_policy": "multi-bucket",
       "provenance": "condor-authored",
@@ -64,10 +64,10 @@
     },
     {
       "story_id": "grid-story-any-angle-walls-lab",
-      "thesis": "Any-angle LOS detours around walls on 64x64 multi-query lab.",
-      "primary_algos": "Anya,ThetaStar,LazyThetaStar",
+      "thesis": "Wall multi-query lab: Anya/Theta* found with blocked structure; paths ≥15% shorter than hop-count on ≥50% of samples.",
+      "primary_algos": "Anya,ThetaStar",
       "counter_algos": "AStar",
-      "fail_if": "Wall scenarios remain 10x10 only.",
+      "fail_if": "Walls open/missing, solvers not found, or fails ≥50%/≥15% relative shortening vs hop-count.",
       "size_class": "lab",
       "query_policy": "multi-bucket",
       "provenance": "condor-authored",
@@ -318,7 +318,7 @@
       "doc_path": "docs/continuous-competitor-portfolio-v0.md"
     },
     {
-      "story_id": "poly-macro-boulder-seed",
+      "story_id": "poly-macro-boulder-lab",
       "thesis": "Few large obstacles and free space (TFS thesis sketch).",
       "primary_algos": "TopologicalFractureSearch",
       "counter_algos": "VisibilityGraph",
@@ -333,7 +333,7 @@
       "doc_path": "docs/story-continuous-tfs-v0.md"
     },
     {
-      "story_id": "poly-pillar-forest-seed",
+      "story_id": "poly-pillar-forest-lab",
       "thesis": "Dense small obstacles as anti-TFS honesty family.",
       "primary_algos": "VisibilityGraph",
       "counter_algos": "TopologicalFractureSearch",
@@ -348,7 +348,7 @@
       "doc_path": "docs/story-continuous-tfs-v0.md"
     },
     {
-      "story_id": "poly-u-trap-seed",
+      "story_id": "poly-u-trap-lab",
       "thesis": "Concave U local-minimum pressure for continuous search.",
       "primary_algos": "TopologicalFractureSearch,VisibilityGraph",
       "counter_algos": "naive rubber-band without fracture",

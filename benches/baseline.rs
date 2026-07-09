@@ -66,15 +66,18 @@ fn benchmark_baseline(c: &mut Criterion) {
         .load()
         .expect("story grid lab pack should load");
     validate_pack(&story_grid_lab_pack, "uniform");
-    benchmark_pathfinder(c, &story_grid_lab_pack.scenarios, Bfs);
-    benchmark_pathfinder(c, &story_grid_lab_pack.scenarios, AStar);
-    benchmark_pathfinder(c, &story_grid_lab_pack.scenarios, BidirectionalBfs);
-    benchmark_pathfinder(c, &story_grid_lab_pack.scenarios, JumpPointSearch);
-    benchmark_pathfinder(
-        c,
-        &story_grid_lab_pack.scenarios,
-        RectangularSymmetryReduction,
-    );
+    // Stress-nightly open-field-128 is opt-in (CONDOR_STORY_STRESS=1), same as CI tests.
+    let include_story_stress = std::env::var("CONDOR_STORY_STRESS").ok().as_deref() == Some("1");
+    let story_grid_for_bench: Vec<_> = story_grid_lab_pack
+        .scenarios
+        .iter()
+        .filter(|scenario| include_story_stress || scenario.family != "story-open-field-stress")
+        .collect();
+    benchmark_pathfinder_refs(c, &story_grid_for_bench, Bfs);
+    benchmark_pathfinder_refs(c, &story_grid_for_bench, AStar);
+    benchmark_pathfinder_refs(c, &story_grid_for_bench, BidirectionalBfs);
+    benchmark_pathfinder_refs(c, &story_grid_for_bench, JumpPointSearch);
+    benchmark_pathfinder_refs(c, &story_grid_for_bench, RectangularSymmetryReduction);
 
     let story_weighted_lab_pack = ScenarioPackKind::StoryWeightedLab
         .load()
@@ -162,6 +165,15 @@ fn benchmark_baseline(c: &mut Criterion) {
 fn benchmark_pathfinder<P: Pathfinder + Copy>(
     c: &mut Criterion,
     scenarios: &[benchmark_scenario_pack::BenchmarkScenario],
+    pathfinder: P,
+) {
+    let refs: Vec<_> = scenarios.iter().collect();
+    benchmark_pathfinder_refs(c, &refs, pathfinder);
+}
+
+fn benchmark_pathfinder_refs<P: Pathfinder + Copy>(
+    c: &mut Criterion,
+    scenarios: &[&benchmark_scenario_pack::BenchmarkScenario],
     pathfinder: P,
 ) {
     for scenario in scenarios {

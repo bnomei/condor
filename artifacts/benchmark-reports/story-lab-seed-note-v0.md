@@ -1,7 +1,7 @@
 # Story lab seed note
 
 Packs:
-- `story-grid-lab-pack-v0-alpha` (120)
+- `story-grid-lab-pack-v0-alpha` (128)
 - `story-weighted-lab-pack-v0-alpha` (32)
 
 Seed command: `cargo run --example seed_story_lab_reports`

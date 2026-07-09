@@ -8,11 +8,24 @@ mod support;
 
 use condor::benchmark_scenario_pack::{ScenarioPackKind, load_story_grid_lab_pack};
 use condor::{AStar, Bfs, Pathfinder, RectangularSymmetryReduction};
+use serde::Deserialize;
 use std::collections::BTreeMap;
+use std::fs;
 use support::story_gate::{
     MIN_FRACTION, MIN_RELATIVE, assert_fraction_gate, count_blocked, median_f64,
     primary_expands_less,
 };
+
+#[derive(Debug, Deserialize)]
+struct StoryGridReport {
+    pack_id: String,
+    scenarios: Vec<StoryGridReportScenario>,
+}
+
+#[derive(Debug, Deserialize)]
+struct StoryGridReportScenario {
+    family: String,
+}
 
 #[test]
 fn story_grid_lab_pack_loads_six_families() {
@@ -41,6 +54,24 @@ fn story_grid_lab_pack_loads_six_families() {
             .scenarios
             .len(),
         128
+    );
+
+    // Public seed report must match fixture length (includes stress-nightly slice).
+    let report_path = "artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json";
+    let raw = fs::read_to_string(report_path).expect("seeded story-grid report present");
+    let report: StoryGridReport = serde_json::from_str(&raw).expect("parse story-grid report");
+    assert_eq!(report.pack_id, pack.pack_id);
+    assert_eq!(
+        report.scenarios.len(),
+        pack.scenarios.len(),
+        "story-grid report scenario count must match fixture (re-run seed_story_lab_reports)"
+    );
+    assert!(
+        report
+            .scenarios
+            .iter()
+            .any(|s| s.family == "story-open-field-stress"),
+        "story-grid report must include story-open-field-stress after G4"
     );
 }
 
@@ -259,7 +290,7 @@ fn story_choke_majority_cross_gap_and_astar_vs_bfs() {
         choke.len()
     );
 
-    // Path cost must at least pay for the lateral gap crossing on cross-gap queries.
+    // Cross-gap paths must pass through the gap column (x == 48 on this map).
     let cross_queries: Vec<_> = choke
         .iter()
         .filter(|s| {
@@ -272,12 +303,10 @@ fn story_choke_majority_cross_gap_and_astar_vs_bfs() {
     for s in &cross_queries {
         let a = AStar.search(&s.grid, s.request);
         assert!(a.is_found(), "{}", s.scenario_id);
-        let cost = a.stats.path_cost.expect("cost");
-        let man = s.request.start.x.abs_diff(s.request.goal.x)
-            + s.request.start.y.abs_diff(s.request.goal.y);
+        let path = a.path.as_ref().expect("path");
         assert!(
-            cost >= man,
-            "choke path cost {cost} < manhattan {man} on {}",
+            path.steps().iter().any(|p| p.x == 48),
+            "cross-gap path on {} should pass through gap column x=48",
             s.scenario_id
         );
     }

@@ -4,7 +4,7 @@
   "algorithm": "astar",
   "pack_id": "story-grid-lab-pack-v0-alpha",
   "manifest_path": "fixtures/story_grid_lab_pack_v0.toml",
-  "captured_at_epoch_seconds": 1783638542,
+  "captured_at_epoch_seconds": 1783640182,
   "scenarios": [
     {
       "benchmark_id": "astar/story-lab/story-open-field/open-field-96-q00",
@@ -2644,6 +2644,182 @@
         "slope_confidence_lower": 222800.0,
         "slope_confidence_upper": 222800.0,
         "median_point_estimate": 222800.0
+      }
+    },
+    {
+      "benchmark_id": "astar/story-stress/story-open-field-stress/open-field-128-q00",
+      "scenario_id": "open-field-128-q00",
+      "family": "story-open-field-stress",
+      "slice": "story-stress",
+      "map_id": "open-field-128",
+      "difficulty_bucket": "medium",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)",
+      "result_found": true,
+      "path_cost": 98.0,
+      "visited_nodes": 99,
+      "timing_ns": {
+        "slope_point_estimate": 224000.0,
+        "slope_confidence_lower": 224000.0,
+        "slope_confidence_upper": 224000.0,
+        "median_point_estimate": 224000.0
+      }
+    },
+    {
+      "benchmark_id": "astar/story-stress/story-open-field-stress/open-field-128-q01",
+      "scenario_id": "open-field-128-q01",
+      "family": "story-open-field-stress",
+      "slice": "story-stress",
+      "map_id": "open-field-128",
+      "difficulty_bucket": "short",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)",
+      "result_found": true,
+      "path_cost": 44.0,
+      "visited_nodes": 45,
+      "timing_ns": {
+        "slope_point_estimate": 225200.0,
+        "slope_confidence_lower": 225200.0,
+        "slope_confidence_upper": 225200.0,
+        "median_point_estimate": 225200.0
+      }
+    },
+    {
+      "benchmark_id": "astar/story-stress/story-open-field-stress/open-field-128-q02",
+      "scenario_id": "open-field-128-q02",
+      "family": "story-open-field-stress",
+      "slice": "story-stress",
+      "map_id": "open-field-128",
+      "difficulty_bucket": "medium",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)",
+      "result_found": true,
+      "path_cost": 116.0,
+      "visited_nodes": 117,
+      "timing_ns": {
+        "slope_point_estimate": 226400.0,
+        "slope_confidence_lower": 226400.0,
+        "slope_confidence_upper": 226400.0,
+        "median_point_estimate": 226400.0
+      }
+    },
+    {
+      "benchmark_id": "astar/story-stress/story-open-field-stress/open-field-128-q03",
+      "scenario_id": "open-field-128-q03",
+      "family": "story-open-field-stress",
+      "slice": "story-stress",
+      "map_id": "open-field-128",
+      "difficulty_bucket": "short",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)",
+      "result_found": true,
+      "path_cost": 58.0,
+      "visited_nodes": 59,
+      "timing_ns": {
+        "slope_point_estimate": 227600.0,
+        "slope_confidence_lower": 227600.0,
+        "slope_confidence_upper": 227600.0,
+        "median_point_estimate": 227600.0
+      }
+    },
+    {
+      "benchmark_id": "astar/story-stress/story-open-field-stress/open-field-128-q04",
+      "scenario_id": "open-field-128-q04",
+      "family": "story-open-field-stress",
+      "slice": "story-stress",
+      "map_id": "open-field-128",
+      "difficulty_bucket": "long",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)",
+      "result_found": true,
+      "path_cost": 154.0,
+      "visited_nodes": 155,
+      "timing_ns": {
+        "slope_point_estimate": 228800.0,
+        "slope_confidence_lower": 228800.0,
+        "slope_confidence_upper": 228800.0,
+        "median_point_estimate": 228800.0
+      }
+    },
+    {
+      "benchmark_id": "astar/story-stress/story-open-field-stress/open-field-128-q05",
+      "scenario_id": "open-field-128-q05",
+      "family": "story-open-field-stress",
+      "slice": "story-stress",
+      "map_id": "open-field-128",
+      "difficulty_bucket": "short",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)",
+      "result_found": true,
+      "path_cost": 63.0,
+      "visited_nodes": 64,
+      "timing_ns": {
+        "slope_point_estimate": 230000.0,
+        "slope_confidence_lower": 230000.0,
+        "slope_confidence_upper": 230000.0,
+        "median_point_estimate": 230000.0
+      }
+    },
+    {
+      "benchmark_id": "astar/story-stress/story-open-field-stress/open-field-128-q06",
+      "scenario_id": "open-field-128-q06",
+      "family": "story-open-field-stress",
+      "slice": "story-stress",
+      "map_id": "open-field-128",
+      "difficulty_bucket": "short",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)",
+      "result_found": true,
+      "path_cost": 72.0,
+      "visited_nodes": 73,
+      "timing_ns": {
+        "slope_point_estimate": 231200.0,
+        "slope_confidence_lower": 231200.0,
+        "slope_confidence_upper": 231200.0,
+        "median_point_estimate": 231200.0
+      }
+    },
+    {
+      "benchmark_id": "astar/story-stress/story-open-field-stress/open-field-128-q07",
+      "scenario_id": "open-field-128-q07",
+      "family": "story-open-field-stress",
+      "slice": "story-stress",
+      "map_id": "open-field-128",
+      "difficulty_bucket": "medium",
+      "width": 128,
+      "height": 128,
+      "movement_model": "4-way",
+      "cost_model": "uniform",
+      "benchmark_reason": "Stress-nightly open field 128x128 multi-query (CONDOR_STORY_STRESS=1)",
+      "result_found": true,
+      "path_cost": 101.0,
+      "visited_nodes": 102,
+      "timing_ns": {
+        "slope_point_estimate": 232400.0,
+        "slope_confidence_lower": 232400.0,
+        "slope_confidence_upper": 232400.0,
+        "median_point_estimate": 232400.0
       }
     }
   ]

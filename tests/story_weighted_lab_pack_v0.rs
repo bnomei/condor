@@ -1,6 +1,11 @@
+//! Weighted story lab pack gates (corpus S2).
+
+mod support;
+
 use condor::benchmark_scenario_pack::{ScenarioPackKind, load_story_weighted_lab_pack};
 use condor::{AStar, Dijkstra, Pathfinder};
 use std::collections::BTreeMap;
+use support::story_gate::{MIN_RELATIVE, assert_fraction_gate};
 
 #[test]
 fn story_weighted_lab_pack_loads_two_families() {
@@ -41,54 +46,53 @@ fn story_weighted_dijkstra_and_astar_agree_on_cost() {
 }
 
 #[test]
-fn story_weighted_bands_bfs_hops_often_disagree_with_weighted_cost() {
+fn story_weighted_bands_cost_exceeds_hops_by_relative_gate() {
     let pack = load_story_weighted_lab_pack().expect("load");
     let bands: Vec<_> = pack
         .scenarios
         .iter()
         .filter(|s| s.family == "story-weighted-bands")
         .collect();
-    let mut disagree = 0usize;
-    for s in &bands {
-        let d = Dijkstra.search(&s.grid, s.request);
-        let hops = s.request.start.x.abs_diff(s.request.goal.x)
-            + s.request.start.y.abs_diff(s.request.goal.y);
-        let cost = d.stats.path_cost.expect("cost");
-        if cost != hops {
-            disagree += 1;
-        }
-    }
-    assert!(
-        disagree >= bands.len() / 2,
-        "weighted bands should make cost != hop-distance often ({disagree}/{})",
-        bands.len()
+    assert_eq!(bands.len(), 16);
+
+    assert_fraction_gate(
+        "story-weighted-bands",
+        &bands,
+        |s| {
+            let d = Dijkstra.search(&s.grid, s.request);
+            let hops = s.request.start.x.abs_diff(s.request.goal.x)
+                + s.request.start.y.abs_diff(s.request.goal.y);
+            let cost = d.stats.path_cost.expect("cost");
+            let hops = hops.max(1) as f64;
+            let cost = cost as f64;
+            (cost - hops) / cost.max(1.0) >= MIN_RELATIVE
+        },
+        "weighted cost exceeds hop-distance by ≥15% on ≥50% of band queries",
     );
 }
 
 #[test]
-fn story_weighted_traps_sometimes_prefer_detour_over_expensive_short() {
-    // On trap map, expensive corridor cost 12 on middle strip; cheap path goes around.
-    // At least some queries should have optimal cost > hop-distance (uniform would be smaller).
+fn story_weighted_traps_majority_force_cost_above_hops() {
+    // Expensive corridor vs cheap detour: majority of multi-query samples should
+    // have optimal weighted cost > manhattan hop-distance (not hop-count BFS model).
     let pack = load_story_weighted_lab_pack().expect("load");
     let traps: Vec<_> = pack
         .scenarios
         .iter()
         .filter(|s| s.family == "story-weighted-traps")
         .collect();
-    let mut high_cost = 0usize;
-    for s in &traps {
-        let d = Dijkstra.search(&s.grid, s.request);
-        let hops = s.request.start.x.abs_diff(s.request.goal.x)
-            + s.request.start.y.abs_diff(s.request.goal.y);
-        let cost = d.stats.path_cost.expect("cost");
-        if cost > hops {
-            high_cost += 1;
-        }
-    }
-    // Not every sampled query hits the expensive strip; require a clear minority+ signal.
-    assert!(
-        high_cost >= 4,
-        "weighted traps should force cost > hop-distance on several queries ({high_cost}/{})",
-        traps.len()
+    assert_eq!(traps.len(), 16);
+
+    assert_fraction_gate(
+        "story-weighted-traps",
+        &traps,
+        |s| {
+            let d = Dijkstra.search(&s.grid, s.request);
+            let hops = s.request.start.x.abs_diff(s.request.goal.x)
+                + s.request.start.y.abs_diff(s.request.goal.y);
+            let cost = d.stats.path_cost.expect("cost");
+            cost > hops
+        },
+        "weighted cost > hop-distance on ≥50% of trap queries",
     );
 }
