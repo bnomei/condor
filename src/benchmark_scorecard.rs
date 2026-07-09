@@ -57,7 +57,7 @@ pub struct BenchmarkScorecardRow {
     pub rationale: &'static str,
 }
 
-const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 15] = [
+const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 17] = [
     BenchmarkScorecardRow {
         surface: "Static grid search (AStar/Bfs)",
         coverage_status: CoverageStatus::Covered,
@@ -107,6 +107,30 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 15] = [
         rationale: "VisibilityGraph polygon scene pack serves as the exact polygonal baseline.",
     },
     BenchmarkScorecardRow {
+        surface: "Continuous stress pack (VisibilityGraph)",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
+        ),
+        capture_target: Some("seed_continuous_stress_reports"),
+        gap_note: Some(
+            "Path-cost and pack identity are real; timing slopes are synthetic placeholders until wall-clock Criterion capture is checked in.",
+        ),
+        rationale: "Condor-owned continuous stress families provide discriminating VG/TFS path-cost surfaces beyond starter smoke scenes.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Continuous stress pack (TopologicalFractureSearch)",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
+        ),
+        capture_target: Some("seed_continuous_stress_reports"),
+        gap_note: Some(
+            "Path-cost and pack identity are real; timing slopes are synthetic placeholders until wall-clock Criterion capture is checked in.",
+        ),
+        rationale: "TFS stress reports share the continuous stress pack with VisibilityGraph for exact-cost portfolio comparison.",
+    },
+    BenchmarkScorecardRow {
         surface: "Repeated polygonal fixed-source queries",
         coverage_status: CoverageStatus::CaptureOnly,
         artifact_path: Some(
@@ -114,7 +138,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 15] = [
         ),
         capture_target: Some("capture_continuous_shortest_path_map_report"),
         gap_note: None,
-        rationale: "ContinuousShortestPathMap now has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse; it is not yet a Criterion-backed canonical benchmark pack.",
+        rationale: "ContinuousShortestPathMap has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse on the starter pack; Criterion-backed coverage remains deferred. Stress-family repeated-query scenes exist in polygon-scene-stress-pack-v0 for future SPM capture.",
     },
     BenchmarkScorecardRow {
         surface: "Exact navmesh routing (TRAStarBuilder/TA*)",

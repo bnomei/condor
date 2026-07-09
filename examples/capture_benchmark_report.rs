@@ -27,7 +27,7 @@ use condor::{
         load_weighted_scenario_pack,
     },
     navmesh::{NavmeshBenchmarkPack, load_navmesh_benchmark_pack},
-    polygonal::{PolygonScenePack, load_polygon_scene_pack},
+    polygonal::{PolygonScenePack, load_polygon_scene_pack, load_polygon_scene_stress_pack},
 };
 use serde::{Deserialize, Serialize};
 
@@ -37,6 +37,7 @@ const WEIGHTED_MANIFEST_PATH: &str = "fixtures/weighted_benchmark_scenario_pack_
 const COMMUNITY_DERIVED_MANIFEST_PATH: &str =
     "fixtures/community_benchmark_derived_scenario_pack_v0.toml";
 const CONTINUOUS_MANIFEST_PATH: &str = "fixtures/polygon_scene_pack_v0.toml";
+const CONTINUOUS_STRESS_MANIFEST_PATH: &str = "fixtures/polygon_scene_stress_pack_v0.toml";
 const ATLAS_MANIFEST_PATH: &str = "fixtures/atlas_scenario_pack_v0.toml";
 const NAVMESH_MANIFEST_PATH: &str = "fixtures/navmesh_benchmark_pack_v0.toml";
 const ANY_ANGLE_MANIFEST_PATH: &str = "fixtures/any_angle_benchmark_pack_v0.toml";
@@ -47,6 +48,7 @@ pub enum PackKind {
     Weighted,
     CommunityDerived,
     Continuous,
+    ContinuousStress,
     Atlas,
     Navmesh,
     AnyAngle,
@@ -245,6 +247,9 @@ fn parse_pack_kind(value: &str) -> Option<PackKind> {
             Some(PackKind::CommunityDerived)
         }
         "continuous" | "polygon-scene-pack-v0-alpha" => Some(PackKind::Continuous),
+        "continuous-stress" | "polygon-scene-stress-pack-v0-alpha" => {
+            Some(PackKind::ContinuousStress)
+        }
         "atlas" | "moving-ai-atlas-v0-alpha" => Some(PackKind::Atlas),
         "navmesh" | "navmesh-benchmark-pack-v0-alpha" => Some(PackKind::Navmesh),
         "any-angle" | "any-angle-benchmark-pack-v0-alpha" => Some(PackKind::AnyAngle),
@@ -258,6 +263,7 @@ fn pack_kind_name(pack_kind: PackKind) -> &'static str {
         PackKind::Weighted => "weighted",
         PackKind::CommunityDerived => "community-derived",
         PackKind::Continuous => "continuous",
+        PackKind::ContinuousStress => "continuous-stress",
         PackKind::Atlas => "atlas",
         PackKind::Navmesh => "navmesh",
         PackKind::AnyAngle => "any-angle",
@@ -270,6 +276,7 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
         PackKind::Weighted => WEIGHTED_MANIFEST_PATH,
         PackKind::CommunityDerived => COMMUNITY_DERIVED_MANIFEST_PATH,
         PackKind::Continuous => CONTINUOUS_MANIFEST_PATH,
+        PackKind::ContinuousStress => CONTINUOUS_STRESS_MANIFEST_PATH,
         PackKind::Atlas => ATLAS_MANIFEST_PATH,
         PackKind::Navmesh => NAVMESH_MANIFEST_PATH,
         PackKind::AnyAngle => ANY_ANGLE_MANIFEST_PATH,
@@ -277,7 +284,7 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|community-derived|continuous|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|community-derived|continuous|continuous-stress|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -320,9 +327,19 @@ pub fn capture_report(
             };
             capture_grid_report_for_pack(pack_kind, algorithm, pack, criterion_root, output_path)
         }
-        PackKind::Continuous => {
-            let pack = load_polygon_scene_pack()?;
-            capture_continuous_report_for_pack(algorithm, pack, criterion_root, output_path)
+        PackKind::Continuous | PackKind::ContinuousStress => {
+            let pack = match pack_kind {
+                PackKind::Continuous => load_polygon_scene_pack()?,
+                PackKind::ContinuousStress => load_polygon_scene_stress_pack()?,
+                _ => unreachable!("continuous arm only"),
+            };
+            capture_continuous_report_for_pack(
+                pack_kind,
+                algorithm,
+                pack,
+                criterion_root,
+                output_path,
+            )
         }
         PackKind::Navmesh => {
             let pack = load_navmesh_benchmark_pack()?;
@@ -405,6 +422,7 @@ fn capture_grid_report_for_pack(
 }
 
 fn capture_continuous_report_for_pack(
+    pack_kind: PackKind,
     algorithm: AlgorithmKind,
     pack: PolygonScenePack,
     criterion_root: &Path,
@@ -464,7 +482,7 @@ fn capture_continuous_report_for_pack(
         benchmark_command: BENCHMARK_COMMAND.to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id: pack.pack_id,
-        manifest_path: CONTINUOUS_MANIFEST_PATH.to_string(),
+        manifest_path: manifest_path(pack_kind).to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
         scenarios,
     };
@@ -615,6 +633,7 @@ fn pack_id_for_kind(pack_kind: PackKind) -> Result<String, Box<dyn Error>> {
         PackKind::CommunityDerived => Ok(load_community_benchmark_derived_scenario_pack()?.pack_id),
         PackKind::Atlas => Ok(load_atlas_scenario_pack()?.pack_id),
         PackKind::Continuous => Ok(load_polygon_scene_pack()?.pack_id),
+        PackKind::ContinuousStress => Ok(load_polygon_scene_stress_pack()?.pack_id),
         PackKind::Navmesh => Ok(load_navmesh_benchmark_pack()?.pack_id),
         PackKind::AnyAngle => Ok(load_any_angle_benchmark_pack()?.pack_id),
     }
@@ -707,7 +726,7 @@ impl AlgorithmKind {
             PackKind::Uniform | PackKind::Atlas => Self::Bfs,
             PackKind::CommunityDerived => Self::AStar,
             PackKind::Weighted => Self::Dijkstra,
-            PackKind::Continuous => Self::VisibilityGraph,
+            PackKind::Continuous | PackKind::ContinuousStress => Self::VisibilityGraph,
             PackKind::Navmesh => Self::TRAStar,
             PackKind::AnyAngle => Self::ThetaStar,
         }
@@ -732,7 +751,7 @@ impl AlgorithmKind {
                     | Self::RectangularSymmetryReduction
             ),
             PackKind::Weighted => matches!(self, Self::Dijkstra | Self::AStar),
-            PackKind::Continuous => matches!(
+            PackKind::Continuous | PackKind::ContinuousStress => matches!(
                 self,
                 Self::VisibilityGraph | Self::TopologicalFractureSearch
             ),

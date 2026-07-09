@@ -15,7 +15,10 @@ use condor::{
     any_angle::{AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, load_any_angle_benchmark_pack},
     benchmark_scenario_pack::{self, BenchmarkScenarioPack, ScenarioPackKind},
     navmesh::{NavmeshBenchmarkPack, NavmeshBenchmarkScenario, load_navmesh_benchmark_pack},
-    polygonal::{PolygonSceneFixture, PolygonScenePack, load_polygon_scene_pack},
+    polygonal::{
+        PolygonSceneFixture, PolygonScenePack, load_polygon_scene_pack,
+        load_polygon_scene_stress_pack,
+    },
 };
 use criterion::{Criterion, criterion_group, criterion_main};
 
@@ -63,6 +66,12 @@ fn benchmark_baseline(c: &mut Criterion) {
     validate_polygon_pack(&continuous_pack);
     benchmark_polygon_pathfinder(c, &continuous_pack.scenes, VisibilityGraph);
     benchmark_polygon_pathfinder(c, &continuous_pack.scenes, TopologicalFractureSearch);
+
+    let continuous_stress_pack =
+        load_polygon_scene_stress_pack().expect("polygon stress pack should load");
+    validate_polygon_pack(&continuous_stress_pack);
+    benchmark_polygon_pathfinder(c, &continuous_stress_pack.scenes, VisibilityGraph);
+    benchmark_polygon_pathfinder(c, &continuous_stress_pack.scenes, TopologicalFractureSearch);
 
     let navmesh_pack = load_navmesh_benchmark_pack().expect("navmesh benchmark pack should load");
     validate_navmesh_pack(&navmesh_pack);

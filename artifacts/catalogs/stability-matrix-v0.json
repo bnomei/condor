@@ -40,6 +40,17 @@
     "note": null
   },
   {
+    "surface": "Continuous stress polygonal portfolio (VG/TFS)",
+    "stability_class": "WatchOnly",
+    "entrypoint": "load_polygon_scene_stress_pack",
+    "evidence": [
+      "docs/continuous-stress-pack-v0.md",
+      "artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
+      "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json"
+    ],
+    "note": "Discriminating continuous stress pack is published; algorithm standings may still shift as TFS engineering proceeds."
+  },
+  {
     "surface": "Repeated polygonal fixed-source queries",
     "stability_class": "Supporting",
     "entrypoint": "ContinuousShortestPathMap",

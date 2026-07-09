@@ -35,3 +35,20 @@ Pack id: `polygon-scene-stress-pack-v0-alpha`
 
 All scenes are Condor-authored. Witness costs and paths were frozen from
 `VisibilityGraph` on the same geometry; they are not third-party assets.
+
+## Reports and honesty
+
+- Capture path: `cargo run --example capture_benchmark_report -- continuous-stress [visibility-graph|topological-fracture-search]`
+- Seed helper: `cargo run --example seed_continuous_stress_reports` writes deterministic
+  placeholder timing slopes for CI/docs when wall-clock Criterion has not been run.
+- Scorecard/tracker treat stress rows as **capture-only** until real Criterion estimates
+  replace seed timings. Path-cost consistency and pack identity are still real and usable
+  for correctness portfolio validation.
+
+## Criterion (optional wall-clock)
+
+```sh
+cargo bench --bench baseline
+cargo run --example capture_benchmark_report -- continuous-stress visibility-graph
+cargo run --example capture_benchmark_report -- continuous-stress topological-fracture-search
+```

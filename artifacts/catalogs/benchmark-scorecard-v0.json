@@ -40,12 +40,28 @@
     "rationale": "VisibilityGraph polygon scene pack serves as the exact polygonal baseline."
   },
   {
+    "surface": "Continuous stress pack (VisibilityGraph)",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": "artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
+    "capture_target": "seed_continuous_stress_reports",
+    "gap_note": "Path-cost and pack identity are real; timing slopes are synthetic placeholders until wall-clock Criterion capture is checked in.",
+    "rationale": "Condor-owned continuous stress families provide discriminating VG/TFS path-cost surfaces beyond starter smoke scenes."
+  },
+  {
+    "surface": "Continuous stress pack (TopologicalFractureSearch)",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
+    "capture_target": "seed_continuous_stress_reports",
+    "gap_note": "Path-cost and pack identity are real; timing slopes are synthetic placeholders until wall-clock Criterion capture is checked in.",
+    "rationale": "TFS stress reports share the continuous stress pack with VisibilityGraph for exact-cost portfolio comparison."
+  },
+  {
     "surface": "Repeated polygonal fixed-source queries",
     "coverage_status": "CaptureOnly",
     "artifact_path": "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
     "capture_target": "capture_continuous_shortest_path_map_report",
     "gap_note": null,
-    "rationale": "ContinuousShortestPathMap now has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse; it is not yet a Criterion-backed canonical benchmark pack."
+    "rationale": "ContinuousShortestPathMap has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse on the starter pack; Criterion-backed coverage remains deferred. Stress-family repeated-query scenes exist in polygon-scene-stress-pack-v0 for future SPM capture."
   },
   {
     "surface": "Exact navmesh routing (TRAStarBuilder/TA*)",

@@ -1,0 +1,190 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "visibility-graph",
+  "pack_id": "polygon-scene-stress-pack-v0-alpha",
+  "manifest_path": "fixtures/polygon_scene_stress_pack_v0.toml",
+  "captured_at_epoch_seconds": 1783631117,
+  "scenarios": [
+    {
+      "benchmark_id": "visibility-graph/reachable/macro-boulder-open/macro-boulder-detour",
+      "scenario_id": "macro-boulder-detour",
+      "family": "macro-boulder-open",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 44.2842712474619,
+      "visited_nodes": 6,
+      "timing_ns": {
+        "slope_point_estimate": 100000.0,
+        "slope_confidence_lower": 100000.0,
+        "slope_confidence_upper": 100000.0,
+        "median_point_estimate": 100000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/macro-boulder-open/macro-two-boulder-corridor",
+      "scenario_id": "macro-two-boulder-corridor",
+      "family": "macro-boulder-open",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 2 polygon obstacles",
+      "result_found": true,
+      "path_cost": 68.14213562373095,
+      "visited_nodes": 6,
+      "timing_ns": {
+        "slope_point_estimate": 105000.0,
+        "slope_confidence_lower": 105000.0,
+        "slope_confidence_upper": 105000.0,
+        "median_point_estimate": 105000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/u-trap-arena/u-trap-escape-south",
+      "scenario_id": "u-trap-escape-south",
+      "family": "u-trap-arena",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 39.23154621172782,
+      "visited_nodes": 10,
+      "timing_ns": {
+        "slope_point_estimate": 110000.0,
+        "slope_confidence_lower": 110000.0,
+        "slope_confidence_upper": 110000.0,
+        "median_point_estimate": 110000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/u-trap-arena/u-trap-escape-east",
+      "scenario_id": "u-trap-escape-east",
+      "family": "u-trap-arena",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 26.10221029860115,
+      "visited_nodes": 8,
+      "timing_ns": {
+        "slope_point_estimate": 115000.0,
+        "slope_confidence_lower": 115000.0,
+        "slope_confidence_upper": 115000.0,
+        "median_point_estimate": 115000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/pillar-forest/pillar-forest-sparse",
+      "scenario_id": "pillar-forest-sparse",
+      "family": "pillar-forest",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 4 polygon obstacles",
+      "result_found": true,
+      "path_cost": 33.28663395418648,
+      "visited_nodes": 18,
+      "timing_ns": {
+        "slope_point_estimate": 120000.0,
+        "slope_confidence_lower": 120000.0,
+        "slope_confidence_upper": 120000.0,
+        "median_point_estimate": 120000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/pillar-forest/pillar-forest-dense",
+      "scenario_id": "pillar-forest-dense",
+      "family": "pillar-forest",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 7 polygon obstacles",
+      "result_found": true,
+      "path_cost": 22.118431377916416,
+      "visited_nodes": 30,
+      "timing_ns": {
+        "slope_point_estimate": 125000.0,
+        "slope_confidence_lower": 125000.0,
+        "slope_confidence_upper": 125000.0,
+        "median_point_estimate": 125000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/repeated-query-static/repeated-static-goal-mid",
+      "scenario_id": "repeated-static-goal-mid",
+      "family": "repeated-query-static",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 44.2842712474619,
+      "visited_nodes": 6,
+      "timing_ns": {
+        "slope_point_estimate": 130000.0,
+        "slope_confidence_lower": 130000.0,
+        "slope_confidence_upper": 130000.0,
+        "median_point_estimate": 130000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/repeated-query-static/repeated-static-goal-north",
+      "scenario_id": "repeated-static-goal-north",
+      "family": "repeated-query-static",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 40.31464028033575,
+      "visited_nodes": 6,
+      "timing_ns": {
+        "slope_point_estimate": 135000.0,
+        "slope_confidence_lower": 135000.0,
+        "slope_confidence_upper": 135000.0,
+        "median_point_estimate": 135000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/no-path/stress-no-path/stress-vertical-wall",
+      "scenario_id": "stress-vertical-wall",
+      "family": "stress-no-path",
+      "slice": "no-path",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Continuous separator scene with 1 polygon obstacle",
+      "result_found": false,
+      "path_cost": null,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 140000.0,
+        "slope_confidence_lower": 140000.0,
+        "slope_confidence_upper": 140000.0,
+        "median_point_estimate": 140000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/no-path/stress-no-path/stress-horizontal-wall",
+      "scenario_id": "stress-horizontal-wall",
+      "family": "stress-no-path",
+      "slice": "no-path",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Continuous separator scene with 1 polygon obstacle",
+      "result_found": false,
+      "path_cost": null,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 145000.0,
+        "slope_confidence_lower": 145000.0,
+        "slope_confidence_upper": 145000.0,
+        "median_point_estimate": 145000.0
+      }
+    }
+  ]
+}

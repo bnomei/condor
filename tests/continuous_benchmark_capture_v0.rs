@@ -249,3 +249,77 @@ fn write_estimates(root: &Path, benchmark_id: &str, slope_point_estimate: f64) {
     );
     fs::write(estimates_path, estimates).expect("estimates should be written");
 }
+
+#[test]
+fn capture_selection_supports_continuous_stress_pack() {
+    let selection = capture_benchmark_report::capture_selection_from_args(&[
+        "continuous-stress".to_string(),
+        "topological-fracture-search".to_string(),
+    ])
+    .expect("continuous-stress selection");
+    assert_eq!(
+        selection.pack_kind,
+        capture_benchmark_report::PackKind::ContinuousStress
+    );
+    assert_eq!(
+        selection.algorithm,
+        capture_benchmark_report::AlgorithmKind::TopologicalFractureSearch
+    );
+}
+
+#[test]
+fn continuous_stress_portfolio_validation() {
+    use condor::polygonal::load_polygon_scene_stress_pack;
+
+    let criterion_root = fresh_temp_dir("continuous-stress-portfolio-root");
+    let output_root = fresh_temp_dir("continuous-stress-portfolio-output");
+    let visibility_output =
+        output_root.join("visibility-graph-polygon-scene-stress-pack-v0-alpha.json");
+    let tfs_output =
+        output_root.join("topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json");
+    let pack = load_polygon_scene_stress_pack().expect("stress pack loads");
+
+    for (index, fixture) in pack.scenes.iter().enumerate() {
+        write_estimates(
+            &criterion_root,
+            &fixture.benchmark_id("visibility-graph"),
+            100_000.0 + (index as f64 * 5_000.0),
+        );
+        write_estimates(
+            &criterion_root,
+            &fixture.benchmark_id("topological-fracture-search"),
+            150_000.0 + (index as f64 * 6_000.0),
+        );
+    }
+
+    capture_benchmark_report::capture_report(
+        capture_benchmark_report::PackKind::ContinuousStress,
+        capture_benchmark_report::AlgorithmKind::VisibilityGraph,
+        &criterion_root,
+        &visibility_output,
+    )
+    .expect("vg stress report");
+    capture_benchmark_report::capture_report(
+        capture_benchmark_report::PackKind::ContinuousStress,
+        capture_benchmark_report::AlgorithmKind::TopologicalFractureSearch,
+        &criterion_root,
+        &tfs_output,
+    )
+    .expect("tfs stress report");
+
+    let visibility =
+        benchmark_report_support::load_report(&visibility_output).expect("visibility report");
+    let tfs = benchmark_report_support::load_report(&tfs_output).expect("tfs report");
+    assert_eq!(visibility.pack_id, "polygon-scene-stress-pack-v0-alpha");
+    assert_eq!(
+        visibility.manifest_path,
+        "fixtures/polygon_scene_stress_pack_v0.toml"
+    );
+    assert_eq!(visibility.scenarios.len(), 10);
+
+    benchmark_report_support::validate_portfolio(&[visibility, tfs])
+        .expect("stress portfolio should validate");
+
+    cleanup_temp_dir(&criterion_root);
+    cleanup_temp_dir(&output_root);
+}

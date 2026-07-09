@@ -1,0 +1,190 @@
+{
+  "format_version": 1,
+  "benchmark_command": "cargo bench --bench baseline",
+  "algorithm": "topological-fracture-search",
+  "pack_id": "polygon-scene-stress-pack-v0-alpha",
+  "manifest_path": "fixtures/polygon_scene_stress_pack_v0.toml",
+  "captured_at_epoch_seconds": 1783631117,
+  "scenarios": [
+    {
+      "benchmark_id": "topological-fracture-search/reachable/macro-boulder-open/macro-boulder-detour",
+      "scenario_id": "macro-boulder-detour",
+      "family": "macro-boulder-open",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 44.2842712474619,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 150000.0,
+        "slope_confidence_lower": 150000.0,
+        "slope_confidence_upper": 150000.0,
+        "median_point_estimate": 150000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/macro-boulder-open/macro-two-boulder-corridor",
+      "scenario_id": "macro-two-boulder-corridor",
+      "family": "macro-boulder-open",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 2 polygon obstacles",
+      "result_found": true,
+      "path_cost": 68.14213562373095,
+      "visited_nodes": 5,
+      "timing_ns": {
+        "slope_point_estimate": 155000.0,
+        "slope_confidence_lower": 155000.0,
+        "slope_confidence_upper": 155000.0,
+        "median_point_estimate": 155000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/u-trap-arena/u-trap-escape-south",
+      "scenario_id": "u-trap-escape-south",
+      "family": "u-trap-arena",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 39.23154621172782,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 160000.0,
+        "slope_confidence_lower": 160000.0,
+        "slope_confidence_upper": 160000.0,
+        "median_point_estimate": 160000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/u-trap-arena/u-trap-escape-east",
+      "scenario_id": "u-trap-escape-east",
+      "family": "u-trap-arena",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 26.10221029860115,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 165000.0,
+        "slope_confidence_lower": 165000.0,
+        "slope_confidence_upper": 165000.0,
+        "median_point_estimate": 165000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/pillar-forest/pillar-forest-sparse",
+      "scenario_id": "pillar-forest-sparse",
+      "family": "pillar-forest",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 4 polygon obstacles",
+      "result_found": true,
+      "path_cost": 33.28663395418648,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 170000.0,
+        "slope_confidence_lower": 170000.0,
+        "slope_confidence_upper": 170000.0,
+        "median_point_estimate": 170000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/pillar-forest/pillar-forest-dense",
+      "scenario_id": "pillar-forest-dense",
+      "family": "pillar-forest",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 7 polygon obstacles",
+      "result_found": true,
+      "path_cost": 22.118431377916416,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 175000.0,
+        "slope_confidence_lower": 175000.0,
+        "slope_confidence_upper": 175000.0,
+        "median_point_estimate": 175000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/repeated-query-static/repeated-static-goal-mid",
+      "scenario_id": "repeated-static-goal-mid",
+      "family": "repeated-query-static",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 44.2842712474619,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 180000.0,
+        "slope_confidence_lower": 180000.0,
+        "slope_confidence_upper": 180000.0,
+        "median_point_estimate": 180000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/repeated-query-static/repeated-static-goal-north",
+      "scenario_id": "repeated-static-goal-north",
+      "family": "repeated-query-static",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 40.31464028033575,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 185000.0,
+        "slope_confidence_lower": 185000.0,
+        "slope_confidence_upper": 185000.0,
+        "median_point_estimate": 185000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/no-path/stress-no-path/stress-vertical-wall",
+      "scenario_id": "stress-vertical-wall",
+      "family": "stress-no-path",
+      "slice": "no-path",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Continuous separator scene with 1 polygon obstacle",
+      "result_found": false,
+      "path_cost": null,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 190000.0,
+        "slope_confidence_lower": 190000.0,
+        "slope_confidence_upper": 190000.0,
+        "median_point_estimate": 190000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/no-path/stress-no-path/stress-horizontal-wall",
+      "scenario_id": "stress-horizontal-wall",
+      "family": "stress-no-path",
+      "slice": "no-path",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Continuous separator scene with 1 polygon obstacle",
+      "result_found": false,
+      "path_cost": null,
+      "visited_nodes": 1,
+      "timing_ns": {
+        "slope_point_estimate": 195000.0,
+        "slope_confidence_lower": 195000.0,
+        "slope_confidence_upper": 195000.0,
+        "median_point_estimate": 195000.0
+      }
+    }
+  ]
+}

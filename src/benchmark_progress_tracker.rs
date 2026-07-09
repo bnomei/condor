@@ -171,7 +171,7 @@ impl From<&BenchmarkProgressRow> for BenchmarkProgressExportRow {
     }
 }
 
-const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 18] = [
+const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 20] = [
     BenchmarkProgressRow {
         row_id: "grid-static-astar-bfs",
         domain: "grid",
@@ -270,6 +270,52 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 18] = [
         rationale: "VisibilityGraph polygon scene pack serves as the exact polygonal baseline.",
     },
     BenchmarkProgressRow {
+        row_id: "polygonal-continuous-stress-visibility-graph",
+        domain: "polygonal",
+        family: Some("continuous-stress"),
+        tracked_surface: "Continuous stress pack (VisibilityGraph)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
+        ),
+        doc_path: Some("docs/continuous-stress-pack-v0.md"),
+        capture_target: Some("seed_continuous_stress_reports"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "Stress pack path-cost portfolio is published; latency timings remain synthetic placeholders.",
+        ),
+        gap_note: Some(
+            "Promote to covered only after wall-clock Criterion capture replaces seed timings.",
+        ),
+        rationale: "Stress families (macro boulder, U-trap, pillar forest, repeated-query, separators) discriminate continuous solvers beyond starter smoke scenes.",
+    },
+    BenchmarkProgressRow {
+        row_id: "polygonal-continuous-stress-tfs",
+        domain: "polygonal",
+        family: Some("continuous-stress"),
+        tracked_surface: "Continuous stress pack (TopologicalFractureSearch)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: Some(
+            "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
+        ),
+        doc_path: Some("docs/continuous-stress-pack-v0.md"),
+        capture_target: Some("seed_continuous_stress_reports"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "TFS stress path-cost identity matches VG; do not use seeded slopes for keep/revert latency claims.",
+        ),
+        gap_note: Some(
+            "Promote to covered only after wall-clock Criterion capture replaces seed timings.",
+        ),
+        rationale: "TFS stress path-cost evidence is required before original-algo keep/revert claims (G-CONT-ORIG).",
+    },
+    BenchmarkProgressRow {
         row_id: "polygonal-repeated-fixed-source",
         domain: "polygonal",
         family: Some("repeated-query"),
@@ -288,7 +334,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 18] = [
             "Capture evidence records preprocess-once, query-many fixed-source polygonal reuse.",
         ),
         gap_note: None,
-        rationale: "ContinuousShortestPathMap has deterministic repeated-query capture evidence, but not a Criterion-backed canonical benchmark pack.",
+        rationale: "ContinuousShortestPathMap has deterministic repeated-query capture evidence, but not a Criterion-backed canonical benchmark pack. Stress-family scenes exist for a later SPM capture extension.",
     },
     BenchmarkProgressRow {
         row_id: "navmesh-ta-star",

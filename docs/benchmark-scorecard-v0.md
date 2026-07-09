@@ -13,6 +13,8 @@ transparency, not a new performance ranking or benchmark driver.
 | Community-derived grid stress pack (AStar) | covered | `artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json` | |
 | Any-angle grid paths (Anya) | covered | `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json` | |
 | Exact polygonal scenes (VisibilityGraph) | covered | `artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json` | |
+| Continuous stress pack (VisibilityGraph) | capture-only | stress report JSON / `seed_continuous_stress_reports` | timings synthetic until real Criterion |
+| Continuous stress pack (TopologicalFractureSearch) | capture-only | stress report JSON / `seed_continuous_stress_reports` | timings synthetic until real Criterion |
 | Repeated polygonal queries (ContinuousShortestPathMap) | capture-only | `artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json` / capture target `capture_continuous_shortest_path_map_report` | |
 | Exact navmesh routing (TRAStarBuilder/TA*) | covered | `artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json` | |
 | Dynamic navmesh availability foundation | capture-only | capture target `capture_dynamic_navmesh_report` | |

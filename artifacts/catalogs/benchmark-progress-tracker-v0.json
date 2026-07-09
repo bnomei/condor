@@ -288,6 +288,44 @@
       "rationale": "Navmesh benchmark pack records the prepared intervals for practical navmesh routing."
     },
     {
+      "row_id": "polygonal-continuous-stress-tfs",
+      "domain": "polygonal",
+      "family": "continuous-stress",
+      "tracked_surface": "Continuous stress pack (TopologicalFractureSearch)",
+      "status": "capture-only",
+      "evidence_kind": "capture",
+      "evidence": {
+        "artifact_path": "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
+        "doc_path": "docs/continuous-stress-pack-v0.md",
+        "capture_target": "seed_continuous_stress_reports",
+        "atlas_family_id": null,
+        "atlas_source_name": null,
+        "atlas_provenance": null
+      },
+      "standing_summary": "TFS stress path-cost identity matches VG; do not use seeded slopes for keep/revert latency claims.",
+      "gap_note": "Promote to covered only after wall-clock Criterion capture replaces seed timings.",
+      "rationale": "TFS stress path-cost evidence is required before original-algo keep/revert claims (G-CONT-ORIG)."
+    },
+    {
+      "row_id": "polygonal-continuous-stress-visibility-graph",
+      "domain": "polygonal",
+      "family": "continuous-stress",
+      "tracked_surface": "Continuous stress pack (VisibilityGraph)",
+      "status": "capture-only",
+      "evidence_kind": "capture",
+      "evidence": {
+        "artifact_path": "artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
+        "doc_path": "docs/continuous-stress-pack-v0.md",
+        "capture_target": "seed_continuous_stress_reports",
+        "atlas_family_id": null,
+        "atlas_source_name": null,
+        "atlas_provenance": null
+      },
+      "standing_summary": "Stress pack path-cost portfolio is published; latency timings remain synthetic placeholders.",
+      "gap_note": "Promote to covered only after wall-clock Criterion capture replaces seed timings.",
+      "rationale": "Stress families (macro boulder, U-trap, pillar forest, repeated-query, separators) discriminate continuous solvers beyond starter smoke scenes."
+    },
+    {
       "row_id": "polygonal-repeated-fixed-source",
       "domain": "polygonal",
       "family": "repeated-query",
@@ -304,7 +342,7 @@
       },
       "standing_summary": "Capture evidence records preprocess-once, query-many fixed-source polygonal reuse.",
       "gap_note": null,
-      "rationale": "ContinuousShortestPathMap has deterministic repeated-query capture evidence, but not a Criterion-backed canonical benchmark pack."
+      "rationale": "ContinuousShortestPathMap has deterministic repeated-query capture evidence, but not a Criterion-backed canonical benchmark pack. Stress-family scenes exist for a later SPM capture extension."
     },
     {
       "row_id": "polygonal-visibility-graph",

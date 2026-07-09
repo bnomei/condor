@@ -336,16 +336,20 @@ required groups are `approved`.
 
 ### Wave A — Measure first (Benchmark Authority + stress)
 
+**Status (2026-07-09):** **pack + harness landed**; path-cost portfolio evidence is real;
+latency slopes in checked-in stress JSON are **synthetic placeholders** until wall-clock
+Criterion capture is promoted.
+
 **Requires sign-off:** `G-BENCH`, `G-CONT-STRESS`, and preferably `G-CONT-PREP`
 
 | Packet theme | Group | Outcome |
 | --- | --- | --- |
 | Scenario-pack / report expectations doc | `G-BENCH` | Next-wave schema honesty |
-| Continuous stress packs | `G-CONT-STRESS` | Discriminating polygonal families |
-| VG vs TFS vs SPM portfolio on stress packs | `G-BENCH` + `G-CONT-EXACT` + `G-CONT-PREP` | Comparable reports |
-| Promote ContinuousShortestPathMap evidence | `G-CONT-PREP` | Clearer scorecard standing |
-| Promote prepared-grid / HPA* evidence | `G-PREP-GRID` | Acceleration claims become checkable |
-| Optional: atlas-scale grid portfolio (A*/JPS/HPA*) | `G-BENCH` + `G-GRID` + `G-PREP-GRID` | Large-map signal |
+| Continuous stress packs | `G-CONT-STRESS` | **Landed** — `fixtures/polygon_scene_stress_pack_v0.toml` |
+| VG vs TFS portfolio on stress packs | `G-BENCH` + `G-CONT-EXACT` | Path-cost identity landed; scorecard **capture-only** until real Criterion |
+| Promote ContinuousShortestPathMap evidence | `G-CONT-PREP` | Clearer capture-only rationale; Criterion still deferred |
+| Promote prepared-grid / HPA* evidence | `G-PREP-GRID` | Deferred to Wave C measurement gate |
+| Optional: atlas-scale grid portfolio (A*/JPS/HPA*) | `G-BENCH` + `G-GRID` + `G-PREP-GRID` | Deferred |
 
 **Do not** open new original algorithms or MAPF CBS mid-wave without a new
 sign-off.

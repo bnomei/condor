@@ -54,7 +54,7 @@ pub struct StabilityMatrixRow {
     pub note: Option<&'static str>,
 }
 
-const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 16] = [
+const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 17] = [
     StabilityMatrixRow {
         surface: "Static grid search (AStar/Bfs)",
         stability_class: StabilityClass::Stable,
@@ -94,6 +94,19 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 16] = [
             "artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
         ],
         note: None,
+    },
+    StabilityMatrixRow {
+        surface: "Continuous stress polygonal portfolio (VG/TFS)",
+        stability_class: StabilityClass::WatchOnly,
+        entrypoint: "load_polygon_scene_stress_pack",
+        evidence: &[
+            "docs/continuous-stress-pack-v0.md",
+            "artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
+            "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
+        ],
+        note: Some(
+            "Discriminating continuous stress pack is published; algorithm standings may still shift as TFS engineering proceeds.",
+        ),
     },
     StabilityMatrixRow {
         surface: "Repeated polygonal fixed-source queries",
