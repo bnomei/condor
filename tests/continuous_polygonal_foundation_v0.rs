@@ -51,3 +51,50 @@ fn polygon_scene_pack_loads_expected_starter_foundation() {
         }
     }
 }
+
+#[test]
+fn polygon_scene_stress_pack_loads_expected_families() {
+    use condor::polygonal::{PolygonScenePackKind, load_polygon_scene_stress_pack};
+
+    let pack = load_polygon_scene_stress_pack().expect("stress pack should load");
+    assert_eq!(pack.pack_id, PolygonScenePackKind::Stress.pack_id());
+    assert_eq!(pack.format_version, 1);
+    assert_eq!(pack.scenes.len(), 10);
+
+    let families = pack
+        .scenes
+        .iter()
+        .map(|fixture| fixture.family.as_str())
+        .collect::<BTreeSet<_>>();
+    let expected_families = [
+        "macro-boulder-open",
+        "u-trap-arena",
+        "pillar-forest",
+        "repeated-query-static",
+        "stress-no-path",
+    ]
+    .into_iter()
+    .collect::<BTreeSet<_>>();
+    assert_eq!(families, expected_families);
+
+    for fixture in &pack.scenes {
+        match &fixture.oracle {
+            PolygonSceneOracle::ExactPathCost {
+                expected_cost,
+                witness_path,
+            } => assert_polygon_exact_path_cost(
+                &fixture.scene,
+                fixture.request,
+                *expected_cost,
+                witness_path,
+                fixture.scene_id.as_str(),
+            ),
+            PolygonSceneOracle::NoPath { proof } => assert_polygon_no_path_proof(
+                &fixture.scene,
+                fixture.request,
+                *proof,
+                fixture.scene_id.as_str(),
+            ),
+        }
+    }
+}

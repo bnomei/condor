@@ -9,7 +9,43 @@ use std::error::Error;
 use serde::Deserialize;
 
 const MANIFEST: &str = include_str!("../fixtures/polygon_scene_pack_v0.toml");
+const STRESS_MANIFEST: &str = include_str!("../fixtures/polygon_scene_stress_pack_v0.toml");
 const EPSILON: f64 = 1e-9;
+
+/// Embedded polygon scene pack identity for multi-pack loaders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PolygonScenePackKind {
+    /// Starter continuous pack (`polygon-scene-pack-v0-alpha`).
+    Starter,
+    /// Condor-owned continuous stress pack (`polygon-scene-stress-pack-v0-alpha`).
+    Stress,
+}
+
+impl PolygonScenePackKind {
+    #[must_use]
+    pub const fn pack_id(self) -> &'static str {
+        match self {
+            Self::Starter => "polygon-scene-pack-v0-alpha",
+            Self::Stress => "polygon-scene-stress-pack-v0-alpha",
+        }
+    }
+
+    #[must_use]
+    pub const fn manifest_path(self) -> &'static str {
+        match self {
+            Self::Starter => "fixtures/polygon_scene_pack_v0.toml",
+            Self::Stress => "fixtures/polygon_scene_stress_pack_v0.toml",
+        }
+    }
+
+    /// Loads the embedded pack for this kind.
+    pub fn load(self) -> Result<PolygonScenePack, Box<dyn Error>> {
+        match self {
+            Self::Starter => load_polygon_scene_pack(),
+            Self::Stress => load_polygon_scene_stress_pack(),
+        }
+    }
+}
 
 /// Continuous 2D point in scene coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -342,6 +378,11 @@ pub struct PolygonScenePack {
 /// Loads the embedded polygon scene benchmark pack.
 pub fn load_polygon_scene_pack() -> Result<PolygonScenePack, Box<dyn Error>> {
     load_polygon_scene_pack_from_str(MANIFEST)
+}
+
+/// Loads the embedded continuous stress polygon scene pack (`G-CONT-STRESS`).
+pub fn load_polygon_scene_stress_pack() -> Result<PolygonScenePack, Box<dyn Error>> {
+    load_polygon_scene_pack_from_str(STRESS_MANIFEST)
 }
 
 fn load_polygon_scene_pack_from_str(manifest: &str) -> Result<PolygonScenePack, Box<dyn Error>> {

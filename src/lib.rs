@@ -132,7 +132,9 @@ pub use path::{Path, PathBuildError};
 pub use point::Point;
 pub use polyanya::Polyanya;
 pub use polygonal::{
-    NoPathProof, Point2, Polygon, PolygonScene, PolygonSearchRequest, SeparationAxis, WorldBounds,
+    NoPathProof, Point2, Polygon, PolygonScene, PolygonScenePack, PolygonScenePackKind,
+    PolygonSearchRequest, SeparationAxis, WorldBounds, load_polygon_scene_pack,
+    load_polygon_scene_stress_pack,
 };
 pub use preprocessed_grid::{
     PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
