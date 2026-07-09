@@ -315,7 +315,7 @@ fn continuous_stress_portfolio_validation() {
         visibility.manifest_path,
         "fixtures/polygon_scene_stress_pack_v0.toml"
     );
-    assert_eq!(visibility.scenarios.len(), 10);
+    assert_eq!(visibility.scenarios.len(), pack.scenes.len());
 
     benchmark_report_support::validate_portfolio(&[visibility, tfs])
         .expect("stress portfolio should validate");

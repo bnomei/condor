@@ -309,13 +309,13 @@
       "counter_algos": "VisibilityGraph",
       "fail_if": "No multi-query / larger scenes and still claims TFS win.",
       "size_class": "lab",
-      "query_policy": "single",
+      "query_policy": "multi-bucket",
       "provenance": "condor-authored",
       "success_metric": "visited_nodes,path_cost",
       "pack_path": "fixtures/polygon_scene_stress_pack_v0.toml",
       "ci_policy": "lab",
-      "status": "seed",
-      "doc_path": "docs/continuous-stress-pack-v0.md"
+      "status": "active",
+      "doc_path": "docs/story-continuous-tfs-v0.md"
     },
     {
       "story_id": "poly-pillar-forest-seed",
@@ -324,13 +324,13 @@
       "counter_algos": "TopologicalFractureSearch",
       "fail_if": "Omitted while claiming TFS always better.",
       "size_class": "lab",
-      "query_policy": "single",
+      "query_policy": "multi-bucket",
       "provenance": "condor-authored",
       "success_metric": "visited_nodes,path_cost",
       "pack_path": "fixtures/polygon_scene_stress_pack_v0.toml",
       "ci_policy": "lab",
-      "status": "seed",
-      "doc_path": "docs/continuous-stress-pack-v0.md"
+      "status": "active",
+      "doc_path": "docs/story-continuous-tfs-v0.md"
     },
     {
       "story_id": "poly-u-trap-seed",
@@ -339,13 +339,43 @@
       "counter_algos": "naive rubber-band without fracture",
       "fail_if": "Path costs disagree between exact solvers.",
       "size_class": "lab",
+      "query_policy": "multi-bucket",
+      "provenance": "condor-authored",
+      "success_metric": "path_cost",
+      "pack_path": "fixtures/polygon_scene_stress_pack_v0.toml",
+      "ci_policy": "lab",
+      "status": "active",
+      "doc_path": "docs/story-continuous-tfs-v0.md"
+    },
+    {
+      "story_id": "poly-slalom-lab",
+      "thesis": "Ordered multi-obstacle detours with exact VG/TFS cost identity.",
+      "primary_algos": "VisibilityGraph,TopologicalFractureSearch",
+      "counter_algos": "grid raster AStar",
+      "fail_if": "Exact solvers disagree on path cost.",
+      "size_class": "lab",
       "query_policy": "single",
       "provenance": "condor-authored",
       "success_metric": "path_cost",
       "pack_path": "fixtures/polygon_scene_stress_pack_v0.toml",
       "ci_policy": "lab",
-      "status": "seed",
-      "doc_path": "docs/continuous-stress-pack-v0.md"
+      "status": "active",
+      "doc_path": "docs/story-continuous-tfs-v0.md"
+    },
+    {
+      "story_id": "poly-repeated-query-lab",
+      "thesis": "Shared geometry multi-goal continuous scenes for SPM storytelling.",
+      "primary_algos": "ContinuousShortestPathMap,VisibilityGraph",
+      "counter_algos": "one-shot only workflows",
+      "fail_if": "Only a single goal remains on the shared map.",
+      "size_class": "lab",
+      "query_policy": "fixed-source-multi-goal",
+      "provenance": "condor-authored",
+      "success_metric": "path_cost",
+      "pack_path": "fixtures/polygon_scene_stress_pack_v0.toml",
+      "ci_policy": "lab",
+      "status": "active",
+      "doc_path": "docs/story-continuous-tfs-v0.md"
     }
   ]
 }

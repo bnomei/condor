@@ -1,13 +1,12 @@
 use condor::story_family_catalog::{
-    StoryCiPolicy, StoryFamilyCatalog, StoryFamilyStatus, StoryProvenance, StoryQueryPolicy,
-    StorySizeClass,
+    StoryCiPolicy, StoryFamilyCatalog, StoryFamilyStatus, StoryProvenance, StorySizeClass,
 };
 use std::collections::BTreeSet;
 
 #[test]
 fn story_family_catalog_has_unique_ids_and_seed_rows() {
     let rows = StoryFamilyCatalog::rows();
-    assert_eq!(rows.len(), 23);
+    assert_eq!(rows.len(), 25);
 
     let ids = rows.iter().map(|row| row.story_id).collect::<BTreeSet<_>>();
     assert_eq!(ids.len(), rows.len());
@@ -20,15 +19,12 @@ fn story_family_catalog_has_unique_ids_and_seed_rows() {
         .iter()
         .filter(|row| row.status == StoryFamilyStatus::Seed)
         .count();
-    assert_eq!(seed_count, 13, "legacy seed rows remain");
+    assert_eq!(seed_count, 10, "remaining legacy seed rows");
     let active_count = rows
         .iter()
         .filter(|row| row.status == StoryFamilyStatus::Active)
         .count();
-    assert_eq!(
-        active_count, 10,
-        "S1+S2 active story families (grid + weighted + any-angle)"
-    );
+    assert_eq!(active_count, 15, "S1+S2+S3 active story families");
     assert!(
         rows.iter()
             .any(|row| row.story_id == "grid-synthetic-choke-legacy")
@@ -40,7 +36,7 @@ fn story_family_catalog_has_unique_ids_and_seed_rows() {
     assert!(rows.iter().any(|row| {
         row.story_id.contains("pillar")
             && row.size_class == StorySizeClass::Lab
-            && row.query_policy == StoryQueryPolicy::Single
+            && row.status == StoryFamilyStatus::Active
     }));
 }
 

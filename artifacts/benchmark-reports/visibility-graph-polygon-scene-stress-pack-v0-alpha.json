@@ -4,7 +4,7 @@
   "algorithm": "visibility-graph",
   "pack_id": "polygon-scene-stress-pack-v0-alpha",
   "manifest_path": "fixtures/polygon_scene_stress_pack_v0.toml",
-  "captured_at_epoch_seconds": 1783631117,
+  "captured_at_epoch_seconds": 1783637647,
   "scenarios": [
     {
       "benchmark_id": "visibility-graph/reachable/macro-boulder-open/macro-boulder-detour",
@@ -184,6 +184,132 @@
         "slope_confidence_lower": 145000.0,
         "slope_confidence_upper": 145000.0,
         "median_point_estimate": 145000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/pillar-forest/pillar-forest-dense-v2",
+      "scenario_id": "pillar-forest-dense-v2",
+      "family": "pillar-forest",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 6 polygon obstacles",
+      "result_found": true,
+      "path_cost": 38.09164411422495,
+      "visited_nodes": 26,
+      "timing_ns": {
+        "slope_point_estimate": 150000.0,
+        "slope_confidence_lower": 150000.0,
+        "slope_confidence_upper": 150000.0,
+        "median_point_estimate": 150000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/pillar-forest/pillar-forest-dense-v3",
+      "scenario_id": "pillar-forest-dense-v3",
+      "family": "pillar-forest",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 12 polygon obstacles",
+      "result_found": true,
+      "path_cost": 48.04609782654625,
+      "visited_nodes": 50,
+      "timing_ns": {
+        "slope_point_estimate": 155000.0,
+        "slope_confidence_lower": 155000.0,
+        "slope_confidence_upper": 155000.0,
+        "median_point_estimate": 155000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/macro-boulder-open/macro-boulder-triple",
+      "scenario_id": "macro-boulder-triple",
+      "family": "macro-boulder-open",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 3 polygon obstacles",
+      "result_found": true,
+      "path_cost": 83.90094360904278,
+      "visited_nodes": 10,
+      "timing_ns": {
+        "slope_point_estimate": 160000.0,
+        "slope_confidence_lower": 160000.0,
+        "slope_confidence_upper": 160000.0,
+        "median_point_estimate": 160000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/u-trap-arena/u-trap-deep",
+      "scenario_id": "u-trap-deep",
+      "family": "u-trap-arena",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 50.19803902718557,
+      "visited_nodes": 10,
+      "timing_ns": {
+        "slope_point_estimate": 165000.0,
+        "slope_confidence_lower": 165000.0,
+        "slope_confidence_upper": 165000.0,
+        "median_point_estimate": 165000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/poly-slalom/slalom-three",
+      "scenario_id": "slalom-three",
+      "family": "poly-slalom",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 3 polygon obstacles",
+      "result_found": true,
+      "path_cost": 63.61442465454328,
+      "visited_nodes": 8,
+      "timing_ns": {
+        "slope_point_estimate": 170000.0,
+        "slope_confidence_lower": 170000.0,
+        "slope_confidence_upper": 170000.0,
+        "median_point_estimate": 170000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/repeated-query-static/repeated-static-goal-south",
+      "scenario_id": "repeated-static-goal-south",
+      "family": "repeated-query-static",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 40.31464028033575,
+      "visited_nodes": 6,
+      "timing_ns": {
+        "slope_point_estimate": 175000.0,
+        "slope_confidence_lower": 175000.0,
+        "slope_confidence_upper": 175000.0,
+        "median_point_estimate": 175000.0
+      }
+    },
+    {
+      "benchmark_id": "visibility-graph/reachable/repeated-query-static/repeated-static-goal-east",
+      "scenario_id": "repeated-static-goal-east",
+      "family": "repeated-query-static",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 40.5824421326415,
+      "visited_nodes": 6,
+      "timing_ns": {
+        "slope_point_estimate": 180000.0,
+        "slope_confidence_lower": 180000.0,
+        "slope_confidence_upper": 180000.0,
+        "median_point_estimate": 180000.0
       }
     }
   ]

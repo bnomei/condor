@@ -4,7 +4,7 @@
   "algorithm": "topological-fracture-search",
   "pack_id": "polygon-scene-stress-pack-v0-alpha",
   "manifest_path": "fixtures/polygon_scene_stress_pack_v0.toml",
-  "captured_at_epoch_seconds": 1783631117,
+  "captured_at_epoch_seconds": 1783637647,
   "scenarios": [
     {
       "benchmark_id": "topological-fracture-search/reachable/macro-boulder-open/macro-boulder-detour",
@@ -184,6 +184,132 @@
         "slope_confidence_lower": 195000.0,
         "slope_confidence_upper": 195000.0,
         "median_point_estimate": 195000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/pillar-forest/pillar-forest-dense-v2",
+      "scenario_id": "pillar-forest-dense-v2",
+      "family": "pillar-forest",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 6 polygon obstacles",
+      "result_found": true,
+      "path_cost": 38.09164411422495,
+      "visited_nodes": 3,
+      "timing_ns": {
+        "slope_point_estimate": 200000.0,
+        "slope_confidence_lower": 200000.0,
+        "slope_confidence_upper": 200000.0,
+        "median_point_estimate": 200000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/pillar-forest/pillar-forest-dense-v3",
+      "scenario_id": "pillar-forest-dense-v3",
+      "family": "pillar-forest",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 12 polygon obstacles",
+      "result_found": true,
+      "path_cost": 48.04609782654625,
+      "visited_nodes": 4,
+      "timing_ns": {
+        "slope_point_estimate": 205000.0,
+        "slope_confidence_lower": 205000.0,
+        "slope_confidence_upper": 205000.0,
+        "median_point_estimate": 205000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/macro-boulder-open/macro-boulder-triple",
+      "scenario_id": "macro-boulder-triple",
+      "family": "macro-boulder-open",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 3 polygon obstacles",
+      "result_found": true,
+      "path_cost": 83.90094360904278,
+      "visited_nodes": 5,
+      "timing_ns": {
+        "slope_point_estimate": 210000.0,
+        "slope_confidence_lower": 210000.0,
+        "slope_confidence_upper": 210000.0,
+        "median_point_estimate": 210000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/u-trap-arena/u-trap-deep",
+      "scenario_id": "u-trap-deep",
+      "family": "u-trap-arena",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 50.19803902718557,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 215000.0,
+        "slope_confidence_lower": 215000.0,
+        "slope_confidence_upper": 215000.0,
+        "median_point_estimate": 215000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/poly-slalom/slalom-three",
+      "scenario_id": "slalom-three",
+      "family": "poly-slalom",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 3 polygon obstacles",
+      "result_found": true,
+      "path_cost": 63.61442465454328,
+      "visited_nodes": 6,
+      "timing_ns": {
+        "slope_point_estimate": 220000.0,
+        "slope_confidence_lower": 220000.0,
+        "slope_confidence_upper": 220000.0,
+        "median_point_estimate": 220000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/repeated-query-static/repeated-static-goal-south",
+      "scenario_id": "repeated-static-goal-south",
+      "family": "repeated-query-static",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 40.31464028033575,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 225000.0,
+        "slope_confidence_lower": 225000.0,
+        "slope_confidence_upper": 225000.0,
+        "median_point_estimate": 225000.0
+      }
+    },
+    {
+      "benchmark_id": "topological-fracture-search/reachable/repeated-query-static/repeated-static-goal-east",
+      "scenario_id": "repeated-static-goal-east",
+      "family": "repeated-query-static",
+      "slice": "reachable",
+      "movement_model": "continuous-2d",
+      "cost_model": "euclidean-exact",
+      "benchmark_reason": "Exact continuous scene with 1 polygon obstacle",
+      "result_found": true,
+      "path_cost": 40.5824421326415,
+      "visited_nodes": 2,
+      "timing_ns": {
+        "slope_point_estimate": 230000.0,
+        "slope_confidence_lower": 230000.0,
+        "slope_confidence_upper": 230000.0,
+        "median_point_estimate": 230000.0
       }
     }
   ]

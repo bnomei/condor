@@ -27,9 +27,12 @@ Pack id: `polygon-scene-stress-pack-v0-alpha`
 | --- | --- |
 | `macro-boulder-open` | Few large obstacles, long free space (TFS thesis) |
 | `u-trap-arena` | Concave U local-minimum pressure |
-| `pillar-forest` | Many small obstacles / vertex density |
+| `pillar-forest` | Many small obstacles / vertex density (**anti-thesis**) |
+| `poly-slalom` | Ordered multi-obstacle detours (S3) |
 | `repeated-query-static` | Shared geometry, multiple goals (SPM lane) |
 | `stress-no-path` | Boundary-separator proofs |
+
+S3 depth: 17 scenes total. See `docs/story-continuous-tfs-v0.md`.
 
 ## Provenance
 
