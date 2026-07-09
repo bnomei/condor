@@ -191,6 +191,9 @@ Build **Condor-owned** packs (extend generators + new seeds), size class `lab`�
 
 ### Corpus Wave S2 — Weighted + any-angle story (fill weak lanes)
 
+**Status:** **landed (lab)** — `story-weighted-lab-pack-v0-alpha` + any-angle 64² families
+in `any_angle_benchmark_pack_v0.toml`. See `docs/story-weighted-any-angle-lab-v0.md`.
+
 **Intent:** stop explaining Dijkstra/Anya with toys only.
 
 | Pack | Size | Queries | Candid intention |

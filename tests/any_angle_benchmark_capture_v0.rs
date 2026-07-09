@@ -152,8 +152,9 @@ fn any_angle_capture_report_matches_pack_results_for_lazy_theta_star() {
 fn any_angle_portfolio_validation_allows_algorithm_specific_benchmark_ids() {
     let criterion_root = fresh_temp_dir("any-angle-portfolio-root");
     let output_root = fresh_temp_dir("any-angle-portfolio-output");
+    // Portfolio path-cost identity requires exact any-angle solvers (not LazyTheta*).
     let theta_output = output_root.join("theta-star-any-angle-benchmark-pack-v0-alpha.json");
-    let lazy_output = output_root.join("lazy-theta-star-any-angle-benchmark-pack-v0-alpha.json");
+    let anya_output = output_root.join("anya-any-angle-benchmark-pack-v0-alpha.json");
     let pack = load_any_angle_benchmark_pack().expect("any-angle benchmark pack should load");
 
     for (index, scenario) in pack.scenarios.iter().enumerate() {
@@ -164,7 +165,7 @@ fn any_angle_portfolio_validation_allows_algorithm_specific_benchmark_ids() {
         );
         write_estimates(
             &criterion_root,
-            &scenario.benchmark_id("lazy-theta-star"),
+            &scenario.benchmark_id("anya"),
             75_000.0 + (index as f64 * 9_000.0),
         );
     }
@@ -178,16 +179,16 @@ fn any_angle_portfolio_validation_allows_algorithm_specific_benchmark_ids() {
     .expect("theta-star report should capture");
     capture_benchmark_report::capture_report(
         capture_benchmark_report::PackKind::AnyAngle,
-        capture_benchmark_report::AlgorithmKind::LazyThetaStar,
+        capture_benchmark_report::AlgorithmKind::Anya,
         &criterion_root,
-        &lazy_output,
+        &anya_output,
     )
-    .expect("lazy theta report should capture");
+    .expect("anya report should capture");
 
     let theta = benchmark_report_support::load_report(&theta_output).expect("theta-star report");
-    let lazy = benchmark_report_support::load_report(&lazy_output).expect("lazy theta report");
+    let anya = benchmark_report_support::load_report(&anya_output).expect("anya report");
 
-    benchmark_report_support::validate_portfolio(&[theta, lazy]).expect(
+    benchmark_report_support::validate_portfolio(&[theta, anya]).expect(
         "any-angle portfolio validation should compare scenario identity, not algorithm-specific benchmark ids",
     );
 

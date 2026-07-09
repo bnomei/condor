@@ -13,6 +13,7 @@
 //! | `Atlas` | `atlas_scenario_pack_v0.toml` |
 //! | `CommunityDerived` | `community_benchmark_derived_scenario_pack_v0.toml` |
 //! | `StoryGridLab` | `story_grid_lab_pack_v0.toml` |
+//! | `StoryWeightedLab` | `story_weighted_lab_pack_v0.toml` |
 //!
 //! # Filesystem boundary
 //!
@@ -32,6 +33,8 @@ const ATLAS_MANIFEST: &str = include_str!("../fixtures/atlas_scenario_pack_v0.to
 const COMMUNITY_DERIVED_MANIFEST: &str =
     include_str!("../fixtures/community_benchmark_derived_scenario_pack_v0.toml");
 const STORY_GRID_LAB_MANIFEST: &str = include_str!("../fixtures/story_grid_lab_pack_v0.toml");
+const STORY_WEIGHTED_LAB_MANIFEST: &str =
+    include_str!("../fixtures/story_weighted_lab_pack_v0.toml");
 
 /// Selects which embedded scenario-pack manifest to load.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,6 +45,8 @@ pub enum ScenarioPackKind {
     CommunityDerived,
     /// Multi-query Condor story lab pack (corpus S1).
     StoryGridLab,
+    /// Multi-query weighted story lab pack (corpus S2).
+    StoryWeightedLab,
 }
 
 impl ScenarioPackKind {
@@ -53,6 +58,7 @@ impl ScenarioPackKind {
             Self::Atlas => load_atlas_scenario_pack(),
             Self::CommunityDerived => load_community_benchmark_derived_scenario_pack(),
             Self::StoryGridLab => load_story_grid_lab_pack(),
+            Self::StoryWeightedLab => load_story_weighted_lab_pack(),
         }
     }
 }
@@ -185,6 +191,11 @@ pub fn load_atlas_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error
 /// Loads the multi-query Condor story grid lab pack (corpus S1).
 pub fn load_story_grid_lab_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(STORY_GRID_LAB_MANIFEST)
+}
+
+/// Loads the multi-query weighted story lab pack (corpus S2).
+pub fn load_story_weighted_lab_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    load_scenario_pack_from_str(STORY_WEIGHTED_LAB_MANIFEST)
 }
 
 /// Loads the community-atlas-derived local fixture scenario pack.

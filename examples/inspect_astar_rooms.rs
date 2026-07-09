@@ -116,6 +116,9 @@ fn parse_pack_kind(value: &str) -> Option<ScenarioPackKind> {
             Some(ScenarioPackKind::CommunityDerived)
         }
         "story-grid-lab" | "story-grid-lab-pack-v0-alpha" => Some(ScenarioPackKind::StoryGridLab),
+        "story-weighted-lab" | "story-weighted-lab-pack-v0-alpha" => {
+            Some(ScenarioPackKind::StoryWeightedLab)
+        }
         _ => None,
     }
 }
@@ -126,8 +129,9 @@ fn default_scenario_id(pack_kind: ScenarioPackKind) -> &'static str {
         ScenarioPackKind::Atlas => "tiny-atlas-1",
         ScenarioPackKind::CommunityDerived => "mai-rts-frontier-96x64",
         ScenarioPackKind::StoryGridLab => "open-field-96-q00",
+        ScenarioPackKind::StoryWeightedLab => "weighted-bands-48-q00",
         ScenarioPackKind::Weighted => {
-            unreachable!("weighted pack is not supported by this example")
+            unreachable!("legacy weighted pack is not supported by this example")
         }
     }
 }
@@ -138,8 +142,9 @@ fn pack_slug(pack_kind: ScenarioPackKind) -> &'static str {
         ScenarioPackKind::Atlas => "atlas",
         ScenarioPackKind::CommunityDerived => "community-derived",
         ScenarioPackKind::StoryGridLab => "story-grid-lab",
+        ScenarioPackKind::StoryWeightedLab => "story-weighted-lab",
         ScenarioPackKind::Weighted => {
-            unreachable!("weighted pack is not supported by this example")
+            unreachable!("legacy weighted pack is not supported by this example")
         }
     }
 }
@@ -150,8 +155,9 @@ fn pack_label(pack_kind: ScenarioPackKind) -> &'static str {
         ScenarioPackKind::Atlas => "atlas",
         ScenarioPackKind::CommunityDerived => "community-derived",
         ScenarioPackKind::StoryGridLab => "story-grid-lab",
+        ScenarioPackKind::StoryWeightedLab => "story-weighted-lab",
         ScenarioPackKind::Weighted => {
-            unreachable!("weighted pack is not supported by this example")
+            unreachable!("legacy weighted pack is not supported by this example")
         }
     }
 }

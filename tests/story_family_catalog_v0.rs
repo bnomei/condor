@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 #[test]
 fn story_family_catalog_has_unique_ids_and_seed_rows() {
     let rows = StoryFamilyCatalog::rows();
-    assert_eq!(rows.len(), 19);
+    assert_eq!(rows.len(), 23);
 
     let ids = rows.iter().map(|row| row.story_id).collect::<BTreeSet<_>>();
     assert_eq!(ids.len(), rows.len());
@@ -26,8 +26,8 @@ fn story_family_catalog_has_unique_ids_and_seed_rows() {
         .filter(|row| row.status == StoryFamilyStatus::Active)
         .count();
     assert_eq!(
-        active_count, 6,
-        "S1 active story families including comb/choke/maze"
+        active_count, 10,
+        "S1+S2 active story families (grid + weighted + any-angle)"
     );
     assert!(
         rows.iter()

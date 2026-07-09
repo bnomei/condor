@@ -1,0 +1,962 @@
+pack_id = "story-weighted-lab-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q00"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [0, 0]
+goal = [47, 47]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q01"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [0, 12]
+goal = [47, 12]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q02"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [0, 24]
+goal = [47, 24]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q03"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [0, 36]
+goal = [47, 36]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q04"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [2, 2]
+goal = [45, 45]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q05"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "medium"
+width = 48
+height = 48
+start = [0, 0]
+goal = [47, 0]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q06"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [0, 47]
+goal = [47, 0]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q07"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [5, 5]
+goal = [40, 40]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q08"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [0, 6]
+goal = [47, 42]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q09"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "medium"
+width = 48
+height = 48
+start = [1, 20]
+goal = [46, 28]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q10"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [0, 0]
+goal = [30, 47]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q11"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [10, 0]
+goal = [47, 30]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q12"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [0, 40]
+goal = [47, 8]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q13"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [3, 3]
+goal = [44, 44]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q14"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "long"
+width = 48
+height = 48
+start = [0, 15]
+goal = [47, 35]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-bands-48-q15"
+family = "story-weighted-bands"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-bands-48"
+difficulty_bucket = "medium"
+width = 48
+height = 48
+start = [8, 8]
+goal = [40, 40]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Weighted vertical bands multi-query lab: cost-aware search vs hop-count"
+
+[[scenarios.cost_rectangles]]
+x = 8
+y = 0
+width = 6
+height = 48
+cost = 4
+
+[[scenarios.cost_rectangles]]
+x = 24
+y = 0
+width = 4
+height = 48
+cost = 6
+
+[[scenarios.cost_rectangles]]
+x = 36
+y = 0
+width = 4
+height = 48
+cost = 3
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q00"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "short"
+width = 32
+height = 20
+start = [0, 9]
+goal = [31, 9]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q01"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "long"
+width = 32
+height = 20
+start = [0, 0]
+goal = [31, 0]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q02"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "long"
+width = 32
+height = 20
+start = [0, 19]
+goal = [31, 19]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q03"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "medium"
+width = 32
+height = 20
+start = [0, 9]
+goal = [31, 0]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q04"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "medium"
+width = 32
+height = 20
+start = [0, 9]
+goal = [31, 19]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q05"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "short"
+width = 32
+height = 20
+start = [2, 9]
+goal = [29, 9]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q06"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "medium"
+width = 32
+height = 20
+start = [0, 5]
+goal = [31, 15]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q07"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "short"
+width = 32
+height = 20
+start = [1, 9]
+goal = [30, 10]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q08"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "long"
+width = 32
+height = 20
+start = [0, 0]
+goal = [31, 19]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q09"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "long"
+width = 32
+height = 20
+start = [0, 19]
+goal = [31, 0]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q10"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "medium"
+width = 32
+height = 20
+start = [5, 0]
+goal = [25, 19]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q11"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "short"
+width = 32
+height = 20
+start = [0, 10]
+goal = [31, 10]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q12"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "medium"
+width = 32
+height = 20
+start = [3, 3]
+goal = [28, 16]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q13"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "long"
+width = 32
+height = 20
+start = [0, 2]
+goal = [31, 17]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q14"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "short"
+width = 32
+height = 20
+start = [8, 9]
+goal = [24, 9]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+
+
+[[scenarios]]
+scenario_id = "weighted-traps-32x20-q15"
+family = "story-weighted-traps"
+slice = "story-lab"
+generator = "open-field"
+map_id = "weighted-traps-32x20"
+difficulty_bucket = "medium"
+width = 32
+height = 20
+start = [0, 9]
+goal = [20, 0]
+movement_model = "4-way"
+cost_model = "weighted"
+benchmark_reason = "Expensive short corridor vs cheap long detour multi-query lab"
+
+[[scenarios.cost_rectangles]]
+x = 4
+y = 9
+width = 24
+height = 2
+cost = 12
+

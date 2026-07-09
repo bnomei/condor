@@ -24,7 +24,7 @@ use condor::{
     benchmark_scenario_pack::{
         BenchmarkScenarioPack, load_atlas_scenario_pack,
         load_community_benchmark_derived_scenario_pack, load_scenario_pack,
-        load_story_grid_lab_pack, load_weighted_scenario_pack,
+        load_story_grid_lab_pack, load_story_weighted_lab_pack, load_weighted_scenario_pack,
     },
     navmesh::{NavmeshBenchmarkPack, load_navmesh_benchmark_pack},
     polygonal::{PolygonScenePack, load_polygon_scene_pack, load_polygon_scene_stress_pack},
@@ -37,6 +37,7 @@ const WEIGHTED_MANIFEST_PATH: &str = "fixtures/weighted_benchmark_scenario_pack_
 const COMMUNITY_DERIVED_MANIFEST_PATH: &str =
     "fixtures/community_benchmark_derived_scenario_pack_v0.toml";
 const STORY_GRID_LAB_MANIFEST_PATH: &str = "fixtures/story_grid_lab_pack_v0.toml";
+const STORY_WEIGHTED_LAB_MANIFEST_PATH: &str = "fixtures/story_weighted_lab_pack_v0.toml";
 const CONTINUOUS_MANIFEST_PATH: &str = "fixtures/polygon_scene_pack_v0.toml";
 const CONTINUOUS_STRESS_MANIFEST_PATH: &str = "fixtures/polygon_scene_stress_pack_v0.toml";
 const ATLAS_MANIFEST_PATH: &str = "fixtures/atlas_scenario_pack_v0.toml";
@@ -49,6 +50,7 @@ pub enum PackKind {
     Weighted,
     CommunityDerived,
     StoryGridLab,
+    StoryWeightedLab,
     Continuous,
     ContinuousStress,
     Atlas,
@@ -253,6 +255,9 @@ fn parse_pack_kind(value: &str) -> Option<PackKind> {
             Some(PackKind::CommunityDerived)
         }
         "story-grid-lab" | "story-grid-lab-pack-v0-alpha" => Some(PackKind::StoryGridLab),
+        "story-weighted-lab" | "story-weighted-lab-pack-v0-alpha" => {
+            Some(PackKind::StoryWeightedLab)
+        }
         "continuous" | "polygon-scene-pack-v0-alpha" => Some(PackKind::Continuous),
         "continuous-stress" | "polygon-scene-stress-pack-v0-alpha" => {
             Some(PackKind::ContinuousStress)
@@ -270,6 +275,7 @@ fn pack_kind_name(pack_kind: PackKind) -> &'static str {
         PackKind::Weighted => "weighted",
         PackKind::CommunityDerived => "community-derived",
         PackKind::StoryGridLab => "story-grid-lab",
+        PackKind::StoryWeightedLab => "story-weighted-lab",
         PackKind::Continuous => "continuous",
         PackKind::ContinuousStress => "continuous-stress",
         PackKind::Atlas => "atlas",
@@ -284,6 +290,7 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
         PackKind::Weighted => WEIGHTED_MANIFEST_PATH,
         PackKind::CommunityDerived => COMMUNITY_DERIVED_MANIFEST_PATH,
         PackKind::StoryGridLab => STORY_GRID_LAB_MANIFEST_PATH,
+        PackKind::StoryWeightedLab => STORY_WEIGHTED_LAB_MANIFEST_PATH,
         PackKind::Continuous => CONTINUOUS_MANIFEST_PATH,
         PackKind::ContinuousStress => CONTINUOUS_STRESS_MANIFEST_PATH,
         PackKind::Atlas => ATLAS_MANIFEST_PATH,
@@ -293,7 +300,7 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|community-derived|story-grid-lab|continuous|continuous-stress|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|community-derived|story-grid-lab|story-weighted-lab|continuous|continuous-stress|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -330,12 +337,14 @@ pub fn capture_report(
         | PackKind::Weighted
         | PackKind::CommunityDerived
         | PackKind::StoryGridLab
+        | PackKind::StoryWeightedLab
         | PackKind::Atlas => {
             let pack = match pack_kind {
                 PackKind::Uniform => load_scenario_pack()?,
                 PackKind::Weighted => load_weighted_scenario_pack()?,
                 PackKind::CommunityDerived => load_community_benchmark_derived_scenario_pack()?,
                 PackKind::StoryGridLab => load_story_grid_lab_pack()?,
+                PackKind::StoryWeightedLab => load_story_weighted_lab_pack()?,
                 PackKind::Atlas => load_atlas_scenario_pack()?,
                 _ => unreachable!("grid handled in grid arm"),
             };
@@ -654,6 +663,7 @@ fn pack_id_for_kind(pack_kind: PackKind) -> Result<String, Box<dyn Error>> {
         PackKind::Weighted => Ok(load_weighted_scenario_pack()?.pack_id),
         PackKind::CommunityDerived => Ok(load_community_benchmark_derived_scenario_pack()?.pack_id),
         PackKind::StoryGridLab => Ok(load_story_grid_lab_pack()?.pack_id),
+        PackKind::StoryWeightedLab => Ok(load_story_weighted_lab_pack()?.pack_id),
         PackKind::Atlas => Ok(load_atlas_scenario_pack()?.pack_id),
         PackKind::Continuous => Ok(load_polygon_scene_pack()?.pack_id),
         PackKind::ContinuousStress => Ok(load_polygon_scene_stress_pack()?.pack_id),
@@ -748,7 +758,7 @@ impl AlgorithmKind {
         match pack_kind {
             PackKind::Uniform | PackKind::Atlas => Self::Bfs,
             PackKind::CommunityDerived | PackKind::StoryGridLab => Self::AStar,
-            PackKind::Weighted => Self::Dijkstra,
+            PackKind::Weighted | PackKind::StoryWeightedLab => Self::Dijkstra,
             PackKind::Continuous | PackKind::ContinuousStress => Self::VisibilityGraph,
             PackKind::Navmesh => Self::TRAStar,
             PackKind::AnyAngle => Self::ThetaStar,
@@ -776,7 +786,9 @@ impl AlgorithmKind {
                     | Self::JumpPointSearch
                     | Self::RectangularSymmetryReduction
             ),
-            PackKind::Weighted => matches!(self, Self::Dijkstra | Self::AStar),
+            PackKind::Weighted | PackKind::StoryWeightedLab => {
+                matches!(self, Self::Dijkstra | Self::AStar)
+            }
             PackKind::Continuous | PackKind::ContinuousStress => matches!(
                 self,
                 Self::VisibilityGraph | Self::TopologicalFractureSearch

@@ -76,6 +76,13 @@ fn benchmark_baseline(c: &mut Criterion) {
         RectangularSymmetryReduction,
     );
 
+    let story_weighted_lab_pack = ScenarioPackKind::StoryWeightedLab
+        .load()
+        .expect("story weighted lab pack should load");
+    validate_pack(&story_weighted_lab_pack, "weighted");
+    benchmark_pathfinder(c, &story_weighted_lab_pack.scenarios, Dijkstra);
+    benchmark_pathfinder(c, &story_weighted_lab_pack.scenarios, AStar);
+
     let continuous_pack = load_polygon_scene_pack().expect("polygon scene pack should load");
     validate_polygon_pack(&continuous_pack);
     benchmark_polygon_pathfinder(c, &continuous_pack.scenes, VisibilityGraph);
