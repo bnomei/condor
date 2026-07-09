@@ -64,19 +64,19 @@
       "domain": "grid",
       "family": "any-angle",
       "tracked_surface": "Any-angle grid paths (Anya)",
-      "status": "covered",
-      "evidence_kind": "artifact",
+      "status": "capture-only",
+      "evidence_kind": "capture",
       "evidence": {
         "artifact_path": "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
-        "doc_path": "docs/benchmark-scorecard-v0.md",
-        "capture_target": null,
+        "doc_path": "docs/story-weighted-any-angle-lab-v0.md",
+        "capture_target": "capture_benchmark_report any-angle anya",
         "atlas_family_id": null,
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "Canonical any-angle benchmark pack is published.",
-      "gap_note": null,
-      "rationale": "Anya benchmark pack records the current any-angle recommendations."
+      "standing_summary": "Fixture includes S2 64x64 story-lab families; timing artifact may lag until wall-clock recapture.",
+      "gap_note": "Promote to covered only after Criterion capture covers the expanded any-angle pack.",
+      "rationale": "Any-angle fixture pack holds smoke plus S2 lab open/wall families; public timing coverage waits on honest recapture."
     },
     {
       "row_id": "grid-community-derived-astar",

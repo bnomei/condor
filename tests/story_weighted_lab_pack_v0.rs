@@ -41,6 +41,31 @@ fn story_weighted_dijkstra_and_astar_agree_on_cost() {
 }
 
 #[test]
+fn story_weighted_bands_bfs_hops_often_disagree_with_weighted_cost() {
+    let pack = load_story_weighted_lab_pack().expect("load");
+    let bands: Vec<_> = pack
+        .scenarios
+        .iter()
+        .filter(|s| s.family == "story-weighted-bands")
+        .collect();
+    let mut disagree = 0usize;
+    for s in &bands {
+        let d = Dijkstra.search(&s.grid, s.request);
+        let hops = s.request.start.x.abs_diff(s.request.goal.x)
+            + s.request.start.y.abs_diff(s.request.goal.y);
+        let cost = d.stats.path_cost.expect("cost");
+        if cost != hops {
+            disagree += 1;
+        }
+    }
+    assert!(
+        disagree >= bands.len() / 2,
+        "weighted bands should make cost != hop-distance often ({disagree}/{})",
+        bands.len()
+    );
+}
+
+#[test]
 fn story_weighted_traps_sometimes_prefer_detour_over_expensive_short() {
     // On trap map, expensive corridor cost 12 on middle strip; cheap path goes around.
     // At least some queries should have optimal cost > hop-distance (uniform would be smaller).

@@ -88,13 +88,15 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 18] = [
     },
     BenchmarkScorecardRow {
         surface: "Any-angle grid paths (Anya)",
-        coverage_status: CoverageStatus::Covered,
+        coverage_status: CoverageStatus::CaptureOnly,
         artifact_path: Some(
             "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
         ),
-        capture_target: None,
-        gap_note: None,
-        rationale: "Anya benchmark pack records the current any-angle recommendations.",
+        capture_target: Some("capture_benchmark_report any-angle anya"),
+        gap_note: Some(
+            "Fixture pack now includes 64x64 story-lab families (26 scenarios); checked-in Criterion artifact may still be the older toy slice until wall-clock recapture.",
+        ),
+        rationale: "Any-angle fixture pack holds smoke plus S2 lab open/wall families; public timing coverage waits on honest recapture.",
     },
     BenchmarkScorecardRow {
         surface: "Exact polygonal scenes (VisibilityGraph)",
