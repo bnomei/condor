@@ -249,17 +249,27 @@ pillar anti-thesis, macro/slalom/repeated-query growth, and
 
 **Intent:** justify preprocess or admit “foundation only.”
 
-| Pack | Size | Queries | Candid intention |
-| --- | --- | ---: | --- |
-| `prep-many-query-warehouse-v0` | stress–scale (128–256) | 64–256 | Build once, many queries: HPA/subgoal total time vs online A* |
-| `prep-open-field-v0` | stress–scale | 64–256 | Prep overhead vs benefit in open maps |
-| `prep-rooms-v0` | stress | 64–128 | Hierarchical abstractions match structure |
+| Pack | Size | Queries | Candid intention | Status (2026-07) |
+| --- | --- | ---: | --- | --- |
+| `prep-many-query-warehouse-v0` | stress–scale (128–256) | 64–256 | Build once, many queries: HPA/subgoal total time vs online A* | **Landed probe:** `fixtures/prep_grid_scale_pack_v0.toml` warehouse-128×96 × 64; multi-query stress capture |
+| `prep-open-field-v0` | stress–scale | 64–256 | Prep overhead vs benefit in open maps | **Landed probe:** story open-field-128 × 32 in multi-query stress capture |
+| `prep-rooms-v0` | stress | 64–128 | Hierarchical abstractions match structure | Open (optional; warehouse/open already enough for “no claim”) |
 
 **Candid intentions:**
 
 1. **No speed claim** until this wave’s packs exist and show win.
 2. Measure **build_ns + sum(query_ns)** vs **sum(online A\*)**.
 3. If no win by 256 with 128 queries, keep scorecard “correctness-first foundation.”
+
+**Candid S4 standing (measured, single-shot release capture):**
+
+- Costs: static / HPA\* (full-run entrances) / subgoal match online A\* on lab + stress maps.
+- Open-field-128 × 32 and warehouse-128×96 × 64: HPA\* total ≫ online A\* (query stitch dominates; larger cluster sizes 16/32 worse).
+- Subgoal near-parity / slight single-shot under online on warehouse 64q — **not** promoted as an acceleration claim (no Criterion multi-sample).
+- **Admit foundation-only for now:** do not claim prepared-grid acceleration on scorecard.
+
+Artifacts: `static-prepared-grid-story-multi-query-v0.json`,
+`static-prepared-grid-story-multi-query-stress-v0.json`.
 
 **Subagent role:** generate large deterministic grids via seeds (not hand maps); may stream regenerate in bench rather than commit megabyte TOMLs.
 

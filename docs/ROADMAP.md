@@ -219,9 +219,9 @@ Legend for **Status**:
 | **In scope (proposed)** | Subgoal-graph foundation; optional compressed path-database research slice |
 | **Out of scope** | Dynamic map edits inside this surface; MAPF |
 | **Evidence bar** | Atlas-sized or community-derived packs; query speed vs one-shot A*/JPS; build-cost reported |
-| **Status** | `partial` (contract + HPA*; acceleration story incomplete) |
+| **Status** | `partial` (contract + HPA* + subgoal; **S4 multi-query scale still shows no acceleration claim**) |
 | **Sign-off** | `approved` (2026-07-09) — Wave C default track; surface stays `PreprocessedGridBuilder` |
-| **Roadmap action** | Do not implement acceleration descendants until Wave A (and preferably Wave B) land; then subgoal-graph first |
+| **Roadmap action** | Wave A measurement landed. S4 capture (lab multi-query + open-field-128×32 + warehouse-128×96×64) is cost-correct but HPA* query stitch loses badly to online A*; subgoal is near-parity only. Keep scorecard CaptureOnly / correctness-first until a measured prep win (likely needs HPA abstract-graph/query engineering, not more 128-scale maps alone). |
 
 ---
 
@@ -250,9 +250,9 @@ Legend for **Status**:
 | **In scope** | Promote capture-only → covered where justified; stress packs; portfolio / candidate-wave reports; provenance discipline |
 | **Out of scope** | Hosted leaderboard, online submission service, scraping raw third-party dumps without Condor-owned subsets |
 | **Evidence bar** | Scorecard rows honest; new packs machine-capturable; compare tools usable |
-| **Status** | `partial` (Wave A measurement core landed; SPM stress + story prep multi-query capture exist; MAPF/dyn still open) |
+| **Status** | `partial` (Wave A wall-clock Covered for continuous stress, any-angle, story packs; SPM + prep multi-query capture exist; MAPF/dyn still open) |
 | **Sign-off** | `approved` (2026-07-09) — **primary Wave A track** |
-| **Roadmap action** | Prep acceleration still needs larger multi-query scale; no hosted leaderboard |
+| **Roadmap action** | Prep S4 scale evidence landed without acceleration claim; next G-BENCH leverage is honest CaptureOnly promotions or new discriminating packs — not more tiny prep maps. No hosted leaderboard. |
 
 #### G-BENCH intended deliverables (when approved)
 
