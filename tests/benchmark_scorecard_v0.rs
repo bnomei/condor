@@ -48,9 +48,11 @@ fn benchmark_scorecard_rows_are_stable() {
         Some("capture_continuous_shortest_path_map_report")
     );
     assert!(
-        repeated_row
-            .gap_note
-            .is_some_and(|note| note.contains("SPM stress capture still deferred"))
+        repeated_row.gap_note.is_some_and(|note| {
+            note.contains("stress")
+                && note.contains("continuous-shortest-path-map-polygon-scene-stress-pack")
+        }),
+        "SPM row should point at stress capture artifact"
     );
     assert!(repeated_row.rationale.contains("preprocess-once"));
     let navmesh_row = rows

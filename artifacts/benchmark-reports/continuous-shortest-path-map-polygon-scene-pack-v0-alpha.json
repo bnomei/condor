@@ -4,7 +4,7 @@
   "baseline_algorithm": "visibility-graph",
   "pack_id": "polygon-scene-pack-v0-alpha",
   "manifest_path": "fixtures/polygon_scene_pack_v0.toml",
-  "captured_at_epoch_seconds": 1781868704,
+  "captured_at_epoch_seconds": 1783643709,
   "evidence_role": "repeated-fixed-source-capture",
   "reuse_claim": "preprocess once per source and issue one or more exact polygonal queries",
   "scenes": [
@@ -21,7 +21,7 @@
         "y": 1.0
       },
       "benchmark_reason": "Exact continuous scene with 0 polygon obstacles; reused fixed-source query_count=1",
-      "preprocess_timing_ns": 1792,
+      "preprocess_timing_ns": 1959,
       "query_count": 1,
       "queries": [
         {
@@ -38,7 +38,7 @@
           "exact_path_cost": 8.0,
           "visited_nodes": 1,
           "exact_visited_nodes": 2,
-          "query_timing_ns": 1208
+          "query_timing_ns": 917
         }
       ]
     },
@@ -55,7 +55,7 @@
         "y": 5.0
       },
       "benchmark_reason": "Exact continuous scene with 1 polygon obstacle; reused fixed-source query_count=3",
-      "preprocess_timing_ns": 65417,
+      "preprocess_timing_ns": 46458,
       "query_count": 3,
       "queries": [
         {
@@ -72,7 +72,7 @@
           "exact_path_cost": 3.605551275463989,
           "visited_nodes": 5,
           "exact_visited_nodes": 2,
-          "query_timing_ns": 29416
+          "query_timing_ns": 21250
         },
         {
           "query_id": "continuous-shortest-path-map/reachable/starter-detour/starter-rectangle-detour/query-1-witness-waypoint",
@@ -88,7 +88,7 @@
           "exact_path_cost": 5.60555127546399,
           "visited_nodes": 5,
           "exact_visited_nodes": 4,
-          "query_timing_ns": 32375
+          "query_timing_ns": 21833
         },
         {
           "query_id": "continuous-shortest-path-map/reachable/starter-detour/starter-rectangle-detour/query-2-fixture-goal",
@@ -104,7 +104,7 @@
           "exact_path_cost": 9.21110255092798,
           "visited_nodes": 5,
           "exact_visited_nodes": 6,
-          "query_timing_ns": 34167
+          "query_timing_ns": 24667
         }
       ]
     },
@@ -121,7 +121,7 @@
         "y": 1.0
       },
       "benchmark_reason": "Exact continuous scene with 2 polygon obstacles; reused fixed-source query_count=4",
-      "preprocess_timing_ns": 183166,
+      "preprocess_timing_ns": 131959,
       "query_count": 4,
       "queries": [
         {
@@ -138,7 +138,7 @@
           "exact_path_cost": 5.385164807134504,
           "visited_nodes": 9,
           "exact_visited_nodes": 2,
-          "query_timing_ns": 71083
+          "query_timing_ns": 51167
         },
         {
           "query_id": "continuous-shortest-path-map/reachable/starter-multi-obstacle/starter-double-rectangle-slalom/query-1-witness-waypoint",
@@ -154,7 +154,7 @@
           "exact_path_cost": 7.385164807134504,
           "visited_nodes": 9,
           "exact_visited_nodes": 3,
-          "query_timing_ns": 68666
+          "query_timing_ns": 49209
         },
         {
           "query_id": "continuous-shortest-path-map/reachable/starter-multi-obstacle/starter-double-rectangle-slalom/query-2-witness-waypoint",
@@ -170,7 +170,7 @@
           "exact_path_cost": 10.213591931880694,
           "visited_nodes": 9,
           "exact_visited_nodes": 4,
-          "query_timing_ns": 68250
+          "query_timing_ns": 49959
         },
         {
           "query_id": "continuous-shortest-path-map/reachable/starter-multi-obstacle/starter-double-rectangle-slalom/query-3-fixture-goal",
@@ -186,7 +186,7 @@
           "exact_path_cost": 15.213591931880694,
           "visited_nodes": 9,
           "exact_visited_nodes": 6,
-          "query_timing_ns": 73833
+          "query_timing_ns": 53417
         }
       ]
     },
@@ -203,7 +203,7 @@
         "y": 8.0
       },
       "benchmark_reason": "Exact continuous scene with 1 polygon obstacle; reused fixed-source query_count=3",
-      "preprocess_timing_ns": 29375,
+      "preprocess_timing_ns": 20875,
       "query_count": 3,
       "queries": [
         {
@@ -220,7 +220,7 @@
           "exact_path_cost": 5.830951894845301,
           "visited_nodes": 5,
           "exact_visited_nodes": 2,
-          "query_timing_ns": 17667
+          "query_timing_ns": 12542
         },
         {
           "query_id": "continuous-shortest-path-map/reachable/starter-boundary-detour/starter-top-cap-detour/query-1-witness-waypoint",
@@ -236,7 +236,7 @@
           "exact_path_cost": 9.8309518948453,
           "visited_nodes": 5,
           "exact_visited_nodes": 3,
-          "query_timing_ns": 18917
+          "query_timing_ns": 13333
         },
         {
           "query_id": "continuous-shortest-path-map/reachable/starter-boundary-detour/starter-top-cap-detour/query-2-fixture-goal",
@@ -252,7 +252,7 @@
           "exact_path_cost": 15.661903789690601,
           "visited_nodes": 5,
           "exact_visited_nodes": 4,
-          "query_timing_ns": 22166
+          "query_timing_ns": 15958
         }
       ]
     },
@@ -269,7 +269,7 @@
         "y": 5.0
       },
       "benchmark_reason": "Continuous separator scene with 1 polygon obstacle; reused fixed-source query_count=1",
-      "preprocess_timing_ns": 10375,
+      "preprocess_timing_ns": 7917,
       "query_count": 1,
       "queries": [
         {
@@ -286,7 +286,7 @@
           "exact_path_cost": null,
           "visited_nodes": 5,
           "exact_visited_nodes": 1,
-          "query_timing_ns": 9375
+          "query_timing_ns": 7167
         }
       ]
     },
@@ -303,7 +303,7 @@
         "y": 2.0
       },
       "benchmark_reason": "Continuous separator scene with 1 polygon obstacle; reused fixed-source query_count=1",
-      "preprocess_timing_ns": 11208,
+      "preprocess_timing_ns": 8458,
       "query_count": 1,
       "queries": [
         {
@@ -320,7 +320,7 @@
           "exact_path_cost": null,
           "visited_nodes": 5,
           "exact_visited_nodes": 1,
-          "query_timing_ns": 8916
+          "query_timing_ns": 6958
         }
       ]
     }

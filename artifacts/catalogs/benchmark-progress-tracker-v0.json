@@ -397,9 +397,9 @@
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "Capture evidence records preprocess-once, query-many fixed-source polygonal reuse.",
-      "gap_note": null,
-      "rationale": "ContinuousShortestPathMap has deterministic repeated-query capture evidence, but not a Criterion-backed canonical benchmark pack. Stress-family scenes exist for a later SPM capture extension."
+      "standing_summary": "Capture evidence records preprocess-once, query-many on starter pack; stress multi-goal group also captured.",
+      "gap_note": "Stress artifact: continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json (`capture … -- stress`). Criterion SPM coverage deferred.",
+      "rationale": "ContinuousShortestPathMap has deterministic repeated-query capture evidence on starter and stress repeated-query-static (shared-source multi-goal), but not a Criterion-backed pack."
     },
     {
       "row_id": "polygonal-visibility-graph",

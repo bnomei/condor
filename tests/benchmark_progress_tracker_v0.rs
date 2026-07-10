@@ -99,7 +99,13 @@ fn benchmark_progress_tracker_keeps_repeated_query_capture_and_atlas_provenance_
         repeated_capture.capture_target,
         Some("capture_continuous_shortest_path_map_report")
     );
-    assert!(repeated_capture.gap_note.is_none());
+    assert!(
+        repeated_capture.gap_note.is_some_and(|note| {
+            note.contains("stress")
+                && note.contains("continuous-shortest-path-map-polygon-scene-stress-pack")
+        }),
+        "SPM tracker row should document stress capture artifact"
+    );
 
     let atlas_family_ids = CommunityBenchmarkAtlas::families()
         .iter()
@@ -221,7 +227,13 @@ fn capture_benchmark_progress_tracker_writes_canonical_json() {
         repeated_row.evidence.capture_target.as_deref(),
         Some("capture_continuous_shortest_path_map_report")
     );
-    assert!(repeated_row.gap_note.is_none());
+    assert!(
+        repeated_row.gap_note.as_deref().is_some_and(|note| {
+            note.contains("stress")
+                && note.contains("continuous-shortest-path-map-polygon-scene-stress-pack")
+        }),
+        "export should document stress SPM capture"
+    );
 
     fs::remove_file(output_path).expect("temporary tracker export should be removable");
 }

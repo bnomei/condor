@@ -37,8 +37,10 @@ From offline VG/TFS runs when freeezing witnesses:
    repeated-query, and no-path (**13/17**). TFS is faster on **all pillar-forest**
    scenes (**4/4**). Default portfolio pick remains VG; TFS has a dense-obstacle
    latency niche. See `docs/tfs-engineering-baseline-keep-v0.md`.
-3. **SPM:** Repeated-query family has ≥4 goals on shared boulder geometry for
-   preprocess-once storytelling (SPM capture still deferred / capture-only).
+3. **SPM:** Repeated-query family has ≥4 goals on shared boulder geometry.
+   Capture: `cargo run --example capture_continuous_shortest_path_map_report -- stress`
+   → `artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json`
+   (still capture-only; Criterion SPM deferred).
 
 ## Non-claims
 

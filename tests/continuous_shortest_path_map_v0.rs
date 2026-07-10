@@ -134,6 +134,62 @@ fn continuous_shortest_path_map_capture_report_matches_checked_in_artifact_after
     fs::remove_file(output_path).expect("temporary report should be removable");
 }
 
+#[test]
+fn continuous_shortest_path_map_stress_repeated_query_capture_has_multi_goal_group() {
+    let output_path = temp_output_path("continuous-shortest-path-map-stress");
+    capture_continuous_shortest_path_map_report::capture_report_for(
+        capture_continuous_shortest_path_map_report::PackSelection::Stress,
+        &output_path,
+    )
+    .expect("stress SPM capture should succeed");
+
+    let raw = fs::read_to_string(&output_path).expect("stress report readable");
+    let report: Value = serde_json::from_str(&raw).expect("stress report parses");
+    assert_eq!(
+        report["pack_id"], "polygon-scene-stress-pack-v0-alpha",
+        "stress pack id"
+    );
+    assert_eq!(
+        report["evidence_role"],
+        "repeated-fixed-source-stress-capture"
+    );
+    let scenes = report["scenes"].as_array().expect("scenes array");
+    assert_eq!(scenes.len(), 1, "one shared-source multi-goal group");
+    let scene = &scenes[0];
+    assert_eq!(scene["family"], "repeated-query-static");
+    let queries = scene["queries"].as_array().expect("queries");
+    assert!(
+        queries.len() >= 4,
+        "stress group should include ≥4 goals, got {}",
+        queries.len()
+    );
+    assert!(
+        queries.iter().all(|q| q["result_found"] == true
+            && q["exact_result_found"] == true
+            && q["path_cost"] == q["exact_path_cost"]),
+        "SPM costs must match VisibilityGraph on all stress goals"
+    );
+
+    // Checked-in stress artifact should stay in sync when normalized.
+    let checked_in_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+        "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json",
+    );
+    if checked_in_path.exists() {
+        let mut generated: Value = serde_json::from_str(&raw).expect("gen");
+        let mut checked_in: Value =
+            serde_json::from_str(&fs::read_to_string(&checked_in_path).expect("checked-in stress"))
+                .expect("parse checked-in stress");
+        normalize_continuous_shortest_path_map_report(&mut generated);
+        normalize_continuous_shortest_path_map_report(&mut checked_in);
+        assert_eq!(
+            generated, checked_in,
+            "stress SPM capture should match checked-in artifact (re-run capture -- stress)"
+        );
+    }
+
+    fs::remove_file(output_path).expect("temp removable");
+}
+
 fn normalize_continuous_shortest_path_map_report(report: &mut Value) {
     report["captured_at_epoch_seconds"] = Value::from(0);
 

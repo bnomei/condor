@@ -1,4 +1,14 @@
+//! Capture ContinuousShortestPathMap preprocess-once / multi-query evidence.
+//!
+//! Usage:
+//! ```sh
+//! cargo run --example capture_continuous_shortest_path_map_report
+//! cargo run --example capture_continuous_shortest_path_map_report -- stress
+//! cargo run --example capture_continuous_shortest_path_map_report -- stress path.json
+//! ```
+
 use std::{
+    env,
     error::Error,
     fs,
     path::{Path, PathBuf},
@@ -8,12 +18,22 @@ use std::{
 use condor::{
     ContinuousShortestPathMap, Point2, PolygonPathfinder, PolygonSearchRequest,
     PolygonSearchResult, PolygonShortestPathMap, PolygonShortestPathMapBuilder, VisibilityGraph,
-    polygonal::{PolygonSceneFixture, PolygonSceneOracle, load_polygon_scene_pack},
+    polygonal::{
+        PolygonSceneFixture, PolygonSceneOracle, PolygonScenePack, load_polygon_scene_pack,
+        load_polygon_scene_stress_pack,
+    },
 };
 use serde::Serialize;
 
-const MANIFEST_PATH: &str = "fixtures/polygon_scene_pack_v0.toml";
+const STARTER_MANIFEST_PATH: &str = "fixtures/polygon_scene_pack_v0.toml";
+const STRESS_MANIFEST_PATH: &str = "fixtures/polygon_scene_stress_pack_v0.toml";
 const EPSILON: f64 = 1e-9;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackSelection {
+    Starter,
+    Stress,
+}
 
 #[derive(Debug, Serialize)]
 struct ContinuousShortestPathMapReport {
@@ -66,28 +86,80 @@ struct PointReport {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let output_path = default_output_path();
-    capture_report(&output_path)?;
+    let (selection, output_path) = parse_args()?;
+    capture_report_for(selection, &output_path)?;
     println!("{}", output_path.display());
     Ok(())
 }
 
+fn parse_args() -> Result<(PackSelection, PathBuf), Box<dyn Error>> {
+    let mut args = env::args().skip(1);
+    let first = args.next();
+    match first.as_deref() {
+        None => Ok((
+            PackSelection::Starter,
+            default_output_path(PackSelection::Starter),
+        )),
+        Some("starter") => {
+            let path = args
+                .next()
+                .map(PathBuf::from)
+                .unwrap_or_else(|| default_output_path(PackSelection::Starter));
+            Ok((PackSelection::Starter, path))
+        }
+        Some("stress") => {
+            let path = args
+                .next()
+                .map(PathBuf::from)
+                .unwrap_or_else(|| default_output_path(PackSelection::Stress));
+            Ok((PackSelection::Stress, path))
+        }
+        Some(path) => Ok((PackSelection::Starter, PathBuf::from(path))),
+    }
+}
+
+/// Capture starter pack (default public artifact).
 pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
-    let pack = load_polygon_scene_pack()?;
-    let scenes = pack
-        .scenes
-        .iter()
-        .map(capture_scene)
-        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+    capture_report_for(PackSelection::Starter, output_path)
+}
+
+/// Capture a selected pack.
+pub fn capture_report_for(
+    selection: PackSelection,
+    output_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let (pack, manifest_path, evidence_role) = match selection {
+        PackSelection::Starter => {
+            let pack = load_polygon_scene_pack()?;
+            (pack, STARTER_MANIFEST_PATH, "repeated-fixed-source-capture")
+        }
+        PackSelection::Stress => {
+            let pack = load_polygon_scene_stress_pack()?;
+            (
+                pack,
+                STRESS_MANIFEST_PATH,
+                "repeated-fixed-source-stress-capture",
+            )
+        }
+    };
+
+    let scenes = match selection {
+        PackSelection::Starter => pack
+            .scenes
+            .iter()
+            .map(capture_scene)
+            .collect::<Result<Vec<_>, Box<dyn Error>>>()?,
+        PackSelection::Stress => capture_stress_repeated_query_groups(&pack)?,
+    };
 
     let report = ContinuousShortestPathMapReport {
         format_version: 1,
         algorithm: "continuous-shortest-path-map".to_string(),
         baseline_algorithm: "visibility-graph".to_string(),
         pack_id: pack.pack_id,
-        manifest_path: MANIFEST_PATH.to_string(),
+        manifest_path: manifest_path.to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
-        evidence_role: "repeated-fixed-source-capture".to_string(),
+        evidence_role: evidence_role.to_string(),
         reuse_claim: "preprocess once per source and issue one or more exact polygonal queries"
             .to_string(),
         scenes,
@@ -98,6 +170,74 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     }
     fs::write(output_path, serde_json::to_string_pretty(&report)?)?;
     Ok(())
+}
+
+/// Group stress `repeated-query-static` scenes that share a source into one
+/// preprocess-once multi-goal SPM capture.
+fn capture_stress_repeated_query_groups(
+    pack: &PolygonScenePack,
+) -> Result<Vec<ContinuousShortestPathMapSceneReport>, Box<dyn Error>> {
+    let repeated: Vec<&PolygonSceneFixture> = pack
+        .scenes
+        .iter()
+        .filter(|scene| scene.family == "repeated-query-static")
+        .filter(|scene| matches!(scene.oracle, PolygonSceneOracle::ExactPathCost { .. }))
+        .collect();
+    if repeated.is_empty() {
+        return Err("stress pack has no exact repeated-query-static scenes".into());
+    }
+
+    // All Condor repeated-query-static scenes share one source and geometry set.
+    let source = repeated[0].request.start;
+    if !repeated
+        .iter()
+        .all(|scene| points_equal(scene.request.start, source))
+    {
+        return Err(
+            "stress repeated-query-static scenes must share a common source for SPM group capture"
+                .into(),
+        );
+    }
+
+    let anchor = repeated[0];
+    let builder = ContinuousShortestPathMap;
+    let baseline = VisibilityGraph;
+
+    let preprocess_started = Instant::now();
+    let map = builder.preprocess(&anchor.scene, source)?;
+    let preprocess_timing_ns = preprocess_started.elapsed().as_nanos();
+
+    let mut queries = Vec::new();
+    for (query_index, fixture) in repeated.iter().enumerate() {
+        let role = "stress-repeated-goal";
+        let goal = fixture.request.goal;
+        queries.push(capture_query(
+            fixture,
+            &map,
+            baseline,
+            query_index,
+            role,
+            goal,
+        )?);
+    }
+
+    Ok(vec![ContinuousShortestPathMapSceneReport {
+        benchmark_id: format!("{}/stress-repeated-query-group", map.name()),
+        scene_id: "stress-repeated-query-group".to_string(),
+        family: "repeated-query-static".to_string(),
+        slice: "stress".to_string(),
+        movement_model: "continuous-2d".to_string(),
+        cost_model: "euclidean-exact".to_string(),
+        obstacle_count: anchor.scene.obstacles.len(),
+        source: PointReport::from(source),
+        benchmark_reason: format!(
+            "SPM preprocess-once multi-goal on stress repeated-query-static ({} goals); costs validated vs VisibilityGraph",
+            queries.len()
+        ),
+        preprocess_timing_ns,
+        query_count: queries.len(),
+        queries,
+    }])
 }
 
 fn capture_scene(
@@ -264,8 +404,12 @@ impl From<Point2> for PointReport {
     }
 }
 
-fn default_output_path() -> PathBuf {
-    Path::new("artifacts")
-        .join("benchmark-reports")
-        .join("continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json")
+fn default_output_path(selection: PackSelection) -> PathBuf {
+    let name = match selection {
+        PackSelection::Starter => "continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
+        PackSelection::Stress => {
+            "continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json"
+        }
+    };
+    Path::new("artifacts").join("benchmark-reports").join(name)
 }

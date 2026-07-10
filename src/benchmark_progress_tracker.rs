@@ -371,10 +371,12 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "Capture evidence records preprocess-once, query-many fixed-source polygonal reuse.",
+            "Capture evidence records preprocess-once, query-many on starter pack; stress multi-goal group also captured.",
         ),
-        gap_note: None,
-        rationale: "ContinuousShortestPathMap has deterministic repeated-query capture evidence, but not a Criterion-backed canonical benchmark pack. Stress-family scenes exist for a later SPM capture extension.",
+        gap_note: Some(
+            "Stress artifact: continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json (`capture … -- stress`). Criterion SPM coverage deferred.",
+        ),
+        rationale: "ContinuousShortestPathMap has deterministic repeated-query capture evidence on starter and stress repeated-query-static (shared-source multi-goal), but not a Criterion-backed pack.",
     },
     BenchmarkProgressRow {
         row_id: "navmesh-ta-star",

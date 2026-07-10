@@ -152,9 +152,9 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
         ),
         capture_target: Some("capture_continuous_shortest_path_map_report"),
         gap_note: Some(
-            "SPM stress capture still deferred; story continuous depth documents repeated-query geometry for later capture_continuous_shortest_path_map_report extension.",
+            "Starter pack capture is primary; stress multi-goal artifact also published at continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json (cargo run --example capture_continuous_shortest_path_map_report -- stress). Criterion-backed SPM coverage remains deferred.",
         ),
-        rationale: "ContinuousShortestPathMap has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse on the starter pack; Criterion-backed coverage remains deferred. Stress-family repeated-query-static scenes (≥4 goals) exist in polygon-scene-stress-pack-v0 for future SPM capture extension.",
+        rationale: "ContinuousShortestPathMap has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse on starter pack and stress repeated-query-static (4 goals, shared source).",
     },
     BenchmarkScorecardRow {
         surface: "Exact navmesh routing (TRAStarBuilder/TA*)",

@@ -73,3 +73,15 @@ cargo run --example compare_benchmark_reports -- \
 - Path costs match between VG and TFS on exact scenes.
 - VG wins most families on latency; TFS wins **pillar-forest**.
 - Default portfolio pick remains VisibilityGraph.
+
+## SPM stress capture
+
+`repeated-query-static` (4 goals, shared source) is captured for
+ContinuousShortestPathMap preprocess-once multi-goal evidence:
+
+```sh
+cargo run --example capture_continuous_shortest_path_map_report -- stress
+```
+
+Artifact:
+`artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json`
