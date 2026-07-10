@@ -250,9 +250,9 @@ Legend for **Status**:
 | **In scope** | Promote capture-only → covered where justified; stress packs; portfolio / candidate-wave reports; provenance discipline |
 | **Out of scope** | Hosted leaderboard, online submission service, scraping raw third-party dumps without Condor-owned subsets |
 | **Evidence bar** | Scorecard rows honest; new packs machine-capturable; compare tools usable |
-| **Status** | `partial` (continuous stress **covered**; story/any-angle still capture-only seeds; prep lanes open) |
+| **Status** | `partial` (continuous stress + any-angle **covered**; story packs still capture-only seeds; prep lanes open) |
 | **Sign-off** | `approved` (2026-07-09) — **primary Wave A track** |
-| **Roadmap action** | Next: wall-clock promote any-angle + story packs; then prep multi-query; no hosted leaderboard |
+| **Roadmap action** | Next: wall-clock promote story-grid + story-weighted; then prep multi-query; no hosted leaderboard |
 
 #### G-BENCH intended deliverables (when approved)
 

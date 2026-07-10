@@ -13,7 +13,7 @@ transparency, not a new performance ranking or benchmark driver.
 | Story weighted lab pack (Dijkstra multi-query) | capture-only | `artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json` / `seed_story_lab_reports` | timings synthetic until Criterion |
 | Weighted grid search (Dijkstra) | covered | `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json` | |
 | Community-derived grid stress pack (AStar) | covered | `artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json` | |
-| Any-angle grid paths (Anya) | capture-only | `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json` / `seed_any_angle_lab_reports` | full-pack scenario count matches fixture; timings synthetic until Criterion |
+| Any-angle grid paths (Anya) | covered | `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json` | wall-clock full pack (26) |
 | Exact polygonal scenes (VisibilityGraph) | covered | `artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json` | |
 | Continuous stress pack (VisibilityGraph) | covered | `artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json` | wall-clock Criterion |
 | Continuous stress pack (TopologicalFractureSearch) | covered | `artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json` | wall-clock Criterion; family portfolio vs VG |

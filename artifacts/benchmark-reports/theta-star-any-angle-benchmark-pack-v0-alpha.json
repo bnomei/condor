@@ -4,7 +4,7 @@
   "algorithm": "theta-star",
   "pack_id": "any-angle-benchmark-pack-v0-alpha",
   "manifest_path": "fixtures/any_angle_benchmark_pack_v0.toml",
-  "captured_at_epoch_seconds": 1783638643,
+  "captured_at_epoch_seconds": 1783641871,
   "scenarios": [
     {
       "benchmark_id": "theta-star/any-angle/any-angle-open/any-angle-open-10x10",
@@ -20,10 +20,10 @@
       "path_cost": 12.727922061357855,
       "visited_nodes": 10,
       "timing_ns": {
-        "slope_point_estimate": 75000.0,
-        "slope_confidence_lower": 75000.0,
-        "slope_confidence_upper": 75000.0,
-        "median_point_estimate": 75000.0
+        "slope_point_estimate": 1456.4469909440345,
+        "slope_confidence_lower": 1434.6323284675116,
+        "slope_confidence_upper": 1491.9348532584474,
+        "median_point_estimate": 1462.7682590855802
       }
     },
     {
@@ -40,10 +40,10 @@
       "path_cost": 18.977984877374134,
       "visited_nodes": 62,
       "timing_ns": {
-        "slope_point_estimate": 75900.0,
-        "slope_confidence_lower": 75900.0,
-        "slope_confidence_upper": 75900.0,
-        "median_point_estimate": 75900.0
+        "slope_point_estimate": 6282.426839696717,
+        "slope_confidence_lower": 6247.004994175143,
+        "slope_confidence_upper": 6343.754896719663,
+        "median_point_estimate": 6303.76509054326
       }
     },
     {
@@ -60,10 +60,10 @@
       "path_cost": 89.09545442950498,
       "visited_nodes": 64,
       "timing_ns": {
-        "slope_point_estimate": 76800.0,
-        "slope_confidence_lower": 76800.0,
-        "slope_confidence_upper": 76800.0,
-        "median_point_estimate": 76800.0
+        "slope_point_estimate": 40778.164730521166,
+        "slope_confidence_lower": 39932.62055845563,
+        "slope_confidence_upper": 41329.36317527324,
+        "median_point_estimate": 38799.755319148935
       }
     },
     {
@@ -80,10 +80,10 @@
       "path_cost": 63.0,
       "visited_nodes": 64,
       "timing_ns": {
-        "slope_point_estimate": 77700.0,
-        "slope_confidence_lower": 77700.0,
-        "slope_confidence_upper": 77700.0,
-        "median_point_estimate": 77700.0
+        "slope_point_estimate": 21375.369950961416,
+        "slope_confidence_lower": 21255.865633672656,
+        "slope_confidence_upper": 21512.73323992741,
+        "median_point_estimate": 21515.464643347048
       }
     },
     {
@@ -100,10 +100,10 @@
       "path_cost": 63.0,
       "visited_nodes": 64,
       "timing_ns": {
-        "slope_point_estimate": 78600.0,
-        "slope_confidence_lower": 78600.0,
-        "slope_confidence_upper": 78600.0,
-        "median_point_estimate": 78600.0
+        "slope_point_estimate": 30552.895473387,
+        "slope_confidence_lower": 30292.394867732273,
+        "slope_confidence_upper": 30963.41332861599,
+        "median_point_estimate": 30998.435416666667
       }
     },
     {
@@ -120,10 +120,10 @@
       "path_cost": 70.66116330771806,
       "visited_nodes": 176,
       "timing_ns": {
-        "slope_point_estimate": 79500.0,
-        "slope_confidence_lower": 79500.0,
-        "slope_confidence_upper": 79500.0,
-        "median_point_estimate": 79500.0
+        "slope_point_estimate": 93528.13598936364,
+        "slope_confidence_lower": 92306.7742777797,
+        "slope_confidence_upper": 95036.88717011486,
+        "median_point_estimate": 97549.62960526317
       }
     },
     {
@@ -140,10 +140,10 @@
       "path_cost": 74.95331880577403,
       "visited_nodes": 54,
       "timing_ns": {
-        "slope_point_estimate": 80400.0,
-        "slope_confidence_lower": 80400.0,
-        "slope_confidence_upper": 80400.0,
-        "median_point_estimate": 80400.0
+        "slope_point_estimate": 28249.735619863288,
+        "slope_confidence_lower": 27788.931379550977,
+        "slope_confidence_upper": 28758.679911290343,
+        "median_point_estimate": 28661.815839694656
       }
     },
     {
@@ -160,10 +160,10 @@
       "path_cost": 89.09545442950498,
       "visited_nodes": 64,
       "timing_ns": {
-        "slope_point_estimate": 81300.0,
-        "slope_confidence_lower": 81300.0,
-        "slope_confidence_upper": 81300.0,
-        "median_point_estimate": 81300.0
+        "slope_point_estimate": 39883.90046832265,
+        "slope_confidence_lower": 39333.8905050968,
+        "slope_confidence_upper": 40431.66628137054,
+        "median_point_estimate": 39187.15124504811
       }
     },
     {
@@ -180,10 +180,10 @@
       "path_cost": 74.62573282722254,
       "visited_nodes": 138,
       "timing_ns": {
-        "slope_point_estimate": 82200.0,
-        "slope_confidence_lower": 82200.0,
-        "slope_confidence_upper": 82200.0,
-        "median_point_estimate": 82200.0
+        "slope_point_estimate": 77115.31860481997,
+        "slope_confidence_lower": 75771.24367476594,
+        "slope_confidence_upper": 78274.18838083014,
+        "median_point_estimate": 76507.89792956656
       }
     },
     {
@@ -200,10 +200,10 @@
       "path_cost": 74.62573282722254,
       "visited_nodes": 138,
       "timing_ns": {
-        "slope_point_estimate": 83100.0,
-        "slope_confidence_lower": 83100.0,
-        "slope_confidence_upper": 83100.0,
-        "median_point_estimate": 83100.0
+        "slope_point_estimate": 78811.2350754936,
+        "slope_confidence_lower": 77859.52360296792,
+        "slope_confidence_upper": 79674.06968884953,
+        "median_point_estimate": 78236.44002757352
       }
     },
     {
@@ -220,10 +220,10 @@
       "path_cost": 49.49747468305833,
       "visited_nodes": 36,
       "timing_ns": {
-        "slope_point_estimate": 84000.0,
-        "slope_confidence_lower": 84000.0,
-        "slope_confidence_upper": 84000.0,
-        "median_point_estimate": 84000.0
+        "slope_point_estimate": 16134.395882289387,
+        "slope_confidence_lower": 15448.76331604128,
+        "slope_confidence_upper": 16646.763400919044,
+        "median_point_estimate": 14431.02942212826
       }
     },
     {
@@ -240,10 +240,10 @@
       "path_cost": 74.62573282722254,
       "visited_nodes": 138,
       "timing_ns": {
-        "slope_point_estimate": 84900.0,
-        "slope_confidence_lower": 84900.0,
-        "slope_confidence_upper": 84900.0,
-        "median_point_estimate": 84900.0
+        "slope_point_estimate": 79745.86706525182,
+        "slope_confidence_lower": 77888.02514752257,
+        "slope_confidence_upper": 82119.87965169061,
+        "median_point_estimate": 81907.61158008658
       }
     },
     {
@@ -260,10 +260,10 @@
       "path_cost": 62.48199740725323,
       "visited_nodes": 77,
       "timing_ns": {
-        "slope_point_estimate": 85800.0,
-        "slope_confidence_lower": 85800.0,
-        "slope_confidence_upper": 85800.0,
-        "median_point_estimate": 85800.0
+        "slope_point_estimate": 37036.69503655121,
+        "slope_confidence_lower": 36686.00132432101,
+        "slope_confidence_upper": 37449.02812054011,
+        "median_point_estimate": 37405.46983065954
       }
     },
     {
@@ -280,10 +280,10 @@
       "path_cost": 63.0,
       "visited_nodes": 64,
       "timing_ns": {
-        "slope_point_estimate": 86700.0,
-        "slope_confidence_lower": 86700.0,
-        "slope_confidence_upper": 86700.0,
-        "median_point_estimate": 86700.0
+        "slope_point_estimate": 30818.043288253702,
+        "slope_confidence_lower": 30379.17097564755,
+        "slope_confidence_upper": 31213.559952779204,
+        "median_point_estimate": 30649.403248587572
       }
     },
     {
@@ -300,10 +300,10 @@
       "path_cost": 52.0,
       "visited_nodes": 53,
       "timing_ns": {
-        "slope_point_estimate": 87600.0,
-        "slope_confidence_lower": 87600.0,
-        "slope_confidence_upper": 87600.0,
-        "median_point_estimate": 87600.0
+        "slope_point_estimate": 23488.397283085014,
+        "slope_confidence_lower": 23005.97918696554,
+        "slope_confidence_upper": 24077.272142845224,
+        "median_point_estimate": 23025.46237218814
       }
     },
     {
@@ -320,10 +320,10 @@
       "path_cost": 52.0,
       "visited_nodes": 53,
       "timing_ns": {
-        "slope_point_estimate": 88500.0,
-        "slope_confidence_lower": 88500.0,
-        "slope_confidence_upper": 88500.0,
-        "median_point_estimate": 88500.0
+        "slope_point_estimate": 22556.09395674013,
+        "slope_confidence_lower": 22374.88546600302,
+        "slope_confidence_upper": 22782.07017429216,
+        "median_point_estimate": 22473.176948051947
       }
     },
     {
@@ -340,10 +340,10 @@
       "path_cost": 69.77822009767804,
       "visited_nodes": 192,
       "timing_ns": {
-        "slope_point_estimate": 89400.0,
-        "slope_confidence_lower": 89400.0,
-        "slope_confidence_upper": 89400.0,
-        "median_point_estimate": 89400.0
+        "slope_point_estimate": 105827.72720756596,
+        "slope_confidence_lower": 103918.00794731687,
+        "slope_confidence_upper": 108776.41593276052,
+        "median_point_estimate": 107372.70064935063
       }
     },
     {
@@ -360,10 +360,10 @@
       "path_cost": 63.0,
       "visited_nodes": 64,
       "timing_ns": {
-        "slope_point_estimate": 90300.0,
-        "slope_confidence_lower": 90300.0,
-        "slope_confidence_upper": 90300.0,
-        "median_point_estimate": 90300.0
+        "slope_point_estimate": 31349.822597020306,
+        "slope_confidence_lower": 31136.19515006609,
+        "slope_confidence_upper": 31707.844242101273,
+        "median_point_estimate": 31271.995997536946
       }
     },
     {
@@ -380,10 +380,10 @@
       "path_cost": 129.02758268346275,
       "visited_nodes": 1941,
       "timing_ns": {
-        "slope_point_estimate": 91200.0,
-        "slope_confidence_lower": 91200.0,
-        "slope_confidence_upper": 91200.0,
-        "median_point_estimate": 91200.0
+        "slope_point_estimate": 1104008.7983449476,
+        "slope_confidence_lower": 1064273.0461742696,
+        "slope_confidence_upper": 1160537.3914027435,
+        "median_point_estimate": 1179906.2415865385
       }
     },
     {
@@ -400,10 +400,10 @@
       "path_cost": 120.37722166390954,
       "visited_nodes": 1906,
       "timing_ns": {
-        "slope_point_estimate": 92100.0,
-        "slope_confidence_lower": 92100.0,
-        "slope_confidence_upper": 92100.0,
-        "median_point_estimate": 92100.0
+        "slope_point_estimate": 921116.4898083624,
+        "slope_confidence_lower": 891467.9939030994,
+        "slope_confidence_upper": 953625.023679284,
+        "median_point_estimate": 889361.5520833334
       }
     },
     {
@@ -420,10 +420,10 @@
       "path_cost": 96.2785591505298,
       "visited_nodes": 1347,
       "timing_ns": {
-        "slope_point_estimate": 93000.0,
-        "slope_confidence_lower": 93000.0,
-        "slope_confidence_upper": 93000.0,
-        "median_point_estimate": 93000.0
+        "slope_point_estimate": 641014.6056329849,
+        "slope_confidence_lower": 628544.8835267526,
+        "slope_confidence_upper": 654183.7585017824,
+        "median_point_estimate": 645879.1474358975
       }
     },
     {
@@ -440,10 +440,10 @@
       "path_cost": 107.6770828247567,
       "visited_nodes": 1870,
       "timing_ns": {
-        "slope_point_estimate": 93900.0,
-        "slope_confidence_lower": 93900.0,
-        "slope_confidence_upper": 93900.0,
-        "median_point_estimate": 93900.0
+        "slope_point_estimate": 799125.8917770035,
+        "slope_confidence_lower": 780986.4249491574,
+        "slope_confidence_upper": 816334.7769477692,
+        "median_point_estimate": 762605.8294117647
       }
     },
     {
@@ -460,10 +460,10 @@
       "path_cost": 79.47964374179327,
       "visited_nodes": 984,
       "timing_ns": {
-        "slope_point_estimate": 94800.0,
-        "slope_confidence_lower": 94800.0,
-        "slope_confidence_upper": 94800.0,
-        "median_point_estimate": 94800.0
+        "slope_point_estimate": 392213.4383623693,
+        "slope_confidence_lower": 384729.11025909154,
+        "slope_confidence_upper": 403932.2146724288,
+        "median_point_estimate": 385558.3930555555
       }
     },
     {
@@ -480,10 +480,10 @@
       "path_cost": 83.16637831516918,
       "visited_nodes": 1583,
       "timing_ns": {
-        "slope_point_estimate": 95700.0,
-        "slope_confidence_lower": 95700.0,
-        "slope_confidence_upper": 95700.0,
-        "median_point_estimate": 95700.0
+        "slope_point_estimate": 586097.480836237,
+        "slope_confidence_lower": 582733.6106750988,
+        "slope_confidence_upper": 590445.1039814457,
+        "median_point_estimate": 592289.8349358975
       }
     },
     {
@@ -500,10 +500,10 @@
       "path_cost": 96.0921790679451,
       "visited_nodes": 1567,
       "timing_ns": {
-        "slope_point_estimate": 96600.0,
-        "slope_confidence_lower": 96600.0,
-        "slope_confidence_upper": 96600.0,
-        "median_point_estimate": 96600.0
+        "slope_point_estimate": 746492.639163763,
+        "slope_confidence_lower": 738013.3658180973,
+        "slope_confidence_upper": 756185.401069487,
+        "median_point_estimate": 748746.525
       }
     },
     {
@@ -520,10 +520,10 @@
       "path_cost": 72.1167352290351,
       "visited_nodes": 1131,
       "timing_ns": {
-        "slope_point_estimate": 97500.0,
-        "slope_confidence_lower": 97500.0,
-        "slope_confidence_upper": 97500.0,
-        "median_point_estimate": 97500.0
+        "slope_point_estimate": 388945.81574912893,
+        "slope_confidence_lower": 379174.48820704967,
+        "slope_confidence_upper": 401476.7336366046,
+        "median_point_estimate": 383317.20784313726
       }
     }
   ]

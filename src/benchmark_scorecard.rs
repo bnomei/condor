@@ -110,15 +110,13 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
     },
     BenchmarkScorecardRow {
         surface: "Any-angle grid paths (Anya)",
-        coverage_status: CoverageStatus::CaptureOnly,
+        coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
             "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
         ),
-        capture_target: Some("seed_any_angle_lab_reports"),
-        gap_note: Some(
-            "Full-pack report scenario count matches the fixture; timing slopes are synthetic via seed_any_angle_lab_reports until wall-clock Criterion.",
-        ),
-        rationale: "Any-angle fixture pack holds smoke plus S2 lab open/wall families; public timing coverage waits on honest wall-clock recapture.",
+        capture_target: None,
+        gap_note: None,
+        rationale: "Wall-clock Criterion on full any-angle pack (26 scenarios: smoke + 64x64 story open/walls). Sibling theta-star report also recaptured; LazyTheta* not scorecard-primary.",
     },
     BenchmarkScorecardRow {
         surface: "Exact polygonal scenes (VisibilityGraph)",
