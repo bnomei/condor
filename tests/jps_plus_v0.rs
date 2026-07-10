@@ -5,7 +5,7 @@
 mod capture_jps_plus_report;
 
 use condor::{
-    AStar, JpsPlusBuilder, JumpPointSearch, Pathfinder, PreparedGridSearch,
+    AStar, JumpPointSearch, JpsPlusBuilder, Pathfinder, PreparedGridSearch, PreparedJpsPlus,
     PreprocessedGridBuilder, SearchRequest, benchmark_scenario_pack::load_story_grid_lab_pack,
     point::Point,
 };
@@ -78,6 +78,28 @@ fn jps_plus_open_field_unit() {
     let p = JpsPlusBuilder::new().preprocess(&grid).unwrap();
     let r = p.search(SearchRequest::new(Point::new(1, 1), Point::new(14, 14)));
     assert!(r.is_found());
+    assert_eq!(p.metadata().builder_name, "jps-plus");
+    assert_eq!(PreparedJpsPlus::builder().name(), "jps-plus");
+}
+
+#[test]
+fn jps_plus_matches_astar_on_weighted_corridor() {
+    use condor::{Cell, Grid};
+    let mut grid = Grid::new(8, 3).unwrap();
+    // Block top and bottom to form a corridor; raise cost on one cell.
+    for x in 0..8 {
+        let _ = grid.set_cell(Point::new(x, 0), Cell::Blocked);
+        let _ = grid.set_cell(Point::new(x, 2), Cell::Blocked);
+    }
+    assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(true));
+    let prepared = JpsPlusBuilder::new().preprocess(&grid).unwrap();
+    let request = SearchRequest::new(Point::new(0, 1), Point::new(7, 1));
+    let plus = prepared.search(request);
+    let astar = AStar.search(&grid, request);
+    let jps = JumpPointSearch.search(&grid, request);
+    assert!(plus.is_found());
+    assert_eq!(plus.stats.path_cost, astar.stats.path_cost);
+    assert_eq!(plus.stats.path_cost, jps.stats.path_cost);
 }
 
 fn temp(label: &str) -> PathBuf {
