@@ -1,0 +1,89 @@
+//! JPS+ prepared jumps + discriminating story groups.
+
+#[path = "../examples/capture_jps_plus_report.rs"]
+#[allow(dead_code)]
+mod capture_jps_plus_report;
+
+use condor::{
+    AStar, JpsPlusBuilder, JumpPointSearch, Pathfinder, PreparedGridSearch,
+    PreprocessedGridBuilder, SearchRequest, benchmark_scenario_pack::load_story_grid_lab_pack,
+    point::Point,
+};
+use serde_json::Value;
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+#[test]
+fn jps_plus_costs_match_on_story_open_and_maze() {
+    let pack = load_story_grid_lab_pack().unwrap();
+    let builder = JpsPlusBuilder::new();
+    for map_id in ["open-field-96", "maze-rooms-96x64-p8", "warehouse-96x64-a6"] {
+        let scenarios: Vec<_> = pack
+            .scenarios
+            .iter()
+            .filter(|s| s.map_id.as_deref() == Some(map_id))
+            .take(8)
+            .collect();
+        assert!(scenarios.len() >= 8, "{map_id}");
+        let prepared = builder.preprocess(&scenarios[0].grid).unwrap();
+        for s in scenarios {
+            let plus = prepared.search(s.request);
+            let jps = JumpPointSearch.search(&s.grid, s.request);
+            let astar = AStar.search(&s.grid, s.request);
+            assert_eq!(
+                plus.stats.path_cost, astar.stats.path_cost,
+                "{}",
+                s.scenario_id
+            );
+            assert_eq!(
+                plus.stats.path_cost, jps.stats.path_cost,
+                "{}",
+                s.scenario_id
+            );
+        }
+    }
+}
+
+#[test]
+fn jps_plus_capture_report_costs_match() {
+    let path = temp("jps-plus");
+    capture_jps_plus_report::capture_report(&path).expect("capture");
+    let report: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(report["pack_id"], "jps-plus-story-pack-v0-alpha");
+    let maps = report["maps"].as_array().unwrap();
+    assert_eq!(maps.len(), 4);
+    for m in maps {
+        assert_eq!(m["cost_matches_astar"], true, "{}", m["map_id"]);
+        assert_eq!(m["cost_matches_online_jps"], true, "{}", m["map_id"]);
+    }
+    let roles: Vec<_> = maps.iter().map(|m| m["role"].as_str().unwrap()).collect();
+    assert!(roles.contains(&"anti-thesis"));
+    assert!(roles.iter().filter(|r| **r == "thesis").count() >= 2);
+    fs::remove_file(path).ok();
+}
+
+#[test]
+fn checked_in_jps_plus_artifact_exists() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("artifacts/benchmark-reports/jps-plus-story-v0.json");
+    assert!(path.exists(), "run capture_jps_plus_report");
+}
+
+#[test]
+fn jps_plus_open_field_unit() {
+    let grid = condor::Grid::new(16, 16).unwrap();
+    let p = JpsPlusBuilder::new().preprocess(&grid).unwrap();
+    let r = p.search(SearchRequest::new(Point::new(1, 1), Point::new(14, 14)));
+    assert!(r.is_found());
+}
+
+fn temp(label: &str) -> PathBuf {
+    let n = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    std::env::temp_dir().join(format!("condor-{label}-{n}.json"))
+}

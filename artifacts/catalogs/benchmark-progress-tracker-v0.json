@@ -174,6 +174,25 @@
       "rationale": "The report labels HPA* separately as a concrete prepared-grid consumer, not broad prepared-grid acceleration coverage."
     },
     {
+      "row_id": "grid-jps-plus-prepared",
+      "domain": "grid",
+      "family": "preprocessed-grid",
+      "tracked_surface": "Prepared JPS+ cardinal jumps (JpsPlusBuilder)",
+      "status": "capture-only",
+      "evidence_kind": "capture",
+      "evidence": {
+        "artifact_path": "artifacts/benchmark-reports/jps-plus-story-v0.json",
+        "doc_path": "docs/jps-plus-v0.md",
+        "capture_target": "capture_jps_plus_report",
+        "atlas_family_id": null,
+        "atlas_source_name": null,
+        "atlas_provenance": null
+      },
+      "standing_summary": "Precomputed 4-way jump stops; A*/online-JPS cost match on discriminating story maps.",
+      "gap_note": "Open-field 4-way jumps are often length-1; maze is anti-thesis; see jps-plus-story-v0.json.",
+      "rationale": "JPS+ is a light prep consumer over Condor's existing cardinal JPS model."
+    },
+    {
       "row_id": "grid-static-astar-bfs",
       "domain": "grid",
       "family": "static-grid",

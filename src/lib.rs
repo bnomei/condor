@@ -82,6 +82,7 @@ pub use algorithms::d_star_lite::DStarLite;
 pub use algorithms::dijkstra::Dijkstra;
 pub use algorithms::field_d_star::FieldDStar;
 pub use algorithms::hpastar::{HPAStarBuilder, PreparedHPAStar};
+pub use algorithms::jps_plus::{JpsPlusBuilder, PreparedJpsPlus};
 pub use algorithms::jump_point_search::JumpPointSearch;
 pub use algorithms::lazy_theta_star::LazyThetaStar;
 pub use algorithms::lifelong_planning_astar::LifelongPlanningAStar;

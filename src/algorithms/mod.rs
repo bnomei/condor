@@ -36,6 +36,7 @@ pub mod d_star_lite;
 pub mod dijkstra;
 pub mod field_d_star;
 pub mod hpastar;
+pub mod jps_plus;
 pub mod jump_point_search;
 pub mod lazy_theta_star;
 pub mod lifelong_planning_astar;

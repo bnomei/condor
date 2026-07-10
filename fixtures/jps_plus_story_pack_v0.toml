@@ -1,0 +1,31 @@
+pack_id = "jps-plus-story-pack-v0-alpha"
+format_version = 1
+description = "Discriminating multi-query groups drawn from story-grid-lab generators (not a separate Criterion pack)."
+source_story_pack = "story-grid-lab-pack-v0-alpha"
+
+# Thesis: open field (long corridors where jumps help when they exist)
+[[map_groups]]
+map_id = "open-field-96"
+family = "jps-open"
+role = "thesis"
+min_queries = 16
+
+[[map_groups]]
+map_id = "open-field-128"
+family = "jps-open-stress"
+role = "thesis"
+min_queries = 16
+
+# Structured
+[[map_groups]]
+map_id = "warehouse-96x64-a6"
+family = "jps-warehouse"
+role = "thesis"
+min_queries = 8
+
+# Anti-thesis: tight maze (short jumps)
+[[map_groups]]
+map_id = "maze-rooms-96x64-p8"
+family = "jps-maze"
+role = "anti-thesis"
+min_queries = 8

@@ -171,7 +171,7 @@ impl From<&BenchmarkProgressRow> for BenchmarkProgressExportRow {
     }
 }
 
-const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 24] = [
+const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
     BenchmarkProgressRow {
         row_id: "grid-static-astar-bfs",
         domain: "grid",
@@ -533,6 +533,27 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 24] = [
             "See flow-field-story-v0.json and docs/abc-corpus-v0.md; N=1 is anti-thesis for speed claims.",
         ),
         rationale: "Flow fields amortize one build across many agents sharing a goal; distinct from point-to-point prep multi-query.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-jps-plus-prepared",
+        domain: "grid",
+        family: Some("preprocessed-grid"),
+        tracked_surface: "Prepared JPS+ cardinal jumps (JpsPlusBuilder)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: Some("artifacts/benchmark-reports/jps-plus-story-v0.json"),
+        doc_path: Some("docs/jps-plus-v0.md"),
+        capture_target: Some("capture_jps_plus_report"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "Precomputed 4-way jump stops; A*/online-JPS cost match on discriminating story maps.",
+        ),
+        gap_note: Some(
+            "Open-field 4-way jumps are often length-1; maze is anti-thesis; see jps-plus-story-v0.json.",
+        ),
+        rationale: "JPS+ is a light prep consumer over Condor's existing cardinal JPS model.",
     },
     BenchmarkProgressRow {
         row_id: "mapf-foundation-starter-baseline",

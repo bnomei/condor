@@ -57,7 +57,7 @@ pub struct BenchmarkScorecardRow {
     pub rationale: &'static str,
 }
 
-const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 21] = [
+const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Static grid search (AStar/Bfs)",
         coverage_status: CoverageStatus::Covered,
@@ -229,6 +229,16 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 21] = [
             "Build once per goal + N field samples vs N×A*; thesis multi-agent open/warehouse/rooms; anti-thesis N=1. Not MAPF; no automatic acceleration claim.",
         ),
         rationale: "Flow-field foundation records same-goal multi-agent amortization on a discriminating story pack (docs/abc-corpus-v0.md).",
+    },
+    BenchmarkScorecardRow {
+        surface: "Prepared JPS+ cardinal jumps (JpsPlusBuilder)",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: Some("artifacts/benchmark-reports/jps-plus-story-v0.json"),
+        capture_target: Some("capture_jps_plus_report"),
+        gap_note: Some(
+            "Cost-matched vs A* and online JPS on open/warehouse/maze story groups; 4-way open fields often short jumps — no automatic speed claim.",
+        ),
+        rationale: "JPS+ precomputes cardinal jump stops as a PreprocessedGridBuilder consumer (docs/jps-plus-v0.md, docs/abc-corpus-v0.md).",
     },
     BenchmarkScorecardRow {
         surface: "MAPF foundation and starter baseline",
