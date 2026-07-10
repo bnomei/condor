@@ -171,7 +171,7 @@ impl From<&BenchmarkProgressRow> for BenchmarkProgressExportRow {
     }
 }
 
-const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
+const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 24] = [
     BenchmarkProgressRow {
         row_id: "grid-static-astar-bfs",
         domain: "grid",
@@ -512,6 +512,27 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
             "Lab + open-field-128×32 + warehouse-128×96×64 multi-query; no acceleration claim (query stitch cost dominates).",
         ),
         rationale: "The report labels HPA* separately as a concrete prepared-grid consumer, not broad prepared-grid acceleration coverage.",
+    },
+    BenchmarkProgressRow {
+        row_id: "grid-flow-field-same-goal",
+        domain: "grid",
+        family: Some("flow-field"),
+        tracked_surface: "Flow field same-goal crowd baseline (FlowFieldBuilder)",
+        status: BenchmarkProgressStatus::CaptureOnly,
+        evidence_kind: BenchmarkProgressEvidenceKind::Capture,
+        artifact_path: Some("artifacts/benchmark-reports/flow-field-story-v0.json"),
+        doc_path: Some("docs/flow-field-foundation-v0.md"),
+        capture_target: Some("capture_flow_field_report"),
+        atlas_family_id: None,
+        atlas_source_name: None,
+        atlas_provenance: None,
+        standing_summary: Some(
+            "Same-goal integration+direction field; multi-agent sample capture vs N×A*; not MAPF.",
+        ),
+        gap_note: Some(
+            "See flow-field-story-v0.json and docs/abc-corpus-v0.md; N=1 is anti-thesis for speed claims.",
+        ),
+        rationale: "Flow fields amortize one build across many agents sharing a goal; distinct from point-to-point prep multi-query.",
     },
     BenchmarkProgressRow {
         row_id: "mapf-foundation-starter-baseline",

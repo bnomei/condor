@@ -57,7 +57,7 @@ pub struct BenchmarkScorecardRow {
     pub rationale: &'static str,
 }
 
-const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
+const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 21] = [
     BenchmarkScorecardRow {
         surface: "Static grid search (AStar/Bfs)",
         coverage_status: CoverageStatus::Covered,
@@ -219,6 +219,16 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
             "Story multi-query amortization (lab + open-field-128×32 + warehouse-128×96×64); A*-matched costs with full-run entrances (cluster_size=8). Still no acceleration claim.",
         ),
         rationale: "The foundation report labels HPA* as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration coverage.",
+    },
+    BenchmarkScorecardRow {
+        surface: "Flow field same-goal crowd baseline (FlowFieldBuilder)",
+        coverage_status: CoverageStatus::CaptureOnly,
+        artifact_path: Some("artifacts/benchmark-reports/flow-field-story-v0.json"),
+        capture_target: Some("capture_flow_field_report"),
+        gap_note: Some(
+            "Build once per goal + N field samples vs N×A*; thesis multi-agent open/warehouse/rooms; anti-thesis N=1. Not MAPF; no automatic acceleration claim.",
+        ),
+        rationale: "Flow-field foundation records same-goal multi-agent amortization on a discriminating story pack (docs/abc-corpus-v0.md).",
     },
     BenchmarkScorecardRow {
         surface: "MAPF foundation and starter baseline",

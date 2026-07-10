@@ -51,6 +51,7 @@ pub mod community_benchmark_atlas;
 pub mod condor_lab;
 pub mod consumer_surface_index;
 pub mod continuous;
+pub mod flow_field;
 pub mod grid;
 pub mod hierarchical;
 pub mod mapf;
@@ -109,6 +110,10 @@ pub use any_angle::{
 };
 pub use continuous::{
     PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchResult, PolygonSearchStats,
+};
+pub use flow_field::{
+    FlowDirection, FlowFieldBuildError, FlowFieldBuilder, FlowFieldScenario, FlowFieldStoryPack,
+    PreparedFlowField, load_flow_field_story_pack,
 };
 pub use grid::{Cell, Grid, GridBuildError, GridTraversalCostError};
 pub use hierarchical::{

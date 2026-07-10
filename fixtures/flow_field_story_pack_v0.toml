@@ -1,0 +1,146 @@
+pack_id = "flow-field-story-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "open-64-g0-n1"
+family = "flow-open"
+map_id = "open-64-g0"
+generator = "open-field"
+width = 64
+height = 64
+goal = [32, 32]
+thesis = false
+agent_starts = [[17, 8]]
+
+[[scenarios]]
+scenario_id = "open-64-g0-n10"
+family = "flow-open"
+map_id = "open-64-g0"
+generator = "open-field"
+width = 64
+height = 64
+goal = [32, 32]
+thesis = true
+agent_starts = [[7, 11], [10, 46], [21, 39], [32, 27], [4, 20], [55, 50], [47, 56], [34, 4], [3, 46], [59, 40]]
+
+[[scenarios]]
+scenario_id = "open-64-g0-n32"
+family = "flow-open"
+map_id = "open-64-g0"
+generator = "open-field"
+width = 64
+height = 64
+goal = [32, 32]
+thesis = true
+agent_starts = [[30, 16], [47, 60], [8, 1], [60, 33], [29, 24], [60, 60], [50, 19], [29, 19], [49, 1], [8, 20], [5, 38], [3, 34], [60, 49], [54, 50], [56, 17], [46, 12], [4, 17], [63, 27], [33, 55], [38, 53], [49, 44], [52, 29], [43, 3], [35, 20], [41, 13], [27, 34], [36, 15], [8, 61], [61, 11], [44, 8], [52, 19], [2, 37]]
+
+[[scenarios]]
+scenario_id = "open-96-g0-n1"
+family = "flow-open"
+map_id = "open-96-g0"
+generator = "open-field"
+width = 96
+height = 96
+goal = [48, 48]
+thesis = false
+agent_starts = [[57, 71]]
+
+[[scenarios]]
+scenario_id = "open-96-g0-n10"
+family = "flow-open"
+map_id = "open-96-g0"
+generator = "open-field"
+width = 96
+height = 96
+goal = [48, 48]
+thesis = true
+agent_starts = [[60, 34], [84, 67], [85, 44], [18, 48], [1, 47], [61, 35], [82, 58], [88, 76], [29, 71], [0, 84]]
+
+[[scenarios]]
+scenario_id = "open-96-g0-n32"
+family = "flow-open"
+map_id = "open-96-g0"
+generator = "open-field"
+width = 96
+height = 96
+goal = [48, 48]
+thesis = true
+agent_starts = [[33, 37], [87, 87], [23, 83], [29, 85], [18, 28], [82, 93], [23, 16], [9, 68], [27, 95], [37, 3], [55, 16], [87, 77], [1, 35], [18, 10], [33, 57], [95, 55], [17, 32], [45, 29], [62, 70], [72, 54], [85, 46], [55, 81], [40, 83], [15, 44], [76, 81], [33, 88], [57, 70], [78, 95], [17, 56], [86, 93], [56, 68], [22, 37]]
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-g0-n1"
+family = "flow-warehouse"
+map_id = "warehouse-96x64-g0"
+generator = "warehouse-aisles"
+width = 96
+height = 64
+goal = [8, 4]
+thesis = false
+aisle_spacing = 6
+cross_aisle_spacing = 10
+agent_starts = [[11, 37]]
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-g0-n10"
+family = "flow-warehouse"
+map_id = "warehouse-96x64-g0"
+generator = "warehouse-aisles"
+width = 96
+height = 64
+goal = [8, 4]
+thesis = true
+aisle_spacing = 6
+cross_aisle_spacing = 10
+agent_starts = [[7, 3], [5, 9], [58, 57], [67, 0], [64, 56], [81, 1], [61, 53], [13, 1], [4, 36], [50, 34]]
+
+[[scenarios]]
+scenario_id = "warehouse-96x64-g0-n32"
+family = "flow-warehouse"
+map_id = "warehouse-96x64-g0"
+generator = "warehouse-aisles"
+width = 96
+height = 64
+goal = [8, 4]
+thesis = true
+aisle_spacing = 6
+cross_aisle_spacing = 10
+agent_starts = [[23, 38], [32, 44], [26, 28], [37, 50], [47, 36], [8, 38], [43, 16], [92, 18], [39, 7], [77, 43], [11, 61], [44, 61], [27, 48], [93, 41], [63, 63], [17, 8], [14, 18], [50, 45], [19, 20], [21, 35], [7, 59], [73, 8], [70, 27], [74, 15], [23, 30], [92, 9], [57, 54], [39, 21], [46, 33], [19, 32], [31, 5], [15, 30]]
+
+[[scenarios]]
+scenario_id = "rooms-84x60-g0-n1"
+family = "flow-rooms"
+map_id = "rooms-84x60-g0"
+generator = "rooms-and-corridors"
+width = 84
+height = 60
+goal = [42, 30]
+thesis = false
+partition_spacing = 12
+gap_width = 3
+agent_starts = [[45, 32]]
+
+[[scenarios]]
+scenario_id = "rooms-84x60-g0-n10"
+family = "flow-rooms"
+map_id = "rooms-84x60-g0"
+generator = "rooms-and-corridors"
+width = 84
+height = 60
+goal = [42, 30]
+thesis = true
+partition_spacing = 12
+gap_width = 3
+agent_starts = [[42, 32], [41, 19], [76, 31], [50, 30], [33, 31], [73, 34], [47, 41], [65, 26], [41, 26], [79, 28]]
+
+[[scenarios]]
+scenario_id = "rooms-84x60-g0-n32"
+family = "flow-rooms"
+map_id = "rooms-84x60-g0"
+generator = "rooms-and-corridors"
+width = 84
+height = 60
+goal = [42, 30]
+thesis = true
+partition_spacing = 12
+gap_width = 3
+agent_starts = [[17, 29], [34, 28], [14, 25], [40, 59], [75, 28], [19, 30], [41, 16], [57, 33], [73, 28], [71, 30], [46, 53], [40, 21], [43, 24], [41, 27], [42, 59], [47, 32], [43, 43], [29, 32], [51, 32], [65, 25], [83, 29], [38, 14], [46, 45], [47, 9], [1, 35], [5, 31], [46, 16], [45, 47], [47, 51], [39, 34], [22, 26], [56, 33]]

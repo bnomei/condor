@@ -24,6 +24,7 @@ transparency, not a new performance ranking or benchmark driver.
 | Interpolated dynamic replanning (FieldDStar) | capture-only | capture target `field-d-star` | |
 | Prepared static grid baseline (StaticPreparedGrid) | capture-only | `artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json` / capture target `capture_preprocessed_grid_report` | |
 | Prepared grid HPA* consumer (HPAStarBuilder) | capture-only | `artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json` / capture target `capture_preprocessed_grid_report` | |
+| Flow field same-goal crowd baseline (FlowFieldBuilder) | capture-only | `artifacts/benchmark-reports/flow-field-story-v0.json` / capture target `capture_flow_field_report` | multi-agent N vs N×A*; N=1 anti-thesis; not MAPF |
 | MAPF foundation and starter baseline | capture-only | capture target `capture_mapf_report` | |
 | Solver portfolio catalog | covered | `artifacts/solver-portfolios/solver-portfolio-catalog-v0.json` | |
 | Interpolated replanning capture catalog | covered | `artifacts/replanning/interpolated-replanning-capture-catalog-v0.json` | |

@@ -136,6 +136,14 @@
     "rationale": "The foundation report labels HPA* as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration coverage."
   },
   {
+    "surface": "Flow field same-goal crowd baseline (FlowFieldBuilder)",
+    "coverage_status": "CaptureOnly",
+    "artifact_path": "artifacts/benchmark-reports/flow-field-story-v0.json",
+    "capture_target": "capture_flow_field_report",
+    "gap_note": "Build once per goal + N field samples vs N×A*; thesis multi-agent open/warehouse/rooms; anti-thesis N=1. Not MAPF; no automatic acceleration claim.",
+    "rationale": "Flow-field foundation records same-goal multi-agent amortization on a discriminating story pack (docs/abc-corpus-v0.md)."
+  },
+  {
     "surface": "MAPF foundation and starter baseline",
     "coverage_status": "CaptureOnly",
     "artifact_path": null,
