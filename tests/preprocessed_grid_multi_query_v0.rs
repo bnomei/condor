@@ -53,6 +53,15 @@ fn story_prep_multi_query_capture_covers_six_maps_and_pass_through_costs() {
             "subgoal foundation must match A* costs on {}",
             map["map_id"]
         );
+        let hpa = lanes
+            .iter()
+            .find(|lane| lane["evidence_lane"] == "hpa-star-consumer")
+            .expect("hpa lane");
+        assert_eq!(
+            hpa["cost_matches_online_astar"], true,
+            "HPA* must match A* costs on {} after entrance densification",
+            map["map_id"]
+        );
     }
 
     fs::remove_file(output_path).expect("temp removable");

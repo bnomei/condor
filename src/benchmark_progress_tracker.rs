@@ -506,10 +506,10 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "First prepared-grid consumer; story multi-query shows path costs can diverge from A*.",
+            "First prepared-grid consumer; A*-matched costs on story lab maps after entrance densification.",
         ),
         gap_note: Some(
-            "Not an optimal drop-in for all story maps; see static-prepared-grid-story-multi-query-v0.json.",
+            "Story multi-query: static-prepared-grid-story-multi-query-v0.json; no lab-size acceleration claim.",
         ),
         rationale: "The report labels HPA* separately as a concrete prepared-grid consumer, not broad prepared-grid acceleration coverage.",
     },

@@ -216,9 +216,9 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
         artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: Some(
-            "Story multi-query capture shows HPA* path costs can diverge from A* on some lab maps (not an optimal replacement); see static-prepared-grid-story-multi-query-v0.json.",
+            "Story multi-query amortization at static-prepared-grid-story-multi-query-v0.json; A*-matched costs after denser entrance sampling (cluster_size=8). Lab sizes still do not establish an acceleration claim.",
         ),
-        rationale: "The foundation report labels HPA* as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration or optimal coverage.",
+        rationale: "The foundation report labels HPA* as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration coverage.",
     },
     BenchmarkScorecardRow {
         surface: "MAPF foundation and starter baseline",

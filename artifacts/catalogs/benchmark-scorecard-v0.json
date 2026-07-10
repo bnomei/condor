@@ -132,8 +132,8 @@
     "coverage_status": "CaptureOnly",
     "artifact_path": "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
     "capture_target": "capture_preprocessed_grid_report",
-    "gap_note": "Story multi-query capture shows HPA* path costs can diverge from A* on some lab maps (not an optimal replacement); see static-prepared-grid-story-multi-query-v0.json.",
-    "rationale": "The foundation report labels HPA* as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration or optimal coverage."
+    "gap_note": "Story multi-query amortization at static-prepared-grid-story-multi-query-v0.json; A*-matched costs after denser entrance sampling (cluster_size=8). Lab sizes still do not establish an acceleration claim.",
+    "rationale": "The foundation report labels HPA* as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration coverage."
   },
   {
     "surface": "MAPF foundation and starter baseline",

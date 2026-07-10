@@ -4,9 +4,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use condor::benchmark_scenario_pack::load_story_grid_lab_pack;
 use condor::{
-    Cell, Grid, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, Point, PreparedGridSearch,
-    PreprocessedGridBuilder, SearchRequest,
+    AStar, Cell, Grid, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, Point,
+    PreparedGridSearch, PreprocessedGridBuilder, SearchRequest,
 };
 use serde_json::Value;
 
@@ -139,6 +140,51 @@ fn hpa_star_adapter_does_not_replace_online_pathfinder_surface() {
     assert!(online.is_found());
     assert!(prepared_result.is_found());
     assert_eq!(online.stats.path_cost, prepared_result.stats.path_cost);
+}
+
+#[test]
+fn hpa_star_matches_astar_path_costs_on_story_grid_lab_maps() {
+    // Regression: sparse long-opening entrances produced multi-hop suboptimality
+    // on warehouse/rooms. Cluster size 8 matches the multi-query capture default.
+    let pack = load_story_grid_lab_pack().expect("story grid lab pack loads");
+    let builder = HPAStarBuilder::new(8).expect("cluster size is positive");
+
+    let families = [
+        "story-open-field",
+        "story-rooms-doors",
+        "story-warehouse",
+        "story-comb-traps",
+        "story-choke",
+        "story-maze",
+    ];
+    for family in families {
+        let scenarios: Vec<_> = pack
+            .scenarios
+            .iter()
+            .filter(|s| s.family == family)
+            .collect();
+        assert!(
+            !scenarios.is_empty(),
+            "expected scenarios for family {family}"
+        );
+        let prepared =
+            <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(&builder, &scenarios[0].grid)
+                .expect("hpa preprocess");
+        for scenario in scenarios {
+            let online = AStar.search(&scenario.grid, scenario.request);
+            let hpa = PreparedGridSearch::search(&prepared, scenario.request);
+            assert!(
+                online.is_found() && hpa.is_found(),
+                "{} should be found by both solvers",
+                scenario.scenario_id
+            );
+            assert_eq!(
+                online.stats.path_cost, hpa.stats.path_cost,
+                "HPA* path cost must match A* on {} (cluster_size=8)",
+                scenario.scenario_id
+            );
+        }
+    }
 }
 
 #[test]

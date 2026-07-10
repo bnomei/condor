@@ -5,7 +5,7 @@
   "acceleration_claim": "baseline-none-hpa-and-subgoal-foundation-only",
   "pack_id": "scenario-pack-v0-alpha",
   "manifest_path": "fixtures/benchmark_scenario_pack_v0.toml",
-  "captured_at_epoch_seconds": 1783631800,
+  "captured_at_epoch_seconds": 1783644081,
   "evidence_lanes": [
     {
       "evidence_lane": "pass-through-static-baseline",
@@ -52,8 +52,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 528125,
-      "query_timing_ns": 430875,
+      "build_timing_ns": 249667,
+      "query_timing_ns": 206625,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -87,13 +87,13 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 221505791,
-      "query_timing_ns": 14396958,
+      "build_timing_ns": 149678875,
+      "query_timing_ns": 9269666,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
-        "visited_nodes": 1150,
-        "path_cost": 192
+        "visited_nodes": 1643,
+        "path_cost": 190
       },
       "exact_query_stats": {
         "visited_nodes": 191,
@@ -122,8 +122,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 6023334,
-      "query_timing_ns": 629000,
+      "build_timing_ns": 2076083,
+      "query_timing_ns": 192958,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -157,8 +157,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 277959,
-      "query_timing_ns": 14439250,
+      "build_timing_ns": 132208,
+      "query_timing_ns": 4880875,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -192,12 +192,12 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 106213583,
-      "query_timing_ns": 4021500,
+      "build_timing_ns": 131662667,
+      "query_timing_ns": 5678834,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
-        "visited_nodes": 414,
+        "visited_nodes": 979,
         "path_cost": 400
       },
       "exact_query_stats": {
@@ -227,8 +227,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 5209292,
-      "query_timing_ns": 1121203250,
+      "build_timing_ns": 1637125,
+      "query_timing_ns": 192109250,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -262,8 +262,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 347709,
-      "query_timing_ns": 376875,
+      "build_timing_ns": 165208,
+      "query_timing_ns": 173125,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -297,12 +297,12 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 283232250,
-      "query_timing_ns": 6255083,
+      "build_timing_ns": 188175125,
+      "query_timing_ns": 8729250,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
-        "visited_nodes": 585,
+        "visited_nodes": 1204,
         "path_cost": 158
       },
       "exact_query_stats": {
@@ -332,8 +332,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 11038167,
-      "query_timing_ns": 3375875,
+      "build_timing_ns": 1849167,
+      "query_timing_ns": 170667,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -367,8 +367,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 1880208,
-      "query_timing_ns": 994042,
+      "build_timing_ns": 407084,
+      "query_timing_ns": 304875,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -402,12 +402,12 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 260864584,
-      "query_timing_ns": 71220709,
+      "build_timing_ns": 844951292,
+      "query_timing_ns": 31906209,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
-        "visited_nodes": 1018,
+        "visited_nodes": 3772,
         "path_cost": 254
       },
       "exact_query_stats": {
@@ -437,8 +437,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 50109083,
-      "query_timing_ns": 502017167,
+      "build_timing_ns": 5535083,
+      "query_timing_ns": 107799833,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {

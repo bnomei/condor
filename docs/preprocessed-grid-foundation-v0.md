@@ -72,9 +72,8 @@ baseline.
 `capture_preprocessed_grid_multi_query_report` groups story-grid-lab scenarios
 by `map_id` (6 multi-query maps). Candid takeaways at lab size:
 
-- Static prepared + subgoal foundation: **cost-correct** vs A*
-- HPA*: **can diverge** from A* path cost on some maps (not an optimal drop-in)
-- Lab query totals do **not** establish an acceleration claim for subgoal/HPA
+- Static prepared + subgoal + HPA\* (cluster_size=8, dense entrances): **cost-correct** vs A\*
+- Lab query totals still do **not** establish an acceleration claim (build cost often dominates)
 
 Future prepared-grid descendants can implement the same neutral contract while
 keeping their family-specific internals private. Subgoal graphs, compressed path

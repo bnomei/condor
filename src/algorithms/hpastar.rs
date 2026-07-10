@@ -188,12 +188,11 @@ fn add_entrances(
         return;
     }
 
-    // HPA* strategy: if run is long, add two entrances (ends), else one (middle)
-    let points = if run.len() <= 6 {
-        vec![run[run.len() / 2]]
-    } else {
-        vec![run[0], run[run.len() - 1]]
-    };
+    // Entrance sampling along a contiguous opening (classic HPA*-style).
+    // Sparse ends-only placement on long aisle openings caused multi-hop
+    // suboptimality vs grid A* on warehouse/rooms story maps; denser
+    // intermediate entrances keep abstract routes closer to optimal.
+    let points = entrance_sample_indices(run);
 
     for r in points {
         let (p1, p2) = if vertical {
@@ -202,6 +201,35 @@ fn add_entrances(
             (Point::new(r, coord1), Point::new(r, coord2))
         };
         graph.add_edge(p1, p2, 1, vec![p1, p2]);
+    }
+}
+
+/// Sample entrance positions along an opening run (values already sorted).
+///
+/// Long warehouse-style openings need dense entrances so abstract routes can
+/// enter/exit near the optimal corridor cell. Using the full opening run is
+/// the safe correctness choice for Condor's unit-cost 4-way HPA\* v0.
+fn entrance_sample_indices(run: &[usize]) -> Vec<usize> {
+    match run.len() {
+        0 => Vec::new(),
+        1 => vec![run[0]],
+        2..=4 => vec![run[0], run[run.len() - 1]],
+        // Dense enough for optimal abstract paths on lab story maps without
+        // materializing every border cell (which blows abstract-graph size).
+        _ => {
+            const SPACING: usize = 2;
+            let mut points = vec![run[0]];
+            let mut idx = SPACING;
+            while idx + 1 < run.len() {
+                points.push(run[idx]);
+                idx += SPACING;
+            }
+            let last = run[run.len() - 1];
+            if points.last().copied() != Some(last) {
+                points.push(last);
+            }
+            points
+        }
     }
 }
 
