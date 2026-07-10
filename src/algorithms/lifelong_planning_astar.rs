@@ -19,10 +19,20 @@ use crate::{
 pub struct LifelongPlanningAStar {
     grid: Grid,
     request: SearchRequest,
+    /// g-values as f64 for LPA* keys (typical grid costs stay exact below 2^53).
     g_costs: Vec<f64>,
     rhs_costs: Vec<f64>,
     queue: BinaryHeap<PriorityEntry>,
     visited_nodes: usize,
+}
+
+/// Result of the main LPA* compute loop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ComputeOutcome {
+    /// Queue drained or top-key ≥ goal-key with consistent goal.
+    Converged,
+    /// Safety cap hit; search is incomplete (must not return soft success).
+    HitIterationCap,
 }
 
 impl Default for LifelongPlanningAStar {
@@ -100,16 +110,31 @@ impl LifelongPlanningAStar {
         }
     }
 
-    fn compute_shortest_path(&mut self) {
+    fn search_converged(&self) -> bool {
         if !self.search_state_is_ready() {
-            return;
+            return false;
         }
         let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
-            return;
+            return false;
+        };
+        if self.g_costs[goal_idx] != self.rhs_costs[goal_idx] {
+            return false;
+        }
+        match self.queue.peek() {
+            None => true,
+            Some(top) => top.key >= self.calculate_key(self.request.goal),
+        }
+    }
+
+    fn compute_shortest_path(&mut self) -> ComputeOutcome {
+        if !self.search_state_is_ready() {
+            return ComputeOutcome::Converged;
+        }
+        let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
+            return ComputeOutcome::Converged;
         };
 
-        // Bound work: stale BinaryHeap entries can otherwise re-expand forever on
-        // large open maps after cell updates (queue never drains).
+        // Bound work if something still goes wrong; not a normal success path.
         let max_iterations = self.grid.cell_count().saturating_mul(64).max(4_096);
         let mut iterations = 0usize;
 
@@ -118,7 +143,7 @@ impl LifelongPlanningAStar {
             let goal_key = self.calculate_key(self.request.goal);
 
             if top_key >= goal_key && self.rhs_costs[goal_idx] == self.g_costs[goal_idx] {
-                break;
+                return ComputeOutcome::Converged;
             }
 
             let entry = self.queue.pop().unwrap();
@@ -130,19 +155,27 @@ impl LifelongPlanningAStar {
                 continue;
             }
 
+            // Lazy heap: consistent vertices must not be re-expanded. Treating
+            // g == rhs as "overconsistent" set g=∞ and re-pushed forever.
+            if self.g_costs[u_idx] == self.rhs_costs[u_idx] {
+                continue;
+            }
+
             iterations += 1;
             if iterations > max_iterations {
-                break;
+                return ComputeOutcome::HitIterationCap;
             }
 
             self.visited_nodes += 1;
 
             if self.g_costs[u_idx] > self.rhs_costs[u_idx] {
+                // Overconsistent: make g = rhs and update successors.
                 self.g_costs[u_idx] = self.rhs_costs[u_idx];
                 for s in self.grid.neighbors4(u) {
                     self.update_vertex(s);
                 }
             } else {
+                // Underconsistent: set g = ∞ and re-evaluate.
                 self.g_costs[u_idx] = f64::INFINITY;
                 self.update_vertex(u);
                 for s in self.grid.neighbors4(u) {
@@ -150,6 +183,31 @@ impl LifelongPlanningAStar {
                 }
             }
         }
+
+        ComputeOutcome::Converged
+    }
+
+    fn finish_search(&mut self, outcome: ComputeOutcome) -> SearchResult {
+        let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
+            return SearchResult::not_found(self.visited_nodes);
+        };
+        if !self.search_state_is_ready() {
+            return SearchResult::not_found(self.visited_nodes);
+        }
+
+        if outcome == ComputeOutcome::HitIterationCap || !self.search_converged() {
+            return SearchResult::not_found(self.visited_nodes);
+        }
+
+        if self.g_costs[goal_idx] == f64::INFINITY {
+            return SearchResult::not_found(self.visited_nodes);
+        }
+
+        let Some(path) = self.reconstruct_path() else {
+            return SearchResult::not_found(self.visited_nodes);
+        };
+
+        SearchResult::found(path, self.visited_nodes)
     }
 
     fn reconstruct_path(&self) -> Option<Path> {
@@ -217,9 +275,9 @@ impl GridReplanner for LifelongPlanningAStar {
         let Some(start_idx) = self.grid.index_of(request.start) else {
             return SearchResult::not_found(0);
         };
-        let Some(goal_idx) = self.grid.index_of(request.goal) else {
+        if self.grid.index_of(request.goal).is_none() {
             return SearchResult::not_found(0);
-        };
+        }
         let n = self.grid.cell_count();
         self.g_costs = vec![f64::INFINITY; n];
         self.rhs_costs = vec![f64::INFINITY; n];
@@ -227,38 +285,26 @@ impl GridReplanner for LifelongPlanningAStar {
         let start_walkable = self.grid.is_walkable(request.start);
         let goal_walkable = self.grid.is_walkable(request.goal);
 
-        if start_walkable {
-            self.rhs_costs[start_idx] = 0.0;
-            if request.start == request.goal {
-                self.g_costs[start_idx] = 0.0;
-                return SearchResult::found(
-                    Path::from_steps(vec![request.start])
-                        .expect("path contains at least one point"),
-                    1,
-                );
-            }
-
-            self.queue.push(PriorityEntry {
-                point: request.start,
-                key: self.calculate_key(request.start),
-            });
-
-            self.compute_shortest_path();
-        }
-
         if !start_walkable || !goal_walkable {
-            return SearchResult::not_found(self.visited_nodes);
+            return SearchResult::not_found(0);
         }
 
-        if self.g_costs[goal_idx] == f64::INFINITY {
-            return SearchResult::not_found(self.visited_nodes);
+        self.rhs_costs[start_idx] = 0.0;
+        if request.start == request.goal {
+            self.g_costs[start_idx] = 0.0;
+            return SearchResult::found(
+                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
+                1,
+            );
         }
 
-        let Some(path) = self.reconstruct_path() else {
-            return SearchResult::not_found(self.visited_nodes);
-        };
+        self.queue.push(PriorityEntry {
+            point: request.start,
+            key: self.calculate_key(request.start),
+        });
 
-        SearchResult::found(path, self.visited_nodes)
+        let outcome = self.compute_shortest_path();
+        self.finish_search(outcome)
     }
 
     fn update_cell(&mut self, point: Point, cell: Cell) {
@@ -285,29 +331,17 @@ impl GridReplanner for LifelongPlanningAStar {
 
     fn replan(&mut self) -> SearchResult {
         self.visited_nodes = 0;
-        self.compute_shortest_path();
-
-        let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
-            return SearchResult::not_found(self.visited_nodes);
-        };
-        if !self.search_state_is_ready() {
-            return SearchResult::not_found(self.visited_nodes);
+        let outcome = self.compute_shortest_path();
+        let result = self.finish_search(outcome);
+        if result.is_found() {
+            return result;
         }
 
-        // Incremental repair can thrash on large open maps with the stale-heap
-        // LPA\* v0; recover with a full re-initialize on the current grid so
-        // callers still get a correct path (visited_nodes then ≈ cold search).
-        if self.g_costs[goal_idx] == f64::INFINITY || self.reconstruct_path().is_none() {
-            let grid = self.grid.clone();
-            let request = self.request;
-            return self.initialize(&grid, request);
-        }
-
-        let Some(path) = self.reconstruct_path() else {
-            return SearchResult::not_found(self.visited_nodes);
-        };
-
-        SearchResult::found(path, self.visited_nodes)
+        // Incomplete incremental search: full re-initialize on current grid.
+        // Never return a reconstructed path from a non-converged state.
+        let grid = self.grid.clone();
+        let request = self.request;
+        self.initialize(&grid, request)
     }
 }
 
@@ -446,5 +480,54 @@ mod tests {
         assert!(initial.is_found());
         assert_eq!(initial.stats.path_cost, Some(usize::MAX));
         assert_eq!(initial.path.expect("path should exist").cost(), usize::MAX);
+    }
+
+    #[test]
+    fn cold_init_open_field_with_mid_wall_matches_astar() {
+        use crate::{AStar, Pathfinder};
+
+        let mut grid = Grid::new(24, 24).expect("grid");
+        for k in 0..3 {
+            assert!(grid.set_cell(Point::new(12, 8 + k), Cell::Blocked));
+        }
+        let request = SearchRequest::new(Point::new(2, 9), Point::new(20, 9));
+        let mut lpa = LifelongPlanningAStar::new();
+        let cold = lpa.initialize(&grid, request);
+        let astar = AStar.search(&grid, request);
+        assert!(cold.is_found() && astar.is_found());
+        assert_eq!(cold.stats.path_cost, astar.stats.path_cost);
+        let cap = grid.cell_count().saturating_mul(64);
+        assert!(
+            cold.stats.visited_nodes < cap,
+            "must not thrash to iteration cap (visited={})",
+            cold.stats.visited_nodes
+        );
+    }
+
+    #[test]
+    fn incremental_replan_after_local_wall_matches_astar() {
+        use crate::{AStar, Pathfinder};
+
+        let mut grid = Grid::new(32, 32).expect("grid");
+        let request = SearchRequest::new(Point::new(2, 16), Point::new(28, 16));
+        let mut lpa = LifelongPlanningAStar::new();
+        let init = lpa.initialize(&grid, request);
+        assert!(init.is_found());
+        assert_eq!(
+            init.stats.path_cost,
+            AStar.search(&grid, request).stats.path_cost
+        );
+
+        for k in 0..5 {
+            let p = Point::new(16, 14 + k);
+            assert!(grid.set_cell(p, Cell::Blocked));
+            lpa.update_cell(p, Cell::Blocked);
+        }
+        let repaired = lpa.replan();
+        let restart = AStar.search(&grid, request);
+        assert!(repaired.is_found() && restart.is_found());
+        assert_eq!(repaired.stats.path_cost, restart.stats.path_cost);
+        let cap = grid.cell_count().saturating_mul(64);
+        assert!(repaired.stats.visited_nodes < cap);
     }
 }
