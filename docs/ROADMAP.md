@@ -342,9 +342,10 @@ required groups are `approved`.
 
 ### Wave A — Measure first (Benchmark Authority + stress)
 
-**Status (2026-07-09):** **pack + harness landed**; path-cost portfolio evidence is real;
-latency slopes in checked-in stress JSON are **synthetic placeholders** until wall-clock
-Criterion capture is promoted.
+**Status (2026-07-10):** continuous stress, any-angle, and story packs are **Covered**
+with wall-clock Criterion where claimed; SPM and prepared-grid remain CaptureOnly.
+Next work is tracked under **§4 Next recommended packets**, not another Wave A
+synthetic-seed pass.
 
 **Requires sign-off:** `G-BENCH`, `G-CONT-STRESS`, and preferably `G-CONT-PREP`
 
@@ -352,10 +353,10 @@ Criterion capture is promoted.
 | --- | --- | --- |
 | Scenario-pack / report expectations doc | `G-BENCH` | Next-wave schema honesty |
 | Continuous stress packs | `G-CONT-STRESS` | **Landed** — `fixtures/polygon_scene_stress_pack_v0.toml` |
-| VG vs TFS portfolio on stress packs | `G-BENCH` + `G-CONT-EXACT` | Path-cost identity landed; scorecard **capture-only** until real Criterion |
-| Promote ContinuousShortestPathMap evidence | `G-CONT-PREP` | Clearer capture-only rationale; Criterion still deferred |
-| Promote prepared-grid / HPA* evidence | `G-PREP-GRID` | Deferred to Wave C measurement gate |
-| Optional: atlas-scale grid portfolio (A*/JPS/HPA*) | `G-BENCH` + `G-GRID` + `G-PREP-GRID` | Deferred |
+| VG vs TFS portfolio on stress packs | `G-BENCH` + `G-CONT-EXACT` | Path-cost + wall-clock portfolio; TFS keep note landed |
+| Promote ContinuousShortestPathMap evidence | `G-CONT-PREP` | Capture + stress multi-goal; Criterion still deferred |
+| Promote prepared-grid / HPA* evidence | `G-PREP-GRID` | Multi-query lab + S4 scale landed; **no acceleration claim** |
+| Optional: atlas-scale grid portfolio (A*/JPS/HPA*) | `G-BENCH` + `G-GRID` + `G-PREP-GRID` | Still deferred |
 
 **Do not** open new original algorithms or MAPF CBS mid-wave without a new
 sign-off.
@@ -395,6 +396,52 @@ sign-off.
 - ORCA/local steering as part of shortest-path APIs
 - Claiming upstream Moving AI / Iron Harvest parity without Condor-owned subsets
   and provenance
+
+### Next recommended packets (post-S4 selection, 2026-07-10)
+
+**Context:** Wave A wall-clock Covered rows and story multi-query / S4 prep-scale
+captures are landed. HPA\* is **cost-correct** with full-run entrances but still
+**no acceleration claim** at lab/S4 sizes (query stitch ≫ online A\*; further HPA
+micro-engineering is low ROI). Tavily mini-research + Condor inventory selected
+**new problem models / pack-backed upgrades** instead of more HPA polish.
+
+**Implement in order A → B → C** unless a session explicitly re-ranks. Track
+status here when packets land.
+
+| Pri | Packet | Group(s) | Intended surface / outcome | Status |
+| ---: | --- | --- | --- | --- |
+| **A** | **Flow-field foundation** | new crowd/same-goal lane (not MAPF); capture under `G-BENCH` | `FlowFieldBuilder` / prepared cost + integration + direction field; build once per goal; N agents sample cells vs N×A\* capture; candid small-N honesty | **recommended next** |
+| **B** | **JPS+ (4-way)** | `G-GRID` + optional light prep under `G-PREP-GRID` | Precomputed jump-length tables on existing 4-way JPS; open-field story packs as primary discrimination; A\*-matched costs | **queued** |
+| **C** | **Replan story pack v0** | `G-DYN-GRID` + `G-BENCH` | Discriminating corpus (local block vs large rewrite; ≥128–256 maps); prove D\* Lite / Field D\* expand less than restart-A\* where literature expects; keep CaptureOnly until that pack exists | **queued** |
+| **D** | Hierarchical or 8-way subgoal | `G-PREP-GRID` | Only after A/B show a clear win pattern, or as explicit Wave C depth | **optional later** |
+
+**Suggested session order**
+
+```text
+1. Flow-field foundation + capture report
+2. JPS+ on open-field-96/128 (reuse story fixtures)
+3. Replan story pack + capture gates for D* Lite / Field D*
+```
+
+#### Deferred / do-not-stumble decisions (2026-07-10)
+
+Recorded so agents do not re-open these by inertia:
+
+| Decision | Why parked |
+| --- | --- |
+| **Deep HPA\* engineering** (sparser “exact” entrances, more multi-query micro-opts) | S4 open-field-128×32 + warehouse-128×96×64: costs match A\*, total still ≫ online A\*; break-even needs ~parity query **and** thousands of queries or much larger maps. Full-run entrances bought correctness; sparse sampling broke it. |
+| **More 128-scale prep multi-query maps alone** | Already enough to admit **correctness-first foundation**; acceleration claim needs a different scale or a different algo (JPS+ / flow / CPD). |
+| **Compressed Path Databases (CPD)** | GPPC-class query wins exist, but APSP preprocess + memory dominate; keep as research bookmark under `G-PREP-GRID`, not next implement. |
+| **MAPF / CBS** | `G-MAPF` deferred this cycle; user sessions may also explicitly exclude MAPF. Foundation only. |
+| **ORCA / local steering** | `G-STEER` deferred; not part of shortest-path APIs. |
+| **TFS micro-engineering / SDA\* / BIHR** | Wave B keep note: default continuous solver stays VG; TFS niche is pillar-forest latency only. See `docs/tfs-engineering-baseline-keep-v0.md`. |
+| **TRA\* waypoint policy leaves** | Exhausted micro-descendant mode. |
+| **Lab v2 / hosted leaderboards** | `G-LAB-V2` deferred; non-goal. |
+| **Near-optimal HPA\* (drop exact cost identity)** | Only reopen with an explicit product decision + pack; Condor v0 HPA\* is exact vs unit-cost 4-way A\*. |
+
+**Selection sources (non-binding research):** Tavily mini-researches 2026-07-10 on
+JPS+/JPS-W, flow fields, CPD, subgoal graphs, replan discrimination, and library
+gaps; Condor S4 multi-query artifacts; `docs/suggestions_2.md` (flow fields).
 
 ## 5. Sign-off checklist (session 2026-07-09)
 
