@@ -68,25 +68,21 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
     },
     BenchmarkScorecardRow {
         surface: "Story grid lab pack (AStar multi-query families)",
-        coverage_status: CoverageStatus::CaptureOnly,
+        coverage_status: CoverageStatus::Covered,
         artifact_path: Some("artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json"),
-        capture_target: Some("seed_story_lab_reports"),
-        gap_note: Some(
-            "Path-cost and expansion gates are real CI; timing slopes are synthetic until wall-clock Criterion capture of story-grid-lab.",
-        ),
-        rationale: "S1 multi-query story-grid-lab (open/rooms/warehouse/comb/choke/maze) with candid discrimination gates; see docs/story-grid-lab-v0.md and StoryFamilyCatalog.",
+        capture_target: None,
+        gap_note: None,
+        rationale: "Wall-clock Criterion on story-grid-lab-pack-v0-alpha (128 scenarios: 120 lab + 8 stress open-field-128). Expansion gates remain CI; recapture with CONDOR_STORY_STRESS=1 CONDOR_BENCH_PACKS=story-grid.",
     },
     BenchmarkScorecardRow {
         surface: "Story weighted lab pack (Dijkstra multi-query)",
-        coverage_status: CoverageStatus::CaptureOnly,
+        coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
             "artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json",
         ),
-        capture_target: Some("seed_story_lab_reports"),
-        gap_note: Some(
-            "Weighted cost identity and hop-disagreement gates are real CI; timing slopes are synthetic until wall-clock Criterion capture of story-weighted-lab.",
-        ),
-        rationale: "S2 multi-query weighted bands/traps lab pack; see docs/story-weighted-any-angle-lab-v0.md and StoryFamilyCatalog.",
+        capture_target: None,
+        gap_note: None,
+        rationale: "Wall-clock Criterion on story-weighted-lab-pack-v0-alpha (32 multi-query scenarios). Cost gates remain CI; recapture with CONDOR_BENCH_PACKS=story-weighted.",
     },
     BenchmarkScorecardRow {
         surface: "Weighted grid search (Dijkstra)",

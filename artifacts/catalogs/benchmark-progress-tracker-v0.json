@@ -197,18 +197,18 @@
       "domain": "grid",
       "family": "story-grid-lab",
       "tracked_surface": "Story grid lab pack (AStar multi-query families)",
-      "status": "capture-only",
-      "evidence_kind": "capture",
+      "status": "covered",
+      "evidence_kind": "artifact",
       "evidence": {
         "artifact_path": "artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json",
         "doc_path": "docs/story-grid-lab-v0.md",
-        "capture_target": "seed_story_lab_reports",
+        "capture_target": "capture_benchmark_report story-grid-lab astar",
         "atlas_family_id": null,
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "S1 multi-query story families with CI discrimination gates; timings seeded until Criterion.",
-      "gap_note": "Synthetic timing slopes via seed_story_lab_reports; promote after wall-clock capture_benchmark_report story-grid-lab.",
+      "standing_summary": "Wall-clock Criterion published for 128 multi-query story-grid scenarios (lab + stress).",
+      "gap_note": null,
       "rationale": "StoryFamilyCatalog active grid-story-* rows; candid A*/BFS/RSR gates in tests/story_grid_lab_pack_v0.rs."
     },
     {
@@ -216,18 +216,18 @@
       "domain": "grid",
       "family": "story-weighted-lab",
       "tracked_surface": "Story weighted lab pack (Dijkstra multi-query)",
-      "status": "capture-only",
-      "evidence_kind": "capture",
+      "status": "covered",
+      "evidence_kind": "artifact",
       "evidence": {
         "artifact_path": "artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json",
         "doc_path": "docs/story-weighted-any-angle-lab-v0.md",
-        "capture_target": "seed_story_lab_reports",
+        "capture_target": "capture_benchmark_report story-weighted-lab dijkstra",
         "atlas_family_id": null,
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "S2 weighted multi-query bands/traps lab; cost gates real, timings seeded.",
-      "gap_note": "Synthetic timing slopes via seed_story_lab_reports; promote after wall-clock capture_benchmark_report story-weighted-lab.",
+      "standing_summary": "Wall-clock Criterion published for 32 multi-query weighted story scenarios.",
+      "gap_note": null,
       "rationale": "StoryFamilyCatalog active weighted story rows; see tests/story_weighted_lab_pack_v0.rs."
     },
     {
