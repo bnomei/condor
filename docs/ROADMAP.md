@@ -412,7 +412,7 @@ status here when packets land.
 | ---: | --- | --- | --- | --- |
 | **A** | **Flow-field foundation** | new crowd/same-goal lane (not MAPF); capture under `G-BENCH` | `FlowFieldBuilder` / prepared cost + integration + direction field; build once per goal; N agents sample cells vs N×A\* capture; candid small-N honesty | **landed** (`docs/flow-field-foundation-v0.md`, `flow-field-story-v0.json`) |
 | **B** | **JPS+ (4-way)** | `G-GRID` + optional light prep under `G-PREP-GRID` | Precomputed jump-length tables on existing 4-way JPS; open-field story packs as primary discrimination; A\*-matched costs | **landed** (`docs/jps-plus-v0.md`, `jps-plus-story-v0.json`) |
-| **C** | **Replan story pack v0** | `G-DYN-GRID` + `G-BENCH` | Discriminating corpus; incremental D\* Lite vs restart A\*; local-block expansion gate | **landed** (`docs/replan-story-pack-v0.md`; LPA\* thrash fixed) |
+| **C** | **Replan story pack v0** | `G-DYN-GRID` + `G-BENCH` | Discriminating corpus; incremental D\* Lite vs restart A\*; off-path local-block expansion win ≥50% | **landed** (`docs/replan-story-pack-v0.md`; thrash fixed; off-path wins gated) |
 | **D** | Hierarchical or 8-way subgoal | `G-PREP-GRID` | Only after A/B show a clear win pattern, or as explicit Wave C depth | **optional later** |
 
 **Suggested session order**
