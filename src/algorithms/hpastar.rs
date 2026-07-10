@@ -206,31 +206,11 @@ fn add_entrances(
 
 /// Sample entrance positions along an opening run (values already sorted).
 ///
-/// Long warehouse-style openings need dense entrances so abstract routes can
-/// enter/exit near the optimal corridor cell. Using the full opening run is
-/// the safe correctness choice for Condor's unit-cost 4-way HPA\* v0.
+/// Condor's unit-cost 4-way HPA\* v0 materializes **all** border cells of each
+/// contiguous opening. Sparse sampling (ends-only / every-k) caused multi-hop
+/// suboptimality on warehouse aisles and open-field-128 story maps.
 fn entrance_sample_indices(run: &[usize]) -> Vec<usize> {
-    match run.len() {
-        0 => Vec::new(),
-        1 => vec![run[0]],
-        2..=4 => vec![run[0], run[run.len() - 1]],
-        // Dense enough for optimal abstract paths on lab story maps without
-        // materializing every border cell (which blows abstract-graph size).
-        _ => {
-            const SPACING: usize = 2;
-            let mut points = vec![run[0]];
-            let mut idx = SPACING;
-            while idx + 1 < run.len() {
-                points.push(run[idx]);
-                idx += SPACING;
-            }
-            let last = run[run.len() - 1];
-            if points.last().copied() != Some(last) {
-                points.push(last);
-            }
-            points
-        }
-    }
+    run.to_vec()
 }
 
 /// Preprocessed HPA* map; queries stitch intra-cluster concrete paths from abstract hops.

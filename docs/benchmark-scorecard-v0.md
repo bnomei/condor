@@ -9,7 +9,7 @@ transparency, not a new performance ranking or benchmark driver.
 | Surface | Status | Artifact / Capture | Gap note |
 | --- | --- | --- | --- |
 | Static grid search (AStar/BFS) | covered | `artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json` | |
-| Story grid lab pack (AStar multi-query families) | covered | `artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json` | wall-clock 128 scenarios |
+| Story grid lab pack (AStar multi-query families) | covered | `artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json` | wall-clock 152 scenarios (120 lab + 32 stress) |
 | Story weighted lab pack (Dijkstra multi-query) | covered | `artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json` | wall-clock 32 scenarios |
 | Weighted grid search (Dijkstra) | covered | `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json` | |
 | Community-derived grid stress pack (AStar) | covered | `artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json` | |

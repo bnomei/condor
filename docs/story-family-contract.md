@@ -33,7 +33,7 @@ See also: `docs/synthetic-story-corpus-waves-v0.md`,
 | `stress-nightly` | Ignored by default (`#[ignore]`). Run with **both** `CONDOR_STORY_STRESS=1` **and** `cargo test … -- --ignored`. Env alone does not un-ignore; `--ignored` alone fails the explicit env assert. |
 
 Executable as of G4: at least one stress-nightly family is wired —
-`grid-story-open-field-stress` (`open-field-128`, 8 queries) gated by
+`grid-story-open-field-stress` (`open-field-128`, 32 multi-query samples) gated by
 `tests/story_grid_lab_pack_v0.rs::story_stress_open_field_128_astar_vs_bfs`.
 
 ```sh

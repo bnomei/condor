@@ -8,10 +8,12 @@
 //!
 //! ```sh
 //! cargo run --example capture_preprocessed_grid_multi_query_report
+//! cargo run --example capture_preprocessed_grid_multi_query_report -- stress
 //! ```
 
 use std::{
     collections::BTreeMap,
+    env,
     error::Error,
     fs,
     path::{Path, PathBuf},
@@ -77,23 +79,51 @@ struct QueryTimingReport {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let output_path = default_output_path();
-    capture_report(&output_path)?;
+    let (include_stress, output_path) = parse_args();
+    capture_report_with_options(include_stress, &output_path)?;
     println!("{}", output_path.display());
     Ok(())
 }
 
+fn parse_args() -> (bool, PathBuf) {
+    let mut args = env::args().skip(1);
+    match args.next().as_deref() {
+        Some("stress") => (
+            true,
+            args.next()
+                .map(PathBuf::from)
+                .unwrap_or_else(default_stress_output_path),
+        ),
+        Some(path) => (false, PathBuf::from(path)),
+        None => (false, default_output_path()),
+    }
+}
+
+/// Lab multi-query capture (default artifact).
 pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
+    capture_report_with_options(false, output_path)
+}
+
+/// Optional stress open-field-128 multi-query amortization capture.
+pub fn capture_report_with_options(
+    include_stress: bool,
+    output_path: &Path,
+) -> Result<(), Box<dyn Error>> {
     let pack = load_story_grid_lab_pack()?;
-    // Lab families only (skip stress-nightly open-field-128 for default capture).
-    let lab_scenarios: Vec<&BenchmarkScenario> = pack
+    let selected: Vec<&BenchmarkScenario> = pack
         .scenarios
         .iter()
-        .filter(|s| s.family != "story-open-field-stress")
+        .filter(|s| {
+            if include_stress {
+                s.family == "story-open-field-stress"
+            } else {
+                s.family != "story-open-field-stress"
+            }
+        })
         .collect();
 
     let mut by_map: BTreeMap<String, Vec<&BenchmarkScenario>> = BTreeMap::new();
-    for scenario in lab_scenarios {
+    for scenario in selected {
         let map_id = scenario
             .map_id
             .clone()
@@ -140,6 +170,17 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
         return Err("no multi-query story maps found for prep amortization capture".into());
     }
 
+    let evidence_role = if include_stress {
+        "story-stress-multi-query-amortization"
+    } else {
+        "story-lab-multi-query-amortization"
+    };
+    let amortization_claim = if include_stress {
+        "build once per stress map_id (open-field-128); sum query timings vs online A*; candid scale probe"
+    } else {
+        "build once per map_id; sum query timings vs online A*; no automatic win claim on lab sizes"
+    };
+
     let report = PreprocessedGridMultiQueryReport {
         format_version: 1,
         algorithm: "preprocessed-grid-multi-query".to_string(),
@@ -147,10 +188,8 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
         pack_id: pack.pack_id,
         manifest_path: MANIFEST_PATH.to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
-        evidence_role: "story-lab-multi-query-amortization".to_string(),
-        amortization_claim:
-            "build once per map_id; sum query timings vs online A*; no automatic win claim on lab sizes"
-                .to_string(),
+        evidence_role: evidence_role.to_string(),
+        amortization_claim: amortization_claim.to_string(),
         maps,
     };
 
@@ -222,4 +261,10 @@ fn default_output_path() -> PathBuf {
     Path::new("artifacts")
         .join("benchmark-reports")
         .join("static-prepared-grid-story-multi-query-v0.json")
+}
+
+fn default_stress_output_path() -> PathBuf {
+    Path::new("artifacts")
+        .join("benchmark-reports")
+        .join("static-prepared-grid-story-multi-query-stress-v0.json")
 }

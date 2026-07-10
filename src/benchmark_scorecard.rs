@@ -72,7 +72,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
         artifact_path: Some("artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json"),
         capture_target: None,
         gap_note: None,
-        rationale: "Wall-clock Criterion on story-grid-lab-pack-v0-alpha (128 scenarios: 120 lab + 8 stress open-field-128). Expansion gates remain CI; recapture with CONDOR_STORY_STRESS=1 CONDOR_BENCH_PACKS=story-grid.",
+        rationale: "Wall-clock Criterion on story-grid-lab-pack-v0-alpha (152 scenarios: 120 lab + 32 stress open-field-128). Expansion gates remain CI; recapture with CONDOR_STORY_STRESS=1 CONDOR_BENCH_PACKS=story-grid.",
     },
     BenchmarkScorecardRow {
         surface: "Story weighted lab pack (Dijkstra multi-query)",
@@ -196,7 +196,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
         artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: Some(
-            "Multi-query story amortization also captured at static-prepared-grid-story-multi-query-v0.json (capture_preprocessed_grid_multi_query_report); pass-through matches A* costs.",
+            "Multi-query amortization: static-prepared-grid-story-multi-query-v0.json (lab) and static-prepared-grid-story-multi-query-stress-v0.json (open-field-128 × 32 queries).",
         ),
         rationale: "The preprocessed-grid report records the pass-through static baseline as a contract proof without claiming acceleration.",
     },

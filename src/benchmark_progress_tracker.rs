@@ -203,7 +203,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "Wall-clock Criterion published for 128 multi-query story-grid scenarios (lab + stress).",
+            "Wall-clock Criterion published for 152 multi-query story-grid scenarios (120 lab + 32 stress).",
         ),
         gap_note: None,
         rationale: "StoryFamilyCatalog active grid-story-* rows; candid A*/BFS/RSR gates in tests/story_grid_lab_pack_v0.rs.",

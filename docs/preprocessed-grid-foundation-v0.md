@@ -67,13 +67,22 @@ baseline.
 
 ## Future Descendants
 
-### Story multi-query amortization (lab)
+### Story multi-query amortization (lab + stress open-field-128)
 
-`capture_preprocessed_grid_multi_query_report` groups story-grid-lab scenarios
-by `map_id` (6 multi-query maps). Candid takeaways at lab size:
+```sh
+cargo run --example capture_preprocessed_grid_multi_query_report
+cargo run --example capture_preprocessed_grid_multi_query_report -- stress
+```
+
+- Lab: 6 multi-query `map_id` groups (`static-prepared-grid-story-multi-query-v0.json`)
+- Stress: open-field-128 with 32 queries
+  (`static-prepared-grid-story-multi-query-stress-v0.json`)
+
+Candid takeaways:
 
 - Static prepared + subgoal + HPA\* (cluster_size=8, dense entrances): **cost-correct** vs A\*
-- Lab query totals still do **not** establish an acceleration claim (build cost often dominates)
+- Even at 128×128 with 32 queries, build+query totals still lose to online A\*
+  for HPA\*/subgoal (pass-through is ~parity). **No acceleration claim** at this scale.
 
 Future prepared-grid descendants can implement the same neutral contract while
 keeping their family-specific internals private. Subgoal graphs, compressed path

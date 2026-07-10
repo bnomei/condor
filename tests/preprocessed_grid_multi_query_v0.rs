@@ -81,6 +81,44 @@ fn checked_in_story_prep_multi_query_artifact_exists_and_lists_warehouse() {
     );
 }
 
+#[test]
+fn story_prep_multi_query_stress_open_field_128_capture() {
+    let output_path = temp_output_path();
+    capture_preprocessed_grid_multi_query_report::capture_report_with_options(true, &output_path)
+        .expect("stress multi-query prep capture should succeed");
+
+    let raw = fs::read_to_string(&output_path).expect("readable");
+    let report: Value = serde_json::from_str(&raw).expect("parse");
+    assert_eq!(
+        report["evidence_role"],
+        "story-stress-multi-query-amortization"
+    );
+    let maps = report["maps"].as_array().expect("maps");
+    assert_eq!(maps.len(), 1);
+    assert_eq!(maps[0]["map_id"], "open-field-128");
+    assert_eq!(maps[0]["family"], "story-open-field-stress");
+    assert!(
+        maps[0]["query_count"].as_u64().unwrap() >= 32,
+        "stress open-field-128 should have ≥32 multi-query samples"
+    );
+    for lane in maps[0]["lanes"].as_array().expect("lanes") {
+        assert_eq!(
+            lane["cost_matches_online_astar"], true,
+            "{} costs must match A*",
+            lane["evidence_lane"]
+        );
+    }
+
+    let checked = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("artifacts/benchmark-reports/static-prepared-grid-story-multi-query-stress-v0.json");
+    assert!(
+        checked.exists(),
+        "checked-in stress multi-query prep artifact missing (re-run capture -- stress)"
+    );
+
+    fs::remove_file(output_path).expect("temp removable");
+}
+
 fn temp_output_path() -> PathBuf {
     let unique = SystemTime::now()
         .duration_since(UNIX_EPOCH)

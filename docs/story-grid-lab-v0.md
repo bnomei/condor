@@ -20,7 +20,7 @@ Corpus **S1** multi-query lab pack for candid grid algorithm stories.
 | `story-choke` | 16 | gap wall 96×96 | Majority cross-gap + A\* vs BFS |
 | `story-maze` | 16 | tight-door rooms 96×64 | Longer paths than open-field; cost ≫ manhattan |
 
-Total **128** scenarios: **120** lab + **8** stress-nightly (`story-open-field-stress` on `open-field-128`).
+Total **152** scenarios: **120** lab + **32** stress-nightly (`story-open-field-stress` on `open-field-128`).
 Queries share `map_id` + generator params; rows vary start/goal and `difficulty_bucket`.
 
 See also `docs/story-when-which-grid-algo-v0.md`.

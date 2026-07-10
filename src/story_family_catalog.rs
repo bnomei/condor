@@ -130,7 +130,7 @@ pub struct StoryFamilyRow {
 const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
     StoryFamilyRow {
         story_id: "grid-story-open-field-stress",
-        thesis: "On open 128x128 fields, A* expands less than BFS (stress-nightly opt-in).",
+        thesis: "On open 128x128 fields (32 multi-query samples), A* expands less than BFS (stress-nightly opt-in).",
         primary_algos: "AStar",
         counter_algos: "Bfs",
         fail_if: "A* fails ≥50%/≥15% expansion reduction vs BFS on stress multi-query samples.",

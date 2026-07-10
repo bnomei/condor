@@ -31,8 +31,8 @@ struct StoryGridReportScenario {
 fn story_grid_lab_pack_loads_six_families() {
     let pack = load_story_grid_lab_pack().expect("story lab pack should load");
     assert_eq!(pack.pack_id, "story-grid-lab-pack-v0-alpha");
-    // 120 lab + 8 stress-nightly open-field-128
-    assert_eq!(pack.scenarios.len(), 128);
+    // 120 lab + 32 stress-nightly open-field-128
+    assert_eq!(pack.scenarios.len(), 152);
 
     let mut by_family: BTreeMap<&str, usize> = BTreeMap::new();
     for s in &pack.scenarios {
@@ -46,14 +46,14 @@ fn story_grid_lab_pack_loads_six_families() {
     assert_eq!(by_family.get("story-comb-traps"), Some(&16));
     assert_eq!(by_family.get("story-choke"), Some(&16));
     assert_eq!(by_family.get("story-maze"), Some(&16));
-    assert_eq!(by_family.get("story-open-field-stress"), Some(&8));
+    assert_eq!(by_family.get("story-open-field-stress"), Some(&32));
     assert_eq!(
         ScenarioPackKind::StoryGridLab
             .load()
             .unwrap()
             .scenarios
             .len(),
-        128
+        152
     );
 
     // Public seed report must match fixture length (includes stress-nightly slice).
@@ -93,7 +93,7 @@ fn story_stress_open_field_128_astar_vs_bfs() {
         .iter()
         .filter(|s| s.family == "story-open-field-stress")
         .collect();
-    assert_eq!(stress.len(), 8);
+    assert_eq!(stress.len(), 32);
     assert!(stress.iter().all(|s| s.width == 128 && s.height == 128));
     assert!(
         stress
