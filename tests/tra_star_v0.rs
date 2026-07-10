@@ -9,8 +9,9 @@ use condor::navmesh::{
     NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
 };
 use condor::{
-    ChannelSearch, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult, Point2, Polyanya,
-    PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder, TRAStarBuilder,
+    ChannelSearch, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult, NavmeshSearchError, Point2,
+    Polyanya, PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder,
+    TRAStarBuilder,
 };
 use serde::Deserialize;
 
@@ -52,14 +53,16 @@ fn tra_star_matches_current_navmesh_scenarios() {
         let prepared = TRAStarBuilder
             .preprocess(&scenario.navmesh)
             .expect("benchmark navmesh should prepare cleanly");
-        let result = prepared.search(scenario.query);
+        let result = prepared
+            .search(scenario.query)
+            .expect("test request should be valid");
         assert!(
             result.is_found(),
             "tra-star should find scenario '{}'",
             scenario.scenario_id
         );
 
-        let path = result.path.as_ref().expect("tra-star should return a path");
+        let path = result.path().expect("tra-star should return a path");
         assert_eq!(
             path.points().first(),
             Some(&scenario.query.start),
@@ -80,12 +83,13 @@ fn tra_star_matches_current_navmesh_scenarios() {
 
         let channel_cost = ChannelSearch
             .search(&scenario.navmesh, scenario.query)
-            .stats
-            .path_cost
+            .expect("test request should be valid")
+            .path()
+            .map(|path| path.cost())
             .expect("channel-search should report a path cost");
         let tra_cost = result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("tra-star should report a path cost");
         assert!(
             tra_cost <= channel_cost + EPSILON,
@@ -95,8 +99,9 @@ fn tra_star_matches_current_navmesh_scenarios() {
 
         let polyanya_cost = Polyanya
             .search(&scenario.navmesh, scenario.query)
-            .stats
-            .path_cost
+            .expect("test request should be valid")
+            .path()
+            .map(|path| path.cost())
             .expect("polyanya should keep producing the exact reference path");
         assert!(
             tra_cost + EPSILON >= polyanya_cost,
@@ -132,7 +137,10 @@ fn tra_star_preserves_invalid_and_disconnected_semantics() {
         }
     );
     assert!(
-        !blocked.search(blocked_fixture.query).is_found(),
+        !blocked
+            .search(blocked_fixture.query)
+            .expect("test request should be valid")
+            .is_found(),
         "tra-star should not return a path for disconnected fixtures"
     );
 
@@ -150,9 +158,11 @@ fn tra_star_preserves_invalid_and_disconnected_semantics() {
         prepared.query(invalid_start),
         NavmeshQueryResult::InvalidStart
     );
-    assert!(
-        !prepared.search(invalid_start).is_found(),
-        "tra-star should not return a path when the start is outside the navmesh"
+    assert_eq!(
+        prepared.search(invalid_start),
+        Err(NavmeshSearchError::InvalidStart {
+            point: Point2::new(-1.0, -1.0),
+        })
     );
 
     let invalid_goal = NavmeshQuery::new(reachable_fixture.query.start, Point2::new(-1.0, -1.0));
@@ -160,9 +170,11 @@ fn tra_star_preserves_invalid_and_disconnected_semantics() {
         prepared.query(invalid_goal),
         NavmeshQueryResult::InvalidGoal
     );
-    assert!(
-        !prepared.search(invalid_goal).is_found(),
-        "tra-star should not return a path when the goal is outside the navmesh"
+    assert_eq!(
+        prepared.search(invalid_goal),
+        Err(NavmeshSearchError::InvalidGoal {
+            point: Point2::new(-1.0, -1.0),
+        })
     );
 }
 
@@ -220,12 +232,14 @@ fn navmesh_capture_report_matches_pack_results_for_tra_star() {
             let prepared = TRAStarBuilder
                 .preprocess(&scenario.navmesh)
                 .expect("tra-star should preprocess benchmark navmeshes");
-            let result = prepared.search(scenario.query);
+            let result = prepared
+                .search(scenario.query)
+                .expect("test request should be valid");
             (
                 scenario.scenario_id.clone(),
                 (
-                    result.stats.path_cost,
-                    result.stats.visited_nodes,
+                    result.path().map(|path| path.cost()),
+                    result.stats().visited_nodes,
                     result.is_found(),
                 ),
             )

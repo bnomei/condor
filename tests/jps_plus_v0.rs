@@ -30,16 +30,24 @@ fn jps_plus_costs_match_on_story_open_and_maze() {
         assert!(scenarios.len() >= 8, "{map_id}");
         let prepared = builder.preprocess(&scenarios[0].grid).unwrap();
         for s in scenarios {
-            let plus = prepared.search(s.request);
-            let jps = JumpPointSearch.search(&s.grid, s.request);
-            let astar = AStar.search(&s.grid, s.request);
+            let plus = prepared
+                .search(s.request)
+                .expect("test request should be valid");
+            let jps = JumpPointSearch
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let astar = AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
             assert_eq!(
-                plus.stats.path_cost, astar.stats.path_cost,
+                plus.path().map(|path| path.cost()),
+                astar.path().map(|path| path.cost()),
                 "{}",
                 s.scenario_id
             );
             assert_eq!(
-                plus.stats.path_cost, jps.stats.path_cost,
+                plus.path().map(|path| path.cost()),
+                jps.path().map(|path| path.cost()),
                 "{}",
                 s.scenario_id
             );
@@ -76,7 +84,9 @@ fn checked_in_jps_plus_artifact_exists() {
 fn jps_plus_open_field_unit() {
     let grid = condor::Grid::new(16, 16).unwrap();
     let p = JpsPlusBuilder::new().preprocess(&grid).unwrap();
-    let r = p.search(SearchRequest::new(Point::new(1, 1), Point::new(14, 14)));
+    let r = p
+        .search(SearchRequest::new(Point::new(1, 1), Point::new(14, 14)))
+        .expect("request should be valid");
     assert!(r.is_found());
     assert_eq!(p.metadata().builder_name, "jps-plus");
     assert_eq!(PreparedJpsPlus::builder().name(), "jps-plus");
@@ -86,20 +96,31 @@ fn jps_plus_open_field_unit() {
 fn jps_plus_matches_astar_on_weighted_corridor() {
     use condor::{Cell, Grid};
     let mut grid = Grid::new(8, 3).unwrap();
-    // Block top and bottom to form a corridor; raise cost on one cell.
     for x in 0..8 {
         let _ = grid.set_cell(Point::new(x, 0), Cell::Blocked);
         let _ = grid.set_cell(Point::new(x, 2), Cell::Blocked);
     }
-    assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(true));
+    assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(()));
     let prepared = JpsPlusBuilder::new().preprocess(&grid).unwrap();
     let request = SearchRequest::new(Point::new(0, 1), Point::new(7, 1));
-    let plus = prepared.search(request);
-    let astar = AStar.search(&grid, request);
-    let jps = JumpPointSearch.search(&grid, request);
+    let plus = prepared
+        .search(request)
+        .expect("test request should be valid");
+    let astar = AStar
+        .search(&grid, request)
+        .expect("test request should be valid");
+    let jps = JumpPointSearch
+        .search(&grid, request)
+        .expect("test request should be valid");
     assert!(plus.is_found());
-    assert_eq!(plus.stats.path_cost, astar.stats.path_cost);
-    assert_eq!(plus.stats.path_cost, jps.stats.path_cost);
+    assert_eq!(
+        plus.path().map(|path| path.cost()),
+        astar.path().map(|path| path.cost())
+    );
+    assert_eq!(
+        plus.path().map(|path| path.cost()),
+        jps.path().map(|path| path.cost())
+    );
 }
 
 fn temp(label: &str) -> PathBuf {

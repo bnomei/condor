@@ -9,8 +9,8 @@ use condor::navmesh::{
     NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
 };
 use condor::{
-    ChannelSearch, Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2,
-    Polyanya, PreparedNavmeshBuilder, TAStar, TRAStarBuilder,
+    ChannelSearch, Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery,
+    NavmeshSearchError, Point2, Polyanya, PreparedNavmeshBuilder, TAStar, TRAStarBuilder,
 };
 use serde::Deserialize;
 
@@ -27,17 +27,16 @@ fn channel_search_matches_current_navmesh_scenarios() {
     let pack = load_navmesh_benchmark_pack().expect("navmesh benchmark pack should load");
 
     for scenario in &pack.scenarios {
-        let result = ChannelSearch.search(&scenario.navmesh, scenario.query);
+        let result = ChannelSearch
+            .search(&scenario.navmesh, scenario.query)
+            .expect("test request should be valid");
         assert!(
             result.is_found(),
             "channel-search should find scenario '{}'",
             scenario.scenario_id
         );
 
-        let path = result
-            .path
-            .as_ref()
-            .expect("channel-search should return a path");
+        let path = result.path().expect("channel-search should return a path");
         assert_eq!(
             path.points().first(),
             Some(&scenario.query.start),
@@ -58,12 +57,13 @@ fn channel_search_matches_current_navmesh_scenarios() {
 
         let polyanya_cost = Polyanya
             .search(&scenario.navmesh, scenario.query)
-            .stats
-            .path_cost
+            .expect("test request should be valid")
+            .path()
+            .map(|path| path.cost())
             .expect("polyanya should keep producing the exact reference path");
         let channel_cost = result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("channel-search should report a path cost");
         assert!(
             channel_cost + EPSILON >= polyanya_cost,
@@ -82,7 +82,9 @@ fn channel_search_reports_no_path_for_invalid_and_disconnected_queries() {
         .find(|fixture| matches!(fixture.oracle, NavmeshFixtureOracle::NoPath))
         .expect("fixture pack should include a no-path oracle");
 
-    let blocked = ChannelSearch.search(&blocked_fixture.navmesh, blocked_fixture.query);
+    let blocked = ChannelSearch
+        .search(&blocked_fixture.navmesh, blocked_fixture.query)
+        .expect("test request should be valid");
     assert!(
         !blocked.is_found(),
         "channel-search should not return a path for disconnected fixtures"
@@ -100,9 +102,11 @@ fn channel_search_reports_no_path_for_invalid_and_disconnected_queries() {
             reachable_fixture.query.goal,
         ),
     );
-    assert!(
-        !invalid.is_found(),
-        "channel-search should not return a path when the start is outside the navmesh"
+    assert_eq!(
+        invalid,
+        Err(NavmeshSearchError::InvalidStart {
+            point: Point2::new(-1.0, -1.0),
+        })
     );
 }
 
@@ -147,11 +151,13 @@ fn channel_and_ta_search_ignore_out_of_bounds_portal_neighbors() {
     let query = NavmeshQuery::new(Point2::new(1.0, 1.0), Point2::new(3.0, 1.0));
 
     let channel = std::panic::catch_unwind(|| ChannelSearch.search(&navmesh, query))
-        .expect("channel-search must not panic on malformed portal neighbor");
+        .expect("channel-search must not panic on malformed portal neighbor")
+        .expect("test request should be valid");
     assert!(channel.is_found());
 
     let ta = std::panic::catch_unwind(|| TAStar.search(&navmesh, query))
-        .expect("ta-star must not panic on malformed portal neighbor");
+        .expect("ta-star must not panic on malformed portal neighbor")
+        .expect("test request should be valid");
     assert!(ta.is_found());
 }
 
@@ -197,13 +203,28 @@ fn navmesh_pathfinders_use_connected_overlap_cells_from_query() {
     navmesh.validate().expect("overlapping cells are permitted");
     let query = NavmeshQuery::new(Point2::new(1.0, 1.0), Point2::new(3.0, 1.0));
 
-    assert!(ChannelSearch.search(&navmesh, query).is_found());
-    assert!(TAStar.search(&navmesh, query).is_found());
+    assert!(
+        ChannelSearch
+            .search(&navmesh, query)
+            .expect("test request should be valid")
+            .is_found()
+    );
+    assert!(
+        TAStar
+            .search(&navmesh, query)
+            .expect("test request should be valid")
+            .is_found()
+    );
 
     let prepared = TRAStarBuilder
         .preprocess(&navmesh)
         .expect("overlapping navmesh should prepare");
-    assert!(prepared.search(query).is_found());
+    assert!(
+        prepared
+            .search(query)
+            .expect("test request should be valid")
+            .is_found()
+    );
 }
 
 #[test]
@@ -246,12 +267,14 @@ fn navmesh_capture_report_matches_pack_results_for_channel_search() {
         .scenarios
         .iter()
         .map(|scenario| {
-            let result = ChannelSearch.search(&scenario.navmesh, scenario.query);
+            let result = ChannelSearch
+                .search(&scenario.navmesh, scenario.query)
+                .expect("test request should be valid");
             (
                 scenario.scenario_id.clone(),
                 (
-                    result.stats.path_cost,
-                    result.stats.visited_nodes,
+                    result.path().map(|path| path.cost()),
+                    result.stats().visited_nodes,
                     result.is_found(),
                 ),
             )

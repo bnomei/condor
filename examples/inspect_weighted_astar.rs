@@ -155,7 +155,7 @@ struct PathCostProfile {
 }
 
 fn profile_path(grid: &Grid, result: &SearchResult) -> Option<PathCostProfile> {
-    let path = result.path.as_ref()?;
+    let path = result.as_ref().ok()?.path()?;
     let mut weighted_steps = 0usize;
     let mut max_step_cost = 1usize;
 
@@ -213,12 +213,20 @@ fn render_report(context: ReportContext<'_>) -> String {
     );
     let pushes_per_visited = ratio(
         diagnostics.frontier_pushes,
-        astar_result.stats.visited_nodes,
+        astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
     );
     let frontier_peak_share = percent(diagnostics.peak_frontier_len, grid_stats.walkable_cells);
     let goal_cost_plateau_share = percent(
         diagnostics.goal_cost_plateau_pops,
-        astar_result.stats.visited_nodes,
+        astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
     );
     let goal_first_discovery_visited_nodes = diagnostics
         .goal_first_discovery_visited_nodes
@@ -240,11 +248,19 @@ fn render_report(context: ReportContext<'_>) -> String {
         .map_or_else(|| "n/a".to_string(), |value| value.to_string());
     let visited_before_goal_discovery_share = percent(
         diagnostics.visited_nodes_before_goal_discovery,
-        astar_result.stats.visited_nodes,
+        astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
     );
     let visited_after_goal_discovery_share = percent(
         diagnostics.visited_nodes_after_goal_discovery,
-        astar_result.stats.visited_nodes,
+        astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
     );
     let stale_pop_rate_before_goal_discovery = percent(
         diagnostics.stale_pops_before_goal_discovery,
@@ -269,23 +285,43 @@ fn render_report(context: ReportContext<'_>) -> String {
     );
     let heuristic_slack_mean = ratio(
         diagnostics.heuristic_slack_sum,
-        astar_result.stats.visited_nodes,
+        astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
     );
     let heuristic_slack_zero_share = percent(
         diagnostics.heuristic_slack_zero_pops,
-        astar_result.stats.visited_nodes,
+        astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
     );
     let heuristic_slack_1_to_4_share = percent(
         diagnostics.heuristic_slack_1_to_4_pops,
-        astar_result.stats.visited_nodes,
+        astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
     );
     let heuristic_slack_5_to_16_share = percent(
         diagnostics.heuristic_slack_5_to_16_pops,
-        astar_result.stats.visited_nodes,
+        astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
     );
     let heuristic_slack_17_plus_share = percent(
         diagnostics.heuristic_slack_17_plus_pops,
-        astar_result.stats.visited_nodes,
+        astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
     );
     let post_goal_visited_below_goal_cost_share = percent(
         diagnostics.visited_nodes_after_goal_discovery_below_goal_cost,
@@ -485,8 +521,11 @@ Legend: `S` start, `G` goal, `#` blocked, `.` cost-1 open cell, digits mark weig
         runtime_delta_us = (astar_timing.slope_ns - dijkstra_timing.slope_ns) / 1_000.0,
         astar_ns_per_visited = astar_ns_per_visited,
         dijkstra_ns_per_visited = dijkstra_ns_per_visited,
-        astar_found = astar_result.is_found(),
-        dijkstra_found = dijkstra_result.is_found(),
+        astar_found = astar_result.as_ref().expect("valid A* request").is_found(),
+        dijkstra_found = dijkstra_result
+            .as_ref()
+            .expect("valid Dijkstra request")
+            .is_found(),
         astar_path_cost = astar_profile.map_or_else(
             || "none".to_string(),
             |profile| { profile.total_cost.to_string() }
@@ -495,8 +534,16 @@ Legend: `S` start, `G` goal, `#` blocked, `.` cost-1 open cell, digits mark weig
             || "none".to_string(),
             |profile| { profile.total_cost.to_string() }
         ),
-        astar_visited = astar_result.stats.visited_nodes,
-        dijkstra_visited = dijkstra_result.stats.visited_nodes,
+        astar_visited = astar_result
+            .as_ref()
+            .expect("valid A* request")
+            .stats()
+            .visited_nodes,
+        dijkstra_visited = dijkstra_result
+            .as_ref()
+            .expect("valid Dijkstra request")
+            .stats()
+            .visited_nodes,
         astar_steps = astar_profile.map_or(0, |profile| profile.steps),
         astar_weighted_steps = astar_profile.map_or(0, |profile| profile.weighted_steps),
         astar_max_step_cost = astar_profile.map_or(0, |profile| profile.max_step_cost),
@@ -625,23 +672,27 @@ fn render_overlay_map(
     overlay_path(&mut rows, dijkstra_result, 'd');
 
     let start = astar_result
-        .path
         .as_ref()
+        .ok()
+        .and_then(|outcome| outcome.path())
         .and_then(|path| path.steps().first().copied())
         .or_else(|| {
             dijkstra_result
-                .path
                 .as_ref()
+                .ok()
+                .and_then(|outcome| outcome.path())
                 .and_then(|path| path.steps().first().copied())
         });
     let goal = astar_result
-        .path
         .as_ref()
+        .ok()
+        .and_then(|outcome| outcome.path())
         .and_then(|path| path.steps().last().copied())
         .or_else(|| {
             dijkstra_result
-                .path
                 .as_ref()
+                .ok()
+                .and_then(|outcome| outcome.path())
                 .and_then(|path| path.steps().last().copied())
         });
 
@@ -659,7 +710,7 @@ fn render_overlay_map(
 }
 
 fn overlay_path(rows: &mut [Vec<char>], result: &SearchResult, marker: char) {
-    let Some(path) = &result.path else {
+    let Some(path) = result.as_ref().ok().and_then(|outcome| outcome.path()) else {
         return;
     };
 

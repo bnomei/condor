@@ -74,8 +74,9 @@ fn any_angle_capture_report_matches_pack_results_for_lazy_theta_star() {
                 scenario.scenario_id.clone(),
                 LazyThetaStar
                     .search(&scenario.grid, scenario.request)
-                    .stats
-                    .path_cost,
+                    .expect("test request should be valid")
+                    .path()
+                    .map(|path| path.cost()),
             )
         })
         .collect::<BTreeMap<_, _>>();

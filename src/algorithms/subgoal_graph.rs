@@ -83,6 +83,7 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
     }
 
     fn search(&self, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(&self.grid, request)?;
         // Keep abstract search sparse: too many corners degrades to online A*.
         if request.start == request.goal || self.subgoals.is_empty() || self.subgoals.len() > 64 {
             return AStar.search(&self.grid, request);
@@ -151,7 +152,7 @@ fn abstract_search(map: &PreparedSubgoalGraph, request: SearchRequest) -> Option
         if matches!(node, AbstractNode::Goal) {
             let points = reconstruct_path(map, request, &parent)?;
             let path = Path::from_steps(points).ok()?;
-            return Some(SearchResult::found(path, visited_nodes));
+            return Some(crate::search::found(path, visited_nodes));
         }
 
         for (next, step_cost) in outgoing_edges(map, node, request, &mut distances_from) {
@@ -331,9 +332,11 @@ fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), PreprocessedGridBui
             if let Some(cost) = grid.traversal_cost(point)
                 && cost != 1
             {
-                return Err(PreprocessedGridBuildError::new(
-                    "subgoal-graph foundation requires uniform traversal cost 1",
-                ));
+                return Err(PreprocessedGridBuildError::NonUniformCost {
+                    algorithm: "subgoal-graph",
+                    point,
+                    cost,
+                });
             }
         }
     }
@@ -426,7 +429,8 @@ mod tests {
         let mut grid = Grid::new(7, 5).expect("grid");
         for y in 0..5 {
             if y != 2 {
-                assert!(grid.set_cell(Point::new(3, y), Cell::Blocked));
+                grid.set_cell(Point::new(3, y), Cell::Blocked)
+                    .expect("valid grid edit");
             }
         }
 
@@ -437,7 +441,10 @@ mod tests {
         let subgoal = prepared.search(request);
         let exact = AStar.search(&grid, request);
 
-        assert!(subgoal.is_found());
-        assert_eq!(subgoal.stats.path_cost, exact.stats.path_cost);
+        assert!(subgoal.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            subgoal.as_ref().expect("valid search request").cost(),
+            exact.as_ref().expect("valid search request").cost()
+        );
     }
 }

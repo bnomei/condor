@@ -13,7 +13,9 @@ fn visibility_graph_matches_polygon_scene_pack_oracles() {
     let algorithm = VisibilityGraph;
 
     for fixture in &pack.scenes {
-        let result = algorithm.search(&fixture.scene, fixture.request);
+        let result = algorithm
+            .search(&fixture.scene, fixture.request)
+            .expect("test request should be valid");
         match &fixture.oracle {
             PolygonSceneOracle::ExactPathCost { expected_cost, .. } => {
                 let path =

@@ -69,16 +69,22 @@ fn any_angle_open_relative_shorter_than_four_way_astar() {
     assert_eq!(open.len(), 16);
 
     for s in &open {
-        let anya = Anya.search(&s.grid, s.request);
-        let theta = ThetaStar.search(&s.grid, s.request);
+        let anya = Anya
+            .search(&s.grid, s.request)
+            .expect("test request should be valid");
+        let theta = ThetaStar
+            .search(&s.grid, s.request)
+            .expect("test request should be valid");
         assert!(anya.is_found() && theta.is_found(), "{}", s.scenario_id);
-        let anya_cost = anya.stats.path_cost.expect("anya cost");
-        let theta_cost = theta.stats.path_cost.expect("theta cost");
+        let anya_cost = anya.path().map(|path| path.cost()).expect("anya cost");
+        let theta_cost = theta.path().map(|path| path.cost()).expect("theta cost");
         let start = Point::new(s.request.start.x as usize, s.request.start.y as usize);
         let goal = Point::new(s.request.goal.x as usize, s.request.goal.y as usize);
-        let grid_result = AStar.search(&s.grid, SearchRequest::new(start, goal));
+        let grid_result = AStar
+            .search(&s.grid, SearchRequest::new(start, goal))
+            .expect("test request should be valid");
         assert!(grid_result.is_found(), "{}", s.scenario_id);
-        let hops = grid_result.stats.path_cost.expect("hops") as f64;
+        let hops = grid_result.path().map(|path| path.cost()).expect("hops") as f64;
         assert!(
             anya_cost <= hops + 1e-6,
             "Anya cost {anya_cost} > hops {hops} on {}",
@@ -95,14 +101,17 @@ fn any_angle_open_relative_shorter_than_four_way_astar() {
         "story-any-angle-open",
         &open,
         |s| {
-            let anya = Anya.search(&s.grid, s.request);
-            let anya_cost = anya.stats.path_cost.expect("anya");
+            let anya = Anya
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let anya_cost = anya.path().map(|path| path.cost()).expect("anya");
             let start = Point::new(s.request.start.x as usize, s.request.start.y as usize);
             let goal = Point::new(s.request.goal.x as usize, s.request.goal.y as usize);
             let hops = AStar
                 .search(&s.grid, SearchRequest::new(start, goal))
-                .stats
-                .path_cost
+                .expect("test request should be valid")
+                .path()
+                .map(|path| path.cost())
                 .expect("hops") as f64;
             hops > 0.0 && (hops - anya_cost) / hops >= MIN_RELATIVE
         },
@@ -126,15 +135,21 @@ fn any_angle_walls_structure_and_relative_shorter_than_hops() {
     }));
 
     for s in &walls {
-        let anya = Anya.search(&s.grid, s.request);
-        let theta = ThetaStar.search(&s.grid, s.request);
+        let anya = Anya
+            .search(&s.grid, s.request)
+            .expect("test request should be valid");
+        let theta = ThetaStar
+            .search(&s.grid, s.request)
+            .expect("test request should be valid");
         assert!(anya.is_found() && theta.is_found(), "{}", s.scenario_id);
-        let anya_cost = anya.stats.path_cost.expect("anya");
+        let anya_cost = anya.path().map(|path| path.cost()).expect("anya");
         let start = Point::new(s.request.start.x as usize, s.request.start.y as usize);
         let goal = Point::new(s.request.goal.x as usize, s.request.goal.y as usize);
-        let grid_result = AStar.search(&s.grid, SearchRequest::new(start, goal));
+        let grid_result = AStar
+            .search(&s.grid, SearchRequest::new(start, goal))
+            .expect("test request should be valid");
         assert!(grid_result.is_found(), "{}", s.scenario_id);
-        let hops = grid_result.stats.path_cost.expect("hops") as f64;
+        let hops = grid_result.path().map(|path| path.cost()).expect("hops") as f64;
         assert!(
             anya_cost <= hops + 1e-6,
             "Anya cost {anya_cost} > hops {hops} on wall scenario {}",
@@ -146,14 +161,17 @@ fn any_angle_walls_structure_and_relative_shorter_than_hops() {
         "story-any-angle-walls",
         &walls,
         |s| {
-            let anya = Anya.search(&s.grid, s.request);
-            let anya_cost = anya.stats.path_cost.expect("anya");
+            let anya = Anya
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let anya_cost = anya.path().map(|path| path.cost()).expect("anya");
             let start = Point::new(s.request.start.x as usize, s.request.start.y as usize);
             let goal = Point::new(s.request.goal.x as usize, s.request.goal.y as usize);
             let hops = AStar
                 .search(&s.grid, SearchRequest::new(start, goal))
-                .stats
-                .path_cost
+                .expect("test request should be valid")
+                .path()
+                .map(|path| path.cost())
                 .expect("hops") as f64;
             hops > 0.0 && (hops - anya_cost) / hops >= MIN_RELATIVE
         },

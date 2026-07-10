@@ -163,7 +163,23 @@ fn render_report(
     topology: &TopologySummary,
 ) -> String {
     let diagnostics = inspection.diagnostics;
-    let visited_nodes = inspection.result.stats.visited_nodes;
+    let result = inspection
+        .result
+        .as_ref()
+        .expect("benchmark request is valid");
+    let bfs = baseline_results
+        .bfs
+        .as_ref()
+        .expect("benchmark request is valid");
+    let astar = baseline_results
+        .astar
+        .as_ref()
+        .expect("benchmark request is valid");
+    let rsr = baseline_results
+        .rsr
+        .as_ref()
+        .expect("benchmark request is valid");
+    let visited_nodes = result.visited_nodes();
     let successful_scan_rate = percent(diagnostics.successful_scans, diagnostics.scan_attempts);
     let blocked_scan_rate = percent(diagnostics.blocked_scans, diagnostics.scan_attempts);
     let accepted_relaxation_rate = percent(
@@ -258,16 +274,14 @@ Benchmark reason: `{benchmark_reason}`\n\
         movement_model = scenario.movement_model,
         cost_model = scenario.cost_model,
         benchmark_reason = scenario.benchmark_reason,
-        result_found = inspection.result.is_found(),
-        path_cost = inspection
-            .result
-            .stats
-            .path_cost
+        result_found = result.is_found(),
+        path_cost = result
+            .cost()
             .map_or_else(|| "none".to_string(), |cost| cost.to_string()),
         jps_visited = visited_nodes,
-        bfs_visited = baseline_results.bfs.stats.visited_nodes,
-        astar_visited = baseline_results.astar.stats.visited_nodes,
-        rsr_visited = baseline_results.rsr.stats.visited_nodes,
+        bfs_visited = bfs.visited_nodes(),
+        astar_visited = astar.visited_nodes(),
+        rsr_visited = rsr.visited_nodes(),
         frontier_pushes = diagnostics.frontier_pushes,
         frontier_pops = diagnostics.frontier_pops,
         stale_pops_skipped = diagnostics.stale_pops_skipped,

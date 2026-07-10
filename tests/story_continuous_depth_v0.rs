@@ -11,11 +11,15 @@ fn continuous_stress_depth_vg_and_tfs_cost_match() {
         if matches!(fixture.oracle, PolygonSceneOracle::NoPath { .. }) {
             continue;
         }
-        let vg = VisibilityGraph.search(&fixture.scene, fixture.request);
-        let tfs = TopologicalFractureSearch.search(&fixture.scene, fixture.request);
+        let vg = VisibilityGraph
+            .search(&fixture.scene, fixture.request)
+            .expect("test request should be valid");
+        let tfs = TopologicalFractureSearch
+            .search(&fixture.scene, fixture.request)
+            .expect("test request should be valid");
         assert!(vg.is_found() && tfs.is_found(), "{}", fixture.scene_id);
-        let vc = vg.stats.path_cost.expect("vg");
-        let tc = tfs.stats.path_cost.expect("tfs");
+        let vc = vg.path().map(|path| path.cost()).expect("vg");
+        let tc = tfs.path().map(|path| path.cost()).expect("tfs");
         assert!(
             (vc - tc).abs() <= 1e-9,
             "cost mismatch on {} vg={vc} tfs={tc}",

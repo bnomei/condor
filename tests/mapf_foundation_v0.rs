@@ -145,7 +145,8 @@ fn validator_reports_invalid_starts_and_goals() {
 #[test]
 fn waits_are_legal_and_trailing_goal_waits_do_not_increase_cost() {
     let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
-    grid.set_cell(Point::new(1, 0), Cell::Open);
+    grid.set_cell(Point::new(1, 0), Cell::Open)
+        .expect("cell should be in bounds");
     let problem = MapfProblem {
         problem_id: "waits".to_string(),
         grid,

@@ -23,7 +23,8 @@ where
     for trace in &pack.traces {
         let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
-            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
+            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked)
+                .expect("fixture blocked cell should be valid");
         }
 
         let request = SearchRequest::new(
@@ -31,12 +32,17 @@ where
             Point::new(trace.initial_goal[0], trace.initial_goal[1]),
         );
 
-        let result = replanner.initialize(&grid, request);
+        let result = replanner
+            .initialize(&grid, request)
+            .expect("test request should be valid");
         assert!(
             result.is_found(),
             "{replanner_name} should find an initial path"
         );
-        assert_eq!(result.stats.path_cost, trace.steps[0].expected_cost);
+        assert_eq!(
+            result.path().map(|path| path.cost()),
+            trace.steps[0].expected_cost
+        );
 
         for (i, step) in trace.steps.iter().enumerate().skip(1) {
             for cell_update in &step.cell_updates {
@@ -46,7 +52,7 @@ where
                 );
             }
 
-            let result = replanner.replan();
+            let result = replanner.replan().expect("test request should be valid");
             if let Some(expected) = step.expected_cost {
                 if expected == 0 {
                     assert!(
@@ -63,7 +69,7 @@ where
                         step = i
                     );
                     assert_eq!(
-                        result.stats.path_cost,
+                        result.path().map(|path| path.cost()),
                         Some(expected),
                         "Trace {trace_id} Step {step} cost mismatch for {replanner_name}",
                         trace_id = trace.trace_id,

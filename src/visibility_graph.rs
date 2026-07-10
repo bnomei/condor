@@ -13,7 +13,7 @@
 //!     obstacles: Vec::new(),
 //! };
 //! let request = PolygonSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(2.5, 2.5));
-//! let result = VisibilityGraph.search(&scene, request);
+//! let result = VisibilityGraph.search(&scene, request).expect("request is valid");
 //! assert!(result.is_found());
 //! ```
 use std::cmp::Ordering;
@@ -34,12 +34,22 @@ impl PolygonPathfinder for VisibilityGraph {
     }
 
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult {
+        if !scene.is_walkable(request.start) {
+            return Err(crate::PolygonSearchError::InvalidStart {
+                point: request.start,
+            });
+        }
+        if !scene.is_walkable(request.goal) {
+            return Err(crate::PolygonSearchError::InvalidGoal {
+                point: request.goal,
+            });
+        }
         if scene.validate(request).is_err() {
-            return PolygonSearchResult::not_found(0);
+            return crate::continuous::not_found(0);
         }
 
         if points_equal(request.start, request.goal) {
-            return PolygonSearchResult::found(
+            return crate::continuous::found(
                 PolygonPath::from_points(vec![request.start])
                     .expect("polygon path contains at least one point"),
                 1,
@@ -53,13 +63,13 @@ impl PolygonPathfinder for VisibilityGraph {
         match cost {
             Some(goal_cost) => {
                 let points = reconstruct_path(&nodes, &predecessors, 1);
-                PolygonSearchResult::found(
+                crate::continuous::found(
                     PolygonPath::from_points_with_cost(points, goal_cost)
                         .expect("polygon path contains at least one point"),
                     visited_nodes,
                 )
             }
-            None => PolygonSearchResult::not_found(visited_nodes),
+            None => crate::continuous::not_found(visited_nodes),
         }
     }
 }
@@ -203,8 +213,12 @@ mod tests {
 
         let result = VisibilityGraph.search(&scene, request);
 
-        assert!(result.is_found());
-        let path = result.path.expect("path should be present");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should be present");
         assert_eq!(path.points(), &[request.start, request.goal]);
         assert!((path.cost() - 8.0).abs() <= 1e-9);
     }
@@ -224,8 +238,14 @@ mod tests {
 
         let result = VisibilityGraph.search(&scene, request);
 
-        assert!(!result.is_found());
-        assert!(result.path.is_none());
-        assert_eq!(result.stats.path_cost, None);
+        assert!(!result.as_ref().expect("valid search request").is_found());
+        assert!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .path()
+                .is_none()
+        );
+        assert_eq!(result.as_ref().expect("valid search request").cost(), None);
     }
 }

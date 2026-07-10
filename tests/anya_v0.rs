@@ -83,8 +83,9 @@ fn any_angle_capture_report_matches_pack_results_for_anya() {
             (
                 scenario.scenario_id.clone(),
                 Anya.search(&scenario.grid, scenario.request)
-                    .stats
-                    .path_cost,
+                    .expect("test request should be valid")
+                    .path()
+                    .map(|path| path.cost()),
             )
         })
         .collect::<BTreeMap<_, _>>();
@@ -154,7 +155,9 @@ fn any_angle_capture_report_matches_pack_results_for_anya() {
 fn assert_any_angle_scenarios<P: AnyAnglePathfinder + Copy>(algorithm_name: &str, algorithm: P) {
     let pack = load_any_angle_benchmark_pack().expect("any-angle benchmark pack should load");
     for scenario in &pack.scenarios {
-        let result = algorithm.search(&scenario.grid, scenario.request);
+        let result = algorithm
+            .search(&scenario.grid, scenario.request)
+            .expect("test request should be valid");
         assert!(
             result.is_found(),
             "{algorithm_name} should find scenario '{}'",
@@ -162,8 +165,7 @@ fn assert_any_angle_scenarios<P: AnyAnglePathfinder + Copy>(algorithm_name: &str
         );
 
         let path = result
-            .path
-            .as_ref()
+            .path()
             .unwrap_or_else(|| panic!("{algorithm_name} should return a path"));
         assert_eq!(
             path.points().first(),
@@ -189,8 +191,8 @@ fn assert_any_angle_scenarios<P: AnyAnglePathfinder + Copy>(algorithm_name: &str
         if scenario.scenario_id == "any-angle-open-10x10" {
             let expected_cost = 9.0 * 2.0f64.sqrt();
             let actual_cost = result
-                .stats
-                .path_cost
+                .path()
+                .map(|path| path.cost())
                 .unwrap_or_else(|| panic!("{algorithm_name} should report a path cost"));
             assert!(
                 (actual_cost - expected_cost).abs() <= EPSILON,
@@ -205,22 +207,26 @@ fn assert_no_path<P: AnyAnglePathfinder + Copy>(algorithm_name: &str, algorithm:
     let mut grid = Grid::new(2, 2).expect("grid dimensions are valid");
     for x in 0..2 {
         for y in 0..2 {
-            grid.set_cell(Point::new(x, y), condor::Cell::Blocked);
+            grid.set_cell(Point::new(x, y), condor::Cell::Blocked)
+                .expect("cell should be in bounds");
         }
     }
 
     let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(2.0, 2.0));
-    let result = algorithm.search(&grid, request);
+    let result = algorithm
+        .search(&grid, request)
+        .expect("test request should be valid");
     assert!(
         !result.is_found(),
         "{algorithm_name} should report no path for a fully blocked grid"
     );
     assert!(
-        result.path.is_none(),
+        result.path().is_none(),
         "{algorithm_name} should not return a path for a fully blocked grid"
     );
     assert_eq!(
-        result.stats.path_cost, None,
+        result.path().map(|path| path.cost()),
+        None,
         "{algorithm_name} should not report a path cost for a fully blocked grid"
     );
 }

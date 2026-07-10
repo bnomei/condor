@@ -44,8 +44,12 @@ fn tra_star_two_tier_lru_preserves_path_quality_and_walkability() {
             .preprocess(&scenario.navmesh)
             .expect("two-tier-lru waypoint tra-star should preprocess");
 
-        let baseline_result = baseline.search(scenario.query);
-        let two_tier_result = two_tier_lru.search(scenario.query);
+        let baseline_result = baseline
+            .search(scenario.query)
+            .expect("test request should be valid");
+        let two_tier_result = two_tier_lru
+            .search(scenario.query)
+            .expect("test request should be valid");
 
         assert_eq!(
             two_tier_result.is_found(),
@@ -55,8 +59,7 @@ fn tra_star_two_tier_lru_preserves_path_quality_and_walkability() {
         );
 
         let two_tier_path = two_tier_result
-            .path
-            .as_ref()
+            .path()
             .expect("two-tier-lru tra-star should return a path");
 
         assert_eq!(
@@ -78,12 +81,12 @@ fn tra_star_two_tier_lru_preserves_path_quality_and_walkability() {
         );
 
         let baseline_cost = baseline_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("baseline tra-star should report path cost");
         let two_tier_cost = two_tier_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("two-tier-lru tra-star should report path cost");
         assert!(
             two_tier_cost <= baseline_cost + EPSILON,
@@ -114,8 +117,14 @@ fn tra_star_two_tier_lru_preserves_invalid_and_no_path_semantics() {
         baseline_blocked.query(blocked_fixture.query)
     );
     assert_eq!(
-        two_tier_blocked.search(blocked_fixture.query).is_found(),
-        baseline_blocked.search(blocked_fixture.query).is_found()
+        two_tier_blocked
+            .search(blocked_fixture.query)
+            .expect("test request should be valid")
+            .is_found(),
+        baseline_blocked
+            .search(blocked_fixture.query)
+            .expect("test request should be valid")
+            .is_found()
     );
 
     let reachable_fixture = pack
@@ -141,8 +150,14 @@ fn tra_star_two_tier_lru_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_start)
     );
     assert_eq!(
-        two_tier_reachable.search(invalid_start).is_found(),
-        baseline_reachable.search(invalid_start).is_found()
+        two_tier_reachable.search(invalid_start),
+        Err(condor::NavmeshSearchError::InvalidStart {
+            point: invalid_start.start,
+        })
+    );
+    assert_eq!(
+        two_tier_reachable.search(invalid_start),
+        baseline_reachable.search(invalid_start)
     );
 
     let invalid_goal = NavmeshQuery::new(reachable_fixture.query.start, Point2::new(-1.0, -1.0));
@@ -155,8 +170,14 @@ fn tra_star_two_tier_lru_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_goal)
     );
     assert_eq!(
-        two_tier_reachable.search(invalid_goal).is_found(),
-        baseline_reachable.search(invalid_goal).is_found()
+        two_tier_reachable.search(invalid_goal),
+        Err(condor::NavmeshSearchError::InvalidGoal {
+            point: invalid_goal.goal,
+        })
+    );
+    assert_eq!(
+        two_tier_reachable.search(invalid_goal),
+        baseline_reachable.search(invalid_goal)
     );
 }
 
@@ -178,7 +199,9 @@ fn tra_star_two_tier_lru_retention_is_bounded_and_segmented() {
     assert_eq!(two_tier_lru.retained_protected_count(), 0);
 
     for _ in 0..8 {
-        let result = two_tier_lru.search(fixture.query);
+        let result = two_tier_lru
+            .search(fixture.query)
+            .expect("test request should be valid");
         assert!(result.is_found());
     }
 

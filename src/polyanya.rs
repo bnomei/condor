@@ -22,14 +22,18 @@ impl NavmeshPathfinder for Polyanya {
 
     fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
         match navmesh.query(query) {
-            NavmeshQueryResult::InvalidStart
-            | NavmeshQueryResult::InvalidGoal
-            | NavmeshQueryResult::NoPath { .. } => return NavmeshSearchResult::not_found(0),
+            NavmeshQueryResult::InvalidStart => {
+                return Err(crate::NavmeshSearchError::InvalidStart { point: query.start });
+            }
+            NavmeshQueryResult::InvalidGoal => {
+                return Err(crate::NavmeshSearchError::InvalidGoal { point: query.goal });
+            }
+            NavmeshQueryResult::NoPath { .. } => return crate::navmesh::search_not_found(0),
             NavmeshQueryResult::Connected { .. } => {}
         }
 
         if points_equal(query.start, query.goal) {
-            return NavmeshSearchResult::found(
+            return crate::navmesh::search_found(
                 PolygonPath::from_points(vec![query.start])
                     .expect("polygon path contains at least one point"),
                 1,
@@ -38,18 +42,18 @@ impl NavmeshPathfinder for Polyanya {
 
         let adapter = match PolyanyaMeshAdapter::from_navmesh(navmesh) {
             Ok(a) => a,
-            Err(_) => return NavmeshSearchResult::not_found(0),
+            Err(_) => return crate::navmesh::search_not_found(0),
         };
         let triangle_to_cell = adapter.triangle_to_cell().to_vec();
         let mut mesh = match adapter.into_external_mesh() {
             Ok(m) => m,
-            Err(_) => return NavmeshSearchResult::not_found(0),
+            Err(_) => return crate::navmesh::search_not_found(0),
         };
         mesh.bake();
 
         let Some(path) = mesh.path(to_external_vec2(query.start), to_external_vec2(query.goal))
         else {
-            return NavmeshSearchResult::not_found(0);
+            return crate::navmesh::search_not_found(0);
         };
 
         let visited_nodes = path.polygons().len();
@@ -67,7 +71,7 @@ impl NavmeshPathfinder for Polyanya {
             query.goal,
             &cell_indices,
         ) else {
-            return NavmeshSearchResult::not_found(visited_nodes);
+            return crate::navmesh::search_not_found(visited_nodes);
         };
 
         let initial_points = path.path.into_iter().map(from_external_vec2).collect();
@@ -75,10 +79,10 @@ impl NavmeshPathfinder for Polyanya {
             crate::navmesh::funnel::pull_string(navmesh, &corridor, initial_points);
 
         if adapted_points.len() < 2 || !navmesh.path_is_walkable(&adapted_points) {
-            return NavmeshSearchResult::not_found(visited_nodes);
+            return crate::navmesh::search_not_found(visited_nodes);
         }
 
-        NavmeshSearchResult::found(
+        crate::navmesh::search_found(
             PolygonPath::from_points(adapted_points)
                 .expect("polygon path contains at least one point"),
             visited_nodes,
@@ -109,8 +113,9 @@ mod tests {
 
         let result = Polyanya.search(&fixture.navmesh, fixture.query);
         let path = result
-            .path
             .as_ref()
+            .expect("valid navmesh search request")
+            .path()
             .expect("polyanya should return a path for the bend fixture");
 
         assert!(
@@ -121,8 +126,9 @@ mod tests {
         match &fixture.oracle {
             NavmeshFixtureOracle::ExactPath { expected_cost, .. } => {
                 let actual_cost = result
-                    .stats
-                    .path_cost
+                    .as_ref()
+                    .expect("valid navmesh search request")
+                    .cost()
                     .expect("polyanya should report a path cost");
                 assert!(
                     (actual_cost - expected_cost).abs() <= 1e-9,

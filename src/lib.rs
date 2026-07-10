@@ -30,12 +30,13 @@
 //! use condor::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};
 //!
 //! let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
-//! grid.set_cell(Point::new(2, 2), Cell::Blocked);
+//! grid.set_cell(Point::new(2, 2), Cell::Blocked)
+//!     .expect("point is in bounds");
 //!
 //! let result = AStar.search(
 //!     &grid,
 //!     SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
-//! );
+//! ).expect("request is valid");
 //!
 //! assert!(result.is_found());
 //! ```
@@ -51,6 +52,7 @@ pub mod community_benchmark_atlas;
 pub mod condor_lab;
 pub mod consumer_surface_index;
 pub mod continuous;
+pub mod error;
 pub mod flow_field;
 pub mod grid;
 pub mod grid_generators;
@@ -107,17 +109,19 @@ pub use algorithms::tra_star::{
     TRAStarWaypointDatabaseStaticBuilder, TRAStarWaypointDatabaseTwoTierLruBuilder,
 };
 pub use any_angle::{
-    AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchRequest,
-    AnyAngleSearchResult, AnyAngleSearchStats,
+    AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,
+    AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
 };
 pub use continuous::{
-    PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchResult, PolygonSearchStats,
+    PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchError, PolygonSearchResult,
+    PolygonSearchStats,
 };
+pub use error::ArtifactLoadError;
 pub use flow_field::{
     FlowDirection, FlowFieldBuildError, FlowFieldBuilder, FlowFieldScenario, FlowFieldStoryPack,
     PreparedFlowField, load_flow_field_story_pack,
 };
-pub use grid::{Cell, Grid, GridBuildError, GridTraversalCostError};
+pub use grid::{Cell, Grid, GridBuildError, GridBuilder, GridEditError, GridStorage};
 pub use hierarchical::{
     HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid,
 };
@@ -133,9 +137,9 @@ pub use navmesh::{
     DynamicNavmeshUpdateTracePack, DynamicPreparedNavmeshQuery,
     DynamicPreparedNavmeshQueryMetadata, DynamicPreparedNavmeshQueryResult,
     DynamicPreparedNavmeshRebuildStatus, Navmesh, NavmeshCell, NavmeshPath, NavmeshPathfinder,
-    NavmeshPortal, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, NavmeshSearchStats,
-    PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
-    StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
+    NavmeshPortal, NavmeshQuery, NavmeshQueryResult, NavmeshSearchError, NavmeshSearchResult,
+    NavmeshSearchStats, PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder,
+    StaticPreparedNavmesh, StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
 };
 pub use path::{Path, PathBuildError};
 pub use point::Point;
@@ -152,14 +156,17 @@ pub use preprocessed_grid::{
 pub use replanning::GridReplanner;
 pub use replanning::{
     InterpolatedExpectedKind, InterpolatedGridReplanner, InterpolatedMovingGoalReplanner,
-    InterpolatedPath, InterpolatedPathBuildError, InterpolatedPathOutcomeKind,
-    InterpolatedPathOutcomeRef, InterpolatedQueryResult, InterpolatedSearchRequest,
+    InterpolatedPath, InterpolatedPathBuildError, InterpolatedPathOutcome,
+    InterpolatedPathOutcomeKind, InterpolatedPathOutcomeRef, InterpolatedQueryResult,
+    InterpolatedSearchError, InterpolatedSearchOutcome, InterpolatedSearchRequest,
     InterpolatedSearchResult, InterpolatedSearchStats, InterpolatedTraversalCostModel,
     StoryReplanPack, StoryReplanTrace, best_fallback_interpolated_path,
     best_partial_interpolated_path, interpolated_path_cost, interpolated_segment_cost,
     load_replan_story_pack, query_interpolated_grid,
 };
-pub use search::{Pathfinder, SearchRequest, SearchResult, SearchStats};
+pub use search::{
+    GridSearchError, Pathfinder, SearchOutcome, SearchRequest, SearchResult, SearchStats,
+};
 pub use shortest_path_map::{
     ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuildError,
     PolygonShortestPathMapBuilder, PreparedContinuousShortestPathMap,

@@ -74,10 +74,20 @@ fn hierarchical_capture_report_records_preprocess_query_and_suboptimality() {
             let prepared = builder
                 .preprocess(&scenario.grid)
                 .expect("HPA* preprocess should succeed");
-            let hpa_result = prepared.search(scenario.request);
-            let exact_result = AStar.search(&scenario.grid, scenario.request);
-            let hpa_cost = hpa_result.stats.path_cost.map(|cost| cost as f64);
-            let exact_cost = exact_result.stats.path_cost.map(|cost| cost as f64);
+            let hpa_result = prepared
+                .search(scenario.request)
+                .expect("test request should be valid");
+            let exact_result = AStar
+                .search(&scenario.grid, scenario.request)
+                .expect("test request should be valid");
+            let hpa_cost = hpa_result
+                .path()
+                .map(|path| path.cost())
+                .map(|cost| cost as f64);
+            let exact_cost = exact_result
+                .path()
+                .map(|path| path.cost())
+                .map(|cost| cost as f64);
             let suboptimality_factor = match (hpa_cost, exact_cost) {
                 (Some(actual), Some(exact)) if exact > 0.0 => Some(actual / exact),
                 _ => None,

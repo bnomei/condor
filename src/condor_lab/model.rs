@@ -1,4 +1,7 @@
 //! Read-only catalog snapshot that backs Condor Lab sections and rows.
+//!
+//! Materialized once from portfolio, scorecard, atlas, and stability APIs so the
+//! TUI never re-queries live loaders mid-session.
 
 use std::error::Error;
 

@@ -27,9 +27,7 @@ pub struct HPAStarBuilder {
 impl HPAStarBuilder {
     pub fn new(cluster_size: usize) -> Result<Self, HierarchicalGridBuildError> {
         if cluster_size == 0 {
-            return Err(HierarchicalGridBuildError::new(
-                "HPA* cluster size must be greater than zero",
-            ));
+            return Err(HierarchicalGridBuildError::InvalidClusterSize);
         }
         Ok(Self { cluster_size })
     }
@@ -55,10 +53,8 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
         let width = grid.width();
         let height = grid.height();
 
-        // 1. Create clusters and entrances
         for y in (0..height).step_by(self.cluster_size) {
             for x in (0..width).step_by(self.cluster_size) {
-                // Vertical entrances (to the right)
                 if x + self.cluster_size < width {
                     let x_left = x + self.cluster_size - 1;
                     let x_right = x + self.cluster_size;
@@ -80,7 +76,6 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                     }
                 }
 
-                // Horizontal entrances (to the bottom)
                 if y + self.cluster_size < height {
                     let y_top = y + self.cluster_size - 1;
                     let y_bottom = y + self.cluster_size;
@@ -110,7 +105,6 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
         }
 
-        // 2. Intra-cluster edges
         for cy in 0..=((height - 1) / self.cluster_size) {
             for cx in 0..=((width - 1) / self.cluster_size) {
                 let cluster_entrances: Vec<Point> = abstract_graph
@@ -159,7 +153,7 @@ impl PreprocessedGridBuilder for HPAStarBuilder {
 
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, PreprocessedGridBuildError> {
         <Self as HierarchicalGridBuilder>::preprocess(self, grid)
-            .map_err(|error| PreprocessedGridBuildError::new(error.to_string()))
+            .map_err(PreprocessedGridBuildError::from)
     }
 }
 
@@ -170,9 +164,7 @@ fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), HierarchicalGridBui
             if let Some(cost) = grid.traversal_cost(point)
                 && cost != 1
             {
-                return Err(HierarchicalGridBuildError::new(format!(
-                    "HPA* supports only uniform-cost grids; cell ({x},{y}) has traversal cost {cost}"
-                )));
+                return Err(HierarchicalGridBuildError::NonUniformCost { point, cost });
             }
         }
     }
@@ -191,10 +183,6 @@ fn add_entrances(
         return;
     }
 
-    // Entrance sampling along a contiguous opening (classic HPA*-style).
-    // Sparse ends-only placement on long aisle openings caused multi-hop
-    // suboptimality vs grid A* on warehouse/rooms story maps; denser
-    // intermediate entrances keep abstract routes closer to optimal.
     let points = entrance_sample_indices(run);
 
     for r in points {
@@ -232,20 +220,19 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
     }
 
     fn search(&self, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(&self.grid, request)?;
         if !self.grid.is_walkable(request.start) || !self.grid.is_walkable(request.goal) {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         }
 
         if request.start == request.goal {
-            return SearchResult::found(
+            return crate::search::found(
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
             );
         }
 
-        // Attach start/goal via temporary edges only — never clone the abstract graph.
-        // Full-run entrances make the prepared graph large; multi-query clone cost dominated
-        // online A* before this change.
+        // Query attaches start/goal with per-request edges only (no abstract-graph clone).
         let mut temp_edges: BTreeMap<Point, Vec<AbstractEdge>> = BTreeMap::new();
 
         for &p in &[request.start, request.goal] {
@@ -271,7 +258,6 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             }
         }
 
-        // Start and goal might be in the same cluster
         if request.start.x / self.cluster_size == request.goal.x / self.cluster_size
             && request.start.y / self.cluster_size == request.goal.y / self.cluster_size
             && let Some(path) =
@@ -286,7 +272,6 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             );
         }
 
-        // 2. Search abstract graph + temporary start/goal attachments
         let (dist, parent_map) = abstract_search(
             &self.abstract_graph,
             &temp_edges,
@@ -295,12 +280,11 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
         );
 
         if dist == f64::INFINITY {
-            return SearchResult::not_found(parent_map.len());
+            return crate::search::not_found(parent_map.len());
         }
 
         let visited_nodes = parent_map.len();
 
-        // 3. Reconstruct path
         let mut abstract_path = Vec::new();
         let mut curr = request.goal;
         while curr != request.start {
@@ -316,7 +300,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             let edge_path = temp_edge_path(&temp_edges, u, v)
                 .or_else(|| self.abstract_graph.get_edge_path(u, v))
                 .expect("abstract parent edge must exist in base or temp edges");
-            // edge_path includes both u and v. Skip u if it's already there.
+            // Each stored edge path includes both endpoints; skip the join vertex.
             let skip = if concrete_steps.last() == Some(&edge_path[0]) {
                 1
             } else {
@@ -325,7 +309,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             concrete_steps.extend(edge_path.iter().skip(skip));
         }
 
-        SearchResult::found(
+        crate::search::found(
             Path::from_steps(concrete_steps).expect("path contains at least one point"),
             visited_nodes,
         )
@@ -399,7 +383,6 @@ fn intra_cluster_search(
     goal: Point,
     cluster_size: usize,
 ) -> Option<Path> {
-    // Simple BFS/A* constrained to cluster
     let cx = start.x / cluster_size;
     let cy = start.y / cluster_size;
 

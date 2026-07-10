@@ -1,8 +1,9 @@
 use condor::replanning::load_interpolated_fallback_replan_trace_pack;
 use condor::{
-    Cell, Grid, GridTraversalCostError, InterpolatedExpectedKind, InterpolatedGridReplanner,
-    InterpolatedMovingGoalReplanner, InterpolatedPath, InterpolatedSearchRequest,
-    InterpolatedSearchResult, InterpolatedTraversalCostModel, Point, Point2,
+    Cell, Grid, GridEditError, InterpolatedExpectedKind, InterpolatedGridReplanner,
+    InterpolatedMovingGoalReplanner, InterpolatedPath, InterpolatedPathOutcome,
+    InterpolatedSearchError, InterpolatedSearchRequest, InterpolatedSearchResult,
+    InterpolatedSearchStats, InterpolatedTraversalCostModel, Point, Point2, SearchOutcome,
     best_fallback_interpolated_path, best_partial_interpolated_path, interpolated_path_cost,
     query_interpolated_grid,
 };
@@ -27,10 +28,14 @@ impl FoundationFallbackReplanner {
     fn solve(&self, grid: &Grid, request: InterpolatedSearchRequest) -> InterpolatedSearchResult {
         match query_interpolated_grid(grid, request) {
             condor::InterpolatedQueryResult::InvalidStart => {
-                InterpolatedSearchResult::invalid_start()
+                Err(InterpolatedSearchError::InvalidStart {
+                    point: request.start,
+                })
             }
             condor::InterpolatedQueryResult::InvalidGoal => {
-                InterpolatedSearchResult::invalid_goal()
+                Err(InterpolatedSearchError::InvalidGoal {
+                    point: request.goal,
+                })
             }
             condor::InterpolatedQueryResult::Connected { .. } => {
                 let path = InterpolatedPath::from_points_on_grid(
@@ -39,17 +44,28 @@ impl FoundationFallbackReplanner {
                     self.cost_model,
                 )
                 .expect("connected fallback foundation steps should build a direct path");
-                InterpolatedSearchResult::found(path, 0)
+                Ok(SearchOutcome::found(
+                    InterpolatedPathOutcome::Found(path),
+                    InterpolatedSearchStats { visited_nodes: 0 },
+                ))
             }
             condor::InterpolatedQueryResult::NoPath { .. } => {
                 if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)
                 {
-                    return InterpolatedSearchResult::fallback(path, 0);
+                    return Ok(SearchOutcome::found(
+                        InterpolatedPathOutcome::Fallback(path),
+                        InterpolatedSearchStats { visited_nodes: 0 },
+                    ));
                 }
 
                 match best_partial_interpolated_path(grid, request, self.cost_model) {
-                    Some(path) => InterpolatedSearchResult::partial(path, 0),
-                    None => InterpolatedSearchResult::not_found(0),
+                    Some(path) => Ok(SearchOutcome::found(
+                        InterpolatedPathOutcome::PartialPath(path),
+                        InterpolatedSearchStats { visited_nodes: 0 },
+                    )),
+                    None => Ok(SearchOutcome::no_path(InterpolatedSearchStats {
+                        visited_nodes: 0,
+                    })),
                 }
             }
         }
@@ -77,17 +93,17 @@ impl InterpolatedGridReplanner for FoundationFallbackReplanner {
         }
     }
 
-    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError> {
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError> {
         if let Some(grid) = &mut self.grid {
             return grid.set_traversal_cost(point, cost);
         }
-        Ok(false)
+        Ok(())
     }
 
     fn replan(&mut self) -> InterpolatedSearchResult {
         match (&self.grid, self.request) {
             (Some(grid), Some(request)) => self.solve(grid, request),
-            _ => InterpolatedSearchResult::invalid_start(),
+            _ => Err(InterpolatedSearchError::NotInitialized),
         }
     }
 }
@@ -133,7 +149,7 @@ fn fallback_foundation_reuses_one_surface_for_fixed_and_moving_goal_traces() {
                 for cost_update in &step.cost_updates {
                     let point = Point::new(cost_update.point[0], cost_update.point[1]);
                     let _ = grid.set_traversal_cost(point, cost_update.cost);
-                    assert_eq!(replanner.update_cost(point, cost_update.cost), Ok(true));
+                    assert_eq!(replanner.update_cost(point, cost_update.cost), Ok(()));
                 }
                 if let Some(goal) = step.goal_point() {
                     request.goal = goal;
@@ -162,22 +178,36 @@ fn fallback_foundation_keeps_partial_path_and_invalid_goal_distinct() {
     let mut replanner =
         FoundationFallbackReplanner::new(InterpolatedTraversalCostModel::CellLengthWeightedV0);
 
-    let initial = replanner.initialize(&grid, request);
-    assert!(matches!(initial, InterpolatedSearchResult::Found { .. }));
+    let initial = replanner
+        .initialize(&grid, request)
+        .expect("test request should be valid");
+    assert!(matches!(
+        initial,
+        SearchOutcome::Found {
+            path: InterpolatedPathOutcome::Found(_),
+            ..
+        }
+    ));
 
     let barrier = Point::new(2, 0);
     let _ = grid.set_cell(barrier, Cell::Blocked);
     replanner.update_cell(barrier, Cell::Blocked);
 
-    let partial = replanner.replan();
+    let partial = replanner.replan().expect("test request should be valid");
     assert!(matches!(
         partial,
-        InterpolatedSearchResult::PartialPath { .. }
+        SearchOutcome::Found {
+            path: InterpolatedPathOutcome::PartialPath(_),
+            ..
+        }
     ));
 
     replanner.update_goal(Point2::new(4.5, 0.5));
     let invalid = replanner.replan();
-    assert!(matches!(invalid, InterpolatedSearchResult::InvalidGoal));
+    assert!(matches!(
+        invalid,
+        Err(InterpolatedSearchError::InvalidGoal { .. })
+    ));
 }
 
 fn assert_step_result(
@@ -189,14 +219,26 @@ fn assert_step_result(
     result: InterpolatedSearchResult,
 ) {
     match (expected_kind, result) {
-        (InterpolatedExpectedKind::Found, InterpolatedSearchResult::Found { path, stats })
+        (
+            InterpolatedExpectedKind::Found,
+            Ok(SearchOutcome::Found {
+                path: InterpolatedPathOutcome::Found(path),
+                stats: _,
+            }),
+        )
         | (
             InterpolatedExpectedKind::PartialPath,
-            InterpolatedSearchResult::PartialPath { path, stats },
+            Ok(SearchOutcome::Found {
+                path: InterpolatedPathOutcome::PartialPath(path),
+                stats: _,
+            }),
         )
         | (
             InterpolatedExpectedKind::Fallback,
-            InterpolatedSearchResult::Fallback { path, stats },
+            Ok(SearchOutcome::Found {
+                path: InterpolatedPathOutcome::Fallback(path),
+                stats: _,
+            }),
         ) => {
             assert_eq!(path.points().len(), witness_points.len());
             for (actual, expected) in path.points().iter().zip(witness_points.iter()) {
@@ -212,14 +254,18 @@ fn assert_step_result(
             let derived_cost = interpolated_path_cost(grid, path.points(), cost_model)
                 .expect("witness path should remain valid on the test grid");
             assert!((derived_cost - expected_cost).abs() <= EPSILON);
-            assert_eq!(stats.path_cost, Some(path.cost()));
         }
-        (InterpolatedExpectedKind::NoPath, InterpolatedSearchResult::NoPath { stats }) => {
+        (InterpolatedExpectedKind::NoPath, Ok(SearchOutcome::NoPath { stats: _ })) => {
             assert!(expected_cost.is_none());
-            assert_eq!(stats.path_cost, None);
         }
-        (InterpolatedExpectedKind::InvalidStart, InterpolatedSearchResult::InvalidStart) => {}
-        (InterpolatedExpectedKind::InvalidGoal, InterpolatedSearchResult::InvalidGoal) => {}
+        (
+            InterpolatedExpectedKind::InvalidStart,
+            Err(InterpolatedSearchError::InvalidStart { .. }),
+        ) => {}
+        (
+            InterpolatedExpectedKind::InvalidGoal,
+            Err(InterpolatedSearchError::InvalidGoal { .. }),
+        ) => {}
         (expected, actual) => panic!("expected {expected:?}, got {actual:?}"),
     }
 }

@@ -49,7 +49,9 @@ fn uniform_manifest_scenarios_require_exact_cost_and_valid_paths() {
         let expected_cost = expected_cost(fixture);
 
         with_uniform_pathfinders(|name, pathfinder| {
-            let result = pathfinder.search(&scenario.grid, scenario.request);
+            let result = pathfinder
+                .search(&scenario.grid, scenario.request)
+                .expect("test request should be valid");
 
             assert_exact_path_cost(&result, expected_cost, name, fixture);
             let path = expect_found_path(&result, name, fixture);

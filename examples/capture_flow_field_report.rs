@@ -76,20 +76,18 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
             let flow = field.sample_path(start)?;
             flow_total += t.elapsed().as_nanos();
             all_flow &= flow.is_found();
-            if let Some(c) = flow.stats.path_cost {
+            if let Some(c) = flow.cost() {
                 flow_cost_sum = flow_cost_sum.saturating_add(c as u64);
             }
 
             let t = Instant::now();
-            let online = AStar.search(&scenario.grid, SearchRequest::new(start, scenario.goal));
+            let online = AStar.search(&scenario.grid, SearchRequest::new(start, scenario.goal))?;
             astar_total += t.elapsed().as_nanos();
             all_astar &= online.is_found();
-            if let Some(c) = online.stats.path_cost {
+            if let Some(c) = online.cost() {
                 astar_cost_sum = astar_cost_sum.saturating_add(c as u64);
             }
-            if flow.is_found() != online.is_found()
-                || flow.stats.path_cost != online.stats.path_cost
-            {
+            if flow.is_found() != online.is_found() || flow.cost() != online.cost() {
                 all_costs = false;
             }
         }

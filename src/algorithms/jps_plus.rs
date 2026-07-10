@@ -40,7 +40,6 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
 
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, PreprocessedGridBuildError> {
         let cell_count = grid.cell_count();
-        // 4 directions × cells: next jump stop independent of goal.
         let mut jumps = vec![None; cell_count * 4];
 
         for index in 0..cell_count {
@@ -92,6 +91,7 @@ impl PreparedGridSearch for PreparedJpsPlus {
     }
 
     fn search(&self, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(&self.grid, request)?;
         search_with_tables(&self.grid, &self.jumps, request)
     }
 }
@@ -138,19 +138,19 @@ fn search_with_tables(
     request: SearchRequest,
 ) -> SearchResult {
     let Some(start_index) = grid.index_of(request.start) else {
-        return SearchResult::not_found(0);
+        return crate::search::not_found(0);
     };
     let Some(goal_index) = grid.index_of(request.goal) else {
-        return SearchResult::not_found(0);
+        return crate::search::not_found(0);
     };
     if !grid.is_walkable(request.start) || !grid.is_walkable(request.goal) {
-        return SearchResult::not_found(0);
+        return crate::search::not_found(0);
     }
     if !grid.is_reachable(request.start, request.goal) {
-        return SearchResult::not_found(0);
+        return crate::search::not_found(0);
     }
     if request.start == request.goal {
-        return SearchResult::found(
+        return crate::search::found(
             Path::from_steps(vec![request.start]).expect("path contains at least one point"),
             1,
         );
@@ -210,12 +210,12 @@ fn search_with_tables(
     }
 
     if let Some(goal_cost) = best_costs[goal_index] {
-        SearchResult::found(
+        crate::search::found(
             reconstruct_jump_path(grid, &parents, start_index, goal_index, goal_cost),
             visited_nodes,
         )
     } else {
-        SearchResult::not_found(visited_nodes)
+        crate::search::not_found(visited_nodes)
     }
 }
 
@@ -229,7 +229,7 @@ fn resolve_jump(
     dir_i: usize,
     goal_index: usize,
 ) -> Option<JumpEdge> {
-    // Prefer goal if on ray within precomputed jump (or unlimited if no jump stop).
+    // Prefer a shorter on-ray goal jump over the precomputed primary stop.
     if let Some(to_goal) = jump_toward_goal(grid, start, start_index, direction, goal_index) {
         if let Some(pre) = jumps[start_index * 4 + dir_i] {
             if to_goal.edge_cost <= pre.edge_cost {
@@ -264,7 +264,6 @@ fn jump_toward_goal(
     let mut index = start_index;
     let mut edge_cost = 0usize;
     let mut edge_weight = 0usize;
-    // Walk the axis-aligned ray until the goal; any blocked cell aborts.
     loop {
         let (next_point, next_index) = step(grid, point, index, direction)?;
         point = next_point;
@@ -319,8 +318,18 @@ mod tests {
         let plus = prepared.search(request);
         let jps = JumpPointSearch.search(&grid, request);
         let astar = AStar.search(&grid, request);
-        assert!(plus.is_found() && jps.is_found() && astar.is_found());
-        assert_eq!(plus.stats.path_cost, astar.stats.path_cost);
-        assert_eq!(plus.stats.path_cost, jps.stats.path_cost);
+        assert!(
+            plus.as_ref().expect("valid search request").is_found()
+                && jps.as_ref().expect("valid search request").is_found()
+                && astar.as_ref().expect("valid search request").is_found()
+        );
+        assert_eq!(
+            plus.as_ref().expect("valid search request").cost(),
+            astar.as_ref().expect("valid search request").cost()
+        );
+        assert_eq!(
+            plus.as_ref().expect("valid search request").cost(),
+            jps.as_ref().expect("valid search request").cost()
+        );
     }
 }

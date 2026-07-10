@@ -1,34 +1,24 @@
-//! Continuous polygon path types and [`PolygonPathfinder`] trait.
+//! Continuous polygonal path types and the [`PolygonPathfinder`] search trait.
+//!
+//! Exact polygonal solvers (visibility graph, topological fracture search) share
+//! this lane: free-space geometry in a [`PolygonScene`], Euclidean polyline cost,
+//! and the same found/no-path outcome shape as grid search via [`SearchOutcome`].
 
-use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
+use crate::{
+    polygonal::{Point2, PolygonScene, PolygonSearchRequest},
+    search::SearchOutcome,
+};
 use std::{error::Error, fmt};
 
-/// Error returned when polygon path construction violates invariants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PolygonPathBuildError {
-    message: &'static str,
+/// Polygon path construction failed (empty polyline or invariant violation).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PolygonPathBuildError {
+    #[error("polygon paths must contain at least one point")]
+    Empty,
 }
 
-impl PolygonPathBuildError {
-    const fn new(message: &'static str) -> Self {
-        Self { message }
-    }
-
-    #[must_use]
-    pub const fn message(self) -> &'static str {
-        self.message
-    }
-}
-
-impl fmt::Display for PolygonPathBuildError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message)
-    }
-}
-
-impl Error for PolygonPathBuildError {}
-
-/// Non-empty polyline in scene coordinates with Euclidean traversal cost.
+/// Non-empty free-space polyline in scene coordinates with Euclidean cost.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonPath {
     points: Vec<Point2>,
@@ -36,11 +26,10 @@ pub struct PolygonPath {
 }
 
 impl PolygonPath {
+    /// Builds a path and sets cost to the sum of consecutive Euclidean segments.
     pub fn from_points(points: Vec<Point2>) -> Result<Self, PolygonPathBuildError> {
         if points.is_empty() {
-            return Err(PolygonPathBuildError::new(
-                "polygon paths must contain at least one point",
-            ));
+            return Err(PolygonPathBuildError::Empty);
         }
         let cost = points
             .windows(2)
@@ -49,14 +38,13 @@ impl PolygonPath {
         Ok(Self { points, cost })
     }
 
+    /// Builds a path with an explicit cost (callers must ensure consistency).
     pub fn from_points_with_cost(
         points: Vec<Point2>,
         cost: f64,
     ) -> Result<Self, PolygonPathBuildError> {
         if points.is_empty() {
-            return Err(PolygonPathBuildError::new(
-                "polygon paths must contain at least one point",
-            ));
+            return Err(PolygonPathBuildError::Empty);
         }
         Ok(Self { points, cost })
     }
@@ -98,51 +86,59 @@ impl PolygonPath {
     }
 }
 
-/// Counters and cost summary produced by a polygon search.
+/// Work counters for polygonal search (typically expanded graph vertices).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PolygonSearchStats {
     pub visited_nodes: usize,
-    pub path_cost: Option<f64>,
 }
 
-/// Outcome of a polygon scene search, including an optional [`PolygonPath`].
-#[derive(Debug, Clone, PartialEq)]
-pub struct PolygonSearchResult {
-    pub path: Option<PolygonPath>,
-    pub stats: PolygonSearchStats,
+/// Request rejected before search: start or goal is not in free space.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PolygonSearchError {
+    InvalidStart { point: Point2 },
+    InvalidGoal { point: Point2 },
 }
 
-impl PolygonSearchResult {
-    #[must_use]
-    pub fn found(path: PolygonPath, visited_nodes: usize) -> Self {
-        let path_cost = path.cost();
-        Self {
-            path: Some(path),
-            stats: PolygonSearchStats {
-                visited_nodes,
-                path_cost: Some(path_cost),
-            },
+impl fmt::Display for PolygonSearchError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidStart { point } => write!(formatter, "invalid polygon start: {point:?}"),
+            Self::InvalidGoal { point } => write!(formatter, "invalid polygon goal: {point:?}"),
         }
     }
+}
 
+impl Error for PolygonSearchError {}
+
+/// Polygonal search return type: validation error, or found/no-path with stats.
+pub type PolygonSearchResult =
+    Result<SearchOutcome<PolygonPath, PolygonSearchStats>, PolygonSearchError>;
+
+pub(crate) const fn found(path: PolygonPath, visited_nodes: usize) -> PolygonSearchResult {
+    Ok(SearchOutcome::found(
+        path,
+        PolygonSearchStats { visited_nodes },
+    ))
+}
+
+pub(crate) const fn not_found(visited_nodes: usize) -> PolygonSearchResult {
+    Ok(SearchOutcome::no_path(PolygonSearchStats { visited_nodes }))
+}
+
+impl SearchOutcome<PolygonPath, PolygonSearchStats> {
     #[must_use]
-    pub const fn not_found(visited_nodes: usize) -> Self {
-        Self {
-            path: None,
-            stats: PolygonSearchStats {
-                visited_nodes,
-                path_cost: None,
-            },
-        }
+    pub const fn visited_nodes(&self) -> usize {
+        self.stats().visited_nodes
     }
 
     #[must_use]
-    pub fn is_found(&self) -> bool {
-        self.path.is_some()
+    pub fn cost(&self) -> Option<f64> {
+        self.path().map(PolygonPath::cost)
     }
 }
 
-/// Polygon scene pathfinding algorithm entrypoint.
+/// Online exact pathfinder over a static polygonal obstacle scene.
 pub trait PolygonPathfinder {
     fn name(&self) -> &'static str;
 

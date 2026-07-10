@@ -27,18 +27,29 @@ impl AnyAnglePathfinder for ThetaStar {
 
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
         let Some(start_v) = Vertex::from_point2(request.start) else {
-            return AnyAngleSearchResult::not_found(0);
+            return Err(crate::AnyAngleSearchError::InvalidStart {
+                point: request.start,
+            });
         };
         let Some(goal_v) = Vertex::from_point2(request.goal) else {
-            return AnyAngleSearchResult::not_found(0);
+            return Err(crate::AnyAngleSearchError::InvalidGoal {
+                point: request.goal,
+            });
         };
 
-        if !is_vertex_valid(grid, start_v) || !is_vertex_valid(grid, goal_v) {
-            return AnyAngleSearchResult::not_found(0);
+        if !is_vertex_valid(grid, start_v) {
+            return Err(crate::AnyAngleSearchError::InvalidStart {
+                point: request.start,
+            });
+        }
+        if !is_vertex_valid(grid, goal_v) {
+            return Err(crate::AnyAngleSearchError::InvalidGoal {
+                point: request.goal,
+            });
         }
 
         if start_v == goal_v {
-            return AnyAngleSearchResult::found(
+            return crate::any_angle::found(
                 AnyAnglePath::from_points(vec![request.start, request.goal])
                     .expect("any-angle path contains at least one point"),
                 1,
@@ -111,7 +122,7 @@ impl AnyAnglePathfinder for ThetaStar {
         }
 
         if g_costs[goal_idx] == f64::INFINITY {
-            return AnyAngleSearchResult::not_found(visited_nodes);
+            return crate::any_angle::not_found(visited_nodes);
         }
 
         let mut points = vec![request.goal];
@@ -120,7 +131,7 @@ impl AnyAnglePathfinder for ThetaStar {
             let next_idx = parents[curr_idx].unwrap();
             if next_idx == curr_idx {
                 break;
-            } // Safety
+            }
             let p = vertex_from_index(next_idx, width).to_point2();
             if points
                 .last()
@@ -138,7 +149,7 @@ impl AnyAnglePathfinder for ThetaStar {
         }
         points.reverse();
 
-        AnyAngleSearchResult::found(
+        crate::any_angle::found(
             AnyAnglePath::from_points(points).expect("any-angle path contains at least one point"),
             visited_nodes,
         )
@@ -213,7 +224,6 @@ fn neighbors(grid: &Grid, v: Vertex) -> Vec<Vertex> {
                 y: ny as usize,
             };
 
-            // Check if movement from v to nv is legal (no-corner-cut)
             if is_move_legal(grid, v, nv) {
                 neighbors.push(nv);
             }
@@ -222,6 +232,11 @@ fn neighbors(grid: &Grid, v: Vertex) -> Vec<Vertex> {
     neighbors
 }
 
+/// No-corner-cut vertex adjacency on the dual of blocked cells.
+///
+/// Cardinal steps need either adjacent cell open along the shared edge.
+/// Diagonal steps require the single cell the diagonal crosses to be open
+/// (the cell whose lower-left corner is `min` of the two vertices in each axis).
 fn is_move_legal(grid: &Grid, v1: Vertex, v2: Vertex) -> bool {
     let x_min = v1.x.min(v2.x);
     let x_max = v1.x.max(v2.x);
@@ -229,10 +244,8 @@ fn is_move_legal(grid: &Grid, v1: Vertex, v2: Vertex) -> bool {
     let y_max = v1.y.max(v2.y);
 
     if x_min == x_max {
-        // Vertical move
         let x = x_min;
         let y = y_min;
-        // Check cells to the left and right of the edge
         let left_open = if x > 0 {
             grid.is_walkable(Point::new(x - 1, y))
         } else {
@@ -245,10 +258,8 @@ fn is_move_legal(grid: &Grid, v1: Vertex, v2: Vertex) -> bool {
         };
         left_open || right_open
     } else if y_min == y_max {
-        // Horizontal move
         let x = x_min;
         let y = y_min;
-        // Check cells above and below the edge
         let above_open = if y > 0 {
             grid.is_walkable(Point::new(x, y - 1))
         } else {
@@ -261,13 +272,6 @@ fn is_move_legal(grid: &Grid, v1: Vertex, v2: Vertex) -> bool {
         };
         above_open || below_open
     } else {
-        // Diagonal move
-        // For no-corner-cut, the cell in the direction of the move must be open.
-        // Vertex (x, y) move to (x+1, y+1) -> cell (x, y) must be open.
-        // Vertex (x, y) move to (x-1, y-1) -> cell (x-1, y-1) must be open.
-        // Vertex (x, y) move to (x+1, y-1) -> cell (x, y-1) must be open.
-        // Vertex (x, y) move to (x-1, y+1) -> cell (x-1, y) must be open.
-
         let cx = if v2.x > v1.x { v1.x } else { v1.x - 1 };
         let cy = if v2.y > v1.y { v1.y } else { v1.y - 1 };
 
@@ -285,7 +289,6 @@ impl Eq for FrontierEntry {}
 
 impl Ord for FrontierEntry {
     fn cmp(&self, other: &Self) -> Ordering {
-        // Reverse for min-heap
         other
             .f_cost
             .partial_cmp(&self.f_cost)
@@ -310,9 +313,12 @@ mod tests {
         let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(9.0, 9.0));
         let result = ThetaStar.search(&grid, request);
 
-        assert!(result.is_found());
-        let path = result.path.unwrap();
-        // Direct path should have only 2 points (start and goal)
+        assert!(result.as_ref().expect("valid search request").is_found());
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .unwrap();
         assert_eq!(path.points().len(), 2);
         assert!((path.cost() - (9.0 * 2.0f64.sqrt())).abs() <= 1e-9);
     }
@@ -321,15 +327,19 @@ mod tests {
     fn theta_star_detours_around_wall() {
         let mut grid = Grid::new(10, 10).expect("grid dimensions are valid");
         for x in 0..8 {
-            grid.set_cell(Point::new(x, 5), Cell::Blocked);
+            grid.set_cell(Point::new(x, 5), Cell::Blocked)
+                .expect("valid grid edit");
         }
 
         let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(0.0, 9.0));
         let result = ThetaStar.search(&grid, request);
 
-        assert!(result.is_found());
-        let path = result.path.unwrap();
-        // Should detour around the wall (at least 3 points)
+        assert!(result.as_ref().expect("valid search request").is_found());
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .unwrap();
         assert!(path.points().len() >= 3);
         assert!(path.cost() > 9.0);
     }
@@ -340,7 +350,11 @@ mod tests {
         let request = AnyAngleSearchRequest::new(Point2::new(0.25, 0.0), Point2::new(9.0, 9.0));
         let result = ThetaStar.search(&grid, request);
 
-        assert!(!result.is_found());
-        assert_eq!(result.stats.visited_nodes, 0);
+        assert_eq!(
+            result,
+            Err(crate::AnyAngleSearchError::InvalidStart {
+                point: Point2::new(0.25, 0.0),
+            })
+        );
     }
 }

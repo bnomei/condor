@@ -1,11 +1,15 @@
 //! Connected-component index for walkable cells on a [`Grid`].
+//!
+//! Built once via flood fill so callers can reject unreachable start/goal pairs
+//! before running a full pathfinder. Uses the same 4-connected neighbor model as
+//! online grid search.
 
 use std::collections::VecDeque;
 
 use super::Grid;
 use crate::Point;
 
-/// Maps each walkable cell to a 4-connected component id.
+/// Maps each walkable cell to a 4-connected component id for cheap reachability.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridReachabilityIndex {
     width: usize,
@@ -32,7 +36,6 @@ impl GridReachabilityIndex {
                     let component_id = component_count;
                     component_count += 1;
 
-                    // Flood fill
                     let mut queue = VecDeque::new();
                     queue.push_back(point);
                     components[index] = Some(component_id);
@@ -104,7 +107,8 @@ mod tests {
     fn blocked_wall_splits_components() {
         let mut grid = Grid::new(10, 10).expect("grid dimensions are valid");
         for y in 0..10 {
-            grid.set_cell(Point::new(5, y), Cell::Blocked);
+            grid.set_cell(Point::new(5, y), Cell::Blocked)
+                .expect("valid grid edit");
         }
         let index = GridReachabilityIndex::from_grid(&grid);
         assert_eq!(index.component_count(), 2);
@@ -116,7 +120,8 @@ mod tests {
     #[test]
     fn blocked_cells_have_no_component() {
         let mut grid = Grid::new(10, 10).expect("grid dimensions are valid");
-        grid.set_cell(Point::new(5, 5), Cell::Blocked);
+        grid.set_cell(Point::new(5, 5), Cell::Blocked)
+            .expect("valid grid edit");
         let index = GridReachabilityIndex::from_grid(&grid);
         assert_eq!(index.component_id(Point::new(5, 5)), None);
     }

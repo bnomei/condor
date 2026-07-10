@@ -297,6 +297,8 @@ fn capture_query(
     );
 
     validate_against_exact(fixture, query_role, goal, &result, &exact_result)?;
+    let outcome = result?;
+    let exact_outcome = exact_result?;
 
     Ok(ContinuousShortestPathMapQueryReport {
         query_id: format!(
@@ -306,12 +308,12 @@ fn capture_query(
         query_role: query_role.to_string(),
         query_index,
         goal: PointReport::from(goal),
-        result_found: result.is_found(),
-        exact_result_found: exact_result.is_found(),
-        path_cost: result.stats.path_cost,
-        exact_path_cost: exact_result.stats.path_cost,
-        visited_nodes: result.stats.visited_nodes,
-        exact_visited_nodes: exact_result.stats.visited_nodes,
+        result_found: outcome.is_found(),
+        exact_result_found: exact_outcome.is_found(),
+        path_cost: outcome.cost(),
+        exact_path_cost: exact_outcome.cost(),
+        visited_nodes: outcome.visited_nodes(),
+        exact_visited_nodes: exact_outcome.visited_nodes(),
         query_timing_ns,
     })
 }
@@ -323,6 +325,8 @@ fn validate_against_exact(
     result: &PolygonSearchResult,
     exact_result: &PolygonSearchResult,
 ) -> Result<(), Box<dyn Error>> {
+    let result = result.as_ref().map_err(|error| *error)?;
+    let exact_result = exact_result.as_ref().map_err(|error| *error)?;
     if result.is_found() != exact_result.is_found() {
         return Err(format!(
             "ContinuousShortestPathMap found={} but VisibilityGraph found={} for {} query_role={} goal=({}, {})",
@@ -336,7 +340,7 @@ fn validate_against_exact(
         .into());
     }
 
-    match (result.stats.path_cost, exact_result.stats.path_cost) {
+    match (result.cost(), exact_result.cost()) {
         (Some(actual), Some(expected)) if (actual - expected).abs() <= EPSILON => Ok(()),
         (Some(actual), Some(expected)) => Err(format!(
             "ContinuousShortestPathMap cost {actual} differs from VisibilityGraph cost {expected} for {} query_role={} goal=({}, {})",

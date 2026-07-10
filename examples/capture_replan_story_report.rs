@@ -104,25 +104,25 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
                 replanner.replan()
             } else {
                 replanner.initialize(&grid, request)
-            };
+            }?;
             let replan_ns = t0.elapsed().as_nanos();
 
             let t0 = Instant::now();
-            let restart = AStar.search(&grid, request);
+            let restart = AStar.search(&grid, request)?;
             let restart_ns = t0.elapsed().as_nanos();
 
             let costs_match = replan_result.is_found() == restart.is_found()
-                && replan_result.stats.path_cost == restart.stats.path_cost;
+                && replan_result.cost() == restart.cost();
 
             if is_repair && first_repair_replan_visited.is_none() {
-                first_repair_replan_visited = Some(replan_result.stats.visited_nodes);
-                first_repair_restart_astar_visited = Some(restart.stats.visited_nodes);
+                first_repair_replan_visited = Some(replan_result.stats().visited_nodes);
+                first_repair_restart_astar_visited = Some(restart.stats().visited_nodes);
                 first_repair_costs_match = Some(costs_match);
                 first_repair_replan_wins = Some(
                     costs_match
                         && replan_result.is_found()
-                        && replan_result.stats.visited_nodes * 2
-                            <= restart.stats.visited_nodes.max(1),
+                        && replan_result.stats().visited_nodes * 2
+                            <= restart.stats().visited_nodes.max(1),
                 );
             }
 
@@ -130,12 +130,12 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
                 step_index,
                 is_repair,
                 replan_found: replan_result.is_found(),
-                replan_path_cost: replan_result.stats.path_cost,
-                replan_visited: replan_result.stats.visited_nodes,
+                replan_path_cost: replan_result.cost(),
+                replan_visited: replan_result.stats().visited_nodes,
                 replan_ns,
                 restart_astar_found: restart.is_found(),
-                restart_astar_path_cost: restart.stats.path_cost,
-                restart_astar_visited: restart.stats.visited_nodes,
+                restart_astar_path_cost: restart.cost(),
+                restart_astar_visited: restart.stats().visited_nodes,
                 restart_astar_ns: restart_ns,
                 costs_match,
             });

@@ -98,7 +98,8 @@ fn starter_planner_revalidates_before_reporting_solved() {
 #[test]
 fn starter_planner_reports_invalid_start_for_blocked_start_cell() {
     let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
-    assert!(grid.set_cell(Point::new(0, 0), condor::Cell::Blocked));
+    grid.set_cell(Point::new(0, 0), condor::Cell::Blocked)
+        .expect("grid edit should succeed");
 
     let problem = MapfProblem {
         problem_id: "starter-invalid-start".to_string(),
@@ -125,7 +126,8 @@ fn starter_planner_reports_invalid_start_for_blocked_start_cell() {
 #[test]
 fn starter_planner_reports_invalid_goal_for_blocked_goal_cell() {
     let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
-    assert!(grid.set_cell(Point::new(2, 0), condor::Cell::Blocked));
+    grid.set_cell(Point::new(2, 0), condor::Cell::Blocked)
+        .expect("grid edit should succeed");
 
     let problem = MapfProblem {
         problem_id: "starter-invalid-goal".to_string(),

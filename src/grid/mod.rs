@@ -17,55 +17,248 @@ pub enum Cell {
     Blocked,
 }
 
-/// Error returned when grid dimensions or capacity are invalid.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GridBuildError {
-    message: &'static str,
+/// Storage that could not be allocated while constructing a grid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum GridStorage {
+    Cells,
+    TraversalCosts,
 }
 
-impl GridBuildError {
-    const fn new(message: &'static str) -> Self {
-        Self { message }
+impl fmt::Display for GridStorage {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Cells => formatter.write_str("cells"),
+            Self::TraversalCosts => formatter.write_str("traversal costs"),
+        }
     }
+}
 
-    #[must_use]
-    pub const fn message(&self) -> &'static str {
-        self.message
-    }
+/// Error returned when a grid cannot be constructed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum GridBuildError {
+    ZeroWidth,
+    ZeroHeight,
+    CellCountOverflow {
+        width: usize,
+        height: usize,
+    },
+    CapacityExceeded {
+        storage: GridStorage,
+    },
+    EmptyRows,
+    ZeroWidthRow,
+    RaggedRow {
+        row: usize,
+        expected_width: usize,
+        actual_width: usize,
+    },
+    InvalidRowCharacter {
+        row: usize,
+        column: usize,
+        character: char,
+    },
+    Edit(GridEditError),
 }
 
 impl fmt::Display for GridBuildError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message)
+        match self {
+            Self::ZeroWidth => formatter.write_str("grid width must be greater than zero"),
+            Self::ZeroHeight => formatter.write_str("grid height must be greater than zero"),
+            Self::CellCountOverflow { width, height } => {
+                write!(formatter, "grid dimensions {width}x{height} overflow usize")
+            }
+            Self::CapacityExceeded { storage } => {
+                write!(formatter, "grid {storage} exceed available capacity")
+            }
+            Self::EmptyRows => formatter.write_str("grid rows must not be empty"),
+            Self::ZeroWidthRow => formatter.write_str("grid rows must not be zero-width"),
+            Self::RaggedRow {
+                row,
+                expected_width,
+                actual_width,
+            } => write!(
+                formatter,
+                "grid row {row} has width {actual_width}, expected {expected_width}"
+            ),
+            Self::InvalidRowCharacter {
+                row,
+                column,
+                character,
+            } => write!(
+                formatter,
+                "grid row {row}, column {column} contains unsupported character {character:?}"
+            ),
+            Self::Edit(error) => write!(formatter, "grid edit failed: {error}"),
+        }
     }
 }
 
-impl Error for GridBuildError {}
+impl Error for GridBuildError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Edit(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 
-/// Error returned when a traversal cost violates grid invariants.
+impl From<GridEditError> for GridBuildError {
+    fn from(error: GridEditError) -> Self {
+        Self::Edit(error)
+    }
+}
+
+/// Error returned when a requested grid edit violates grid invariants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct GridTraversalCostError {
-    message: &'static str,
+#[non_exhaustive]
+pub enum GridEditError {
+    OutOfBounds {
+        point: Point,
+        width: usize,
+        height: usize,
+    },
+    BlockedCell {
+        point: Point,
+    },
+    ZeroTraversalCost {
+        point: Point,
+    },
 }
 
-impl GridTraversalCostError {
-    const fn new(message: &'static str) -> Self {
-        Self { message }
-    }
-
-    #[must_use]
-    pub const fn message(&self) -> &'static str {
-        self.message
-    }
-}
-
-impl fmt::Display for GridTraversalCostError {
+impl fmt::Display for GridEditError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message)
+        match self {
+            Self::OutOfBounds {
+                point,
+                width,
+                height,
+            } => write!(
+                formatter,
+                "point ({}, {}) is outside grid bounds {width}x{height}",
+                point.x, point.y
+            ),
+            Self::BlockedCell { point } => write!(
+                formatter,
+                "cannot set traversal cost for blocked cell ({}, {})",
+                point.x, point.y
+            ),
+            Self::ZeroTraversalCost { point } => write!(
+                formatter,
+                "traversal cost at ({}, {}) must be greater than zero",
+                point.x, point.y
+            ),
+        }
     }
 }
 
-impl Error for GridTraversalCostError {}
+impl Error for GridEditError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GridBuilderEdit {
+    Cell { point: Point, cell: Cell },
+    Cost { point: Point, cost: usize },
+}
+
+/// Builder for applying validated bulk edits to a new [`Grid`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GridBuilder {
+    width: usize,
+    height: usize,
+    edits: Vec<GridBuilderEdit>,
+    index_reachability: bool,
+}
+
+impl GridBuilder {
+    #[must_use]
+    pub const fn new(width: usize, height: usize) -> Self {
+        Self {
+            width,
+            height,
+            edits: Vec::new(),
+            index_reachability: false,
+        }
+    }
+
+    /// Marks all supplied cells as blocked.
+    #[must_use]
+    pub fn blocked<I, P>(mut self, points: I) -> Self
+    where
+        I: IntoIterator<Item = P>,
+        P: Into<Point>,
+    {
+        self.edits
+            .extend(points.into_iter().map(|point| GridBuilderEdit::Cell {
+                point: point.into(),
+                cell: Cell::Blocked,
+            }));
+        self
+    }
+
+    /// Marks all supplied cells as open.
+    #[must_use]
+    pub fn open<I, P>(mut self, points: I) -> Self
+    where
+        I: IntoIterator<Item = P>,
+        P: Into<Point>,
+    {
+        self.edits
+            .extend(points.into_iter().map(|point| GridBuilderEdit::Cell {
+                point: point.into(),
+                cell: Cell::Open,
+            }));
+        self
+    }
+
+    /// Sets traversal costs from `(point, cost)` pairs.
+    #[must_use]
+    pub fn costs<I, P>(mut self, costs: I) -> Self
+    where
+        I: IntoIterator<Item = (P, usize)>,
+        P: Into<Point>,
+    {
+        self.edits.extend(
+            costs
+                .into_iter()
+                .map(|(point, cost)| GridBuilderEdit::Cost {
+                    point: point.into(),
+                    cost,
+                }),
+        );
+        self
+    }
+
+    /// Builds a reachability index after all edits have been applied.
+    #[must_use]
+    pub const fn index_reachability(mut self) -> Self {
+        self.index_reachability = true;
+        self
+    }
+
+    /// Builds the grid and validates every queued edit in insertion order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GridBuildError`] for invalid dimensions, allocation failure,
+    /// or an invalid queued edit.
+    pub fn build(self) -> Result<Grid, GridBuildError> {
+        let mut grid = Grid::new(self.width, self.height)?;
+        for edit in self.edits {
+            match edit {
+                GridBuilderEdit::Cell { point, cell } => grid.set_cell(point, cell)?,
+                GridBuilderEdit::Cost { point, cost } => {
+                    grid.set_traversal_cost(point, cost)?;
+                }
+            }
+        }
+        if self.index_reachability {
+            grid.index_reachability();
+        }
+        Ok(grid)
+    }
+}
 
 /// Dense row-major grid with optional reachability indexing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,32 +271,37 @@ pub struct Grid {
 }
 
 impl Grid {
-    pub fn try_new(width: usize, height: usize) -> Result<Self, GridBuildError> {
-        Self::new(width, height)
-    }
-
     /// Creates a grid with non-zero dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GridBuildError`] when either dimension is zero, the cell count
+    /// overflows, or backing storage cannot be reserved.
     pub fn new(width: usize, height: usize) -> Result<Self, GridBuildError> {
         if width == 0 {
-            return Err(GridBuildError::new("grid width must be greater than zero"));
+            return Err(GridBuildError::ZeroWidth);
         }
         if height == 0 {
-            return Err(GridBuildError::new("grid height must be greater than zero"));
+            return Err(GridBuildError::ZeroHeight);
         }
         let Some(cell_count) = width.checked_mul(height) else {
-            return Err(GridBuildError::new("grid cell count overflows usize"));
+            return Err(GridBuildError::CellCountOverflow { width, height });
         };
 
         let mut cells = Vec::new();
         cells
             .try_reserve_exact(cell_count)
-            .map_err(|_| GridBuildError::new("grid cells exceed available capacity"))?;
+            .map_err(|_| GridBuildError::CapacityExceeded {
+                storage: GridStorage::Cells,
+            })?;
         cells.resize(cell_count, Cell::Open);
 
         let mut traversal_costs = Vec::new();
-        traversal_costs
-            .try_reserve_exact(cell_count)
-            .map_err(|_| GridBuildError::new("grid traversal costs exceed available capacity"))?;
+        traversal_costs.try_reserve_exact(cell_count).map_err(|_| {
+            GridBuildError::CapacityExceeded {
+                storage: GridStorage::TraversalCosts,
+            }
+        })?;
         traversal_costs.resize(cell_count, 1);
 
         Ok(Self {
@@ -113,6 +311,67 @@ impl Grid {
             traversal_costs,
             reachability: None,
         })
+    }
+
+    /// Starts a builder for a grid with the supplied dimensions.
+    #[must_use]
+    pub const fn builder(width: usize, height: usize) -> GridBuilder {
+        GridBuilder::new(width, height)
+    }
+
+    /// Parses a rectangular grid from textual rows.
+    ///
+    /// `.` creates an open cell with cost 1, `#` creates a blocked cell, and
+    /// `1` through `9` create open cells with the corresponding traversal cost.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GridBuildError`] for empty, zero-width, ragged, or invalid
+    /// input, or when the resulting grid cannot be allocated.
+    pub fn try_from_rows<I, S>(rows: I) -> Result<Self, GridBuildError>
+    where
+        I: IntoIterator<Item = S>,
+        S: AsRef<str>,
+    {
+        let rows: Vec<S> = rows.into_iter().collect();
+        let Some(first) = rows.first() else {
+            return Err(GridBuildError::EmptyRows);
+        };
+        let width = first.as_ref().chars().count();
+        if width == 0 {
+            return Err(GridBuildError::ZeroWidthRow);
+        }
+
+        let mut grid = Self::new(width, rows.len())?;
+        for (row, source) in rows.iter().enumerate() {
+            let actual_width = source.as_ref().chars().count();
+            if actual_width != width {
+                return Err(GridBuildError::RaggedRow {
+                    row,
+                    expected_width: width,
+                    actual_width,
+                });
+            }
+            for (column, character) in source.as_ref().chars().enumerate() {
+                let point = Point::new(column, row);
+                match character {
+                    '.' | '1' => {}
+                    '#' => grid.set_cell(point, Cell::Blocked)?,
+                    '2'..='9' => {
+                        let cost = character.to_digit(10).expect("matched an ASCII digit") as usize;
+                        grid.set_traversal_cost(point, cost)?;
+                    }
+                    character => {
+                        return Err(GridBuildError::InvalidRowCharacter {
+                            row,
+                            column,
+                            character,
+                        });
+                    }
+                }
+            }
+        }
+        Ok(grid)
     }
 
     /// Builds or rebuilds the cached reachability index from the current cells.
@@ -158,19 +417,25 @@ impl Grid {
         self.index_of(point).map(|index| self.cells[index])
     }
 
-    /// Sets a cell; returns `false` for out-of-bounds points and clears any reachability index.
-    pub fn set_cell(&mut self, point: Point, cell: Cell) -> bool {
+    /// Sets a cell and clears any cached reachability index.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GridEditError::OutOfBounds`] if `point` is outside the grid.
+    pub fn set_cell(&mut self, point: Point, cell: Cell) -> Result<(), GridEditError> {
         let Some(index) = self.index_of(point) else {
-            return false;
+            return Err(GridEditError::OutOfBounds {
+                point,
+                width: self.width,
+                height: self.height,
+            });
         };
 
-        if self.cells[index] == cell {
-            return true;
+        if self.cells[index] != cell {
+            self.cells[index] = cell;
+            self.reachability = None;
         }
-
-        self.cells[index] = cell;
-        self.reachability = None;
-        true
+        Ok(())
     }
 
     #[must_use]
@@ -197,7 +462,6 @@ impl Grid {
         let dx = (start.x as i64 - end.x as i64).abs();
         let dy = (start.y as i64 - end.y as i64).abs();
 
-        // Diagonal and multi-step segments are never walkable under 4-way movement.
         if (dx == 1 && dy == 0) || (dx == 0 && dy == 1) {
             self.is_walkable(start) && self.is_walkable(end)
         } else {
@@ -213,35 +477,30 @@ impl Grid {
             .then_some(self.traversal_costs[index])
     }
 
-    pub fn try_set_traversal_cost(
-        &mut self,
-        point: Point,
-        cost: usize,
-    ) -> Result<bool, GridTraversalCostError> {
-        self.set_traversal_cost(point, cost)
-    }
-
     /// Sets a positive traversal cost for a walkable cell.
-    pub fn set_traversal_cost(
-        &mut self,
-        point: Point,
-        cost: usize,
-    ) -> Result<bool, GridTraversalCostError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GridEditError`] if the cost is zero, the point is outside the
+    /// grid, or the cell is blocked.
+    pub fn set_traversal_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError> {
         if cost == 0 {
-            return Err(GridTraversalCostError::new(
-                "traversal cost must be greater than zero",
-            ));
+            return Err(GridEditError::ZeroTraversalCost { point });
         }
 
         let Some(index) = self.index_of(point) else {
-            return Ok(false);
+            return Err(GridEditError::OutOfBounds {
+                point,
+                width: self.width,
+                height: self.height,
+            });
         };
         if !matches!(self.cells[index], Cell::Open) {
-            return Ok(false);
+            return Err(GridEditError::BlockedCell { point });
         }
 
         self.traversal_costs[index] = cost;
-        Ok(true)
+        Ok(())
     }
 
     /// Walkable 4-connected neighbors of `point`, in fixed axis order.
@@ -297,22 +556,110 @@ impl Grid {
     }
 }
 
+/// Constructs a [`Grid`] from textual rows using [`Grid::try_from_rows`].
+#[macro_export]
+macro_rules! grid {
+    () => {
+        $crate::Grid::try_from_rows(::core::iter::empty::<&str>())
+    };
+    ($($row:expr),+ $(,)?) => {
+        $crate::Grid::try_from_rows([$($row),+])
+    };
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Cell, Grid, Point};
+    use super::{Cell, Grid, GridBuildError, GridEditError, Point};
 
     #[test]
     fn blocking_and_reopening_preserves_custom_traversal_cost() {
         let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
         let point = Point::new(1, 0);
 
-        assert_eq!(grid.set_traversal_cost(point, 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(point, 5), Ok(()));
         assert_eq!(grid.traversal_cost(point), Some(5));
 
-        assert!(grid.set_cell(point, Cell::Blocked));
+        assert_eq!(grid.set_cell(point, Cell::Blocked), Ok(()));
         assert_eq!(grid.traversal_cost(point), None);
 
-        assert!(grid.set_cell(point, Cell::Open));
+        assert_eq!(grid.set_cell(point, Cell::Open), Ok(()));
         assert_eq!(grid.traversal_cost(point), Some(5));
+    }
+
+    #[test]
+    fn builder_applies_bulk_edits_and_indexes_reachability() {
+        let grid = Grid::builder(3, 2)
+            .blocked([(1, 0), (1, 1), (0, 1)])
+            .open([(0, 1)])
+            .costs([((2, 1), 4)])
+            .index_reachability()
+            .build()
+            .expect("builder input is valid");
+
+        assert_eq!(grid.cell(Point::new(1, 0)), Some(Cell::Blocked));
+        assert_eq!(grid.cell(Point::new(0, 1)), Some(Cell::Open));
+        assert_eq!(grid.cell(Point::new(1, 1)), Some(Cell::Blocked));
+        assert_eq!(grid.traversal_cost(Point::new(2, 1)), Some(4));
+        assert!(!grid.is_reachable(Point::new(0, 0), Point::new(2, 0)));
+    }
+
+    #[test]
+    fn builder_reports_invalid_edits_with_context() {
+        let error = Grid::builder(2, 2)
+            .blocked([(2, 0)])
+            .build()
+            .expect_err("point is out of bounds");
+
+        assert_eq!(
+            error,
+            GridBuildError::Edit(GridEditError::OutOfBounds {
+                point: Point::new(2, 0),
+                width: 2,
+                height: 2,
+            })
+        );
+    }
+
+    #[test]
+    fn rows_parse_cells_and_costs() {
+        let grid = Grid::try_from_rows([".#1", ".29"]).expect("rows are valid");
+
+        assert_eq!(grid.cell(Point::new(1, 0)), Some(Cell::Blocked));
+        assert_eq!(grid.traversal_cost(Point::new(2, 0)), Some(1));
+        assert_eq!(grid.traversal_cost(Point::new(1, 1)), Some(2));
+        assert_eq!(grid.traversal_cost(Point::new(2, 1)), Some(9));
+    }
+
+    #[test]
+    fn rows_report_shape_and_character_errors() {
+        assert_eq!(
+            Grid::try_from_rows(Vec::<String>::new()),
+            Err(GridBuildError::EmptyRows)
+        );
+        assert_eq!(Grid::try_from_rows([""]), Err(GridBuildError::ZeroWidthRow));
+        assert_eq!(
+            Grid::try_from_rows(["..", "."]),
+            Err(GridBuildError::RaggedRow {
+                row: 1,
+                expected_width: 2,
+                actual_width: 1,
+            })
+        );
+        assert_eq!(
+            Grid::try_from_rows([".x"]),
+            Err(GridBuildError::InvalidRowCharacter {
+                row: 0,
+                column: 1,
+                character: 'x',
+            })
+        );
+    }
+
+    #[test]
+    fn macro_delegates_to_row_parser() {
+        let from_macro = crate::grid![".#", ".3"].expect("rows are valid");
+        let from_parser = Grid::try_from_rows([".#", ".3"]).expect("rows are valid");
+        assert_eq!(from_macro, from_parser);
+        assert_eq!(crate::grid!(), Err(GridBuildError::EmptyRows));
     }
 }

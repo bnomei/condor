@@ -362,7 +362,7 @@ dependencies = [
 
 [[package]]
 name = "condor-pathfinding"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "criterion",
  "crossterm",
@@ -371,6 +371,7 @@ dependencies = [
  "ratatui",
  "serde",
  "serde_json",
+ "thiserror 2.0.18",
  "toml",
 ]
 

@@ -6,7 +6,9 @@
 use serde::Deserialize;
 use std::{error::Error, fmt};
 
-use crate::{grid::Grid, point::Point, polygonal::Point2};
+use crate::{
+    error::ArtifactLoadError, grid::Grid, point::Point, polygonal::Point2, search::SearchOutcome,
+};
 
 /// Embedded any-angle benchmark pack with prebuilt grids and requests.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,11 +40,18 @@ impl AnyAngleBenchmarkScenario {
 }
 
 /// Loads the embedded any-angle benchmark pack.
-pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, Box<dyn std::error::Error>>
-{
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
+pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
     load_any_angle_benchmark_pack_from_str(include_str!(
         "../fixtures/any_angle_benchmark_pack_v0.toml"
     ))
+    .map_err(|error| {
+        ArtifactLoadError::materialization("any-angle benchmark pack", "scenario", error)
+    })
 }
 
 fn load_any_angle_benchmark_pack_from_str(
@@ -99,7 +108,7 @@ fn build_benchmark_scenario(
         grid.set_cell(
             Point::new(blocked[0], blocked[1]),
             crate::grid::Cell::Blocked,
-        );
+        )?;
     }
 
     let request = AnyAngleSearchRequest::new(
@@ -142,36 +151,17 @@ pub struct AnyAnglePath {
 }
 
 /// Error returned when any-angle path construction violates invariants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AnyAnglePathBuildError {
-    message: &'static str,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum AnyAnglePathBuildError {
+    #[error("any-angle paths must contain at least one point")]
+    Empty,
 }
-
-impl AnyAnglePathBuildError {
-    const fn new(message: &'static str) -> Self {
-        Self { message }
-    }
-
-    #[must_use]
-    pub const fn message(self) -> &'static str {
-        self.message
-    }
-}
-
-impl fmt::Display for AnyAnglePathBuildError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message)
-    }
-}
-
-impl Error for AnyAnglePathBuildError {}
 
 impl AnyAnglePath {
     pub fn from_points(points: Vec<Point2>) -> Result<Self, AnyAnglePathBuildError> {
         if points.is_empty() {
-            return Err(AnyAnglePathBuildError::new(
-                "any-angle paths must contain at least one point",
-            ));
+            return Err(AnyAnglePathBuildError::Empty);
         }
         let cost = points
             .windows(2)
@@ -185,9 +175,7 @@ impl AnyAnglePath {
         cost: f64,
     ) -> Result<Self, AnyAnglePathBuildError> {
         if points.is_empty() {
-            return Err(AnyAnglePathBuildError::new(
-                "any-angle paths must contain at least one point",
-            ));
+            return Err(AnyAnglePathBuildError::Empty);
         }
         Ok(Self { points, cost })
     }
@@ -223,47 +211,57 @@ impl AnyAnglePath {
     }
 }
 
-/// Counters and cost summary produced by an any-angle search.
+/// Counters produced by an any-angle search.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct AnyAngleSearchStats {
     pub visited_nodes: usize,
-    pub path_cost: Option<f64>,
 }
 
-/// Outcome of an any-angle search, including an optional [`AnyAnglePath`].
-#[derive(Debug, Clone, PartialEq)]
-pub struct AnyAngleSearchResult {
-    pub path: Option<AnyAnglePath>,
-    pub stats: AnyAngleSearchStats,
+/// Invalid any-angle search request.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AnyAngleSearchError {
+    InvalidStart { point: Point2 },
+    InvalidGoal { point: Point2 },
 }
 
-impl AnyAngleSearchResult {
-    #[must_use]
-    pub fn found(path: AnyAnglePath, visited_nodes: usize) -> Self {
-        let path_cost = path.cost();
-        Self {
-            path: Some(path),
-            stats: AnyAngleSearchStats {
-                visited_nodes,
-                path_cost: Some(path_cost),
-            },
+impl fmt::Display for AnyAngleSearchError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidStart { point } => write!(formatter, "invalid any-angle start: {point:?}"),
+            Self::InvalidGoal { point } => write!(formatter, "invalid any-angle goal: {point:?}"),
         }
+    }
+}
+
+impl Error for AnyAngleSearchError {}
+
+/// Validated result of an any-angle search.
+pub type AnyAngleSearchResult =
+    Result<SearchOutcome<AnyAnglePath, AnyAngleSearchStats>, AnyAngleSearchError>;
+
+pub(crate) const fn found(path: AnyAnglePath, visited_nodes: usize) -> AnyAngleSearchResult {
+    Ok(SearchOutcome::found(
+        path,
+        AnyAngleSearchStats { visited_nodes },
+    ))
+}
+
+pub(crate) const fn not_found(visited_nodes: usize) -> AnyAngleSearchResult {
+    Ok(SearchOutcome::no_path(AnyAngleSearchStats {
+        visited_nodes,
+    }))
+}
+
+impl SearchOutcome<AnyAnglePath, AnyAngleSearchStats> {
+    #[must_use]
+    pub const fn visited_nodes(&self) -> usize {
+        self.stats().visited_nodes
     }
 
     #[must_use]
-    pub const fn not_found(visited_nodes: usize) -> Self {
-        Self {
-            path: None,
-            stats: AnyAngleSearchStats {
-                visited_nodes,
-                path_cost: None,
-            },
-        }
-    }
-
-    #[must_use]
-    pub fn is_found(&self) -> bool {
-        self.path.is_some()
+    pub fn cost(&self) -> Option<f64> {
+        self.path().map(AnyAnglePath::cost)
     }
 }
 

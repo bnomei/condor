@@ -1,15 +1,18 @@
-//! Dijkstra's algorithm over the shared grid contract.
+//! Uniform-priority Dijkstra over the shared weighted grid contract.
+//!
+//! Cost model: sums per-cell [`traversal_cost`](crate::grid::Grid::traversal_cost)
+//! on 4-connected edges; no heuristic. Reference weighted baseline for A* and JPS.
 //!
 //! # Examples
 //!
 //! ```
 //! use condor::{Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 //!
-//! let mut grid = Grid::new(5, 1).expect("grid dimensions are valid");
+//! let grid = Grid::new(5, 1).expect("grid dimensions are valid");
 //! let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 0));
-//! let result = Dijkstra.search(&grid, request);
+//! let result = Dijkstra.search(&grid, request).expect("endpoints are walkable");
 //! assert!(result.is_found());
-//! assert_eq!(result.stats.path_cost, Some(4));
+//! assert_eq!(result.cost(), Some(4));
 //! ```
 use std::{cmp::Ordering, collections::BinaryHeap};
 
@@ -19,7 +22,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Weighted-grid solver that implements Dijkstra's algorithm.
+/// Weighted-grid [`Pathfinder`] that expands cells in increasing path cost order.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Dijkstra;
 
@@ -29,23 +32,24 @@ impl Pathfinder for Dijkstra {
     }
 
     fn search(&self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(grid, request)?;
         let Some(start_index) = grid.index_of(request.start) else {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         };
         let Some(goal_index) = grid.index_of(request.goal) else {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         };
 
         if !grid.is_walkable(request.start) || !grid.is_walkable(request.goal) {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         }
 
         if !grid.is_reachable(request.start, request.goal) {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         }
 
         if request.start == request.goal {
-            return SearchResult::found(
+            return crate::search::found(
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
             );
@@ -97,10 +101,10 @@ impl Pathfinder for Dijkstra {
         }
 
         let Some(goal_cost) = best_costs[goal_index] else {
-            return SearchResult::not_found(visited_nodes);
+            return crate::search::not_found(visited_nodes);
         };
 
-        SearchResult::found(
+        crate::search::found(
             reconstruct_path(grid, &parents, start_index, goal_index, goal_cost),
             visited_nodes,
         )
@@ -162,7 +166,8 @@ mod tests {
         let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
-                assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
+                grid.set_cell(Point::new(2, y), Cell::Blocked)
+                    .expect("valid grid edit");
             }
         }
 
@@ -172,9 +177,16 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(8));
-        let path = result.path.expect("path should exist");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(8)
+        );
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert!(path.steps().contains(&Point::new(2, 2)));
     }
 
@@ -182,7 +194,8 @@ mod tests {
     fn reports_when_no_path_exists() {
         let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
-            assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
+            grid.set_cell(Point::new(x, 1), Cell::Blocked)
+                .expect("valid grid edit");
         }
 
         let dijkstra = Dijkstra;
@@ -191,17 +204,24 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
         );
 
-        assert!(!result.is_found());
-        assert_eq!(result.stats.path_cost, None);
-        assert!(result.stats.visited_nodes > 0);
+        assert!(!result.as_ref().expect("valid search request").is_found());
+        assert_eq!(result.as_ref().expect("valid search request").cost(), None);
+        assert!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes
+                > 0
+        );
     }
 
     #[test]
     fn prefers_a_cheaper_weighted_detour() {
         let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
-        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 5), Ok(true));
-        assert_eq!(grid.set_traversal_cost(Point::new(2, 1), 5), Ok(true));
-        assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 5), Ok(()));
+        assert_eq!(grid.set_traversal_cost(Point::new(2, 1), 5), Ok(()));
+        assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(()));
 
         let dijkstra = Dijkstra;
         let result = dijkstra.search(
@@ -209,9 +229,16 @@ mod tests {
             SearchRequest::new(Point::new(0, 1), Point::new(4, 1)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(6));
-        let path = result.path.expect("path should exist");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(6)
+        );
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert!(
             path.steps().contains(&Point::new(0, 0)) || path.steps().contains(&Point::new(0, 2))
         );
@@ -223,7 +250,7 @@ mod tests {
         let mut grid = Grid::new(2, 1).expect("grid dimensions are valid");
         assert_eq!(
             grid.set_traversal_cost(Point::new(1, 0), usize::MAX),
-            Ok(true)
+            Ok(())
         );
 
         let result = Dijkstra.search(
@@ -231,8 +258,19 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(1, 0)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(usize::MAX));
-        assert_eq!(result.path.expect("path should exist").cost(), usize::MAX);
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(usize::MAX)
+        );
+        assert_eq!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .path()
+                .expect("path should exist")
+                .cost(),
+            usize::MAX
+        );
     }
 }

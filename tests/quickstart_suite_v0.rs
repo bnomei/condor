@@ -14,11 +14,11 @@ fn quickstart_suite_v0_smoke() -> Result<(), Box<dyn Error>> {
     assert_eq!(recommendation.solver_surface().public_entrypoint(), "AStar");
 
     let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
-    grid.set_cell(Point::new(2, 2), Cell::Blocked);
+    grid.set_cell(Point::new(2, 2), Cell::Blocked)?;
     let grid_result = AStar.search(
         &grid,
         SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
-    );
+    )?;
     assert!(grid_result.is_found());
 
     let scene = build_polygon_scene();
@@ -29,17 +29,17 @@ fn quickstart_suite_v0_smoke() -> Result<(), Box<dyn Error>> {
     let poly_result = VisibilityGraph.search(
         &scene,
         PolygonSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(4.5, 4.5)),
-    );
+    )?;
     assert!(poly_result.is_found());
 
     let map = ContinuousShortestPathMap.preprocess(&scene, Point2::new(0.5, 0.5))?;
-    let map_result = map.query(Point2::new(4.5, 2.5));
+    let map_result = map.query(Point2::new(4.5, 2.5))?;
     assert!(map_result.is_found());
 
     let pack = load_navmesh_fixture_pack()?;
     let fixture = &pack.fixtures[0];
     let prepared = TRAStarBuilder.preprocess(&fixture.navmesh)?;
-    let navmesh_result = prepared.search(fixture.query);
+    let navmesh_result = prepared.search(fixture.query)?;
     assert_eq!(
         navmesh_result.is_found(),
         matches!(fixture.oracle, NavmeshFixtureOracle::ExactPath { .. })

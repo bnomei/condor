@@ -12,7 +12,8 @@ fn point(x: usize, y: usize) -> Point {
 
 fn block_cells(grid: &mut Grid, blocked: &[(usize, usize)]) {
     for &(x, y) in blocked {
-        assert!(grid.set_cell(point(x, y), Cell::Blocked));
+        grid.set_cell(point(x, y), Cell::Blocked)
+            .expect("fixture point is in bounds");
     }
 }
 
@@ -44,8 +45,10 @@ fn run_pathfinder(
     grid: &Grid,
     start: Point,
     goal: Point,
-) -> condor::SearchResult {
-    pathfinder.search(grid, SearchRequest::new(start, goal))
+) -> condor::SearchOutcome<condor::Path, condor::SearchStats> {
+    pathfinder
+        .search(grid, SearchRequest::new(start, goal))
+        .expect("fixture request should be valid")
 }
 
 #[test]
@@ -85,7 +88,7 @@ fn unreachable_toy_requires_explicit_no_path() {
         let result = run_pathfinder(pathfinder, &grid, point(0, 0), point(2, 2));
         assert_no_path(&result, name, "unreachable toy");
         assert!(
-            result.stats.visited_nodes > 0,
+            result.visited_nodes() > 0,
             "{name} should still report search work"
         );
     });

@@ -28,18 +28,29 @@ impl AnyAnglePathfinder for LazyThetaStar {
 
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
         let Some(start_v) = Vertex::from_point2(request.start) else {
-            return AnyAngleSearchResult::not_found(0);
+            return Err(crate::AnyAngleSearchError::InvalidStart {
+                point: request.start,
+            });
         };
         let Some(goal_v) = Vertex::from_point2(request.goal) else {
-            return AnyAngleSearchResult::not_found(0);
+            return Err(crate::AnyAngleSearchError::InvalidGoal {
+                point: request.goal,
+            });
         };
 
-        if !is_vertex_valid(grid, start_v) || !is_vertex_valid(grid, goal_v) {
-            return AnyAngleSearchResult::not_found(0);
+        if !is_vertex_valid(grid, start_v) {
+            return Err(crate::AnyAngleSearchError::InvalidStart {
+                point: request.start,
+            });
+        }
+        if !is_vertex_valid(grid, goal_v) {
+            return Err(crate::AnyAngleSearchError::InvalidGoal {
+                point: request.goal,
+            });
         }
 
         if start_v == goal_v {
-            return AnyAngleSearchResult::found(
+            return crate::any_angle::found(
                 AnyAnglePath::from_points(vec![request.start, request.goal])
                     .expect("any-angle path contains at least one point"),
                 1,
@@ -134,7 +145,7 @@ impl AnyAnglePathfinder for LazyThetaStar {
         }
 
         if g_costs[goal_idx] == f64::INFINITY {
-            return AnyAngleSearchResult::not_found(visited_nodes);
+            return crate::any_angle::not_found(visited_nodes);
         }
 
         let mut points = vec![request.goal];
@@ -161,7 +172,7 @@ impl AnyAnglePathfinder for LazyThetaStar {
         }
         points.reverse();
 
-        AnyAngleSearchResult::found(
+        crate::any_angle::found(
             AnyAnglePath::from_points(points).expect("any-angle path contains at least one point"),
             visited_nodes,
         )

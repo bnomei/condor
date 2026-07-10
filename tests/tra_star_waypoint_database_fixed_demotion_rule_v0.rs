@@ -46,8 +46,12 @@ fn tra_star_fixed_demotion_rule_preserves_path_quality_and_walkability() {
             .preprocess(&scenario.navmesh)
             .expect("fixed-demotion waypoint tra-star should preprocess");
 
-        let baseline_result = baseline.search(scenario.query);
-        let fixed_result = fixed_demotion.search(scenario.query);
+        let baseline_result = baseline
+            .search(scenario.query)
+            .expect("test request should be valid");
+        let fixed_result = fixed_demotion
+            .search(scenario.query)
+            .expect("test request should be valid");
 
         assert_eq!(
             fixed_result.is_found(),
@@ -57,8 +61,7 @@ fn tra_star_fixed_demotion_rule_preserves_path_quality_and_walkability() {
         );
 
         let fixed_path = fixed_result
-            .path
-            .as_ref()
+            .path()
             .expect("fixed-demotion tra-star should return a path");
 
         assert_eq!(
@@ -80,12 +83,12 @@ fn tra_star_fixed_demotion_rule_preserves_path_quality_and_walkability() {
         );
 
         let baseline_cost = baseline_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("baseline tra-star should report path cost");
         let fixed_cost = fixed_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("fixed-demotion tra-star should report path cost");
         assert!(
             fixed_cost <= baseline_cost + EPSILON,
@@ -118,8 +121,12 @@ fn tra_star_fixed_demotion_rule_preserves_invalid_and_no_path_semantics() {
     assert_eq!(
         fixed_demotion_blocked
             .search(blocked_fixture.query)
+            .expect("blocked request should be valid")
             .is_found(),
-        baseline_blocked.search(blocked_fixture.query).is_found()
+        baseline_blocked
+            .search(blocked_fixture.query)
+            .expect("test request should be valid")
+            .is_found()
     );
 
     let reachable_fixture = pack
@@ -145,8 +152,8 @@ fn tra_star_fixed_demotion_rule_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_start)
     );
     assert_eq!(
-        fixed_demotion_reachable.search(invalid_start).is_found(),
-        baseline_reachable.search(invalid_start).is_found()
+        fixed_demotion_reachable.search(invalid_start),
+        baseline_reachable.search(invalid_start)
     );
 
     let invalid_goal = NavmeshQuery::new(reachable_fixture.query.start, Point2::new(-1.0, -1.0));
@@ -159,7 +166,7 @@ fn tra_star_fixed_demotion_rule_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_goal)
     );
     assert_eq!(
-        fixed_demotion_reachable.search(invalid_goal).is_found(),
-        baseline_reachable.search(invalid_goal).is_found()
+        fixed_demotion_reachable.search(invalid_goal),
+        baseline_reachable.search(invalid_goal)
     );
 }

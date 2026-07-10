@@ -6,8 +6,10 @@ use std::{
 };
 
 use condor::{
-    DStarLite, FieldDStar, Grid, InterpolatedPath, LifelongPlanningAStar, Point, SearchRequest,
-    best_fallback_interpolated_path, best_partial_interpolated_path, query_interpolated_grid,
+    DStarLite, FieldDStar, Grid, InterpolatedPath, InterpolatedPathOutcome,
+    InterpolatedSearchError, InterpolatedSearchStats, LifelongPlanningAStar, Point, SearchOutcome,
+    SearchRequest, best_fallback_interpolated_path, best_partial_interpolated_path,
+    query_interpolated_grid,
     replanning::{
         GridReplanner, InterpolatedExpectedKind, InterpolatedGridReplanner,
         InterpolatedMovingGoalReplanner, InterpolatedSearchResult, InterpolatedTraversalCostModel,
@@ -18,6 +20,33 @@ use condor::{
     },
 };
 use serde::Serialize;
+
+fn interpolated_found(path: InterpolatedPath) -> InterpolatedSearchResult {
+    Ok(SearchOutcome::found(
+        InterpolatedPathOutcome::Found(path),
+        InterpolatedSearchStats { visited_nodes: 0 },
+    ))
+}
+
+fn interpolated_partial(path: InterpolatedPath) -> InterpolatedSearchResult {
+    Ok(SearchOutcome::found(
+        InterpolatedPathOutcome::PartialPath(path),
+        InterpolatedSearchStats { visited_nodes: 0 },
+    ))
+}
+
+fn interpolated_fallback(path: InterpolatedPath) -> InterpolatedSearchResult {
+    Ok(SearchOutcome::found(
+        InterpolatedPathOutcome::Fallback(path),
+        InterpolatedSearchStats { visited_nodes: 0 },
+    ))
+}
+
+fn interpolated_no_path() -> InterpolatedSearchResult {
+    Ok(SearchOutcome::no_path(InterpolatedSearchStats {
+        visited_nodes: 0,
+    }))
+}
 
 #[derive(Debug, Serialize)]
 struct ReplanReport {
@@ -90,7 +119,7 @@ fn capture_integer_report(algorithm: ReplannerKind) -> Result<(), Box<dyn Error>
         let mut step_reports = Vec::new();
         let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
-            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
+            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked)?;
         }
 
         let request = SearchRequest::new(
@@ -99,14 +128,14 @@ fn capture_integer_report(algorithm: ReplannerKind) -> Result<(), Box<dyn Error>
         );
 
         let start_time = Instant::now();
-        let result = replanner.initialize(&grid, request);
+        let result = replanner.initialize(&grid, request)?;
         let duration = start_time.elapsed();
 
         step_reports.push(StepReport {
             step_index: 0,
             result_found: result.is_found(),
-            path_cost: result.stats.path_cost,
-            visited_nodes: result.stats.visited_nodes,
+            path_cost: result.cost(),
+            visited_nodes: result.stats().visited_nodes,
             duration_ns: duration.as_nanos(),
             is_repair: false,
         });
@@ -126,14 +155,14 @@ fn capture_integer_report(algorithm: ReplannerKind) -> Result<(), Box<dyn Error>
             }
 
             let start_time = Instant::now();
-            let result = replanner.replan();
+            let result = replanner.replan()?;
             let duration = start_time.elapsed();
 
             step_reports.push(StepReport {
                 step_index: i,
                 result_found: result.is_found(),
-                path_cost: result.stats.path_cost,
-                visited_nodes: result.stats.visited_nodes,
+                path_cost: result.cost(),
+                visited_nodes: result.stats().visited_nodes,
                 duration_ns: duration.as_nanos(),
                 is_repair: true,
             });
@@ -198,7 +227,7 @@ fn capture_interpolated_report(kind: InterpolatedCaptureTarget) -> Result<(), Bo
     for trace in &pack.traces {
         let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
-            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
+            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked)?;
         }
 
         let request = trace.request();
@@ -213,7 +242,7 @@ fn capture_interpolated_report(kind: InterpolatedCaptureTarget) -> Result<(), Bo
                             grid.set_cell(
                                 Point::new(cell_update.point[0], cell_update.point[1]),
                                 cell_update.cell.into(),
-                            );
+                            )?;
                         }
                         for cost_update in &step.cost_updates {
                             let _ = grid.set_traversal_cost(
@@ -240,7 +269,7 @@ fn capture_interpolated_report(kind: InterpolatedCaptureTarget) -> Result<(), Bo
                         for cell_update in &step.cell_updates {
                             let point = Point::new(cell_update.point[0], cell_update.point[1]);
                             let cell: condor::Cell = cell_update.cell.into();
-                            grid.set_cell(point, cell);
+                            grid.set_cell(point, cell)?;
                             replanner
                                 .as_mut()
                                 .expect("field-d-star target needs a replanner")
@@ -260,23 +289,20 @@ fn capture_interpolated_report(kind: InterpolatedCaptureTarget) -> Result<(), Bo
                             .replan()
                     };
 
-                    match result {
-                        InterpolatedSearchResult::Found { path, .. } => (
-                            interpolated_path_cost(&grid, path.points(), pack.cost_model),
-                            path.points().len(),
-                        ),
-                        InterpolatedSearchResult::PartialPath { path, .. } => (
-                            interpolated_path_cost(&grid, path.points(), pack.cost_model),
-                            path.points().len(),
-                        ),
-                        InterpolatedSearchResult::Fallback { path, .. } => (
-                            interpolated_path_cost(&grid, path.points(), pack.cost_model),
-                            path.points().len(),
-                        ),
-                        InterpolatedSearchResult::NoPath { .. }
-                        | InterpolatedSearchResult::InvalidStart
-                        | InterpolatedSearchResult::InvalidGoal => (None, 0),
-                    }
+                    result
+                        .as_ref()
+                        .ok()
+                        .and_then(|outcome| outcome.path_outcome())
+                        .map_or((None, 0), |outcome| {
+                            (
+                                interpolated_path_cost(
+                                    &grid,
+                                    outcome.path().points(),
+                                    pack.cost_model,
+                                ),
+                                outcome.witness_points(),
+                            )
+                        })
                 }
                 InterpolatedCaptureTarget::MovingGoalFoundation => unreachable!(
                     "moving-goal foundation uses the dedicated moving-goal capture path"
@@ -348,7 +374,7 @@ fn capture_interpolated_moving_goal_report(
     for trace in &pack.traces {
         let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
-            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
+            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked)?;
         }
 
         let mut request = trace.request();
@@ -363,7 +389,7 @@ fn capture_interpolated_moving_goal_report(
                     for cell_update in &step.cell_updates {
                         let point = Point::new(cell_update.point[0], cell_update.point[1]);
                         let cell: condor::Cell = cell_update.cell.into();
-                        grid.set_cell(point, cell);
+                        grid.set_cell(point, cell)?;
                         replanner.update_cell(point, cell);
                     }
                     for cost_update in &step.cost_updates {
@@ -378,7 +404,10 @@ fn capture_interpolated_moving_goal_report(
                     replanner.replan()
                 };
 
-                let outcome = result.path_outcome();
+                let outcome = result
+                    .as_ref()
+                    .ok()
+                    .and_then(|outcome| outcome.path_outcome());
                 (
                     outcome.and_then(|outcome| outcome.derived_cost(&grid, pack.cost_model)),
                     outcome.map_or(0, |outcome| outcome.witness_points()),
@@ -389,7 +418,7 @@ fn capture_interpolated_moving_goal_report(
                         grid.set_cell(
                             Point::new(cell_update.point[0], cell_update.point[1]),
                             cell_update.cell.into(),
-                        );
+                        )?;
                     }
                     for cost_update in &step.cost_updates {
                         let _ = grid.set_traversal_cost(
@@ -461,7 +490,7 @@ fn capture_interpolated_partial_path_report(
     for trace in &pack.traces {
         let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
-            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
+            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked)?;
         }
 
         let mut request = trace.request();
@@ -476,7 +505,7 @@ fn capture_interpolated_partial_path_report(
                     for cell_update in &step.cell_updates {
                         let point = Point::new(cell_update.point[0], cell_update.point[1]);
                         let cell: condor::Cell = cell_update.cell.into();
-                        grid.set_cell(point, cell);
+                        grid.set_cell(point, cell)?;
                         replanner.update_cell(point, cell);
                     }
                     for cost_update in &step.cost_updates {
@@ -496,7 +525,7 @@ fn capture_interpolated_partial_path_report(
                         grid.set_cell(
                             Point::new(cell_update.point[0], cell_update.point[1]),
                             cell_update.cell.into(),
-                        );
+                        )?;
                     }
                     for cost_update in &step.cost_updates {
                         let _ = grid.set_traversal_cost(
@@ -511,10 +540,14 @@ fn capture_interpolated_partial_path_report(
 
                 match query_interpolated_grid(&grid, request) {
                     condor::InterpolatedQueryResult::InvalidStart => {
-                        InterpolatedSearchResult::invalid_start()
+                        Err(InterpolatedSearchError::InvalidStart {
+                            point: request.start,
+                        })
                     }
                     condor::InterpolatedQueryResult::InvalidGoal => {
-                        InterpolatedSearchResult::invalid_goal()
+                        Err(InterpolatedSearchError::InvalidGoal {
+                            point: request.goal,
+                        })
                     }
                     condor::InterpolatedQueryResult::Connected { .. } => {
                         let path = InterpolatedPath::from_points_on_grid(
@@ -525,18 +558,21 @@ fn capture_interpolated_partial_path_report(
                         .expect(
                             "connected partial-path foundation capture should build a direct path",
                         );
-                        InterpolatedSearchResult::found(path, 0)
+                        interpolated_found(path)
                     }
                     condor::InterpolatedQueryResult::NoPath { .. } => {
                         match best_partial_interpolated_path(&grid, request, pack.cost_model) {
-                            Some(path) => InterpolatedSearchResult::partial(path, 0),
-                            None => InterpolatedSearchResult::not_found(0),
+                            Some(path) => interpolated_partial(path),
+                            None => interpolated_no_path(),
                         }
                     }
                 }
             };
 
-            let outcome = result.path_outcome();
+            let outcome = result
+                .as_ref()
+                .ok()
+                .and_then(|outcome| outcome.path_outcome());
             let derived_cost =
                 outcome.and_then(|outcome| outcome.derived_cost(&grid, pack.cost_model));
             let witness_points = outcome.map_or(0, |outcome| outcome.witness_points());
@@ -591,7 +627,7 @@ fn capture_interpolated_fallback_report(
     for trace in &pack.traces {
         let mut grid = Grid::new(trace.width, trace.height).expect("grid dimensions are valid");
         for blocked in &trace.initial_blocked {
-            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked);
+            grid.set_cell(Point::new(blocked[0], blocked[1]), condor::Cell::Blocked)?;
         }
 
         let mut request = trace.request();
@@ -606,7 +642,7 @@ fn capture_interpolated_fallback_report(
                     for cell_update in &step.cell_updates {
                         let point = Point::new(cell_update.point[0], cell_update.point[1]);
                         let cell: condor::Cell = cell_update.cell.into();
-                        grid.set_cell(point, cell);
+                        grid.set_cell(point, cell)?;
                         replanner.update_cell(point, cell);
                     }
                     for cost_update in &step.cost_updates {
@@ -626,7 +662,7 @@ fn capture_interpolated_fallback_report(
                         grid.set_cell(
                             Point::new(cell_update.point[0], cell_update.point[1]),
                             cell_update.cell.into(),
-                        );
+                        )?;
                     }
                     for cost_update in &step.cost_updates {
                         let _ = grid.set_traversal_cost(
@@ -641,10 +677,14 @@ fn capture_interpolated_fallback_report(
 
                 match query_interpolated_grid(&grid, request) {
                     condor::InterpolatedQueryResult::InvalidStart => {
-                        InterpolatedSearchResult::invalid_start()
+                        Err(InterpolatedSearchError::InvalidStart {
+                            point: request.start,
+                        })
                     }
                     condor::InterpolatedQueryResult::InvalidGoal => {
-                        InterpolatedSearchResult::invalid_goal()
+                        Err(InterpolatedSearchError::InvalidGoal {
+                            point: request.goal,
+                        })
                     }
                     condor::InterpolatedQueryResult::Connected { .. } => {
                         let path = InterpolatedPath::from_points_on_grid(
@@ -653,24 +693,27 @@ fn capture_interpolated_fallback_report(
                             pack.cost_model,
                         )
                         .expect("connected fallback foundation capture should build a direct path");
-                        InterpolatedSearchResult::found(path, 0)
+                        interpolated_found(path)
                     }
                     condor::InterpolatedQueryResult::NoPath { .. } => {
                         if let Some(path) =
                             best_fallback_interpolated_path(&grid, request, pack.cost_model)
                         {
-                            InterpolatedSearchResult::fallback(path, 0)
+                            interpolated_fallback(path)
                         } else {
                             match best_partial_interpolated_path(&grid, request, pack.cost_model) {
-                                Some(path) => InterpolatedSearchResult::partial(path, 0),
-                                None => InterpolatedSearchResult::not_found(0),
+                                Some(path) => interpolated_partial(path),
+                                None => interpolated_no_path(),
                             }
                         }
                     }
                 }
             };
 
-            let outcome = result.path_outcome();
+            let outcome = result
+                .as_ref()
+                .ok()
+                .and_then(|outcome| outcome.path_outcome());
             let derived_cost =
                 outcome.and_then(|outcome| outcome.derived_cost(&grid, pack.cost_model));
             let witness_points = outcome.map_or(0, |outcome| outcome.witness_points());

@@ -11,11 +11,11 @@
 //!     condor::polygonal::Point2::new(0.5, 0.5),
 //!     condor::polygonal::Point2::new(2.5, 2.5),
 //! );
-//! let result = replanner.initialize(&grid, request);
+//! let result = replanner.initialize(&grid, request).expect("request is valid");
 //! assert!(result.expected_kind() != condor::replanning::InterpolatedExpectedKind::InvalidStart);
 //! ```
 use crate::{
-    grid::{Cell, Grid, GridTraversalCostError},
+    grid::{Cell, Grid, GridEditError},
     point::Point,
     polygonal::Point2,
     replanning::{
@@ -57,25 +57,33 @@ impl FieldDStar {
 
     fn solve(&self, grid: &Grid, request: InterpolatedSearchRequest) -> InterpolatedSearchResult {
         match query_interpolated_grid(grid, request) {
-            InterpolatedQueryResult::InvalidStart => InterpolatedSearchResult::invalid_start(),
-            InterpolatedQueryResult::InvalidGoal => InterpolatedSearchResult::invalid_goal(),
+            InterpolatedQueryResult::InvalidStart => {
+                Err(crate::InterpolatedSearchError::InvalidStart {
+                    point: request.start,
+                })
+            }
+            InterpolatedQueryResult::InvalidGoal => {
+                Err(crate::InterpolatedSearchError::InvalidGoal {
+                    point: request.goal,
+                })
+            }
             InterpolatedQueryResult::NoPath { .. } => {
                 if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)
                 {
-                    return InterpolatedSearchResult::fallback(path, 0);
+                    return crate::replanning::interpolated_fallback(path, 0);
                 }
                 match best_partial_interpolated_path(grid, request, self.cost_model) {
-                    Some(path) => InterpolatedSearchResult::partial(path, 0),
-                    None => InterpolatedSearchResult::not_found(0),
+                    Some(path) => crate::replanning::interpolated_partial(path, 0),
+                    None => crate::replanning::interpolated_not_found(0),
                 }
             }
             InterpolatedQueryResult::Connected { .. } => {
                 let Some((path, visited_nodes)) =
                     shortest_interpolated_path(grid, request, self.cost_model)
                 else {
-                    return InterpolatedSearchResult::not_found(0);
+                    return crate::replanning::interpolated_not_found(0);
                 };
-                InterpolatedSearchResult::found(path, visited_nodes)
+                crate::replanning::interpolated_found(path, visited_nodes)
             }
         }
     }
@@ -102,17 +110,17 @@ impl InterpolatedGridReplanner for FieldDStar {
         }
     }
 
-    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError> {
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError> {
         if let Some(grid) = &mut self.grid {
             return grid.set_traversal_cost(point, cost);
         }
-        Ok(false)
+        Ok(())
     }
 
     fn replan(&mut self) -> InterpolatedSearchResult {
         match (&self.grid, self.request) {
             (Some(grid), Some(request)) => self.solve(grid, request),
-            _ => InterpolatedSearchResult::invalid_start(),
+            _ => Err(crate::InterpolatedSearchError::NotInitialized),
         }
     }
 }

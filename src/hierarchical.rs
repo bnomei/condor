@@ -1,14 +1,17 @@
 //! Build-once hierarchical grid preprocess and query contracts.
-
-use std::error::Error;
-use std::fmt;
+//!
+//! Parallel to prepared static grids and prepared navmeshes: a builder snapshots
+//! a grid into an abstract structure; the prepared map answers
+//! [`SearchRequest`]s without re-reading a mutable grid. Concrete consumer:
+//! [`crate::HPAStarBuilder`].
 
 use crate::{
     grid::Grid,
+    point::Point,
     search::{SearchRequest, SearchResult},
 };
 
-/// Preprocesses a grid into a hierarchical search structure.
+/// Preprocesses a static grid into a hierarchical search structure.
 pub trait HierarchicalGridBuilder {
     type Map: PreparedHierarchicalGrid;
 
@@ -17,43 +20,19 @@ pub trait HierarchicalGridBuilder {
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, HierarchicalGridBuildError>;
 }
 
-/// Prepared hierarchical grid that answers point-to-point search requests.
+/// Immutable hierarchical map that answers point-to-point grid searches.
 pub trait PreparedHierarchicalGrid {
     fn name(&self) -> &'static str;
 
     fn search(&self, request: SearchRequest) -> SearchResult;
 }
 
-/// Error returned when hierarchical grid preprocessing fails.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HierarchicalGridBuildError {
-    message: String,
-}
-
-impl HierarchicalGridBuildError {
-    #[must_use]
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
-
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
-impl fmt::Display for HierarchicalGridBuildError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message())
-    }
-}
-
-impl Error for HierarchicalGridBuildError {}
-
-impl From<Box<dyn Error>> for HierarchicalGridBuildError {
-    fn from(error: Box<dyn Error>) -> Self {
-        Self::new(error.to_string())
-    }
+/// Hierarchical preprocess failed (cluster size or non-uniform costs).
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum HierarchicalGridBuildError {
+    #[error("HPA* cluster size must be greater than zero")]
+    InvalidClusterSize,
+    #[error("HPA* supports only uniform-cost grids; cell {point:?} has traversal cost {cost}")]
+    NonUniformCost { point: Point, cost: usize },
 }

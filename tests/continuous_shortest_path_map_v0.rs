@@ -37,7 +37,9 @@ fn continuous_shortest_path_map_matches_polygon_scene_pack_oracles() {
                     fixture.scene_id
                 )
             });
-        let result = map.query(fixture.request.goal);
+        let result = map
+            .query(fixture.request.goal)
+            .expect("fixture request should be valid");
 
         match &fixture.oracle {
             PolygonSceneOracle::ExactPathCost { expected_cost, .. } => {
@@ -86,8 +88,10 @@ fn continuous_shortest_path_map_reuses_preprocessed_source_for_multiple_goals() 
         (Point2::new(10.0, 10.0), "multi-goal-top-detour"),
     ] {
         let request = PolygonSearchRequest::new(source, goal);
-        let result = map.query(goal);
-        let baseline_result = baseline.search(&scene, request);
+        let result = map.query(goal).expect("test request should be valid");
+        let baseline_result = baseline
+            .search(&scene, request)
+            .expect("test request should be valid");
 
         let path = expect_found_polygon_path(&result, map.name(), fixture_name);
         let baseline_path =

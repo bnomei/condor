@@ -5,10 +5,8 @@
 //! an immutable grid snapshot, records build metadata, and delegates queries to
 //! the existing online A* implementation.
 
-use std::{error::Error, fmt};
-
 use crate::{
-    AStar, Grid, Pathfinder, Point,
+    AStar, Grid, HierarchicalGridBuildError, Pathfinder, Point,
     search::{SearchRequest, SearchResult},
 };
 
@@ -47,37 +45,17 @@ pub struct PreprocessedGridMetadata {
 }
 
 /// Error returned when static grid preprocessing fails.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PreprocessedGridBuildError {
-    message: String,
-}
-
-impl PreprocessedGridBuildError {
-    #[must_use]
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
-
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
-impl fmt::Display for PreprocessedGridBuildError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message())
-    }
-}
-
-impl Error for PreprocessedGridBuildError {}
-
-impl From<Box<dyn Error>> for PreprocessedGridBuildError {
-    fn from(error: Box<dyn Error>) -> Self {
-        Self::new(error.to_string())
-    }
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PreprocessedGridBuildError {
+    #[error(transparent)]
+    Hierarchical(#[from] HierarchicalGridBuildError),
+    #[error("{algorithm} requires uniform traversal cost 1; cell {point:?} has cost {cost}")]
+    NonUniformCost {
+        algorithm: &'static str,
+        point: Point,
+        cost: usize,
+    },
 }
 
 /// Pass-through builder that clones the grid and delegates queries to [`AStar`].

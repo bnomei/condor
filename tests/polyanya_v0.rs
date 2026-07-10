@@ -13,7 +13,9 @@ fn polyanya_exercises_the_starter_exact_navmesh_pack() {
     let pathfinder = Polyanya;
 
     for fixture in &pack.fixtures {
-        let result = pathfinder.search(&fixture.navmesh, fixture.query);
+        let result = pathfinder
+            .search(&fixture.navmesh, fixture.query)
+            .expect("test request should be valid");
 
         match &fixture.oracle {
             NavmeshFixtureOracle::ExactPath { expected_cost, .. } => {

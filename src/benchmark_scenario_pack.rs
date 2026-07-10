@@ -24,7 +24,7 @@
 
 use std::error::Error;
 
-use crate::{Bfs, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
+use crate::{ArtifactLoadError, Bfs, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 use serde::Deserialize;
 
 const MANIFEST: &str = include_str!("../fixtures/benchmark_scenario_pack_v0.toml");
@@ -55,7 +55,12 @@ pub enum ScenarioPackKind {
 
 impl ScenarioPackKind {
     /// Loads the embedded manifest for this pack kind.
-    pub fn load(self) -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ArtifactLoadError`] when the selected manifest is malformed or
+    /// a scenario cannot be materialized.
+    pub fn load(self) -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
         match self {
             Self::Uniform => load_scenario_pack(),
             Self::Weighted => load_weighted_scenario_pack(),
@@ -179,41 +184,52 @@ enum GeneratorKind {
 }
 
 /// Loads the uniform-cost synthetic scenario pack.
-pub fn load_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
-    load_scenario_pack_from_str(MANIFEST)
+pub fn load_scenario_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
+    load_named_scenario_pack("uniform benchmark scenario pack", MANIFEST)
 }
 
 /// Loads the weighted-cost synthetic scenario pack.
-pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
-    load_scenario_pack_from_str(WEIGHTED_MANIFEST)
+pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
+    load_named_scenario_pack("weighted benchmark scenario pack", WEIGHTED_MANIFEST)
 }
 
 /// Loads the Moving AI atlas-backed scenario pack (reads `.map`/`.scen` from disk).
-pub fn load_atlas_scenario_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
-    load_scenario_pack_from_str(ATLAS_MANIFEST)
+pub fn load_atlas_scenario_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
+    load_named_scenario_pack("atlas benchmark scenario pack", ATLAS_MANIFEST)
 }
 
 /// Loads the multi-query Condor story grid lab pack (corpus S1).
-pub fn load_story_grid_lab_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
-    load_scenario_pack_from_str(STORY_GRID_LAB_MANIFEST)
+pub fn load_story_grid_lab_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
+    load_named_scenario_pack("story grid-lab pack", STORY_GRID_LAB_MANIFEST)
 }
 
 /// Loads the multi-query weighted story lab pack (corpus S2).
-pub fn load_story_weighted_lab_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
-    load_scenario_pack_from_str(STORY_WEIGHTED_LAB_MANIFEST)
+pub fn load_story_weighted_lab_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
+    load_named_scenario_pack("story weighted-lab pack", STORY_WEIGHTED_LAB_MANIFEST)
 }
 
 /// Loads the prepared-grid multi-query scale pack (corpus S4 warehouse scale).
 ///
 /// Capture-only amortization probe; not wired into Criterion story-grid Covered rows.
-pub fn load_prep_grid_scale_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
-    load_scenario_pack_from_str(PREP_GRID_SCALE_MANIFEST)
+pub fn load_prep_grid_scale_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
+    load_named_scenario_pack("prepared-grid scale pack", PREP_GRID_SCALE_MANIFEST)
 }
 
 /// Loads the community-atlas-derived local fixture scenario pack.
 pub fn load_community_benchmark_derived_scenario_pack()
--> Result<BenchmarkScenarioPack, Box<dyn Error>> {
-    load_scenario_pack_from_str(COMMUNITY_DERIVED_MANIFEST)
+-> Result<BenchmarkScenarioPack, ArtifactLoadError> {
+    load_named_scenario_pack(
+        "community-derived benchmark scenario pack",
+        COMMUNITY_DERIVED_MANIFEST,
+    )
+}
+
+fn load_named_scenario_pack(
+    artifact: &'static str,
+    manifest: &str,
+) -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
+    load_scenario_pack_from_str(manifest)
+        .map_err(|error| ArtifactLoadError::materialization(artifact, "scenario", error))
 }
 
 fn load_scenario_pack_from_str(manifest: &str) -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
@@ -336,7 +352,7 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, Box<dyn Error
         "uniform" => Bfs.search(&grid, request),
         "weighted" => Dijkstra.search(&grid, request),
         _ => unreachable!("cost model already validated"),
-    };
+    }?;
     if !result.is_found() {
         return Err(format!(
             "scenario '{}' should be reachable for the benchmark pack",
@@ -473,23 +489,7 @@ fn apply_cost_rectangles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box
                     .into());
                 }
 
-                match grid.set_traversal_cost(point, rectangle.cost) {
-                    Ok(true) => {}
-                    Ok(false) => {
-                        return Err(format!(
-                            "scenario '{}' assigns traversal cost to a blocked or invalid cell at ({x}, {y})",
-                            spec.scenario_id
-                        )
-                        .into());
-                    }
-                    Err(error) => {
-                        return Err(format!(
-                            "scenario '{}' assigns invalid traversal cost at ({x}, {y}): {error}",
-                            spec.scenario_id
-                        )
-                        .into());
-                    }
-                }
+                grid.set_traversal_cost(point, rectangle.cost)?;
             }
         }
     }
@@ -498,9 +498,7 @@ fn apply_cost_rectangles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box
 }
 
 fn set_blocked(grid: &mut Grid, point: Point) -> Result<(), Box<dyn Error>> {
-    if !grid.set_cell(point, Cell::Blocked) {
-        return Err(format!("point ({}, {}) is outside the grid", point.x, point.y).into());
-    }
+    grid.set_cell(point, Cell::Blocked)?;
     Ok(())
 }
 

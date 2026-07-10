@@ -123,25 +123,24 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
 
         for s in scenarios {
             let t0 = Instant::now();
-            let plus = prepared.search(s.request);
+            let plus = prepared.search(s.request)?;
             plus_ns += t0.elapsed().as_nanos();
-            plus_vis += plus.stats.visited_nodes;
+            plus_vis += plus.visited_nodes();
 
             let t0 = Instant::now();
-            let jps = JumpPointSearch.search(&s.grid, s.request);
+            let jps = JumpPointSearch.search(&s.grid, s.request)?;
             jps_ns += t0.elapsed().as_nanos();
-            jps_vis += jps.stats.visited_nodes;
+            jps_vis += jps.visited_nodes();
 
             let t0 = Instant::now();
-            let astar = AStar.search(&s.grid, s.request);
+            let astar = AStar.search(&s.grid, s.request)?;
             astar_ns += t0.elapsed().as_nanos();
-            astar_vis += astar.stats.visited_nodes;
+            astar_vis += astar.visited_nodes();
 
-            if plus.stats.path_cost != astar.stats.path_cost || plus.is_found() != astar.is_found()
-            {
+            if plus.cost() != astar.cost() || plus.is_found() != astar.is_found() {
                 cost_astar = false;
             }
-            if plus.stats.path_cost != jps.stats.path_cost || plus.is_found() != jps.is_found() {
+            if plus.cost() != jps.cost() || plus.is_found() != jps.is_found() {
                 cost_jps = false;
             }
         }

@@ -43,7 +43,9 @@ fn weighted_manifest_scenarios_require_exact_cost_and_valid_paths() {
         let expected_cost = expected_cost(fixture);
 
         with_weighted_pathfinders(|name, pathfinder| {
-            let result = pathfinder.search(&scenario.grid, scenario.request);
+            let result = pathfinder
+                .search(&scenario.grid, scenario.request)
+                .expect("test request should be valid");
 
             assert_exact_path_cost(&result, expected_cost, name, fixture);
             let path = expect_found_path(&result, name, fixture);
@@ -63,11 +65,14 @@ fn weighted_manifest_scenarios_require_exact_cost_and_valid_paths() {
 fn weighted_toy_unreachable_case_requires_explicit_no_path() {
     let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
     for x in 0..3 {
-        assert!(grid.set_cell(point(x, 1), Cell::Blocked));
+        grid.set_cell(point(x, 1), Cell::Blocked)
+            .expect("fixture point is in bounds");
     }
 
     with_weighted_pathfinders(|name, pathfinder| {
-        let result = pathfinder.search(&grid, SearchRequest::new(point(0, 0), point(2, 2)));
+        let result = pathfinder
+            .search(&grid, SearchRequest::new(point(0, 0), point(2, 2)))
+            .expect("test request should be valid");
         assert_no_path(&result, name, "weighted-unreachable toy");
     });
 }

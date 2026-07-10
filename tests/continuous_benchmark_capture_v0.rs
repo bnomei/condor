@@ -74,8 +74,9 @@ fn continuous_capture_report_matches_polygon_pack_results() {
                 fixture.scene_id.clone(),
                 VisibilityGraph
                     .search(&fixture.scene, fixture.request)
-                    .stats
-                    .path_cost,
+                    .expect("test request should be valid")
+                    .path()
+                    .map(|path| path.cost()),
             )
         })
         .collect::<BTreeMap<_, _>>();

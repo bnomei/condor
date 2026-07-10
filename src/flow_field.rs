@@ -8,11 +8,14 @@
 //! [`PreparedFlowField::sample_path`] length equals distance-to-goal (optimal).
 //! The product claim is multi-agent **amortization**, not MAPF cooperation.
 
-use std::{collections::VecDeque, error::Error, fmt};
+use std::{collections::VecDeque, error::Error};
 
 use serde::Deserialize;
 
-use crate::{Grid, Path, PathBuildError, Point, search::SearchResult};
+use crate::{
+    ArtifactLoadError, Grid, Path, Point,
+    search::{GridSearchError, SearchResult},
+};
 
 const FLOW_FIELD_PACK: &str = include_str!("../fixtures/flow_field_story_pack_v0.toml");
 
@@ -57,9 +60,7 @@ impl FlowFieldBuilder {
         goal: Point,
     ) -> Result<PreparedFlowField, FlowFieldBuildError> {
         if !grid.contains(goal) || !grid.is_walkable(goal) {
-            return Err(FlowFieldBuildError::new(
-                "flow field goal must be a walkable in-bounds cell",
-            ));
+            return Err(FlowFieldBuildError::InvalidGoal { goal });
         }
         ensure_uniform_costs(grid)?;
 
@@ -68,7 +69,6 @@ impl FlowFieldBuilder {
         let mut directions = vec![FlowDirection::None; cell_count];
         let goal_index = grid.index_of(goal).expect("goal in bounds");
 
-        // Reverse Dijkstra / BFS from goal (uniform cost 1).
         let mut queue = VecDeque::from([goal_index]);
         integration[goal_index] = Some(0u32);
 
@@ -189,26 +189,36 @@ impl PreparedFlowField {
     ///
     /// On uniform unit-cost 4-way grids, length matches A\*. Stops on goal,
     /// stuck cell, or `max_steps` (default: width\*height).
-    pub fn sample_path(&self, start: Point) -> Result<SearchResult, PathBuildError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GridSearchError::InvalidStart`] when `start` is blocked or
+    /// outside the prepared grid.
+    pub fn sample_path(&self, start: Point) -> SearchResult {
         self.sample_path_limited(
             start,
             self.grid.width().saturating_mul(self.grid.height()).max(1),
         )
     }
 
-    pub fn sample_path_limited(
-        &self,
-        start: Point,
-        max_steps: usize,
-    ) -> Result<SearchResult, PathBuildError> {
+    /// Samples at most `max_steps` flow edges.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GridSearchError::InvalidStart`] when `start` is blocked or
+    /// outside the prepared grid.
+    pub fn sample_path_limited(&self, start: Point, max_steps: usize) -> SearchResult {
         if !self.grid.is_walkable(start) {
-            return Ok(SearchResult::not_found(0));
+            return Err(GridSearchError::InvalidStart { point: start });
         }
         if self.integration_at(start).is_none() {
-            return Ok(SearchResult::not_found(0));
+            return crate::search::not_found(0);
         }
         if start == self.goal {
-            return Ok(SearchResult::found(Path::from_steps(vec![start])?, 1));
+            return crate::search::found(
+                Path::from_steps(vec![start]).expect("flow paths always contain their start"),
+                1,
+            );
         }
 
         let mut steps = vec![start];
@@ -229,7 +239,7 @@ impl PreparedFlowField {
             if !self.grid.contains(next) || !self.grid.is_walkable(next) {
                 break;
             }
-            // Prevent trivial cycles.
+            // Stop if the field would bounce between two cells.
             if steps.len() >= 2 && steps[steps.len() - 2] == next {
                 break;
             }
@@ -237,45 +247,33 @@ impl PreparedFlowField {
             visited += 1;
             current = next;
             if current == self.goal {
-                return Ok(SearchResult::found(Path::from_steps(steps)?, visited));
+                return crate::search::found(
+                    Path::from_steps(steps).expect("flow paths always contain their start"),
+                    visited,
+                );
             }
         }
 
         if current == self.goal {
-            Ok(SearchResult::found(Path::from_steps(steps)?, visited))
+            crate::search::found(
+                Path::from_steps(steps).expect("flow paths always contain their start"),
+                visited,
+            )
         } else {
-            Ok(SearchResult::not_found(visited))
+            crate::search::not_found(visited)
         }
     }
 }
 
 /// Error when building a flow field.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FlowFieldBuildError {
-    message: String,
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum FlowFieldBuildError {
+    #[error("flow field goal {goal:?} must be a walkable in-bounds cell")]
+    InvalidGoal { goal: Point },
+    #[error("flow field supports only uniform cost; cell {point:?} has cost {cost}")]
+    NonUniformCost { point: Point, cost: usize },
 }
-
-impl FlowFieldBuildError {
-    #[must_use]
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
-
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
-impl fmt::Display for FlowFieldBuildError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl Error for FlowFieldBuildError {}
 
 fn ensure_uniform_costs(grid: &Grid) -> Result<(), FlowFieldBuildError> {
     for y in 0..grid.height() {
@@ -284,16 +282,12 @@ fn ensure_uniform_costs(grid: &Grid) -> Result<(), FlowFieldBuildError> {
             if let Some(cost) = grid.traversal_cost(p)
                 && cost != 1
             {
-                return Err(FlowFieldBuildError::new(format!(
-                    "flow field v0 supports only uniform cost; cell ({x},{y}) has cost {cost}"
-                )));
+                return Err(FlowFieldBuildError::NonUniformCost { point: p, cost });
             }
         }
     }
     Ok(())
 }
-
-// --- Story pack ---
 
 /// Loaded flow-field story pack (same-goal multi-agent scenarios).
 #[derive(Debug, Clone)]
@@ -351,7 +345,18 @@ fn default_thesis_true() -> bool {
 }
 
 /// Loads `fixtures/flow_field_story_pack_v0.toml`.
-pub fn load_flow_field_story_pack() -> Result<FlowFieldStoryPack, Box<dyn Error>> {
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded story manifest is malformed
+/// or one of its scenarios is invalid.
+pub fn load_flow_field_story_pack() -> Result<FlowFieldStoryPack, ArtifactLoadError> {
+    load_flow_field_story_pack_inner().map_err(|error| {
+        ArtifactLoadError::materialization("flow-field story pack", "scenario", error)
+    })
+}
+
+fn load_flow_field_story_pack_inner() -> Result<FlowFieldStoryPack, Box<dyn Error>> {
     let manifest: FlowPackManifest = toml::from_str(FLOW_FIELD_PACK)?;
     if manifest.format_version != 1 {
         return Err(format!(
@@ -419,7 +424,6 @@ fn materialize_flow_scenario(spec: FlowScenarioSpec) -> Result<FlowFieldScenario
         }
     }
 
-    // Reachability: every agent must reach goal via BFS existence (build will mark).
     let field = FlowFieldBuilder::new().preprocess(&grid, goal)?;
     for start in &agent_starts {
         if field.integration_at(*start).is_none() {
@@ -458,7 +462,7 @@ mod tests {
         assert_eq!(field.integration_at(goal), Some(0));
         let path = field.sample_path(Point::new(0, 0)).unwrap();
         assert!(path.is_found());
-        assert_eq!(path.stats.path_cost, Some(8));
+        assert_eq!(path.cost(), Some(8));
     }
 
     #[test]
@@ -469,17 +473,35 @@ mod tests {
         let field = FlowFieldBuilder::new().preprocess(&grid, goal).unwrap();
         let flow = field.sample_path(start).unwrap();
         let astar = AStar.search(&grid, SearchRequest::new(start, goal));
-        assert!(flow.is_found() && astar.is_found());
-        assert_eq!(flow.stats.path_cost, astar.stats.path_cost);
+        assert!(flow.is_found() && astar.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            flow.cost(),
+            astar.as_ref().expect("valid search request").cost()
+        );
+    }
+
+    #[test]
+    fn sample_path_rejects_invalid_start() {
+        let grid = Grid::new(2, 2).unwrap();
+        let field = FlowFieldBuilder::new()
+            .preprocess(&grid, Point::new(1, 1))
+            .unwrap();
+
+        assert_eq!(
+            field.sample_path(Point::new(3, 0)),
+            Err(GridSearchError::InvalidStart {
+                point: Point::new(3, 0),
+            })
+        );
     }
 
     #[test]
     fn rejects_non_uniform_traversal_costs() {
         let mut grid = Grid::new(4, 4).unwrap();
-        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 2), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 2), Ok(()));
         let err = FlowFieldBuilder::new()
             .preprocess(&grid, Point::new(0, 0))
             .unwrap_err();
-        assert!(err.message().contains("uniform"));
+        assert!(err.to_string().contains("uniform"));
     }
 }

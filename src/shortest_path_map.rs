@@ -3,10 +3,10 @@
 //! Preprocess once from a fixed [`PolygonScene`] source, then answer many goal
 //! queries by stitching precomputed distances with a final visibility segment.
 
-use std::{cmp::Ordering, collections::BinaryHeap, error::Error, fmt};
+use std::{cmp::Ordering, collections::BinaryHeap};
 
 use crate::continuous::{PolygonPath, PolygonSearchResult};
-use crate::polygonal::{Point2, PolygonScene};
+use crate::polygonal::{Point2, PolygonScene, PolygonValidationError};
 
 const EPSILON: f64 = 1e-9;
 
@@ -33,37 +33,14 @@ pub trait PolygonShortestPathMapBuilder {
 }
 
 /// Error returned when shortest-path map preprocessing fails.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PolygonShortestPathMapBuildError {
-    message: String,
-}
-
-impl PolygonShortestPathMapBuildError {
-    #[must_use]
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
-
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
-impl fmt::Display for PolygonShortestPathMapBuildError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message())
-    }
-}
-
-impl Error for PolygonShortestPathMapBuildError {}
-
-impl From<Box<dyn Error>> for PolygonShortestPathMapBuildError {
-    fn from(error: Box<dyn Error>) -> Self {
-        Self::new(error.to_string())
-    }
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PolygonShortestPathMapBuildError {
+    #[error("invalid source-rooted polygon scene: {source}")]
+    InvalidScene {
+        #[from]
+        source: PolygonValidationError,
+    },
 }
 
 /// Visibility-graph builder for source-rooted continuous shortest-path maps.
@@ -119,7 +96,7 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
 
     fn query(&self, goal: Point2) -> PolygonSearchResult {
         if points_equal(self.source, goal) {
-            return PolygonSearchResult::found(
+            return crate::continuous::found(
                 PolygonPath::from_points(vec![self.source])
                     .expect("polygon path contains at least one point"),
                 1,
@@ -127,7 +104,7 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         }
 
         if self.scene.validate_goal(goal).is_err() {
-            return PolygonSearchResult::not_found(0);
+            return crate::continuous::not_found(0);
         }
 
         let mut visited_nodes = 0usize;
@@ -160,13 +137,13 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
                     points.push(goal);
                 }
 
-                PolygonSearchResult::found(
+                crate::continuous::found(
                     PolygonPath::from_points_with_cost(points, best_cost)
                         .expect("polygon path contains at least one point"),
                     visited_nodes,
                 )
             }
-            None => PolygonSearchResult::not_found(visited_nodes),
+            None => crate::continuous::not_found(visited_nodes),
         }
     }
 }
@@ -289,19 +266,8 @@ impl PartialOrd for HeapEntry {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuildError,
-        PolygonShortestPathMapBuilder,
-    };
+    use super::{ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuilder};
     use crate::polygonal::{Point2, Polygon, PolygonScene, WorldBounds};
-
-    #[test]
-    fn build_error_exposes_message() {
-        let error = PolygonShortestPathMapBuildError::new("invalid source-rooted scene");
-
-        assert_eq!(error.message(), "invalid source-rooted scene");
-        assert_eq!(error.to_string(), "invalid source-rooted scene");
-    }
 
     #[test]
     fn build_error_wraps_scene_validation_failures() {
@@ -320,11 +286,14 @@ mod tests {
             .preprocess(&scene, Point2::new(5.0, 0.0))
             .expect_err("sealed-boundary source should fail");
 
-        assert!(
-            error
-                .to_string()
-                .contains("source must lie in traversable free space"),
-            "unexpected error: {error}"
+        assert_eq!(
+            error,
+            crate::PolygonShortestPathMapBuildError::InvalidScene {
+                source: crate::polygonal::PolygonValidationError::EndpointNotTraversable {
+                    endpoint: "source",
+                    point: Point2::new(5.0, 0.0),
+                },
+            }
         );
     }
 
@@ -346,14 +315,24 @@ mod tests {
         let first = map.query(Point2::new(5.0, 1.0));
         let second = map.query(Point2::new(7.0, 4.0));
 
-        assert!(first.is_found());
-        assert!(second.is_found());
+        assert!(first.as_ref().expect("valid search request").is_found());
+        assert!(second.as_ref().expect("valid search request").is_found());
         assert_eq!(
-            first.path.expect("path should be present").points(),
+            first
+                .as_ref()
+                .expect("valid search request")
+                .path()
+                .expect("path should be present")
+                .points(),
             &[Point2::new(1.0, 1.0), Point2::new(5.0, 1.0)]
         );
         assert_eq!(
-            second.path.expect("path should be present").points(),
+            second
+                .as_ref()
+                .expect("valid search request")
+                .path()
+                .expect("path should be present")
+                .points(),
             &[Point2::new(1.0, 1.0), Point2::new(7.0, 4.0)]
         );
     }
@@ -375,8 +354,14 @@ mod tests {
 
         let result = map.query(Point2::new(8.0, 5.0));
 
-        assert!(!result.is_found());
-        assert!(result.path.is_none());
-        assert_eq!(result.stats.path_cost, None);
+        assert!(!result.as_ref().expect("valid search request").is_found());
+        assert!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .path()
+                .is_none()
+        );
+        assert_eq!(result.as_ref().expect("valid search request").cost(), None);
     }
 }

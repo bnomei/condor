@@ -16,13 +16,11 @@ fn adapter_preserves_portal_subsegment_endpoints_as_mesh_vertices() {
     let adapter = PolyanyaMeshAdapter::from_navmesh(&fixture.navmesh)
         .expect("adapter should build from navmesh");
 
-    // Convert adapter to external mesh to verify we can still search on it
     let mut mesh = adapter
         .into_external_mesh()
         .expect("should convert to polyanya mesh");
     mesh.bake();
 
-    // Verify the exact bend cost is preserved when searching on the mesh
     let path = mesh
         .path(
             to_external_vec2(fixture.query.start),
@@ -100,22 +98,8 @@ fn adapter_refuses_illegal_boundary_transitions() {
         .expect("should convert to polyanya mesh");
     mesh.bake();
 
-    // The point (4.0, 4.0) is a corner of the bridge cell but NOT part of any portal.
-    // Transitioning from left cell to upper cell through (4.0, 4.0) should be illegal
-    // if the portals are [4.0, 0.5]-[4.0, 3.5] and [4.5, 4.0]-[7.5, 4.0].
-
-    // We can't easily test "illegal transitions" directly on the mesh without an algorithm,
-    // but the fact that the shortest path DOES go through (4, 3.5) and (4.5, 4.0)
-    // instead of (4.0, 4.0) is a good sign, because (4,4) would be a shorter path
-    // if it were legal.
-
-    // Dist from (1,1) to (5,7) via (4,4):
-    // dist((1,1), (4,4)) = sqrt(3^2 + 3^2) = sqrt(18) = 4.24264
-    // dist((4,4), (5,7)) = sqrt(1^2 + 3^2) = sqrt(10) = 3.16228
-    // Total = 7.40492
-    // Our expected cost is 7.65361, which is LONGER.
-    // So if (4,4) were a legal portal transition, the shortest path would use it.
-
+    // Corner (4,4) is not a portal vertex; a legal shortest path would use it if welded.
+    // Expect portal endpoints (4, 3.5) and (4.5, 4) instead (~7.65 vs ~7.40 via corner).
     let path = mesh
         .path(
             to_external_vec2(fixture.query.start),
@@ -129,7 +113,6 @@ fn adapter_refuses_illegal_boundary_transitions() {
         .map(|v| Point2::new(f64::from(v.x), f64::from(v.y)))
         .collect();
 
-    // The waypoints should include (4.0, 3.5) and (4.5, 4.0)
     assert!(
         waypoints
             .iter()
@@ -142,8 +125,6 @@ fn adapter_refuses_illegal_boundary_transitions() {
             .any(|p| points_equal(*p, Point2::new(4.5, 4.0))),
         "path should go through portal endpoint (4.5, 4.0)"
     );
-
-    // It should NOT go through (4.0, 4.0)
     assert!(
         !waypoints
             .iter()

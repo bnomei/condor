@@ -12,7 +12,7 @@ fn subgoal_graph_rejects_weighted_grids() {
     let err = SubgoalGraphBuilder
         .preprocess(&grid)
         .expect_err("weighted should fail");
-    assert!(err.message().contains("uniform"));
+    assert!(err.to_string().contains("uniform"));
 }
 
 #[test]
@@ -27,10 +27,15 @@ fn subgoal_graph_matches_astar_on_uniform_starter_scenarios() {
         let prepared = SubgoalGraphBuilder
             .preprocess(&scenario.grid)
             .expect("subgoal preprocess");
-        let prepared_result = prepared.search(scenario.request);
-        let exact = AStar.search(&scenario.grid, scenario.request);
+        let prepared_result = prepared
+            .search(scenario.request)
+            .expect("test request should be valid");
+        let exact = AStar
+            .search(&scenario.grid, scenario.request)
+            .expect("test request should be valid");
         assert_eq!(
-            prepared_result.stats.path_cost, exact.stats.path_cost,
+            prepared_result.path().map(|path| path.cost()),
+            exact.path().map(|path| path.cost()),
             "cost mismatch on {}",
             scenario.scenario_id
         );
@@ -40,7 +45,7 @@ fn subgoal_graph_matches_astar_on_uniform_starter_scenarios() {
             "found mismatch on {}",
             scenario.scenario_id
         );
-        if let Some(path) = prepared_result.path {
+        if let Some(path) = prepared_result.path() {
             assert!(prepared.grid().path_is_walkable(path.steps()));
         }
     }
@@ -51,10 +56,15 @@ fn subgoal_graph_queries_immutable_snapshot() {
     let mut grid = Grid::new(5, 1).expect("grid");
     let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 0));
     let prepared = SubgoalGraphBuilder.preprocess(&grid).expect("preprocess");
-    grid.set_cell(Point::new(2, 0), Cell::Blocked);
-    let prepared_result = prepared.search(request);
-    let changed = AStar.search(&grid, request);
+    grid.set_cell(Point::new(2, 0), Cell::Blocked)
+        .expect("cell should be in bounds");
+    let prepared_result = prepared
+        .search(request)
+        .expect("test request should be valid");
+    let changed = AStar
+        .search(&grid, request)
+        .expect("test request should be valid");
     assert!(prepared_result.is_found());
-    assert_eq!(prepared_result.stats.path_cost, Some(4));
+    assert_eq!(prepared_result.path().map(|path| path.cost()), Some(4));
     assert!(!changed.is_found());
 }

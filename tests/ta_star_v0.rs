@@ -8,7 +8,7 @@ use std::{
 use condor::navmesh::{
     NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
 };
-use condor::{ChannelSearch, NavmeshPathfinder, Polyanya, TAStar};
+use condor::{ChannelSearch, NavmeshPathfinder, NavmeshSearchError, Point2, Polyanya, TAStar};
 use serde::Deserialize;
 
 #[path = "../examples/capture_benchmark_report.rs"]
@@ -24,17 +24,16 @@ fn ta_star_matches_current_navmesh_scenarios() {
     let pack = load_navmesh_benchmark_pack().expect("navmesh benchmark pack should load");
 
     for scenario in &pack.scenarios {
-        let ta_result = TAStar.search(&scenario.navmesh, scenario.query);
+        let ta_result = TAStar
+            .search(&scenario.navmesh, scenario.query)
+            .expect("test request should be valid");
         assert!(
             ta_result.is_found(),
             "ta-star should find scenario '{}'",
             scenario.scenario_id
         );
 
-        let path = ta_result
-            .path
-            .as_ref()
-            .expect("ta-star should return a path");
+        let path = ta_result.path().expect("ta-star should return a path");
         assert_eq!(
             path.points().first(),
             Some(&scenario.query.start),
@@ -55,12 +54,13 @@ fn ta_star_matches_current_navmesh_scenarios() {
 
         let channel_cost = ChannelSearch
             .search(&scenario.navmesh, scenario.query)
-            .stats
-            .path_cost
+            .expect("test request should be valid")
+            .path()
+            .map(|path| path.cost())
             .expect("channel-search should report a path cost");
         let ta_cost = ta_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("ta-star should report a path cost");
         assert!(
             ta_cost <= channel_cost + EPSILON,
@@ -70,8 +70,9 @@ fn ta_star_matches_current_navmesh_scenarios() {
 
         let polyanya_cost = Polyanya
             .search(&scenario.navmesh, scenario.query)
-            .stats
-            .path_cost
+            .expect("test request should be valid")
+            .path()
+            .map(|path| path.cost())
             .expect("polyanya should keep producing the exact reference path");
         assert!(
             ta_cost + EPSILON >= polyanya_cost,
@@ -90,7 +91,9 @@ fn ta_star_reports_no_path_for_invalid_and_disconnected_queries() {
         .find(|fixture| matches!(fixture.oracle, NavmeshFixtureOracle::NoPath))
         .expect("fixture pack should include a no-path oracle");
 
-    let blocked = TAStar.search(&blocked_fixture.navmesh, blocked_fixture.query);
+    let blocked = TAStar
+        .search(&blocked_fixture.navmesh, blocked_fixture.query)
+        .expect("test request should be valid");
     assert!(
         !blocked.is_found(),
         "ta-star should not return a path for disconnected fixtures"
@@ -108,9 +111,11 @@ fn ta_star_reports_no_path_for_invalid_and_disconnected_queries() {
             reachable_fixture.query.goal,
         ),
     );
-    assert!(
-        !invalid.is_found(),
-        "ta-star should not return a path when the start is outside the navmesh"
+    assert_eq!(
+        invalid,
+        Err(NavmeshSearchError::InvalidStart {
+            point: Point2::new(-1.0, -1.0),
+        })
     );
 }
 
@@ -153,12 +158,14 @@ fn navmesh_capture_report_matches_pack_results_for_ta_star() {
         .scenarios
         .iter()
         .map(|scenario| {
-            let result = TAStar.search(&scenario.navmesh, scenario.query);
+            let result = TAStar
+                .search(&scenario.navmesh, scenario.query)
+                .expect("test request should be valid");
             (
                 scenario.scenario_id.clone(),
                 (
-                    result.stats.path_cost,
-                    result.stats.visited_nodes,
+                    result.path().map(|path| path.cost()),
+                    result.stats().visited_nodes,
                     result.is_found(),
                 ),
             )

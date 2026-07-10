@@ -12,7 +12,7 @@ use std::{
 
 use serde::Deserialize;
 
-use crate::{Cell, Grid, Point};
+use crate::{ArtifactLoadError, Cell, Grid, Point};
 
 const MAPF_MANIFEST: &str = include_str!("../fixtures/mapf_fixture_pack_v0.toml");
 
@@ -477,8 +477,14 @@ pub struct MapfFixturePack {
 }
 
 /// Loads the built-in Condor-owned MAPF starter fixture pack.
-pub fn load_mapf_fixture_pack() -> Result<MapfFixturePack, Box<dyn Error>> {
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// fixture violates the MAPF data contract.
+pub fn load_mapf_fixture_pack() -> Result<MapfFixturePack, ArtifactLoadError> {
     load_mapf_fixture_pack_from_str(MAPF_MANIFEST)
+        .map_err(|error| ArtifactLoadError::materialization("MAPF fixture pack", "fixture", error))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -528,9 +534,10 @@ impl ReservationTable {
     }
 }
 
+/// Cardinal neighbors plus a wait-in-place move, ordered by Manhattan-to-goal.
 fn ordered_mapf_moves(grid: &Grid, current: Point, goal: Point) -> Vec<Point> {
     let mut candidates = Vec::with_capacity(5);
-    candidates.push(current); // wait step: stay in place for one timestep
+    candidates.push(current);
     candidates.extend(grid.neighbors4(current));
     candidates.sort_by_key(|point| (manhattan_distance(*point, goal), *point));
     candidates
@@ -555,8 +562,8 @@ fn reconstruct_timed_path(
     states.into_iter().map(|state| state.point).collect()
 }
 
+/// Pads to `max_timesteps + 1` positions (timestep 0 through horizon) by holding the goal.
 fn pad_path_to_horizon(mut path: Vec<Point>, max_timesteps: usize) -> Vec<Point> {
-    // Horizon includes timestep 0; pad with goal hold after first arrival.
     let target_len = max_timesteps + 1;
     let last = path
         .last()
@@ -861,7 +868,7 @@ fn build_fixture(spec: FixtureSpec) -> Result<MapfFixture, Box<dyn Error>> {
 
     let mut grid = Grid::new(spec.width, spec.height)?;
     for blocked in spec.blocked {
-        if !grid.set_cell(point(blocked), Cell::Blocked) {
+        if grid.set_cell(point(blocked), Cell::Blocked).is_err() {
             return Err(format!(
                 "MAPF fixture '{}' has out-of-bounds blocked cell {:?}",
                 spec.fixture_id, blocked

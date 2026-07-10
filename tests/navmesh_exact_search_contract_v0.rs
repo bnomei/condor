@@ -4,7 +4,8 @@ use condor::navmesh::{
     NavmeshFixture, NavmeshFixtureOracle, NavmeshFixturePack, load_navmesh_fixture_pack,
 };
 use condor::{
-    NavmeshPathfinder, NavmeshQuery, NavmeshSearchResult, PolygonPath, PolygonSearchResult,
+    NavmeshPathfinder, NavmeshQuery, NavmeshSearchResult, NavmeshSearchStats, PolygonPath,
+    SearchOutcome,
 };
 use support::{
     assert_navmesh_exact_path_cost, assert_navmesh_path_valid, assert_navmesh_search_exact_cost,
@@ -47,12 +48,16 @@ impl NavmeshPathfinder for FixtureWitnessNavmeshPathfinder {
             });
 
         match &fixture.oracle {
-            NavmeshFixtureOracle::ExactPath { witness_path, .. } => PolygonSearchResult::found(
+            NavmeshFixtureOracle::ExactPath { witness_path, .. } => Ok(SearchOutcome::found(
                 PolygonPath::from_points(witness_path.clone())
                     .expect("polygon path contains at least one point"),
-                witness_path.len(),
-            ),
-            NavmeshFixtureOracle::NoPath => PolygonSearchResult::not_found(0),
+                NavmeshSearchStats {
+                    visited_nodes: witness_path.len(),
+                },
+            )),
+            NavmeshFixtureOracle::NoPath => Ok(SearchOutcome::no_path(NavmeshSearchStats {
+                visited_nodes: 0,
+            })),
         }
     }
 }
@@ -109,7 +114,9 @@ fn fixture_witness_navmesh_pathfinder_exercises_exact_navmesh_contract() {
     let pathfinder = FixtureWitnessNavmeshPathfinder::new(pack.fixtures.clone());
 
     for fixture in &pack.fixtures {
-        let result = pathfinder.search(&fixture.navmesh, fixture.query);
+        let result = pathfinder
+            .search(&fixture.navmesh, fixture.query)
+            .expect("test request should be valid");
 
         match &fixture.oracle {
             NavmeshFixtureOracle::ExactPath {

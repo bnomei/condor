@@ -1,5 +1,6 @@
 use condor::navmesh::{
-    NavmeshFixture, NavmeshFixtureOracle, NavmeshFixturePack, load_navmesh_fixture_pack,
+    NavmeshFixture, NavmeshFixtureOracle, NavmeshFixturePack, NavmeshValidationError,
+    load_navmesh_fixture_pack,
 };
 use condor::{Navmesh, NavmeshCell, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2};
 
@@ -134,7 +135,13 @@ fn navmesh_rejects_invalid_portal_geometry() {
     let error = navmesh
         .validate()
         .expect_err("invalid portal geometry should fail");
-    assert!(error.to_string().contains("must lie on the boundary"));
+    assert_eq!(
+        error,
+        NavmeshValidationError::PortalOutsideCellBoundary {
+            portal_index: 0,
+            cell_id: "left".to_owned(),
+        }
+    );
 }
 
 #[test]

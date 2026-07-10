@@ -12,6 +12,7 @@ use std::{
     borrow::Borrow,
     collections::{BTreeMap, BTreeSet, VecDeque},
     error::Error,
+    fmt,
 };
 
 use serde::Deserialize;
@@ -26,10 +27,61 @@ pub use prepared::{
     StaticPreparedNavmeshBuilder,
 };
 
-use crate::{
-    continuous::{PolygonPath, PolygonSearchResult, PolygonSearchStats},
-    polygonal::Point2,
-};
+use crate::{ArtifactLoadError, continuous::PolygonPath, polygonal::Point2, search::SearchOutcome};
+
+/// Static navmesh cell or portal validation failure.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum NavmeshValidationError {
+    #[error("navmesh cell id must not be empty")]
+    EmptyCellId,
+    #[error("navmesh cell '{cell_id}' needs at least three vertices (found {actual})")]
+    TooFewCellVertices { cell_id: String, actual: usize },
+    #[error("navmesh cell '{cell_id}' must have non-zero area")]
+    DegenerateCell { cell_id: String },
+    #[error("navmesh cell '{cell_id}' must be convex")]
+    NonConvexCell { cell_id: String },
+    #[error("duplicate navmesh cell id '{cell_id}'")]
+    DuplicateCellId { cell_id: String },
+    #[error("navmesh portal {portal_index} references missing cell {cell_index}")]
+    MissingPortalCell {
+        portal_index: usize,
+        cell_index: usize,
+    },
+    #[error("navmesh portal {portal_index} must connect two different cells")]
+    SelfPortal { portal_index: usize },
+    #[error("navmesh portal {portal_index} endpoints must span a non-zero segment")]
+    DegeneratePortal { portal_index: usize },
+    #[error("navmesh portal {portal_index} is not on the boundary of cell '{cell_id}'")]
+    PortalOutsideCellBoundary {
+        portal_index: usize,
+        cell_id: String,
+    },
+}
+
+/// Failure while applying or materializing dynamic navmesh availability.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum DynamicNavmeshError {
+    #[error("dynamic navmesh base must contain at least one cell")]
+    EmptyBase,
+    #[error(transparent)]
+    InvalidNavmesh(#[from] NavmeshValidationError),
+    #[error("dynamic navmesh update references missing cell '{cell_id}'")]
+    MissingCell { cell_id: String },
+    #[error(
+        "dynamic navmesh update references missing portal '{left_cell_id}'<->'{right_cell_id}'"
+    )]
+    MissingPortal {
+        left_cell_id: String,
+        right_cell_id: String,
+    },
+    #[error("failed to rebuild prepared navmesh: {source}")]
+    PreparedRebuild {
+        #[source]
+        source: PreparedNavmeshBuildError,
+    },
+}
 
 const MANIFEST: &str = include_str!("../../fixtures/navmesh_pack_v0.toml");
 const DYNAMIC_UPDATE_MANIFEST: &str =
@@ -63,25 +115,33 @@ impl NavmeshCell {
         &self.vertices
     }
 
-    pub fn validate(&self) -> Result<(), Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NavmeshValidationError`] when the cell id or polygon geometry
+    /// violates the navmesh contract.
+    pub fn validate(&self) -> Result<(), NavmeshValidationError> {
         if self.cell_id.trim().is_empty() {
-            return Err("navmesh cells must have a non-empty id".into());
+            return Err(NavmeshValidationError::EmptyCellId);
         }
 
         if self.vertices.len() < 3 {
-            return Err(format!(
-                "navmesh cell '{}' must have at least three vertices",
-                self.cell_id
-            )
-            .into());
+            return Err(NavmeshValidationError::TooFewCellVertices {
+                cell_id: self.cell_id.clone(),
+                actual: self.vertices.len(),
+            });
         }
 
         if is_degenerate_polygon(&self.vertices) {
-            return Err(format!("navmesh cell '{}' must have non-zero area", self.cell_id).into());
+            return Err(NavmeshValidationError::DegenerateCell {
+                cell_id: self.cell_id.clone(),
+            });
         }
 
         if !is_convex_polygon(&self.vertices) {
-            return Err(format!("navmesh cell '{}' must be convex", self.cell_id).into());
+            return Err(NavmeshValidationError::NonConvexCell {
+                cell_id: self.cell_id.clone(),
+            });
         }
 
         Ok(())
@@ -154,41 +214,54 @@ impl Navmesh {
         &self.portals
     }
 
-    pub fn validate(&self) -> Result<(), Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NavmeshValidationError`] when a cell is invalid, cell ids are
+    /// duplicated, or a portal violates its endpoint contract.
+    pub fn validate(&self) -> Result<(), NavmeshValidationError> {
         let mut cell_ids = BTreeMap::new();
         for (index, cell) in self.cells.iter().enumerate() {
             cell.validate()?;
             if cell_ids.insert(cell.cell_id(), index).is_some() {
-                return Err(format!("duplicate navmesh cell id '{}'", cell.cell_id()).into());
+                return Err(NavmeshValidationError::DuplicateCellId {
+                    cell_id: cell.cell_id().to_owned(),
+                });
             }
         }
 
-        for portal in &self.portals {
+        for (portal_index, portal) in self.portals.iter().enumerate() {
             if portal.left_cell >= self.cells.len() || portal.right_cell >= self.cells.len() {
-                return Err("navmesh portal references a missing cell".into());
+                let cell_index = if portal.left_cell >= self.cells.len() {
+                    portal.left_cell
+                } else {
+                    portal.right_cell
+                };
+                return Err(NavmeshValidationError::MissingPortalCell {
+                    portal_index,
+                    cell_index,
+                });
             }
             if portal.left_cell == portal.right_cell {
-                return Err("navmesh portal must connect two different cells".into());
+                return Err(NavmeshValidationError::SelfPortal { portal_index });
             }
             if points_equal(portal.start, portal.end) {
-                return Err("navmesh portal endpoints must span a non-zero segment".into());
+                return Err(NavmeshValidationError::DegeneratePortal { portal_index });
             }
 
             let left = &self.cells[portal.left_cell];
             let right = &self.cells[portal.right_cell];
             if !left.has_boundary_segment(portal.start, portal.end) {
-                return Err(format!(
-                    "navmesh portal segment must lie on the boundary of left cell '{}'",
-                    left.cell_id()
-                )
-                .into());
+                return Err(NavmeshValidationError::PortalOutsideCellBoundary {
+                    portal_index,
+                    cell_id: left.cell_id().to_owned(),
+                });
             }
             if !right.has_boundary_segment(portal.start, portal.end) {
-                return Err(format!(
-                    "navmesh portal segment must lie on the boundary of right cell '{}'",
-                    right.cell_id()
-                )
-                .into());
+                return Err(NavmeshValidationError::PortalOutsideCellBoundary {
+                    portal_index,
+                    cell_id: right.cell_id().to_owned(),
+                });
             }
         }
 
@@ -431,6 +504,7 @@ impl NavmeshQuery {
     }
 }
 
+/// Connectivity outcome for a start/goal pair on a navmesh (no geometric path).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NavmeshQueryResult {
     Connected { start_cell: usize, goal_cell: usize },
@@ -446,9 +520,60 @@ impl NavmeshQueryResult {
     }
 }
 
+/// Geometric navmesh route; same polyline shape as polygonal search paths.
 pub type NavmeshPath = PolygonPath;
-pub type NavmeshSearchResult = PolygonSearchResult;
-pub type NavmeshSearchStats = PolygonSearchStats;
+
+/// Work counters for a navmesh route search (typically expanded cells).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct NavmeshSearchStats {
+    pub visited_nodes: usize,
+}
+
+/// Request rejected before navmesh search: start or goal not in any cell.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum NavmeshSearchError {
+    InvalidStart { point: Point2 },
+    InvalidGoal { point: Point2 },
+}
+
+impl fmt::Display for NavmeshSearchError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidStart { point } => write!(formatter, "invalid navmesh start: {point:?}"),
+            Self::InvalidGoal { point } => write!(formatter, "invalid navmesh goal: {point:?}"),
+        }
+    }
+}
+
+impl Error for NavmeshSearchError {}
+
+/// Navmesh route return type: validation error, or found/no-path with stats.
+pub type NavmeshSearchResult =
+    Result<SearchOutcome<NavmeshPath, NavmeshSearchStats>, NavmeshSearchError>;
+
+pub(crate) const fn search_found(path: NavmeshPath, visited_nodes: usize) -> NavmeshSearchResult {
+    Ok(SearchOutcome::found(
+        path,
+        NavmeshSearchStats { visited_nodes },
+    ))
+}
+
+pub(crate) const fn search_not_found(visited_nodes: usize) -> NavmeshSearchResult {
+    Ok(SearchOutcome::no_path(NavmeshSearchStats { visited_nodes }))
+}
+
+impl SearchOutcome<NavmeshPath, NavmeshSearchStats> {
+    #[must_use]
+    pub const fn visited_nodes(&self) -> usize {
+        self.stats().visited_nodes
+    }
+
+    #[must_use]
+    pub fn cost(&self) -> Option<f64> {
+        self.path().map(PolygonPath::cost)
+    }
+}
 
 /// Canonical undirected portal identity for dynamic enable/disable updates.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -538,9 +663,13 @@ pub struct DynamicNavmeshState {
 }
 
 impl DynamicNavmeshState {
-    pub fn new(base: Navmesh) -> Result<Self, Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DynamicNavmeshError`] when the base is empty or invalid.
+    pub fn new(base: Navmesh) -> Result<Self, DynamicNavmeshError> {
         if base.cells().is_empty() {
-            return Err("dynamic navmesh base must contain at least one cell".into());
+            return Err(DynamicNavmeshError::EmptyBase);
         }
         base.validate()?;
         Ok(Self {
@@ -555,7 +684,7 @@ impl DynamicNavmeshState {
         base: Navmesh,
         disabled_cells: impl IntoIterator<Item = String>,
         disabled_portals: impl IntoIterator<Item = DynamicNavmeshPortalKey>,
-    ) -> Result<Self, Box<dyn Error>> {
+    ) -> Result<Self, DynamicNavmeshError> {
         let mut state = Self::new(base)?;
         for cell_id in disabled_cells {
             state.ensure_cell_exists(&cell_id)?;
@@ -592,7 +721,15 @@ impl DynamicNavmeshState {
         self.prepared_stale = false;
     }
 
-    pub fn apply_update(&mut self, update: &DynamicNavmeshUpdate) -> Result<(), Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DynamicNavmeshError`] when an update references an unknown cell
+    /// or portal.
+    pub fn apply_update(
+        &mut self,
+        update: &DynamicNavmeshUpdate,
+    ) -> Result<(), DynamicNavmeshError> {
         match update {
             DynamicNavmeshUpdate::SetCellEnabled { cell_id, enabled } => {
                 self.ensure_cell_exists(cell_id)?;
@@ -621,7 +758,12 @@ impl DynamicNavmeshState {
         Ok(())
     }
 
-    pub fn materialize(&self) -> Result<Navmesh, Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DynamicNavmeshError`] if the enabled subset does not form a
+    /// valid navmesh.
+    pub fn materialize(&self) -> Result<Navmesh, DynamicNavmeshError> {
         let mut source_to_materialized = BTreeMap::new();
         let mut cells = Vec::new();
         for (source_index, cell) in self.base.cells().iter().enumerate() {
@@ -658,7 +800,7 @@ impl DynamicNavmeshState {
         Ok(navmesh)
     }
 
-    fn ensure_cell_exists(&self, cell_id: &str) -> Result<(), Box<dyn Error>> {
+    fn ensure_cell_exists(&self, cell_id: &str) -> Result<(), DynamicNavmeshError> {
         if self
             .base
             .cells()
@@ -667,11 +809,16 @@ impl DynamicNavmeshState {
         {
             Ok(())
         } else {
-            Err(format!("dynamic navmesh update references missing cell '{cell_id}'").into())
+            Err(DynamicNavmeshError::MissingCell {
+                cell_id: cell_id.to_owned(),
+            })
         }
     }
 
-    fn ensure_portal_exists(&self, portal: &DynamicNavmeshPortalKey) -> Result<(), Box<dyn Error>> {
+    fn ensure_portal_exists(
+        &self,
+        portal: &DynamicNavmeshPortalKey,
+    ) -> Result<(), DynamicNavmeshError> {
         if self.base.portals().iter().any(|candidate| {
             let left = &self.base.cells()[candidate.left_cell];
             let right = &self.base.cells()[candidate.right_cell];
@@ -679,16 +826,15 @@ impl DynamicNavmeshState {
         }) {
             Ok(())
         } else {
-            Err(format!(
-                "dynamic navmesh update references missing portal '{}'<->'{}'",
-                portal.left_cell_id(),
-                portal.right_cell_id()
-            )
-            .into())
+            Err(DynamicNavmeshError::MissingPortal {
+                left_cell_id: portal.left_cell_id().to_owned(),
+                right_cell_id: portal.right_cell_id().to_owned(),
+            })
         }
     }
 }
 
+/// How a dynamic prepared query restored a fresh prepared snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DynamicPreparedNavmeshRebuildStatus {
     RebuiltFromMaterializedSnapshot,
@@ -703,6 +849,7 @@ impl DynamicPreparedNavmeshRebuildStatus {
     }
 }
 
+/// Staleness and rebuild bookkeeping from one dynamic prepared query run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicPreparedNavmeshQueryMetadata {
     pub builder_name: &'static str,
@@ -735,7 +882,7 @@ impl DynamicPreparedNavmeshQuery {
         updates: impl IntoIterator<Item = U>,
         query: NavmeshQuery,
         builder: &B,
-    ) -> Result<DynamicPreparedNavmeshQueryResult<B::Map>, Box<dyn Error>>
+    ) -> Result<DynamicPreparedNavmeshQueryResult<B::Map>, DynamicNavmeshError>
     where
         B: PreparedNavmeshBuilder,
         U: Borrow<DynamicNavmeshUpdate>,
@@ -750,7 +897,9 @@ impl DynamicPreparedNavmeshQuery {
 
         let materialized_navmesh = state.materialize()?;
         let raw_result = materialized_navmesh.query(query);
-        let prepared_navmesh = builder.preprocess(&materialized_navmesh)?;
+        let prepared_navmesh = builder
+            .preprocess(&materialized_navmesh)
+            .map_err(|source| DynamicNavmeshError::PreparedRebuild { source })?;
         let rebuilt_prepared_result = prepared_navmesh.query(query);
         state.mark_prepared_rebuilt();
 
@@ -775,6 +924,7 @@ impl DynamicPreparedNavmeshQuery {
     }
 }
 
+/// Expected connectivity kind for dynamic navmesh fixture steps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DynamicNavmeshQueryOutcomeKind {
     Connected,
@@ -783,6 +933,7 @@ pub enum DynamicNavmeshQueryOutcomeKind {
     InvalidGoal,
 }
 
+/// Fixture expectation for a dynamic navmesh connectivity query.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicNavmeshQueryExpectation {
     pub kind: DynamicNavmeshQueryOutcomeKind,
@@ -850,6 +1001,7 @@ impl DynamicNavmeshQueryExpectation {
     }
 }
 
+/// One dynamic availability update plus expected raw and rebuilt query outcomes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshUpdateStep {
     pub step_id: String,
@@ -858,6 +1010,7 @@ pub struct DynamicNavmeshUpdateStep {
     pub expected_rebuilt_prepared_result: DynamicNavmeshQueryExpectation,
 }
 
+/// Dynamic navmesh scenario: base mesh, query, initial disables, and update steps.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshUpdateTrace {
     pub trace_id: String,
@@ -870,7 +1023,13 @@ pub struct DynamicNavmeshUpdateTrace {
 }
 
 impl DynamicNavmeshUpdateTrace {
-    pub fn initial_state(&self) -> Result<DynamicNavmeshState, Box<dyn Error>> {
+    /// Builds the initial dynamic state with fixture-disabled cells and portals.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DynamicNavmeshError`] when the fixture's base navmesh or initial
+    /// disabled availability is invalid.
+    pub fn initial_state(&self) -> Result<DynamicNavmeshState, DynamicNavmeshError> {
         DynamicNavmeshState::with_disabled_availability(
             self.navmesh.clone(),
             self.initial_disabled_cells.clone(),
@@ -879,6 +1038,7 @@ impl DynamicNavmeshUpdateTrace {
     }
 }
 
+/// Pack of dynamic navmesh update traces for harness and correctness tests.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshUpdateTracePack {
     pub pack_id: String,
@@ -886,13 +1046,14 @@ pub struct DynamicNavmeshUpdateTracePack {
     pub traces: Vec<DynamicNavmeshUpdateTrace>,
 }
 
-/// Navmesh search backend over a validated [`Navmesh`] snapshot.
+/// Online navmesh route search over a validated [`Navmesh`] snapshot.
 pub trait NavmeshPathfinder {
     fn name(&self) -> &'static str;
 
     fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult;
 }
 
+/// Correctness oracle for a navmesh fixture (exact path witness or no-path).
 #[derive(Debug, Clone, PartialEq)]
 pub enum NavmeshFixtureOracle {
     ExactPath {
@@ -902,6 +1063,7 @@ pub enum NavmeshFixtureOracle {
     NoPath,
 }
 
+/// Single exact-navmesh correctness fixture with query and oracle.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshFixture {
     pub fixture_id: String,
@@ -911,6 +1073,7 @@ pub struct NavmeshFixture {
     pub oracle: NavmeshFixtureOracle,
 }
 
+/// Embedded pack of exact navmesh correctness fixtures.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshFixturePack {
     pub pack_id: String,
@@ -918,6 +1081,7 @@ pub struct NavmeshFixturePack {
     pub fixtures: Vec<NavmeshFixture>,
 }
 
+/// Named navmesh scenarios for benchmark capture (no oracle required).
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshBenchmarkPack {
     pub pack_id: String,
@@ -925,6 +1089,7 @@ pub struct NavmeshBenchmarkPack {
     pub scenarios: Vec<NavmeshBenchmarkScenario>,
 }
 
+/// One benchmark scenario: mesh, query, and reporting identity fields.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshBenchmarkScenario {
     pub benchmark_path: String,
@@ -943,28 +1108,55 @@ impl NavmeshBenchmarkScenario {
     }
 }
 
-pub fn load_navmesh_fixture_pack() -> Result<NavmeshFixturePack, Box<dyn Error>> {
-    load_navmesh_fixture_pack_from_str(MANIFEST)
+/// Loads the embedded exact navmesh correctness fixture pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when decoding or materialization fails.
+pub fn load_navmesh_fixture_pack() -> Result<NavmeshFixturePack, ArtifactLoadError> {
+    load_navmesh_fixture_pack_from_str(MANIFEST).map_err(|error| {
+        ArtifactLoadError::materialization("navmesh fixture pack", "fixture", error)
+    })
 }
 
-pub fn load_navmesh_benchmark_pack() -> Result<NavmeshBenchmarkPack, Box<dyn Error>> {
-    // For now, we don't have a separate benchmark manifest yet,
-    // but the spec says "define a dedicated exact navmesh benchmark pack".
-    // I'll add a placeholder manifest include once I create the file.
+/// Loads the embedded navmesh benchmark scenario pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when decoding or materialization fails.
+pub fn load_navmesh_benchmark_pack() -> Result<NavmeshBenchmarkPack, ArtifactLoadError> {
     load_navmesh_benchmark_pack_from_str(include_str!(
         "../../fixtures/navmesh_benchmark_pack_v0.toml"
     ))
+    .map_err(|error| {
+        ArtifactLoadError::materialization("navmesh benchmark pack", "scenario", error)
+    })
 }
 
-pub fn load_practical_navmesh_fixture_pack() -> Result<NavmeshFixturePack, Box<dyn Error>> {
+/// Loads the practical/productization navmesh fixture pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when decoding or materialization fails.
+pub fn load_practical_navmesh_fixture_pack() -> Result<NavmeshFixturePack, ArtifactLoadError> {
     load_navmesh_fixture_pack_from_str(include_str!(
         "../../fixtures/practical_navmesh_pack_v0.toml"
     ))
+    .map_err(|error| {
+        ArtifactLoadError::materialization("practical navmesh fixture pack", "fixture", error)
+    })
 }
 
+/// Loads the embedded dynamic navmesh update trace pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when decoding or materialization fails.
 pub fn load_dynamic_navmesh_update_trace_pack()
--> Result<DynamicNavmeshUpdateTracePack, Box<dyn Error>> {
-    load_dynamic_navmesh_update_trace_pack_from_str(DYNAMIC_UPDATE_MANIFEST)
+-> Result<DynamicNavmeshUpdateTracePack, ArtifactLoadError> {
+    load_dynamic_navmesh_update_trace_pack_from_str(DYNAMIC_UPDATE_MANIFEST).map_err(|error| {
+        ArtifactLoadError::materialization("dynamic navmesh update trace pack", "trace", error)
+    })
 }
 
 fn load_navmesh_fixture_pack_from_str(
@@ -1740,7 +1932,13 @@ mod tests {
         );
 
         let error = navmesh.validate().expect_err("invalid portal should fail");
-        assert!(error.to_string().contains("must lie on the boundary"));
+        assert_eq!(
+            error,
+            crate::navmesh::NavmeshValidationError::PortalOutsideCellBoundary {
+                portal_index: 0,
+                cell_id: "left".to_owned(),
+            }
+        );
     }
 
     #[test]

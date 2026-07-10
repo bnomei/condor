@@ -191,7 +191,14 @@ fn render_report(
     blocked_cells: usize,
 ) -> String {
     let diagnostics = inspection.diagnostics;
-    let visited_nodes = inspection.result.stats.visited_nodes;
+    let result = inspection
+        .result
+        .as_ref()
+        .expect("room inspection request should be valid");
+    let bfs_result = bfs_result
+        .as_ref()
+        .expect("room BFS request should be valid");
+    let visited_nodes = result.stats().visited_nodes;
     let stale_pop_rate = percent(diagnostics.stale_pops_skipped, diagnostics.frontier_pops);
     let accepted_relaxation_rate = percent(
         diagnostics.relaxations_accepted,
@@ -271,14 +278,12 @@ Blocked cells: `{blocked_cells}`\n\
         benchmark_reason = scenario.benchmark_reason,
         walkable_cells = walkable_cells,
         blocked_cells = blocked_cells,
-        result_found = inspection.result.is_found(),
-        path_cost = inspection
-            .result
-            .stats
-            .path_cost
+        result_found = result.is_found(),
+        path_cost = result
+            .cost()
             .map_or_else(|| "none".to_string(), |cost| cost.to_string()),
         astar_visited = visited_nodes,
-        bfs_visited = bfs_result.stats.visited_nodes,
+        bfs_visited = bfs_result.stats().visited_nodes,
         frontier_pushes = diagnostics.frontier_pushes,
         frontier_pops = diagnostics.frontier_pops,
         stale_pops_skipped = diagnostics.stale_pops_skipped,

@@ -17,10 +17,12 @@ fn hpa_star_finds_path_on_atlas_map() {
         .preprocess(&scenario.grid)
         .expect("should preprocess");
 
-    let result = map.search(scenario.request);
+    let result = map
+        .search(scenario.request)
+        .expect("test request should be valid");
     assert!(result.is_found());
 
-    let path = result.path.expect("path should exist");
+    let path = result.path().expect("path should exist");
     assert_eq!(path.start(), scenario.request.start);
     assert_eq!(path.goal(), scenario.request.goal);
     assert!(scenario.grid.path_is_walkable(path.steps()));
@@ -42,10 +44,11 @@ fn hpa_star_matches_exact_cost_on_simple_path() {
         .preprocess(&scenario.grid)
         .expect("should preprocess");
 
-    let result = map.search(scenario.request);
+    let result = map
+        .search(scenario.request)
+        .expect("test request should be valid");
     assert!(result.is_found());
 
-    let path = result.path.unwrap();
-    // (11, 3) to (11, 12) is 9 steps
+    let path = result.path().expect("path should exist");
     assert_eq!(path.cost(), 9);
 }

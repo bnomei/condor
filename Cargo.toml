@@ -1,6 +1,6 @@
 [package]
 name = "condor-pathfinding"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.93"
 description = "Rust pathfinding library for grids, polygonal scenes, navmeshes, and replanning."
@@ -27,6 +27,7 @@ ratatui = { version = "0.30.2", default-features = false, features = [
 ] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+thiserror = "2.0.18"
 toml = "0.8.23"
 
 [dev-dependencies]

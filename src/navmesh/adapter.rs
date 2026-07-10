@@ -260,6 +260,7 @@ fn point_on_segment(point: Point2, start: Point2, end: Point2) -> bool {
     dot <= length_sq + EPSILON
 }
 
+/// Equality within the adapter float epsilon used for portal welding.
 pub fn points_equal(left: Point2, right: Point2) -> bool {
     (left.x - right.x).abs() <= EPSILON && (left.y - right.y).abs() <= EPSILON
 }
@@ -271,6 +272,7 @@ fn point_key(point: Point2) -> PointKey {
     }
 }
 
+/// Converts a Condor [`Point2`] into glam's `Vec2` for the Polyanya mesh API.
 pub fn to_external_vec2(point: Point2) -> Vec2 {
     Vec2::new(point.x as f32, point.y as f32)
 }

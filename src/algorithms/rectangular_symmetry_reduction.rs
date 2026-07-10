@@ -26,23 +26,24 @@ impl Pathfinder for RectangularSymmetryReduction {
     }
 
     fn search(&self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(grid, request)?;
         let Some(start_index) = grid.index_of(request.start) else {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         };
         let Some(goal_index) = grid.index_of(request.goal) else {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         };
 
         if !grid.is_walkable(request.start) || !grid.is_walkable(request.goal) {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         }
 
         if !grid.is_reachable(request.start, request.goal) {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         }
 
         if request.start == request.goal {
-            return SearchResult::found(
+            return crate::search::found(
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
             );
@@ -50,10 +51,10 @@ impl Pathfinder for RectangularSymmetryReduction {
 
         let decomposition = RoomDecomposition::new(grid);
         let Some(start_room_id) = decomposition.room_id(start_index) else {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         };
         let Some(goal_room_id) = decomposition.room_id(goal_index) else {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         };
         let start_room = decomposition.room(start_room_id);
         let goal_room = decomposition.room(goal_room_id);
@@ -64,7 +65,7 @@ impl Pathfinder for RectangularSymmetryReduction {
             if cost > manhattan_distance(request.start, request.goal) {
                 return Dijkstra.search(grid, request);
             }
-            return SearchResult::found(
+            return crate::search::found(
                 Path::from_steps_with_cost(steps, cost).expect("path contains at least one point"),
                 1,
             );
@@ -149,10 +150,10 @@ impl Pathfinder for RectangularSymmetryReduction {
         }
 
         if best_costs[goal_index] == usize::MAX {
-            return SearchResult::not_found(visited_nodes);
+            return crate::search::not_found(visited_nodes);
         }
 
-        SearchResult::found(
+        crate::search::found(
             reconstruct_path(grid, request.start, goal_index, &parents),
             visited_nodes,
         )
@@ -777,25 +778,42 @@ mod tests {
     #[test]
     fn charges_per_cell_traversal_cost_matching_dijkstra() {
         let mut grid = Grid::new(8, 1).expect("grid dimensions are valid");
-        assert_eq!(grid.set_traversal_cost(Point::new(4, 0), 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(4, 0), 5), Ok(()));
 
         let request = SearchRequest::new(Point::new(0, 0), Point::new(7, 0));
         let result = RectangularSymmetryReduction.search(&grid, request);
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(11));
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(11)
+        );
 
-        let path = result.path.expect("path should exist");
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         let manual: usize = path
             .steps()
             .iter()
             .skip(1)
             .map(|p| grid.traversal_cost(*p).expect("walkable cell has cost"))
             .sum();
-        assert_eq!(Some(manual), result.stats.path_cost);
+        assert_eq!(
+            Some(manual),
+            result.as_ref().expect("valid search request").cost()
+        );
 
-        let dijkstra_cost = crate::Dijkstra.search(&grid, request).stats.path_cost;
-        assert_eq!(result.stats.path_cost, dijkstra_cost);
+        let dijkstra_cost = crate::Dijkstra
+            .search(&grid, request)
+            .as_ref()
+            .expect("valid search request")
+            .cost();
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            dijkstra_cost
+        );
     }
 
     #[test]
@@ -803,7 +821,8 @@ mod tests {
         let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
-                assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
+                grid.set_cell(Point::new(2, y), Cell::Blocked)
+                    .expect("valid grid edit");
             }
         }
 
@@ -813,10 +832,17 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(8));
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(8)
+        );
 
-        let path = result.path.expect("path should exist");
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert_eq!(path.start(), Point::new(0, 0));
         assert_eq!(path.goal(), Point::new(4, 4));
         assert!(path.steps().contains(&Point::new(2, 2)));
@@ -826,7 +852,8 @@ mod tests {
     fn reports_when_no_path_exists() {
         let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
-            assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
+            grid.set_cell(Point::new(x, 1), Cell::Blocked)
+                .expect("valid grid edit");
         }
 
         let rsr = RectangularSymmetryReduction;
@@ -835,9 +862,16 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
         );
 
-        assert!(!result.is_found());
-        assert_eq!(result.stats.path_cost, None);
-        assert!(result.stats.visited_nodes > 0);
+        assert!(!result.as_ref().expect("valid search request").is_found());
+        assert_eq!(result.as_ref().expect("valid search request").cost(), None);
+        assert!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes
+                > 0
+        );
     }
 
     #[test]
@@ -849,26 +883,44 @@ mod tests {
             SearchRequest::new(Point::new(1, 1), Point::new(4, 3)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(5));
-        assert_eq!(result.stats.visited_nodes, 1);
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(5)
+        );
+        assert_eq!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes,
+            1
+        );
     }
 
     #[test]
     fn same_room_weighted_route_matches_dijkstra() {
         let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
-        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 100), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 100), Ok(()));
 
         let request = SearchRequest::new(Point::new(0, 1), Point::new(2, 1));
         let result = RectangularSymmetryReduction.search(&grid, request);
         let dijkstra = crate::Dijkstra.search(&grid, request);
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(4));
-        assert_eq!(result.stats.path_cost, dijkstra.stats.path_cost);
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(4)
+        );
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            dijkstra.as_ref().expect("valid search request").cost()
+        );
         assert!(
             !result
-                .path
+                .as_ref()
+                .expect("valid search request")
+                .path()
                 .expect("path should exist")
                 .steps()
                 .contains(&Point::new(1, 1))
@@ -880,7 +932,8 @@ mod tests {
         let mut grid = Grid::new(8, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
-                assert!(grid.set_cell(Point::new(4, y), Cell::Blocked));
+                grid.set_cell(Point::new(4, y), Cell::Blocked)
+                    .expect("valid grid edit");
             }
         }
 
@@ -890,10 +943,17 @@ mod tests {
             SearchRequest::new(Point::new(1, 1), Point::new(6, 3)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(7));
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(7)
+        );
 
-        let path = result.path.expect("path should exist");
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert_eq!(path.start(), Point::new(1, 1));
         assert_eq!(path.goal(), Point::new(6, 3));
         assert!(path.steps().contains(&Point::new(4, 2)));

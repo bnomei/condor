@@ -404,7 +404,7 @@ fn capture_grid_report_for_pack(
         .zip(resolved_estimates.iter())
         .map(|(scenario, resolved_benchmark)| {
             let benchmark_id = resolved_benchmark.benchmark_id.clone();
-            let result = algorithm.search(&scenario.grid, scenario.request);
+            let result = algorithm.search(&scenario.grid, scenario.request)?;
             let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
             let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
 
@@ -421,8 +421,8 @@ fn capture_grid_report_for_pack(
                 cost_model: scenario.cost_model.clone(),
                 benchmark_reason: scenario.benchmark_reason.clone(),
                 result_found: result.is_found(),
-                path_cost: result.stats.path_cost.map(|cost| cost as f64),
-                visited_nodes: result.stats.visited_nodes,
+                path_cost: result.cost().map(|cost| cost as f64),
+                visited_nodes: result.visited_nodes(),
                 timing_ns: TimingNs {
                     slope_point_estimate: slope.point_estimate,
                     slope_confidence_lower: slope.confidence_interval.lower_bound,
@@ -475,7 +475,7 @@ fn capture_continuous_report_for_pack(
         .zip(resolved_estimates.iter())
         .map(|(fixture, resolved_benchmark)| {
             let benchmark_id = resolved_benchmark.benchmark_id.clone();
-            let result = algorithm.search_polygon(&fixture.scene, fixture.request);
+            let result = algorithm.search_polygon(&fixture.scene, fixture.request)?;
             let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
             let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
 
@@ -492,8 +492,8 @@ fn capture_continuous_report_for_pack(
                 cost_model: "euclidean-exact".to_string(),
                 benchmark_reason: fixture.benchmark_reason(),
                 result_found: result.is_found(),
-                path_cost: result.stats.path_cost,
-                visited_nodes: result.stats.visited_nodes,
+                path_cost: result.cost(),
+                visited_nodes: result.visited_nodes(),
                 timing_ns: TimingNs {
                     slope_point_estimate: slope.point_estimate,
                     slope_confidence_lower: slope.confidence_interval.lower_bound,
@@ -545,7 +545,7 @@ fn capture_navmesh_report_for_pack(
         .zip(resolved_estimates.iter())
         .map(|(scenario, resolved_benchmark)| {
             let benchmark_id = resolved_benchmark.benchmark_id.clone();
-            let result = algorithm.search_navmesh(&scenario.navmesh, scenario.query);
+            let result = algorithm.search_navmesh(&scenario.navmesh, scenario.query)?;
             let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
             let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
 
@@ -562,8 +562,8 @@ fn capture_navmesh_report_for_pack(
                 cost_model: "euclidean-exact".to_string(),
                 benchmark_reason: scenario.benchmark_reason.clone(),
                 result_found: result.is_found(),
-                path_cost: result.stats.path_cost,
-                visited_nodes: result.stats.visited_nodes,
+                path_cost: result.cost(),
+                visited_nodes: result.visited_nodes(),
                 timing_ns: TimingNs {
                     slope_point_estimate: slope.point_estimate,
                     slope_confidence_lower: slope.confidence_interval.lower_bound,
@@ -615,7 +615,7 @@ fn capture_any_angle_report_for_pack(
         .zip(resolved_estimates.iter())
         .map(|(scenario, resolved_benchmark)| {
             let benchmark_id = resolved_benchmark.benchmark_id.clone();
-            let result = algorithm.search_any_angle(&scenario.grid, scenario.request);
+            let result = algorithm.search_any_angle(&scenario.grid, scenario.request)?;
             let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
             let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
 
@@ -632,8 +632,8 @@ fn capture_any_angle_report_for_pack(
                 cost_model: "euclidean-exact".to_string(),
                 benchmark_reason: scenario.benchmark_reason.clone(),
                 result_found: result.is_found(),
-                path_cost: result.stats.path_cost,
-                visited_nodes: result.stats.visited_nodes,
+                path_cost: result.cost(),
+                visited_nodes: result.visited_nodes(),
                 timing_ns: TimingNs {
                     slope_point_estimate: slope.point_estimate,
                     slope_confidence_lower: slope.confidence_interval.lower_bound,

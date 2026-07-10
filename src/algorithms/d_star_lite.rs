@@ -1,4 +1,8 @@
-//! Dynamic grid replanning entrypoint backed by the Lifelong Planning A* implementation.
+//! Dynamic grid replanning entrypoint backed by Lifelong Planning A*.
+//!
+//! Public name matches the D* Lite product surface; implementation reuses
+//! [`LifelongPlanningAStar`] state (`g`/`rhs` + priority queue) under the
+//! [`GridReplanner`] lifecycle.
 //!
 //! # Examples
 //!
@@ -8,18 +12,18 @@
 //! let mut replanner = DStarLite::default();
 //! let grid = Grid::new(3, 3).expect("grid dimensions are valid");
 //! let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
-//! let initial = replanner.initialize(&grid, request);
+//! let initial = replanner.initialize(&grid, request).expect("request is valid");
 //! assert!(initial.is_found());
 //! ```
 use crate::algorithms::lifelong_planning_astar::LifelongPlanningAStar;
 use crate::{
-    grid::{Grid, GridTraversalCostError},
+    grid::{Grid, GridEditError},
     point::Point,
     replanning::GridReplanner,
     search::{SearchRequest, SearchResult},
 };
 
-/// Grid replanner exposing the D* Lite flavor of lifelong planning A*.
+/// Grid replanner exposing the D* Lite product name over LPA* state.
 pub struct DStarLite {
     replanner: LifelongPlanningAStar,
 }
@@ -52,7 +56,7 @@ impl GridReplanner for DStarLite {
         self.replanner.update_cell(point, cell)
     }
 
-    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError> {
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError> {
         self.replanner.update_cost(point, cost)
     }
 

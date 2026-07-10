@@ -216,9 +216,10 @@ fn benchmark_pathfinder_refs<P: Pathfinder + Copy>(
         let benchmark_id = scenario.benchmark_id(pathfinder.name());
         c.bench_function(&benchmark_id, |bencher| {
             bencher.iter(|| {
-                let result =
-                    pathfinder.search(black_box(&scenario.grid), black_box(scenario.request));
-                black_box((result.stats.path_cost, result.stats.visited_nodes));
+                let result = pathfinder
+                    .search(black_box(&scenario.grid), black_box(scenario.request))
+                    .expect("benchmark grid request should be valid");
+                black_box((result.cost(), result.stats().visited_nodes));
             });
         });
     }
@@ -233,9 +234,10 @@ fn benchmark_polygon_pathfinder<P: PolygonPathfinder + Copy>(
         let benchmark_id = fixture.benchmark_id(pathfinder.name());
         c.bench_function(&benchmark_id, |bencher| {
             bencher.iter(|| {
-                let result =
-                    pathfinder.search(black_box(&fixture.scene), black_box(fixture.request));
-                black_box((result.stats.path_cost, result.stats.visited_nodes));
+                let result = pathfinder
+                    .search(black_box(&fixture.scene), black_box(fixture.request))
+                    .expect("benchmark polygon request should be valid");
+                black_box((result.cost(), result.stats().visited_nodes));
             });
         });
     }
@@ -250,9 +252,10 @@ fn benchmark_navmesh_pathfinder<P: NavmeshPathfinder + Copy>(
         let benchmark_id = scenario.benchmark_id(pathfinder.name());
         c.bench_function(&benchmark_id, |bencher| {
             bencher.iter(|| {
-                let result =
-                    pathfinder.search(black_box(&scenario.navmesh), black_box(scenario.query));
-                black_box((result.stats.path_cost, result.stats.visited_nodes));
+                let result = pathfinder
+                    .search(black_box(&scenario.navmesh), black_box(scenario.query))
+                    .expect("benchmark navmesh request should be valid");
+                black_box((result.cost(), result.stats().visited_nodes));
             });
         });
     }
@@ -283,8 +286,10 @@ fn benchmark_prepared_navmesh_pathfinder<B>(
         let query_id = scenario.benchmark_id(builder.name());
         c.bench_function(&query_id, |bencher| {
             bencher.iter(|| {
-                let result = prepared.search(black_box(scenario.query));
-                black_box((result.stats.path_cost, result.stats.visited_nodes));
+                let result = prepared
+                    .search(black_box(scenario.query))
+                    .expect("prepared benchmark navmesh request should be valid");
+                black_box((result.cost(), result.stats().visited_nodes));
             });
         });
     }
@@ -369,9 +374,10 @@ fn benchmark_any_angle_pathfinder<P: AnyAnglePathfinder + Copy>(
         let benchmark_id = scenario.benchmark_id(pathfinder.name());
         c.bench_function(&benchmark_id, |bencher| {
             bencher.iter(|| {
-                let result =
-                    pathfinder.search(black_box(&scenario.grid), black_box(scenario.request));
-                black_box((result.stats.path_cost, result.stats.visited_nodes));
+                let result = pathfinder
+                    .search(black_box(&scenario.grid), black_box(scenario.request))
+                    .expect("benchmark any-angle request should be valid");
+                black_box((result.cost(), result.stats().visited_nodes));
             });
         });
     }
@@ -400,8 +406,10 @@ fn benchmark_hierarchical_pathfinder(
         let query_id = scenario.benchmark_id("hpa-star");
         c.bench_function(&query_id, |bencher| {
             bencher.iter(|| {
-                let result = prepared.search(black_box(scenario.request));
-                black_box((result.stats.path_cost, result.stats.visited_nodes));
+                let result = prepared
+                    .search(black_box(scenario.request))
+                    .expect("prepared benchmark grid request should be valid");
+                black_box((result.cost(), result.stats().visited_nodes));
             });
         });
     }

@@ -8,10 +8,11 @@
 //! adds `update_goal` for moving-goal traces.
 
 use crate::{
-    grid::{Cell, Grid, GridTraversalCostError},
+    ArtifactLoadError,
+    grid::{Cell, Grid, GridEditError},
     point::Point,
     polygonal::Point2,
-    search::{SearchRequest, SearchResult},
+    search::{SearchOutcome, SearchRequest, SearchResult},
 };
 use serde::{Deserialize, Serialize};
 use std::{collections::VecDeque, error::Error, fmt};
@@ -29,46 +30,68 @@ pub trait GridReplanner {
     fn update_cell(&mut self, point: Point, cell: Cell);
 
     /// Record a traversal-cost change; takes effect on the next [`Self::replan`].
-    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError>;
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError>;
 
     /// Recompute the shortest path, reusing prior search state when possible.
     fn replan(&mut self) -> SearchResult;
 }
 
-pub fn load_replan_trace_pack() -> Result<UpdateTrace, Box<dyn std::error::Error>> {
+/// Loads the embedded discrete replan trace pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the TOML is malformed or uses an
+/// unsupported format version.
+pub fn load_replan_trace_pack() -> Result<UpdateTrace, ArtifactLoadError> {
+    const ARTIFACT: &str = "replan trace pack";
     let manifest = include_str!("../fixtures/replan_trace_pack_v0.toml");
-    let pack: UpdateTrace = toml::from_str(manifest)?;
+    let pack: UpdateTrace =
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
     if pack.format_version != 1 {
-        return Err(format!(
-            "unexpected replan trace-pack format version: {}",
-            pack.format_version
-        )
-        .into());
+        return Err(ArtifactLoadError::invalid(
+            ARTIFACT,
+            format!(
+                "unexpected replan trace-pack format version: {}",
+                pack.format_version
+            ),
+        ));
     }
     Ok(pack)
 }
 
 /// Story-scale replan pack with thesis / anti-thesis families (`docs/abc-corpus-v0.md`).
-pub fn load_replan_story_pack() -> Result<StoryReplanPack, Box<dyn std::error::Error>> {
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the TOML is malformed, its version is
+/// unsupported, or the story corpus is incomplete.
+pub fn load_replan_story_pack() -> Result<StoryReplanPack, ArtifactLoadError> {
+    const ARTIFACT: &str = "replan story pack";
     let manifest = include_str!("../fixtures/replan_story_pack_v0.toml");
-    let pack: StoryReplanPack = toml::from_str(manifest)?;
+    let pack: StoryReplanPack =
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
     if pack.format_version != 1 {
-        return Err(format!(
-            "unexpected replan story-pack format version: {}",
-            pack.format_version
-        )
-        .into());
+        return Err(ArtifactLoadError::invalid(
+            ARTIFACT,
+            format!(
+                "unexpected replan story-pack format version: {}",
+                pack.format_version
+            ),
+        ));
     }
     if pack.traces.len() < 12 {
-        return Err(format!(
-            "replan story pack needs ≥12 traces, found {}",
-            pack.traces.len()
-        )
-        .into());
+        return Err(ArtifactLoadError::invalid(
+            ARTIFACT,
+            format!(
+                "replan story pack needs ≥12 traces, found {}",
+                pack.traces.len()
+            ),
+        ));
     }
     Ok(pack)
 }
 
+/// Embedded discrete replan pack: shared dimensions and ordered update steps.
 #[derive(Debug, Clone, Deserialize)]
 pub struct UpdateTrace {
     pub pack_id: String,
@@ -76,6 +99,7 @@ pub struct UpdateTrace {
     pub traces: Vec<ReplanTrace>,
 }
 
+/// One discrete replan scenario: initial map, start/goal, and stepped deltas.
 #[derive(Debug, Clone, Deserialize)]
 pub struct ReplanTrace {
     pub trace_id: String,
@@ -96,6 +120,7 @@ pub struct StoryReplanPack {
     pub traces: Vec<StoryReplanTrace>,
 }
 
+/// Story-tagged replan trace with family, role, and generator metadata.
 #[derive(Debug, Clone, Deserialize)]
 pub struct StoryReplanTrace {
     pub trace_id: String,
@@ -124,17 +149,28 @@ fn default_open_field() -> String {
 
 impl StoryReplanTrace {
     /// Materialize the initial grid for this story trace.
-    pub fn initial_grid(&self) -> Result<Grid, Box<dyn Error>> {
-        let mut grid = Grid::new(self.width, self.height)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ArtifactLoadError`] when dimensions or an initially blocked
+    /// point violate the grid contract.
+    pub fn initial_grid(&self) -> Result<Grid, ArtifactLoadError> {
+        let mut grid = Grid::new(self.width, self.height).map_err(|error| {
+            ArtifactLoadError::materialization(
+                "replan story trace",
+                "initial grid",
+                Box::new(error),
+            )
+        })?;
         for point in &self.initial_blocked {
             let p = Point::new(point[0], point[1]);
-            if !grid.set_cell(p, Cell::Blocked) {
-                return Err(format!(
-                    "invalid initial_blocked cell {:?} on {}",
-                    point, self.trace_id
+            grid.set_cell(p, Cell::Blocked).map_err(|error| {
+                ArtifactLoadError::materialization(
+                    "replan story trace",
+                    "initial blocked cells",
+                    Box::new(error),
                 )
-                .into());
-            }
+            })?;
         }
         Ok(grid)
     }
@@ -148,6 +184,7 @@ impl StoryReplanTrace {
     }
 }
 
+/// One replan step: optional cell/cost deltas and an optional expected path cost.
 #[derive(Debug, Clone, Deserialize)]
 pub struct TraceStep {
     #[serde(default)]
@@ -157,18 +194,21 @@ pub struct TraceStep {
     pub expected_cost: Option<usize>,
 }
 
+/// Walkability change applied between replan steps.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CellUpdate {
     pub point: [usize; 2],
     pub cell: ReplanCellKind,
 }
 
+/// Per-cell traversal cost change applied between replan steps.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CostUpdate {
     pub point: [usize; 2],
     pub cost: usize,
 }
 
+/// TOML/JSON encoding of open vs blocked cells in replan fixtures.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ReplanCellKind {
@@ -185,9 +225,11 @@ impl From<ReplanCellKind> for Cell {
     }
 }
 
+/// Cost model for continuous polylines over a discrete weighted grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum InterpolatedTraversalCostModel {
+    /// Segment length weighted by the traversal costs of crossed cells (v0).
     CellLengthWeightedV0,
 }
 
@@ -205,42 +247,25 @@ impl InterpolatedSearchRequest {
     }
 }
 
+/// Continuous polyline over a grid with an associated traversal cost.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InterpolatedPath {
     points: Vec<Point2>,
     cost: f64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct InterpolatedPathBuildError {
-    message: &'static str,
+/// Interpolated path construction failed (empty point list).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum InterpolatedPathBuildError {
+    #[error("interpolated paths must contain at least one point")]
+    Empty,
 }
-
-impl InterpolatedPathBuildError {
-    const fn new(message: &'static str) -> Self {
-        Self { message }
-    }
-
-    #[must_use]
-    pub const fn message(self) -> &'static str {
-        self.message
-    }
-}
-
-impl fmt::Display for InterpolatedPathBuildError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message)
-    }
-}
-
-impl Error for InterpolatedPathBuildError {}
 
 impl InterpolatedPath {
     pub fn from_points(points: Vec<Point2>, cost: f64) -> Result<Self, InterpolatedPathBuildError> {
         if points.is_empty() {
-            return Err(InterpolatedPathBuildError::new(
-                "interpolated paths must contain at least one point",
-            ));
+            return Err(InterpolatedPathBuildError::Empty);
         }
         Ok(Self { points, cost })
     }
@@ -275,34 +300,54 @@ impl InterpolatedPath {
     }
 }
 
+/// Work counters for one interpolated search or replan.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 pub struct InterpolatedSearchStats {
     pub visited_nodes: usize,
-    pub path_cost: Option<f64>,
 }
 
-/// Interpolated search outcome, including partial and fallback path lanes.
+/// Path quality returned by an interpolated search (full, partial, or fallback).
 #[derive(Debug, Clone, PartialEq)]
-pub enum InterpolatedSearchResult {
-    Found {
-        path: InterpolatedPath,
-        stats: InterpolatedSearchStats,
-    },
-    PartialPath {
-        path: InterpolatedPath,
-        stats: InterpolatedSearchStats,
-    },
-    Fallback {
-        path: InterpolatedPath,
-        stats: InterpolatedSearchStats,
-    },
-    NoPath {
-        stats: InterpolatedSearchStats,
-    },
-    InvalidStart,
-    InvalidGoal,
+pub enum InterpolatedPathOutcome {
+    Found(InterpolatedPath),
+    PartialPath(InterpolatedPath),
+    Fallback(InterpolatedPath),
 }
 
+/// Invalid interpolated-search request.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum InterpolatedSearchError {
+    InvalidStart { point: Point2 },
+    InvalidGoal { point: Point2 },
+    NotInitialized,
+}
+
+impl fmt::Display for InterpolatedSearchError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidStart { point } => {
+                write!(formatter, "invalid interpolated start: {point:?}")
+            }
+            Self::InvalidGoal { point } => {
+                write!(formatter, "invalid interpolated goal: {point:?}")
+            }
+            Self::NotInitialized => {
+                formatter.write_str("interpolated replanner is not initialized")
+            }
+        }
+    }
+}
+
+impl Error for InterpolatedSearchError {}
+
+/// Found/no-path outcome carrying an [`InterpolatedPathOutcome`] and stats.
+pub type InterpolatedSearchOutcome =
+    SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats>;
+/// Validation error or search outcome for the interpolated lane.
+pub type InterpolatedSearchResult = Result<InterpolatedSearchOutcome, InterpolatedSearchError>;
+
+/// Discriminant for [`InterpolatedPathOutcome`] without owning the path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterpolatedPathOutcomeKind {
     Found,
@@ -310,6 +355,7 @@ pub enum InterpolatedPathOutcomeKind {
     Fallback,
 }
 
+/// Borrowed view of a successful interpolated path plus its stats.
 #[derive(Debug, Clone, Copy)]
 pub struct InterpolatedPathOutcomeRef<'a> {
     kind: InterpolatedPathOutcomeKind,
@@ -357,77 +403,75 @@ impl<'a> InterpolatedPathOutcomeRef<'a> {
     }
 }
 
-impl InterpolatedSearchResult {
+impl InterpolatedPathOutcome {
     #[must_use]
-    pub fn found(path: InterpolatedPath, visited_nodes: usize) -> Self {
-        let path_cost = path.cost();
-        Self::Found {
-            path,
-            stats: InterpolatedSearchStats {
-                visited_nodes,
-                path_cost: Some(path_cost),
-            },
+    pub const fn kind(&self) -> InterpolatedPathOutcomeKind {
+        match self {
+            Self::Found(_) => InterpolatedPathOutcomeKind::Found,
+            Self::PartialPath(_) => InterpolatedPathOutcomeKind::PartialPath,
+            Self::Fallback(_) => InterpolatedPathOutcomeKind::Fallback,
         }
     }
 
     #[must_use]
-    pub fn partial(path: InterpolatedPath, visited_nodes: usize) -> Self {
-        let path_cost = path.cost();
-        Self::PartialPath {
-            path,
-            stats: InterpolatedSearchStats {
-                visited_nodes,
-                path_cost: Some(path_cost),
-            },
+    pub const fn path(&self) -> &InterpolatedPath {
+        match self {
+            Self::Found(path) | Self::PartialPath(path) | Self::Fallback(path) => path,
         }
     }
+}
 
-    #[must_use]
-    pub fn fallback(path: InterpolatedPath, visited_nodes: usize) -> Self {
-        let path_cost = path.cost();
-        Self::Fallback {
-            path,
-            stats: InterpolatedSearchStats {
-                visited_nodes,
-                path_cost: Some(path_cost),
-            },
-        }
-    }
+pub(crate) fn interpolated_found(
+    path: InterpolatedPath,
+    visited_nodes: usize,
+) -> InterpolatedSearchResult {
+    Ok(SearchOutcome::found(
+        InterpolatedPathOutcome::Found(path),
+        InterpolatedSearchStats { visited_nodes },
+    ))
+}
 
-    #[must_use]
-    pub const fn not_found(visited_nodes: usize) -> Self {
-        Self::NoPath {
-            stats: InterpolatedSearchStats {
-                visited_nodes,
-                path_cost: None,
-            },
-        }
-    }
+pub(crate) fn interpolated_partial(
+    path: InterpolatedPath,
+    visited_nodes: usize,
+) -> InterpolatedSearchResult {
+    Ok(SearchOutcome::found(
+        InterpolatedPathOutcome::PartialPath(path),
+        InterpolatedSearchStats { visited_nodes },
+    ))
+}
 
-    #[must_use]
-    pub const fn invalid_start() -> Self {
-        Self::InvalidStart
-    }
+pub(crate) fn interpolated_fallback(
+    path: InterpolatedPath,
+    visited_nodes: usize,
+) -> InterpolatedSearchResult {
+    Ok(SearchOutcome::found(
+        InterpolatedPathOutcome::Fallback(path),
+        InterpolatedSearchStats { visited_nodes },
+    ))
+}
 
-    #[must_use]
-    pub const fn invalid_goal() -> Self {
-        Self::InvalidGoal
-    }
+pub(crate) const fn interpolated_not_found(visited_nodes: usize) -> InterpolatedSearchResult {
+    Ok(SearchOutcome::no_path(InterpolatedSearchStats {
+        visited_nodes,
+    }))
+}
 
+impl InterpolatedSearchOutcome {
     #[must_use]
-    pub fn is_found(&self) -> bool {
-        matches!(self, Self::Found { .. })
+    pub fn cost(&self) -> Option<f64> {
+        self.path().map(|outcome| outcome.path().cost())
     }
 
     #[must_use]
     pub fn expected_kind(&self) -> InterpolatedExpectedKind {
         match self {
-            Self::Found { .. } => InterpolatedExpectedKind::Found,
-            Self::PartialPath { .. } => InterpolatedExpectedKind::PartialPath,
-            Self::Fallback { .. } => InterpolatedExpectedKind::Fallback,
+            Self::Found { path, .. } => match path {
+                InterpolatedPathOutcome::Found(_) => InterpolatedExpectedKind::Found,
+                InterpolatedPathOutcome::PartialPath(_) => InterpolatedExpectedKind::PartialPath,
+                InterpolatedPathOutcome::Fallback(_) => InterpolatedExpectedKind::Fallback,
+            },
             Self::NoPath { .. } => InterpolatedExpectedKind::NoPath,
-            Self::InvalidStart => InterpolatedExpectedKind::InvalidStart,
-            Self::InvalidGoal => InterpolatedExpectedKind::InvalidGoal,
         }
     }
 
@@ -435,32 +479,11 @@ impl InterpolatedSearchResult {
     pub fn path_outcome(&self) -> Option<InterpolatedPathOutcomeRef<'_>> {
         match self {
             Self::Found { path, stats } => Some(InterpolatedPathOutcomeRef {
-                kind: InterpolatedPathOutcomeKind::Found,
-                path,
+                kind: path.kind(),
+                path: path.path(),
                 stats,
             }),
-            Self::PartialPath { path, stats } => Some(InterpolatedPathOutcomeRef {
-                kind: InterpolatedPathOutcomeKind::PartialPath,
-                path,
-                stats,
-            }),
-            Self::Fallback { path, stats } => Some(InterpolatedPathOutcomeRef {
-                kind: InterpolatedPathOutcomeKind::Fallback,
-                path,
-                stats,
-            }),
-            Self::NoPath { .. } | Self::InvalidStart | Self::InvalidGoal => None,
-        }
-    }
-
-    #[must_use]
-    pub fn stats(&self) -> Option<&InterpolatedSearchStats> {
-        match self {
-            Self::Found { stats, .. }
-            | Self::PartialPath { stats, .. }
-            | Self::Fallback { stats, .. }
-            | Self::NoPath { stats } => Some(stats),
-            Self::InvalidStart | Self::InvalidGoal => None,
+            Self::NoPath { .. } => None,
         }
     }
 }
@@ -477,7 +500,7 @@ pub trait InterpolatedGridReplanner {
 
     fn update_cell(&mut self, point: Point, cell: Cell);
 
-    fn update_cost(&mut self, point: Point, cost: usize) -> Result<bool, GridTraversalCostError>;
+    fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError>;
 
     fn replan(&mut self) -> InterpolatedSearchResult;
 }
@@ -487,6 +510,7 @@ pub trait InterpolatedMovingGoalReplanner: InterpolatedGridReplanner {
     fn update_goal(&mut self, goal: Point2);
 }
 
+/// Connectivity probe for fractional endpoints mapped onto discrete cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterpolatedQueryResult {
     Connected { start_cell: Point, goal_cell: Point },
@@ -495,6 +519,7 @@ pub enum InterpolatedQueryResult {
     InvalidGoal,
 }
 
+/// Maps fractional start/goal onto cells and tests 4-connected reachability.
 #[must_use]
 pub fn query_interpolated_grid(
     grid: &Grid,
@@ -520,6 +545,7 @@ pub fn query_interpolated_grid(
     }
 }
 
+/// Total cost of a continuous polyline under `cost_model`, if every segment is valid.
 #[must_use]
 pub fn interpolated_path_cost(
     grid: &Grid,
@@ -538,6 +564,7 @@ pub fn interpolated_path_cost(
     })
 }
 
+/// Cost of one continuous segment under `cost_model`, if both ends map onto the grid.
 #[must_use]
 pub fn interpolated_segment_cost(
     grid: &Grid,
@@ -552,62 +579,103 @@ pub fn interpolated_segment_cost(
     }
 }
 
+/// Loads the embedded fixed-goal interpolated replan trace pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the TOML is malformed or the format
+/// version is unsupported.
 pub fn load_interpolated_replan_trace_pack()
--> Result<InterpolatedUpdateTracePack, Box<dyn std::error::Error>> {
+-> Result<InterpolatedUpdateTracePack, ArtifactLoadError> {
+    const ARTIFACT: &str = "interpolated replan trace pack";
     let manifest = include_str!("../fixtures/interpolated_replan_trace_pack_v0.toml");
-    let pack: InterpolatedUpdateTracePack = toml::from_str(manifest)?;
+    let pack: InterpolatedUpdateTracePack =
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
     if pack.format_version != 1 {
-        return Err(format!(
-            "unexpected interpolated replan trace-pack format version: {}",
-            pack.format_version
-        )
-        .into());
+        return Err(ArtifactLoadError::invalid(
+            ARTIFACT,
+            format!(
+                "unexpected interpolated replan trace-pack format version: {}",
+                pack.format_version
+            ),
+        ));
     }
     Ok(pack)
 }
 
+/// Loads the embedded moving-goal interpolated replan trace pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the TOML is malformed or the format
+/// version is unsupported.
 pub fn load_interpolated_moving_goal_replan_trace_pack()
--> Result<InterpolatedMovingGoalTracePack, Box<dyn std::error::Error>> {
+-> Result<InterpolatedMovingGoalTracePack, ArtifactLoadError> {
+    const ARTIFACT: &str = "interpolated moving-goal replan trace pack";
     let manifest = include_str!("../fixtures/interpolated_moving_goal_replan_trace_pack_v0.toml");
-    let pack: InterpolatedMovingGoalTracePack = toml::from_str(manifest)?;
+    let pack: InterpolatedMovingGoalTracePack =
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
     if pack.format_version != 1 {
-        return Err(format!(
-            "unexpected interpolated moving-goal replan trace-pack format version: {}",
-            pack.format_version
-        )
-        .into());
+        return Err(ArtifactLoadError::invalid(
+            ARTIFACT,
+            format!(
+                "unexpected interpolated moving-goal replan trace-pack format version: {}",
+                pack.format_version
+            ),
+        ));
     }
     Ok(pack)
 }
 
+/// Loads the embedded partial-path interpolated replan trace pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the TOML is malformed or the format
+/// version is unsupported.
 pub fn load_interpolated_partial_path_replan_trace_pack()
--> Result<InterpolatedPartialPathTracePack, Box<dyn std::error::Error>> {
+-> Result<InterpolatedPartialPathTracePack, ArtifactLoadError> {
+    const ARTIFACT: &str = "interpolated partial-path replan trace pack";
     let manifest = include_str!("../fixtures/interpolated_partial_path_replan_trace_pack_v0.toml");
-    let pack: InterpolatedPartialPathTracePack = toml::from_str(manifest)?;
+    let pack: InterpolatedPartialPathTracePack =
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
     if pack.format_version != 1 {
-        return Err(format!(
-            "unexpected interpolated partial-path replan trace-pack format version: {}",
-            pack.format_version
-        )
-        .into());
+        return Err(ArtifactLoadError::invalid(
+            ARTIFACT,
+            format!(
+                "unexpected interpolated partial-path replan trace-pack format version: {}",
+                pack.format_version
+            ),
+        ));
     }
     Ok(pack)
 }
 
+/// Loads the embedded fallback interpolated replan trace pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the TOML is malformed or the format
+/// version is unsupported.
 pub fn load_interpolated_fallback_replan_trace_pack()
--> Result<InterpolatedFallbackTracePack, Box<dyn std::error::Error>> {
+-> Result<InterpolatedFallbackTracePack, ArtifactLoadError> {
+    const ARTIFACT: &str = "interpolated fallback replan trace pack";
     let manifest = include_str!("../fixtures/interpolated_fallback_replan_trace_pack_v0.toml");
-    let pack: InterpolatedFallbackTracePack = toml::from_str(manifest)?;
+    let pack: InterpolatedFallbackTracePack =
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
     if pack.format_version != 1 {
-        return Err(format!(
-            "unexpected interpolated fallback replan trace-pack format version: {}",
-            pack.format_version
-        )
-        .into());
+        return Err(ArtifactLoadError::invalid(
+            ARTIFACT,
+            format!(
+                "unexpected interpolated fallback replan trace-pack format version: {}",
+                pack.format_version
+            ),
+        ));
     }
     Ok(pack)
 }
 
+/// Fixed-goal interpolated replan pack with a shared cost model and traces.
 #[derive(Debug, Clone, Deserialize)]
 pub struct InterpolatedUpdateTracePack {
     pub pack_id: String,
@@ -616,6 +684,7 @@ pub struct InterpolatedUpdateTracePack {
     pub traces: Vec<InterpolatedReplanTrace>,
 }
 
+/// One fixed-goal interpolated replan scenario with fractional endpoints.
 #[derive(Debug, Clone, Deserialize)]
 pub struct InterpolatedReplanTrace {
     pub trace_id: String,
@@ -638,6 +707,7 @@ impl InterpolatedReplanTrace {
     }
 }
 
+/// Expected outcome kind asserted by interpolated replan fixtures and oracles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum InterpolatedExpectedKind {
@@ -649,6 +719,7 @@ pub enum InterpolatedExpectedKind {
     InvalidGoal,
 }
 
+/// One fixed-goal interpolated step with expected kind, cost, and witness path.
 #[derive(Debug, Clone, Deserialize)]
 pub struct InterpolatedTraceStep {
     #[serde(default)]
@@ -671,6 +742,7 @@ impl InterpolatedTraceStep {
     }
 }
 
+/// Moving-goal interpolated replan pack (shared layout with partial/fallback packs).
 #[derive(Debug, Clone, Deserialize)]
 pub struct InterpolatedMovingGoalTracePack {
     pub pack_id: String,
@@ -679,13 +751,20 @@ pub struct InterpolatedMovingGoalTracePack {
     pub traces: Vec<InterpolatedMovingGoalTrace>,
 }
 
+/// Partial-path pack reuses the moving-goal fixture shape with different expectations.
 pub type InterpolatedPartialPathTracePack = InterpolatedMovingGoalTracePack;
+/// Alias for a partial-path scenario row.
 pub type InterpolatedPartialPathTrace = InterpolatedMovingGoalTrace;
+/// Alias for a partial-path step row.
 pub type InterpolatedPartialPathTraceStep = InterpolatedMovingGoalTraceStep;
+/// Fallback pack reuses the moving-goal fixture shape with different expectations.
 pub type InterpolatedFallbackTracePack = InterpolatedMovingGoalTracePack;
+/// Alias for a fallback scenario row.
 pub type InterpolatedFallbackTrace = InterpolatedMovingGoalTrace;
+/// Alias for a fallback step row.
 pub type InterpolatedFallbackTraceStep = InterpolatedMovingGoalTraceStep;
 
+/// One moving-goal (or shared-shape) interpolated replan scenario.
 #[derive(Debug, Clone, Deserialize)]
 pub struct InterpolatedMovingGoalTrace {
     pub trace_id: String,
@@ -708,6 +787,7 @@ impl InterpolatedMovingGoalTrace {
     }
 }
 
+/// Moving-goal step: optional goal move, map deltas, expected kind, and witness.
 #[derive(Debug, Clone, Deserialize)]
 pub struct InterpolatedMovingGoalTraceStep {
     #[serde(default)]
@@ -738,6 +818,10 @@ impl InterpolatedMovingGoalTraceStep {
     }
 }
 
+/// Best partial path toward an unreachable goal: route to the closest reachable cell.
+///
+/// Returns `None` when start/goal are invalid or the pair is already connected
+/// (callers should run a full search instead).
 #[must_use]
 pub fn best_partial_interpolated_path(
     grid: &Grid,
@@ -766,6 +850,7 @@ pub fn best_partial_interpolated_path(
     InterpolatedPath::from_points_on_grid(grid, points, cost_model)
 }
 
+/// Fallback path when only the start cell is reachable (degenerate partial path).
 #[must_use]
 pub fn best_fallback_interpolated_path(
     grid: &Grid,

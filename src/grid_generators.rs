@@ -1,4 +1,7 @@
-//! Shared synthetic grid layout helpers (story packs + flow field).
+//! Shared synthetic grid layout helpers for story packs and flow-field fixtures.
+//!
+//! Mutates an existing open [`Grid`] in place: warehouse aisles and room/corridor
+//! partitions used by deterministic generators, not public map formats.
 
 use std::error::Error;
 
@@ -23,9 +26,7 @@ pub(crate) fn apply_warehouse_aisles(
             if y % cross_aisle_spacing == 0 || y + 1 == height {
                 continue;
             }
-            if !grid.set_cell(Point::new(shelf_x, y), Cell::Blocked) {
-                return Err(format!("failed to block warehouse shelf at ({shelf_x},{y})").into());
-            }
+            grid.set_cell(Point::new(shelf_x, y), Cell::Blocked)?;
         }
     }
     Ok(())
@@ -54,9 +55,7 @@ pub(crate) fn apply_rooms_and_corridors(
             if (gap_start..gap_start + gap_width).contains(&y) {
                 continue;
             }
-            if !grid.set_cell(Point::new(wall_x, y), Cell::Blocked) {
-                return Err(format!("failed to block room wall at ({wall_x},{y})").into());
-            }
+            grid.set_cell(Point::new(wall_x, y), Cell::Blocked)?;
         }
     }
     Ok(())

@@ -41,7 +41,6 @@ fn shared_funnel_produces_taut_path_for_u_turn() {
     )
     .expect("corridor should build");
 
-    // Use initial points that include the optimal portal endpoints to verify tautening
     let initial_points = vec![
         Point2::new(9.0, 1.0),
         Point2::new(8.5, 2.0),
@@ -54,7 +53,5 @@ fn shared_funnel_produces_taut_path_for_u_turn() {
 
     assert!(path.len() >= 2);
     assert!(fixture.navmesh.path_is_walkable(&path));
-
-    // Taut path should preserve the optimal points if they were provided
     assert!(path.iter().any(|p| (p.x - 8.5).abs() <= 0.001));
 }

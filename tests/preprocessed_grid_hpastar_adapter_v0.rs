@@ -6,8 +6,9 @@ use std::{
 
 use condor::benchmark_scenario_pack::load_story_grid_lab_pack;
 use condor::{
-    AStar, Cell, Grid, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, Point,
-    PreparedGridSearch, PreprocessedGridBuilder, SearchRequest,
+    AStar, Cell, Grid, HPAStarBuilder, HierarchicalGridBuildError, HierarchicalGridBuilder,
+    Pathfinder, Point, PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
+    SearchRequest,
 };
 use serde_json::Value;
 
@@ -18,8 +19,10 @@ mod capture_preprocessed_grid_report;
 #[test]
 fn hpa_star_builder_preprocesses_through_neutral_contract() {
     let mut grid = Grid::new(6, 4).expect("grid dimensions are valid");
-    grid.set_cell(Point::new(1, 1), Cell::Blocked);
-    grid.set_cell(Point::new(4, 2), Cell::Blocked);
+    grid.set_cell(Point::new(1, 1), Cell::Blocked)
+        .expect("point is in bounds");
+    grid.set_cell(Point::new(4, 2), Cell::Blocked)
+        .expect("point is in bounds");
 
     let builder = HPAStarBuilder::new(3).expect("cluster size is positive");
     let prepared = <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(&builder, &grid)
@@ -43,14 +46,15 @@ fn hpa_star_builder_preprocesses_through_neutral_contract() {
     assert_eq!(metadata.cost_model, "uniform");
 
     let request = SearchRequest::new(Point::new(0, 0), Point::new(5, 3));
-    let result = PreparedGridSearch::search(&prepared, request);
+    let result =
+        PreparedGridSearch::search(&prepared, request).expect("test request should be valid");
 
     assert!(result.is_found());
     assert_eq!(*prepared.metadata(), metadata);
-    assert!(result.stats.visited_nodes > 0);
-    assert!(result.stats.path_cost.is_some());
+    assert!(result.stats().visited_nodes > 0);
+    assert!(result.path().map(|path| path.cost()).is_some());
 
-    let path = result.path.expect("path should exist");
+    let path = result.path().expect("path should exist");
     assert_eq!(path.start(), request.start);
     assert_eq!(path.goal(), request.goal);
     assert!(prepared.grid().path_is_walkable(path.steps()));
@@ -85,13 +89,12 @@ fn hpa_star_rejects_weighted_grids_before_reporting_unit_cost_paths() {
             Ok(_) => panic!("neutral HPA* adapter should reject weighted grids"),
             Err(error) => error,
         };
-    assert!(
-        neutral_error.message().contains("uniform-cost grids"),
-        "unexpected neutral adapter error: {neutral_error}"
-    );
-    assert!(
-        neutral_error.message().contains("(1,0)"),
-        "error should identify the weighted cell: {neutral_error}"
+    assert_eq!(
+        neutral_error,
+        PreprocessedGridBuildError::Hierarchical(HierarchicalGridBuildError::NonUniformCost {
+            point: Point::new(1, 0),
+            cost: 5,
+        })
     );
 
     let hierarchical_error =
@@ -99,16 +102,20 @@ fn hpa_star_rejects_weighted_grids_before_reporting_unit_cost_paths() {
             Ok(_) => panic!("hierarchical HPA* builder should reject weighted grids"),
             Err(error) => error,
         };
-    assert!(
-        hierarchical_error.message().contains("uniform-cost grids"),
-        "unexpected hierarchical adapter error: {hierarchical_error}"
+    assert_eq!(
+        hierarchical_error,
+        HierarchicalGridBuildError::NonUniformCost {
+            point: Point::new(1, 0),
+            cost: 5,
+        }
     );
 }
 
 #[test]
 fn hpa_star_neutral_adapter_returns_normal_not_found_result() {
     let mut grid = Grid::new(5, 1).expect("grid dimensions are valid");
-    grid.set_cell(Point::new(2, 0), Cell::Blocked);
+    grid.set_cell(Point::new(2, 0), Cell::Blocked)
+        .expect("point is in bounds");
 
     let builder = HPAStarBuilder::new(2).expect("cluster size is positive");
     let prepared = <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(&builder, &grid)
@@ -117,11 +124,12 @@ fn hpa_star_neutral_adapter_returns_normal_not_found_result() {
     let result = PreparedGridSearch::search(
         &prepared,
         SearchRequest::new(Point::new(0, 0), Point::new(4, 0)),
-    );
+    )
+    .expect("test request should be valid");
 
     assert!(!result.is_found());
-    assert!(result.path.is_none());
-    assert_eq!(result.stats.path_cost, None);
+    assert!(result.path().is_none());
+    assert_eq!(result.path().map(|path| path.cost()), None);
 }
 
 #[test]
@@ -129,17 +137,23 @@ fn hpa_star_adapter_does_not_replace_online_pathfinder_surface() {
     let grid = Grid::new(3, 1).expect("grid dimensions are valid");
     let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
 
-    let online = condor::AStar.search(&grid, request);
+    let online = condor::AStar
+        .search(&grid, request)
+        .expect("test request should be valid");
     let prepared = <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(
         &HPAStarBuilder::new(1).expect("cluster size is positive"),
         &grid,
     )
     .expect("hpa-star should preprocess through neutral contract");
-    let prepared_result = PreparedGridSearch::search(&prepared, request);
+    let prepared_result =
+        PreparedGridSearch::search(&prepared, request).expect("test request should be valid");
 
     assert!(online.is_found());
     assert!(prepared_result.is_found());
-    assert_eq!(online.stats.path_cost, prepared_result.stats.path_cost);
+    assert_eq!(
+        online.path().map(|path| path.cost()),
+        prepared_result.path().map(|path| path.cost())
+    );
 }
 
 #[test]
@@ -171,15 +185,19 @@ fn hpa_star_matches_astar_path_costs_on_story_grid_lab_maps() {
             <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(&builder, &scenarios[0].grid)
                 .expect("hpa preprocess");
         for scenario in scenarios {
-            let online = AStar.search(&scenario.grid, scenario.request);
-            let hpa = PreparedGridSearch::search(&prepared, scenario.request);
+            let online = AStar
+                .search(&scenario.grid, scenario.request)
+                .expect("test request should be valid");
+            let hpa = PreparedGridSearch::search(&prepared, scenario.request)
+                .expect("fixture request should be valid");
             assert!(
                 online.is_found() && hpa.is_found(),
                 "{} should be found by both solvers",
                 scenario.scenario_id
             );
             assert_eq!(
-                online.stats.path_cost, hpa.stats.path_cost,
+                online.path().map(|path| path.cost()),
+                hpa.path().map(|path| path.cost()),
                 "HPA* path cost must match A* on {} (cluster_size=8)",
                 scenario.scenario_id
             );

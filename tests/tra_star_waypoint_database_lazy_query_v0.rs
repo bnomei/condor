@@ -2,8 +2,8 @@ use condor::navmesh::{
     NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
 };
 use condor::{
-    NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh, PreparedNavmeshBuilder,
-    TRAStarBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
+    NavmeshQuery, NavmeshQueryResult, NavmeshSearchError, Point2, PreparedNavmesh,
+    PreparedNavmeshBuilder, TRAStarBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -44,8 +44,12 @@ fn tra_star_lazy_waypoint_preserves_path_quality_and_walkability() {
             .preprocess(&scenario.navmesh)
             .expect("lazy waypoint tra-star should preprocess");
 
-        let baseline_result = baseline.search(scenario.query);
-        let lazy_result = lazy_waypoint.search(scenario.query);
+        let baseline_result = baseline
+            .search(scenario.query)
+            .expect("test request should be valid");
+        let lazy_result = lazy_waypoint
+            .search(scenario.query)
+            .expect("test request should be valid");
 
         assert_eq!(
             lazy_result.is_found(),
@@ -55,8 +59,7 @@ fn tra_star_lazy_waypoint_preserves_path_quality_and_walkability() {
         );
 
         let lazy_path = lazy_result
-            .path
-            .as_ref()
+            .path()
             .expect("lazy-waypoint tra-star should return a path");
 
         assert_eq!(
@@ -78,12 +81,12 @@ fn tra_star_lazy_waypoint_preserves_path_quality_and_walkability() {
         );
 
         let baseline_cost = baseline_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("baseline tra-star should report path cost");
         let lazy_cost = lazy_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("lazy-waypoint tra-star should report path cost");
         assert!(
             lazy_cost <= baseline_cost + EPSILON,
@@ -114,8 +117,14 @@ fn tra_star_lazy_waypoint_preserves_invalid_and_no_path_semantics() {
         baseline_blocked.query(blocked_fixture.query)
     );
     assert_eq!(
-        lazy_blocked.search(blocked_fixture.query).is_found(),
-        baseline_blocked.search(blocked_fixture.query).is_found()
+        lazy_blocked
+            .search(blocked_fixture.query)
+            .expect("test request should be valid")
+            .is_found(),
+        baseline_blocked
+            .search(blocked_fixture.query)
+            .expect("test request should be valid")
+            .is_found()
     );
 
     let reachable_fixture = pack
@@ -141,8 +150,14 @@ fn tra_star_lazy_waypoint_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_start)
     );
     assert_eq!(
-        lazy_reachable.search(invalid_start).is_found(),
-        baseline_reachable.search(invalid_start).is_found()
+        lazy_reachable.search(invalid_start),
+        Err(NavmeshSearchError::InvalidStart {
+            point: invalid_start.start,
+        })
+    );
+    assert_eq!(
+        lazy_reachable.search(invalid_start),
+        baseline_reachable.search(invalid_start)
     );
 
     let invalid_goal = NavmeshQuery::new(reachable_fixture.query.start, Point2::new(-1.0, -1.0));
@@ -155,7 +170,13 @@ fn tra_star_lazy_waypoint_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_goal)
     );
     assert_eq!(
-        lazy_reachable.search(invalid_goal).is_found(),
-        baseline_reachable.search(invalid_goal).is_found()
+        lazy_reachable.search(invalid_goal),
+        Err(NavmeshSearchError::InvalidGoal {
+            point: invalid_goal.goal,
+        })
+    );
+    assert_eq!(
+        lazy_reachable.search(invalid_goal),
+        baseline_reachable.search(invalid_goal)
     );
 }

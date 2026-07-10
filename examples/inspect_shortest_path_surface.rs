@@ -29,17 +29,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             )
         })?;
 
-    let bfs_result = Bfs.search(&scenario.grid, scenario.request);
-    let jps_result = JumpPointSearch.search(&scenario.grid, scenario.request);
+    let bfs_result = Bfs.search(&scenario.grid, scenario.request)?;
+    let jps_result = JumpPointSearch.search(&scenario.grid, scenario.request)?;
     let report = analyze_shortest_path_surface(
         &scenario.grid,
         scenario.request.start,
         scenario.request.goal,
-        bfs_result
-            .path
-            .as_ref()
-            .expect("bfs path should exist")
-            .steps(),
+        bfs_result.path().expect("bfs path should exist").steps(),
     )
     .ok_or_else(|| {
         format!(
@@ -53,8 +49,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         pack.format_version,
         scenario,
         &report,
-        bfs_result.stats.visited_nodes,
-        jps_result.stats.visited_nodes,
+        bfs_result.visited_nodes(),
+        jps_result.visited_nodes(),
     );
     write_output(&output_path, &markdown)?;
     println!("{}", output_path.display());

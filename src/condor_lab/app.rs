@@ -1,4 +1,7 @@
 //! Keyboard navigation state over a frozen [`CondorLabModel`] snapshot.
+//!
+//! Tracks the focused section and row for TUI and summary rendering without
+//! mutating catalog sources.
 
 use super::{CondorLabDetail, CondorLabModel, CondorLabRow, CondorLabSection};
 

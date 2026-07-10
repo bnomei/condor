@@ -14,8 +14,12 @@ fn topological_fracture_search_matches_polygon_scene_pack_oracles() {
     let baseline = VisibilityGraph;
 
     for fixture in &pack.scenes {
-        let result = algorithm.search(&fixture.scene, fixture.request);
-        let baseline_result = baseline.search(&fixture.scene, fixture.request);
+        let result = algorithm
+            .search(&fixture.scene, fixture.request)
+            .expect("test request should be valid");
+        let baseline_result = baseline
+            .search(&fixture.scene, fixture.request)
+            .expect("test request should be valid");
         match &fixture.oracle {
             PolygonSceneOracle::ExactPathCost { expected_cost, .. } => {
                 let path =

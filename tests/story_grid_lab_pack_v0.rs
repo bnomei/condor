@@ -105,11 +105,20 @@ fn story_stress_open_field_128_astar_vs_bfs() {
         "story-open-field-stress",
         &stress,
         |s| {
-            let a = AStar.search(&s.grid, s.request);
-            let b = Bfs.search(&s.grid, s.request);
+            let a = AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let b = Bfs
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
             assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
-            assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
-            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+            assert_eq!(
+                a.path().map(|path| path.cost()),
+                b.path().map(|path| path.cost()),
+                "{}",
+                s.scenario_id
+            );
+            primary_expands_less(a.stats().visited_nodes, b.stats().visited_nodes)
         },
         "A* expands ≥15% less than BFS on ≥50% of stress open-field queries",
     );
@@ -131,11 +140,20 @@ fn story_open_field_astar_expands_less_than_bfs() {
         "story-open-field",
         &open,
         |s| {
-            let a = AStar.search(&s.grid, s.request);
-            let b = Bfs.search(&s.grid, s.request);
+            let a = AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let b = Bfs
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
             assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
-            assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
-            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+            assert_eq!(
+                a.path().map(|path| path.cost()),
+                b.path().map(|path| path.cost()),
+                "{}",
+                s.scenario_id
+            );
+            primary_expands_less(a.stats().visited_nodes, b.stats().visited_nodes)
         },
         "A* expands ≥15% less than BFS on ≥50% of queries",
     );
@@ -159,11 +177,16 @@ fn story_rooms_rsr_cost_and_expansion_vs_astar() {
     );
 
     for s in &rooms {
-        let a = AStar.search(&s.grid, s.request);
-        let r = RectangularSymmetryReduction.search(&s.grid, s.request);
+        let a = AStar
+            .search(&s.grid, s.request)
+            .expect("test request should be valid");
+        let r = RectangularSymmetryReduction
+            .search(&s.grid, s.request)
+            .expect("test request should be valid");
         assert!(a.is_found() && r.is_found(), "{}", s.scenario_id);
         assert_eq!(
-            a.stats.path_cost, r.stats.path_cost,
+            a.path().map(|path| path.cost()),
+            r.path().map(|path| path.cost()),
             "RSR cost must match A* on {}",
             s.scenario_id
         );
@@ -174,9 +197,13 @@ fn story_rooms_rsr_cost_and_expansion_vs_astar() {
         "story-rooms-doors",
         &rooms,
         |s| {
-            let a = AStar.search(&s.grid, s.request);
-            let r = RectangularSymmetryReduction.search(&s.grid, s.request);
-            primary_expands_less(r.stats.visited_nodes, a.stats.visited_nodes)
+            let a = AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let r = RectangularSymmetryReduction
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            primary_expands_less(r.stats().visited_nodes, a.stats().visited_nodes)
         },
         "RSR expands ≥15% less than A* on ≥50% of room queries",
     );
@@ -203,11 +230,20 @@ fn story_warehouse_structure_and_astar_vs_bfs() {
         "story-warehouse",
         &warehouse,
         |s| {
-            let a = AStar.search(&s.grid, s.request);
-            let b = Bfs.search(&s.grid, s.request);
+            let a = AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let b = Bfs
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
             assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
-            assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
-            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+            assert_eq!(
+                a.path().map(|path| path.cost()),
+                b.path().map(|path| path.cost()),
+                "{}",
+                s.scenario_id
+            );
+            primary_expands_less(a.stats().visited_nodes, b.stats().visited_nodes)
         },
         "A* expands ≥15% less than BFS on ≥50% of warehouse queries",
     );
@@ -238,11 +274,23 @@ fn story_comb_has_teeth_and_higher_expansion_than_open() {
     // Dead-end pressure: A* median expansions on comb should exceed open-field.
     let comb_visits: Vec<f64> = comb
         .iter()
-        .map(|s| AStar.search(&s.grid, s.request).stats.visited_nodes as f64)
+        .map(|s| {
+            AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid")
+                .stats()
+                .visited_nodes as f64
+        })
         .collect();
     let open_visits: Vec<f64> = open
         .iter()
-        .map(|s| AStar.search(&s.grid, s.request).stats.visited_nodes as f64)
+        .map(|s| {
+            AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid")
+                .stats()
+                .visited_nodes as f64
+        })
         .collect();
     let comb_med = median_f64(&comb_visits);
     let open_med = median_f64(&open_visits);
@@ -256,10 +304,14 @@ fn story_comb_has_teeth_and_higher_expansion_than_open() {
         "story-comb-traps",
         &comb,
         |s| {
-            let a = AStar.search(&s.grid, s.request);
-            let b = Bfs.search(&s.grid, s.request);
+            let a = AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let b = Bfs
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
             assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
-            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+            primary_expands_less(a.stats().visited_nodes, b.stats().visited_nodes)
         },
         "A* expands ≥15% less than BFS on ≥50% of comb queries",
     );
@@ -301,9 +353,11 @@ fn story_choke_majority_cross_gap_and_astar_vs_bfs() {
         .copied()
         .collect();
     for s in &cross_queries {
-        let a = AStar.search(&s.grid, s.request);
+        let a = AStar
+            .search(&s.grid, s.request)
+            .expect("test request should be valid");
         assert!(a.is_found(), "{}", s.scenario_id);
-        let path = a.path.as_ref().expect("path");
+        let path = a.path().expect("path");
         assert!(
             path.steps().iter().any(|p| p.x == 48),
             "cross-gap path on {} should pass through gap column x=48",
@@ -315,11 +369,20 @@ fn story_choke_majority_cross_gap_and_astar_vs_bfs() {
         "story-choke",
         &choke,
         |s| {
-            let a = AStar.search(&s.grid, s.request);
-            let b = Bfs.search(&s.grid, s.request);
+            let a = AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let b = Bfs
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
             assert!(a.is_found() && b.is_found(), "{}", s.scenario_id);
-            assert_eq!(a.stats.path_cost, b.stats.path_cost, "{}", s.scenario_id);
-            primary_expands_less(a.stats.visited_nodes, b.stats.visited_nodes)
+            assert_eq!(
+                a.path().map(|path| path.cost()),
+                b.path().map(|path| path.cost()),
+                "{}",
+                s.scenario_id
+            );
+            primary_expands_less(a.stats().visited_nodes, b.stats().visited_nodes)
         },
         "A* expands ≥15% less than BFS on ≥50% of choke queries",
     );
@@ -350,14 +413,23 @@ fn story_maze_long_paths_and_structure() {
     let maze_costs: Vec<f64> = maze
         .iter()
         .map(|s| {
-            let a = AStar.search(&s.grid, s.request);
+            let a = AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
             assert!(a.is_found(), "{}", s.scenario_id);
-            a.stats.path_cost.expect("cost") as f64
+            a.path().map(|path| path.cost()).expect("cost") as f64
         })
         .collect();
     let open_costs: Vec<f64> = open
         .iter()
-        .map(|s| AStar.search(&s.grid, s.request).stats.path_cost.expect("c") as f64)
+        .map(|s| {
+            AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid")
+                .path()
+                .map(|path| path.cost())
+                .expect("c") as f64
+        })
         .collect();
     let maze_med = median_f64(&maze_costs);
     let open_med = median_f64(&open_costs);
@@ -371,8 +443,10 @@ fn story_maze_long_paths_and_structure() {
         "story-maze",
         &maze,
         |s| {
-            let a = AStar.search(&s.grid, s.request);
-            let cost = a.stats.path_cost.expect("cost");
+            let a = AStar
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
+            let cost = a.path().map(|path| path.cost()).expect("cost");
             let man = s.request.start.x.abs_diff(s.request.goal.x)
                 + s.request.start.y.abs_diff(s.request.goal.y);
             cost as f64 > man as f64 * (1.0 + MIN_RELATIVE)

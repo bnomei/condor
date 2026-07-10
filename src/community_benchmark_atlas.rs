@@ -17,8 +17,6 @@
 //! }));
 //! ```
 
-use std::error::Error;
-
 use crate::benchmark_scenario_pack::{
     BenchmarkScenarioPack, load_community_benchmark_derived_scenario_pack,
 };
@@ -303,7 +301,7 @@ impl CommunityBenchmarkAtlas {
     /// [`COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH`].
     ///
     /// Does not download upstream corpora; only Condor-owned fixtures are read.
-    pub fn load_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    pub fn load_pack() -> Result<BenchmarkScenarioPack, crate::ArtifactLoadError> {
         load_community_benchmark_derived_scenario_pack()
     }
 
@@ -311,15 +309,19 @@ impl CommunityBenchmarkAtlas {
     ///
     /// Joins [`Self::load_pack`] with [`Self::families`]; errors when a
     /// scenario's `family` field does not match a known atlas family id.
-    pub fn scenario_index() -> Result<Vec<CommunityBenchmarkScenarioRow>, Box<dyn Error>> {
+    pub fn scenario_index() -> Result<Vec<CommunityBenchmarkScenarioRow>, crate::ArtifactLoadError>
+    {
         let pack = Self::load_pack()?;
         pack.scenarios
             .iter()
             .map(|scenario| {
                 let family = find_family(scenario.family.as_str()).ok_or_else(|| {
-                    format!(
-                        "scenario '{}' references unknown community family '{}'",
-                        scenario.scenario_id, scenario.family
+                    crate::ArtifactLoadError::invalid(
+                        "community benchmark atlas",
+                        format!(
+                            "scenario '{}' references unknown community family '{}'",
+                            scenario.scenario_id, scenario.family
+                        ),
                     )
                 })?;
 

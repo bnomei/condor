@@ -67,6 +67,7 @@ impl Pathfinder for JumpPointSearch {
     }
 
     fn search(&self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(grid, request)?;
         search_impl::<false>(grid, request).result
     }
 }
@@ -85,34 +86,34 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 
     let Some(start_index) = grid.index_of(request.start) else {
         return SearchExecution {
-            result: SearchResult::not_found(0),
+            result: crate::search::not_found(0),
             diagnostics,
         };
     };
     let Some(goal_index) = grid.index_of(request.goal) else {
         return SearchExecution {
-            result: SearchResult::not_found(0),
+            result: crate::search::not_found(0),
             diagnostics,
         };
     };
 
     if !grid.is_walkable(request.start) || !grid.is_walkable(request.goal) {
         return SearchExecution {
-            result: SearchResult::not_found(0),
+            result: crate::search::not_found(0),
             diagnostics,
         };
     }
 
     if !grid.is_reachable(request.start, request.goal) {
         return SearchExecution {
-            result: SearchResult::not_found(0),
+            result: crate::search::not_found(0),
             diagnostics,
         };
     }
 
     if request.start == request.goal {
         return SearchExecution {
-            result: SearchResult::found(
+            result: crate::search::found(
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
             ),
@@ -217,12 +218,12 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 
     let result = if let Some(goal_cost) = best_costs[goal_index] {
-        SearchResult::found(
+        crate::search::found(
             reconstruct_jump_path(grid, &parents, start_index, goal_index, goal_cost),
             visited_nodes,
         )
     } else {
-        SearchResult::not_found(visited_nodes)
+        crate::search::not_found(visited_nodes)
     };
 
     SearchExecution {
@@ -332,7 +333,8 @@ mod tests {
         let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
-                assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
+                grid.set_cell(Point::new(2, y), Cell::Blocked)
+                    .expect("valid grid edit");
             }
         }
 
@@ -342,9 +344,16 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(8));
-        let path = result.path.expect("path should exist");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(8)
+        );
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert!(path.steps().contains(&Point::new(2, 2)));
     }
 
@@ -352,7 +361,8 @@ mod tests {
     fn reports_when_no_path_exists() {
         let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
-            assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
+            grid.set_cell(Point::new(x, 1), Cell::Blocked)
+                .expect("valid grid edit");
         }
 
         let jps = JumpPointSearch;
@@ -361,9 +371,16 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
         );
 
-        assert!(!result.is_found());
-        assert_eq!(result.stats.path_cost, None);
-        assert!(result.stats.visited_nodes > 0);
+        assert!(!result.as_ref().expect("valid search request").is_found());
+        assert_eq!(result.as_ref().expect("valid search request").cost(), None);
+        assert!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes
+                > 0
+        );
     }
 
     #[test]
@@ -375,21 +392,43 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(7, 0)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(7));
-        assert_eq!(result.stats.visited_nodes, 2);
-        let path = result.path.expect("path should exist");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(7)
+        );
+        assert_eq!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes,
+            2
+        );
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert_eq!(path.len(), 8);
     }
 
     #[test]
     fn charges_per_cell_traversal_cost_matching_dijkstra() {
         let mut grid = Grid::new(8, 1).expect("grid dimensions are valid");
-        assert_eq!(grid.set_traversal_cost(Point::new(4, 0), 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(4, 0), 5), Ok(()));
 
         let request = SearchRequest::new(Point::new(0, 0), Point::new(7, 0));
-        let jps_cost = JumpPointSearch.search(&grid, request).stats.path_cost;
-        let dijkstra_cost = crate::Dijkstra.search(&grid, request).stats.path_cost;
+        let jps_cost = JumpPointSearch
+            .search(&grid, request)
+            .as_ref()
+            .expect("valid search request")
+            .cost();
+        let dijkstra_cost = crate::Dijkstra
+            .search(&grid, request)
+            .as_ref()
+            .expect("valid search request")
+            .cost();
 
         assert_eq!(jps_cost, Some(11));
         assert_eq!(jps_cost, dijkstra_cost);
@@ -400,7 +439,7 @@ mod tests {
         let mut grid = Grid::new(2, 1).expect("grid dimensions are valid");
         assert_eq!(
             grid.set_traversal_cost(Point::new(1, 0), usize::MAX),
-            Ok(true)
+            Ok(())
         );
 
         let result = JumpPointSearch.search(
@@ -408,9 +447,20 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(1, 0)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(usize::MAX));
-        assert_eq!(result.path.expect("path should exist").cost(), usize::MAX);
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(usize::MAX)
+        );
+        assert_eq!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .path()
+                .expect("path should exist")
+                .cost(),
+            usize::MAX
+        );
     }
 
     #[test]
@@ -418,16 +468,19 @@ mod tests {
         let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
         assert_eq!(
             grid.set_traversal_cost(Point::new(1, 0), usize::MAX),
-            Ok(true)
+            Ok(())
         );
 
         let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
         let jps = JumpPointSearch.search(&grid, request);
         let dijkstra = crate::Dijkstra.search(&grid, request);
 
-        assert!(!jps.is_found());
-        assert_eq!(jps.stats.path_cost, None);
-        assert_eq!(jps.stats.path_cost, dijkstra.stats.path_cost);
+        assert!(!jps.as_ref().expect("valid search request").is_found());
+        assert_eq!(jps.as_ref().expect("valid search request").cost(), None);
+        assert_eq!(
+            jps.as_ref().expect("valid search request").cost(),
+            dijkstra.as_ref().expect("valid search request").cost()
+        );
     }
 
     #[test]
@@ -439,10 +492,24 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(4, 0)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(4));
-        assert_eq!(result.stats.visited_nodes, 2);
-        let path = result.path.expect("path should exist");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(4)
+        );
+        assert_eq!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes,
+            2
+        );
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert_eq!(path.len(), 5);
         assert_eq!(path.goal(), Point::new(4, 0));
     }
@@ -456,9 +523,16 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(4));
-        let path = result.path.expect("path should exist");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(4)
+        );
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert_eq!(path.start(), Point::new(0, 0));
         assert_eq!(path.goal(), Point::new(2, 2));
     }
@@ -469,7 +543,8 @@ mod tests {
         for y in 0..3 {
             for x in 0..5 {
                 if y != 1 && x != 2 {
-                    assert!(grid.set_cell(Point::new(x, y), Cell::Blocked));
+                    grid.set_cell(Point::new(x, y), Cell::Blocked)
+                        .expect("valid grid edit");
                 }
             }
         }
@@ -480,9 +555,16 @@ mod tests {
             SearchRequest::new(Point::new(0, 1), Point::new(2, 0)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(3));
-        let path = result.path.expect("path should exist");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(3)
+        );
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert!(path.steps().contains(&Point::new(2, 1)));
         assert_eq!(path.goal(), Point::new(2, 0));
     }
@@ -493,7 +575,8 @@ mod tests {
         for y in 0..5 {
             for x in 0..5 {
                 if x != 0 && y != 4 {
-                    assert!(grid.set_cell(Point::new(x, y), Cell::Blocked));
+                    grid.set_cell(Point::new(x, y), Cell::Blocked)
+                        .expect("valid grid edit");
                 }
             }
         }
@@ -504,9 +587,16 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(8));
-        let path = result.path.expect("path should exist");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(8)
+        );
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert_eq!(path.start(), Point::new(0, 0));
         assert_eq!(path.goal(), Point::new(4, 4));
         assert!(path.steps().contains(&Point::new(0, 4)));
@@ -521,8 +611,21 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(7, 0)),
         );
 
-        assert!(inspection.result.is_found());
-        assert_eq!(inspection.result.stats.path_cost, Some(7));
+        assert!(
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .is_found()
+        );
+        assert_eq!(
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .cost(),
+            Some(7)
+        );
         assert_eq!(inspection.diagnostics.frontier_pushes, 2);
         assert_eq!(inspection.diagnostics.frontier_pops, 2);
         assert_eq!(inspection.diagnostics.successful_scans, 1);

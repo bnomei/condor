@@ -24,12 +24,16 @@ fn stress_pack_vg_and_tfs_match_oracles() {
                     witness_path,
                     &fixture.scene_id,
                 );
-                let vg = VisibilityGraph.search(&fixture.scene, fixture.request);
-                let tfs = TopologicalFractureSearch.search(&fixture.scene, fixture.request);
+                let vg = VisibilityGraph
+                    .search(&fixture.scene, fixture.request)
+                    .expect("test request should be valid");
+                let tfs = TopologicalFractureSearch
+                    .search(&fixture.scene, fixture.request)
+                    .expect("test request should be valid");
                 assert!(vg.is_found(), "vg missing {}", fixture.scene_id);
                 assert!(tfs.is_found(), "tfs missing {}", fixture.scene_id);
-                let vg_cost = vg.stats.path_cost.expect("vg cost");
-                let tfs_cost = tfs.stats.path_cost.expect("tfs cost");
+                let vg_cost = vg.path().map(|path| path.cost()).expect("vg cost");
+                let tfs_cost = tfs.path().map(|path| path.cost()).expect("tfs cost");
                 assert!(
                     (vg_cost - *expected_cost).abs() <= COST_EPS,
                     "vg cost {} vs oracle {} on {}",
@@ -55,11 +59,13 @@ fn stress_pack_vg_and_tfs_match_oracles() {
                 assert!(
                     !VisibilityGraph
                         .search(&fixture.scene, fixture.request)
+                        .expect("fixture request should be valid")
                         .is_found()
                 );
                 assert!(
                     !TopologicalFractureSearch
                         .search(&fixture.scene, fixture.request)
+                        .expect("fixture request should be valid")
                         .is_found()
                 );
             }

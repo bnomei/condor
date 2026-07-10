@@ -34,7 +34,9 @@ fn weighted_pack_loads_expected_metadata() {
     );
 
     for scenario in &pack.scenarios {
-        let result = Dijkstra.search(&scenario.grid, scenario.request);
+        let result = Dijkstra
+            .search(&scenario.grid, scenario.request)
+            .expect("test request should be valid");
         assert!(
             result.is_found(),
             "weighted scenario '{}' should be reachable under dijkstra",
@@ -53,8 +55,10 @@ fn weighted_detour_scenario_applies_expensive_direct_band() {
     assert_eq!(scenario.grid.traversal_cost(point(3, 0)), Some(1));
     assert_eq!(scenario.grid.traversal_cost(point(0, 1)), Some(1));
 
-    let result = Dijkstra.search(&scenario.grid, SearchRequest::new(point(0, 1), point(6, 1)));
-    assert_eq!(result.stats.path_cost, Some(8));
+    let result = Dijkstra
+        .search(&scenario.grid, SearchRequest::new(point(0, 1), point(6, 1)))
+        .expect("test request should be valid");
+    assert_eq!(result.path().map(|path| path.cost()), Some(8));
 }
 
 #[test]
@@ -67,8 +71,10 @@ fn weighted_gap_wall_scenario_keeps_gap_walkable_and_expensive() {
     assert!(scenario.grid.traversal_cost(point(4, 3)).is_none());
     assert!(scenario.grid.traversal_cost(point(4, 5)).is_none());
 
-    let result = Dijkstra.search(&scenario.grid, SearchRequest::new(point(0, 4), point(8, 4)));
-    assert_eq!(result.stats.path_cost, Some(16));
+    let result = Dijkstra
+        .search(&scenario.grid, SearchRequest::new(point(0, 4), point(8, 4)))
+        .expect("test request should be valid");
+    assert_eq!(result.path().map(|path| path.cost()), Some(16));
 }
 
 #[test]
@@ -122,8 +128,12 @@ fn weighted_pack_astar_and_dijkstra_match_path_costs() {
         benchmark_scenario_pack::load_weighted_scenario_pack().expect("weighted pack should load");
 
     for scenario in &pack.scenarios {
-        let astar = AStar.search(&scenario.grid, scenario.request);
-        let dijkstra = Dijkstra.search(&scenario.grid, scenario.request);
+        let astar = AStar
+            .search(&scenario.grid, scenario.request)
+            .expect("test request should be valid");
+        let dijkstra = Dijkstra
+            .search(&scenario.grid, scenario.request)
+            .expect("test request should be valid");
 
         assert_eq!(
             astar.is_found(),
@@ -132,7 +142,8 @@ fn weighted_pack_astar_and_dijkstra_match_path_costs() {
             scenario.scenario_id
         );
         assert_eq!(
-            astar.stats.path_cost, dijkstra.stats.path_cost,
+            astar.path().map(|path| path.cost()),
+            dijkstra.path().map(|path| path.cost()),
             "path cost mismatch for weighted scenario '{}'",
             scenario.scenario_id
         );
@@ -146,9 +157,12 @@ fn weighted_pack_astar_phase_diagnostics_match_current_failure_shapes() {
 
     let warehouse = weighted_scenario(&pack, "weighted-warehouse-lanes-24x18");
     let warehouse_inspection = AStar.inspect(&warehouse.grid, warehouse.request);
-    let warehouse_stats = warehouse_inspection.result.stats;
+    let warehouse_result = warehouse_inspection
+        .result
+        .expect("warehouse request should be valid");
+    let warehouse_stats = warehouse_result.stats();
     let warehouse_diagnostics = warehouse_inspection.diagnostics;
-    assert_eq!(warehouse_stats.path_cost, Some(43));
+    assert_eq!(warehouse_result.cost(), Some(43));
     assert_eq!(
         warehouse_diagnostics.goal_first_discovery_path_cost,
         Some(43)
@@ -243,9 +257,12 @@ fn weighted_pack_astar_phase_diagnostics_match_current_failure_shapes() {
 
     let comb = weighted_scenario(&pack, "weighted-comb-trap-20x10");
     let comb_inspection = AStar.inspect(&comb.grid, comb.request);
-    let comb_stats = comb_inspection.result.stats;
+    let comb_result = comb_inspection
+        .result
+        .expect("comb request should be valid");
+    let comb_stats = comb_result.stats();
     let comb_diagnostics = comb_inspection.diagnostics;
-    assert_eq!(comb_stats.path_cost, Some(37));
+    assert_eq!(comb_result.cost(), Some(37));
     assert_eq!(comb_diagnostics.goal_first_discovery_path_cost, Some(37));
     assert!(comb_diagnostics.goal_first_discovery_frontier_len.is_some());
     assert_eq!(comb_diagnostics.stale_pops_skipped, 0);
@@ -309,9 +326,12 @@ fn weighted_pack_astar_phase_diagnostics_match_current_failure_shapes() {
 
     let ridge = weighted_scenario(&pack, "weighted-ridge-bands-24x24");
     let ridge_inspection = AStar.inspect(&ridge.grid, ridge.request);
-    let ridge_stats = ridge_inspection.result.stats;
+    let ridge_result = ridge_inspection
+        .result
+        .expect("ridge request should be valid");
+    let ridge_stats = ridge_result.stats();
     let ridge_diagnostics = ridge_inspection.diagnostics;
-    assert_eq!(ridge_stats.path_cost, Some(39));
+    assert_eq!(ridge_result.cost(), Some(39));
     assert_eq!(ridge_diagnostics.goal_first_discovery_path_cost, Some(39));
     assert!(
         ridge_diagnostics

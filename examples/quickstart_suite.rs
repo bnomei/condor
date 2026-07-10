@@ -10,7 +10,7 @@ use condor::{
 
 fn main() -> Result<(), Box<dyn Error>> {
     print_solver_portfolio();
-    run_grid_search();
+    run_grid_search()?;
 
     let scene = build_polygon_scene();
     run_polygon_search(&scene)?;
@@ -43,29 +43,30 @@ fn print_solver_portfolio() {
     println!();
 }
 
-fn run_grid_search() {
+fn run_grid_search() -> Result<(), Box<dyn Error>> {
     println!("quickstart: grid search with AStar");
     let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
-    grid.set_cell(Point::new(2, 2), Cell::Blocked);
+    grid.set_cell(Point::new(2, 2), Cell::Blocked)?;
     let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 4));
-    let result = AStar.search(&grid, request);
+    let result = AStar.search(&grid, request)?;
     println!(
         "  path found: {} with {} visited nodes",
         result.is_found(),
-        result.stats.visited_nodes
+        result.visited_nodes()
     );
     println!();
+    Ok(())
 }
 
 fn run_polygon_search(scene: &PolygonScene) -> Result<(), Box<dyn Error>> {
     println!("quickstart: polygon search with VisibilityGraph");
     let request = PolygonSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(4.5, 4.5));
     scene.validate(request)?;
-    let result = VisibilityGraph.search(scene, request);
+    let result = VisibilityGraph.search(scene, request)?;
     println!(
         "  path found: {} path cost: {:?}",
         result.is_found(),
-        result.stats.path_cost
+        result.cost()
     );
     println!();
     Ok(())
@@ -76,12 +77,12 @@ fn run_repeated_polygon_map(scene: &PolygonScene) -> Result<(), Box<dyn Error>> 
     let source = Point2::new(0.5, 0.5);
     let goal = Point2::new(4.5, 2.5);
     let map = ContinuousShortestPathMap.preprocess(scene, source)?;
-    let result = map.query(goal);
+    let result = map.query(goal)?;
     println!(
         "  source={} goal={} cost={:?}",
         formatted_point2(source),
         formatted_point2(goal),
-        result.stats.path_cost
+        result.cost()
     );
     println!();
     Ok(())
@@ -92,7 +93,7 @@ fn run_navmesh_query() -> Result<(), Box<dyn Error>> {
     let pack = load_navmesh_fixture_pack()?;
     let fixture = &pack.fixtures[0];
     let prepared = TRAStarBuilder.preprocess(&fixture.navmesh)?;
-    let result = prepared.search(fixture.query);
+    let result = prepared.search(fixture.query)?;
     println!(
         "  fixture={fixture_id} path found={} (oracle={oracle:?})",
         result.is_found(),

@@ -34,11 +34,16 @@ fn story_weighted_lab_pack_loads_two_families() {
 fn story_weighted_dijkstra_and_astar_agree_on_cost() {
     let pack = load_story_weighted_lab_pack().expect("load");
     for s in &pack.scenarios {
-        let d = Dijkstra.search(&s.grid, s.request);
-        let a = AStar.search(&s.grid, s.request);
+        let d = Dijkstra
+            .search(&s.grid, s.request)
+            .expect("test request should be valid");
+        let a = AStar
+            .search(&s.grid, s.request)
+            .expect("test request should be valid");
         assert!(d.is_found() && a.is_found(), "{}", s.scenario_id);
         assert_eq!(
-            d.stats.path_cost, a.stats.path_cost,
+            d.path().map(|path| path.cost()),
+            a.path().map(|path| path.cost()),
             "cost mismatch on {}",
             s.scenario_id
         );
@@ -59,10 +64,12 @@ fn story_weighted_bands_cost_exceeds_hops_by_relative_gate() {
         "story-weighted-bands",
         &bands,
         |s| {
-            let d = Dijkstra.search(&s.grid, s.request);
+            let d = Dijkstra
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
             let hops = s.request.start.x.abs_diff(s.request.goal.x)
                 + s.request.start.y.abs_diff(s.request.goal.y);
-            let cost = d.stats.path_cost.expect("cost");
+            let cost = d.path().map(|path| path.cost()).expect("cost");
             let hops = hops.max(1) as f64;
             let cost = cost as f64;
             (cost - hops) / cost.max(1.0) >= MIN_RELATIVE
@@ -87,10 +94,12 @@ fn story_weighted_traps_majority_force_cost_above_hops() {
         "story-weighted-traps",
         &traps,
         |s| {
-            let d = Dijkstra.search(&s.grid, s.request);
+            let d = Dijkstra
+                .search(&s.grid, s.request)
+                .expect("test request should be valid");
             let hops = s.request.start.x.abs_diff(s.request.goal.x)
                 + s.request.start.y.abs_diff(s.request.goal.y);
-            let cost = d.stats.path_cost.expect("cost");
+            let cost = d.path().map(|path| path.cost()).expect("cost");
             cost > hops
         },
         "weighted cost > hop-distance on ≥50% of trap queries",

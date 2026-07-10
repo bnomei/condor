@@ -1,8 +1,14 @@
 //! Portal chain along a known cell sequence between start and goal.
+//!
+//! Built after cell-corridor search; consumed by funnel string-pull to turn a
+//! discrete cell path into a continuous polyline through portal endpoints.
 
 use crate::{Navmesh, NavmeshPortal, Point2};
 
 /// Ordered portal crossings and cells linking two navmesh points.
+///
+/// `cells` is the visited cell sequence; `portals[i]` bridges `cells[i]` and
+/// `cells[i + 1]`. Empty cell lists are rejected by constructors.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshCorridor {
     pub start: Point2,

@@ -107,8 +107,8 @@ pub fn capture_report(criterion_root: &Path, output_path: &Path) -> Result<(), B
         .zip(resolved_preprocess.iter())
         .map(|((scenario, query_estimates), preprocess_estimates)| {
             let prepared = builder.preprocess(&scenario.grid)?;
-            let hpa_result = prepared.search(scenario.request);
-            let exact_result = AStar.search(&scenario.grid, scenario.request);
+            let hpa_result = prepared.search(scenario.request)?;
+            let exact_result = AStar.search(&scenario.grid, scenario.request)?;
             let query_timing = load_timing(
                 &query_estimates.estimates_path,
                 &query_estimates.benchmark_id,
@@ -117,8 +117,8 @@ pub fn capture_report(criterion_root: &Path, output_path: &Path) -> Result<(), B
                 &preprocess_estimates.estimates_path,
                 &preprocess_estimates.benchmark_id,
             )?;
-            let path_cost = hpa_result.stats.path_cost.map(|cost| cost as f64);
-            let exact_path_cost = exact_result.stats.path_cost.map(|cost| cost as f64);
+            let path_cost = hpa_result.cost().map(|cost| cost as f64);
+            let exact_path_cost = exact_result.cost().map(|cost| cost as f64);
             let suboptimality_factor = match (path_cost, exact_path_cost) {
                 (Some(actual), Some(exact)) if exact > 0.0 => Some(actual / exact),
                 _ => None,
@@ -140,7 +140,7 @@ pub fn capture_report(criterion_root: &Path, output_path: &Path) -> Result<(), B
                 path_cost,
                 exact_path_cost,
                 suboptimality_factor,
-                visited_nodes: hpa_result.stats.visited_nodes,
+                visited_nodes: hpa_result.stats().visited_nodes,
                 preprocess_timing_ns: preprocess_timing,
                 query_timing_ns: query_timing,
             })

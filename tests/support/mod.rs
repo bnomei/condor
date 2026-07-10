@@ -1,52 +1,56 @@
 use condor::{
-    Grid, Navmesh, NavmeshPath, NavmeshQuery, NavmeshSearchResult, NoPathProof, Path, Point,
-    Point2, PolygonPath, PolygonScene, PolygonSearchRequest, PolygonSearchResult, SearchResult,
-    SeparationAxis,
+    Grid, Navmesh, NavmeshPath, NavmeshQuery, NavmeshSearchStats, NoPathProof, Path, Point, Point2,
+    PolygonPath, PolygonScene, PolygonSearchRequest, PolygonSearchStats, SearchOutcome,
+    SearchStats, SeparationAxis,
 };
+
+type GridOutcome = SearchOutcome<Path, SearchStats>;
+type PolygonOutcome = SearchOutcome<PolygonPath, PolygonSearchStats>;
+type NavmeshOutcome = SearchOutcome<NavmeshPath, NavmeshSearchStats>;
 
 pub mod story_gate;
 
 const POLYGON_EPSILON: f64 = 1e-9;
 
 #[allow(dead_code)]
-pub fn expect_found_path<'a>(result: &'a SearchResult, algorithm: &str, fixture: &str) -> &'a Path {
+pub fn expect_found_path<'a>(outcome: &'a GridOutcome, algorithm: &str, fixture: &str) -> &'a Path {
     assert!(
-        result.is_found(),
+        outcome.is_found(),
         "{algorithm} should find the {fixture} fixture"
     );
 
-    result
-        .path
-        .as_ref()
+    outcome
+        .path()
         .unwrap_or_else(|| panic!("{algorithm} should return a path for the {fixture} fixture"))
 }
 
 #[allow(dead_code)]
 pub fn assert_exact_path_cost(
-    result: &SearchResult,
+    result: &GridOutcome,
     expected_cost: usize,
     algorithm: &str,
     fixture: &str,
 ) {
     assert_eq!(
-        result.stats.path_cost,
+        result.cost(),
         Some(expected_cost),
         "{algorithm} should preserve exact cost for the {fixture} fixture"
     );
 }
 
 #[allow(dead_code)]
-pub fn assert_no_path(result: &SearchResult, algorithm: &str, fixture: &str) {
+pub fn assert_no_path(outcome: &GridOutcome, algorithm: &str, fixture: &str) {
     assert!(
-        !result.is_found(),
+        !outcome.is_found(),
         "{algorithm} should report no path for the {fixture} fixture"
     );
     assert!(
-        result.path.is_none(),
+        outcome.path().is_none(),
         "{algorithm} should not return a bogus path for the {fixture} fixture"
     );
     assert_eq!(
-        result.stats.path_cost, None,
+        outcome.cost(),
+        None,
         "{algorithm} should not report a path cost for the {fixture} fixture"
     );
 }
@@ -168,44 +172,46 @@ pub fn assert_navmesh_exact_path_cost(
 
 #[allow(dead_code)]
 pub fn expect_found_polygon_path<'a>(
-    result: &'a PolygonSearchResult,
+    result: &'a PolygonOutcome,
     algorithm: &str,
     fixture: &str,
 ) -> &'a PolygonPath {
+    let outcome = result;
     assert!(
-        result.is_found(),
+        outcome.is_found(),
         "{algorithm} should find the {fixture} fixture"
     );
 
-    result.path.as_ref().unwrap_or_else(|| {
+    outcome.path().unwrap_or_else(|| {
         panic!("{algorithm} should return a polygon path for the {fixture} fixture")
     })
 }
 
 #[allow(dead_code)]
 pub fn expect_found_navmesh_path<'a>(
-    result: &'a NavmeshSearchResult,
+    result: &'a NavmeshOutcome,
     algorithm: &str,
     fixture: &str,
 ) -> &'a NavmeshPath {
+    let outcome = result;
     assert!(
-        result.is_found(),
+        outcome.is_found(),
         "{algorithm} should find the {fixture} fixture"
     );
 
-    result.path.as_ref().unwrap_or_else(|| {
+    outcome.path().unwrap_or_else(|| {
         panic!("{algorithm} should return a navmesh path for the {fixture} fixture")
     })
 }
 
 #[allow(dead_code)]
 pub fn assert_polygon_search_exact_cost(
-    result: &PolygonSearchResult,
+    result: &PolygonOutcome,
     expected_cost: f64,
     algorithm: &str,
     fixture: &str,
 ) {
-    let actual_cost = result.stats.path_cost.unwrap_or_else(|| {
+    let actual_cost = result.cost().unwrap_or_else(|| {
         panic!("{algorithm} should report a path cost for the {fixture} fixture")
     });
     assert!(
@@ -216,12 +222,12 @@ pub fn assert_polygon_search_exact_cost(
 
 #[allow(dead_code)]
 pub fn assert_navmesh_search_exact_cost(
-    result: &NavmeshSearchResult,
+    result: &NavmeshOutcome,
     expected_cost: f64,
     algorithm: &str,
     fixture: &str,
 ) {
-    let actual_cost = result.stats.path_cost.unwrap_or_else(|| {
+    let actual_cost = result.cost().unwrap_or_else(|| {
         panic!("{algorithm} should report a navmesh path cost for the {fixture} fixture")
     });
     assert!(
@@ -231,33 +237,37 @@ pub fn assert_navmesh_search_exact_cost(
 }
 
 #[allow(dead_code)]
-pub fn assert_polygon_search_no_path(result: &PolygonSearchResult, algorithm: &str, fixture: &str) {
+pub fn assert_polygon_search_no_path(result: &PolygonOutcome, algorithm: &str, fixture: &str) {
+    let outcome = result;
     assert!(
-        !result.is_found(),
+        !outcome.is_found(),
         "{algorithm} should report no path for the {fixture} fixture"
     );
     assert!(
-        result.path.is_none(),
+        outcome.path().is_none(),
         "{algorithm} should not return a bogus polygon path for the {fixture} fixture"
     );
     assert_eq!(
-        result.stats.path_cost, None,
+        outcome.cost(),
+        None,
         "{algorithm} should not report a polygon path cost for the {fixture} fixture"
     );
 }
 
 #[allow(dead_code)]
-pub fn assert_navmesh_search_no_path(result: &NavmeshSearchResult, algorithm: &str, fixture: &str) {
+pub fn assert_navmesh_search_no_path(result: &NavmeshOutcome, algorithm: &str, fixture: &str) {
+    let outcome = result;
     assert!(
-        !result.is_found(),
+        !outcome.is_found(),
         "{algorithm} should report no navmesh path for the {fixture} fixture"
     );
     assert!(
-        result.path.is_none(),
+        outcome.path().is_none(),
         "{algorithm} should not return a bogus navmesh path for the {fixture} fixture"
     );
     assert_eq!(
-        result.stats.path_cost, None,
+        outcome.cost(),
+        None,
         "{algorithm} should not report a navmesh path cost for the {fixture} fixture"
     );
 }

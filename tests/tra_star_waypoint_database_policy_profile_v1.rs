@@ -2,8 +2,8 @@ use condor::navmesh::{
     NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
 };
 use condor::{
-    NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh, PreparedNavmeshBuilder,
-    TRAStarBuilder, TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
+    NavmeshQuery, NavmeshQueryResult, NavmeshSearchError, Point2, PreparedNavmesh,
+    PreparedNavmeshBuilder, TRAStarBuilder, TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
     TRAStarWaypointDatabasePolicyProfile, TRAStarWaypointDatabasePolicyProfileBuilder,
 };
 
@@ -56,8 +56,18 @@ fn tra_star_policy_profile_v1_matches_fixed_demotion_retention_behavior() {
         .expect("policy-profile waypoint tra-star should preprocess");
 
     for _ in 0..3 {
-        assert!(fixed_demotion.search(wide_fixture.query).is_found());
-        assert!(policy_profile.search(wide_fixture.query).is_found());
+        assert!(
+            fixed_demotion
+                .search(wide_fixture.query)
+                .expect("test request should be valid")
+                .is_found()
+        );
+        assert!(
+            policy_profile
+                .search(wide_fixture.query)
+                .expect("test request should be valid")
+                .is_found()
+        );
     }
 
     assert_eq!(
@@ -86,8 +96,12 @@ fn tra_star_policy_profile_v1_preserves_path_quality_and_walkability() {
             .preprocess(&scenario.navmesh)
             .expect("policy-profile waypoint tra-star should preprocess");
 
-        let baseline_result = baseline.search(scenario.query);
-        let policy_result = policy_profile.search(scenario.query);
+        let baseline_result = baseline
+            .search(scenario.query)
+            .expect("test request should be valid");
+        let policy_result = policy_profile
+            .search(scenario.query)
+            .expect("test request should be valid");
 
         assert_eq!(
             policy_result.is_found(),
@@ -97,8 +111,7 @@ fn tra_star_policy_profile_v1_preserves_path_quality_and_walkability() {
         );
 
         let policy_path = policy_result
-            .path
-            .as_ref()
+            .path()
             .expect("policy-profile tra-star should return a path");
 
         assert_eq!(
@@ -120,12 +133,12 @@ fn tra_star_policy_profile_v1_preserves_path_quality_and_walkability() {
         );
 
         let baseline_cost = baseline_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("baseline tra-star should report path cost");
         let policy_cost = policy_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("policy-profile tra-star should report path cost");
         assert!(
             policy_cost <= baseline_cost + EPSILON,
@@ -158,8 +171,12 @@ fn tra_star_policy_profile_v1_preserves_invalid_and_no_path_semantics() {
     assert_eq!(
         policy_profile_blocked
             .search(blocked_fixture.query)
+            .expect("blocked request should be valid")
             .is_found(),
-        baseline_blocked.search(blocked_fixture.query).is_found()
+        baseline_blocked
+            .search(blocked_fixture.query)
+            .expect("test request should be valid")
+            .is_found()
     );
 
     let reachable_fixture = pack
@@ -185,8 +202,14 @@ fn tra_star_policy_profile_v1_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_start)
     );
     assert_eq!(
-        policy_profile_reachable.search(invalid_start).is_found(),
-        baseline_reachable.search(invalid_start).is_found()
+        policy_profile_reachable.search(invalid_start),
+        Err(NavmeshSearchError::InvalidStart {
+            point: invalid_start.start,
+        })
+    );
+    assert_eq!(
+        policy_profile_reachable.search(invalid_start),
+        baseline_reachable.search(invalid_start)
     );
 
     let invalid_goal = NavmeshQuery::new(reachable_fixture.query.start, Point2::new(-1.0, -1.0));
@@ -199,7 +222,13 @@ fn tra_star_policy_profile_v1_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_goal)
     );
     assert_eq!(
-        policy_profile_reachable.search(invalid_goal).is_found(),
-        baseline_reachable.search(invalid_goal).is_found()
+        policy_profile_reachable.search(invalid_goal),
+        Err(NavmeshSearchError::InvalidGoal {
+            point: invalid_goal.goal,
+        })
+    );
+    assert_eq!(
+        policy_profile_reachable.search(invalid_goal),
+        baseline_reachable.search(invalid_goal)
     );
 }

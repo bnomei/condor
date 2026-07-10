@@ -27,13 +27,17 @@ impl NavmeshPathfinder for ChannelSearch {
                 start_cell,
                 goal_cell,
             } => (start_cell, goal_cell),
-            NavmeshQueryResult::InvalidStart
-            | NavmeshQueryResult::InvalidGoal
-            | NavmeshQueryResult::NoPath { .. } => return NavmeshSearchResult::not_found(0),
+            NavmeshQueryResult::InvalidStart => {
+                return Err(crate::NavmeshSearchError::InvalidStart { point: query.start });
+            }
+            NavmeshQueryResult::InvalidGoal => {
+                return Err(crate::NavmeshSearchError::InvalidGoal { point: query.goal });
+            }
+            NavmeshQueryResult::NoPath { .. } => return crate::navmesh::search_not_found(0),
         };
 
         if points_equal(query.start, query.goal) {
-            return NavmeshSearchResult::found(
+            return crate::navmesh::search_found(
                 PolygonPath::from_points(vec![query.start])
                     .expect("polygon path contains at least one point"),
                 1,
@@ -42,7 +46,7 @@ impl NavmeshPathfinder for ChannelSearch {
 
         let (Some(cells), visited_nodes) = search_cell_corridor(navmesh, start_cell, goal_cell)
         else {
-            return NavmeshSearchResult::not_found(0);
+            return crate::navmesh::search_not_found(0);
         };
 
         let Some(corridor) = crate::navmesh::corridor::NavmeshCorridor::from_cells(
@@ -51,7 +55,7 @@ impl NavmeshPathfinder for ChannelSearch {
             query.goal,
             &cells,
         ) else {
-            return NavmeshSearchResult::not_found(visited_nodes);
+            return crate::navmesh::search_not_found(visited_nodes);
         };
 
         let initial_points = corridor
@@ -63,10 +67,10 @@ impl NavmeshPathfinder for ChannelSearch {
             crate::navmesh::funnel::pull_string(navmesh, &corridor, initial_points);
 
         if adapted_points.len() >= 2 && !navmesh.path_is_walkable(&adapted_points) {
-            return NavmeshSearchResult::not_found(visited_nodes);
+            return crate::navmesh::search_not_found(visited_nodes);
         }
 
-        NavmeshSearchResult::found(
+        crate::navmesh::search_found(
             PolygonPath::from_points(adapted_points)
                 .expect("polygon path contains at least one point"),
             visited_nodes,

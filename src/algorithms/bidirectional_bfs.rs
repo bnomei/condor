@@ -21,23 +21,24 @@ impl Pathfinder for BidirectionalBfs {
     }
 
     fn search(&self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(grid, request)?;
         let Some(start_index) = grid.index_of(request.start) else {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         };
         let Some(goal_index) = grid.index_of(request.goal) else {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         };
 
         if !grid.is_walkable(request.start) || !grid.is_walkable(request.goal) {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         }
 
         if !grid.is_reachable(request.start, request.goal) {
-            return SearchResult::not_found(0);
+            return crate::search::not_found(0);
         }
 
         if request.start == request.goal {
-            return SearchResult::found(
+            return crate::search::found(
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
             );
@@ -80,7 +81,7 @@ impl Pathfinder for BidirectionalBfs {
             };
 
             if let Some(meeting_index) = meeting {
-                return SearchResult::found(
+                return crate::search::found(
                     reconstruct_path(
                         grid,
                         &parents_from_start,
@@ -96,7 +97,7 @@ impl Pathfinder for BidirectionalBfs {
             expand_from_start = !expand_from_start;
         }
 
-        SearchResult::not_found(visited_nodes)
+        crate::search::not_found(visited_nodes)
     }
 }
 
@@ -221,7 +222,8 @@ mod tests {
         let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
-                assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
+                grid.set_cell(Point::new(2, y), Cell::Blocked)
+                    .expect("valid grid edit");
             }
         }
 
@@ -231,10 +233,17 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(8));
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(8)
+        );
 
-        let path = result.path.expect("path should exist");
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert_eq!(path.start(), Point::new(0, 0));
         assert_eq!(path.goal(), Point::new(4, 4));
         assert!(path.steps().contains(&Point::new(2, 2)));
@@ -244,7 +253,8 @@ mod tests {
     fn reports_when_no_path_exists() {
         let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
-            assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
+            grid.set_cell(Point::new(x, 1), Cell::Blocked)
+                .expect("valid grid edit");
         }
 
         let bidirectional_bfs = BidirectionalBfs;
@@ -253,8 +263,15 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
         );
 
-        assert!(!result.is_found());
-        assert_eq!(result.stats.path_cost, None);
-        assert!(result.stats.visited_nodes > 0);
+        assert!(!result.as_ref().expect("valid search request").is_found());
+        assert_eq!(result.as_ref().expect("valid search request").cost(), None);
+        assert!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes
+                > 0
+        );
     }
 }

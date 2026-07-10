@@ -11,9 +11,10 @@
 //! use condor::{AStar, Grid, Pathfinder, Point, SearchRequest, Cell};
 //!
 //! let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
-//! grid.set_cell(Point::new(1, 1), Cell::Blocked);
+//! grid.set_cell(Point::new(1, 1), Cell::Blocked)
+//!     .expect("point is in bounds");
 //! let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
-//! let result = AStar.search(&grid, request);
+//! let result = AStar.search(&grid, request).expect("request is valid");
 //! assert!(result.is_found());
 //! ```
 use std::{
@@ -32,6 +33,7 @@ use crate::{
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AStar;
 
+/// Detailed open-set and relaxation counters for A* inspection and bakeoffs.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct AStarDiagnostics {
     pub frontier_pushes: usize,
@@ -79,6 +81,7 @@ pub struct AStarDiagnostics {
     pub max_heuristic_slack: usize,
 }
 
+/// A* search result paired with [`AStarDiagnostics`] from one instrumented run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AStarInspection {
     pub result: SearchResult,
@@ -102,6 +105,7 @@ impl Pathfinder for AStar {
     }
 
     fn search(&self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(grid, request)?;
         search_impl::<false>(grid, request).result
     }
 }
@@ -120,34 +124,34 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 
     let Some(start_index) = grid.index_of(request.start) else {
         return SearchExecution {
-            result: SearchResult::not_found(0),
+            result: crate::search::not_found(0),
             diagnostics,
         };
     };
     let Some(goal_index) = grid.index_of(request.goal) else {
         return SearchExecution {
-            result: SearchResult::not_found(0),
+            result: crate::search::not_found(0),
             diagnostics,
         };
     };
 
     if !grid.is_walkable(request.start) || !grid.is_walkable(request.goal) {
         return SearchExecution {
-            result: SearchResult::not_found(0),
+            result: crate::search::not_found(0),
             diagnostics,
         };
     }
 
     if !grid.is_reachable(request.start, request.goal) {
         return SearchExecution {
-            result: SearchResult::not_found(0),
+            result: crate::search::not_found(0),
             diagnostics,
         };
     }
 
     if request.start == request.goal {
         return SearchExecution {
-            result: SearchResult::found(
+            result: crate::search::found(
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
             ),
@@ -377,12 +381,12 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             diagnostics.goal_cost_plateau_pops = histogram.get(&goal_cost).copied().unwrap_or(0);
         }
 
-        SearchResult::found(
+        crate::search::found(
             reconstruct_path(grid, &parents, start_index, goal_index, goal_cost),
             visited_nodes,
         )
     } else {
-        SearchResult::not_found(visited_nodes)
+        crate::search::not_found(visited_nodes)
     };
 
     SearchExecution {
@@ -597,7 +601,8 @@ mod tests {
         let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
-                assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
+                grid.set_cell(Point::new(2, y), Cell::Blocked)
+                    .expect("valid grid edit");
             }
         }
 
@@ -607,10 +612,17 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(8));
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(8)
+        );
 
-        let path = result.path.expect("path should exist");
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert_eq!(path.start(), Point::new(0, 0));
         assert_eq!(path.goal(), Point::new(4, 4));
         assert!(path.steps().contains(&Point::new(2, 2)));
@@ -620,7 +632,8 @@ mod tests {
     fn reports_when_no_path_exists() {
         let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
         for x in 0..3 {
-            assert!(grid.set_cell(Point::new(x, 1), Cell::Blocked));
+            grid.set_cell(Point::new(x, 1), Cell::Blocked)
+                .expect("valid grid edit");
         }
 
         let astar = AStar;
@@ -629,17 +642,24 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
         );
 
-        assert!(!result.is_found());
-        assert_eq!(result.stats.path_cost, None);
-        assert!(result.stats.visited_nodes > 0);
+        assert!(!result.as_ref().expect("valid search request").is_found());
+        assert_eq!(result.as_ref().expect("valid search request").cost(), None);
+        assert!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes
+                > 0
+        );
     }
 
     #[test]
     fn prefers_a_cheaper_weighted_detour() {
         let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
-        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 5), Ok(true));
-        assert_eq!(grid.set_traversal_cost(Point::new(2, 1), 5), Ok(true));
-        assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 5), Ok(()));
+        assert_eq!(grid.set_traversal_cost(Point::new(2, 1), 5), Ok(()));
+        assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(()));
 
         let astar = AStar;
         let result = astar.search(
@@ -647,9 +667,16 @@ mod tests {
             SearchRequest::new(Point::new(0, 1), Point::new(4, 1)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(6));
-        let path = result.path.expect("path should exist");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(6)
+        );
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should exist");
         assert_eq!(path.cost(), 6);
         assert!(
             path.steps().contains(&Point::new(0, 0)) || path.steps().contains(&Point::new(0, 2))
@@ -661,7 +688,7 @@ mod tests {
         let mut grid = Grid::new(2, 1).expect("grid dimensions are valid");
         assert_eq!(
             grid.set_traversal_cost(Point::new(1, 0), usize::MAX),
-            Ok(true)
+            Ok(())
         );
 
         let result = AStar.search(
@@ -669,9 +696,20 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(1, 0)),
         );
 
-        assert!(result.is_found());
-        assert_eq!(result.stats.path_cost, Some(usize::MAX));
-        assert_eq!(result.path.expect("path should exist").cost(), usize::MAX);
+        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            result.as_ref().expect("valid search request").cost(),
+            Some(usize::MAX)
+        );
+        assert_eq!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .path()
+                .expect("path should exist")
+                .cost(),
+            usize::MAX
+        );
     }
 
     #[test]
@@ -679,7 +717,8 @@ mod tests {
         let mut grid = Grid::new(5, 5).expect("grid dimensions are valid");
         for y in 0..5 {
             if y != 2 {
-                assert!(grid.set_cell(Point::new(2, y), Cell::Blocked));
+                grid.set_cell(Point::new(2, y), Cell::Blocked)
+                    .expect("valid grid edit");
             }
         }
 
@@ -688,8 +727,21 @@ mod tests {
             SearchRequest::new(Point::new(0, 0), Point::new(4, 4)),
         );
 
-        assert!(inspection.result.is_found());
-        assert_eq!(inspection.result.stats.path_cost, Some(8));
+        assert!(
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .is_found()
+        );
+        assert_eq!(
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .cost(),
+            Some(8)
+        );
         assert!(inspection.diagnostics.frontier_pushes > 0);
         assert!(inspection.diagnostics.frontier_pops > 0);
         assert!(inspection.diagnostics.peak_frontier_len > 0);
@@ -701,7 +753,12 @@ mod tests {
                 + inspection.diagnostics.heuristic_slack_1_to_4_pops
                 + inspection.diagnostics.heuristic_slack_5_to_16_pops
                 + inspection.diagnostics.heuristic_slack_17_plus_pops,
-            inspection.result.stats.visited_nodes
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes
         );
         assert!(
             inspection.diagnostics.frontier_pushes > inspection.diagnostics.relaxations_accepted
@@ -748,7 +805,12 @@ mod tests {
         );
         assert!(
             inspection.diagnostics.frontier_pops
-                >= inspection.result.stats.visited_nodes
+                >= inspection
+                    .result
+                    .as_ref()
+                    .expect("valid search request")
+                    .stats()
+                    .visited_nodes
                     + inspection.diagnostics.stale_pops_skipped
         );
         assert_eq!(
@@ -759,7 +821,12 @@ mod tests {
         assert_eq!(
             inspection.diagnostics.visited_nodes_before_goal_discovery
                 + inspection.diagnostics.visited_nodes_after_goal_discovery,
-            inspection.result.stats.visited_nodes
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes
         );
         assert_eq!(
             inspection
@@ -790,18 +857,40 @@ mod tests {
     #[test]
     fn inspection_reports_weighted_path_cost() {
         let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
-        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 5), Ok(true));
-        assert_eq!(grid.set_traversal_cost(Point::new(2, 1), 5), Ok(true));
-        assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(true));
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 5), Ok(()));
+        assert_eq!(grid.set_traversal_cost(Point::new(2, 1), 5), Ok(()));
+        assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(()));
 
         let inspection = AStar.inspect(
             &grid,
             SearchRequest::new(Point::new(0, 1), Point::new(4, 1)),
         );
 
-        assert!(inspection.result.is_found());
-        assert_eq!(inspection.result.stats.path_cost, Some(6));
-        assert_eq!(inspection.result.path.expect("path should exist").cost(), 6);
+        assert!(
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .is_found()
+        );
+        assert_eq!(
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .cost(),
+            Some(6)
+        );
+        assert_eq!(
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .path()
+                .expect("path should exist")
+                .cost(),
+            6
+        );
         assert!(inspection.diagnostics.max_heuristic_slack > 0);
         assert_eq!(
             inspection.diagnostics.goal_first_discovery_path_cost,
@@ -839,7 +928,12 @@ mod tests {
         assert_eq!(
             inspection.diagnostics.visited_nodes_before_goal_discovery
                 + inspection.diagnostics.visited_nodes_after_goal_discovery,
-            inspection.result.stats.visited_nodes
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .stats()
+                .visited_nodes
         );
         assert!(inspection.diagnostics.visited_nodes_after_goal_discovery > 0);
         assert!(

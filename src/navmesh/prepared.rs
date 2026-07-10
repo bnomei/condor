@@ -4,15 +4,11 @@
 //! Dynamic availability changes invalidate any existing prepared map until rebuilt
 //! from a fresh materialized navmesh.
 
-use std::{
-    collections::{BTreeMap, VecDeque},
-    error::Error,
-    fmt,
-};
+use std::collections::{BTreeMap, VecDeque};
 
 use crate::{
     Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2,
-    navmesh::corridor::NavmeshCorridor,
+    navmesh::{NavmeshValidationError, corridor::NavmeshCorridor},
 };
 
 /// Preprocesses a validated navmesh into a query-ready prepared map.
@@ -89,37 +85,15 @@ pub trait PreparedNavmesh {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PreparedNavmeshBuildError {
-    message: String,
-}
-
-impl PreparedNavmeshBuildError {
-    #[must_use]
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
-
-    #[must_use]
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
-impl fmt::Display for PreparedNavmeshBuildError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message())
-    }
-}
-
-impl Error for PreparedNavmeshBuildError {}
-
-impl From<Box<dyn Error>> for PreparedNavmeshBuildError {
-    fn from(error: Box<dyn Error>) -> Self {
-        Self::new(error.to_string())
-    }
+/// Prepared navmesh preprocess failed because the source mesh failed validation.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PreparedNavmeshBuildError {
+    #[error("invalid navmesh: {source}")]
+    InvalidNavmesh {
+        #[from]
+        source: NavmeshValidationError,
+    },
 }
 
 /// Starter builder that indexes neighbors and portals from a static navmesh.

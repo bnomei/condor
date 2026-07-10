@@ -8,6 +8,8 @@ use std::error::Error;
 
 use serde::Deserialize;
 
+use crate::ArtifactLoadError;
+
 const MANIFEST: &str = include_str!("../fixtures/polygon_scene_pack_v0.toml");
 const STRESS_MANIFEST: &str = include_str!("../fixtures/polygon_scene_stress_pack_v0.toml");
 const EPSILON: f64 = 1e-9;
@@ -39,7 +41,12 @@ impl PolygonScenePackKind {
     }
 
     /// Loads the embedded pack for this kind.
-    pub fn load(self) -> Result<PolygonScenePack, Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ArtifactLoadError`] when the manifest is malformed or a scene
+    /// violates its geometry or oracle contract.
+    pub fn load(self) -> Result<PolygonScenePack, ArtifactLoadError> {
         match self {
             Self::Starter => load_polygon_scene_pack(),
             Self::Stress => load_polygon_scene_stress_pack(),
@@ -81,6 +88,34 @@ pub struct WorldBounds {
     pub max: Point2,
 }
 
+/// Static geometry or endpoint validation failure for polygonal scenes.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PolygonValidationError {
+    #[error("polygon scene world bounds must have positive area")]
+    InvalidWorldBounds,
+    #[error("polygon obstacle must have at least three vertices (found {actual})")]
+    TooFewVertices { actual: usize },
+    #[error("polygon obstacle must not repeat vertices")]
+    DuplicateVertices,
+    #[error("polygon obstacle must have non-zero area")]
+    ZeroArea,
+    #[error("polygon obstacle vertex {vertex:?} must stay inside world bounds")]
+    VertexOutsideBounds { vertex: Point2 },
+    #[error("polygon obstacle must be simple and non-self-intersecting")]
+    SelfIntersection,
+    #[error("polygon obstacles {left_index} and {right_index} must be disjoint")]
+    ObstaclesOverlap {
+        left_index: usize,
+        right_index: usize,
+    },
+    #[error("polygon scene {endpoint} {point:?} must lie in traversable free space")]
+    EndpointNotTraversable {
+        endpoint: &'static str,
+        point: Point2,
+    },
+}
+
 impl WorldBounds {
     #[must_use]
     pub const fn new(min: Point2, max: Point2) -> Self {
@@ -95,9 +130,14 @@ impl WorldBounds {
             && point.y <= self.max.y + EPSILON
     }
 
-    pub fn validate(self) -> Result<(), Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PolygonValidationError::InvalidWorldBounds`] when the bounds do
+    /// not have positive area.
+    pub fn validate(self) -> Result<(), PolygonValidationError> {
         if self.min.x >= self.max.x || self.min.y >= self.max.y {
-            return Err("polygon scene world bounds must have positive area".into());
+            return Err(PolygonValidationError::InvalidWorldBounds);
         }
 
         Ok(())
@@ -151,27 +191,34 @@ impl Polygon {
         inside
     }
 
-    pub fn validate(&self, world_bounds: WorldBounds) -> Result<(), Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolygonValidationError`] describing the violated polygon
+    /// geometry invariant.
+    pub fn validate(&self, world_bounds: WorldBounds) -> Result<(), PolygonValidationError> {
         if self.vertices.len() < 3 {
-            return Err("polygon obstacles must have at least three vertices".into());
+            return Err(PolygonValidationError::TooFewVertices {
+                actual: self.vertices.len(),
+            });
         }
 
         if has_duplicate_vertices(self.vertices()) {
-            return Err("polygon obstacles must not repeat vertices".into());
+            return Err(PolygonValidationError::DuplicateVertices);
         }
 
         if self.signed_area().abs() <= EPSILON {
-            return Err("polygon obstacles must have non-zero area".into());
+            return Err(PolygonValidationError::ZeroArea);
         }
 
         for vertex in self.vertices() {
             if !world_bounds.contains(*vertex) {
-                return Err("polygon obstacle vertex must stay inside world bounds".into());
+                return Err(PolygonValidationError::VertexOutsideBounds { vertex: *vertex });
             }
         }
 
         if polygon_has_self_intersection(self.vertices()) {
-            return Err("polygon obstacles must be simple and non-self-intersecting".into());
+            return Err(PolygonValidationError::SelfIntersection);
         }
 
         Ok(())
@@ -252,7 +299,12 @@ impl PolygonScene {
     }
 
     /// Validates world bounds, obstacle geometry, and pairwise obstacle disjointness.
-    pub fn validate_static(&self) -> Result<(), Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolygonValidationError`] for invalid bounds, obstacle
+    /// geometry, or intersecting obstacles.
+    pub fn validate_static(&self) -> Result<(), PolygonValidationError> {
         self.world_bounds.validate()?;
 
         for obstacle in &self.obstacles {
@@ -265,19 +317,34 @@ impl PolygonScene {
     }
 
     /// Validates static scene invariants and that `source` is traversable.
-    pub fn validate_source(&self, source: Point2) -> Result<(), Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolygonValidationError`] when static geometry or the source
+    /// endpoint is invalid.
+    pub fn validate_source(&self, source: Point2) -> Result<(), PolygonValidationError> {
         self.validate_static()?;
         validate_traversable_endpoint(self, source, "source")
     }
 
     /// Validates static scene invariants and that `goal` is traversable.
-    pub fn validate_goal(&self, goal: Point2) -> Result<(), Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolygonValidationError`] when static geometry or the goal
+    /// endpoint is invalid.
+    pub fn validate_goal(&self, goal: Point2) -> Result<(), PolygonValidationError> {
         self.validate_static()?;
         validate_traversable_endpoint(self, goal, "goal")
     }
 
     /// Validates static scene invariants and that both endpoints are traversable.
-    pub fn validate(&self, request: PolygonSearchRequest) -> Result<(), Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolygonValidationError`] when static geometry or either
+    /// endpoint is invalid.
+    pub fn validate(&self, request: PolygonSearchRequest) -> Result<(), PolygonValidationError> {
         self.validate_static()?;
         validate_traversable_endpoint(self, request.start, "start")?;
         validate_traversable_endpoint(self, request.goal, "goal")?;
@@ -376,13 +443,16 @@ pub struct PolygonScenePack {
 }
 
 /// Loads the embedded polygon scene benchmark pack.
-pub fn load_polygon_scene_pack() -> Result<PolygonScenePack, Box<dyn Error>> {
+pub fn load_polygon_scene_pack() -> Result<PolygonScenePack, ArtifactLoadError> {
     load_polygon_scene_pack_from_str(MANIFEST)
+        .map_err(|error| ArtifactLoadError::materialization("polygon scene pack", "scene", error))
 }
 
 /// Loads the embedded continuous stress polygon scene pack (`G-CONT-STRESS`).
-pub fn load_polygon_scene_stress_pack() -> Result<PolygonScenePack, Box<dyn Error>> {
-    load_polygon_scene_pack_from_str(STRESS_MANIFEST)
+pub fn load_polygon_scene_stress_pack() -> Result<PolygonScenePack, ArtifactLoadError> {
+    load_polygon_scene_pack_from_str(STRESS_MANIFEST).map_err(|error| {
+        ArtifactLoadError::materialization("polygon scene stress pack", "scene", error)
+    })
 }
 
 fn load_polygon_scene_pack_from_str(manifest: &str) -> Result<PolygonScenePack, Box<dyn Error>> {
@@ -797,14 +867,14 @@ fn validate_polyline_segment(
     Ok(())
 }
 
-fn validate_obstacle_disjointness(obstacles: &[Polygon]) -> Result<(), Box<dyn Error>> {
+fn validate_obstacle_disjointness(obstacles: &[Polygon]) -> Result<(), PolygonValidationError> {
     for (left_index, left) in obstacles.iter().enumerate() {
         for (right_index, right) in obstacles.iter().enumerate().skip(left_index + 1) {
             if polygons_intersect_or_overlap(left, right) {
-                return Err(format!(
-                    "polygon obstacles {left_index} and {right_index} must be disjoint"
-                )
-                .into());
+                return Err(PolygonValidationError::ObstaclesOverlap {
+                    left_index,
+                    right_index,
+                });
             }
         }
     }
@@ -841,10 +911,13 @@ fn point_is_traversable(scene: &PolygonScene, point: Point2) -> bool {
 fn validate_traversable_endpoint(
     scene: &PolygonScene,
     point: Point2,
-    label: &str,
-) -> Result<(), Box<dyn Error>> {
+    label: &'static str,
+) -> Result<(), PolygonValidationError> {
     if !point_is_traversable(scene, point) {
-        return Err(format!("polygon scene {label} must lie in traversable free space").into());
+        return Err(PolygonValidationError::EndpointNotTraversable {
+            endpoint: label,
+            point,
+        });
     }
 
     Ok(())
@@ -1119,11 +1192,12 @@ vertices = [[4.0, 0.0], [6.0, 0.0], [6.0, 10.0], [4.0, 10.0]]
 
         let error = scene.validate(request).unwrap_err();
 
-        assert!(
-            error
-                .to_string()
-                .contains("start must lie in traversable free space"),
-            "unexpected error: {error}"
+        assert_eq!(
+            error,
+            crate::polygonal::PolygonValidationError::EndpointNotTraversable {
+                endpoint: "start",
+                point: Point2::new(5.0, 0.0),
+            }
         );
     }
 
@@ -1141,11 +1215,12 @@ vertices = [[4.0, 0.0], [6.0, 0.0], [6.0, 10.0], [4.0, 10.0]]
 
         let error = scene.validate_source(Point2::new(5.0, 0.0)).unwrap_err();
 
-        assert!(
-            error
-                .to_string()
-                .contains("source must lie in traversable free space"),
-            "unexpected error: {error}"
+        assert_eq!(
+            error,
+            crate::polygonal::PolygonValidationError::EndpointNotTraversable {
+                endpoint: "source",
+                point: Point2::new(5.0, 0.0),
+            }
         );
     }
 
@@ -1163,11 +1238,12 @@ vertices = [[4.0, 0.0], [6.0, 0.0], [6.0, 10.0], [4.0, 10.0]]
 
         let error = scene.validate_goal(Point2::new(5.0, 5.0)).unwrap_err();
 
-        assert!(
-            error
-                .to_string()
-                .contains("goal must lie in traversable free space"),
-            "unexpected error: {error}"
+        assert_eq!(
+            error,
+            crate::polygonal::PolygonValidationError::EndpointNotTraversable {
+                endpoint: "goal",
+                point: Point2::new(5.0, 5.0),
+            }
         );
     }
 

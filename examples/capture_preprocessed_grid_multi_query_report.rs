@@ -238,16 +238,16 @@ fn capture_lane(
 
     for scenario in scenarios {
         let online_started = Instant::now();
-        let online = AStar.search(&scenario.grid, scenario.request);
+        let online = AStar.search(&scenario.grid, scenario.request)?;
         let online_ns = online_started.elapsed().as_nanos();
 
         let prepared_started = Instant::now();
-        let prepared_result = prepared.search(scenario.request);
+        let prepared_result = prepared.search(scenario.request)?;
         let prepared_ns = prepared_started.elapsed().as_nanos();
 
         online_total += online_ns;
         prepared_total += prepared_ns;
-        if online.stats.path_cost != prepared_result.stats.path_cost
+        if online.cost() != prepared_result.cost()
             || online.is_found() != prepared_result.is_found()
         {
             costs_match = false;
@@ -257,10 +257,10 @@ fn capture_lane(
             scenario_id: scenario.scenario_id.clone(),
             online_astar_query_ns: online_ns,
             prepared_query_ns: prepared_ns,
-            online_path_cost: online.stats.path_cost,
-            prepared_path_cost: prepared_result.stats.path_cost,
-            online_visited_nodes: online.stats.visited_nodes,
-            prepared_visited_nodes: prepared_result.stats.visited_nodes,
+            online_path_cost: online.cost(),
+            prepared_path_cost: prepared_result.cost(),
+            online_visited_nodes: online.visited_nodes(),
+            prepared_visited_nodes: prepared_result.visited_nodes(),
             result_found: prepared_result.is_found(),
         });
     }

@@ -101,11 +101,13 @@ impl PreparedNavmesh for PreparedTRAStar {
 }
 
 impl PreparedTRAStar {
+    /// Routes with default portal-midpoint seeds and funnel string-pull.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
         search_with_midpoint_seed(self, query, default_midpoint_seed)
     }
 }
 
+/// Precomputes directed portal midpoints for TRA* funnel seeding.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarPortalTransitionCacheBuilder;
 
@@ -124,6 +126,7 @@ impl PreparedNavmeshBuilder for TRAStarPortalTransitionCacheBuilder {
     }
 }
 
+/// Prepared TRA* with a static map from cell transitions to portal midpoints.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStarPortalTransitionCache {
     prepared: PreparedTRAStar,
@@ -200,6 +203,7 @@ impl PreparedTRAStarPortalTransitionCache {
     }
 }
 
+/// Eager static waypoint database: all portal midpoints materialised at preprocess.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseStaticBuilder;
 
@@ -218,6 +222,7 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseStaticBuilder {
     }
 }
 
+/// Lazy waypoint database: midpoints computed on first use, no persistent cache policy.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseLazyQueryBuilder;
 
@@ -236,6 +241,7 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseLazyQueryBuilder {
     }
 }
 
+/// Adaptive single-tier LRU cache of portal midpoints between queries.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseAdaptiveLruBuilder;
 
@@ -255,6 +261,7 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseAdaptiveLruBuilder {
     }
 }
 
+/// Two-tier (probation/protected) LRU cache of portal midpoints.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseTwoTierLruBuilder;
 
@@ -274,18 +281,23 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseTwoTierLruBuilder {
     }
 }
 
+/// LRU eviction biased by recorded transition cost, not recency alone.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseCostAwareEvictionBuilder;
 
+/// Admits midpoints into cache only when transition cost exceeds a fixed threshold.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder;
 
+/// Promotes probation entries after a fixed hit count.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseFixedPromotionRuleBuilder;
 
+/// Demotes protected entries under a fixed demotion rule on overflow.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseFixedDemotionRuleBuilder;
 
+/// Named policy bundle for admission, promotion, and demotion parameters.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum TRAStarWaypointDatabasePolicyProfile {
     #[default]
@@ -432,12 +444,14 @@ struct CellWaypointEntry {
     waypoint: Point2,
 }
 
+/// Prepared TRA* with an eager per-cell portal-midpoint database.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStarWaypointDatabaseStatic {
     prepared: PreparedTRAStar,
     waypoint_database: BTreeMap<usize, Vec<CellWaypointEntry>>,
 }
 
+/// Prepared TRA* that computes midpoints on demand without a retention policy.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStarWaypointDatabaseLazyQuery {
     prepared: PreparedTRAStar,
@@ -484,6 +498,7 @@ impl WaypointLruCache {
     }
 }
 
+/// Prepared TRA* with a capacity-bounded adaptive LRU of portal midpoints.
 #[derive(Debug)]
 pub struct PreparedTRAStarWaypointDatabaseAdaptiveLru {
     prepared: PreparedTRAStar,
@@ -610,6 +625,7 @@ impl WaypointSegmentedLruCache {
     }
 }
 
+/// Prepared TRA* with probation/protected two-tier LRU midpoint cache.
 #[derive(Debug)]
 pub struct PreparedTRAStarWaypointDatabaseTwoTierLru {
     prepared: PreparedTRAStar,
@@ -798,6 +814,7 @@ impl WaypointCostAwareCache {
     }
 }
 
+/// Prepared TRA* that evicts cached midpoints using cost-weighted signals.
 #[derive(Debug)]
 pub struct PreparedTRAStarWaypointDatabaseCostAwareEviction {
     prepared: PreparedTRAStar,
@@ -806,6 +823,7 @@ pub struct PreparedTRAStarWaypointDatabaseCostAwareEviction {
     waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
 }
 
+/// Prepared TRA* that gates cache admission on a fixed transition-cost threshold.
 #[derive(Debug)]
 pub struct PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold {
     prepared: PreparedTRAStar,
@@ -815,6 +833,7 @@ pub struct PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold {
     waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
 }
 
+/// Prepared TRA* that promotes probation midpoints after a fixed hit count.
 #[derive(Debug)]
 pub struct PreparedTRAStarWaypointDatabaseFixedPromotionRule {
     prepared: PreparedTRAStar,
@@ -825,6 +844,7 @@ pub struct PreparedTRAStarWaypointDatabaseFixedPromotionRule {
     waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
 }
 
+/// Prepared TRA* that demotes protected midpoints under a fixed overflow policy.
 #[derive(Debug)]
 pub struct PreparedTRAStarWaypointDatabaseFixedDemotionRule {
     prepared: PreparedTRAStar,
@@ -835,6 +855,7 @@ pub struct PreparedTRAStarWaypointDatabaseFixedDemotionRule {
     waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
 }
 
+/// Prepared TRA* bound to a named [`TRAStarWaypointDatabasePolicyProfile`].
 #[derive(Debug)]
 pub struct PreparedTRAStarWaypointDatabasePolicyProfile {
     profile: TRAStarWaypointDatabasePolicyProfile,
@@ -1975,13 +1996,17 @@ fn search_with_midpoint_seed(
             start_cell,
             goal_cell,
         } => (start_cell, goal_cell),
-        NavmeshQueryResult::InvalidStart
-        | NavmeshQueryResult::InvalidGoal
-        | NavmeshQueryResult::NoPath { .. } => return NavmeshSearchResult::not_found(0),
+        NavmeshQueryResult::InvalidStart => {
+            return Err(crate::NavmeshSearchError::InvalidStart { point: query.start });
+        }
+        NavmeshQueryResult::InvalidGoal => {
+            return Err(crate::NavmeshSearchError::InvalidGoal { point: query.goal });
+        }
+        NavmeshQueryResult::NoPath { .. } => return crate::navmesh::search_not_found(0),
     };
 
     if points_equal(query.start, query.goal) {
-        return NavmeshSearchResult::found(
+        return crate::navmesh::search_found(
             PolygonPath::from_points(vec![query.start])
                 .expect("polygon path contains at least one point"),
             1,
@@ -1991,18 +2016,18 @@ fn search_with_midpoint_seed(
     let (Some(cells), visited_nodes) =
         search_prepared_cell_corridor(prepared, start_cell, goal_cell)
     else {
-        return NavmeshSearchResult::not_found(0);
+        return crate::navmesh::search_not_found(0);
     };
 
     let Some(corridor) = prepared.materialize_corridor(query.start, query.goal, &cells) else {
-        return NavmeshSearchResult::not_found(visited_nodes);
+        return crate::navmesh::search_not_found(visited_nodes);
     };
 
     let midpoint_seed = midpoint_seed_builder(&corridor, &cells);
     let baseline_points =
         crate::navmesh::funnel::pull_string(prepared.navmesh(), &corridor, midpoint_seed.clone());
     if baseline_points.len() >= 2 && !prepared.navmesh().path_is_walkable(&baseline_points) {
-        return NavmeshSearchResult::not_found(visited_nodes);
+        return crate::navmesh::search_not_found(visited_nodes);
     }
 
     let refined_seed = refine_query_locally(prepared.navmesh(), &corridor, midpoint_seed);
@@ -2018,7 +2043,7 @@ fn search_with_midpoint_seed(
         baseline_points
     };
 
-    NavmeshSearchResult::found(
+    crate::navmesh::search_found(
         PolygonPath::from_points(chosen_points).expect("polygon path contains at least one point"),
         visited_nodes,
     )
@@ -2206,8 +2231,20 @@ mod tests {
             PreparedTRAStarWaypointDatabaseFixedDemotionRule::from_prepared(prepared, 2, 2.5, 2);
 
         for _ in 0..3 {
-            assert!(fixed_promotion.search(wide_fixture.query).is_found());
-            assert!(fixed_demotion.search(wide_fixture.query).is_found());
+            assert!(
+                fixed_promotion
+                    .search(wide_fixture.query)
+                    .as_ref()
+                    .expect("valid search request")
+                    .is_found()
+            );
+            assert!(
+                fixed_demotion
+                    .search(wide_fixture.query)
+                    .as_ref()
+                    .expect("valid search request")
+                    .is_found()
+            );
         }
 
         assert_eq!(fixed_promotion.retained_waypoint_count(), 2);

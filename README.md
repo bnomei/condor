@@ -72,19 +72,31 @@ algorithms do not share one universal trait.
 use condor::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};
 
 let mut grid = Grid::new(8, 8).expect("grid dimensions are valid");
-grid.set_cell(Point::new(3, 2), Cell::Blocked);
-grid.set_cell(Point::new(3, 3), Cell::Blocked);
-grid.set_cell(Point::new(3, 4), Cell::Blocked);
+for point in [Point::new(3, 2), Point::new(3, 3), Point::new(3, 4)] {
+    grid.set_cell(point, Cell::Blocked)
+        .expect("point is in bounds");
+}
 
 let pathfinder = AStar;
 let result = pathfinder.search(
     &grid,
     SearchRequest::new(Point::new(0, 0), Point::new(7, 7)),
-);
+).expect("request endpoints are valid");
 
 assert!(result.is_found());
-println!("visited nodes: {}", result.stats.visited_nodes);
-println!("path cost: {:?}", result.stats.path_cost);
+println!("visited nodes: {}", result.stats().visited_nodes);
+println!("path cost: {:?}", result.cost());
+```
+
+For compact literal maps, `grid!` delegates to the same validated row parser as
+`Grid::try_from_rows`:
+
+```rust
+let grid = condor::grid![
+    ".....",
+    "..#..",
+    ".3...",
+].expect("grid literal is valid");
 ```
 
 ### Preprocessed Grid Example
@@ -104,7 +116,9 @@ let grid = Grid::new(8, 8).expect("grid dimensions are valid");
 let prepared = StaticPreparedGrid::builder()
     .preprocess(&grid)
     .expect("grid should preprocess");
-let result = prepared.search(SearchRequest::new(Point::new(0, 0), Point::new(7, 7)));
+let result = prepared
+    .search(SearchRequest::new(Point::new(0, 0), Point::new(7, 7)))
+    .expect("request endpoints are valid");
 
 assert!(result.is_found());
 assert_eq!(prepared.metadata().builder_name, "static-prepared-grid");
@@ -130,7 +144,7 @@ grid
 let result = Dijkstra.search(
     &grid,
     SearchRequest::new(Point::new(0, 0), Point::new(3, 3)),
-);
+).expect("request endpoints are valid");
 
 assert!(result.is_found());
 ```
@@ -145,10 +159,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = &pack.scenes[0];
 
     let pathfinder = VisibilityGraph;
-    let result = pathfinder.search(&fixture.scene, fixture.request);
+    let result = pathfinder.search(&fixture.scene, fixture.request)?;
 
     assert!(result.is_found());
-    println!("polygon cost: {:?}", result.stats.path_cost);
+    println!("polygon cost: {:?}", result.cost());
     Ok(())
 }
 ```
@@ -168,7 +182,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = &pack.scenes[0];
 
     let map = ContinuousShortestPathMap.preprocess(&fixture.scene, fixture.request.start)?;
-    let result = map.query(fixture.request.goal);
+    let result = map.query(fixture.request.goal)?;
 
     assert!(result.is_found());
     Ok(())
@@ -188,14 +202,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = &pack.fixtures[0];
 
     let prepared = TRAStarBuilder.preprocess(&fixture.navmesh)?;
-    let result = prepared.search(fixture.query);
+    let result = prepared.search(fixture.query)?;
 
     match &fixture.oracle {
         NavmeshFixtureOracle::ExactPath { .. } => assert!(result.is_found()),
         NavmeshFixtureOracle::NoPath => assert!(!result.is_found()),
     }
 
-    println!("navmesh cost: {:?}", result.stats.path_cost);
+    println!("navmesh cost: {:?}", result.cost());
     Ok(())
 }
 ```

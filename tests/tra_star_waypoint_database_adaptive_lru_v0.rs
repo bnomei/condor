@@ -2,8 +2,8 @@ use condor::navmesh::{
     NavmeshFixtureOracle, load_navmesh_benchmark_pack, load_navmesh_fixture_pack,
 };
 use condor::{
-    NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh, PreparedNavmeshBuilder,
-    TRAStarBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
+    NavmeshQuery, NavmeshQueryResult, NavmeshSearchError, Point2, PreparedNavmesh,
+    PreparedNavmeshBuilder, TRAStarBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -44,8 +44,12 @@ fn tra_star_adaptive_lru_preserves_path_quality_and_walkability() {
             .preprocess(&scenario.navmesh)
             .expect("adaptive-lru waypoint tra-star should preprocess");
 
-        let baseline_result = baseline.search(scenario.query);
-        let adaptive_result = adaptive_lru.search(scenario.query);
+        let baseline_result = baseline
+            .search(scenario.query)
+            .expect("test request should be valid");
+        let adaptive_result = adaptive_lru
+            .search(scenario.query)
+            .expect("test request should be valid");
 
         assert_eq!(
             adaptive_result.is_found(),
@@ -55,8 +59,7 @@ fn tra_star_adaptive_lru_preserves_path_quality_and_walkability() {
         );
 
         let adaptive_path = adaptive_result
-            .path
-            .as_ref()
+            .path()
             .expect("adaptive-lru tra-star should return a path");
 
         assert_eq!(
@@ -78,12 +81,12 @@ fn tra_star_adaptive_lru_preserves_path_quality_and_walkability() {
         );
 
         let baseline_cost = baseline_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("baseline tra-star should report path cost");
         let adaptive_cost = adaptive_result
-            .stats
-            .path_cost
+            .path()
+            .map(|path| path.cost())
             .expect("adaptive-lru tra-star should report path cost");
         assert!(
             adaptive_cost <= baseline_cost + EPSILON,
@@ -114,8 +117,14 @@ fn tra_star_adaptive_lru_preserves_invalid_and_no_path_semantics() {
         baseline_blocked.query(blocked_fixture.query)
     );
     assert_eq!(
-        adaptive_blocked.search(blocked_fixture.query).is_found(),
-        baseline_blocked.search(blocked_fixture.query).is_found()
+        adaptive_blocked
+            .search(blocked_fixture.query)
+            .expect("test request should be valid")
+            .is_found(),
+        baseline_blocked
+            .search(blocked_fixture.query)
+            .expect("test request should be valid")
+            .is_found()
     );
 
     let reachable_fixture = pack
@@ -141,8 +150,14 @@ fn tra_star_adaptive_lru_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_start)
     );
     assert_eq!(
-        adaptive_reachable.search(invalid_start).is_found(),
-        baseline_reachable.search(invalid_start).is_found()
+        adaptive_reachable.search(invalid_start),
+        Err(NavmeshSearchError::InvalidStart {
+            point: invalid_start.start,
+        })
+    );
+    assert_eq!(
+        adaptive_reachable.search(invalid_start),
+        baseline_reachable.search(invalid_start)
     );
 
     let invalid_goal = NavmeshQuery::new(reachable_fixture.query.start, Point2::new(-1.0, -1.0));
@@ -155,8 +170,14 @@ fn tra_star_adaptive_lru_preserves_invalid_and_no_path_semantics() {
         baseline_reachable.query(invalid_goal)
     );
     assert_eq!(
-        adaptive_reachable.search(invalid_goal).is_found(),
-        baseline_reachable.search(invalid_goal).is_found()
+        adaptive_reachable.search(invalid_goal),
+        Err(NavmeshSearchError::InvalidGoal {
+            point: invalid_goal.goal,
+        })
+    );
+    assert_eq!(
+        adaptive_reachable.search(invalid_goal),
+        baseline_reachable.search(invalid_goal)
     );
 }
 
@@ -175,7 +196,9 @@ fn tra_star_adaptive_lru_retention_is_bounded() {
 
     assert_eq!(adaptive_lru.retained_waypoint_count(), 0);
     for _ in 0..8 {
-        let result = adaptive_lru.search(fixture.query);
+        let result = adaptive_lru
+            .search(fixture.query)
+            .expect("test request should be valid");
         assert!(result.is_found());
     }
 

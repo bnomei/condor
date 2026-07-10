@@ -1,4 +1,8 @@
-//! Shared 4-way Jump Point Search primitives (online JPS + JPS+).
+//! Shared 4-way Jump Point Search primitives for online JPS and JPS+.
+//!
+//! Classifies free cells (corridor / branch / elbow / dead-end), steps along
+//! cardinal rays, and materializes jump edges. Not a public solver entrypoint;
+//! consumed by [`super::jump_point_search`] and [`super::jps_plus`].
 
 use crate::{Grid, Path, Point};
 

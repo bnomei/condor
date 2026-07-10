@@ -16,11 +16,9 @@ fn atlas_pack_loads_expected_metadata_and_grid() {
     assert_eq!(scenario.request.start, Point::new(0, 0));
     assert_eq!(scenario.request.goal, Point::new(3, 3));
 
-    // Check blocked cell from atlas map
     assert!(!scenario.grid.is_walkable(Point::new(1, 1)));
     assert!(scenario.grid.is_walkable(Point::new(0, 0)));
 
-    // Check provenance
     let provenance = scenario
         .provenance
         .as_ref()

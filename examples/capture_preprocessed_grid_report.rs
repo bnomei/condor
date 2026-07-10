@@ -145,9 +145,9 @@ fn capture_prepared_scenario(
     let build_timing_ns = build_started.elapsed().as_nanos();
 
     let query_started = Instant::now();
-    let result = prepared.search(scenario.request);
+    let result = prepared.search(scenario.request)?;
     let query_timing_ns = query_started.elapsed().as_nanos();
-    let exact_result = AStar.search(&scenario.grid, scenario.request);
+    let exact_result = AStar.search(&scenario.grid, scenario.request)?;
 
     Ok(PreprocessedGridScenarioReport {
         evidence_lane: evidence_lane.to_string(),
@@ -168,8 +168,8 @@ fn capture_prepared_scenario(
         query_timing_ns,
         result_found: result.is_found(),
         exact_result_found: exact_result.is_found(),
-        query_stats: stats_report(result.stats),
-        exact_query_stats: stats_report(exact_result.stats),
+        query_stats: stats_report(result.stats(), result.cost()),
+        exact_query_stats: stats_report(exact_result.stats(), exact_result.cost()),
     })
 }
 
@@ -219,10 +219,10 @@ fn metadata_report(metadata: &PreprocessedGridMetadata) -> PreprocessedGridMetad
     }
 }
 
-fn stats_report(stats: SearchStats) -> SearchStatsReport {
+fn stats_report(stats: &SearchStats, path_cost: Option<usize>) -> SearchStatsReport {
     SearchStatsReport {
         visited_nodes: stats.visited_nodes,
-        path_cost: stats.path_cost,
+        path_cost,
     }
 }
 

@@ -34,7 +34,7 @@ fn field_d_star_reuses_the_landed_partial_path_trace_pack() {
                 for cost_update in &step.cost_updates {
                     let point = Point::new(cost_update.point[0], cost_update.point[1]);
                     let _ = grid.set_traversal_cost(point, cost_update.cost);
-                    assert_eq!(replanner.update_cost(point, cost_update.cost), Ok(true));
+                    assert_eq!(replanner.update_cost(point, cost_update.cost), Ok(()));
                 }
                 if let Some(goal) = step.goal_point() {
                     request.goal = goal;
@@ -62,22 +62,27 @@ fn field_d_star_keeps_partial_path_and_invalid_goal_distinct() {
         condor::InterpolatedSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(3.5, 0.5));
     let mut replanner = FieldDStar::new();
 
-    let initial = replanner.initialize(&grid, request);
-    assert!(matches!(initial, InterpolatedSearchResult::Found { .. }));
+    let initial = replanner
+        .initialize(&grid, request)
+        .expect("test request should be valid");
+    assert_eq!(initial.expected_kind(), InterpolatedExpectedKind::Found);
 
     let barrier = Point::new(2, 0);
     let _ = grid.set_cell(barrier, Cell::Blocked);
     replanner.update_cell(barrier, Cell::Blocked);
 
-    let partial = replanner.replan();
-    assert!(matches!(
-        partial,
-        InterpolatedSearchResult::PartialPath { .. }
-    ));
+    let partial = replanner.replan().expect("test request should be valid");
+    assert_eq!(
+        partial.expected_kind(),
+        InterpolatedExpectedKind::PartialPath
+    );
 
     replanner.update_goal(Point2::new(4.5, 0.5));
     let invalid = replanner.replan();
-    assert!(matches!(invalid, InterpolatedSearchResult::InvalidGoal));
+    assert!(matches!(
+        invalid,
+        Err(condor::InterpolatedSearchError::InvalidGoal { .. })
+    ));
 }
 
 fn assert_step_result(
@@ -88,12 +93,31 @@ fn assert_step_result(
     witness_points: &[Point2],
     result: InterpolatedSearchResult,
 ) {
-    match (expected_kind, result) {
-        (InterpolatedExpectedKind::Found, InterpolatedSearchResult::Found { path, stats })
-        | (
-            InterpolatedExpectedKind::PartialPath,
-            InterpolatedSearchResult::PartialPath { path, stats },
-        ) => {
+    if matches!(
+        expected_kind,
+        InterpolatedExpectedKind::InvalidStart | InterpolatedExpectedKind::InvalidGoal
+    ) {
+        assert!(matches!(
+            (expected_kind, result),
+            (
+                InterpolatedExpectedKind::InvalidStart,
+                Err(condor::InterpolatedSearchError::InvalidStart { .. })
+            ) | (
+                InterpolatedExpectedKind::InvalidGoal,
+                Err(condor::InterpolatedSearchError::InvalidGoal { .. })
+            )
+        ));
+        return;
+    }
+
+    let outcome = result.expect("fixture request should be valid");
+    assert_eq!(outcome.expected_kind(), expected_kind);
+    match expected_kind {
+        InterpolatedExpectedKind::Found | InterpolatedExpectedKind::PartialPath => {
+            let path = outcome
+                .path_outcome()
+                .expect("path-bearing outcome should expose a path")
+                .path();
             assert_eq!(path.points().len(), witness_points.len());
             for (actual, expected) in path.points().iter().zip(witness_points.iter()) {
                 assert_point_eq(*actual, *expected);
@@ -108,18 +132,18 @@ fn assert_step_result(
             let derived_cost = interpolated_path_cost(grid, path.points(), cost_model)
                 .expect("witness path should remain valid on the test grid");
             assert!((derived_cost - expected_cost).abs() <= EPSILON);
-            assert_eq!(stats.path_cost, Some(path.cost()));
+            assert_eq!(outcome.cost(), Some(path.cost()));
         }
-        (InterpolatedExpectedKind::NoPath, InterpolatedSearchResult::NoPath { stats }) => {
+        InterpolatedExpectedKind::NoPath => {
             assert!(expected_cost.is_none());
-            assert_eq!(stats.path_cost, None);
+            assert_eq!(outcome.cost(), None);
         }
-        (InterpolatedExpectedKind::Fallback, InterpolatedSearchResult::Fallback { .. }) => {
+        InterpolatedExpectedKind::Fallback => {
             panic!("partial-path FieldDStar pack should not require fallback semantics yet");
         }
-        (InterpolatedExpectedKind::InvalidStart, InterpolatedSearchResult::InvalidStart) => {}
-        (InterpolatedExpectedKind::InvalidGoal, InterpolatedSearchResult::InvalidGoal) => {}
-        (expected, actual) => panic!("expected {expected:?}, got {actual:?}"),
+        InterpolatedExpectedKind::InvalidStart | InterpolatedExpectedKind::InvalidGoal => {
+            unreachable!("invalid requests returned above")
+        }
     }
 }
 

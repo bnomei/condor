@@ -1,8 +1,16 @@
-//! Shared request, result, and [`Pathfinder`] trait for grid search.
+//! Shared request, result, and [`Pathfinder`] trait for discrete grid search.
+//!
+//! This module is the contract boundary for online grid algorithms: callers supply
+//! a [`SearchRequest`], algorithms return [`SearchResult`] (validation errors vs
+//! found/no-path outcomes with [`SearchStats`]). Other problem models use parallel
+//! traits (`PolygonPathfinder`, `NavmeshPathfinder`, prepared builders) rather than
+//! this trait.
+
+use std::{error::Error, fmt};
 
 use crate::{grid::Grid, path::Path, point::Point};
 
-/// Start and goal endpoints for a single grid search.
+/// Start and goal cell endpoints for a single grid search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchRequest {
     pub start: Point,
@@ -16,51 +24,115 @@ impl SearchRequest {
     }
 }
 
-/// Counters and cost summary produced by a grid search.
+/// Work counters produced by a grid search (algorithm-defined node visits).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SearchStats {
     pub visited_nodes: usize,
-    pub path_cost: Option<usize>,
 }
 
-/// Outcome of a grid search, including an optional [`Path`].
+/// Successful search computation, separate from request validation failures.
+///
+/// `Found` and `NoPath` both carry stats so callers can compare effort even when
+/// no route exists. Input validation uses [`GridSearchError`] instead.
+#[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SearchResult {
-    pub path: Option<Path>,
-    pub stats: SearchStats,
+pub enum SearchOutcome<P, S> {
+    Found { path: P, stats: S },
+    NoPath { stats: S },
 }
 
-impl SearchResult {
+impl<P, S> SearchOutcome<P, S> {
     #[must_use]
-    pub fn found(path: Path, visited_nodes: usize) -> Self {
-        let path_cost = path.cost();
-        Self {
-            path: Some(path),
-            stats: SearchStats {
-                visited_nodes,
-                path_cost: Some(path_cost),
-            },
+    pub const fn found(path: P, stats: S) -> Self {
+        Self::Found { path, stats }
+    }
+
+    #[must_use]
+    pub const fn no_path(stats: S) -> Self {
+        Self::NoPath { stats }
+    }
+
+    #[must_use]
+    pub const fn is_found(&self) -> bool {
+        matches!(self, Self::Found { .. })
+    }
+
+    #[must_use]
+    pub const fn path(&self) -> Option<&P> {
+        match self {
+            Self::Found { path, .. } => Some(path),
+            Self::NoPath { .. } => None,
         }
     }
 
     #[must_use]
-    pub const fn not_found(visited_nodes: usize) -> Self {
-        Self {
-            path: None,
-            stats: SearchStats {
-                visited_nodes,
-                path_cost: None,
-            },
+    pub const fn stats(&self) -> &S {
+        match self {
+            Self::Found { stats, .. } | Self::NoPath { stats } => stats,
         }
-    }
-
-    #[must_use]
-    pub fn is_found(&self) -> bool {
-        self.path.is_some()
     }
 }
 
-/// Grid pathfinding algorithm entrypoint.
+/// Request rejected before search: start or goal is blocked or out of bounds.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GridSearchError {
+    InvalidStart { point: Point },
+    InvalidGoal { point: Point },
+}
+
+impl fmt::Display for GridSearchError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidStart { point } => write!(formatter, "invalid start point: {point:?}"),
+            Self::InvalidGoal { point } => write!(formatter, "invalid goal point: {point:?}"),
+        }
+    }
+}
+
+impl Error for GridSearchError {}
+
+/// Grid search return type: validation error, or found/no-path with stats.
+pub type SearchResult = Result<SearchOutcome<Path, SearchStats>, GridSearchError>;
+
+pub(crate) const fn found(path: Path, visited_nodes: usize) -> SearchResult {
+    Ok(SearchOutcome::found(path, SearchStats { visited_nodes }))
+}
+
+pub(crate) const fn not_found(visited_nodes: usize) -> SearchResult {
+    Ok(SearchOutcome::no_path(SearchStats { visited_nodes }))
+}
+
+pub(crate) fn validate_request(grid: &Grid, request: SearchRequest) -> Result<(), GridSearchError> {
+    if !grid.is_walkable(request.start) {
+        return Err(GridSearchError::InvalidStart {
+            point: request.start,
+        });
+    }
+    if !grid.is_walkable(request.goal) {
+        return Err(GridSearchError::InvalidGoal {
+            point: request.goal,
+        });
+    }
+    Ok(())
+}
+
+impl SearchOutcome<Path, SearchStats> {
+    #[must_use]
+    pub const fn visited_nodes(&self) -> usize {
+        self.stats().visited_nodes
+    }
+
+    #[must_use]
+    pub fn cost(&self) -> Option<usize> {
+        self.path().map(Path::cost)
+    }
+}
+
+/// Online algorithm entrypoint for static 4-connected grid search.
+///
+/// Implementations must validate the request (or share
+/// [`validate_request`]-equivalent rules) and never panic on in-bounds grids.
 pub trait Pathfinder {
     fn name(&self) -> &'static str;
 

@@ -1,32 +1,17 @@
-//! Validated grid path with step sequence and traversal cost.
+//! Validated discrete grid path: ordered cell steps plus traversal cost.
+//!
+//! Paths are non-empty by construction. Cost may be hop-based (`from_steps`) or
+//! algorithm-supplied (`from_steps_with_cost`) so weighted solvers can report
+//! true traversal cost rather than step count.
 
 use crate::point::Point;
-use std::{error::Error, fmt};
-
-/// Error returned when path construction violates invariants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PathBuildError {
-    message: &'static str,
+/// Path construction failed because the step list was empty or otherwise invalid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PathBuildError {
+    #[error("paths must contain at least one point")]
+    Empty,
 }
-
-impl PathBuildError {
-    const fn new(message: &'static str) -> Self {
-        Self { message }
-    }
-
-    #[must_use]
-    pub const fn message(self) -> &'static str {
-        self.message
-    }
-}
-
-impl fmt::Display for PathBuildError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.message)
-    }
-}
-
-impl Error for PathBuildError {}
 
 /// Non-empty sequence of grid points with an associated traversal cost.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,7 +24,7 @@ impl Path {
     /// Builds a path with cost equal to `steps.len() - 1`.
     pub fn from_steps(steps: Vec<Point>) -> Result<Self, PathBuildError> {
         if steps.is_empty() {
-            return Err(PathBuildError::new("paths must contain at least one point"));
+            return Err(PathBuildError::Empty);
         }
         let cost = steps.len().saturating_sub(1);
         Ok(Self { steps, cost })
@@ -48,7 +33,7 @@ impl Path {
     /// Builds a path with an explicit traversal cost.
     pub fn from_steps_with_cost(steps: Vec<Point>, cost: usize) -> Result<Self, PathBuildError> {
         if steps.is_empty() {
-            return Err(PathBuildError::new("paths must contain at least one point"));
+            return Err(PathBuildError::Empty);
         }
         Ok(Self { steps, cost })
     }

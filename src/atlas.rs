@@ -20,7 +20,7 @@ use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-use crate::{Cell, Grid, Point, SearchRequest};
+use crate::{ArtifactLoadError, Cell, Grid, Point, SearchRequest};
 
 const MAX_ATLAS_HEADER_LINE_BYTES: usize = 1 << 10;
 
@@ -94,14 +94,24 @@ impl AtlasMap {
     pub const MAX_MAP_CELLS: usize = 1 << 24;
 
     /// Loads a `.map` file from disk, rejecting oversize headers and rows early.
-    pub fn load(path: impl AsRef<Path>) -> Result<Self, Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ArtifactLoadError`] for I/O, decoding, header, dimension, or
+    /// grid materialization failures.
+    pub fn load(path: impl AsRef<Path>) -> Result<Self, ArtifactLoadError> {
+        Self::load_inner(path).map_err(|error| {
+            ArtifactLoadError::materialization("Moving AI map", "map decoding", error)
+        })
+    }
+
+    fn load_inner(path: impl AsRef<Path>) -> Result<Self, Box<dyn Error>> {
         let file = File::open(resolve_repo_path(path))?;
         let mut reader = BufReader::new(file);
 
         let mut width = 0;
         let mut height = 0;
 
-        // Header
         while let Some(line) = read_capped_line(&mut reader, MAX_ATLAS_HEADER_LINE_BYTES)? {
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.is_empty() {
@@ -109,11 +119,6 @@ impl AtlasMap {
             }
 
             match parts[0] {
-                "type" => {
-                    if parts.len() < 2 || parts[1] != "octile" {
-                        // We still accept it but Moving AI is usually octile
-                    }
-                }
                 "height" => {
                     let value = parts.get(1).ok_or("map height header is missing a value")?;
                     height = value.parse()?;
@@ -123,6 +128,7 @@ impl AtlasMap {
                     width = value.parse()?;
                 }
                 "map" => break,
+                // Includes `type` (usually octile); other keys are ignored.
                 _ => {}
             }
         }
@@ -162,16 +168,13 @@ impl AtlasMap {
 
             for (x, &c) in chars.iter().enumerate().take(width) {
                 match c {
-                    '.' | 'G' | 'S' => {
-                        // Passable
-                    }
+                    '.' | 'G' | 'S' => {}
                     '@' | 'O' | 'T' | 'W' => {
-                        grid.set_cell(Point::new(x, y), Cell::Blocked);
+                        grid.set_cell(Point::new(x, y), Cell::Blocked)?;
                     }
+                    // Unknown glyphs are blocked (only `.`, `G`, `S` are passable).
                     _ => {
-                        // Treat unknown as blocked for safety, or passable?
-                        // Moving AI: . G S are passable.
-                        grid.set_cell(Point::new(x, y), Cell::Blocked);
+                        grid.set_cell(Point::new(x, y), Cell::Blocked)?;
                     }
                 }
             }
@@ -198,11 +201,21 @@ pub struct AtlasScenario {
 
 impl AtlasScenario {
     /// Loads scenario line `line_index` from a `.scen` file on disk.
-    pub fn load_line(path: impl AsRef<Path>, line_index: usize) -> Result<Self, Box<dyn Error>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ArtifactLoadError`] for I/O, decoding, bounds, or field parsing
+    /// failures in the selected scenario line.
+    pub fn load_line(path: impl AsRef<Path>, line_index: usize) -> Result<Self, ArtifactLoadError> {
+        Self::load_line_inner(path, line_index).map_err(|error| {
+            ArtifactLoadError::materialization("Moving AI scenario", "scenario decoding", error)
+        })
+    }
+
+    fn load_line_inner(path: impl AsRef<Path>, line_index: usize) -> Result<Self, Box<dyn Error>> {
         let file = File::open(resolve_repo_path(path))?;
         let mut reader = BufReader::new(file);
 
-        // Skip header
         read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?
             .ok_or("empty scenario file")?;
 
@@ -240,7 +253,7 @@ pub fn load_atlas_request(
     map_path: impl AsRef<Path>,
     scen_path: impl AsRef<Path>,
     line_index: usize,
-) -> Result<(Grid, SearchRequest, f64), Box<dyn Error>> {
+) -> Result<(Grid, SearchRequest, f64), ArtifactLoadError> {
     let map = AtlasMap::load(map_path)?;
     let scen = AtlasScenario::load_line(scen_path, line_index)?;
 

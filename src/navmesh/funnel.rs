@@ -1,9 +1,15 @@
 //! String pulling over a navmesh corridor to shorten a polyline.
+//!
+//! Given seed points (often portal midpoints) and a cell corridor, repeatedly
+//! drops intermediate vertices when the direct segment remains walkable on the
+//! navmesh. Used by channel search, TA*, TRA*, and Polyanya after corridor BFS.
 
 use super::corridor::NavmeshCorridor;
 use crate::{Navmesh, Point2};
 
 /// Tautens `initial_points` inside `corridor` using navmesh segment walkability.
+///
+/// Ensures the polyline starts at `corridor.start` and ends at `corridor.goal`.
 pub fn pull_string(
     navmesh: &Navmesh,
     corridor: &NavmeshCorridor,

@@ -56,6 +56,16 @@ impl PolygonPathfinder for TopologicalFractureSearch {
     }
 
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult {
+        if !scene.is_walkable(request.start) {
+            return Err(crate::PolygonSearchError::InvalidStart {
+                point: request.start,
+            });
+        }
+        if !scene.is_walkable(request.goal) {
+            return Err(crate::PolygonSearchError::InvalidGoal {
+                point: request.goal,
+            });
+        }
         search_impl::<false>(scene, request).result
     }
 }
@@ -73,13 +83,13 @@ fn search_impl<const TRACK: bool>(
 
     if scene.validate(request).is_err() {
         return SearchExecution {
-            result: PolygonSearchResult::not_found(0),
+            result: crate::continuous::not_found(0),
             diagnostics,
         };
     }
 
     if points_equal(request.start, request.goal) {
-        let result = PolygonSearchResult::found(
+        let result = crate::continuous::found(
             PolygonPath::from_points(vec![request.start])
                 .expect("polygon path contains at least one point"),
             1,
@@ -124,7 +134,7 @@ fn search_impl<const TRACK: bool>(
                 diagnostics.memory_proxy = diagnostics.peak_frontier_len + visited.len();
             }
             return SearchExecution {
-                result: PolygonSearchResult::found(
+                result: crate::continuous::found(
                     PolygonPath::from_points_with_cost(node.taut_path().to_vec(), node.cost)
                         .expect("polygon path contains at least one point"),
                     visited_nodes,
@@ -163,7 +173,7 @@ fn search_impl<const TRACK: bool>(
     }
 
     SearchExecution {
-        result: PolygonSearchResult::not_found(visited_nodes),
+        result: crate::continuous::not_found(visited_nodes),
         diagnostics,
     }
 }
@@ -539,8 +549,12 @@ mod tests {
 
         let result = TopologicalFractureSearch.search(&scene, request);
 
-        assert!(result.is_found());
-        let path = result.path.expect("path should be present");
+        assert!(result.as_ref().expect("valid search request").is_found());
+        let path = result
+            .as_ref()
+            .expect("valid search request")
+            .path()
+            .expect("path should be present");
         assert_eq!(path.points(), &[request.start, request.goal]);
         assert!((path.cost() - 8.0).abs() <= 1e-9);
     }
@@ -560,9 +574,15 @@ mod tests {
 
         let result = TopologicalFractureSearch.search(&scene, request);
 
-        assert!(!result.is_found());
-        assert!(result.path.is_none());
-        assert_eq!(result.stats.path_cost, None);
+        assert!(!result.as_ref().expect("valid search request").is_found());
+        assert!(
+            result
+                .as_ref()
+                .expect("valid search request")
+                .path()
+                .is_none()
+        );
+        assert_eq!(result.as_ref().expect("valid search request").cost(), None);
     }
 
     #[test]
@@ -573,7 +593,13 @@ mod tests {
         };
         let request = PolygonSearchRequest::new(Point2::new(1.0, 1.0), Point2::new(9.0, 1.0));
         let inspection = TopologicalFractureSearch.inspect(&scene, request);
-        assert!(inspection.result.is_found());
+        assert!(
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .is_found()
+        );
         assert_eq!(inspection.diagnostics.fractures, 0);
         assert_eq!(inspection.diagnostics.children_generated, 0);
         assert_eq!(inspection.diagnostics.visited_nodes, 1);
@@ -592,7 +618,13 @@ mod tests {
         };
         let request = PolygonSearchRequest::new(Point2::new(1.0, 5.0), Point2::new(9.0, 5.0));
         let inspection = TopologicalFractureSearch.inspect(&scene, request);
-        assert!(inspection.result.is_found());
+        assert!(
+            inspection
+                .result
+                .as_ref()
+                .expect("valid search request")
+                .is_found()
+        );
         assert!(inspection.diagnostics.fractures > 0);
         assert!(inspection.diagnostics.children_generated > 0);
         assert!(inspection.diagnostics.children_admitted > 0);

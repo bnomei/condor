@@ -84,8 +84,9 @@ fn community_derived_capture_report_matches_pack_results_for_astar() {
                 scenario.scenario_id.clone(),
                 AStar
                     .search(&scenario.grid, scenario.request)
-                    .stats
-                    .path_cost,
+                    .expect("test request should be valid")
+                    .path()
+                    .map(|path| path.cost()),
             )
         })
         .collect::<BTreeMap<_, _>>();

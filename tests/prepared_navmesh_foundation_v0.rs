@@ -18,10 +18,7 @@ fn prepared_navmesh_builder_rejects_invalid_navmesh() {
         ))
         .expect_err("preparing an invalid navmesh should fail");
 
-    assert_eq!(
-        error.message(),
-        "navmesh cell 'degenerate' must have at least three vertices"
-    );
+    assert!(error.to_string().contains("at least three vertices"));
 }
 
 #[test]
