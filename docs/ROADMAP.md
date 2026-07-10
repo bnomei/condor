@@ -250,9 +250,9 @@ Legend for **Status**:
 | **In scope** | Promote capture-only → covered where justified; stress packs; portfolio / candidate-wave reports; provenance discipline |
 | **Out of scope** | Hosted leaderboard, online submission service, scraping raw third-party dumps without Condor-owned subsets |
 | **Evidence bar** | Scorecard rows honest; new packs machine-capturable; compare tools usable |
-| **Status** | `partial` (continuous stress + any-angle + story packs **covered**; prep / SPM / MAPF lanes open) |
+| **Status** | `partial` (Wave A measurement core landed; SPM stress + story prep multi-query capture exist; MAPF/dyn still open) |
 | **Sign-off** | `approved` (2026-07-09) — **primary Wave A track** |
-| **Roadmap action** | Wave A measurement core landed; next prep multi-query (S4) / SPM stress capture; no hosted leaderboard |
+| **Roadmap action** | Prep acceleration still needs larger multi-query scale; no hosted leaderboard |
 
 #### G-BENCH intended deliverables (when approved)
 

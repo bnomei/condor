@@ -27,10 +27,15 @@ The capture example:
 
 ```text
 cargo run --example capture_preprocessed_grid_report
+cargo run --example capture_preprocessed_grid_multi_query_report
 ```
 
-writes `artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json`.
-The report labels the pass-through static baseline separately from the HPA*
+writes `artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json`
+(starter contract proof) and
+`artifacts/benchmark-reports/static-prepared-grid-story-multi-query-v0.json`
+(story-grid `map_id` groups: build once, query many vs online A*).
+
+The foundation report labels the pass-through static baseline separately from the HPA*
 consumer lane. For each lane, it includes build metadata, per-query stats, and
 simple wall-clock build/query timings for starter scenarios from
 `fixtures/benchmark_scenario_pack_v0.toml`. The baseline lane is a contract
@@ -61,6 +66,15 @@ so consumers can distinguish the first concrete adapter from the neutral static
 baseline.
 
 ## Future Descendants
+
+### Story multi-query amortization (lab)
+
+`capture_preprocessed_grid_multi_query_report` groups story-grid-lab scenarios
+by `map_id` (6 multi-query maps). Candid takeaways at lab size:
+
+- Static prepared + subgoal foundation: **cost-correct** vs A*
+- HPA*: **can diverge** from A* path cost on some maps (not an optimal drop-in)
+- Lab query totals do **not** establish an acceleration claim for subgoal/HPA
 
 Future prepared-grid descendants can implement the same neutral contract while
 keeping their family-specific internals private. Subgoal graphs, compressed path

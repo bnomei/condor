@@ -116,7 +116,7 @@
     "coverage_status": "CaptureOnly",
     "artifact_path": "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
     "capture_target": "capture_preprocessed_grid_report",
-    "gap_note": null,
+    "gap_note": "Multi-query story amortization also captured at static-prepared-grid-story-multi-query-v0.json (capture_preprocessed_grid_multi_query_report); pass-through matches A* costs.",
     "rationale": "The preprocessed-grid report records the pass-through static baseline as a contract proof without claiming acceleration."
   },
   {
@@ -124,16 +124,16 @@
     "coverage_status": "CaptureOnly",
     "artifact_path": "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
     "capture_target": "capture_preprocessed_grid_report",
-    "gap_note": "Correctness-first foundation only; no large-map acceleration claim yet.",
-    "rationale": "SubgoalGraphBuilder is a PreprocessedGridBuilder consumer with A*-matched costs on starter scenarios; evidence lane is subgoal-graph-foundation."
+    "gap_note": "Correctness-first foundation; A*-matched costs on story multi-query maps, but lab-size query totals do not justify an acceleration claim (see static-prepared-grid-story-multi-query-v0.json).",
+    "rationale": "SubgoalGraphBuilder is a PreprocessedGridBuilder consumer with A*-matched costs on starter and story multi-query scenarios; evidence lane is subgoal-graph-foundation."
   },
   {
     "surface": "Prepared grid HPA* consumer (HPAStarBuilder)",
     "coverage_status": "CaptureOnly",
     "artifact_path": "artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json",
     "capture_target": "capture_preprocessed_grid_report",
-    "gap_note": null,
-    "rationale": "The same report labels HPA* separately as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration coverage."
+    "gap_note": "Story multi-query capture shows HPA* path costs can diverge from A* on some lab maps (not an optimal replacement); see static-prepared-grid-story-multi-query-v0.json.",
+    "rationale": "The foundation report labels HPA* as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration or optimal coverage."
   },
   {
     "surface": "MAPF foundation and starter baseline",

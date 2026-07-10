@@ -1,0 +1,3996 @@
+{
+  "format_version": 1,
+  "algorithm": "preprocessed-grid-multi-query",
+  "baseline_algorithm": "astar",
+  "pack_id": "story-grid-lab-pack-v0-alpha",
+  "manifest_path": "fixtures/story_grid_lab_pack_v0.toml",
+  "captured_at_epoch_seconds": 1783643768,
+  "evidence_role": "story-lab-multi-query-amortization",
+  "amortization_claim": "build once per map_id; sum query timings vs online A*; no automatic win claim on lab sizes",
+  "maps": [
+    {
+      "map_id": "choke-96-g48",
+      "family": "story-choke",
+      "width": 96,
+      "height": 96,
+      "query_count": 16,
+      "scenario_ids": [
+        "choke-96-q00",
+        "choke-96-q01",
+        "choke-96-q02",
+        "choke-96-q03",
+        "choke-96-q04",
+        "choke-96-q05",
+        "choke-96-q06",
+        "choke-96-q07",
+        "choke-96-q08",
+        "choke-96-q09",
+        "choke-96-q10",
+        "choke-96-q11",
+        "choke-96-q12",
+        "choke-96-q13",
+        "choke-96-q14",
+        "choke-96-q15"
+      ],
+      "lanes": [
+        {
+          "evidence_lane": "pass-through-static-baseline",
+          "builder_name": "static-prepared-grid",
+          "build_timing_ns": 225292,
+          "online_astar_total_query_ns": 12693876,
+          "prepared_total_query_ns": 12672542,
+          "prepared_build_plus_queries_ns": 12897834,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "choke-96-q00",
+              "online_astar_query_ns": 1086667,
+              "prepared_query_ns": 1077750,
+              "online_path_cost": 103,
+              "prepared_path_cost": 103,
+              "online_visited_nodes": 910,
+              "prepared_visited_nodes": 910,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q01",
+              "online_astar_query_ns": 2299875,
+              "prepared_query_ns": 2265958,
+              "online_path_cost": 152,
+              "prepared_path_cost": 152,
+              "online_visited_nodes": 1665,
+              "prepared_visited_nodes": 1665,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q02",
+              "online_astar_query_ns": 924417,
+              "prepared_query_ns": 925000,
+              "online_path_cost": 63,
+              "prepared_path_cost": 63,
+              "online_visited_nodes": 712,
+              "prepared_visited_nodes": 712,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q03",
+              "online_astar_query_ns": 133542,
+              "prepared_query_ns": 132375,
+              "online_path_cost": 94,
+              "prepared_path_cost": 94,
+              "online_visited_nodes": 95,
+              "prepared_visited_nodes": 95,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q04",
+              "online_astar_query_ns": 197959,
+              "prepared_query_ns": 195125,
+              "online_path_cost": 147,
+              "prepared_path_cost": 147,
+              "online_visited_nodes": 148,
+              "prepared_visited_nodes": 148,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q05",
+              "online_astar_query_ns": 698458,
+              "prepared_query_ns": 697458,
+              "online_path_cost": 57,
+              "prepared_path_cost": 57,
+              "online_visited_nodes": 656,
+              "prepared_visited_nodes": 656,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q06",
+              "online_astar_query_ns": 49208,
+              "prepared_query_ns": 48250,
+              "online_path_cost": 36,
+              "prepared_path_cost": 36,
+              "online_visited_nodes": 37,
+              "prepared_visited_nodes": 37,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q07",
+              "online_astar_query_ns": 111625,
+              "prepared_query_ns": 110125,
+              "online_path_cost": 88,
+              "prepared_path_cost": 88,
+              "online_visited_nodes": 89,
+              "prepared_visited_nodes": 89,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q08",
+              "online_astar_query_ns": 371875,
+              "prepared_query_ns": 368416,
+              "online_path_cost": 64,
+              "prepared_path_cost": 64,
+              "online_visited_nodes": 293,
+              "prepared_visited_nodes": 293,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q09",
+              "online_astar_query_ns": 1104292,
+              "prepared_query_ns": 1098959,
+              "online_path_cost": 98,
+              "prepared_path_cost": 98,
+              "online_visited_nodes": 827,
+              "prepared_visited_nodes": 827,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q10",
+              "online_astar_query_ns": 35500,
+              "prepared_query_ns": 34792,
+              "online_path_cost": 26,
+              "prepared_path_cost": 26,
+              "online_visited_nodes": 27,
+              "prepared_visited_nodes": 27,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q11",
+              "online_astar_query_ns": 895083,
+              "prepared_query_ns": 888375,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 804,
+              "prepared_visited_nodes": 804,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q12",
+              "online_astar_query_ns": 2571125,
+              "prepared_query_ns": 2572042,
+              "online_path_cost": 148,
+              "prepared_path_cost": 148,
+              "online_visited_nodes": 2261,
+              "prepared_visited_nodes": 2261,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q13",
+              "online_astar_query_ns": 351000,
+              "prepared_query_ns": 355125,
+              "online_path_cost": 105,
+              "prepared_path_cost": 105,
+              "online_visited_nodes": 274,
+              "prepared_visited_nodes": 274,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q14",
+              "online_astar_query_ns": 1811583,
+              "prepared_query_ns": 1857000,
+              "online_path_cost": 123,
+              "prepared_path_cost": 123,
+              "online_visited_nodes": 1372,
+              "prepared_visited_nodes": 1372,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q15",
+              "online_astar_query_ns": 51667,
+              "prepared_query_ns": 45792,
+              "online_path_cost": 34,
+              "prepared_path_cost": 34,
+              "online_visited_nodes": 35,
+              "prepared_visited_nodes": 35,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "hpa-star-consumer",
+          "builder_name": "hpa-star",
+          "build_timing_ns": 33136625,
+          "online_astar_total_query_ns": 12583540,
+          "prepared_total_query_ns": 24227625,
+          "prepared_build_plus_queries_ns": 57364250,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "choke-96-q00",
+              "online_astar_query_ns": 1078250,
+              "prepared_query_ns": 1945708,
+              "online_path_cost": 103,
+              "prepared_path_cost": 103,
+              "online_visited_nodes": 910,
+              "prepared_visited_nodes": 524,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q01",
+              "online_astar_query_ns": 2275375,
+              "prepared_query_ns": 1867917,
+              "online_path_cost": 152,
+              "prepared_path_cost": 152,
+              "online_visited_nodes": 1665,
+              "prepared_visited_nodes": 530,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q02",
+              "online_astar_query_ns": 910083,
+              "prepared_query_ns": 1556584,
+              "online_path_cost": 63,
+              "prepared_path_cost": 63,
+              "online_visited_nodes": 712,
+              "prepared_visited_nodes": 406,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q03",
+              "online_astar_query_ns": 138375,
+              "prepared_query_ns": 1541083,
+              "online_path_cost": 94,
+              "prepared_path_cost": 94,
+              "online_visited_nodes": 95,
+              "prepared_visited_nodes": 427,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q04",
+              "online_astar_query_ns": 197666,
+              "prepared_query_ns": 2173208,
+              "online_path_cost": 147,
+              "prepared_path_cost": 147,
+              "online_visited_nodes": 148,
+              "prepared_visited_nodes": 568,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q05",
+              "online_astar_query_ns": 693125,
+              "prepared_query_ns": 1275666,
+              "online_path_cost": 57,
+              "prepared_path_cost": 57,
+              "online_visited_nodes": 656,
+              "prepared_visited_nodes": 287,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q06",
+              "online_astar_query_ns": 50666,
+              "prepared_query_ns": 911792,
+              "online_path_cost": 36,
+              "prepared_path_cost": 36,
+              "online_visited_nodes": 37,
+              "prepared_visited_nodes": 175,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q07",
+              "online_astar_query_ns": 111250,
+              "prepared_query_ns": 1766500,
+              "online_path_cost": 88,
+              "prepared_path_cost": 88,
+              "online_visited_nodes": 89,
+              "prepared_visited_nodes": 468,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q08",
+              "online_astar_query_ns": 369458,
+              "prepared_query_ns": 1212417,
+              "online_path_cost": 64,
+              "prepared_path_cost": 64,
+              "online_visited_nodes": 293,
+              "prepared_visited_nodes": 264,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q09",
+              "online_astar_query_ns": 1078417,
+              "prepared_query_ns": 1617000,
+              "online_path_cost": 98,
+              "prepared_path_cost": 98,
+              "online_visited_nodes": 827,
+              "prepared_visited_nodes": 421,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q10",
+              "online_astar_query_ns": 38000,
+              "prepared_query_ns": 642791,
+              "online_path_cost": 26,
+              "prepared_path_cost": 26,
+              "online_visited_nodes": 27,
+              "prepared_visited_nodes": 52,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q11",
+              "online_astar_query_ns": 887917,
+              "prepared_query_ns": 1330542,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 804,
+              "prepared_visited_nodes": 328,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q12",
+              "online_astar_query_ns": 2554583,
+              "prepared_query_ns": 1929041,
+              "online_path_cost": 148,
+              "prepared_path_cost": 148,
+              "online_visited_nodes": 2261,
+              "prepared_visited_nodes": 548,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q13",
+              "online_astar_query_ns": 350208,
+              "prepared_query_ns": 1909042,
+              "online_path_cost": 105,
+              "prepared_path_cost": 105,
+              "online_visited_nodes": 274,
+              "prepared_visited_nodes": 492,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q14",
+              "online_astar_query_ns": 1803750,
+              "prepared_query_ns": 1622459,
+              "online_path_cost": 123,
+              "prepared_path_cost": 123,
+              "online_visited_nodes": 1372,
+              "prepared_visited_nodes": 451,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q15",
+              "online_astar_query_ns": 46417,
+              "prepared_query_ns": 925875,
+              "online_path_cost": 34,
+              "prepared_path_cost": 34,
+              "online_visited_nodes": 35,
+              "prepared_visited_nodes": 161,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "subgoal-graph-foundation",
+          "builder_name": "subgoal-graph",
+          "build_timing_ns": 3096792,
+          "online_astar_total_query_ns": 12858957,
+          "prepared_total_query_ns": 743407542,
+          "prepared_build_plus_queries_ns": 746504334,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "choke-96-q00",
+              "online_astar_query_ns": 1076458,
+              "prepared_query_ns": 55375750,
+              "online_path_cost": 103,
+              "prepared_path_cost": 103,
+              "online_visited_nodes": 910,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q01",
+              "online_astar_query_ns": 2283583,
+              "prepared_query_ns": 55714333,
+              "online_path_cost": 152,
+              "prepared_path_cost": 152,
+              "online_visited_nodes": 1665,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q02",
+              "online_astar_query_ns": 931709,
+              "prepared_query_ns": 51509625,
+              "online_path_cost": 63,
+              "prepared_path_cost": 63,
+              "online_visited_nodes": 712,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q03",
+              "online_astar_query_ns": 144458,
+              "prepared_query_ns": 51428625,
+              "online_path_cost": 94,
+              "prepared_path_cost": 94,
+              "online_visited_nodes": 95,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q04",
+              "online_astar_query_ns": 204541,
+              "prepared_query_ns": 56262125,
+              "online_path_cost": 147,
+              "prepared_path_cost": 147,
+              "online_visited_nodes": 148,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q05",
+              "online_astar_query_ns": 706667,
+              "prepared_query_ns": 49218041,
+              "online_path_cost": 57,
+              "prepared_path_cost": 57,
+              "online_visited_nodes": 656,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q06",
+              "online_astar_query_ns": 52750,
+              "prepared_query_ns": 17614334,
+              "online_path_cost": 36,
+              "prepared_path_cost": 36,
+              "online_visited_nodes": 37,
+              "prepared_visited_nodes": 2,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q07",
+              "online_astar_query_ns": 118834,
+              "prepared_query_ns": 52696500,
+              "online_path_cost": 88,
+              "prepared_path_cost": 88,
+              "online_visited_nodes": 89,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q08",
+              "online_astar_query_ns": 389833,
+              "prepared_query_ns": 53225167,
+              "online_path_cost": 64,
+              "prepared_path_cost": 64,
+              "online_visited_nodes": 293,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q09",
+              "online_astar_query_ns": 1119792,
+              "prepared_query_ns": 53040709,
+              "online_path_cost": 98,
+              "prepared_path_cost": 98,
+              "online_visited_nodes": 827,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q10",
+              "online_astar_query_ns": 46917,
+              "prepared_query_ns": 15878042,
+              "online_path_cost": 26,
+              "prepared_path_cost": 26,
+              "online_visited_nodes": 27,
+              "prepared_visited_nodes": 2,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q11",
+              "online_astar_query_ns": 928583,
+              "prepared_query_ns": 50571333,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 804,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q12",
+              "online_astar_query_ns": 2587583,
+              "prepared_query_ns": 55912791,
+              "online_path_cost": 148,
+              "prepared_path_cost": 148,
+              "online_visited_nodes": 2261,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q13",
+              "online_astar_query_ns": 379458,
+              "prepared_query_ns": 54937958,
+              "online_path_cost": 105,
+              "prepared_path_cost": 105,
+              "online_visited_nodes": 274,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q14",
+              "online_astar_query_ns": 1833000,
+              "prepared_query_ns": 52405959,
+              "online_path_cost": 123,
+              "prepared_path_cost": 123,
+              "online_visited_nodes": 1372,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "choke-96-q15",
+              "online_astar_query_ns": 54791,
+              "prepared_query_ns": 17616250,
+              "online_path_cost": 34,
+              "prepared_path_cost": 34,
+              "online_visited_nodes": 35,
+              "prepared_visited_nodes": 2,
+              "result_found": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "map_id": "comb-80x48-t4",
+      "family": "story-comb-traps",
+      "width": 80,
+      "height": 48,
+      "query_count": 16,
+      "scenario_ids": [
+        "comb-80x48-q00",
+        "comb-80x48-q01",
+        "comb-80x48-q02",
+        "comb-80x48-q03",
+        "comb-80x48-q04",
+        "comb-80x48-q05",
+        "comb-80x48-q06",
+        "comb-80x48-q07",
+        "comb-80x48-q08",
+        "comb-80x48-q09",
+        "comb-80x48-q10",
+        "comb-80x48-q11",
+        "comb-80x48-q12",
+        "comb-80x48-q13",
+        "comb-80x48-q14",
+        "comb-80x48-q15"
+      ],
+      "lanes": [
+        {
+          "evidence_lane": "pass-through-static-baseline",
+          "builder_name": "static-prepared-grid",
+          "build_timing_ns": 97667,
+          "online_astar_total_query_ns": 3695836,
+          "prepared_total_query_ns": 3643042,
+          "prepared_build_plus_queries_ns": 3740709,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "comb-80x48-q00",
+              "online_astar_query_ns": 104209,
+              "prepared_query_ns": 98625,
+              "online_path_cost": 82,
+              "prepared_path_cost": 82,
+              "online_visited_nodes": 107,
+              "prepared_visited_nodes": 107,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q01",
+              "online_astar_query_ns": 21417,
+              "prepared_query_ns": 26417,
+              "online_path_cost": 18,
+              "prepared_path_cost": 18,
+              "online_visited_nodes": 19,
+              "prepared_visited_nodes": 19,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q02",
+              "online_astar_query_ns": 421625,
+              "prepared_query_ns": 419500,
+              "online_path_cost": 66,
+              "prepared_path_cost": 66,
+              "online_visited_nodes": 417,
+              "prepared_visited_nodes": 417,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q03",
+              "online_astar_query_ns": 138750,
+              "prepared_query_ns": 132417,
+              "online_path_cost": 74,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 129,
+              "prepared_visited_nodes": 129,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q04",
+              "online_astar_query_ns": 19250,
+              "prepared_query_ns": 16792,
+              "online_path_cost": 16,
+              "prepared_path_cost": 16,
+              "online_visited_nodes": 17,
+              "prepared_visited_nodes": 17,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q05",
+              "online_astar_query_ns": 250250,
+              "prepared_query_ns": 244250,
+              "online_path_cost": 38,
+              "prepared_path_cost": 38,
+              "online_visited_nodes": 248,
+              "prepared_visited_nodes": 248,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q06",
+              "online_astar_query_ns": 422209,
+              "prepared_query_ns": 415500,
+              "online_path_cost": 78,
+              "prepared_path_cost": 78,
+              "online_visited_nodes": 407,
+              "prepared_visited_nodes": 407,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q07",
+              "online_astar_query_ns": 67042,
+              "prepared_query_ns": 64333,
+              "online_path_cost": 65,
+              "prepared_path_cost": 65,
+              "online_visited_nodes": 66,
+              "prepared_visited_nodes": 66,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q08",
+              "online_astar_query_ns": 218584,
+              "prepared_query_ns": 215041,
+              "online_path_cost": 31,
+              "prepared_path_cost": 31,
+              "online_visited_nodes": 208,
+              "prepared_visited_nodes": 208,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q09",
+              "online_astar_query_ns": 141583,
+              "prepared_query_ns": 134833,
+              "online_path_cost": 91,
+              "prepared_path_cost": 91,
+              "online_visited_nodes": 144,
+              "prepared_visited_nodes": 144,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q10",
+              "online_astar_query_ns": 133667,
+              "prepared_query_ns": 128708,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 139,
+              "prepared_visited_nodes": 139,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q11",
+              "online_astar_query_ns": 136666,
+              "prepared_query_ns": 122167,
+              "online_path_cost": 53,
+              "prepared_path_cost": 53,
+              "online_visited_nodes": 142,
+              "prepared_visited_nodes": 142,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q12",
+              "online_astar_query_ns": 259666,
+              "prepared_query_ns": 255083,
+              "online_path_cost": 52,
+              "prepared_path_cost": 52,
+              "online_visited_nodes": 271,
+              "prepared_visited_nodes": 271,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q13",
+              "online_astar_query_ns": 17834,
+              "prepared_query_ns": 15584,
+              "online_path_cost": 14,
+              "prepared_path_cost": 14,
+              "online_visited_nodes": 15,
+              "prepared_visited_nodes": 15,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q14",
+              "online_astar_query_ns": 1313459,
+              "prepared_query_ns": 1329000,
+              "online_path_cost": 94,
+              "prepared_path_cost": 94,
+              "online_visited_nodes": 1162,
+              "prepared_visited_nodes": 1162,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q15",
+              "online_astar_query_ns": 29625,
+              "prepared_query_ns": 24792,
+              "online_path_cost": 24,
+              "prepared_path_cost": 24,
+              "online_visited_nodes": 25,
+              "prepared_visited_nodes": 25,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "hpa-star-consumer",
+          "builder_name": "hpa-star",
+          "build_timing_ns": 18521250,
+          "online_astar_total_query_ns": 3640169,
+          "prepared_total_query_ns": 14056418,
+          "prepared_build_plus_queries_ns": 32577668,
+          "cost_matches_online_astar": false,
+          "queries": [
+            {
+              "scenario_id": "comb-80x48-q00",
+              "online_astar_query_ns": 99250,
+              "prepared_query_ns": 1047541,
+              "online_path_cost": 82,
+              "prepared_path_cost": 82,
+              "online_visited_nodes": 107,
+              "prepared_visited_nodes": 308,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q01",
+              "online_astar_query_ns": 20459,
+              "prepared_query_ns": 497084,
+              "online_path_cost": 18,
+              "prepared_path_cost": 18,
+              "online_visited_nodes": 19,
+              "prepared_visited_nodes": 15,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q02",
+              "online_astar_query_ns": 431291,
+              "prepared_query_ns": 1049709,
+              "online_path_cost": 66,
+              "prepared_path_cost": 66,
+              "online_visited_nodes": 417,
+              "prepared_visited_nodes": 318,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q03",
+              "online_astar_query_ns": 134417,
+              "prepared_query_ns": 1131083,
+              "online_path_cost": 74,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 129,
+              "prepared_visited_nodes": 314,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q04",
+              "online_astar_query_ns": 19709,
+              "prepared_query_ns": 355667,
+              "online_path_cost": 16,
+              "prepared_path_cost": 16,
+              "online_visited_nodes": 17,
+              "prepared_visited_nodes": 9,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q05",
+              "online_astar_query_ns": 246875,
+              "prepared_query_ns": 775000,
+              "online_path_cost": 38,
+              "prepared_path_cost": 38,
+              "online_visited_nodes": 248,
+              "prepared_visited_nodes": 153,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q06",
+              "online_astar_query_ns": 422541,
+              "prepared_query_ns": 1129042,
+              "online_path_cost": 78,
+              "prepared_path_cost": 78,
+              "online_visited_nodes": 407,
+              "prepared_visited_nodes": 372,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q07",
+              "online_astar_query_ns": 66208,
+              "prepared_query_ns": 1336917,
+              "online_path_cost": 65,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 66,
+              "prepared_visited_nodes": 391,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q08",
+              "online_astar_query_ns": 218750,
+              "prepared_query_ns": 667542,
+              "online_path_cost": 31,
+              "prepared_path_cost": 31,
+              "online_visited_nodes": 208,
+              "prepared_visited_nodes": 137,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q09",
+              "online_astar_query_ns": 138500,
+              "prepared_query_ns": 1359167,
+              "online_path_cost": 91,
+              "prepared_path_cost": 91,
+              "online_visited_nodes": 144,
+              "prepared_visited_nodes": 384,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q10",
+              "online_astar_query_ns": 125959,
+              "prepared_query_ns": 875750,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 139,
+              "prepared_visited_nodes": 237,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q11",
+              "online_astar_query_ns": 127750,
+              "prepared_query_ns": 925000,
+              "online_path_cost": 53,
+              "prepared_path_cost": 53,
+              "online_visited_nodes": 142,
+              "prepared_visited_nodes": 227,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q12",
+              "online_astar_query_ns": 261834,
+              "prepared_query_ns": 693958,
+              "online_path_cost": 52,
+              "prepared_path_cost": 52,
+              "online_visited_nodes": 271,
+              "prepared_visited_nodes": 189,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q13",
+              "online_astar_query_ns": 15667,
+              "prepared_query_ns": 488583,
+              "online_path_cost": 14,
+              "prepared_path_cost": 14,
+              "online_visited_nodes": 15,
+              "prepared_visited_nodes": 15,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q14",
+              "online_astar_query_ns": 1286209,
+              "prepared_query_ns": 1251875,
+              "online_path_cost": 94,
+              "prepared_path_cost": 94,
+              "online_visited_nodes": 1162,
+              "prepared_visited_nodes": 393,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q15",
+              "online_astar_query_ns": 24750,
+              "prepared_query_ns": 472500,
+              "online_path_cost": 24,
+              "prepared_path_cost": 24,
+              "online_visited_nodes": 25,
+              "prepared_visited_nodes": 27,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "subgoal-graph-foundation",
+          "builder_name": "subgoal-graph",
+          "build_timing_ns": 1004208,
+          "online_astar_total_query_ns": 3620082,
+          "prepared_total_query_ns": 3638211,
+          "prepared_build_plus_queries_ns": 4642419,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "comb-80x48-q00",
+              "online_astar_query_ns": 98875,
+              "prepared_query_ns": 98334,
+              "online_path_cost": 82,
+              "prepared_path_cost": 82,
+              "online_visited_nodes": 107,
+              "prepared_visited_nodes": 107,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q01",
+              "online_astar_query_ns": 18958,
+              "prepared_query_ns": 18459,
+              "online_path_cost": 18,
+              "prepared_path_cost": 18,
+              "online_visited_nodes": 19,
+              "prepared_visited_nodes": 19,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q02",
+              "online_astar_query_ns": 417334,
+              "prepared_query_ns": 420542,
+              "online_path_cost": 66,
+              "prepared_path_cost": 66,
+              "online_visited_nodes": 417,
+              "prepared_visited_nodes": 417,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q03",
+              "online_astar_query_ns": 148083,
+              "prepared_query_ns": 136583,
+              "online_path_cost": 74,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 129,
+              "prepared_visited_nodes": 129,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q04",
+              "online_astar_query_ns": 16667,
+              "prepared_query_ns": 15959,
+              "online_path_cost": 16,
+              "prepared_path_cost": 16,
+              "online_visited_nodes": 17,
+              "prepared_visited_nodes": 17,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q05",
+              "online_astar_query_ns": 244958,
+              "prepared_query_ns": 250708,
+              "online_path_cost": 38,
+              "prepared_path_cost": 38,
+              "online_visited_nodes": 248,
+              "prepared_visited_nodes": 248,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q06",
+              "online_astar_query_ns": 417041,
+              "prepared_query_ns": 416250,
+              "online_path_cost": 78,
+              "prepared_path_cost": 78,
+              "online_visited_nodes": 407,
+              "prepared_visited_nodes": 407,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q07",
+              "online_astar_query_ns": 64667,
+              "prepared_query_ns": 64167,
+              "online_path_cost": 65,
+              "prepared_path_cost": 65,
+              "online_visited_nodes": 66,
+              "prepared_visited_nodes": 66,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q08",
+              "online_astar_query_ns": 231583,
+              "prepared_query_ns": 225625,
+              "online_path_cost": 31,
+              "prepared_path_cost": 31,
+              "online_visited_nodes": 208,
+              "prepared_visited_nodes": 208,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q09",
+              "online_astar_query_ns": 135792,
+              "prepared_query_ns": 138541,
+              "online_path_cost": 91,
+              "prepared_path_cost": 91,
+              "online_visited_nodes": 144,
+              "prepared_visited_nodes": 144,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q10",
+              "online_astar_query_ns": 125583,
+              "prepared_query_ns": 124959,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 139,
+              "prepared_visited_nodes": 139,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q11",
+              "online_astar_query_ns": 121750,
+              "prepared_query_ns": 122167,
+              "online_path_cost": 53,
+              "prepared_path_cost": 53,
+              "online_visited_nodes": 142,
+              "prepared_visited_nodes": 142,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q12",
+              "online_astar_query_ns": 255583,
+              "prepared_query_ns": 275125,
+              "online_path_cost": 52,
+              "prepared_path_cost": 52,
+              "online_visited_nodes": 271,
+              "prepared_visited_nodes": 271,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q13",
+              "online_astar_query_ns": 15375,
+              "prepared_query_ns": 14667,
+              "online_path_cost": 14,
+              "prepared_path_cost": 14,
+              "online_visited_nodes": 15,
+              "prepared_visited_nodes": 15,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q14",
+              "online_astar_query_ns": 1282583,
+              "prepared_query_ns": 1291500,
+              "online_path_cost": 94,
+              "prepared_path_cost": 94,
+              "online_visited_nodes": 1162,
+              "prepared_visited_nodes": 1162,
+              "result_found": true
+            },
+            {
+              "scenario_id": "comb-80x48-q15",
+              "online_astar_query_ns": 25250,
+              "prepared_query_ns": 24625,
+              "online_path_cost": 24,
+              "prepared_path_cost": 24,
+              "online_visited_nodes": 25,
+              "prepared_visited_nodes": 25,
+              "result_found": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "map_id": "maze-rooms-96x64-p8",
+      "family": "story-maze",
+      "width": 96,
+      "height": 64,
+      "query_count": 16,
+      "scenario_ids": [
+        "maze-rooms-96x64-q00",
+        "maze-rooms-96x64-q01",
+        "maze-rooms-96x64-q02",
+        "maze-rooms-96x64-q03",
+        "maze-rooms-96x64-q04",
+        "maze-rooms-96x64-q05",
+        "maze-rooms-96x64-q06",
+        "maze-rooms-96x64-q07",
+        "maze-rooms-96x64-q08",
+        "maze-rooms-96x64-q09",
+        "maze-rooms-96x64-q10",
+        "maze-rooms-96x64-q11",
+        "maze-rooms-96x64-q12",
+        "maze-rooms-96x64-q13",
+        "maze-rooms-96x64-q14",
+        "maze-rooms-96x64-q15"
+      ],
+      "lanes": [
+        {
+          "evidence_lane": "pass-through-static-baseline",
+          "builder_name": "static-prepared-grid",
+          "build_timing_ns": 160542,
+          "online_astar_total_query_ns": 33841793,
+          "prepared_total_query_ns": 33585208,
+          "prepared_build_plus_queries_ns": 33745750,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "maze-rooms-96x64-q00",
+              "online_astar_query_ns": 2364875,
+              "prepared_query_ns": 2365208,
+              "online_path_cost": 276,
+              "prepared_path_cost": 276,
+              "online_visited_nodes": 2229,
+              "prepared_visited_nodes": 2229,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q01",
+              "online_astar_query_ns": 4885208,
+              "prepared_query_ns": 4808666,
+              "online_path_cost": 434,
+              "prepared_path_cost": 434,
+              "online_visited_nodes": 4505,
+              "prepared_visited_nodes": 4505,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q02",
+              "online_astar_query_ns": 999625,
+              "prepared_query_ns": 1027083,
+              "online_path_cost": 91,
+              "prepared_path_cost": 91,
+              "online_visited_nodes": 844,
+              "prepared_visited_nodes": 844,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q03",
+              "online_astar_query_ns": 3574583,
+              "prepared_query_ns": 3512042,
+              "online_path_cost": 300,
+              "prepared_path_cost": 300,
+              "online_visited_nodes": 3513,
+              "prepared_visited_nodes": 3513,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q04",
+              "online_astar_query_ns": 316833,
+              "prepared_query_ns": 303000,
+              "online_path_cost": 71,
+              "prepared_path_cost": 71,
+              "online_visited_nodes": 301,
+              "prepared_visited_nodes": 301,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q05",
+              "online_astar_query_ns": 1264417,
+              "prepared_query_ns": 1290208,
+              "online_path_cost": 126,
+              "prepared_path_cost": 126,
+              "online_visited_nodes": 1253,
+              "prepared_visited_nodes": 1253,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q06",
+              "online_astar_query_ns": 684042,
+              "prepared_query_ns": 670541,
+              "online_path_cost": 106,
+              "prepared_path_cost": 106,
+              "online_visited_nodes": 740,
+              "prepared_visited_nodes": 740,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q07",
+              "online_astar_query_ns": 634000,
+              "prepared_query_ns": 622625,
+              "online_path_cost": 96,
+              "prepared_path_cost": 96,
+              "online_visited_nodes": 676,
+              "prepared_visited_nodes": 676,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q08",
+              "online_astar_query_ns": 3287084,
+              "prepared_query_ns": 3307625,
+              "online_path_cost": 403,
+              "prepared_path_cost": 403,
+              "online_visited_nodes": 3137,
+              "prepared_visited_nodes": 3137,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q09",
+              "online_astar_query_ns": 480084,
+              "prepared_query_ns": 464334,
+              "online_path_cost": 68,
+              "prepared_path_cost": 68,
+              "online_visited_nodes": 453,
+              "prepared_visited_nodes": 453,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q10",
+              "online_astar_query_ns": 3556917,
+              "prepared_query_ns": 3526334,
+              "online_path_cost": 295,
+              "prepared_path_cost": 295,
+              "online_visited_nodes": 3514,
+              "prepared_visited_nodes": 3514,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q11",
+              "online_astar_query_ns": 3308625,
+              "prepared_query_ns": 3286750,
+              "online_path_cost": 409,
+              "prepared_path_cost": 409,
+              "online_visited_nodes": 3233,
+              "prepared_visited_nodes": 3233,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q12",
+              "online_astar_query_ns": 544833,
+              "prepared_query_ns": 515791,
+              "online_path_cost": 73,
+              "prepared_path_cost": 73,
+              "online_visited_nodes": 546,
+              "prepared_visited_nodes": 546,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q13",
+              "online_astar_query_ns": 351500,
+              "prepared_query_ns": 344792,
+              "online_path_cost": 66,
+              "prepared_path_cost": 66,
+              "online_visited_nodes": 330,
+              "prepared_visited_nodes": 330,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q14",
+              "online_astar_query_ns": 2909417,
+              "prepared_query_ns": 2864625,
+              "online_path_cost": 386,
+              "prepared_path_cost": 386,
+              "online_visited_nodes": 2770,
+              "prepared_visited_nodes": 2770,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q15",
+              "online_astar_query_ns": 4679750,
+              "prepared_query_ns": 4675584,
+              "online_path_cost": 572,
+              "prepared_path_cost": 572,
+              "online_visited_nodes": 4478,
+              "prepared_visited_nodes": 4478,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "hpa-star-consumer",
+          "builder_name": "hpa-star",
+          "build_timing_ns": 16643750,
+          "online_astar_total_query_ns": 33652955,
+          "prepared_total_query_ns": 12411710,
+          "prepared_build_plus_queries_ns": 29055460,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "maze-rooms-96x64-q00",
+              "online_astar_query_ns": 2365541,
+              "prepared_query_ns": 748375,
+              "online_path_cost": 276,
+              "prepared_path_cost": 276,
+              "online_visited_nodes": 2229,
+              "prepared_visited_nodes": 161,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q01",
+              "online_astar_query_ns": 4847416,
+              "prepared_query_ns": 1130958,
+              "online_path_cost": 434,
+              "prepared_path_cost": 434,
+              "online_visited_nodes": 4505,
+              "prepared_visited_nodes": 327,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q02",
+              "online_astar_query_ns": 999792,
+              "prepared_query_ns": 620167,
+              "online_path_cost": 91,
+              "prepared_path_cost": 91,
+              "online_visited_nodes": 844,
+              "prepared_visited_nodes": 89,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q03",
+              "online_astar_query_ns": 3532042,
+              "prepared_query_ns": 1047333,
+              "online_path_cost": 300,
+              "prepared_path_cost": 300,
+              "online_visited_nodes": 3513,
+              "prepared_visited_nodes": 293,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q04",
+              "online_astar_query_ns": 314875,
+              "prepared_query_ns": 543458,
+              "online_path_cost": 71,
+              "prepared_path_cost": 71,
+              "online_visited_nodes": 301,
+              "prepared_visited_nodes": 67,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q05",
+              "online_astar_query_ns": 1269083,
+              "prepared_query_ns": 666709,
+              "online_path_cost": 126,
+              "prepared_path_cost": 126,
+              "online_visited_nodes": 1253,
+              "prepared_visited_nodes": 129,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q06",
+              "online_astar_query_ns": 676792,
+              "prepared_query_ns": 589416,
+              "online_path_cost": 106,
+              "prepared_path_cost": 106,
+              "online_visited_nodes": 740,
+              "prepared_visited_nodes": 105,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q07",
+              "online_astar_query_ns": 628291,
+              "prepared_query_ns": 572959,
+              "online_path_cost": 96,
+              "prepared_path_cost": 96,
+              "online_visited_nodes": 676,
+              "prepared_visited_nodes": 97,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q08",
+              "online_astar_query_ns": 3312875,
+              "prepared_query_ns": 889459,
+              "online_path_cost": 403,
+              "prepared_path_cost": 403,
+              "online_visited_nodes": 3137,
+              "prepared_visited_nodes": 225,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q09",
+              "online_astar_query_ns": 473791,
+              "prepared_query_ns": 529334,
+              "online_path_cost": 68,
+              "prepared_path_cost": 68,
+              "online_visited_nodes": 453,
+              "prepared_visited_nodes": 72,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q10",
+              "online_astar_query_ns": 3511041,
+              "prepared_query_ns": 1018834,
+              "online_path_cost": 295,
+              "prepared_path_cost": 295,
+              "online_visited_nodes": 3514,
+              "prepared_visited_nodes": 285,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q11",
+              "online_astar_query_ns": 3294625,
+              "prepared_query_ns": 994708,
+              "online_path_cost": 409,
+              "prepared_path_cost": 409,
+              "online_visited_nodes": 3233,
+              "prepared_visited_nodes": 240,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q12",
+              "online_astar_query_ns": 515125,
+              "prepared_query_ns": 620625,
+              "online_path_cost": 73,
+              "prepared_path_cost": 73,
+              "online_visited_nodes": 546,
+              "prepared_visited_nodes": 78,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q13",
+              "online_astar_query_ns": 346333,
+              "prepared_query_ns": 398666,
+              "online_path_cost": 66,
+              "prepared_path_cost": 66,
+              "online_visited_nodes": 330,
+              "prepared_visited_nodes": 38,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q14",
+              "online_astar_query_ns": 2884250,
+              "prepared_query_ns": 977834,
+              "online_path_cost": 386,
+              "prepared_path_cost": 386,
+              "online_visited_nodes": 2770,
+              "prepared_visited_nodes": 207,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q15",
+              "online_astar_query_ns": 4681083,
+              "prepared_query_ns": 1062875,
+              "online_path_cost": 572,
+              "prepared_path_cost": 572,
+              "online_visited_nodes": 4478,
+              "prepared_visited_nodes": 315,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "subgoal-graph-foundation",
+          "builder_name": "subgoal-graph",
+          "build_timing_ns": 1909417,
+          "online_astar_total_query_ns": 34158999,
+          "prepared_total_query_ns": 1608089708,
+          "prepared_build_plus_queries_ns": 1609999125,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "maze-rooms-96x64-q00",
+              "online_astar_query_ns": 2364917,
+              "prepared_query_ns": 94591750,
+              "online_path_cost": 276,
+              "prepared_path_cost": 276,
+              "online_visited_nodes": 2229,
+              "prepared_visited_nodes": 12,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q01",
+              "online_astar_query_ns": 4838916,
+              "prepared_query_ns": 180770458,
+              "online_path_cost": 434,
+              "prepared_path_cost": 434,
+              "online_visited_nodes": 4505,
+              "prepared_visited_nodes": 22,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q02",
+              "online_astar_query_ns": 1012583,
+              "prepared_query_ns": 59657792,
+              "online_path_cost": 91,
+              "prepared_path_cost": 91,
+              "online_visited_nodes": 844,
+              "prepared_visited_nodes": 8,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q03",
+              "online_astar_query_ns": 3570958,
+              "prepared_query_ns": 184661625,
+              "online_path_cost": 300,
+              "prepared_path_cost": 300,
+              "online_visited_nodes": 3513,
+              "prepared_visited_nodes": 22,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q04",
+              "online_astar_query_ns": 332542,
+              "prepared_query_ns": 51099583,
+              "online_path_cost": 71,
+              "prepared_path_cost": 71,
+              "online_visited_nodes": 301,
+              "prepared_visited_nodes": 7,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q05",
+              "online_astar_query_ns": 1272708,
+              "prepared_query_ns": 76642583,
+              "online_path_cost": 126,
+              "prepared_path_cost": 126,
+              "online_visited_nodes": 1253,
+              "prepared_visited_nodes": 10,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q06",
+              "online_astar_query_ns": 690334,
+              "prepared_query_ns": 59819292,
+              "online_path_cost": 106,
+              "prepared_path_cost": 106,
+              "online_visited_nodes": 740,
+              "prepared_visited_nodes": 8,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q07",
+              "online_astar_query_ns": 645875,
+              "prepared_query_ns": 59600041,
+              "online_path_cost": 96,
+              "prepared_path_cost": 96,
+              "online_visited_nodes": 676,
+              "prepared_visited_nodes": 8,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q08",
+              "online_astar_query_ns": 3290417,
+              "prepared_query_ns": 128160583,
+              "online_path_cost": 403,
+              "prepared_path_cost": 403,
+              "online_visited_nodes": 3137,
+              "prepared_visited_nodes": 16,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q09",
+              "online_astar_query_ns": 487875,
+              "prepared_query_ns": 42585833,
+              "online_path_cost": 68,
+              "prepared_path_cost": 68,
+              "online_visited_nodes": 453,
+              "prepared_visited_nodes": 6,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q10",
+              "online_astar_query_ns": 3568500,
+              "prepared_query_ns": 178476333,
+              "online_path_cost": 295,
+              "prepared_path_cost": 295,
+              "online_visited_nodes": 3514,
+              "prepared_visited_nodes": 22,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q11",
+              "online_astar_query_ns": 3361875,
+              "prepared_query_ns": 128567167,
+              "online_path_cost": 409,
+              "prepared_path_cost": 409,
+              "online_visited_nodes": 3233,
+              "prepared_visited_nodes": 16,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q12",
+              "online_astar_query_ns": 573958,
+              "prepared_query_ns": 42459500,
+              "online_path_cost": 73,
+              "prepared_path_cost": 73,
+              "online_visited_nodes": 546,
+              "prepared_visited_nodes": 6,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q13",
+              "online_astar_query_ns": 390083,
+              "prepared_query_ns": 25414542,
+              "online_path_cost": 66,
+              "prepared_path_cost": 66,
+              "online_visited_nodes": 330,
+              "prepared_visited_nodes": 4,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q14",
+              "online_astar_query_ns": 2970416,
+              "prepared_query_ns": 113794917,
+              "online_path_cost": 386,
+              "prepared_path_cost": 386,
+              "online_visited_nodes": 2770,
+              "prepared_visited_nodes": 14,
+              "result_found": true
+            },
+            {
+              "scenario_id": "maze-rooms-96x64-q15",
+              "online_astar_query_ns": 4787042,
+              "prepared_query_ns": 181787709,
+              "online_path_cost": 572,
+              "prepared_path_cost": 572,
+              "online_visited_nodes": 4478,
+              "prepared_visited_nodes": 22,
+              "result_found": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "map_id": "open-field-96",
+      "family": "story-open-field",
+      "width": 96,
+      "height": 96,
+      "query_count": 24,
+      "scenario_ids": [
+        "open-field-96-q00",
+        "open-field-96-q01",
+        "open-field-96-q02",
+        "open-field-96-q03",
+        "open-field-96-q04",
+        "open-field-96-q05",
+        "open-field-96-q06",
+        "open-field-96-q07",
+        "open-field-96-q08",
+        "open-field-96-q09",
+        "open-field-96-q10",
+        "open-field-96-q11",
+        "open-field-96-q12",
+        "open-field-96-q13",
+        "open-field-96-q14",
+        "open-field-96-q15",
+        "open-field-96-q16",
+        "open-field-96-q17",
+        "open-field-96-q18",
+        "open-field-96-q19",
+        "open-field-96-q20",
+        "open-field-96-q21",
+        "open-field-96-q22",
+        "open-field-96-q23"
+      ],
+      "lanes": [
+        {
+          "evidence_lane": "pass-through-static-baseline",
+          "builder_name": "static-prepared-grid",
+          "build_timing_ns": 225875,
+          "online_astar_total_query_ns": 2181088,
+          "prepared_total_query_ns": 2074751,
+          "prepared_build_plus_queries_ns": 2300626,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "open-field-96-q00",
+              "online_astar_query_ns": 88625,
+              "prepared_query_ns": 78042,
+              "online_path_cost": 57,
+              "prepared_path_cost": 57,
+              "online_visited_nodes": 58,
+              "prepared_visited_nodes": 58,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q01",
+              "online_astar_query_ns": 57250,
+              "prepared_query_ns": 55917,
+              "online_path_cost": 41,
+              "prepared_path_cost": 41,
+              "online_visited_nodes": 42,
+              "prepared_visited_nodes": 42,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q02",
+              "online_astar_query_ns": 101875,
+              "prepared_query_ns": 95000,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 68,
+              "prepared_visited_nodes": 68,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q03",
+              "online_astar_query_ns": 64459,
+              "prepared_query_ns": 60459,
+              "online_path_cost": 44,
+              "prepared_path_cost": 44,
+              "online_visited_nodes": 45,
+              "prepared_visited_nodes": 45,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q04",
+              "online_astar_query_ns": 39084,
+              "prepared_query_ns": 36625,
+              "online_path_cost": 27,
+              "prepared_path_cost": 27,
+              "online_visited_nodes": 28,
+              "prepared_visited_nodes": 28,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q05",
+              "online_astar_query_ns": 37625,
+              "prepared_query_ns": 36166,
+              "online_path_cost": 27,
+              "prepared_path_cost": 27,
+              "online_visited_nodes": 28,
+              "prepared_visited_nodes": 28,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q06",
+              "online_astar_query_ns": 47834,
+              "prepared_query_ns": 46917,
+              "online_path_cost": 34,
+              "prepared_path_cost": 34,
+              "online_visited_nodes": 35,
+              "prepared_visited_nodes": 35,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q07",
+              "online_astar_query_ns": 99250,
+              "prepared_query_ns": 99250,
+              "online_path_cost": 72,
+              "prepared_path_cost": 72,
+              "online_visited_nodes": 73,
+              "prepared_visited_nodes": 73,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q08",
+              "online_astar_query_ns": 29334,
+              "prepared_query_ns": 27875,
+              "online_path_cost": 20,
+              "prepared_path_cost": 20,
+              "online_visited_nodes": 21,
+              "prepared_visited_nodes": 21,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q09",
+              "online_astar_query_ns": 42750,
+              "prepared_query_ns": 38958,
+              "online_path_cost": 30,
+              "prepared_path_cost": 30,
+              "online_visited_nodes": 31,
+              "prepared_visited_nodes": 31,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q10",
+              "online_astar_query_ns": 23959,
+              "prepared_query_ns": 21917,
+              "online_path_cost": 16,
+              "prepared_path_cost": 16,
+              "online_visited_nodes": 17,
+              "prepared_visited_nodes": 17,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q11",
+              "online_astar_query_ns": 139000,
+              "prepared_query_ns": 135166,
+              "online_path_cost": 103,
+              "prepared_path_cost": 103,
+              "online_visited_nodes": 104,
+              "prepared_visited_nodes": 104,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q12",
+              "online_astar_query_ns": 141542,
+              "prepared_query_ns": 131417,
+              "online_path_cost": 95,
+              "prepared_path_cost": 95,
+              "online_visited_nodes": 96,
+              "prepared_visited_nodes": 96,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q13",
+              "online_astar_query_ns": 113500,
+              "prepared_query_ns": 110250,
+              "online_path_cost": 80,
+              "prepared_path_cost": 80,
+              "online_visited_nodes": 81,
+              "prepared_visited_nodes": 81,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q14",
+              "online_astar_query_ns": 97042,
+              "prepared_query_ns": 95417,
+              "online_path_cost": 68,
+              "prepared_path_cost": 68,
+              "online_visited_nodes": 69,
+              "prepared_visited_nodes": 69,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q15",
+              "online_astar_query_ns": 165875,
+              "prepared_query_ns": 158375,
+              "online_path_cost": 112,
+              "prepared_path_cost": 112,
+              "online_visited_nodes": 113,
+              "prepared_visited_nodes": 113,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q16",
+              "online_astar_query_ns": 50625,
+              "prepared_query_ns": 47625,
+              "online_path_cost": 33,
+              "prepared_path_cost": 33,
+              "online_visited_nodes": 34,
+              "prepared_visited_nodes": 34,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q17",
+              "online_astar_query_ns": 67000,
+              "prepared_query_ns": 65542,
+              "online_path_cost": 47,
+              "prepared_path_cost": 47,
+              "online_visited_nodes": 48,
+              "prepared_visited_nodes": 48,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q18",
+              "online_astar_query_ns": 73750,
+              "prepared_query_ns": 69375,
+              "online_path_cost": 50,
+              "prepared_path_cost": 50,
+              "online_visited_nodes": 51,
+              "prepared_visited_nodes": 51,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q19",
+              "online_astar_query_ns": 120500,
+              "prepared_query_ns": 114083,
+              "online_path_cost": 81,
+              "prepared_path_cost": 81,
+              "online_visited_nodes": 82,
+              "prepared_visited_nodes": 82,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q20",
+              "online_astar_query_ns": 180667,
+              "prepared_query_ns": 168208,
+              "online_path_cost": 117,
+              "prepared_path_cost": 117,
+              "online_visited_nodes": 118,
+              "prepared_visited_nodes": 118,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q21",
+              "online_astar_query_ns": 60333,
+              "prepared_query_ns": 57667,
+              "online_path_cost": 41,
+              "prepared_path_cost": 41,
+              "online_visited_nodes": 42,
+              "prepared_visited_nodes": 42,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q22",
+              "online_astar_query_ns": 111500,
+              "prepared_query_ns": 105875,
+              "online_path_cost": 74,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 75,
+              "prepared_visited_nodes": 75,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q23",
+              "online_astar_query_ns": 227709,
+              "prepared_query_ns": 218625,
+              "online_path_cost": 190,
+              "prepared_path_cost": 190,
+              "online_visited_nodes": 191,
+              "prepared_visited_nodes": 191,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "hpa-star-consumer",
+          "builder_name": "hpa-star",
+          "build_timing_ns": 34540041,
+          "online_astar_total_query_ns": 2082497,
+          "prepared_total_query_ns": 31317915,
+          "prepared_build_plus_queries_ns": 65857956,
+          "cost_matches_online_astar": false,
+          "queries": [
+            {
+              "scenario_id": "open-field-96-q00",
+              "online_astar_query_ns": 81333,
+              "prepared_query_ns": 1172708,
+              "online_path_cost": 57,
+              "prepared_path_cost": 57,
+              "online_visited_nodes": 58,
+              "prepared_visited_nodes": 220,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q01",
+              "online_astar_query_ns": 60958,
+              "prepared_query_ns": 1094833,
+              "online_path_cost": 41,
+              "prepared_path_cost": 43,
+              "online_visited_nodes": 42,
+              "prepared_visited_nodes": 174,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q02",
+              "online_astar_query_ns": 100208,
+              "prepared_query_ns": 1294125,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 68,
+              "prepared_visited_nodes": 273,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q03",
+              "online_astar_query_ns": 65833,
+              "prepared_query_ns": 840542,
+              "online_path_cost": 44,
+              "prepared_path_cost": 44,
+              "online_visited_nodes": 45,
+              "prepared_visited_nodes": 108,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q04",
+              "online_astar_query_ns": 39500,
+              "prepared_query_ns": 923625,
+              "online_path_cost": 27,
+              "prepared_path_cost": 27,
+              "online_visited_nodes": 28,
+              "prepared_visited_nodes": 128,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q05",
+              "online_astar_query_ns": 38625,
+              "prepared_query_ns": 886958,
+              "online_path_cost": 27,
+              "prepared_path_cost": 31,
+              "online_visited_nodes": 28,
+              "prepared_visited_nodes": 82,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q06",
+              "online_astar_query_ns": 50292,
+              "prepared_query_ns": 966625,
+              "online_path_cost": 34,
+              "prepared_path_cost": 34,
+              "online_visited_nodes": 35,
+              "prepared_visited_nodes": 176,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q07",
+              "online_astar_query_ns": 104125,
+              "prepared_query_ns": 1656417,
+              "online_path_cost": 72,
+              "prepared_path_cost": 72,
+              "online_visited_nodes": 73,
+              "prepared_visited_nodes": 427,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q08",
+              "online_astar_query_ns": 28292,
+              "prepared_query_ns": 725166,
+              "online_path_cost": 20,
+              "prepared_path_cost": 20,
+              "online_visited_nodes": 21,
+              "prepared_visited_nodes": 64,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q09",
+              "online_astar_query_ns": 39542,
+              "prepared_query_ns": 855417,
+              "online_path_cost": 30,
+              "prepared_path_cost": 30,
+              "online_visited_nodes": 31,
+              "prepared_visited_nodes": 113,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q10",
+              "online_astar_query_ns": 22625,
+              "prepared_query_ns": 615209,
+              "online_path_cost": 16,
+              "prepared_path_cost": 16,
+              "online_visited_nodes": 17,
+              "prepared_visited_nodes": 27,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q11",
+              "online_astar_query_ns": 144000,
+              "prepared_query_ns": 1895000,
+              "online_path_cost": 103,
+              "prepared_path_cost": 103,
+              "online_visited_nodes": 104,
+              "prepared_visited_nodes": 510,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q12",
+              "online_astar_query_ns": 126666,
+              "prepared_query_ns": 1789625,
+              "online_path_cost": 95,
+              "prepared_path_cost": 95,
+              "online_visited_nodes": 96,
+              "prepared_visited_nodes": 491,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q13",
+              "online_astar_query_ns": 105792,
+              "prepared_query_ns": 1873958,
+              "online_path_cost": 80,
+              "prepared_path_cost": 80,
+              "online_visited_nodes": 81,
+              "prepared_visited_nodes": 480,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q14",
+              "online_astar_query_ns": 90500,
+              "prepared_query_ns": 1234666,
+              "online_path_cost": 68,
+              "prepared_path_cost": 68,
+              "online_visited_nodes": 69,
+              "prepared_visited_nodes": 292,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q15",
+              "online_astar_query_ns": 154333,
+              "prepared_query_ns": 1955333,
+              "online_path_cost": 112,
+              "prepared_path_cost": 112,
+              "online_visited_nodes": 113,
+              "prepared_visited_nodes": 550,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q16",
+              "online_astar_query_ns": 45084,
+              "prepared_query_ns": 947584,
+              "online_path_cost": 33,
+              "prepared_path_cost": 33,
+              "online_visited_nodes": 34,
+              "prepared_visited_nodes": 173,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q17",
+              "online_astar_query_ns": 62916,
+              "prepared_query_ns": 1378083,
+              "online_path_cost": 47,
+              "prepared_path_cost": 47,
+              "online_visited_nodes": 48,
+              "prepared_visited_nodes": 338,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q18",
+              "online_astar_query_ns": 67833,
+              "prepared_query_ns": 1222208,
+              "online_path_cost": 50,
+              "prepared_path_cost": 50,
+              "online_visited_nodes": 51,
+              "prepared_visited_nodes": 280,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q19",
+              "online_astar_query_ns": 114000,
+              "prepared_query_ns": 1565416,
+              "online_path_cost": 81,
+              "prepared_path_cost": 81,
+              "online_visited_nodes": 82,
+              "prepared_visited_nodes": 419,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q20",
+              "online_astar_query_ns": 163333,
+              "prepared_query_ns": 1893625,
+              "online_path_cost": 117,
+              "prepared_path_cost": 117,
+              "online_visited_nodes": 118,
+              "prepared_visited_nodes": 514,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q21",
+              "online_astar_query_ns": 54291,
+              "prepared_query_ns": 939292,
+              "online_path_cost": 41,
+              "prepared_path_cost": 41,
+              "online_visited_nodes": 42,
+              "prepared_visited_nodes": 137,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q22",
+              "online_astar_query_ns": 100958,
+              "prepared_query_ns": 1509083,
+              "online_path_cost": 74,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 75,
+              "prepared_visited_nodes": 377,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q23",
+              "online_astar_query_ns": 221458,
+              "prepared_query_ns": 2082417,
+              "online_path_cost": 190,
+              "prepared_path_cost": 190,
+              "online_visited_nodes": 191,
+              "prepared_visited_nodes": 573,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "subgoal-graph-foundation",
+          "builder_name": "subgoal-graph",
+          "build_timing_ns": 3113750,
+          "online_astar_total_query_ns": 2051001,
+          "prepared_total_query_ns": 2028335,
+          "prepared_build_plus_queries_ns": 5142085,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "open-field-96-q00",
+              "online_astar_query_ns": 78375,
+              "prepared_query_ns": 78250,
+              "online_path_cost": 57,
+              "prepared_path_cost": 57,
+              "online_visited_nodes": 58,
+              "prepared_visited_nodes": 58,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q01",
+              "online_astar_query_ns": 56875,
+              "prepared_query_ns": 56208,
+              "online_path_cost": 41,
+              "prepared_path_cost": 41,
+              "online_visited_nodes": 42,
+              "prepared_visited_nodes": 42,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q02",
+              "online_astar_query_ns": 95542,
+              "prepared_query_ns": 96042,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 68,
+              "prepared_visited_nodes": 68,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q03",
+              "online_astar_query_ns": 66500,
+              "prepared_query_ns": 61709,
+              "online_path_cost": 44,
+              "prepared_path_cost": 44,
+              "online_visited_nodes": 45,
+              "prepared_visited_nodes": 45,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q04",
+              "online_astar_query_ns": 40125,
+              "prepared_query_ns": 36334,
+              "online_path_cost": 27,
+              "prepared_path_cost": 27,
+              "online_visited_nodes": 28,
+              "prepared_visited_nodes": 28,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q05",
+              "online_astar_query_ns": 36625,
+              "prepared_query_ns": 35958,
+              "online_path_cost": 27,
+              "prepared_path_cost": 27,
+              "online_visited_nodes": 28,
+              "prepared_visited_nodes": 28,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q06",
+              "online_astar_query_ns": 47500,
+              "prepared_query_ns": 46750,
+              "online_path_cost": 34,
+              "prepared_path_cost": 34,
+              "online_visited_nodes": 35,
+              "prepared_visited_nodes": 35,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q07",
+              "online_astar_query_ns": 97500,
+              "prepared_query_ns": 100084,
+              "online_path_cost": 72,
+              "prepared_path_cost": 72,
+              "online_visited_nodes": 73,
+              "prepared_visited_nodes": 73,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q08",
+              "online_astar_query_ns": 27959,
+              "prepared_query_ns": 27375,
+              "online_path_cost": 20,
+              "prepared_path_cost": 20,
+              "online_visited_nodes": 21,
+              "prepared_visited_nodes": 21,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q09",
+              "online_astar_query_ns": 38750,
+              "prepared_query_ns": 44250,
+              "online_path_cost": 30,
+              "prepared_path_cost": 30,
+              "online_visited_nodes": 31,
+              "prepared_visited_nodes": 31,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q10",
+              "online_astar_query_ns": 32625,
+              "prepared_query_ns": 21667,
+              "online_path_cost": 16,
+              "prepared_path_cost": 16,
+              "online_visited_nodes": 17,
+              "prepared_visited_nodes": 17,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q11",
+              "online_astar_query_ns": 155416,
+              "prepared_query_ns": 136250,
+              "online_path_cost": 103,
+              "prepared_path_cost": 103,
+              "online_visited_nodes": 104,
+              "prepared_visited_nodes": 104,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q12",
+              "online_astar_query_ns": 124250,
+              "prepared_query_ns": 124041,
+              "online_path_cost": 95,
+              "prepared_path_cost": 95,
+              "online_visited_nodes": 96,
+              "prepared_visited_nodes": 96,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q13",
+              "online_astar_query_ns": 104209,
+              "prepared_query_ns": 104917,
+              "online_path_cost": 80,
+              "prepared_path_cost": 80,
+              "online_visited_nodes": 81,
+              "prepared_visited_nodes": 81,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q14",
+              "online_astar_query_ns": 90125,
+              "prepared_query_ns": 90417,
+              "online_path_cost": 68,
+              "prepared_path_cost": 68,
+              "online_visited_nodes": 69,
+              "prepared_visited_nodes": 69,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q15",
+              "online_astar_query_ns": 160875,
+              "prepared_query_ns": 149084,
+              "online_path_cost": 112,
+              "prepared_path_cost": 112,
+              "online_visited_nodes": 113,
+              "prepared_visited_nodes": 113,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q16",
+              "online_astar_query_ns": 44958,
+              "prepared_query_ns": 44542,
+              "online_path_cost": 33,
+              "prepared_path_cost": 33,
+              "online_visited_nodes": 34,
+              "prepared_visited_nodes": 34,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q17",
+              "online_astar_query_ns": 61542,
+              "prepared_query_ns": 61083,
+              "online_path_cost": 47,
+              "prepared_path_cost": 47,
+              "online_visited_nodes": 48,
+              "prepared_visited_nodes": 48,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q18",
+              "online_astar_query_ns": 65708,
+              "prepared_query_ns": 65083,
+              "online_path_cost": 50,
+              "prepared_path_cost": 50,
+              "online_visited_nodes": 51,
+              "prepared_visited_nodes": 51,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q19",
+              "online_astar_query_ns": 107750,
+              "prepared_query_ns": 119625,
+              "online_path_cost": 81,
+              "prepared_path_cost": 81,
+              "online_visited_nodes": 82,
+              "prepared_visited_nodes": 82,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q20",
+              "online_astar_query_ns": 158958,
+              "prepared_query_ns": 168416,
+              "online_path_cost": 117,
+              "prepared_path_cost": 117,
+              "online_visited_nodes": 118,
+              "prepared_visited_nodes": 118,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q21",
+              "online_astar_query_ns": 54375,
+              "prepared_query_ns": 53708,
+              "online_path_cost": 41,
+              "prepared_path_cost": 41,
+              "online_visited_nodes": 42,
+              "prepared_visited_nodes": 42,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q22",
+              "online_astar_query_ns": 99084,
+              "prepared_query_ns": 98875,
+              "online_path_cost": 74,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 75,
+              "prepared_visited_nodes": 75,
+              "result_found": true
+            },
+            {
+              "scenario_id": "open-field-96-q23",
+              "online_astar_query_ns": 205375,
+              "prepared_query_ns": 207667,
+              "online_path_cost": 190,
+              "prepared_path_cost": 190,
+              "online_visited_nodes": 191,
+              "prepared_visited_nodes": 191,
+              "result_found": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "map_id": "rooms-84x60-p12",
+      "family": "story-rooms-doors",
+      "width": 84,
+      "height": 60,
+      "query_count": 24,
+      "scenario_ids": [
+        "rooms-84x60-q00",
+        "rooms-84x60-q01",
+        "rooms-84x60-q02",
+        "rooms-84x60-q03",
+        "rooms-84x60-q04",
+        "rooms-84x60-q05",
+        "rooms-84x60-q06",
+        "rooms-84x60-q07",
+        "rooms-84x60-q08",
+        "rooms-84x60-q09",
+        "rooms-84x60-q10",
+        "rooms-84x60-q11",
+        "rooms-84x60-q12",
+        "rooms-84x60-q13",
+        "rooms-84x60-q14",
+        "rooms-84x60-q15",
+        "rooms-84x60-q16",
+        "rooms-84x60-q17",
+        "rooms-84x60-q18",
+        "rooms-84x60-q19",
+        "rooms-84x60-q20",
+        "rooms-84x60-q21",
+        "rooms-84x60-q22",
+        "rooms-84x60-q23"
+      ],
+      "lanes": [
+        {
+          "evidence_lane": "pass-through-static-baseline",
+          "builder_name": "static-prepared-grid",
+          "build_timing_ns": 125708,
+          "online_astar_total_query_ns": 33018622,
+          "prepared_total_query_ns": 32752670,
+          "prepared_build_plus_queries_ns": 32878378,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "rooms-84x60-q00",
+              "online_astar_query_ns": 35917,
+              "prepared_query_ns": 35125,
+              "online_path_cost": 27,
+              "prepared_path_cost": 27,
+              "online_visited_nodes": 28,
+              "prepared_visited_nodes": 28,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q01",
+              "online_astar_query_ns": 404500,
+              "prepared_query_ns": 381666,
+              "online_path_cost": 45,
+              "prepared_path_cost": 45,
+              "online_visited_nodes": 346,
+              "prepared_visited_nodes": 346,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q02",
+              "online_astar_query_ns": 1392875,
+              "prepared_query_ns": 1359542,
+              "online_path_cost": 170,
+              "prepared_path_cost": 170,
+              "online_visited_nodes": 1348,
+              "prepared_visited_nodes": 1348,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q03",
+              "online_astar_query_ns": 532083,
+              "prepared_query_ns": 521917,
+              "online_path_cost": 98,
+              "prepared_path_cost": 98,
+              "online_visited_nodes": 565,
+              "prepared_visited_nodes": 565,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q04",
+              "online_astar_query_ns": 756875,
+              "prepared_query_ns": 756834,
+              "online_path_cost": 73,
+              "prepared_path_cost": 73,
+              "online_visited_nodes": 669,
+              "prepared_visited_nodes": 669,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q05",
+              "online_astar_query_ns": 2793666,
+              "prepared_query_ns": 2789917,
+              "online_path_cost": 239,
+              "prepared_path_cost": 239,
+              "online_visited_nodes": 2657,
+              "prepared_visited_nodes": 2657,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q06",
+              "online_astar_query_ns": 53875,
+              "prepared_query_ns": 48375,
+              "online_path_cost": 45,
+              "prepared_path_cost": 45,
+              "online_visited_nodes": 46,
+              "prepared_visited_nodes": 46,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q07",
+              "online_astar_query_ns": 3321625,
+              "prepared_query_ns": 3331000,
+              "online_path_cost": 185,
+              "prepared_path_cost": 185,
+              "online_visited_nodes": 3113,
+              "prepared_visited_nodes": 3113,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q08",
+              "online_astar_query_ns": 234792,
+              "prepared_query_ns": 225792,
+              "online_path_cost": 46,
+              "prepared_path_cost": 46,
+              "online_visited_nodes": 199,
+              "prepared_visited_nodes": 199,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q09",
+              "online_astar_query_ns": 6333,
+              "prepared_query_ns": 5334,
+              "online_path_cost": 2,
+              "prepared_path_cost": 2,
+              "online_visited_nodes": 3,
+              "prepared_visited_nodes": 3,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q10",
+              "online_astar_query_ns": 2828125,
+              "prepared_query_ns": 2830209,
+              "online_path_cost": 241,
+              "prepared_path_cost": 241,
+              "online_visited_nodes": 2640,
+              "prepared_visited_nodes": 2640,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q11",
+              "online_astar_query_ns": 822125,
+              "prepared_query_ns": 803209,
+              "online_path_cost": 70,
+              "prepared_path_cost": 70,
+              "online_visited_nodes": 743,
+              "prepared_visited_nodes": 743,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q12",
+              "online_astar_query_ns": 3509666,
+              "prepared_query_ns": 3502292,
+              "online_path_cost": 214,
+              "prepared_path_cost": 214,
+              "online_visited_nodes": 3311,
+              "prepared_visited_nodes": 3311,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q13",
+              "online_astar_query_ns": 84833,
+              "prepared_query_ns": 76750,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 68,
+              "prepared_visited_nodes": 68,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q14",
+              "online_astar_query_ns": 1219875,
+              "prepared_query_ns": 1215250,
+              "online_path_cost": 150,
+              "prepared_path_cost": 150,
+              "online_visited_nodes": 1279,
+              "prepared_visited_nodes": 1279,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q15",
+              "online_astar_query_ns": 44583,
+              "prepared_query_ns": 40750,
+              "online_path_cost": 30,
+              "prepared_path_cost": 30,
+              "online_visited_nodes": 31,
+              "prepared_visited_nodes": 31,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q16",
+              "online_astar_query_ns": 817166,
+              "prepared_query_ns": 809458,
+              "online_path_cost": 74,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 841,
+              "prepared_visited_nodes": 841,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q17",
+              "online_astar_query_ns": 1213625,
+              "prepared_query_ns": 1199334,
+              "online_path_cost": 105,
+              "prepared_path_cost": 105,
+              "online_visited_nodes": 1203,
+              "prepared_visited_nodes": 1203,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q18",
+              "online_astar_query_ns": 4253916,
+              "prepared_query_ns": 4185708,
+              "online_path_cost": 353,
+              "prepared_path_cost": 353,
+              "online_visited_nodes": 3985,
+              "prepared_visited_nodes": 3985,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q19",
+              "online_astar_query_ns": 3467875,
+              "prepared_query_ns": 3446000,
+              "online_path_cost": 226,
+              "prepared_path_cost": 226,
+              "online_visited_nodes": 3282,
+              "prepared_visited_nodes": 3282,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q20",
+              "online_astar_query_ns": 2747583,
+              "prepared_query_ns": 2752917,
+              "online_path_cost": 181,
+              "prepared_path_cost": 181,
+              "online_visited_nodes": 2630,
+              "prepared_visited_nodes": 2630,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q21",
+              "online_astar_query_ns": 453917,
+              "prepared_query_ns": 448375,
+              "online_path_cost": 65,
+              "prepared_path_cost": 65,
+              "online_visited_nodes": 442,
+              "prepared_visited_nodes": 442,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q22",
+              "online_astar_query_ns": 1916667,
+              "prepared_query_ns": 1889041,
+              "online_path_cost": 125,
+              "prepared_path_cost": 125,
+              "online_visited_nodes": 1883,
+              "prepared_visited_nodes": 1883,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q23",
+              "online_astar_query_ns": 106125,
+              "prepared_query_ns": 97875,
+              "online_path_cost": 47,
+              "prepared_path_cost": 47,
+              "online_visited_nodes": 78,
+              "prepared_visited_nodes": 78,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "hpa-star-consumer",
+          "builder_name": "hpa-star",
+          "build_timing_ns": 23201042,
+          "online_astar_total_query_ns": 32850706,
+          "prepared_total_query_ns": 22217542,
+          "prepared_build_plus_queries_ns": 45418584,
+          "cost_matches_online_astar": false,
+          "queries": [
+            {
+              "scenario_id": "rooms-84x60-q00",
+              "online_astar_query_ns": 36292,
+              "prepared_query_ns": 508208,
+              "online_path_cost": 27,
+              "prepared_path_cost": 27,
+              "online_visited_nodes": 28,
+              "prepared_visited_nodes": 63,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q01",
+              "online_astar_query_ns": 373458,
+              "prepared_query_ns": 767875,
+              "online_path_cost": 45,
+              "prepared_path_cost": 45,
+              "online_visited_nodes": 346,
+              "prepared_visited_nodes": 82,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q02",
+              "online_astar_query_ns": 1362000,
+              "prepared_query_ns": 966709,
+              "online_path_cost": 170,
+              "prepared_path_cost": 174,
+              "online_visited_nodes": 1348,
+              "prepared_visited_nodes": 199,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q03",
+              "online_astar_query_ns": 528792,
+              "prepared_query_ns": 669459,
+              "online_path_cost": 98,
+              "prepared_path_cost": 98,
+              "online_visited_nodes": 565,
+              "prepared_visited_nodes": 110,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q04",
+              "online_astar_query_ns": 760750,
+              "prepared_query_ns": 992000,
+              "online_path_cost": 73,
+              "prepared_path_cost": 73,
+              "online_visited_nodes": 669,
+              "prepared_visited_nodes": 167,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q05",
+              "online_astar_query_ns": 2776500,
+              "prepared_query_ns": 1213542,
+              "online_path_cost": 239,
+              "prepared_path_cost": 239,
+              "online_visited_nodes": 2657,
+              "prepared_visited_nodes": 287,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q06",
+              "online_astar_query_ns": 48333,
+              "prepared_query_ns": 650125,
+              "online_path_cost": 45,
+              "prepared_path_cost": 45,
+              "online_visited_nodes": 46,
+              "prepared_visited_nodes": 98,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q07",
+              "online_astar_query_ns": 3322167,
+              "prepared_query_ns": 1371792,
+              "online_path_cost": 185,
+              "prepared_path_cost": 187,
+              "online_visited_nodes": 3113,
+              "prepared_visited_nodes": 384,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q08",
+              "online_astar_query_ns": 235208,
+              "prepared_query_ns": 804917,
+              "online_path_cost": 46,
+              "prepared_path_cost": 48,
+              "online_visited_nodes": 199,
+              "prepared_visited_nodes": 112,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q09",
+              "online_astar_query_ns": 4625,
+              "prepared_query_ns": 418083,
+              "online_path_cost": 2,
+              "prepared_path_cost": 2,
+              "online_visited_nodes": 3,
+              "prepared_visited_nodes": 5,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q10",
+              "online_astar_query_ns": 2834000,
+              "prepared_query_ns": 1169833,
+              "online_path_cost": 241,
+              "prepared_path_cost": 241,
+              "online_visited_nodes": 2640,
+              "prepared_visited_nodes": 271,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q11",
+              "online_astar_query_ns": 807042,
+              "prepared_query_ns": 895166,
+              "online_path_cost": 70,
+              "prepared_path_cost": 70,
+              "online_visited_nodes": 743,
+              "prepared_visited_nodes": 159,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q12",
+              "online_astar_query_ns": 3506541,
+              "prepared_query_ns": 1285875,
+              "online_path_cost": 214,
+              "prepared_path_cost": 214,
+              "online_visited_nodes": 3311,
+              "prepared_visited_nodes": 342,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q13",
+              "online_astar_query_ns": 82083,
+              "prepared_query_ns": 698292,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 68,
+              "prepared_visited_nodes": 159,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q14",
+              "online_astar_query_ns": 1220042,
+              "prepared_query_ns": 772416,
+              "online_path_cost": 150,
+              "prepared_path_cost": 150,
+              "online_visited_nodes": 1279,
+              "prepared_visited_nodes": 178,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q15",
+              "online_astar_query_ns": 41833,
+              "prepared_query_ns": 731333,
+              "online_path_cost": 30,
+              "prepared_path_cost": 34,
+              "online_visited_nodes": 31,
+              "prepared_visited_nodes": 75,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q16",
+              "online_astar_query_ns": 830625,
+              "prepared_query_ns": 857459,
+              "online_path_cost": 74,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 841,
+              "prepared_visited_nodes": 168,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q17",
+              "online_astar_query_ns": 1215542,
+              "prepared_query_ns": 1069958,
+              "online_path_cost": 105,
+              "prepared_path_cost": 105,
+              "online_visited_nodes": 1203,
+              "prepared_visited_nodes": 231,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q18",
+              "online_astar_query_ns": 4199541,
+              "prepared_query_ns": 1464917,
+              "online_path_cost": 353,
+              "prepared_path_cost": 353,
+              "online_visited_nodes": 3985,
+              "prepared_visited_nodes": 406,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q19",
+              "online_astar_query_ns": 3473875,
+              "prepared_query_ns": 1187291,
+              "online_path_cost": 226,
+              "prepared_path_cost": 226,
+              "online_visited_nodes": 3282,
+              "prepared_visited_nodes": 375,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q20",
+              "online_astar_query_ns": 2741333,
+              "prepared_query_ns": 1039083,
+              "online_path_cost": 181,
+              "prepared_path_cost": 181,
+              "online_visited_nodes": 2630,
+              "prepared_visited_nodes": 263,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q21",
+              "online_astar_query_ns": 446041,
+              "prepared_query_ns": 859375,
+              "online_path_cost": 65,
+              "prepared_path_cost": 65,
+              "online_visited_nodes": 442,
+              "prepared_visited_nodes": 147,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q22",
+              "online_astar_query_ns": 1905875,
+              "prepared_query_ns": 1144167,
+              "online_path_cost": 125,
+              "prepared_path_cost": 125,
+              "online_visited_nodes": 1883,
+              "prepared_visited_nodes": 273,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q23",
+              "online_astar_query_ns": 98208,
+              "prepared_query_ns": 679667,
+              "online_path_cost": 47,
+              "prepared_path_cost": 47,
+              "online_visited_nodes": 78,
+              "prepared_visited_nodes": 108,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "subgoal-graph-foundation",
+          "builder_name": "subgoal-graph",
+          "build_timing_ns": 1625542,
+          "online_astar_total_query_ns": 33679249,
+          "prepared_total_query_ns": 2299589875,
+          "prepared_build_plus_queries_ns": 2301215417,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "rooms-84x60-q00",
+              "online_astar_query_ns": 38666,
+              "prepared_query_ns": 30411209,
+              "online_path_cost": 27,
+              "prepared_path_cost": 27,
+              "online_visited_nodes": 28,
+              "prepared_visited_nodes": 5,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q01",
+              "online_astar_query_ns": 378958,
+              "prepared_query_ns": 38303625,
+              "online_path_cost": 45,
+              "prepared_path_cost": 45,
+              "online_visited_nodes": 346,
+              "prepared_visited_nodes": 6,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q02",
+              "online_astar_query_ns": 1362458,
+              "prepared_query_ns": 98995333,
+              "online_path_cost": 170,
+              "prepared_path_cost": 170,
+              "online_visited_nodes": 1348,
+              "prepared_visited_nodes": 14,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q03",
+              "online_astar_query_ns": 528709,
+              "prepared_query_ns": 38619375,
+              "online_path_cost": 98,
+              "prepared_path_cost": 98,
+              "online_visited_nodes": 565,
+              "prepared_visited_nodes": 6,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q04",
+              "online_astar_query_ns": 770417,
+              "prepared_query_ns": 68874000,
+              "online_path_cost": 73,
+              "prepared_path_cost": 73,
+              "online_visited_nodes": 669,
+              "prepared_visited_nodes": 10,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q05",
+              "online_astar_query_ns": 2786417,
+              "prepared_query_ns": 129913416,
+              "online_path_cost": 239,
+              "prepared_path_cost": 239,
+              "online_visited_nodes": 2657,
+              "prepared_visited_nodes": 18,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q06",
+              "online_astar_query_ns": 59958,
+              "prepared_query_ns": 68082250,
+              "online_path_cost": 45,
+              "prepared_path_cost": 45,
+              "online_visited_nodes": 46,
+              "prepared_visited_nodes": 10,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q07",
+              "online_astar_query_ns": 3358333,
+              "prepared_query_ns": 198297458,
+              "online_path_cost": 185,
+              "prepared_path_cost": 185,
+              "online_visited_nodes": 3113,
+              "prepared_visited_nodes": 26,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q08",
+              "online_astar_query_ns": 244500,
+              "prepared_query_ns": 38506250,
+              "online_path_cost": 46,
+              "prepared_path_cost": 46,
+              "online_visited_nodes": 199,
+              "prepared_visited_nodes": 6,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q09",
+              "online_astar_query_ns": 11500,
+              "prepared_query_ns": 7476292,
+              "online_path_cost": 2,
+              "prepared_path_cost": 2,
+              "online_visited_nodes": 3,
+              "prepared_visited_nodes": 2,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q10",
+              "online_astar_query_ns": 2856500,
+              "prepared_query_ns": 129679875,
+              "online_path_cost": 241,
+              "prepared_path_cost": 241,
+              "online_visited_nodes": 2640,
+              "prepared_visited_nodes": 18,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q11",
+              "online_astar_query_ns": 822125,
+              "prepared_query_ns": 68395125,
+              "online_path_cost": 70,
+              "prepared_path_cost": 70,
+              "online_visited_nodes": 743,
+              "prepared_visited_nodes": 10,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q12",
+              "online_astar_query_ns": 3524708,
+              "prepared_query_ns": 159756208,
+              "online_path_cost": 214,
+              "prepared_path_cost": 214,
+              "online_visited_nodes": 3311,
+              "prepared_visited_nodes": 22,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q13",
+              "online_astar_query_ns": 115917,
+              "prepared_query_ns": 97407583,
+              "online_path_cost": 67,
+              "prepared_path_cost": 67,
+              "online_visited_nodes": 68,
+              "prepared_visited_nodes": 14,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q14",
+              "online_astar_query_ns": 1269709,
+              "prepared_query_ns": 68920292,
+              "online_path_cost": 150,
+              "prepared_path_cost": 150,
+              "online_visited_nodes": 1279,
+              "prepared_visited_nodes": 10,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q15",
+              "online_astar_query_ns": 64875,
+              "prepared_query_ns": 37646333,
+              "online_path_cost": 30,
+              "prepared_path_cost": 30,
+              "online_visited_nodes": 31,
+              "prepared_visited_nodes": 6,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q16",
+              "online_astar_query_ns": 849083,
+              "prepared_query_ns": 90471917,
+              "online_path_cost": 74,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 841,
+              "prepared_visited_nodes": 13,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q17",
+              "online_astar_query_ns": 1250042,
+              "prepared_query_ns": 128369959,
+              "online_path_cost": 105,
+              "prepared_path_cost": 105,
+              "online_visited_nodes": 1203,
+              "prepared_visited_nodes": 18,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q18",
+              "online_astar_query_ns": 4230750,
+              "prepared_query_ns": 215543000,
+              "online_path_cost": 353,
+              "prepared_path_cost": 353,
+              "online_visited_nodes": 3985,
+              "prepared_visited_nodes": 26,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q19",
+              "online_astar_query_ns": 3918750,
+              "prepared_query_ns": 191641042,
+              "online_path_cost": 226,
+              "prepared_path_cost": 226,
+              "online_visited_nodes": 3282,
+              "prepared_visited_nodes": 26,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q20",
+              "online_astar_query_ns": 2750458,
+              "prepared_query_ns": 129283000,
+              "online_path_cost": 181,
+              "prepared_path_cost": 181,
+              "online_visited_nodes": 2630,
+              "prepared_visited_nodes": 18,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q21",
+              "online_astar_query_ns": 472584,
+              "prepared_query_ns": 67994792,
+              "online_path_cost": 65,
+              "prepared_path_cost": 65,
+              "online_visited_nodes": 442,
+              "prepared_visited_nodes": 10,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q22",
+              "online_astar_query_ns": 1906416,
+              "prepared_query_ns": 129117833,
+              "online_path_cost": 125,
+              "prepared_path_cost": 125,
+              "online_visited_nodes": 1883,
+              "prepared_visited_nodes": 18,
+              "result_found": true
+            },
+            {
+              "scenario_id": "rooms-84x60-q23",
+              "online_astar_query_ns": 107416,
+              "prepared_query_ns": 67883708,
+              "online_path_cost": 47,
+              "prepared_path_cost": 47,
+              "online_visited_nodes": 78,
+              "prepared_visited_nodes": 10,
+              "result_found": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "map_id": "warehouse-96x64-a6",
+      "family": "story-warehouse",
+      "width": 96,
+      "height": 64,
+      "query_count": 24,
+      "scenario_ids": [
+        "warehouse-96x64-q00",
+        "warehouse-96x64-q01",
+        "warehouse-96x64-q02",
+        "warehouse-96x64-q03",
+        "warehouse-96x64-q04",
+        "warehouse-96x64-q05",
+        "warehouse-96x64-q06",
+        "warehouse-96x64-q07",
+        "warehouse-96x64-q08",
+        "warehouse-96x64-q09",
+        "warehouse-96x64-q10",
+        "warehouse-96x64-q11",
+        "warehouse-96x64-q12",
+        "warehouse-96x64-q13",
+        "warehouse-96x64-q14",
+        "warehouse-96x64-q15",
+        "warehouse-96x64-q16",
+        "warehouse-96x64-q17",
+        "warehouse-96x64-q18",
+        "warehouse-96x64-q19",
+        "warehouse-96x64-q20",
+        "warehouse-96x64-q21",
+        "warehouse-96x64-q22",
+        "warehouse-96x64-q23"
+      ],
+      "lanes": [
+        {
+          "evidence_lane": "pass-through-static-baseline",
+          "builder_name": "static-prepared-grid",
+          "build_timing_ns": 155291,
+          "online_astar_total_query_ns": 2648419,
+          "prepared_total_query_ns": 2611751,
+          "prepared_build_plus_queries_ns": 2767042,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "warehouse-96x64-q00",
+              "online_astar_query_ns": 58750,
+              "prepared_query_ns": 53416,
+              "online_path_cost": 43,
+              "prepared_path_cost": 43,
+              "online_visited_nodes": 44,
+              "prepared_visited_nodes": 44,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q01",
+              "online_astar_query_ns": 50708,
+              "prepared_query_ns": 50292,
+              "online_path_cost": 44,
+              "prepared_path_cost": 44,
+              "online_visited_nodes": 45,
+              "prepared_visited_nodes": 45,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q02",
+              "online_astar_query_ns": 83833,
+              "prepared_query_ns": 83166,
+              "online_path_cost": 66,
+              "prepared_path_cost": 66,
+              "online_visited_nodes": 67,
+              "prepared_visited_nodes": 67,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q03",
+              "online_astar_query_ns": 53459,
+              "prepared_query_ns": 52750,
+              "online_path_cost": 43,
+              "prepared_path_cost": 43,
+              "online_visited_nodes": 44,
+              "prepared_visited_nodes": 44,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q04",
+              "online_astar_query_ns": 715334,
+              "prepared_query_ns": 712000,
+              "online_path_cost": 128,
+              "prepared_path_cost": 128,
+              "online_visited_nodes": 584,
+              "prepared_visited_nodes": 584,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q05",
+              "online_astar_query_ns": 94792,
+              "prepared_query_ns": 92667,
+              "online_path_cost": 58,
+              "prepared_path_cost": 58,
+              "online_visited_nodes": 69,
+              "prepared_visited_nodes": 69,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q06",
+              "online_astar_query_ns": 39583,
+              "prepared_query_ns": 36834,
+              "online_path_cost": 30,
+              "prepared_path_cost": 30,
+              "online_visited_nodes": 31,
+              "prepared_visited_nodes": 31,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q07",
+              "online_astar_query_ns": 89708,
+              "prepared_query_ns": 87625,
+              "online_path_cost": 23,
+              "prepared_path_cost": 23,
+              "online_visited_nodes": 83,
+              "prepared_visited_nodes": 83,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q08",
+              "online_astar_query_ns": 66292,
+              "prepared_query_ns": 64084,
+              "online_path_cost": 53,
+              "prepared_path_cost": 53,
+              "online_visited_nodes": 54,
+              "prepared_visited_nodes": 54,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q09",
+              "online_astar_query_ns": 85958,
+              "prepared_query_ns": 84292,
+              "online_path_cost": 68,
+              "prepared_path_cost": 68,
+              "online_visited_nodes": 69,
+              "prepared_visited_nodes": 69,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q10",
+              "online_astar_query_ns": 66500,
+              "prepared_query_ns": 63666,
+              "online_path_cost": 24,
+              "prepared_path_cost": 24,
+              "online_visited_nodes": 60,
+              "prepared_visited_nodes": 60,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q11",
+              "online_astar_query_ns": 67834,
+              "prepared_query_ns": 67584,
+              "online_path_cost": 65,
+              "prepared_path_cost": 65,
+              "online_visited_nodes": 66,
+              "prepared_visited_nodes": 66,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q12",
+              "online_astar_query_ns": 109250,
+              "prepared_query_ns": 107625,
+              "online_path_cost": 88,
+              "prepared_path_cost": 88,
+              "online_visited_nodes": 89,
+              "prepared_visited_nodes": 89,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q13",
+              "online_astar_query_ns": 128667,
+              "prepared_query_ns": 124666,
+              "online_path_cost": 106,
+              "prepared_path_cost": 106,
+              "online_visited_nodes": 107,
+              "prepared_visited_nodes": 107,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q14",
+              "online_astar_query_ns": 67959,
+              "prepared_query_ns": 66209,
+              "online_path_cost": 56,
+              "prepared_path_cost": 56,
+              "online_visited_nodes": 57,
+              "prepared_visited_nodes": 57,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q15",
+              "online_astar_query_ns": 40750,
+              "prepared_query_ns": 39500,
+              "online_path_cost": 35,
+              "prepared_path_cost": 35,
+              "online_visited_nodes": 36,
+              "prepared_visited_nodes": 36,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q16",
+              "online_astar_query_ns": 318458,
+              "prepared_query_ns": 330625,
+              "online_path_cost": 88,
+              "prepared_path_cost": 88,
+              "online_visited_nodes": 269,
+              "prepared_visited_nodes": 269,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q17",
+              "online_astar_query_ns": 56917,
+              "prepared_query_ns": 53708,
+              "online_path_cost": 15,
+              "prepared_path_cost": 15,
+              "online_visited_nodes": 51,
+              "prepared_visited_nodes": 51,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q18",
+              "online_astar_query_ns": 149875,
+              "prepared_query_ns": 147000,
+              "online_path_cost": 50,
+              "prepared_path_cost": 50,
+              "online_visited_nodes": 125,
+              "prepared_visited_nodes": 125,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q19",
+              "online_astar_query_ns": 45292,
+              "prepared_query_ns": 40875,
+              "online_path_cost": 15,
+              "prepared_path_cost": 15,
+              "online_visited_nodes": 41,
+              "prepared_visited_nodes": 41,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q20",
+              "online_astar_query_ns": 49125,
+              "prepared_query_ns": 56500,
+              "online_path_cost": 24,
+              "prepared_path_cost": 24,
+              "online_visited_nodes": 41,
+              "prepared_visited_nodes": 41,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q21",
+              "online_astar_query_ns": 30792,
+              "prepared_query_ns": 29042,
+              "online_path_cost": 14,
+              "prepared_path_cost": 14,
+              "online_visited_nodes": 27,
+              "prepared_visited_nodes": 27,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q22",
+              "online_astar_query_ns": 85458,
+              "prepared_query_ns": 79958,
+              "online_path_cost": 72,
+              "prepared_path_cost": 72,
+              "online_visited_nodes": 73,
+              "prepared_visited_nodes": 73,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q23",
+              "online_astar_query_ns": 93125,
+              "prepared_query_ns": 87667,
+              "online_path_cost": 71,
+              "prepared_path_cost": 71,
+              "online_visited_nodes": 72,
+              "prepared_visited_nodes": 72,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "hpa-star-consumer",
+          "builder_name": "hpa-star",
+          "build_timing_ns": 45871000,
+          "online_astar_total_query_ns": 2701626,
+          "prepared_total_query_ns": 40256666,
+          "prepared_build_plus_queries_ns": 86127666,
+          "cost_matches_online_astar": false,
+          "queries": [
+            {
+              "scenario_id": "warehouse-96x64-q00",
+              "online_astar_query_ns": 65791,
+              "prepared_query_ns": 1326958,
+              "online_path_cost": 43,
+              "prepared_path_cost": 51,
+              "online_visited_nodes": 44,
+              "prepared_visited_nodes": 194,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q01",
+              "online_astar_query_ns": 54250,
+              "prepared_query_ns": 1318875,
+              "online_path_cost": 44,
+              "prepared_path_cost": 44,
+              "online_visited_nodes": 45,
+              "prepared_visited_nodes": 206,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q02",
+              "online_astar_query_ns": 86209,
+              "prepared_query_ns": 1717792,
+              "online_path_cost": 66,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 67,
+              "prepared_visited_nodes": 346,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q03",
+              "online_astar_query_ns": 55333,
+              "prepared_query_ns": 1871167,
+              "online_path_cost": 43,
+              "prepared_path_cost": 51,
+              "online_visited_nodes": 44,
+              "prepared_visited_nodes": 389,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q04",
+              "online_astar_query_ns": 725625,
+              "prepared_query_ns": 2725542,
+              "online_path_cost": 128,
+              "prepared_path_cost": 128,
+              "online_visited_nodes": 584,
+              "prepared_visited_nodes": 585,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q05",
+              "online_astar_query_ns": 96959,
+              "prepared_query_ns": 1746000,
+              "online_path_cost": 58,
+              "prepared_path_cost": 60,
+              "online_visited_nodes": 69,
+              "prepared_visited_nodes": 372,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q06",
+              "online_astar_query_ns": 39125,
+              "prepared_query_ns": 1594166,
+              "online_path_cost": 30,
+              "prepared_path_cost": 42,
+              "online_visited_nodes": 31,
+              "prepared_visited_nodes": 284,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q07",
+              "online_astar_query_ns": 92291,
+              "prepared_query_ns": 1189000,
+              "online_path_cost": 23,
+              "prepared_path_cost": 27,
+              "online_visited_nodes": 83,
+              "prepared_visited_nodes": 177,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q08",
+              "online_astar_query_ns": 67417,
+              "prepared_query_ns": 2224458,
+              "online_path_cost": 53,
+              "prepared_path_cost": 63,
+              "online_visited_nodes": 54,
+              "prepared_visited_nodes": 484,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q09",
+              "online_astar_query_ns": 87792,
+              "prepared_query_ns": 2284875,
+              "online_path_cost": 68,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 69,
+              "prepared_visited_nodes": 542,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q10",
+              "online_astar_query_ns": 67625,
+              "prepared_query_ns": 1171375,
+              "online_path_cost": 24,
+              "prepared_path_cost": 26,
+              "online_visited_nodes": 60,
+              "prepared_visited_nodes": 156,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q11",
+              "online_astar_query_ns": 69458,
+              "prepared_query_ns": 1736666,
+              "online_path_cost": 65,
+              "prepared_path_cost": 65,
+              "online_visited_nodes": 66,
+              "prepared_visited_nodes": 385,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q12",
+              "online_astar_query_ns": 111334,
+              "prepared_query_ns": 2167208,
+              "online_path_cost": 88,
+              "prepared_path_cost": 88,
+              "online_visited_nodes": 89,
+              "prepared_visited_nodes": 517,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q13",
+              "online_astar_query_ns": 131917,
+              "prepared_query_ns": 2500167,
+              "online_path_cost": 106,
+              "prepared_path_cost": 106,
+              "online_visited_nodes": 107,
+              "prepared_visited_nodes": 585,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q14",
+              "online_astar_query_ns": 69209,
+              "prepared_query_ns": 2191000,
+              "online_path_cost": 56,
+              "prepared_path_cost": 56,
+              "online_visited_nodes": 57,
+              "prepared_visited_nodes": 444,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q15",
+              "online_astar_query_ns": 41375,
+              "prepared_query_ns": 1387125,
+              "online_path_cost": 35,
+              "prepared_path_cost": 35,
+              "online_visited_nodes": 36,
+              "prepared_visited_nodes": 277,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q16",
+              "online_astar_query_ns": 324542,
+              "prepared_query_ns": 1788625,
+              "online_path_cost": 88,
+              "prepared_path_cost": 88,
+              "online_visited_nodes": 269,
+              "prepared_visited_nodes": 423,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q17",
+              "online_astar_query_ns": 57500,
+              "prepared_query_ns": 826125,
+              "online_path_cost": 15,
+              "prepared_path_cost": 15,
+              "online_visited_nodes": 51,
+              "prepared_visited_nodes": 58,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q18",
+              "online_astar_query_ns": 150875,
+              "prepared_query_ns": 2319625,
+              "online_path_cost": 50,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 125,
+              "prepared_visited_nodes": 501,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q19",
+              "online_astar_query_ns": 45125,
+              "prepared_query_ns": 841625,
+              "online_path_cost": 15,
+              "prepared_path_cost": 15,
+              "online_visited_nodes": 41,
+              "prepared_visited_nodes": 49,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q20",
+              "online_astar_query_ns": 51125,
+              "prepared_query_ns": 988125,
+              "online_path_cost": 24,
+              "prepared_path_cost": 26,
+              "online_visited_nodes": 41,
+              "prepared_visited_nodes": 97,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q21",
+              "online_astar_query_ns": 30916,
+              "prepared_query_ns": 931417,
+              "online_path_cost": 14,
+              "prepared_path_cost": 14,
+              "online_visited_nodes": 27,
+              "prepared_visited_nodes": 67,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q22",
+              "online_astar_query_ns": 86208,
+              "prepared_query_ns": 1905000,
+              "online_path_cost": 72,
+              "prepared_path_cost": 74,
+              "online_visited_nodes": 73,
+              "prepared_visited_nodes": 429,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q23",
+              "online_astar_query_ns": 93625,
+              "prepared_query_ns": 1503750,
+              "online_path_cost": 71,
+              "prepared_path_cost": 71,
+              "online_visited_nodes": 72,
+              "prepared_visited_nodes": 303,
+              "result_found": true
+            }
+          ]
+        },
+        {
+          "evidence_lane": "subgoal-graph-foundation",
+          "builder_name": "subgoal-graph",
+          "build_timing_ns": 1820708,
+          "online_astar_total_query_ns": 2660831,
+          "prepared_total_query_ns": 2660001,
+          "prepared_build_plus_queries_ns": 4480709,
+          "cost_matches_online_astar": true,
+          "queries": [
+            {
+              "scenario_id": "warehouse-96x64-q00",
+              "online_astar_query_ns": 55625,
+              "prepared_query_ns": 53292,
+              "online_path_cost": 43,
+              "prepared_path_cost": 43,
+              "online_visited_nodes": 44,
+              "prepared_visited_nodes": 44,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q01",
+              "online_astar_query_ns": 50708,
+              "prepared_query_ns": 50333,
+              "online_path_cost": 44,
+              "prepared_path_cost": 44,
+              "online_visited_nodes": 45,
+              "prepared_visited_nodes": 45,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q02",
+              "online_astar_query_ns": 84500,
+              "prepared_query_ns": 83791,
+              "online_path_cost": 66,
+              "prepared_path_cost": 66,
+              "online_visited_nodes": 67,
+              "prepared_visited_nodes": 67,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q03",
+              "online_astar_query_ns": 54042,
+              "prepared_query_ns": 53166,
+              "online_path_cost": 43,
+              "prepared_path_cost": 43,
+              "online_visited_nodes": 44,
+              "prepared_visited_nodes": 44,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q04",
+              "online_astar_query_ns": 723584,
+              "prepared_query_ns": 719459,
+              "online_path_cost": 128,
+              "prepared_path_cost": 128,
+              "online_visited_nodes": 584,
+              "prepared_visited_nodes": 584,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q05",
+              "online_astar_query_ns": 95750,
+              "prepared_query_ns": 92584,
+              "online_path_cost": 58,
+              "prepared_path_cost": 58,
+              "online_visited_nodes": 69,
+              "prepared_visited_nodes": 69,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q06",
+              "online_astar_query_ns": 38333,
+              "prepared_query_ns": 37125,
+              "online_path_cost": 30,
+              "prepared_path_cost": 30,
+              "online_visited_nodes": 31,
+              "prepared_visited_nodes": 31,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q07",
+              "online_astar_query_ns": 91500,
+              "prepared_query_ns": 89500,
+              "online_path_cost": 23,
+              "prepared_path_cost": 23,
+              "online_visited_nodes": 83,
+              "prepared_visited_nodes": 83,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q08",
+              "online_astar_query_ns": 67041,
+              "prepared_query_ns": 65333,
+              "online_path_cost": 53,
+              "prepared_path_cost": 53,
+              "online_visited_nodes": 54,
+              "prepared_visited_nodes": 54,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q09",
+              "online_astar_query_ns": 86792,
+              "prepared_query_ns": 134333,
+              "online_path_cost": 68,
+              "prepared_path_cost": 68,
+              "online_visited_nodes": 69,
+              "prepared_visited_nodes": 69,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q10",
+              "online_astar_query_ns": 68625,
+              "prepared_query_ns": 64542,
+              "online_path_cost": 24,
+              "prepared_path_cost": 24,
+              "online_visited_nodes": 60,
+              "prepared_visited_nodes": 60,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q11",
+              "online_astar_query_ns": 68958,
+              "prepared_query_ns": 68459,
+              "online_path_cost": 65,
+              "prepared_path_cost": 65,
+              "online_visited_nodes": 66,
+              "prepared_visited_nodes": 66,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q12",
+              "online_astar_query_ns": 110041,
+              "prepared_query_ns": 108125,
+              "online_path_cost": 88,
+              "prepared_path_cost": 88,
+              "online_visited_nodes": 89,
+              "prepared_visited_nodes": 89,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q13",
+              "online_astar_query_ns": 130417,
+              "prepared_query_ns": 125750,
+              "online_path_cost": 106,
+              "prepared_path_cost": 106,
+              "online_visited_nodes": 107,
+              "prepared_visited_nodes": 107,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q14",
+              "online_astar_query_ns": 68541,
+              "prepared_query_ns": 65958,
+              "online_path_cost": 56,
+              "prepared_path_cost": 56,
+              "online_visited_nodes": 57,
+              "prepared_visited_nodes": 57,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q15",
+              "online_astar_query_ns": 41292,
+              "prepared_query_ns": 38084,
+              "online_path_cost": 35,
+              "prepared_path_cost": 35,
+              "online_visited_nodes": 36,
+              "prepared_visited_nodes": 36,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q16",
+              "online_astar_query_ns": 322625,
+              "prepared_query_ns": 318250,
+              "online_path_cost": 88,
+              "prepared_path_cost": 88,
+              "online_visited_nodes": 269,
+              "prepared_visited_nodes": 269,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q17",
+              "online_astar_query_ns": 55792,
+              "prepared_query_ns": 54375,
+              "online_path_cost": 15,
+              "prepared_path_cost": 15,
+              "online_visited_nodes": 51,
+              "prepared_visited_nodes": 51,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q18",
+              "online_astar_query_ns": 150250,
+              "prepared_query_ns": 148750,
+              "online_path_cost": 50,
+              "prepared_path_cost": 50,
+              "online_visited_nodes": 125,
+              "prepared_visited_nodes": 125,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q19",
+              "online_astar_query_ns": 42541,
+              "prepared_query_ns": 41542,
+              "online_path_cost": 15,
+              "prepared_path_cost": 15,
+              "online_visited_nodes": 41,
+              "prepared_visited_nodes": 41,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q20",
+              "online_astar_query_ns": 49833,
+              "prepared_query_ns": 48417,
+              "online_path_cost": 24,
+              "prepared_path_cost": 24,
+              "online_visited_nodes": 41,
+              "prepared_visited_nodes": 41,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q21",
+              "online_astar_query_ns": 30584,
+              "prepared_query_ns": 29458,
+              "online_path_cost": 14,
+              "prepared_path_cost": 14,
+              "online_visited_nodes": 27,
+              "prepared_visited_nodes": 27,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q22",
+              "online_astar_query_ns": 82541,
+              "prepared_query_ns": 80542,
+              "online_path_cost": 72,
+              "prepared_path_cost": 72,
+              "online_visited_nodes": 73,
+              "prepared_visited_nodes": 73,
+              "result_found": true
+            },
+            {
+              "scenario_id": "warehouse-96x64-q23",
+              "online_astar_query_ns": 90916,
+              "prepared_query_ns": 88833,
+              "online_path_cost": 71,
+              "prepared_path_cost": 71,
+              "online_visited_nodes": 72,
+              "prepared_visited_nodes": 72,
+              "result_found": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
