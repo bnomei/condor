@@ -57,6 +57,8 @@ fn public_surface_audit_catalog_has_expected_surface_set() {
             "BidirectionalBfs",
             "Dijkstra",
             "JumpPointSearch",
+            "JpsPlusBuilder",
+            "FlowFieldBuilder",
             "RectangularSymmetryReduction",
             "ThetaStar",
             "LazyThetaStar",
@@ -92,7 +94,7 @@ fn public_surface_audit_category_split_remains_stable() {
         rows.iter()
             .filter(|row| row.category() == PublicSurfaceCategory::DirectSolverEntrypoint)
             .count(),
-        17
+        19
     );
     assert_eq!(
         rows.iter()
@@ -130,7 +132,7 @@ fn public_surface_audit_category_split_remains_stable() {
 fn public_surface_audit_export_shape_remains_parseable() {
     let rows = export_rows();
 
-    assert_eq!(rows.len(), 31);
+    assert_eq!(rows.len(), 33);
 
     let recommendation = rows
         .iter()

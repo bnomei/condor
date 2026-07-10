@@ -154,8 +154,9 @@ pub use replanning::{
     InterpolatedPath, InterpolatedPathBuildError, InterpolatedPathOutcomeKind,
     InterpolatedPathOutcomeRef, InterpolatedQueryResult, InterpolatedSearchRequest,
     InterpolatedSearchResult, InterpolatedSearchStats, InterpolatedTraversalCostModel,
-    best_fallback_interpolated_path, best_partial_interpolated_path, interpolated_path_cost,
-    interpolated_segment_cost, query_interpolated_grid,
+    StoryReplanPack, StoryReplanTrace, best_fallback_interpolated_path,
+    best_partial_interpolated_path, interpolated_path_cost, interpolated_segment_cost,
+    load_replan_story_pack, query_interpolated_grid,
 };
 pub use search::{Pathfinder, SearchRequest, SearchResult, SearchStats};
 pub use shortest_path_map::{

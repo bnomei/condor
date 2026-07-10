@@ -1,12 +1,12 @@
 //! Same-goal flow / integration field foundation (not MAPF).
 //!
-//! Build once from a static grid and a goal: Dijkstra-style integration
-//! (uniform cost) plus a cardinal direction field. Many agents sample the
+//! Build once from a static grid and a goal: reverse BFS integration
+//! (uniform cost 1) plus a cardinal direction field. Many agents sample the
 //! field independently — no agent–agent collision resolution.
 //!
-//! Greedy [`PreparedFlowField::sample_path`] follows the field and is **not**
-//! guaranteed to match A\* path length; the product claim is multi-agent
-//! amortization, not optimality.
+//! Under this v0 **uniform 4-way unit-cost** model, greedy
+//! [`PreparedFlowField::sample_path`] length equals distance-to-goal (optimal).
+//! The product claim is multi-agent **amortization**, not MAPF cooperation.
 
 use std::{collections::VecDeque, error::Error, fmt};
 
@@ -131,8 +131,6 @@ impl FlowFieldBuilder {
             goal,
             integration,
             directions,
-            width: grid.width(),
-            height: grid.height(),
         })
     }
 }
@@ -144,8 +142,6 @@ pub struct PreparedFlowField {
     goal: Point,
     integration: Vec<Option<u32>>,
     directions: Vec<FlowDirection>,
-    width: usize,
-    height: usize,
 }
 
 impl PreparedFlowField {
@@ -166,12 +162,12 @@ impl PreparedFlowField {
 
     #[must_use]
     pub fn width(&self) -> usize {
-        self.width
+        self.grid.width()
     }
 
     #[must_use]
     pub fn height(&self) -> usize {
-        self.height
+        self.grid.height()
     }
 
     /// Distance-to-goal in grid steps, if the cell can reach the goal.
@@ -191,10 +187,13 @@ impl PreparedFlowField {
 
     /// Greedy walk along the flow field from `start` toward the goal.
     ///
-    /// Not guaranteed to equal A\* path length. Stops on goal, stuck cell, or
-    /// `max_steps` (default: width\*height).
+    /// On uniform unit-cost 4-way grids, length matches A\*. Stops on goal,
+    /// stuck cell, or `max_steps` (default: width\*height).
     pub fn sample_path(&self, start: Point) -> Result<SearchResult, PathBuildError> {
-        self.sample_path_limited(start, self.width.saturating_mul(self.height).max(1))
+        self.sample_path_limited(
+            start,
+            self.grid.width().saturating_mul(self.grid.height()).max(1),
+        )
     }
 
     pub fn sample_path_limited(
@@ -498,5 +497,15 @@ mod tests {
         let astar = AStar.search(&grid, SearchRequest::new(start, goal));
         assert!(flow.is_found() && astar.is_found());
         assert_eq!(flow.stats.path_cost, astar.stats.path_cost);
+    }
+
+    #[test]
+    fn rejects_non_uniform_traversal_costs() {
+        let mut grid = Grid::new(4, 4).unwrap();
+        assert_eq!(grid.set_traversal_cost(Point::new(1, 1), 2), Ok(true));
+        let err = FlowFieldBuilder::new()
+            .preprocess(&grid, Point::new(0, 0))
+            .unwrap_err();
+        assert!(err.message().contains("uniform"));
     }
 }

@@ -2,10 +2,11 @@ use condor::consumer_surface_index::ConsumerSurfaceIndex;
 use condor::public_surface_audit::PublicSurfaceAudit;
 use condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog;
 use condor::{
-    AnyAnglePathfinder, ContinuousShortestPathMap, FieldDStar, Grid, GridReplanner,
-    InterpolatedGridReplanner, Navmesh, NavmeshPathfinder, NavmeshQuery, Pathfinder, Point, Point2,
-    PolygonPathfinder, PolygonScene, SearchRequest, SolverPortfolio, SolverRecommendationStatus,
-    SolverSurface, SolverUseCase, TRAStarBuilder, VisibilityGraph,
+    AnyAnglePathfinder, ContinuousShortestPathMap, FieldDStar, FlowFieldBuilder, Grid,
+    GridReplanner, InterpolatedGridReplanner, JpsPlusBuilder, Navmesh, NavmeshPathfinder,
+    NavmeshQuery, Pathfinder, Point, Point2, PolygonPathfinder, PolygonScene, PreparedJpsPlus,
+    SearchRequest, SolverPortfolio, SolverRecommendationStatus, SolverSurface, SolverUseCase,
+    TRAStarBuilder, VisibilityGraph,
 };
 
 #[test]
@@ -34,4 +35,7 @@ fn public_api_curation_v0_compile_check() {
     let _ = std::any::type_name::<VisibilityGraph>();
     let _ = std::any::type_name::<ContinuousShortestPathMap>();
     let _ = std::any::type_name::<dyn AnyAnglePathfinder>();
+    let _ = std::any::type_name::<FlowFieldBuilder>();
+    let _ = std::any::type_name::<JpsPlusBuilder>();
+    let _ = std::any::type_name::<PreparedJpsPlus>();
 }

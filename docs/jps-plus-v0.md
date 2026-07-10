@@ -11,10 +11,11 @@ Online `JumpPointSearch` remains the unprepared baseline.
 
 ## Honesty
 
-- Path costs match A\* and online JPS on story open / warehouse / maze groups.
-- On open fields, Condor 4-way JPS often treats interior cells as branches, so
-  jump length is frequently 1 — **do not claim large open-field speedups**
-  without evidence. Maze rows are the anti-thesis (short jumps).
+- Path costs match A\* and online JPS on story open / warehouse / maze groups
+  (primary gate).
+- Open-field rows are **cost-match** evidence, not a long-jump thesis: 4-way
+  branch classification often yields jump length 1, so expansions may equal A\*.
+  Maze is the structural anti-thesis.
 - Artifact: `artifacts/benchmark-reports/jps-plus-story-v0.json`
 
 ```sh

@@ -67,6 +67,14 @@ pub struct PreparedJpsPlus {
     metadata: PreprocessedGridMetadata,
 }
 
+impl PreparedJpsPlus {
+    /// Convenience constructor matching other prepared-grid builders.
+    #[must_use]
+    pub fn builder() -> JpsPlusBuilder {
+        JpsPlusBuilder::new()
+    }
+}
+
 impl PreparedGridSearch for PreparedJpsPlus {
     fn name(&self) -> &'static str {
         "jps-plus"

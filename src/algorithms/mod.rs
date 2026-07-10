@@ -12,7 +12,7 @@
 //!   [`anya`]
 //! - **Navmesh** ([`NavmeshPathfinder`](crate::NavmeshPathfinder)): [`channel_search`],
 //!   [`ta_star`]; prepared [`tra_star`] builders
-//! - **Preprocessed grid**: [`hpastar`], [`subgoal_graph`]
+//! - **Preprocessed grid**: [`hpastar`], [`subgoal_graph`], [`jps_plus`]
 //! - **Dynamic replanning** ([`GridReplanner`](crate::replanning::GridReplanner)):
 //!   [`lifelong_planning_astar`],
 //!   [`d_star_lite`]

@@ -52,6 +52,11 @@ fn flow_field_capture_writes_amortization_rows() {
     for s in scenarios {
         assert!(s["all_flow_paths_found"].as_bool().unwrap());
         assert!(s["all_astar_paths_found"].as_bool().unwrap());
+        assert!(
+            s["all_path_costs_match"].as_bool().unwrap(),
+            "uniform flow path costs must match A* on {}",
+            s["scenario_id"]
+        );
         assert!(s["agent_count"].as_u64().unwrap() >= 1);
     }
     fs::remove_file(path).ok();

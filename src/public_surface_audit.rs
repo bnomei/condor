@@ -176,7 +176,7 @@ impl PublicSurfaceAuditRow {
     }
 }
 
-const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 31] = [
+const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
     PublicSurfaceAuditRow {
         surface_name: "Pathfinder",
         category: PublicSurfaceCategory::ProblemModelApi,
@@ -316,6 +316,26 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 31] = [
         primary_doc_path: "README.md",
         example_command: None,
         artifact_path: None,
+    },
+    PublicSurfaceAuditRow {
+        surface_name: "JpsPlusBuilder",
+        category: PublicSurfaceCategory::DirectSolverEntrypoint,
+        role: PublicSurfaceRole::Supporting,
+        domain: PublicSurfaceDomain::Grid,
+        source_path: "src/lib.rs",
+        primary_doc_path: "docs/jps-plus-v0.md",
+        example_command: Some("cargo run --example capture_jps_plus_report"),
+        artifact_path: Some("artifacts/benchmark-reports/jps-plus-story-v0.json"),
+    },
+    PublicSurfaceAuditRow {
+        surface_name: "FlowFieldBuilder",
+        category: PublicSurfaceCategory::DirectSolverEntrypoint,
+        role: PublicSurfaceRole::Supporting,
+        domain: PublicSurfaceDomain::Grid,
+        source_path: "src/lib.rs",
+        primary_doc_path: "docs/flow-field-foundation-v0.md",
+        example_command: Some("cargo run --example capture_flow_field_report"),
+        artifact_path: Some("artifacts/benchmark-reports/flow-field-story-v0.json"),
     },
     PublicSurfaceAuditRow {
         surface_name: "RectangularSymmetryReduction",

@@ -14,11 +14,11 @@ cardinal step toward a strictly lower integration value.
 
 ## Honesty
 
-- Greedy `sample_path` length matches A\* on open fields without obstacles that
-  force ties; it is **not** a general optimality claim.
-- Amortization evidence compares **one build + N samples** to **N online A\***
-  queries with the same starts and goal.
-- N=1 is an **anti-thesis** row (do not claim speedups for a single agent).
+- Under uniform 4-way unit cost, greedy `sample_path` length equals distance-to-goal
+  (matches A\*). Weighted grids are rejected at preprocess.
+- Amortization compares **one build + N samples** to **N online A\***.
+- N=1 is anti-thesis; N=10 often still loses; warehouse/rooms at N=32 may win.
+  Capture records path-cost match and timings without automatic acceleration claims.
 
 ## Corpus and capture
 

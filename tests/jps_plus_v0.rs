@@ -61,7 +61,7 @@ fn jps_plus_capture_report_costs_match() {
     }
     let roles: Vec<_> = maps.iter().map(|m| m["role"].as_str().unwrap()).collect();
     assert!(roles.contains(&"anti-thesis"));
-    assert!(roles.iter().filter(|r| **r == "thesis").count() >= 2);
+    assert!(roles.iter().any(|r| *r == "cost-match" || *r == "thesis"));
     fs::remove_file(path).ok();
 }
 

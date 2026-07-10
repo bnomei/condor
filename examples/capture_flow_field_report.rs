@@ -41,6 +41,9 @@ struct ScenarioReport {
     flow_build_plus_samples_ns: u128,
     all_flow_paths_found: bool,
     all_astar_paths_found: bool,
+    all_path_costs_match: bool,
+    flow_path_cost_sum: u64,
+    astar_path_cost_sum: u64,
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -64,17 +67,31 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
         let mut astar_total = 0u128;
         let mut all_flow = true;
         let mut all_astar = true;
+        let mut all_costs = true;
+        let mut flow_cost_sum = 0u64;
+        let mut astar_cost_sum = 0u64;
 
         for &start in &scenario.agent_starts {
             let t = Instant::now();
             let flow = field.sample_path(start)?;
             flow_total += t.elapsed().as_nanos();
             all_flow &= flow.is_found();
+            if let Some(c) = flow.stats.path_cost {
+                flow_cost_sum = flow_cost_sum.saturating_add(c as u64);
+            }
 
             let t = Instant::now();
             let online = AStar.search(&scenario.grid, SearchRequest::new(start, scenario.goal));
             astar_total += t.elapsed().as_nanos();
             all_astar &= online.is_found();
+            if let Some(c) = online.stats.path_cost {
+                astar_cost_sum = astar_cost_sum.saturating_add(c as u64);
+            }
+            if flow.is_found() != online.is_found()
+                || flow.stats.path_cost != online.stats.path_cost
+            {
+                all_costs = false;
+            }
         }
 
         scenarios.push(ScenarioReport {
@@ -91,6 +108,9 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
             flow_build_plus_samples_ns: build_timing_ns.saturating_add(flow_total),
             all_flow_paths_found: all_flow,
             all_astar_paths_found: all_astar,
+            all_path_costs_match: all_costs,
+            flow_path_cost_sum: flow_cost_sum,
+            astar_path_cost_sum: astar_cost_sum,
         });
     }
 
@@ -101,7 +121,7 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
         manifest_path: "fixtures/flow_field_story_pack_v0.toml".to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
         evidence_role: "flow-field-same-goal-amortization".to_string(),
-        amortization_claim: "build once per goal; N independent field samples vs N online A*; not MAPF; no automatic win claim at N=1".to_string(),
+        amortization_claim: "build once per goal; N samples vs N×A*; not MAPF; N=1 anti-thesis; N=10 often loses; no automatic acceleration claim".to_string(),
         scenarios,
     };
 

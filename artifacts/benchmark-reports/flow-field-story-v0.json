@@ -3,9 +3,9 @@
   "algorithm": "flow-field",
   "pack_id": "flow-field-story-pack-v0-alpha",
   "manifest_path": "fixtures/flow_field_story_pack_v0.toml",
-  "captured_at_epoch_seconds": 1783670278,
+  "captured_at_epoch_seconds": 1783673477,
   "evidence_role": "flow-field-same-goal-amortization",
-  "amortization_claim": "build once per goal; N independent field samples vs N online A*; not MAPF; no automatic win claim at N=1",
+  "amortization_claim": "build once per goal; N samples vs N×A*; not MAPF; N=1 anti-thesis; N=10 often loses; no automatic acceleration claim",
   "scenarios": [
     {
       "scenario_id": "open-64-g0-n1",
@@ -15,12 +15,15 @@
       "width": 64,
       "height": 64,
       "agent_count": 1,
-      "build_timing_ns": 238792,
-      "flow_sample_total_ns": 1292,
-      "online_astar_total_ns": 12750,
-      "flow_build_plus_samples_ns": 240084,
+      "build_timing_ns": 377417,
+      "flow_sample_total_ns": 4959,
+      "online_astar_total_ns": 18375,
+      "flow_build_plus_samples_ns": 382376,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 39,
+      "astar_path_cost_sum": 39
     },
     {
       "scenario_id": "open-64-g0-n10",
@@ -30,12 +33,15 @@
       "width": 64,
       "height": 64,
       "agent_count": 10,
-      "build_timing_ns": 244125,
-      "flow_sample_total_ns": 7373,
-      "online_astar_total_ns": 78917,
-      "flow_build_plus_samples_ns": 251498,
+      "build_timing_ns": 375083,
+      "flow_sample_total_ns": 9709,
+      "online_astar_total_ns": 99876,
+      "flow_build_plus_samples_ns": 384792,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 333,
+      "astar_path_cost_sum": 333
     },
     {
       "scenario_id": "open-64-g0-n32",
@@ -45,12 +51,15 @@
       "width": 64,
       "height": 64,
       "agent_count": 32,
-      "build_timing_ns": 238792,
-      "flow_sample_total_ns": 16745,
-      "online_astar_total_ns": 227082,
-      "flow_build_plus_samples_ns": 255537,
+      "build_timing_ns": 373584,
+      "flow_sample_total_ns": 27166,
+      "online_astar_total_ns": 470414,
+      "flow_build_plus_samples_ns": 400750,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 1065,
+      "astar_path_cost_sum": 1065
     },
     {
       "scenario_id": "open-96-g0-n1",
@@ -60,12 +69,15 @@
       "width": 96,
       "height": 96,
       "agent_count": 1,
-      "build_timing_ns": 536000,
-      "flow_sample_total_ns": 791,
-      "online_astar_total_ns": 12500,
-      "flow_build_plus_samples_ns": 536791,
+      "build_timing_ns": 845875,
+      "flow_sample_total_ns": 1625,
+      "online_astar_total_ns": 17792,
+      "flow_build_plus_samples_ns": 847500,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 32,
+      "astar_path_cost_sum": 32
     },
     {
       "scenario_id": "open-96-g0-n10",
@@ -75,12 +87,15 @@
       "width": 96,
       "height": 96,
       "agent_count": 10,
-      "build_timing_ns": 532917,
-      "flow_sample_total_ns": 6126,
-      "online_astar_total_ns": 81251,
-      "flow_build_plus_samples_ns": 539043,
+      "build_timing_ns": 833125,
+      "flow_sample_total_ns": 9499,
+      "online_astar_total_ns": 119749,
+      "flow_build_plus_samples_ns": 842624,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 464,
+      "astar_path_cost_sum": 464
     },
     {
       "scenario_id": "open-96-g0-n32",
@@ -90,12 +105,15 @@
       "width": 96,
       "height": 96,
       "agent_count": 32,
-      "build_timing_ns": 533000,
-      "flow_sample_total_ns": 19748,
-      "online_astar_total_ns": 330371,
-      "flow_build_plus_samples_ns": 552748,
+      "build_timing_ns": 744417,
+      "flow_sample_total_ns": 26747,
+      "online_astar_total_ns": 368585,
+      "flow_build_plus_samples_ns": 771164,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 1607,
+      "astar_path_cost_sum": 1607
     },
     {
       "scenario_id": "warehouse-96x64-g0-n1",
@@ -105,12 +123,15 @@
       "width": 96,
       "height": 64,
       "agent_count": 1,
-      "build_timing_ns": 347542,
-      "flow_sample_total_ns": 708,
-      "online_astar_total_ns": 7083,
-      "flow_build_plus_samples_ns": 348250,
+      "build_timing_ns": 447333,
+      "flow_sample_total_ns": 1167,
+      "online_astar_total_ns": 9334,
+      "flow_build_plus_samples_ns": 448500,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 36,
+      "astar_path_cost_sum": 36
     },
     {
       "scenario_id": "warehouse-96x64-g0-n10",
@@ -120,12 +141,15 @@
       "width": 96,
       "height": 64,
       "agent_count": 10,
-      "build_timing_ns": 340333,
-      "flow_sample_total_ns": 7542,
-      "online_astar_total_ns": 219126,
-      "flow_build_plus_samples_ns": 347875,
+      "build_timing_ns": 459625,
+      "flow_sample_total_ns": 10252,
+      "online_astar_total_ns": 291919,
+      "flow_build_plus_samples_ns": 469877,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 584,
+      "astar_path_cost_sum": 584
     },
     {
       "scenario_id": "warehouse-96x64-g0-n32",
@@ -135,12 +159,15 @@
       "width": 96,
       "height": 64,
       "agent_count": 32,
-      "build_timing_ns": 339125,
-      "flow_sample_total_ns": 23539,
-      "online_astar_total_ns": 893081,
-      "flow_build_plus_samples_ns": 362664,
+      "build_timing_ns": 451583,
+      "flow_sample_total_ns": 17957,
+      "online_astar_total_ns": 625126,
+      "flow_build_plus_samples_ns": 469540,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 2012,
+      "astar_path_cost_sum": 2012
     },
     {
       "scenario_id": "rooms-84x60-g0-n1",
@@ -150,12 +177,15 @@
       "width": 84,
       "height": 60,
       "agent_count": 1,
-      "build_timing_ns": 100500,
-      "flow_sample_total_ns": 250,
-      "online_astar_total_ns": 4292,
-      "flow_build_plus_samples_ns": 100750,
+      "build_timing_ns": 66208,
+      "flow_sample_total_ns": 125,
+      "online_astar_total_ns": 3125,
+      "flow_build_plus_samples_ns": 66333,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 5,
+      "astar_path_cost_sum": 5
     },
     {
       "scenario_id": "rooms-84x60-g0-n10",
@@ -165,12 +195,15 @@
       "width": 84,
       "height": 60,
       "agent_count": 10,
-      "build_timing_ns": 100041,
-      "flow_sample_total_ns": 3918,
-      "online_astar_total_ns": 58293,
-      "flow_build_plus_samples_ns": 103959,
+      "build_timing_ns": 60375,
+      "flow_sample_total_ns": 2251,
+      "online_astar_total_ns": 35166,
+      "flow_build_plus_samples_ns": 62626,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 189,
+      "astar_path_cost_sum": 189
     },
     {
       "scenario_id": "rooms-84x60-g0-n32",
@@ -180,12 +213,15 @@
       "width": 84,
       "height": 60,
       "agent_count": 32,
-      "build_timing_ns": 99750,
-      "flow_sample_total_ns": 14001,
-      "online_astar_total_ns": 215666,
-      "flow_build_plus_samples_ns": 113751,
+      "build_timing_ns": 61041,
+      "flow_sample_total_ns": 7662,
+      "online_astar_total_ns": 125418,
+      "flow_build_plus_samples_ns": 68703,
       "all_flow_paths_found": true,
-      "all_astar_paths_found": true
+      "all_astar_paths_found": true,
+      "all_path_costs_match": true,
+      "flow_path_cost_sum": 709,
+      "astar_path_cost_sum": 709
     }
   ]
 }
