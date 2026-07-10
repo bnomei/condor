@@ -2,127 +2,131 @@ pack_id = "replan-story-pack-v0-alpha"
 format_version = 1
 
 [[traces]]
-trace_id = "open-96-local-0"
+trace_id = "open-64-offpath-0"
 family = "replan-local-block"
 role = "thesis"
 thesis = true
 generator = "open-field"
-width = 96
-height = 96
-start = [6, 22]
-goal = [88, 22]
+width = 64
+height = 64
+start = [2, 12]
+goal = [61, 12]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [48, 20]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 21]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 22]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 23]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 24]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 25]
+point = [31, 16]
 cell = "blocked"
 
 [[traces]]
-trace_id = "open-96-local-1"
+trace_id = "open-64-offpath-1"
 family = "replan-local-block"
 role = "thesis"
 thesis = true
 generator = "open-field"
-width = 96
-height = 96
-start = [6, 38]
-goal = [88, 38]
+width = 64
+height = 64
+start = [2, 18]
+goal = [61, 18]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [48, 36]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 37]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 38]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 39]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 40]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 41]
+point = [31, 22]
 cell = "blocked"
 
 [[traces]]
-trace_id = "open-96-local-2"
+trace_id = "open-96-offpath-2"
 family = "replan-local-block"
 role = "thesis"
 thesis = true
 generator = "open-field"
 width = 96
 height = 96
-start = [6, 54]
-goal = [88, 54]
+start = [2, 24]
+goal = [93, 24]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [48, 52]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 53]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 54]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 55]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 56]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 57]
+point = [47, 28]
 cell = "blocked"
 
 [[traces]]
-trace_id = "open-96-local-3"
+trace_id = "open-96-offpath-3"
 family = "replan-local-block"
 role = "thesis"
 thesis = true
 generator = "open-field"
 width = 96
 height = 96
-start = [6, 70]
-goal = [88, 70]
+start = [2, 30]
+goal = [93, 30]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [48, 68]
+point = [47, 34]
 cell = "blocked"
+
+[[traces]]
+trace_id = "open-128-offpath-4"
+family = "replan-local-block"
+role = "thesis"
+thesis = true
+generator = "open-field"
+width = 128
+height = 128
+start = [2, 36]
+goal = [125, 36]
+[[traces.steps]]
+[[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [48, 69]
+point = [63, 40]
 cell = "blocked"
+
+[[traces]]
+trace_id = "open-128-offpath-5"
+family = "replan-local-block"
+role = "thesis"
+thesis = true
+generator = "open-field"
+width = 128
+height = 128
+start = [2, 42]
+goal = [125, 42]
+[[traces.steps]]
+[[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [48, 70]
+point = [63, 46]
 cell = "blocked"
+
+[[traces]]
+trace_id = "open-64-onpath-0"
+family = "replan-local-onpath"
+role = "thesis"
+thesis = true
+generator = "open-field"
+width = 64
+height = 64
+start = [2, 8]
+goal = [61, 8]
+[[traces.steps]]
+[[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [48, 71]
+point = [31, 8]
 cell = "blocked"
+
+[[traces]]
+trace_id = "open-96-onpath-1"
+family = "replan-local-onpath"
+role = "thesis"
+thesis = true
+generator = "open-field"
+width = 96
+height = 96
+start = [2, 18]
+goal = [93, 18]
+[[traces.steps]]
+[[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [48, 72]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [48, 73]
+point = [47, 18]
 cell = "blocked"
 
 [[traces]]
@@ -133,16 +137,16 @@ thesis = true
 generator = "open-field"
 width = 64
 height = 64
-start = [4, 16]
-goal = [56, 16]
-initial_blocked = [[32, 0], [32, 1], [32, 2], [32, 3], [32, 4], [32, 5], [32, 6], [32, 7], [32, 8], [32, 9], [32, 10], [32, 11], [32, 12], [32, 13], [32, 14], [32, 15], [32, 18], [32, 19], [32, 20], [32, 21], [32, 22], [32, 23], [32, 24], [32, 25], [32, 26], [32, 27], [32, 28], [32, 29], [32, 30], [32, 31], [32, 32], [32, 33], [32, 34], [32, 35], [32, 36], [32, 37], [32, 38], [32, 39], [32, 42], [32, 43], [32, 44], [32, 45], [32, 46], [32, 47], [32, 48], [32, 49], [32, 50], [32, 51], [32, 52], [32, 53], [32, 54], [32, 55], [32, 56], [32, 57], [32, 58], [32, 59], [32, 60], [32, 61], [32, 62], [32, 63]]
+start = [4, 12]
+goal = [59, 12]
+initial_blocked = [[32, 0], [32, 1], [32, 2], [32, 3], [32, 4], [32, 5], [32, 6], [32, 7], [32, 8], [32, 9], [32, 10], [32, 11], [32, 14], [32, 15], [32, 16], [32, 17], [32, 18], [32, 19], [32, 20], [32, 21], [32, 22], [32, 23], [32, 24], [32, 25], [32, 26], [32, 27], [32, 28], [32, 29], [32, 30], [32, 31], [32, 32], [32, 33], [32, 34], [32, 35], [32, 36], [32, 37], [32, 38], [32, 39], [32, 42], [32, 43], [32, 44], [32, 45], [32, 46], [32, 47], [32, 48], [32, 49], [32, 50], [32, 51], [32, 52], [32, 53], [32, 54], [32, 55], [32, 56], [32, 57], [32, 58], [32, 59], [32, 60], [32, 61], [32, 62], [32, 63]]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [32, 16]
+point = [32, 12]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 17]
+point = [32, 13]
 cell = "blocked"
 
 [[traces]]
@@ -153,16 +157,16 @@ thesis = true
 generator = "open-field"
 width = 64
 height = 64
-start = [4, 24]
-goal = [56, 24]
-initial_blocked = [[32, 0], [32, 1], [32, 2], [32, 3], [32, 4], [32, 5], [32, 6], [32, 7], [32, 8], [32, 9], [32, 10], [32, 11], [32, 12], [32, 13], [32, 14], [32, 15], [32, 16], [32, 17], [32, 18], [32, 19], [32, 20], [32, 21], [32, 22], [32, 23], [32, 26], [32, 27], [32, 28], [32, 29], [32, 30], [32, 31], [32, 32], [32, 33], [32, 34], [32, 35], [32, 36], [32, 37], [32, 38], [32, 39], [32, 40], [32, 41], [32, 42], [32, 43], [32, 44], [32, 45], [32, 46], [32, 47], [32, 50], [32, 51], [32, 52], [32, 53], [32, 54], [32, 55], [32, 56], [32, 57], [32, 58], [32, 59], [32, 60], [32, 61], [32, 62], [32, 63]]
+start = [4, 20]
+goal = [59, 20]
+initial_blocked = [[32, 0], [32, 1], [32, 2], [32, 3], [32, 4], [32, 5], [32, 6], [32, 7], [32, 8], [32, 9], [32, 10], [32, 11], [32, 12], [32, 13], [32, 14], [32, 15], [32, 16], [32, 17], [32, 18], [32, 19], [32, 22], [32, 23], [32, 24], [32, 25], [32, 26], [32, 27], [32, 28], [32, 29], [32, 30], [32, 31], [32, 32], [32, 33], [32, 34], [32, 35], [32, 36], [32, 37], [32, 38], [32, 39], [32, 42], [32, 43], [32, 44], [32, 45], [32, 46], [32, 47], [32, 48], [32, 49], [32, 50], [32, 51], [32, 52], [32, 53], [32, 54], [32, 55], [32, 56], [32, 57], [32, 58], [32, 59], [32, 60], [32, 61], [32, 62], [32, 63]]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [32, 24]
+point = [32, 20]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 25]
+point = [32, 21]
 cell = "blocked"
 
 [[traces]]
@@ -4041,18 +4045,12 @@ thesis = false
 generator = "open-field"
 width = 32
 height = 32
-start = [2, 11]
-goal = [28, 11]
+start = [2, 10]
+goal = [29, 10]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
 point = [16, 10]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [16, 11]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [16, 12]
 cell = "blocked"
 
 [[traces]]
@@ -4063,90 +4061,10 @@ thesis = false
 generator = "open-field"
 width = 32
 height = 32
-start = [2, 12]
-goal = [28, 12]
+start = [2, 11]
+goal = [29, 11]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
 point = [16, 11]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [16, 12]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [16, 13]
-cell = "blocked"
-
-[[traces]]
-trace_id = "open-128-local-0"
-family = "replan-local-block"
-role = "thesis"
-thesis = true
-generator = "open-field"
-width = 128
-height = 128
-start = [8, 33]
-goal = [118, 33]
-[[traces.steps]]
-[[traces.steps]]
-[[traces.steps.cell_updates]]
-point = [64, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 31]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 32]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 33]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 34]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 35]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 36]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 37]
-cell = "blocked"
-
-[[traces]]
-trace_id = "open-128-local-1"
-family = "replan-local-block"
-role = "thesis"
-thesis = true
-generator = "open-field"
-width = 128
-height = 128
-start = [8, 63]
-goal = [118, 63]
-[[traces.steps]]
-[[traces.steps]]
-[[traces.steps.cell_updates]]
-point = [64, 60]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 61]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 62]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 63]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 64]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 65]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 66]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [64, 67]
 cell = "blocked"

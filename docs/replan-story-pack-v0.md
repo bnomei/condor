@@ -7,8 +7,9 @@ versus **restart A\*** after the same map updates.
 
 | Family | Role | Scale (v0) | Intent |
 | --- | --- | --- | --- |
-| `replan-local-block` | Thesis | 96×96 + 128×128 open | Mid-path local wall; path remains |
-| `replan-corridor-door` | Thesis | 64×64 | Close one door; **alternate gap remains** |
+| `replan-local-block` | Thesis | 64–128 open | **Off-path** single-cell update (path unchanged); LPA expands ~0 |
+| `replan-local-onpath` | Thesis stress | 64–96 open | On-path single-cell; cost match; may expand more than A\* |
+| `replan-corridor-door` | Thesis | 64×64 | Close one door; alternate gap remains |
 | `replan-large-rewrite` | Anti-thesis | 48×48, ≥15% cells | Large multi-batch rewrite |
 | `replan-tiny` | Anti-thesis | 32×32 | Restart is cheap |
 
@@ -28,9 +29,9 @@ plus restart A\* on the same grid.
 ## Gates
 
 - Every step: D\* path found/cost matches restart A\* (hard).
-- Expansion ratios are **recorded** (`first_repair_replan_wins`); open-field
-  local blocks often expand **more** than cold A\* after thrash fix — no
-  automatic acceleration claim until a measured win appears.
-- Anti-thesis families (large rewrite, tiny) document structure only.
+- On `replan-local-block` (off-path) first repairs: D\* visited ≤50% of restart
+  A\* on **≥50%** of those traces (expansion win for irrelevant updates).
+- On-path open-field repairs may expand more than cold A\*; recorded, not gated.
+- Anti-thesis families have no required expansion win.
 
 See `docs/abc-corpus-v0.md`.

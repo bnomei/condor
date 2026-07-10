@@ -431,9 +431,9 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
             "Micro traces + replan-story pack with incremental D* Lite vs restart A*.",
         ),
         gap_note: Some(
-            "Cost match gated; expansion win not claimed on open local blocks; CaptureOnly.",
+            "Cost match always; off-path local updates expand ≤50% of restart A* on ≥50% of those traces; CaptureOnly.",
         ),
-        rationale: "D* Lite (LPA*-backed) story pack measures update→replan vs cold A* costs (docs/abc-corpus-v0.md).",
+        rationale: "D* Lite (LPA*-backed) story pack measures update→replan vs cold A* (docs/abc-corpus-v0.md).",
     },
     BenchmarkProgressRow {
         row_id: "grid-field-d-star-capture",

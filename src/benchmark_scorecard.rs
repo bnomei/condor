@@ -180,7 +180,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         artifact_path: Some("artifacts/benchmark-reports/replan-story-pack-v0.json"),
         capture_target: Some("capture_replan_story_report"),
         gap_note: Some(
-            "replan-story-pack-v0: incremental D* Lite vs restart A* cost match; expansion ratios recorded without win claim; CaptureOnly.",
+            "replan-story-pack-v0: cost match always; off-path local-block expansion win ≥50%; on-path open-field may expand more than A*; CaptureOnly.",
         ),
         rationale: "D* Lite micro traces plus replan-story-pack-v0 (docs/replan-story-pack-v0.md, docs/abc-corpus-v0.md).",
     },

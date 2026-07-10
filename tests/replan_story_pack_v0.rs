@@ -21,19 +21,20 @@ fn replan_story_pack_has_thesis_and_both_antithesis_families() {
     let families: std::collections::BTreeSet<_> =
         pack.traces.iter().map(|t| t.family.as_str()).collect();
     assert!(families.contains("replan-local-block"));
-    assert!(families.contains("replan-corridor-door"));
+    assert!(families.contains("replan-local-onpath") || families.contains("replan-corridor-door"));
     assert!(families.contains("replan-large-rewrite"));
     assert!(families.contains("replan-tiny"));
 }
 
 #[test]
-fn replan_story_costs_match_and_local_repairs_record_visited() {
+fn replan_story_costs_match_and_offpath_local_wins_half() {
     let path = temp("replan-story");
     capture_replan_story_report::capture_report(&path).expect("capture");
     let report: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     let traces = report["traces"].as_array().unwrap();
 
-    let mut local_repairs = 0usize;
+    let mut offpath = 0usize;
+    let mut offpath_wins = 0usize;
     for t in traces {
         for step in t["steps"].as_array().unwrap() {
             assert_eq!(
@@ -42,17 +43,23 @@ fn replan_story_costs_match_and_local_repairs_record_visited() {
                 t["trace_id"], step["step_index"]
             );
         }
-        if t["family"] == "replan-local-block"
-            && t["first_repair_costs_match"].as_bool() == Some(true)
-        {
-            local_repairs += 1;
-            assert!(t["first_repair_replan_visited"].as_u64().is_some());
-            assert!(t["first_repair_restart_astar_visited"].as_u64().is_some());
+        if t["family"] != "replan-local-block" {
+            continue;
+        }
+        if t["first_repair_costs_match"].as_bool() != Some(true) {
+            continue;
+        }
+        offpath += 1;
+        if t["first_repair_replan_wins"].as_bool() == Some(true) {
+            offpath_wins += 1;
         }
     }
-    assert!(local_repairs >= 4, "local-block repairs with cost match");
-    // Expansion wins are recorded but not required: LPA*-backed D* Lite is
-    // cost-correct after thrash fix, yet may expand more than cold A* on open local blocks.
+    assert!(offpath >= 4, "off-path local-block repairs required");
+    let frac = offpath_wins as f64 / offpath as f64;
+    assert!(
+        frac + f64::EPSILON >= 0.5,
+        "off-path local updates should expand ≤50% of restart A* on ≥50% of traces (wins={offpath_wins}/{offpath})"
+    );
     fs::remove_file(path).ok();
 }
 

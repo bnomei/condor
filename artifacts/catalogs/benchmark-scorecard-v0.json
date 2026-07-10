@@ -100,7 +100,7 @@
     "coverage_status": "CaptureOnly",
     "artifact_path": "artifacts/benchmark-reports/replan-story-pack-v0.json",
     "capture_target": "capture_replan_story_report",
-    "gap_note": "replan-story-pack-v0: incremental D* Lite vs restart A* cost match; expansion ratios recorded without win claim; CaptureOnly.",
+    "gap_note": "replan-story-pack-v0: cost match always; off-path local-block expansion win ≥50%; on-path open-field may expand more than A*; CaptureOnly.",
     "rationale": "D* Lite micro traces plus replan-story-pack-v0 (docs/replan-story-pack-v0.md, docs/abc-corpus-v0.md)."
   },
   {

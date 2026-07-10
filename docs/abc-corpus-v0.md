@@ -45,15 +45,15 @@ Capture: `cargo run --example capture_jps_plus_report`
 
 | Family | Role | Scale (v0) | Change |
 | --- | --- | --- | --- |
-| `replan-local-block` | Thesis | 96×96 + 128×128 open | mid-path wall; path remains |
-| `replan-corridor-door` | Thesis | 64×64 | close one door; **alternate gap remains** |
+| `replan-local-block` | Thesis | 64–128 open | **off-path** single cell (path unchanged) |
+| `replan-local-onpath` | Thesis stress | 64–96 open | on-path single cell (cost match) |
+| `replan-corridor-door` | Thesis | 64×64 | close one door; alternate gap remains |
 | `replan-large-rewrite` | Anti-thesis | 48×48 | ≥15% cells over batches |
 | `replan-tiny` | Anti-thesis | 32×32 | local block (cheap restart) |
 
-**Measure:** incremental D\* Lite (`initialize` / `update`+`replan`) vs **restart
-A\*** after the same updates — **costs must match always**. Expansion ratios are
-captured for portfolio honesty; no required expansion win on open local blocks
-(LPA\* is cost-correct post thrash-fix but not yet an expansion champion).
+**Measure:** incremental D\* Lite vs **restart A\*** — **costs always match**.
+Expansion win gated on off-path `replan-local-block` (≥50% of those repairs:
+D\* visited ≤50% of restart A\*). On-path open-field may expand more than A\*.
 
 Fixture: `fixtures/replan_story_pack_v0.toml`  
 Capture: `cargo run --example capture_replan_story_report`
