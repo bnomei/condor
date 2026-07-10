@@ -48,6 +48,27 @@ pub fn load_replan_trace_pack() -> Result<UpdateTrace, Box<dyn std::error::Error
     Ok(pack)
 }
 
+/// Story-scale replan pack with thesis / anti-thesis families (`docs/abc-corpus-v0.md`).
+pub fn load_replan_story_pack() -> Result<StoryReplanPack, Box<dyn std::error::Error>> {
+    let manifest = include_str!("../fixtures/replan_story_pack_v0.toml");
+    let pack: StoryReplanPack = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected replan story-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+    if pack.traces.len() < 12 {
+        return Err(format!(
+            "replan story pack needs ≥12 traces, found {}",
+            pack.traces.len()
+        )
+        .into());
+    }
+    Ok(pack)
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct UpdateTrace {
     pub pack_id: String,
@@ -65,6 +86,66 @@ pub struct ReplanTrace {
     #[serde(default)]
     pub initial_blocked: Vec<[usize; 2]>,
     pub steps: Vec<TraceStep>,
+}
+
+/// Discriminating replan story corpus (local-block vs rewrite / tiny).
+#[derive(Debug, Clone, Deserialize)]
+pub struct StoryReplanPack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub traces: Vec<StoryReplanTrace>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct StoryReplanTrace {
+    pub trace_id: String,
+    pub family: String,
+    pub role: String,
+    #[serde(default = "default_true")]
+    pub thesis: bool,
+    #[serde(default = "default_open_field")]
+    pub generator: String,
+    pub width: usize,
+    pub height: usize,
+    pub start: [usize; 2],
+    pub goal: [usize; 2],
+    #[serde(default)]
+    pub initial_blocked: Vec<[usize; 2]>,
+    pub steps: Vec<TraceStep>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_open_field() -> String {
+    "open-field".to_string()
+}
+
+impl StoryReplanTrace {
+    /// Materialize the initial grid for this story trace.
+    pub fn initial_grid(&self) -> Result<Grid, Box<dyn Error>> {
+        let mut grid = Grid::new(self.width, self.height)?;
+        for point in &self.initial_blocked {
+            let p = Point::new(point[0], point[1]);
+            if !grid.set_cell(p, Cell::Blocked) {
+                return Err(format!(
+                    "invalid initial_blocked cell {:?} on {}",
+                    point, self.trace_id
+                )
+                .into());
+            }
+        }
+        Ok(grid)
+    }
+
+    #[must_use]
+    pub fn request(&self) -> SearchRequest {
+        SearchRequest::new(
+            Point::new(self.start[0], self.start[1]),
+            Point::new(self.goal[0], self.goal[1]),
+        )
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]

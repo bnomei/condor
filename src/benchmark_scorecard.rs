@@ -177,10 +177,12 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Dynamic grid replanning (D* Lite capture)",
         coverage_status: CoverageStatus::CaptureOnly,
-        artifact_path: None,
-        capture_target: Some("d-star-lite"),
-        gap_note: None,
-        rationale: "D* Lite coverage lives in its deterministic capture trace pack without a separate benchmark artifact.",
+        artifact_path: Some("artifacts/benchmark-reports/replan-story-pack-v0.json"),
+        capture_target: Some("capture_replan_story_report"),
+        gap_note: Some(
+            "Story pack discrimination: local-block thesis vs large-rewrite/tiny anti-thesis; still CaptureOnly (no Criterion Covered).",
+        ),
+        rationale: "D* Lite has tiny fixed traces plus replan-story-pack-v0 discrimination vs restart A* (docs/replan-story-pack-v0.md).",
     },
     BenchmarkScorecardRow {
         surface: "Interpolated dynamic replanning (FieldDStar capture)",

@@ -1,0 +1,494 @@
+{
+  "format_version": 1,
+  "algorithm": "replan-story-restart-astar",
+  "baseline_algorithm": "astar",
+  "pack_id": "replan-story-pack-v0-alpha",
+  "manifest_path": "fixtures/replan_story_pack_v0.toml",
+  "captured_at_epoch_seconds": 1783671756,
+  "evidence_role": "replan-story-discrimination",
+  "discrimination_claim": "thesis local-block/corridor-door vs anti-thesis large-rewrite/tiny; restart A* expansion after updates; D* Lite cold cost match only on ≤24×24 (LPA* thrash on open lab maps documented)",
+  "traces": [
+    {
+      "trace_id": "open-64-local-0",
+      "family": "replan-local-block",
+      "role": "thesis",
+      "thesis": true,
+      "width": 64,
+      "height": 64,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 54,
+          "restart_astar_visited": 55,
+          "restart_astar_ns": 94375,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 60,
+          "restart_astar_visited": 175,
+          "restart_astar_ns": 191917,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 175,
+      "first_repair_restart_astar_found": true
+    },
+    {
+      "trace_id": "open-64-local-1",
+      "family": "replan-local-block",
+      "role": "thesis",
+      "thesis": true,
+      "width": 64,
+      "height": 64,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 54,
+          "restart_astar_visited": 55,
+          "restart_astar_ns": 72792,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 60,
+          "restart_astar_visited": 175,
+          "restart_astar_ns": 193417,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 175,
+      "first_repair_restart_astar_found": true
+    },
+    {
+      "trace_id": "open-64-local-2",
+      "family": "replan-local-block",
+      "role": "thesis",
+      "thesis": true,
+      "width": 64,
+      "height": 64,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 54,
+          "restart_astar_visited": 55,
+          "restart_astar_ns": 73208,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 60,
+          "restart_astar_visited": 175,
+          "restart_astar_ns": 194000,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 175,
+      "first_repair_restart_astar_found": true
+    },
+    {
+      "trace_id": "open-64-local-3",
+      "family": "replan-local-block",
+      "role": "thesis",
+      "thesis": true,
+      "width": 64,
+      "height": 64,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 54,
+          "restart_astar_visited": 55,
+          "restart_astar_ns": 83375,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 60,
+          "restart_astar_visited": 175,
+          "restart_astar_ns": 190250,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 175,
+      "first_repair_restart_astar_found": true
+    },
+    {
+      "trace_id": "open-64-local-4",
+      "family": "replan-local-block",
+      "role": "thesis",
+      "thesis": true,
+      "width": 64,
+      "height": 64,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 54,
+          "restart_astar_visited": 55,
+          "restart_astar_ns": 71916,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 60,
+          "restart_astar_visited": 175,
+          "restart_astar_ns": 188708,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 175,
+      "first_repair_restart_astar_found": true
+    },
+    {
+      "trace_id": "open-64-local-5",
+      "family": "replan-local-block",
+      "role": "thesis",
+      "thesis": true,
+      "width": 64,
+      "height": 64,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 54,
+          "restart_astar_visited": 55,
+          "restart_astar_ns": 72166,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 60,
+          "restart_astar_visited": 175,
+          "restart_astar_ns": 187667,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 175,
+      "first_repair_restart_astar_found": true
+    },
+    {
+      "trace_id": "corridor-door-0",
+      "family": "replan-corridor-door",
+      "role": "thesis",
+      "thesis": true,
+      "width": 48,
+      "height": 48,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 36,
+          "restart_astar_visited": 37,
+          "restart_astar_ns": 47750,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": false,
+          "restart_astar_path_cost": null,
+          "restart_astar_visited": 1152,
+          "restart_astar_ns": 1086375,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 1152,
+      "first_repair_restart_astar_found": false
+    },
+    {
+      "trace_id": "corridor-door-1",
+      "family": "replan-corridor-door",
+      "role": "thesis",
+      "thesis": true,
+      "width": 48,
+      "height": 48,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 36,
+          "restart_astar_visited": 37,
+          "restart_astar_ns": 55375,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": false,
+          "restart_astar_path_cost": null,
+          "restart_astar_visited": 1152,
+          "restart_astar_ns": 1099584,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 1152,
+      "first_repair_restart_astar_found": false
+    },
+    {
+      "trace_id": "rewrite-48-0",
+      "family": "replan-large-rewrite",
+      "role": "anti-thesis",
+      "thesis": false,
+      "width": 48,
+      "height": 48,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 84,
+          "restart_astar_visited": 85,
+          "restart_astar_ns": 111083,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 84,
+          "restart_astar_visited": 85,
+          "restart_astar_ns": 110917,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 2,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 84,
+          "restart_astar_visited": 85,
+          "restart_astar_ns": 109291,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 85,
+      "first_repair_restart_astar_found": true
+    },
+    {
+      "trace_id": "rewrite-48-1",
+      "family": "replan-large-rewrite",
+      "role": "anti-thesis",
+      "thesis": false,
+      "width": 48,
+      "height": 48,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 84,
+          "restart_astar_visited": 85,
+          "restart_astar_ns": 109167,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 84,
+          "restart_astar_visited": 85,
+          "restart_astar_ns": 109333,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        },
+        {
+          "step_index": 2,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 84,
+          "restart_astar_visited": 85,
+          "restart_astar_ns": 111708,
+          "dstar_cold_found": null,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": null,
+          "dstar_cold_ns": null,
+          "dstar_cold_cost_matches_astar": null
+        }
+      ],
+      "first_repair_restart_astar_visited": 85,
+      "first_repair_restart_astar_found": true
+    },
+    {
+      "trace_id": "tiny-24-0",
+      "family": "replan-tiny",
+      "role": "anti-thesis",
+      "thesis": false,
+      "width": 24,
+      "height": 24,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 18,
+          "restart_astar_visited": 19,
+          "restart_astar_ns": 24500,
+          "dstar_cold_found": true,
+          "dstar_cold_path_cost": 18,
+          "dstar_cold_visited": 19,
+          "dstar_cold_ns": 48375,
+          "dstar_cold_cost_matches_astar": true
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 22,
+          "restart_astar_visited": 43,
+          "restart_astar_ns": 45791,
+          "dstar_cold_found": false,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": 36864,
+          "dstar_cold_ns": 73448375,
+          "dstar_cold_cost_matches_astar": false
+        }
+      ],
+      "first_repair_restart_astar_visited": 43,
+      "first_repair_restart_astar_found": true
+    },
+    {
+      "trace_id": "tiny-24-1",
+      "family": "replan-tiny",
+      "role": "anti-thesis",
+      "thesis": false,
+      "width": 24,
+      "height": 24,
+      "steps": [
+        {
+          "step_index": 0,
+          "is_repair": false,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 18,
+          "restart_astar_visited": 19,
+          "restart_astar_ns": 25375,
+          "dstar_cold_found": true,
+          "dstar_cold_path_cost": 18,
+          "dstar_cold_visited": 19,
+          "dstar_cold_ns": 44333,
+          "dstar_cold_cost_matches_astar": true
+        },
+        {
+          "step_index": 1,
+          "is_repair": true,
+          "restart_astar_found": true,
+          "restart_astar_path_cost": 22,
+          "restart_astar_visited": 43,
+          "restart_astar_ns": 45583,
+          "dstar_cold_found": false,
+          "dstar_cold_path_cost": null,
+          "dstar_cold_visited": 36864,
+          "dstar_cold_ns": 73977459,
+          "dstar_cold_cost_matches_astar": false
+        }
+      ],
+      "first_repair_restart_astar_visited": 43,
+      "first_repair_restart_astar_found": true
+    }
+  ]
+}

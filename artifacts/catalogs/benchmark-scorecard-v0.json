@@ -98,10 +98,10 @@
   {
     "surface": "Dynamic grid replanning (D* Lite capture)",
     "coverage_status": "CaptureOnly",
-    "artifact_path": null,
-    "capture_target": "d-star-lite",
-    "gap_note": null,
-    "rationale": "D* Lite coverage lives in its deterministic capture trace pack without a separate benchmark artifact."
+    "artifact_path": "artifacts/benchmark-reports/replan-story-pack-v0.json",
+    "capture_target": "capture_replan_story_report",
+    "gap_note": "Story pack discrimination: local-block thesis vs large-rewrite/tiny anti-thesis; still CaptureOnly (no Criterion Covered).",
+    "rationale": "D* Lite has tiny fixed traces plus replan-story-pack-v0 discrimination vs restart A* (docs/replan-story-pack-v0.md)."
   },
   {
     "surface": "Interpolated dynamic replanning (FieldDStar capture)",

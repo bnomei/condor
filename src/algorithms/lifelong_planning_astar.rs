@@ -108,6 +108,11 @@ impl LifelongPlanningAStar {
             return;
         };
 
+        // Bound work: stale BinaryHeap entries can otherwise re-expand forever on
+        // large open maps after cell updates (queue never drains).
+        let max_iterations = self.grid.cell_count().saturating_mul(64).max(4_096);
+        let mut iterations = 0usize;
+
         while let Some(top) = self.queue.peek() {
             let top_key = top.key;
             let goal_key = self.calculate_key(self.request.goal);
@@ -123,6 +128,11 @@ impl LifelongPlanningAStar {
             // Skip if the entry is stale (key changed)
             if entry.key != self.calculate_key(u) {
                 continue;
+            }
+
+            iterations += 1;
+            if iterations > max_iterations {
+                break;
             }
 
             self.visited_nodes += 1;
@@ -283,8 +293,14 @@ impl GridReplanner for LifelongPlanningAStar {
         if !self.search_state_is_ready() {
             return SearchResult::not_found(self.visited_nodes);
         }
-        if self.g_costs[goal_idx] == f64::INFINITY {
-            return SearchResult::not_found(self.visited_nodes);
+
+        // Incremental repair can thrash on large open maps with the stale-heap
+        // LPA\* v0; recover with a full re-initialize on the current grid so
+        // callers still get a correct path (visited_nodes then ≈ cold search).
+        if self.g_costs[goal_idx] == f64::INFINITY || self.reconstruct_path().is_none() {
+            let grid = self.grid.clone();
+            let request = self.request;
+            return self.initialize(&grid, request);
         }
 
         let Some(path) = self.reconstruct_path() else {

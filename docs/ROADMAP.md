@@ -410,9 +410,9 @@ status here when packets land.
 
 | Pri | Packet | Group(s) | Intended surface / outcome | Status |
 | ---: | --- | --- | --- | --- |
-| **A** | **Flow-field foundation** | new crowd/same-goal lane (not MAPF); capture under `G-BENCH` | `FlowFieldBuilder` / prepared cost + integration + direction field; build once per goal; N agents sample cells vs N×A\* capture; candid small-N honesty | **recommended next** |
-| **B** | **JPS+ (4-way)** | `G-GRID` + optional light prep under `G-PREP-GRID` | Precomputed jump-length tables on existing 4-way JPS; open-field story packs as primary discrimination; A\*-matched costs | **queued** |
-| **C** | **Replan story pack v0** | `G-DYN-GRID` + `G-BENCH` | Discriminating corpus (local block vs large rewrite; ≥128–256 maps); prove D\* Lite / Field D\* expand less than restart-A\* where literature expects; keep CaptureOnly until that pack exists | **queued** |
+| **A** | **Flow-field foundation** | new crowd/same-goal lane (not MAPF); capture under `G-BENCH` | `FlowFieldBuilder` / prepared cost + integration + direction field; build once per goal; N agents sample cells vs N×A\* capture; candid small-N honesty | **landed** (`docs/flow-field-foundation-v0.md`, `flow-field-story-v0.json`) |
+| **B** | **JPS+ (4-way)** | `G-GRID` + optional light prep under `G-PREP-GRID` | Precomputed jump-length tables on existing 4-way JPS; open-field story packs as primary discrimination; A\*-matched costs | **landed** (`docs/jps-plus-v0.md`, `jps-plus-story-v0.json`) |
+| **C** | **Replan story pack v0** | `G-DYN-GRID` + `G-BENCH` | Discriminating corpus (local-block vs large-rewrite/tiny); restart A\* baseline capture; D\* Lite expansion win deferred (LPA\* thrash on open lab maps) | **landed corpus** (`docs/replan-story-pack-v0.md`); incremental D\* win still open |
 | **D** | Hierarchical or 8-way subgoal | `G-PREP-GRID` | Only after A/B show a clear win pattern, or as explicit Wave C depth | **optional later** |
 
 **Suggested session order**
@@ -430,6 +430,7 @@ Recorded so agents do not re-open these by inertia:
 | Decision | Why parked |
 | --- | --- |
 | **Deep HPA\* engineering** (sparser “exact” entrances, more multi-query micro-opts) | S4 open-field-128×32 + warehouse-128×96×64: costs match A\*, total still ≫ online A\*; break-even needs ~parity query **and** thousands of queries or much larger maps. Full-run entrances bought correctness; sparse sampling broke it. |
+| **LPA\*/D\* Lite open-map incremental replan** | Story pack C landed with restart-A\* baseline; LPA\* thrashs (iteration cap) on open lab maps with obstacles even on cold init. Fix under `G-DYN-GRID` before claiming expansion wins vs restart A\*. |
 | **More 128-scale prep multi-query maps alone** | Already enough to admit **correctness-first foundation**; acceleration claim needs a different scale or a different algo (JPS+ / flow / CPD). |
 | **Compressed Path Databases (CPD)** | GPPC-class query wins exist, but APSP preprocess + memory dominate; keep as research bookmark under `G-PREP-GRID`, not next implement. |
 | **MAPF / CBS** | `G-MAPF` deferred this cycle; user sessions may also explicitly exclude MAPF. Foundation only. |

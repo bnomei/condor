@@ -105,16 +105,16 @@
       "status": "capture-only",
       "evidence_kind": "capture",
       "evidence": {
-        "artifact_path": null,
-        "doc_path": "docs/benchmark-scorecard-v0.md",
-        "capture_target": "d-star-lite",
+        "artifact_path": "artifacts/benchmark-reports/replan-story-pack-v0.json",
+        "doc_path": "docs/replan-story-pack-v0.md",
+        "capture_target": "capture_replan_story_report",
         "atlas_family_id": null,
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "Deterministic trace-pack coverage exists without a benchmark artifact.",
-      "gap_note": null,
-      "rationale": "D* Lite coverage lives in its deterministic capture trace pack without a separate benchmark artifact."
+      "standing_summary": "Tiny fixed traces + replan-story pack (thesis local-block vs anti-thesis rewrite/tiny).",
+      "gap_note": "Restart A* baseline on story pack; LPA*/D* thrash on open lab maps — incremental expansion win deferred.",
+      "rationale": "D* Lite has fixed micro traces; replan-story-pack-v0 adds discriminating update families (docs/abc-corpus-v0.md)."
     },
     {
       "row_id": "grid-field-d-star-capture",
