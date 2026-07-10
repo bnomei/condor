@@ -22,144 +22,180 @@ use condor::{
 };
 use criterion::{Criterion, criterion_group, criterion_main};
 
+/// Optional pack filter for targeted authority runs.
+///
+/// `CONDOR_BENCH_PACKS=continuous-stress,any-angle,story-grid,story-weighted,uniform,weighted,atlas,community,continuous,navmesh`
+/// (comma-separated). When unset, all packs run (default full baseline).
+fn bench_pack_enabled(pack: &str) -> bool {
+    let Ok(raw) = std::env::var("CONDOR_BENCH_PACKS") else {
+        return true;
+    };
+    raw.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .any(|enabled| enabled == pack || enabled == "all")
+}
+
 fn benchmark_baseline(c: &mut Criterion) {
-    let uniform_pack = ScenarioPackKind::Uniform
-        .load()
-        .expect("uniform scenario pack should load");
-    validate_pack(&uniform_pack, "uniform");
-    benchmark_pathfinder(c, &uniform_pack.scenarios, Bfs);
-    benchmark_pathfinder(c, &uniform_pack.scenarios, AStar);
-    benchmark_pathfinder(c, &uniform_pack.scenarios, BidirectionalBfs);
-    benchmark_pathfinder(c, &uniform_pack.scenarios, JumpPointSearch);
-    benchmark_pathfinder(c, &uniform_pack.scenarios, RectangularSymmetryReduction);
+    if bench_pack_enabled("uniform") {
+        let uniform_pack = ScenarioPackKind::Uniform
+            .load()
+            .expect("uniform scenario pack should load");
+        validate_pack(&uniform_pack, "uniform");
+        benchmark_pathfinder(c, &uniform_pack.scenarios, Bfs);
+        benchmark_pathfinder(c, &uniform_pack.scenarios, AStar);
+        benchmark_pathfinder(c, &uniform_pack.scenarios, BidirectionalBfs);
+        benchmark_pathfinder(c, &uniform_pack.scenarios, JumpPointSearch);
+        benchmark_pathfinder(c, &uniform_pack.scenarios, RectangularSymmetryReduction);
+    }
 
-    let weighted_pack = ScenarioPackKind::Weighted
-        .load()
-        .expect("weighted scenario pack should load");
-    validate_pack(&weighted_pack, "weighted");
-    benchmark_pathfinder(c, &weighted_pack.scenarios, Dijkstra);
-    benchmark_pathfinder(c, &weighted_pack.scenarios, AStar);
+    if bench_pack_enabled("weighted") {
+        let weighted_pack = ScenarioPackKind::Weighted
+            .load()
+            .expect("weighted scenario pack should load");
+        validate_pack(&weighted_pack, "weighted");
+        benchmark_pathfinder(c, &weighted_pack.scenarios, Dijkstra);
+        benchmark_pathfinder(c, &weighted_pack.scenarios, AStar);
+    }
 
-    let atlas_pack = ScenarioPackKind::Atlas
-        .load()
-        .expect("atlas scenario pack should load");
-    validate_pack(&atlas_pack, "uniform");
-    benchmark_pathfinder(c, &atlas_pack.scenarios, Bfs);
-    benchmark_pathfinder(c, &atlas_pack.scenarios, AStar);
-    benchmark_hierarchical_pathfinder(c, &atlas_pack.scenarios);
+    if bench_pack_enabled("atlas") {
+        let atlas_pack = ScenarioPackKind::Atlas
+            .load()
+            .expect("atlas scenario pack should load");
+        validate_pack(&atlas_pack, "uniform");
+        benchmark_pathfinder(c, &atlas_pack.scenarios, Bfs);
+        benchmark_pathfinder(c, &atlas_pack.scenarios, AStar);
+        benchmark_hierarchical_pathfinder(c, &atlas_pack.scenarios);
+    }
 
-    let community_derived_pack = ScenarioPackKind::CommunityDerived
-        .load()
-        .expect("community-derived scenario pack should load");
-    validate_pack(&community_derived_pack, "uniform");
-    benchmark_pathfinder(c, &community_derived_pack.scenarios, Bfs);
-    benchmark_pathfinder(c, &community_derived_pack.scenarios, AStar);
-    benchmark_pathfinder(c, &community_derived_pack.scenarios, BidirectionalBfs);
-    benchmark_pathfinder(c, &community_derived_pack.scenarios, JumpPointSearch);
-    benchmark_pathfinder(
-        c,
-        &community_derived_pack.scenarios,
-        RectangularSymmetryReduction,
-    );
+    if bench_pack_enabled("community") {
+        let community_derived_pack = ScenarioPackKind::CommunityDerived
+            .load()
+            .expect("community-derived scenario pack should load");
+        validate_pack(&community_derived_pack, "uniform");
+        benchmark_pathfinder(c, &community_derived_pack.scenarios, Bfs);
+        benchmark_pathfinder(c, &community_derived_pack.scenarios, AStar);
+        benchmark_pathfinder(c, &community_derived_pack.scenarios, BidirectionalBfs);
+        benchmark_pathfinder(c, &community_derived_pack.scenarios, JumpPointSearch);
+        benchmark_pathfinder(
+            c,
+            &community_derived_pack.scenarios,
+            RectangularSymmetryReduction,
+        );
+    }
 
-    let story_grid_lab_pack = ScenarioPackKind::StoryGridLab
-        .load()
-        .expect("story grid lab pack should load");
-    validate_pack(&story_grid_lab_pack, "uniform");
-    // Stress-nightly open-field-128 is opt-in (CONDOR_STORY_STRESS=1), same as CI tests.
-    let include_story_stress = std::env::var("CONDOR_STORY_STRESS").ok().as_deref() == Some("1");
-    let story_grid_for_bench: Vec<_> = story_grid_lab_pack
-        .scenarios
-        .iter()
-        .filter(|scenario| include_story_stress || scenario.family != "story-open-field-stress")
-        .collect();
-    benchmark_pathfinder_refs(c, &story_grid_for_bench, Bfs);
-    benchmark_pathfinder_refs(c, &story_grid_for_bench, AStar);
-    benchmark_pathfinder_refs(c, &story_grid_for_bench, BidirectionalBfs);
-    benchmark_pathfinder_refs(c, &story_grid_for_bench, JumpPointSearch);
-    benchmark_pathfinder_refs(c, &story_grid_for_bench, RectangularSymmetryReduction);
+    if bench_pack_enabled("story-grid") {
+        let story_grid_lab_pack = ScenarioPackKind::StoryGridLab
+            .load()
+            .expect("story grid lab pack should load");
+        validate_pack(&story_grid_lab_pack, "uniform");
+        // Stress-nightly open-field-128 is opt-in (CONDOR_STORY_STRESS=1), same as CI tests.
+        let include_story_stress =
+            std::env::var("CONDOR_STORY_STRESS").ok().as_deref() == Some("1");
+        let story_grid_for_bench: Vec<_> = story_grid_lab_pack
+            .scenarios
+            .iter()
+            .filter(|scenario| include_story_stress || scenario.family != "story-open-field-stress")
+            .collect();
+        benchmark_pathfinder_refs(c, &story_grid_for_bench, Bfs);
+        benchmark_pathfinder_refs(c, &story_grid_for_bench, AStar);
+        benchmark_pathfinder_refs(c, &story_grid_for_bench, BidirectionalBfs);
+        benchmark_pathfinder_refs(c, &story_grid_for_bench, JumpPointSearch);
+        benchmark_pathfinder_refs(c, &story_grid_for_bench, RectangularSymmetryReduction);
+    }
 
-    let story_weighted_lab_pack = ScenarioPackKind::StoryWeightedLab
-        .load()
-        .expect("story weighted lab pack should load");
-    validate_pack(&story_weighted_lab_pack, "weighted");
-    benchmark_pathfinder(c, &story_weighted_lab_pack.scenarios, Dijkstra);
-    benchmark_pathfinder(c, &story_weighted_lab_pack.scenarios, AStar);
+    if bench_pack_enabled("story-weighted") {
+        let story_weighted_lab_pack = ScenarioPackKind::StoryWeightedLab
+            .load()
+            .expect("story weighted lab pack should load");
+        validate_pack(&story_weighted_lab_pack, "weighted");
+        benchmark_pathfinder(c, &story_weighted_lab_pack.scenarios, Dijkstra);
+        benchmark_pathfinder(c, &story_weighted_lab_pack.scenarios, AStar);
+    }
 
-    let continuous_pack = load_polygon_scene_pack().expect("polygon scene pack should load");
-    validate_polygon_pack(&continuous_pack);
-    benchmark_polygon_pathfinder(c, &continuous_pack.scenes, VisibilityGraph);
-    benchmark_polygon_pathfinder(c, &continuous_pack.scenes, TopologicalFractureSearch);
+    if bench_pack_enabled("continuous") {
+        let continuous_pack = load_polygon_scene_pack().expect("polygon scene pack should load");
+        validate_polygon_pack(&continuous_pack);
+        benchmark_polygon_pathfinder(c, &continuous_pack.scenes, VisibilityGraph);
+        benchmark_polygon_pathfinder(c, &continuous_pack.scenes, TopologicalFractureSearch);
+    }
 
-    let continuous_stress_pack =
-        load_polygon_scene_stress_pack().expect("polygon stress pack should load");
-    validate_polygon_pack(&continuous_stress_pack);
-    benchmark_polygon_pathfinder(c, &continuous_stress_pack.scenes, VisibilityGraph);
-    benchmark_polygon_pathfinder(c, &continuous_stress_pack.scenes, TopologicalFractureSearch);
+    if bench_pack_enabled("continuous-stress") {
+        let continuous_stress_pack =
+            load_polygon_scene_stress_pack().expect("polygon stress pack should load");
+        validate_polygon_pack(&continuous_stress_pack);
+        benchmark_polygon_pathfinder(c, &continuous_stress_pack.scenes, VisibilityGraph);
+        benchmark_polygon_pathfinder(c, &continuous_stress_pack.scenes, TopologicalFractureSearch);
+    }
 
-    let navmesh_pack = load_navmesh_benchmark_pack().expect("navmesh benchmark pack should load");
-    validate_navmesh_pack(&navmesh_pack);
-    benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, Polyanya);
-    benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, ChannelSearch);
-    benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, TAStar);
-    benchmark_prepared_navmesh_pathfinder(c, &navmesh_pack.scenarios, TRAStarBuilder);
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarPortalTransitionCacheBuilder,
-    );
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarWaypointDatabaseStaticBuilder,
-    );
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarWaypointDatabaseLazyQueryBuilder,
-    );
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarWaypointDatabaseAdaptiveLruBuilder,
-    );
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarWaypointDatabaseTwoTierLruBuilder,
-    );
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarWaypointDatabaseCostAwareEvictionBuilder,
-    );
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
-    );
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
-    );
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarWaypointDatabaseFixedPromotionRuleBuilder,
-    );
-    benchmark_prepared_navmesh_pathfinder(
-        c,
-        &navmesh_pack.scenarios,
-        TRAStarWaypointDatabasePolicyProfileBuilder::default(),
-    );
+    if bench_pack_enabled("navmesh") {
+        let navmesh_pack =
+            load_navmesh_benchmark_pack().expect("navmesh benchmark pack should load");
+        validate_navmesh_pack(&navmesh_pack);
+        benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, Polyanya);
+        benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, ChannelSearch);
+        benchmark_navmesh_pathfinder(c, &navmesh_pack.scenarios, TAStar);
+        benchmark_prepared_navmesh_pathfinder(c, &navmesh_pack.scenarios, TRAStarBuilder);
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarPortalTransitionCacheBuilder,
+        );
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarWaypointDatabaseStaticBuilder,
+        );
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarWaypointDatabaseLazyQueryBuilder,
+        );
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarWaypointDatabaseAdaptiveLruBuilder,
+        );
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarWaypointDatabaseTwoTierLruBuilder,
+        );
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarWaypointDatabaseCostAwareEvictionBuilder,
+        );
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
+        );
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
+        );
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarWaypointDatabaseFixedPromotionRuleBuilder,
+        );
+        benchmark_prepared_navmesh_pathfinder(
+            c,
+            &navmesh_pack.scenarios,
+            TRAStarWaypointDatabasePolicyProfileBuilder::default(),
+        );
+    }
 
-    let any_angle_pack =
-        load_any_angle_benchmark_pack().expect("any-angle benchmark pack should load");
-    validate_any_angle_pack(&any_angle_pack);
-    benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, ThetaStar);
-    benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, LazyThetaStar);
-    benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, Anya);
+    if bench_pack_enabled("any-angle") {
+        let any_angle_pack =
+            load_any_angle_benchmark_pack().expect("any-angle benchmark pack should load");
+        validate_any_angle_pack(&any_angle_pack);
+        benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, ThetaStar);
+        benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, LazyThetaStar);
+        benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, Anya);
+    }
 }
 
 fn benchmark_pathfinder<P: Pathfinder + Copy>(

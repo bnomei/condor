@@ -250,9 +250,9 @@ Legend for **Status**:
 | **In scope** | Promote capture-only → covered where justified; stress packs; portfolio / candidate-wave reports; provenance discipline |
 | **Out of scope** | Hosted leaderboard, online submission service, scraping raw third-party dumps without Condor-owned subsets |
 | **Evidence bar** | Scorecard rows honest; new packs machine-capturable; compare tools usable |
-| **Status** | `partial` (strong harness; weak stress discrimination on continuous + prep lanes) |
+| **Status** | `partial` (continuous stress **covered**; story/any-angle still capture-only seeds; prep lanes open) |
 | **Sign-off** | `approved` (2026-07-09) — **primary Wave A track** |
-| **Roadmap action** | Active: packs, portfolio reports, scorecard honesty; no hosted leaderboard |
+| **Roadmap action** | Next: wall-clock promote any-angle + story packs; then prep multi-query; no hosted leaderboard |
 
 #### G-BENCH intended deliverables (when approved)
 
@@ -293,9 +293,9 @@ Legend for **Status**:
 | **In scope (proposed)** | TFS engineering loop driven by stress metrics; optional `SilhouetteDiffractionAStar` (SDA*) from `docs/exp-algo.md` |
 | **Out of scope (for now)** | BIHR / harmonic boundary methods until continuous substrate + packs are mature |
 | **Evidence bar** | On `G-CONT-STRESS` packs: cost match vs VG where claimed exact; nodes/time/memory proxy recorded; keep/revert logged |
-| **Status** | `partial` (TFS code exists; proof incomplete — toy pack favors VG) |
+| **Status** | `partial` (TFS landed; stress wall-clock portfolio published — keep algorithm, no eng packet) |
 | **Sign-off** | `approved` (2026-07-09) — measure TFS on stress packs before any new original (SDA*/BIHR) |
-| **Roadmap action** | Wave B after Wave A packs exist; TFS engineering only with keep/revert evidence |
+| **Roadmap action** | See `docs/tfs-engineering-baseline-keep-v0.md`: keep TFS; VG default; no SDA*/BIHR until reopen conditions |
 
 Known baseline fact to preserve honesty:
 

@@ -132,27 +132,23 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
     },
     BenchmarkScorecardRow {
         surface: "Continuous stress pack (VisibilityGraph)",
-        coverage_status: CoverageStatus::CaptureOnly,
+        coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
             "artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
         ),
-        capture_target: Some("seed_continuous_stress_reports"),
-        gap_note: Some(
-            "Path-cost and pack identity are real; timing slopes are synthetic placeholders until wall-clock Criterion capture is checked in.",
-        ),
-        rationale: "Condor-owned continuous stress families provide discriminating VG/TFS path-cost surfaces beyond starter smoke scenes.",
+        capture_target: None,
+        gap_note: None,
+        rationale: "Wall-clock Criterion capture on polygon-scene-stress-pack-v0-alpha (17 scenes) with exact path-cost portfolio vs TFS; use CONDOR_BENCH_PACKS=continuous-stress for retargeted recapture.",
     },
     BenchmarkScorecardRow {
         surface: "Continuous stress pack (TopologicalFractureSearch)",
-        coverage_status: CoverageStatus::CaptureOnly,
+        coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
             "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
         ),
-        capture_target: Some("seed_continuous_stress_reports"),
-        gap_note: Some(
-            "Path-cost and pack identity are real; timing slopes are synthetic placeholders until wall-clock Criterion capture is checked in.",
-        ),
-        rationale: "TFS stress reports share the continuous stress pack with VisibilityGraph for exact-cost portfolio comparison.",
+        capture_target: None,
+        gap_note: None,
+        rationale: "Wall-clock Criterion capture on the continuous stress pack; exact costs match VisibilityGraph. Latency portfolio is family-dependent (see TFS keep note).",
     },
     BenchmarkScorecardRow {
         surface: "Repeated polygonal fixed-source queries",

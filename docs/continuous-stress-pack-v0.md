@@ -27,7 +27,7 @@ Pack id: `polygon-scene-stress-pack-v0-alpha`
 | --- | --- |
 | `macro-boulder-open` | Few large obstacles, long free space (TFS thesis) |
 | `u-trap-arena` | Concave U local-minimum pressure |
-| `pillar-forest` | Many small obstacles / vertex density (**anti-thesis**) |
+| `pillar-forest` | Many small obstacles / vertex density (**anti-thesis** for VG density; TFS can win latency) |
 | `poly-slalom` | Ordered multi-obstacle detours (S3) |
 | `repeated-query-static` | Shared geometry, multiple goals (SPM lane) |
 | `stress-no-path` | Boundary-separator proofs |
@@ -41,17 +41,35 @@ All scenes are Condor-authored. Witness costs and paths were frozen from
 
 ## Reports and honesty
 
+- **Status:** scorecard/tracker rows are **covered** with wall-clock Criterion
+  estimates checked in (2026-07).
 - Capture path: `cargo run --example capture_benchmark_report -- continuous-stress [visibility-graph|topological-fracture-search]`
-- Seed helper: `cargo run --example seed_continuous_stress_reports` writes deterministic
-  placeholder timing slopes for CI/docs when wall-clock Criterion has not been run.
-- Scorecard/tracker treat stress rows as **capture-only** until real Criterion estimates
-  replace seed timings. Path-cost consistency and pack identity are still real and usable
-  for correctness portfolio validation.
+- Pairwise: `cargo run --example compare_benchmark_reports -- …`
+- Seed helper `seed_continuous_stress_reports` remains for **offline/harness
+  wiring only** — do not re-promote synthetic slopes over wall-clock artifacts.
+- Keep/revert interpretation: `docs/tfs-engineering-baseline-keep-v0.md`.
 
-## Criterion (optional wall-clock)
+## Targeted Criterion (recommended)
+
+Full baseline is large. Prefer pack filter:
 
 ```sh
-cargo bench --bench baseline
+CONDOR_BENCH_PACKS=continuous-stress cargo bench --bench baseline -- \
+  --sample-size 25 --warm-up-time 0.3 --measurement-time 1.0
 cargo run --example capture_benchmark_report -- continuous-stress visibility-graph
 cargo run --example capture_benchmark_report -- continuous-stress topological-fracture-search
+cargo run --example compare_benchmark_reports -- \
+  artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json \
+  artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json \
+  artifacts/benchmark-reports/visibility-graph-vs-topological-fracture-search-polygon-scene-stress-pack-v0-alpha.md
 ```
+
+`CONDOR_BENCH_PACKS` accepts a comma list: `continuous-stress`, `any-angle`,
+`story-grid`, `story-weighted`, `uniform`, `weighted`, `atlas`, `community`,
+`continuous`, `navmesh` (or `all`).
+
+## Standing summary (wall-clock, lab pack)
+
+- Path costs match between VG and TFS on exact scenes.
+- VG wins most families on latency; TFS wins **pillar-forest**.
+- Default portfolio pick remains VisibilityGraph.

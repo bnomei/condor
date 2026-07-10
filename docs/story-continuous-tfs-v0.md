@@ -31,14 +31,14 @@ From offline VG/TFS runs when freeezing witnesses:
 
 ## Candid conclusions
 
-1. **Helps (sketch):** On macro / U-trap maps, TFS often expands few fracture nodes
-   while matching VG cost — consistent with the rubber-band thesis on *these* sizes.
-2. **Hurts / honesty:** Pillar forests raise VG construction complexity; TFS still
-   matches cost but this pack is the **anti-propaganda** family: do not claim TFS
-   always “wins.” Wall-clock Criterion on stress remains capture-only / synthetic
-   until recaptured.
-3. **SPM:** Repeated-query family now has ≥4 goals on shared boulder geometry for
-   preprocess-once storytelling (still capture-only SPM lane).
+1. **Expansion (inspect):** On macro / U-trap maps, TFS often expands few fracture
+   nodes while matching VG cost — rubber-band-friendly on *these* sizes.
+2. **Wall-clock (2026-07 Criterion):** VG is faster on macro, U-trap, slalom,
+   repeated-query, and no-path (**13/17**). TFS is faster on **all pillar-forest**
+   scenes (**4/4**). Default portfolio pick remains VG; TFS has a dense-obstacle
+   latency niche. See `docs/tfs-engineering-baseline-keep-v0.md`.
+3. **SPM:** Repeated-query family has ≥4 goals on shared boulder geometry for
+   preprocess-once storytelling (SPM capture still deferred / capture-only).
 
 ## Non-claims
 

@@ -12,9 +12,9 @@
 //! Resolution order per `benchmark_id`:
 //!
 //! 1. Exact directory: `benchmark_id` with `/` replaced by `_`.
-//! 2. Truncated-prefix scan: directory name is a strict prefix of the expected
-//!    name (must contain `_`), and `new/benchmark.json` has `full_id` equal to
-//!    `benchmark_id`.
+//! 2. Scan each Criterion group dir: if `new/estimates.json` exists and
+//!    `new/benchmark.json` has `full_id` equal to `benchmark_id`, use that path
+//!    (covers Criterion's truncated / `_N`-disambiguated directory names).
 //!
 //! Errors when coverage is incomplete, multiple candidates match, or two ids
 //! resolve to the same `estimates.json` path.
@@ -213,8 +213,8 @@ fn resolve_estimates_path(
         return Ok(Some(exact_path));
     }
 
-    let expected_name = criterion_directory_name(benchmark_id);
-
+    // Criterion truncates long directory names (mid-token and with `_N` disambiguators).
+    // Scan `new/benchmark.json` full_id so truncated dirs still resolve.
     let entries =
         fs::read_dir(criterion_root).map_err(|error| CriterionCoverageError::ReadDir {
             criterion_root: criterion_root.to_path_buf(),
@@ -234,12 +234,6 @@ fn resolve_estimates_path(
                 message: error.to_string(),
             })?;
         if !file_type.is_dir() {
-            continue;
-        }
-
-        let directory_name = entry.file_name();
-        let directory_name = directory_name.to_string_lossy();
-        if !is_truncated_prefix_directory(&expected_name, directory_name.as_ref()) {
             continue;
         }
 
@@ -287,19 +281,6 @@ fn criterion_benchmark_identity_matches(candidate_dir: &Path, benchmark_id: &str
     };
 
     identity.full_id == benchmark_id
-}
-
-fn is_truncated_prefix_directory(expected_name: &str, directory_name: &str) -> bool {
-    if directory_name.len() >= expected_name.len() {
-        return false;
-    }
-    if !directory_name.contains('_') {
-        return false;
-    }
-    let Some(remainder) = expected_name.strip_prefix(directory_name) else {
-        return false;
-    };
-    remainder.starts_with('_')
 }
 
 fn rerun_hint(algorithm: &str, missing: &[MissingCriterionArtifact]) -> String {

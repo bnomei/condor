@@ -349,37 +349,37 @@
       "domain": "polygonal",
       "family": "continuous-stress",
       "tracked_surface": "Continuous stress pack (TopologicalFractureSearch)",
-      "status": "capture-only",
-      "evidence_kind": "capture",
+      "status": "covered",
+      "evidence_kind": "artifact",
       "evidence": {
         "artifact_path": "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
         "doc_path": "docs/continuous-stress-pack-v0.md",
-        "capture_target": "seed_continuous_stress_reports",
+        "capture_target": "capture_benchmark_report continuous-stress topological-fracture-search",
         "atlas_family_id": null,
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "TFS stress path-cost identity matches VG; do not use seeded slopes for keep/revert latency claims.",
-      "gap_note": "Promote to covered only after wall-clock Criterion capture replaces seed timings.",
-      "rationale": "TFS stress path-cost evidence is required before original-algo keep/revert claims (G-CONT-ORIG)."
+      "standing_summary": "Wall-clock Criterion published; path costs match VG. Family latency portfolio drives keep/revert (see tfs-engineering-baseline-keep-v0).",
+      "gap_note": null,
+      "rationale": "TFS stress path-cost + wall-clock evidence for original-algo keep/revert claims (G-CONT-ORIG)."
     },
     {
       "row_id": "polygonal-continuous-stress-visibility-graph",
       "domain": "polygonal",
       "family": "continuous-stress",
       "tracked_surface": "Continuous stress pack (VisibilityGraph)",
-      "status": "capture-only",
-      "evidence_kind": "capture",
+      "status": "covered",
+      "evidence_kind": "artifact",
       "evidence": {
         "artifact_path": "artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
         "doc_path": "docs/continuous-stress-pack-v0.md",
-        "capture_target": "seed_continuous_stress_reports",
+        "capture_target": "capture_benchmark_report continuous-stress visibility-graph",
         "atlas_family_id": null,
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "Stress pack path-cost portfolio is published; latency timings remain synthetic placeholders.",
-      "gap_note": "Promote to covered only after wall-clock Criterion capture replaces seed timings.",
+      "standing_summary": "Wall-clock Criterion + path-cost portfolio published for continuous stress (17 scenes).",
+      "gap_note": null,
       "rationale": "Stress families (macro boulder, U-trap, pillar forest, repeated-query, separators) discriminate continuous solvers beyond starter smoke scenes."
     },
     {
