@@ -41,6 +41,14 @@ skips `story-open-field-stress` unless `CONDOR_STORY_STRESS=1`.
 
 ## Honesty
 
-Condor lab story pack only. Not Moving AI parity. Wall-clock Criterion capture is optional; expansion gates use `visited_nodes`.
+Condor lab story pack only. Not Moving AI parity. Expansion gates use `visited_nodes`.
 
-Full `cargo bench --bench baseline` over all packs is expensive on laptops; prefer targeted capture + seeded reports (`seed_story_lab_reports`) for harness wiring, and only promote scorecard rows to Covered after honest wall-clock recapture.
+Checked-in A\* story-grid report is **wall-clock Criterion** (128 scenarios including stress). Recapture:
+
+```sh
+CONDOR_STORY_STRESS=1 CONDOR_BENCH_PACKS=story-grid cargo bench --bench baseline -- \
+  --sample-size 12 --warm-up-time 0.15 --measurement-time 0.4
+cargo run --example capture_benchmark_report -- story-grid-lab astar
+```
+
+`seed_story_lab_reports` is recovery-only if Criterion is unavailable.

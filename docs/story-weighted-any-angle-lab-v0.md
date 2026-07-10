@@ -40,6 +40,18 @@ cargo run --example seed_story_lab_reports
 cargo run --example seed_any_angle_lab_reports
 ```
 
-Checked-in any-angle reports are **wall-clock Criterion** (Anya + Theta\*; scorecard
-primary is Anya). Seed helpers remain for fixture growth only — prefer
-`CONDOR_BENCH_PACKS=any-angle cargo bench --bench baseline` + capture.
+Checked-in reports are **wall-clock Criterion**:
+
+- Any-angle: Anya + Theta\* (scorecard primary Anya)
+- Weighted story: Dijkstra (scorecard primary)
+
+```sh
+CONDOR_BENCH_PACKS=story-weighted cargo bench --bench baseline -- \
+  --sample-size 12 --warm-up-time 0.15 --measurement-time 0.4
+cargo run --example capture_benchmark_report -- story-weighted-lab dijkstra
+CONDOR_BENCH_PACKS=any-angle cargo bench --bench baseline -- \
+  --sample-size 20 --warm-up-time 0.3 --measurement-time 0.8
+cargo run --example capture_benchmark_report -- any-angle anya
+```
+
+Seed helpers remain for fixture growth only.

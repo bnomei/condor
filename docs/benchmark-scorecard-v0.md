@@ -9,8 +9,8 @@ transparency, not a new performance ranking or benchmark driver.
 | Surface | Status | Artifact / Capture | Gap note |
 | --- | --- | --- | --- |
 | Static grid search (AStar/BFS) | covered | `artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json` | |
-| Story grid lab pack (AStar multi-query families) | capture-only | `artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json` / `seed_story_lab_reports` | timings synthetic until Criterion |
-| Story weighted lab pack (Dijkstra multi-query) | capture-only | `artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json` / `seed_story_lab_reports` | timings synthetic until Criterion |
+| Story grid lab pack (AStar multi-query families) | covered | `artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json` | wall-clock 128 scenarios |
+| Story weighted lab pack (Dijkstra multi-query) | covered | `artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json` | wall-clock 32 scenarios |
 | Weighted grid search (Dijkstra) | covered | `artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json` | |
 | Community-derived grid stress pack (AStar) | covered | `artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json` | |
 | Any-angle grid paths (Anya) | covered | `artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json` | wall-clock full pack (26) |
@@ -33,16 +33,18 @@ transparency, not a new performance ranking or benchmark driver.
 Use pack filters so full baseline is not required:
 
 ```sh
-# Continuous stress (covered as of 2026-07 wall-clock capture)
+# Continuous stress / any-angle / story (covered as of 2026-07 wall-clock)
 CONDOR_BENCH_PACKS=continuous-stress cargo bench --bench baseline -- \
   --sample-size 25 --warm-up-time 0.3 --measurement-time 1.0
+CONDOR_BENCH_PACKS=any-angle cargo bench --bench baseline -- \
+  --sample-size 20 --warm-up-time 0.3 --measurement-time 0.8
+CONDOR_STORY_STRESS=1 CONDOR_BENCH_PACKS=story-grid,story-weighted cargo bench --bench baseline -- \
+  --sample-size 12 --warm-up-time 0.15 --measurement-time 0.4
 cargo run --example capture_benchmark_report -- continuous-stress visibility-graph
 cargo run --example capture_benchmark_report -- continuous-stress topological-fracture-search
-
-# Still capture-only until wall-clock recapture:
-# CONDOR_BENCH_PACKS=any-angle cargo bench --bench baseline -- ...
-# CONDOR_BENCH_PACKS=story-grid cargo bench --bench baseline -- ...
-# CONDOR_BENCH_PACKS=story-weighted cargo bench --bench baseline -- ...
+cargo run --example capture_benchmark_report -- any-angle anya
+cargo run --example capture_benchmark_report -- story-grid-lab astar
+cargo run --example capture_benchmark_report -- story-weighted-lab dijkstra
 ```
 
 ## Exporting the scorecard

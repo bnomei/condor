@@ -1,18 +1,15 @@
-# Story lab seed note
+# Story lab report note
 
 Packs:
-- `story-grid-lab-pack-v0-alpha` (128)
-- `story-weighted-lab-pack-v0-alpha` (32)
+- `story-grid-lab-pack-v0-alpha` (128 scenarios: 120 lab + 8 stress open-field-128)
+- `story-weighted-lab-pack-v0-alpha` (32 scenarios)
 
-Seed command: `cargo run --example seed_story_lab_reports`
-Manifests: `fixtures/story_grid_lab_pack_v0.toml`, `fixtures/story_weighted_lab_pack_v0.toml`
+**Authority:** checked-in JSON reports are wall-clock Criterion captures
+(`CONDOR_STORY_STRESS=1 CONDOR_BENCH_PACKS=story-grid,story-weighted cargo bench --bench baseline`
+then `capture_benchmark_report`).
 
-**Honesty:** timing slopes in the sibling JSON reports are synthetic placeholders for harness wiring.
-Path costs, visited nodes, and scenario identity come from live solvers and are suitable for correctness / expansion portfolio checks.
-Do **not** use seeded slopes for keep/revert latency claims until replaced by wall-clock
-`cargo bench --bench baseline` + `cargo run --example capture_benchmark_report -- story-grid-lab astar`
-(and story-weighted-lab dijkstra).
+Scorecard primaries:
+- A* for story-grid-lab
+- Dijkstra for story-weighted-lab
 
-Reports:
-- `artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json`
-- `artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json`
+`seed_story_lab_reports` remains a recovery tool only if Criterion is unavailable.
