@@ -1,8 +1,4 @@
-//! Capture replan story pack discrimination (restart A* baseline + optional D* Lite).
-//!
-//! LPA*/D* Lite v0 is reliable on tiny bridge-style traces but can thrash on open
-//! lab maps; the story pack still documents thesis vs anti-thesis update patterns
-//! with a restart-A* baseline. D* Lite is recorded when cold initialize succeeds.
+//! Capture replan story pack: D* Lite incremental replan vs restart A*.
 //!
 //! ```sh
 //! cargo run --example capture_replan_story_report
@@ -43,24 +39,25 @@ struct TraceReport {
     width: usize,
     height: usize,
     steps: Vec<StepReport>,
-    /// Restart A* visited on first repair step (primary discrimination metric).
+    first_repair_replan_visited: Option<usize>,
     first_repair_restart_astar_visited: Option<usize>,
-    first_repair_restart_astar_found: Option<bool>,
+    first_repair_costs_match: Option<bool>,
+    first_repair_replan_wins: Option<bool>,
 }
 
 #[derive(Debug, Serialize)]
 struct StepReport {
     step_index: usize,
     is_repair: bool,
+    replan_found: bool,
+    replan_path_cost: Option<usize>,
+    replan_visited: usize,
+    replan_ns: u128,
     restart_astar_found: bool,
     restart_astar_path_cost: Option<usize>,
     restart_astar_visited: usize,
     restart_astar_ns: u128,
-    dstar_cold_found: Option<bool>,
-    dstar_cold_path_cost: Option<usize>,
-    dstar_cold_visited: Option<usize>,
-    dstar_cold_ns: Option<u128>,
-    dstar_cold_cost_matches_astar: Option<bool>,
+    costs_match: bool,
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -77,61 +74,70 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     for trace in &pack.traces {
         let mut grid = trace.initial_grid()?;
         let request = trace.request();
+        let mut replanner = DStarLite::new();
         let mut steps = Vec::new();
+        let mut first_repair_replan_visited = None;
         let mut first_repair_restart_astar_visited = None;
-        let mut first_repair_restart_astar_found = None;
+        let mut first_repair_costs_match = None;
+        let mut first_repair_replan_wins = None;
 
         for (step_index, step) in trace.steps.iter().enumerate() {
             let is_repair = step_index > 0;
             for update in &step.cell_updates {
                 let p = Point::new(update.point[0], update.point[1]);
-                let _ = grid.set_cell(p, Cell::from(update.cell));
+                let cell = Cell::from(update.cell);
+                let _ = grid.set_cell(p, cell);
+                if is_repair {
+                    replanner.update_cell(p, cell);
+                }
             }
             for update in &step.cost_updates {
                 let p = Point::new(update.point[0], update.point[1]);
                 let _ = grid.set_traversal_cost(p, update.cost);
+                if is_repair {
+                    let _ = replanner.update_cost(p, update.cost);
+                }
             }
+
+            let t0 = Instant::now();
+            let replan_result = if is_repair {
+                replanner.replan()
+            } else {
+                replanner.initialize(&grid, request)
+            };
+            let replan_ns = t0.elapsed().as_nanos();
 
             let t0 = Instant::now();
             let restart = AStar.search(&grid, request);
             let restart_ns = t0.elapsed().as_nanos();
 
-            // Optional D* cold start (not incremental) on small grids only.
-            let (d_found, d_cost, d_vis, d_ns, d_match) = if grid.cell_count() <= 24 * 24 {
-                let mut dstar = DStarLite::new();
-                let t1 = Instant::now();
-                let d = dstar.initialize(&grid, request);
-                let ns = t1.elapsed().as_nanos();
-                let matched = d.is_found() == restart.is_found()
-                    && d.stats.path_cost == restart.stats.path_cost;
-                (
-                    Some(d.is_found()),
-                    d.stats.path_cost,
-                    Some(d.stats.visited_nodes),
-                    Some(ns),
-                    Some(matched),
-                )
-            } else {
-                (None, None, None, None, None)
-            };
+            let costs_match = replan_result.is_found() == restart.is_found()
+                && replan_result.stats.path_cost == restart.stats.path_cost;
 
-            if is_repair && first_repair_restart_astar_visited.is_none() {
+            if is_repair && first_repair_replan_visited.is_none() {
+                first_repair_replan_visited = Some(replan_result.stats.visited_nodes);
                 first_repair_restart_astar_visited = Some(restart.stats.visited_nodes);
-                first_repair_restart_astar_found = Some(restart.is_found());
+                first_repair_costs_match = Some(costs_match);
+                first_repair_replan_wins = Some(
+                    costs_match
+                        && replan_result.is_found()
+                        && replan_result.stats.visited_nodes * 2
+                            <= restart.stats.visited_nodes.max(1),
+                );
             }
 
             steps.push(StepReport {
                 step_index,
                 is_repair,
+                replan_found: replan_result.is_found(),
+                replan_path_cost: replan_result.stats.path_cost,
+                replan_visited: replan_result.stats.visited_nodes,
+                replan_ns,
                 restart_astar_found: restart.is_found(),
                 restart_astar_path_cost: restart.stats.path_cost,
                 restart_astar_visited: restart.stats.visited_nodes,
                 restart_astar_ns: restart_ns,
-                dstar_cold_found: d_found,
-                dstar_cold_path_cost: d_cost,
-                dstar_cold_visited: d_vis,
-                dstar_cold_ns: d_ns,
-                dstar_cold_cost_matches_astar: d_match,
+                costs_match,
             });
         }
 
@@ -143,20 +149,22 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
             width: trace.width,
             height: trace.height,
             steps,
+            first_repair_replan_visited,
             first_repair_restart_astar_visited,
-            first_repair_restart_astar_found,
+            first_repair_costs_match,
+            first_repair_replan_wins,
         });
     }
 
     let report = ReplanStoryReport {
         format_version: 1,
-        algorithm: "replan-story-restart-astar".to_string(),
-        baseline_algorithm: "astar".to_string(),
+        algorithm: "d-star-lite".to_string(),
+        baseline_algorithm: "astar-restart".to_string(),
         pack_id: pack.pack_id,
         manifest_path: "fixtures/replan_story_pack_v0.toml".to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
         evidence_role: "replan-story-discrimination".to_string(),
-        discrimination_claim: "thesis local-block/corridor-door vs anti-thesis large-rewrite/tiny; restart A* expansion after updates; D* Lite cold cost match only on ≤24×24 (LPA* thrash on open lab maps documented)".to_string(),
+        discrimination_claim: "incremental D* Lite replan vs restart A*; local-block thesis wins on visited when costs match; large-rewrite/tiny anti-thesis have no required win".to_string(),
         traces,
     };
 

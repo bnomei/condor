@@ -180,9 +180,9 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         artifact_path: Some("artifacts/benchmark-reports/replan-story-pack-v0.json"),
         capture_target: Some("capture_replan_story_report"),
         gap_note: Some(
-            "Story pack discrimination: local-block thesis vs large-rewrite/tiny anti-thesis; still CaptureOnly (no Criterion Covered).",
+            "replan-story-pack-v0: incremental D* Lite vs restart A* cost match; expansion ratios recorded without win claim; CaptureOnly.",
         ),
-        rationale: "D* Lite has tiny fixed traces plus replan-story-pack-v0 discrimination vs restart A* (docs/replan-story-pack-v0.md).",
+        rationale: "D* Lite micro traces plus replan-story-pack-v0 (docs/replan-story-pack-v0.md, docs/abc-corpus-v0.md).",
     },
     BenchmarkScorecardRow {
         surface: "Interpolated dynamic replanning (FieldDStar capture)",

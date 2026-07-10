@@ -428,12 +428,12 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "Tiny fixed traces + replan-story pack (thesis local-block vs anti-thesis rewrite/tiny).",
+            "Micro traces + replan-story pack with incremental D* Lite vs restart A*.",
         ),
         gap_note: Some(
-            "Restart A* baseline on story pack; LPA*/D* thrash on open lab maps — incremental expansion win deferred.",
+            "Cost match gated; expansion win not claimed on open local blocks; CaptureOnly.",
         ),
-        rationale: "D* Lite has fixed micro traces; replan-story-pack-v0 adds discriminating update families (docs/abc-corpus-v0.md).",
+        rationale: "D* Lite (LPA*-backed) story pack measures update→replan vs cold A* costs (docs/abc-corpus-v0.md).",
     },
     BenchmarkProgressRow {
         row_id: "grid-field-d-star-capture",

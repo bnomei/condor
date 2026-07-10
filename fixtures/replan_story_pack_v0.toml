@@ -2,171 +2,127 @@ pack_id = "replan-story-pack-v0-alpha"
 format_version = 1
 
 [[traces]]
-trace_id = "open-64-local-0"
+trace_id = "open-96-local-0"
 family = "replan-local-block"
 role = "thesis"
 thesis = true
 generator = "open-field"
-width = 64
-height = 64
-start = [4, 14]
-goal = [58, 14]
+width = 96
+height = 96
+start = [6, 22]
+goal = [88, 22]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [32, 12]
+point = [48, 20]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 13]
+point = [48, 21]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 14]
+point = [48, 22]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 15]
+point = [48, 23]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 16]
+point = [48, 24]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [48, 25]
 cell = "blocked"
 
 [[traces]]
-trace_id = "open-64-local-1"
+trace_id = "open-96-local-1"
 family = "replan-local-block"
 role = "thesis"
 thesis = true
 generator = "open-field"
-width = 64
-height = 64
-start = [4, 22]
-goal = [58, 22]
+width = 96
+height = 96
+start = [6, 38]
+goal = [88, 38]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [32, 20]
+point = [48, 36]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 21]
+point = [48, 37]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 22]
+point = [48, 38]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 23]
+point = [48, 39]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 24]
+point = [48, 40]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [48, 41]
 cell = "blocked"
 
 [[traces]]
-trace_id = "open-64-local-2"
+trace_id = "open-96-local-2"
 family = "replan-local-block"
 role = "thesis"
 thesis = true
 generator = "open-field"
-width = 64
-height = 64
-start = [4, 30]
-goal = [58, 30]
+width = 96
+height = 96
+start = [6, 54]
+goal = [88, 54]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [32, 28]
+point = [48, 52]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 29]
+point = [48, 53]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 30]
+point = [48, 54]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 31]
+point = [48, 55]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 32]
+point = [48, 56]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [48, 57]
 cell = "blocked"
 
 [[traces]]
-trace_id = "open-64-local-3"
+trace_id = "open-96-local-3"
 family = "replan-local-block"
 role = "thesis"
 thesis = true
 generator = "open-field"
-width = 64
-height = 64
-start = [4, 38]
-goal = [58, 38]
+width = 96
+height = 96
+start = [6, 70]
+goal = [88, 70]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [32, 36]
+point = [48, 68]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 37]
+point = [48, 69]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 38]
+point = [48, 70]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 39]
+point = [48, 71]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 40]
-cell = "blocked"
-
-[[traces]]
-trace_id = "open-64-local-4"
-family = "replan-local-block"
-role = "thesis"
-thesis = true
-generator = "open-field"
-width = 64
-height = 64
-start = [4, 46]
-goal = [58, 46]
-[[traces.steps]]
-[[traces.steps]]
-[[traces.steps.cell_updates]]
-point = [32, 44]
+point = [48, 72]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [32, 45]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [32, 46]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [32, 47]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [32, 48]
-cell = "blocked"
-
-[[traces]]
-trace_id = "open-64-local-5"
-family = "replan-local-block"
-role = "thesis"
-thesis = true
-generator = "open-field"
-width = 64
-height = 64
-start = [4, 54]
-goal = [58, 54]
-[[traces.steps]]
-[[traces.steps]]
-[[traces.steps.cell_updates]]
-point = [32, 52]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [32, 53]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [32, 54]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [32, 55]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [32, 56]
+point = [48, 73]
 cell = "blocked"
 
 [[traces]]
@@ -175,18 +131,18 @@ family = "replan-corridor-door"
 role = "thesis"
 thesis = true
 generator = "open-field"
-width = 48
-height = 48
+width = 64
+height = 64
 start = [4, 16]
-goal = [40, 16]
-initial_blocked = [[24, 0], [24, 1], [24, 2], [24, 3], [24, 4], [24, 5], [24, 6], [24, 7], [24, 8], [24, 9], [24, 10], [24, 11], [24, 12], [24, 13], [24, 14], [24, 15], [24, 18], [24, 19], [24, 20], [24, 21], [24, 22], [24, 23], [24, 24], [24, 25], [24, 26], [24, 27], [24, 28], [24, 29], [24, 30], [24, 31], [24, 32], [24, 33], [24, 34], [24, 35], [24, 36], [24, 37], [24, 38], [24, 39], [24, 40], [24, 41], [24, 42], [24, 43], [24, 44], [24, 45], [24, 46], [24, 47]]
+goal = [56, 16]
+initial_blocked = [[32, 0], [32, 1], [32, 2], [32, 3], [32, 4], [32, 5], [32, 6], [32, 7], [32, 8], [32, 9], [32, 10], [32, 11], [32, 12], [32, 13], [32, 14], [32, 15], [32, 18], [32, 19], [32, 20], [32, 21], [32, 22], [32, 23], [32, 24], [32, 25], [32, 26], [32, 27], [32, 28], [32, 29], [32, 30], [32, 31], [32, 32], [32, 33], [32, 34], [32, 35], [32, 36], [32, 37], [32, 38], [32, 39], [32, 42], [32, 43], [32, 44], [32, 45], [32, 46], [32, 47], [32, 48], [32, 49], [32, 50], [32, 51], [32, 52], [32, 53], [32, 54], [32, 55], [32, 56], [32, 57], [32, 58], [32, 59], [32, 60], [32, 61], [32, 62], [32, 63]]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [24, 16]
+point = [32, 16]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [24, 17]
+point = [32, 17]
 cell = "blocked"
 
 [[traces]]
@@ -195,18 +151,18 @@ family = "replan-corridor-door"
 role = "thesis"
 thesis = true
 generator = "open-field"
-width = 48
-height = 48
-start = [4, 28]
-goal = [40, 28]
-initial_blocked = [[24, 0], [24, 1], [24, 2], [24, 3], [24, 4], [24, 5], [24, 6], [24, 7], [24, 8], [24, 9], [24, 10], [24, 11], [24, 12], [24, 13], [24, 14], [24, 15], [24, 16], [24, 17], [24, 18], [24, 19], [24, 20], [24, 21], [24, 22], [24, 23], [24, 24], [24, 25], [24, 26], [24, 27], [24, 30], [24, 31], [24, 32], [24, 33], [24, 34], [24, 35], [24, 36], [24, 37], [24, 38], [24, 39], [24, 40], [24, 41], [24, 42], [24, 43], [24, 44], [24, 45], [24, 46], [24, 47]]
+width = 64
+height = 64
+start = [4, 24]
+goal = [56, 24]
+initial_blocked = [[32, 0], [32, 1], [32, 2], [32, 3], [32, 4], [32, 5], [32, 6], [32, 7], [32, 8], [32, 9], [32, 10], [32, 11], [32, 12], [32, 13], [32, 14], [32, 15], [32, 16], [32, 17], [32, 18], [32, 19], [32, 20], [32, 21], [32, 22], [32, 23], [32, 26], [32, 27], [32, 28], [32, 29], [32, 30], [32, 31], [32, 32], [32, 33], [32, 34], [32, 35], [32, 36], [32, 37], [32, 38], [32, 39], [32, 40], [32, 41], [32, 42], [32, 43], [32, 44], [32, 45], [32, 46], [32, 47], [32, 50], [32, 51], [32, 52], [32, 53], [32, 54], [32, 55], [32, 56], [32, 57], [32, 58], [32, 59], [32, 60], [32, 61], [32, 62], [32, 63]]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [24, 28]
+point = [32, 24]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [24, 29]
+point = [32, 25]
 cell = "blocked"
 
 [[traces]]
@@ -221,6 +177,198 @@ start = [2, 2]
 goal = [44, 44]
 [[traces.steps]]
 [[traces.steps]]
+[[traces.steps.cell_updates]]
+point = [8, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 8]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 9]
+cell = "blocked"
 [[traces.steps.cell_updates]]
 point = [8, 10]
 cell = "blocked"
@@ -317,116 +465,6 @@ cell = "blocked"
 [[traces.steps.cell_updates]]
 point = [39, 10]
 cell = "blocked"
-[[traces.steps]]
-[[traces.steps.cell_updates]]
-point = [8, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [9, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [10, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [11, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [12, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [13, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [14, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [15, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [16, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [17, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [18, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [19, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [20, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [21, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [22, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [23, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [24, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [25, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [26, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [27, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [28, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [29, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [30, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [31, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [32, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [33, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [34, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [35, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [36, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [37, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [38, 30]
-cell = "blocked"
-[[traces.steps.cell_updates]]
-point = [39, 30]
-cell = "blocked"
-
-[[traces]]
-trace_id = "rewrite-48-1"
-family = "replan-large-rewrite"
-role = "anti-thesis"
-thesis = false
-generator = "open-field"
-width = 48
-height = 48
-start = [2, 2]
-goal = [44, 44]
-[[traces.steps]]
-[[traces.steps]]
 [[traces.steps.cell_updates]]
 point = [8, 11]
 cell = "blocked"
@@ -523,7 +561,1063 @@ cell = "blocked"
 [[traces.steps.cell_updates]]
 point = [39, 11]
 cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 19]
+cell = "blocked"
 [[traces.steps]]
+[[traces.steps.cell_updates]]
+point = [8, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 28]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 30]
+cell = "blocked"
 [[traces.steps.cell_updates]]
 point = [8, 31]
 cell = "blocked"
@@ -620,47 +1714,2439 @@ cell = "blocked"
 [[traces.steps.cell_updates]]
 point = [39, 31]
 cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 35]
+cell = "blocked"
 
 [[traces]]
-trace_id = "tiny-24-0"
-family = "replan-tiny"
+trace_id = "rewrite-48-1"
+family = "replan-large-rewrite"
 role = "anti-thesis"
 thesis = false
 generator = "open-field"
-width = 24
-height = 24
-start = [2, 9]
-goal = [20, 9]
+width = 48
+height = 48
+start = [2, 2]
+goal = [44, 44]
 [[traces.steps]]
 [[traces.steps]]
 [[traces.steps.cell_updates]]
-point = [12, 8]
+point = [8, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 9]
 cell = "blocked"
 [[traces.steps.cell_updates]]
 point = [12, 9]
 cell = "blocked"
 [[traces.steps.cell_updates]]
-point = [12, 10]
-cell = "blocked"
-
-[[traces]]
-trace_id = "tiny-24-1"
-family = "replan-tiny"
-role = "anti-thesis"
-thesis = false
-generator = "open-field"
-width = 24
-height = 24
-start = [2, 10]
-goal = [20, 10]
-[[traces.steps]]
-[[traces.steps]]
-[[traces.steps.cell_updates]]
-point = [12, 9]
+point = [13, 9]
 cell = "blocked"
 [[traces.steps.cell_updates]]
+point = [14, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 9]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
 point = [12, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 11]
 cell = "blocked"
 [[traces.steps.cell_updates]]
 point = [12, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 13]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 14]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 15]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 16]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 17]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 18]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 19]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 20]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 20]
+cell = "blocked"
+[[traces.steps]]
+[[traces.steps.cell_updates]]
+point = [8, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 29]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [8, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [9, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [10, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [11, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [12, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [13, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [14, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [15, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [17, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [18, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [19, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [20, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [21, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [22, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [23, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [24, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [25, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [26, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [27, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [28, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [29, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [30, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [31, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [32, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [33, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [34, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [35, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [36, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [37, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [38, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [39, 36]
+cell = "blocked"
+
+[[traces]]
+trace_id = "tiny-32-0"
+family = "replan-tiny"
+role = "anti-thesis"
+thesis = false
+generator = "open-field"
+width = 32
+height = 32
+start = [2, 11]
+goal = [28, 11]
+[[traces.steps]]
+[[traces.steps]]
+[[traces.steps.cell_updates]]
+point = [16, 10]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 12]
+cell = "blocked"
+
+[[traces]]
+trace_id = "tiny-32-1"
+family = "replan-tiny"
+role = "anti-thesis"
+thesis = false
+generator = "open-field"
+width = 32
+height = 32
+start = [2, 12]
+goal = [28, 12]
+[[traces.steps]]
+[[traces.steps]]
+[[traces.steps.cell_updates]]
+point = [16, 11]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 12]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [16, 13]
+cell = "blocked"
+
+[[traces]]
+trace_id = "open-128-local-0"
+family = "replan-local-block"
+role = "thesis"
+thesis = true
+generator = "open-field"
+width = 128
+height = 128
+start = [8, 33]
+goal = [118, 33]
+[[traces.steps]]
+[[traces.steps]]
+[[traces.steps.cell_updates]]
+point = [64, 30]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 31]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 32]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 33]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 34]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 35]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 36]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 37]
+cell = "blocked"
+
+[[traces]]
+trace_id = "open-128-local-1"
+family = "replan-local-block"
+role = "thesis"
+thesis = true
+generator = "open-field"
+width = 128
+height = 128
+start = [8, 63]
+goal = [118, 63]
+[[traces.steps]]
+[[traces.steps]]
+[[traces.steps.cell_updates]]
+point = [64, 60]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 61]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 62]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 63]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 64]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 65]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 66]
+cell = "blocked"
+[[traces.steps.cell_updates]]
+point = [64, 67]
 cell = "blocked"

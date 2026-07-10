@@ -43,15 +43,17 @@ Capture: `cargo run --example capture_jps_plus_report`
 
 ## Packet C — Replan story (`replan-story-pack-v0-alpha`)
 
-| Family | Role | Scale | Change |
+| Family | Role | Scale (v0) | Change |
 | --- | --- | --- | --- |
-| `replan-local-block` | Thesis | 128×128 open/rooms | ≤5% cells mid-path |
-| `replan-corridor-door` | Thesis | rooms | close one door gap |
-| `replan-large-rewrite` | Anti-thesis | 64–128 | ≥15% cells |
-| `replan-tiny` | Anti-thesis | 32–48 | local block (cheap restart) |
+| `replan-local-block` | Thesis | 96×96 + 128×128 open | mid-path wall; path remains |
+| `replan-corridor-door` | Thesis | 64×64 | close one door; **alternate gap remains** |
+| `replan-large-rewrite` | Anti-thesis | 48×48 | ≥15% cells over batches |
+| `replan-tiny` | Anti-thesis | 32×32 | local block (cheap restart) |
 
-**Measure:** D\* Lite replan `visited_nodes` vs **restart A\*** after the same
-updates. Win required only on local-block thesis (gate ≥50% of those traces).
+**Measure:** incremental D\* Lite (`initialize` / `update`+`replan`) vs **restart
+A\*** after the same updates — **costs must match always**. Expansion ratios are
+captured for portfolio honesty; no required expansion win on open local blocks
+(LPA\* is cost-correct post thrash-fix but not yet an expansion champion).
 
 Fixture: `fixtures/replan_story_pack_v0.toml`  
 Capture: `cargo run --example capture_replan_story_report`
