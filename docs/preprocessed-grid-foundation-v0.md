@@ -83,7 +83,8 @@ Candid takeaways:
 
 - Static prepared + subgoal + HPA\* (cluster_size=8, full-run entrances): **cost-correct** vs A\*
 - Even at open-field 128×128 / 32q and warehouse 128×96 / 64q, build+query totals
-  still lose to online A\* for HPA\* (query path stitching dominates) and often for
+  still lose to online A\* for HPA\* (full-run entrances + abstract search; query
+  no longer clones the prepared graph, but still ≫ online A\*) and often for
   subgoal. Pass-through is ~parity. **No acceleration claim** at this scale;
   scorecard stays correctness-first foundation until a measured win.
 

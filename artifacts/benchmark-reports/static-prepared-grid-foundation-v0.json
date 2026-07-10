@@ -5,7 +5,7 @@
   "acceleration_claim": "baseline-none-hpa-and-subgoal-foundation-only",
   "pack_id": "scenario-pack-v0-alpha",
   "manifest_path": "fixtures/benchmark_scenario_pack_v0.toml",
-  "captured_at_epoch_seconds": 1783645058,
+  "captured_at_epoch_seconds": 1783645469,
   "evidence_lanes": [
     {
       "evidence_lane": "pass-through-static-baseline",
@@ -52,8 +52,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 242417,
-      "query_timing_ns": 204500,
+      "build_timing_ns": 254667,
+      "query_timing_ns": 205291,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -87,8 +87,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 209846709,
-      "query_timing_ns": 12518959,
+      "build_timing_ns": 216397000,
+      "query_timing_ns": 14502208,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -122,8 +122,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 2038583,
-      "query_timing_ns": 199917,
+      "build_timing_ns": 2090542,
+      "query_timing_ns": 204875,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -157,8 +157,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 122542,
-      "query_timing_ns": 4847083,
+      "build_timing_ns": 128166,
+      "query_timing_ns": 4948708,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -192,8 +192,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 405526250,
-      "query_timing_ns": 15516375,
+      "build_timing_ns": 417106583,
+      "query_timing_ns": 12609167,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -227,8 +227,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 1609167,
-      "query_timing_ns": 194701834,
+      "build_timing_ns": 1604791,
+      "query_timing_ns": 191541083,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -262,8 +262,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 163167,
-      "query_timing_ns": 171667,
+      "build_timing_ns": 160250,
+      "query_timing_ns": 167167,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -297,8 +297,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 481576917,
-      "query_timing_ns": 19962625,
+      "build_timing_ns": 489820959,
+      "query_timing_ns": 16109375,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -332,8 +332,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 1822250,
-      "query_timing_ns": 171416,
+      "build_timing_ns": 1807750,
+      "query_timing_ns": 169625,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -367,8 +367,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 410750,
-      "query_timing_ns": 320292,
+      "build_timing_ns": 413166,
+      "query_timing_ns": 305250,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -402,8 +402,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 2589645458,
-      "query_timing_ns": 96606541,
+      "build_timing_ns": 2610232875,
+      "query_timing_ns": 81804250,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {
@@ -437,8 +437,8 @@
         "movement_model": "4-way",
         "cost_model": "uniform"
       },
-      "build_timing_ns": 6086625,
-      "query_timing_ns": 115131333,
+      "build_timing_ns": 6371791,
+      "query_timing_ns": 134610292,
       "result_found": true,
       "exact_result_found": true,
       "query_stats": {

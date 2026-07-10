@@ -134,10 +134,13 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
         }
 
+        let entrances_by_cluster = index_entrances_by_cluster(&abstract_graph, self.cluster_size);
+
         Ok(PreparedHPAStar {
             grid: grid.clone(),
             cluster_size: self.cluster_size,
             abstract_graph,
+            entrances_by_cluster,
             metadata: metadata_for_grid(
                 grid,
                 <Self as HierarchicalGridBuilder>::name(self),
@@ -218,6 +221,8 @@ pub struct PreparedHPAStar {
     grid: Grid,
     cluster_size: usize,
     abstract_graph: AbstractGraph,
+    /// Cluster key `(cx, cy)` → entrance nodes in that cluster (query attach points).
+    entrances_by_cluster: BTreeMap<(usize, usize), Vec<Point>>,
     metadata: PreprocessedGridMetadata,
 }
 
@@ -238,25 +243,30 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             );
         }
 
-        // 1. Temporarily add start and goal to abstract graph
-        let mut temp_graph = self.abstract_graph.clone();
+        // Attach start/goal via temporary edges only — never clone the abstract graph.
+        // Full-run entrances make the prepared graph large; multi-query clone cost dominated
+        // online A* before this change.
+        let mut temp_edges: BTreeMap<Point, Vec<AbstractEdge>> = BTreeMap::new();
 
         for &p in &[request.start, request.goal] {
             let cx = p.x / self.cluster_size;
             let cy = p.y / self.cluster_size;
+            let cluster_entrances = self
+                .entrances_by_cluster
+                .get(&(cx, cy))
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
 
-            let cluster_entrances: Vec<Point> = self
-                .abstract_graph
-                .nodes
-                .keys()
-                .filter(|e| e.x / self.cluster_size == cx && e.y / self.cluster_size == cy)
-                .copied()
-                .collect();
-
-            for entrance in cluster_entrances {
+            for &entrance in cluster_entrances {
                 if let Some(path) = intra_cluster_search(&self.grid, p, entrance, self.cluster_size)
                 {
-                    temp_graph.add_edge(p, entrance, path.cost(), path.steps().to_vec());
+                    add_temp_edge(
+                        &mut temp_edges,
+                        p,
+                        entrance,
+                        path.cost(),
+                        path.steps().to_vec(),
+                    );
                 }
             }
         }
@@ -267,7 +277,8 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             && let Some(path) =
                 intra_cluster_search(&self.grid, request.start, request.goal, self.cluster_size)
         {
-            temp_graph.add_edge(
+            add_temp_edge(
+                &mut temp_edges,
                 request.start,
                 request.goal,
                 path.cost(),
@@ -275,8 +286,13 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             );
         }
 
-        // 2. Search abstract graph
-        let (dist, parent_map) = abstract_search(&temp_graph, request.start, request.goal);
+        // 2. Search abstract graph + temporary start/goal attachments
+        let (dist, parent_map) = abstract_search(
+            &self.abstract_graph,
+            &temp_edges,
+            request.start,
+            request.goal,
+        );
 
         if dist == f64::INFINITY {
             return SearchResult::not_found(parent_map.len());
@@ -297,7 +313,9 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
         let mut concrete_steps = Vec::new();
         concrete_steps.push(request.start);
         for (u, v) in abstract_path {
-            let edge_path = temp_graph.get_edge_path(u, v).unwrap();
+            let edge_path = temp_edge_path(&temp_edges, u, v)
+                .or_else(|| self.abstract_graph.get_edge_path(u, v))
+                .expect("abstract parent edge must exist in base or temp edges");
             // edge_path includes both u and v. Skip u if it's already there.
             let skip = if concrete_steps.last() == Some(&edge_path[0]) {
                 1
@@ -413,8 +431,56 @@ fn intra_cluster_search(
     None
 }
 
+fn index_entrances_by_cluster(
+    graph: &AbstractGraph,
+    cluster_size: usize,
+) -> BTreeMap<(usize, usize), Vec<Point>> {
+    let mut by_cluster: BTreeMap<(usize, usize), Vec<Point>> = BTreeMap::new();
+    for &p in graph.nodes.keys() {
+        by_cluster
+            .entry((p.x / cluster_size, p.y / cluster_size))
+            .or_default()
+            .push(p);
+    }
+    by_cluster
+}
+
+fn add_temp_edge(
+    temp_edges: &mut BTreeMap<Point, Vec<AbstractEdge>>,
+    from: Point,
+    to: Point,
+    cost: usize,
+    path: Vec<Point>,
+) {
+    temp_edges.entry(from).or_default().push(AbstractEdge {
+        to,
+        cost,
+        path: path.clone(),
+    });
+    let mut rev_path = path;
+    rev_path.reverse();
+    temp_edges.entry(to).or_default().push(AbstractEdge {
+        to: from,
+        cost,
+        path: rev_path,
+    });
+}
+
+fn temp_edge_path(
+    temp_edges: &BTreeMap<Point, Vec<AbstractEdge>>,
+    from: Point,
+    to: Point,
+) -> Option<&[Point]> {
+    temp_edges
+        .get(&from)?
+        .iter()
+        .find(|e| e.to == to)
+        .map(|e| e.path.as_slice())
+}
+
 fn abstract_search(
     graph: &AbstractGraph,
+    temp_edges: &BTreeMap<Point, Vec<AbstractEdge>>,
     start: Point,
     goal: Point,
 ) -> (f64, BTreeMap<Point, Point>) {
@@ -437,17 +503,24 @@ fn abstract_search(
             continue;
         }
 
-        if let Some(edges) = graph.nodes.get(&entry.point) {
-            for edge in edges {
-                let next_dist = entry.cost + edge.cost as f64;
-                if next_dist < *distances.get(&edge.to).unwrap_or(&f64::INFINITY) {
-                    distances.insert(edge.to, next_dist);
-                    parents.insert(edge.to, entry.point);
-                    frontier.push(AbstractHeapEntry {
-                        point: edge.to,
-                        cost: next_dist,
-                    });
-                }
+        let base = graph
+            .nodes
+            .get(&entry.point)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let temp = temp_edges
+            .get(&entry.point)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        for edge in base.iter().chain(temp.iter()) {
+            let next_dist = entry.cost + edge.cost as f64;
+            if next_dist < *distances.get(&edge.to).unwrap_or(&f64::INFINITY) {
+                distances.insert(edge.to, next_dist);
+                parents.insert(edge.to, entry.point);
+                frontier.push(AbstractHeapEntry {
+                    point: edge.to,
+                    cost: next_dist,
+                });
             }
         }
     }
