@@ -405,24 +405,7 @@ fn build_rooms_and_corridors(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(),
         &spec.scenario_id,
     )?;
     let gap_width = expect_param(spec.gap_width, "gap_width", &spec.scenario_id)?;
-
-    for wall_x in (spacing..spec.width.saturating_sub(1)).step_by(spacing) {
-        let wall_index = wall_x / spacing;
-        let gap_start = if wall_index.is_multiple_of(2) {
-            spacing / 2
-        } else {
-            spec.height.saturating_sub((spacing / 2) + gap_width)
-        };
-
-        for y in 0..spec.height {
-            if (gap_start..gap_start + gap_width).contains(&y) {
-                continue;
-            }
-            set_blocked(grid, Point::new(wall_x, y))?;
-        }
-    }
-
-    Ok(())
+    crate::grid_generators::apply_rooms_and_corridors(grid, spacing, gap_width)
 }
 
 fn build_warehouse_aisles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {
@@ -433,17 +416,7 @@ fn build_warehouse_aisles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Bo
         "cross_aisle_spacing",
         &spec.scenario_id,
     )?;
-
-    for shelf_x in (aisle_spacing..spec.width.saturating_sub(1)).step_by(aisle_spacing) {
-        for y in 0..spec.height {
-            if y % cross_aisle_spacing == 0 || y + 1 == spec.height {
-                continue;
-            }
-            set_blocked(grid, Point::new(shelf_x, y))?;
-        }
-    }
-
-    Ok(())
+    crate::grid_generators::apply_warehouse_aisles(grid, aisle_spacing, cross_aisle_spacing)
 }
 
 fn build_gap_wall(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Box<dyn Error>> {

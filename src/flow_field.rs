@@ -12,7 +12,7 @@ use std::{collections::VecDeque, error::Error, fmt};
 
 use serde::Deserialize;
 
-use crate::{Grid, Path, PathBuildError, Point, grid::Cell, search::SearchResult};
+use crate::{Grid, Path, PathBuildError, Point, search::SearchResult};
 
 const FLOW_FIELD_PACK: &str = include_str!("../fixtures/flow_field_story_pack_v0.toml");
 
@@ -388,38 +388,12 @@ fn materialize_flow_scenario(spec: FlowScenarioSpec) -> Result<FlowFieldScenario
             let cross = spec
                 .cross_aisle_spacing
                 .ok_or("cross_aisle_spacing required")?;
-            for shelf_x in (aisle..spec.width.saturating_sub(1)).step_by(aisle) {
-                for y in 0..spec.height {
-                    if y % cross == 0 || y + 1 == spec.height {
-                        continue;
-                    }
-                    let _ = grid.set_cell(Point::new(shelf_x, y), Cell::Blocked);
-                }
-            }
+            crate::grid_generators::apply_warehouse_aisles(&mut grid, aisle, cross)?;
         }
         "rooms-and-corridors" => {
             let spacing = spec.partition_spacing.ok_or("partition_spacing required")?;
             let gap = spec.gap_width.unwrap_or(1);
-            // Vertical partitions with a gap.
-            for wall_x in (spacing..spec.width).step_by(spacing) {
-                let gap_start = spec.height / 2;
-                for y in 0..spec.height {
-                    if (gap_start..gap_start + gap).contains(&y) {
-                        continue;
-                    }
-                    let _ = grid.set_cell(Point::new(wall_x, y), Cell::Blocked);
-                }
-            }
-            // Horizontal partitions with a gap.
-            for wall_y in (spacing..spec.height).step_by(spacing) {
-                let gap_start = spec.width / 2;
-                for x in 0..spec.width {
-                    if (gap_start..gap_start + gap).contains(&x) {
-                        continue;
-                    }
-                    let _ = grid.set_cell(Point::new(x, wall_y), Cell::Blocked);
-                }
-            }
+            crate::grid_generators::apply_rooms_and_corridors(&mut grid, spacing, gap)?;
         }
         other => {
             return Err(format!(

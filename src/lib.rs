@@ -53,6 +53,7 @@ pub mod consumer_surface_index;
 pub mod continuous;
 pub mod flow_field;
 pub mod grid;
+pub mod grid_generators;
 pub mod hierarchical;
 pub mod mapf;
 pub mod navmesh;

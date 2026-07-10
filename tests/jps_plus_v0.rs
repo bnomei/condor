@@ -5,7 +5,7 @@
 mod capture_jps_plus_report;
 
 use condor::{
-    AStar, JumpPointSearch, JpsPlusBuilder, Pathfinder, PreparedGridSearch, PreparedJpsPlus,
+    AStar, JpsPlusBuilder, JumpPointSearch, Pathfinder, PreparedGridSearch, PreparedJpsPlus,
     PreprocessedGridBuilder, SearchRequest, benchmark_scenario_pack::load_story_grid_lab_pack,
     point::Point,
 };
