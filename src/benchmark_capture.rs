@@ -21,8 +21,7 @@
 
 use std::{
     collections::BTreeMap,
-    error::Error,
-    fmt, fs,
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -43,95 +42,82 @@ pub struct MissingCriterionArtifact {
 }
 
 /// Coverage resolution failure with enough context to rerun the right benches.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum CriterionCoverageError {
+    #[error("{}", render_missing(.criterion_root, .missing, .rerun_hint))]
     Missing {
         criterion_root: PathBuf,
         missing: Vec<MissingCriterionArtifact>,
         rerun_hint: String,
     },
+    #[error("{}", render_ambiguous(.benchmark_id, .candidates))]
     Ambiguous {
         benchmark_id: String,
         candidates: Vec<PathBuf>,
     },
+    #[error("{}", render_duplicate(.estimates_path, .benchmark_ids))]
     DuplicateEstimatePath {
         estimates_path: PathBuf,
         benchmark_ids: Vec<String>,
     },
+    #[error("failed to inspect Criterion root '{}': {source}", criterion_root.display())]
     ReadDir {
         criterion_root: PathBuf,
-        message: String,
+        #[source]
+        source: io::Error,
     },
 }
 
-impl fmt::Display for CriterionCoverageError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Missing {
-                criterion_root,
-                missing,
-                rerun_hint,
-            } => {
-                writeln!(
-                    f,
-                    "missing Criterion estimates under '{}':",
-                    criterion_root.display()
-                )?;
-                for artifact in missing {
-                    writeln!(
-                        f,
-                        "- {} -> {}",
-                        artifact.benchmark_id,
-                        artifact.expected_path.display()
-                    )?;
-                }
-                write!(f, "rerun hint: {rerun_hint}")
-            }
-            Self::Ambiguous {
-                benchmark_id,
-                candidates,
-            } => {
-                writeln!(
-                    f,
-                    "resolved multiple Criterion estimate directories for '{benchmark_id}':"
-                )?;
-                for candidate in candidates {
-                    writeln!(f, "- {}", candidate.display())?;
-                }
-                Ok(())
-            }
-            Self::DuplicateEstimatePath {
-                estimates_path,
-                benchmark_ids,
-            } => {
-                writeln!(
-                    f,
-                    "resolved the same Criterion estimates path for multiple benchmarks:"
-                )?;
-                writeln!(f, "- {}", estimates_path.display())?;
-                for benchmark_id in benchmark_ids {
-                    writeln!(f, "- {benchmark_id}")?;
-                }
-                Ok(())
-            }
-            Self::ReadDir {
-                criterion_root,
-                message,
-            } => write!(
-                f,
-                "failed to inspect Criterion root '{}': {message}",
-                criterion_root.display()
-            ),
-        }
+fn render_missing(
+    criterion_root: &Path,
+    missing: &[MissingCriterionArtifact],
+    rerun_hint: &str,
+) -> String {
+    let mut rendered = format!(
+        "missing Criterion estimates under '{}':\n",
+        criterion_root.display()
+    );
+    for artifact in missing {
+        rendered.push_str(&format!(
+            "- {} -> {}\n",
+            artifact.benchmark_id,
+            artifact.expected_path.display()
+        ));
     }
+    rendered.push_str(&format!("rerun hint: {rerun_hint}"));
+    rendered
 }
 
-impl Error for CriterionCoverageError {}
+fn render_ambiguous(benchmark_id: &str, candidates: &[PathBuf]) -> String {
+    let mut rendered =
+        format!("resolved multiple Criterion estimate directories for '{benchmark_id}':\n");
+    for candidate in candidates {
+        rendered.push_str(&format!("- {}\n", candidate.display()));
+    }
+    rendered
+}
+
+fn render_duplicate(estimates_path: &Path, benchmark_ids: &[String]) -> String {
+    let mut rendered =
+        "resolved the same Criterion estimates path for multiple benchmarks:\n".to_string();
+    rendered.push_str(&format!("- {}\n", estimates_path.display()));
+    for benchmark_id in benchmark_ids {
+        rendered.push_str(&format!("- {benchmark_id}\n"));
+    }
+    rendered
+}
 
 /// Resolves `benchmark_ids` to Criterion estimate paths in input order.
 ///
 /// `algorithm` is used only for multi-missing rerun hints (e.g. `cargo bench
 /// --bench baseline '<algorithm>/'`).
+///
+/// # Errors
+///
+/// Returns [`CriterionCoverageError`] when coverage is missing or ambiguous,
+/// multiple benchmark ids resolve to one estimates file, or the Criterion
+/// directory cannot be read.
 pub fn resolve_estimate_coverage(
     criterion_root: &Path,
     algorithm: &str,
@@ -218,20 +204,20 @@ fn resolve_estimates_path(
     let entries =
         fs::read_dir(criterion_root).map_err(|error| CriterionCoverageError::ReadDir {
             criterion_root: criterion_root.to_path_buf(),
-            message: error.to_string(),
+            source: error,
         })?;
     let mut matches = Vec::new();
 
     for entry in entries {
         let entry = entry.map_err(|error| CriterionCoverageError::ReadDir {
             criterion_root: criterion_root.to_path_buf(),
-            message: error.to_string(),
+            source: error,
         })?;
         let file_type = entry
             .file_type()
             .map_err(|error| CriterionCoverageError::ReadDir {
                 criterion_root: criterion_root.to_path_buf(),
-                message: error.to_string(),
+                source: error,
             })?;
         if !file_type.is_dir() {
             continue;
@@ -294,6 +280,7 @@ fn rerun_hint(algorithm: &str, missing: &[MissingCriterionArtifact]) -> String {
 #[cfg(test)]
 mod tests {
     use super::{CriterionCoverageError, resolve_estimate_coverage};
+    use std::error::Error as _;
     use std::{
         env, fs,
         path::{Path, PathBuf},
@@ -328,6 +315,29 @@ mod tests {
                 .estimates_path
                 .ends_with("bfs_corpus-b/new/estimates.json")
         );
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn directory_read_failure_preserves_io_source() {
+        let root = fresh_temp_dir("read-dir-source");
+        let file = root.join("not-a-directory");
+        fs::write(&file, "criterion root placeholder").expect("fixture file should be written");
+
+        let error = resolve_estimate_coverage(&file, "bfs", vec!["bfs/corpus-a".to_string()])
+            .expect_err("a regular file cannot be scanned as a Criterion directory");
+        assert!(error.source().is_some());
+        match error {
+            CriterionCoverageError::ReadDir {
+                criterion_root,
+                source,
+            } => {
+                assert_eq!(criterion_root, file);
+                assert!(!source.to_string().is_empty());
+            }
+            other => panic!("expected directory read error, got {other:?}"),
+        }
 
         cleanup_temp_dir(&root);
     }

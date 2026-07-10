@@ -46,9 +46,9 @@ pub fn load_replan_trace_pack() -> Result<UpdateTrace, ArtifactLoadError> {
     const ARTIFACT: &str = "replan trace pack";
     let manifest = include_str!("../fixtures/replan_trace_pack_v0.toml");
     let pack: UpdateTrace =
-        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid(
+        return Err(ArtifactLoadError::invalid_replanning(
             ARTIFACT,
             format!(
                 "unexpected replan trace-pack format version: {}",
@@ -69,9 +69,9 @@ pub fn load_replan_story_pack() -> Result<StoryReplanPack, ArtifactLoadError> {
     const ARTIFACT: &str = "replan story pack";
     let manifest = include_str!("../fixtures/replan_story_pack_v0.toml");
     let pack: StoryReplanPack =
-        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid(
+        return Err(ArtifactLoadError::invalid_replanning(
             ARTIFACT,
             format!(
                 "unexpected replan story-pack format version: {}",
@@ -80,7 +80,7 @@ pub fn load_replan_story_pack() -> Result<StoryReplanPack, ArtifactLoadError> {
         ));
     }
     if pack.traces.len() < 12 {
-        return Err(ArtifactLoadError::invalid(
+        return Err(ArtifactLoadError::invalid_replanning(
             ARTIFACT,
             format!(
                 "replan story pack needs ≥12 traces, found {}",
@@ -155,22 +155,12 @@ impl StoryReplanTrace {
     /// Returns [`ArtifactLoadError`] when dimensions or an initially blocked
     /// point violate the grid contract.
     pub fn initial_grid(&self) -> Result<Grid, ArtifactLoadError> {
-        let mut grid = Grid::new(self.width, self.height).map_err(|error| {
-            ArtifactLoadError::materialization(
-                "replan story trace",
-                "initial grid",
-                Box::new(error),
-            )
-        })?;
+        let mut grid = Grid::new(self.width, self.height)
+            .map_err(|error| ArtifactLoadError::replanning(error.into()))?;
         for point in &self.initial_blocked {
             let p = Point::new(point[0], point[1]);
-            grid.set_cell(p, Cell::Blocked).map_err(|error| {
-                ArtifactLoadError::materialization(
-                    "replan story trace",
-                    "initial blocked cells",
-                    Box::new(error),
-                )
-            })?;
+            grid.set_cell(p, Cell::Blocked)
+                .map_err(|error| ArtifactLoadError::replanning(error.into()))?;
         }
         Ok(grid)
     }
@@ -254,12 +244,38 @@ pub struct InterpolatedPath {
     cost: f64,
 }
 
-/// Interpolated path construction failed (empty point list).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+/// Interpolated path construction failed.
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum InterpolatedPathBuildError {
     #[error("interpolated paths must contain at least one point")]
     Empty,
+    #[error("interpolated path point {index} is not finite: {point:?}")]
+    NonFinitePoint { index: usize, point: Point2 },
+    #[error("interpolated path point {index} is outside the {width}x{height} grid: {point:?}")]
+    PointOutOfGrid {
+        index: usize,
+        point: Point2,
+        width: usize,
+        height: usize,
+    },
+    #[error("interpolated path point {index} is in blocked cell {cell:?}: {point:?}")]
+    PointNotWalkable {
+        index: usize,
+        point: Point2,
+        cell: Point,
+    },
+    #[error("interpolated path segment {index} is not walkable from {start:?} to {end:?}")]
+    SegmentNotWalkable {
+        index: usize,
+        start: Point2,
+        end: Point2,
+    },
+    #[error("interpolated path segment {index} produced a non-finite cost under {cost_model:?}")]
+    NonFiniteCost {
+        index: usize,
+        cost_model: InterpolatedTraversalCostModel,
+    },
 }
 
 impl InterpolatedPath {
@@ -270,13 +286,60 @@ impl InterpolatedPath {
         Ok(Self { points, cost })
     }
 
+    /// Constructs a validated interpolated path and derives its cost from `grid`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InterpolatedPathBuildError`] when `points` is empty, a point is
+    /// non-finite, outside the grid, or blocked, a segment crosses non-walkable
+    /// space, or the selected cost model produces a non-finite cost.
     pub fn from_points_on_grid(
         grid: &Grid,
         points: Vec<Point2>,
         cost_model: InterpolatedTraversalCostModel,
-    ) -> Option<Self> {
-        let cost = interpolated_path_cost(grid, &points, cost_model)?;
-        Self::from_points(points, cost).ok()
+    ) -> Result<Self, InterpolatedPathBuildError> {
+        if points.is_empty() {
+            return Err(InterpolatedPathBuildError::Empty);
+        }
+
+        for (index, &point) in points.iter().enumerate() {
+            if !point.x.is_finite() || !point.y.is_finite() {
+                return Err(InterpolatedPathBuildError::NonFinitePoint { index, point });
+            }
+            if point.x < 0.0
+                || point.y < 0.0
+                || point.x >= grid.width() as f64
+                || point.y >= grid.height() as f64
+            {
+                return Err(InterpolatedPathBuildError::PointOutOfGrid {
+                    index,
+                    point,
+                    width: grid.width(),
+                    height: grid.height(),
+                });
+            }
+
+            let cell = Point::new(point.x.floor() as usize, point.y.floor() as usize);
+            if !grid.is_walkable(cell) {
+                return Err(InterpolatedPathBuildError::PointNotWalkable { index, point, cell });
+            }
+        }
+
+        let mut cost = 0.0;
+        for (index, pair) in points.windows(2).enumerate() {
+            let segment_cost = interpolated_segment_cost(grid, pair[0], pair[1], cost_model)
+                .ok_or(InterpolatedPathBuildError::SegmentNotWalkable {
+                    index,
+                    start: pair[0],
+                    end: pair[1],
+                })?;
+            if !segment_cost.is_finite() || !(cost + segment_cost).is_finite() {
+                return Err(InterpolatedPathBuildError::NonFiniteCost { index, cost_model });
+            }
+            cost += segment_cost;
+        }
+
+        Self::from_points(points, cost)
     }
 
     #[must_use]
@@ -590,9 +653,9 @@ pub fn load_interpolated_replan_trace_pack()
     const ARTIFACT: &str = "interpolated replan trace pack";
     let manifest = include_str!("../fixtures/interpolated_replan_trace_pack_v0.toml");
     let pack: InterpolatedUpdateTracePack =
-        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid(
+        return Err(ArtifactLoadError::invalid_replanning(
             ARTIFACT,
             format!(
                 "unexpected interpolated replan trace-pack format version: {}",
@@ -614,9 +677,9 @@ pub fn load_interpolated_moving_goal_replan_trace_pack()
     const ARTIFACT: &str = "interpolated moving-goal replan trace pack";
     let manifest = include_str!("../fixtures/interpolated_moving_goal_replan_trace_pack_v0.toml");
     let pack: InterpolatedMovingGoalTracePack =
-        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid(
+        return Err(ArtifactLoadError::invalid_replanning(
             ARTIFACT,
             format!(
                 "unexpected interpolated moving-goal replan trace-pack format version: {}",
@@ -638,9 +701,9 @@ pub fn load_interpolated_partial_path_replan_trace_pack()
     const ARTIFACT: &str = "interpolated partial-path replan trace pack";
     let manifest = include_str!("../fixtures/interpolated_partial_path_replan_trace_pack_v0.toml");
     let pack: InterpolatedPartialPathTracePack =
-        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid(
+        return Err(ArtifactLoadError::invalid_replanning(
             ARTIFACT,
             format!(
                 "unexpected interpolated partial-path replan trace-pack format version: {}",
@@ -662,9 +725,9 @@ pub fn load_interpolated_fallback_replan_trace_pack()
     const ARTIFACT: &str = "interpolated fallback replan trace pack";
     let manifest = include_str!("../fixtures/interpolated_fallback_replan_trace_pack_v0.toml");
     let pack: InterpolatedFallbackTracePack =
-        toml::from_str(manifest).map_err(|error| ArtifactLoadError::toml(ARTIFACT, error))?;
+        toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid(
+        return Err(ArtifactLoadError::invalid_replanning(
             ARTIFACT,
             format!(
                 "unexpected interpolated fallback replan trace-pack format version: {}",
@@ -847,7 +910,10 @@ pub fn best_partial_interpolated_path(
         points.push(center);
     }
 
-    InterpolatedPath::from_points_on_grid(grid, points, cost_model)
+    let Ok(path) = InterpolatedPath::from_points_on_grid(grid, points, cost_model) else {
+        return None;
+    };
+    Some(path)
 }
 
 /// Fallback path when only the start cell is reachable (degenerate partial path).

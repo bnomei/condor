@@ -8,12 +8,12 @@
 //! [`PreparedFlowField::sample_path`] length equals distance-to-goal (optimal).
 //! The product claim is multi-agent **amortization**, not MAPF cooperation.
 
-use std::{collections::VecDeque, error::Error};
+use std::collections::VecDeque;
 
 use serde::Deserialize;
 
 use crate::{
-    ArtifactLoadError, Grid, Path, Point,
+    ArtifactDataError, ArtifactLoadError, Grid, Path, Point,
     search::{GridSearchError, SearchResult},
 };
 
@@ -206,7 +206,8 @@ impl PreparedFlowField {
     /// # Errors
     ///
     /// Returns [`GridSearchError::InvalidStart`] when `start` is blocked or
-    /// outside the prepared grid.
+    /// outside the prepared grid. [`GridSearchError::StepLimitReached`] reports
+    /// a reachable sample truncated by `max_steps`.
     pub fn sample_path_limited(&self, start: Point, max_steps: usize) -> SearchResult {
         if !self.grid.is_walkable(start) {
             return Err(GridSearchError::InvalidStart { point: start });
@@ -260,7 +261,10 @@ impl PreparedFlowField {
                 visited,
             )
         } else {
-            crate::search::not_found(visited)
+            Err(GridSearchError::StepLimitReached {
+                max_steps,
+                reached: current,
+            })
         }
     }
 }
@@ -351,19 +355,16 @@ fn default_thesis_true() -> bool {
 /// Returns [`ArtifactLoadError`] when the embedded story manifest is malformed
 /// or one of its scenarios is invalid.
 pub fn load_flow_field_story_pack() -> Result<FlowFieldStoryPack, ArtifactLoadError> {
-    load_flow_field_story_pack_inner().map_err(|error| {
-        ArtifactLoadError::materialization("flow-field story pack", "scenario", error)
-    })
+    load_flow_field_story_pack_inner().map_err(ArtifactLoadError::flow_field)
 }
 
-fn load_flow_field_story_pack_inner() -> Result<FlowFieldStoryPack, Box<dyn Error>> {
+fn load_flow_field_story_pack_inner() -> Result<FlowFieldStoryPack, ArtifactDataError> {
     let manifest: FlowPackManifest = toml::from_str(FLOW_FIELD_PACK)?;
     if manifest.format_version != 1 {
-        return Err(format!(
-            "unexpected flow field pack format version: {}",
-            manifest.format_version
-        )
-        .into());
+        return Err(ArtifactDataError::contract(
+            crate::ArtifactContractKind::UnsupportedVersion,
+            format!("flow-field pack version {}", manifest.format_version),
+        ));
     }
     let scenarios = manifest
         .scenarios
@@ -377,41 +378,63 @@ fn load_flow_field_story_pack_inner() -> Result<FlowFieldStoryPack, Box<dyn Erro
     })
 }
 
-fn materialize_flow_scenario(spec: FlowScenarioSpec) -> Result<FlowFieldScenario, Box<dyn Error>> {
+fn materialize_flow_scenario(
+    spec: FlowScenarioSpec,
+) -> Result<FlowFieldScenario, ArtifactDataError> {
     if spec.agent_starts.is_empty() {
-        return Err(format!(
-            "flow scenario '{}' needs at least one agent start",
-            spec.scenario_id
-        )
-        .into());
+        return Err(ArtifactDataError::contract(
+            crate::ArtifactContractKind::EmptyCollection,
+            format!(
+                "flow scenario '{}' needs at least one agent start",
+                spec.scenario_id
+            ),
+        ));
     }
     let mut grid = Grid::new(spec.width, spec.height)?;
     match spec.generator.as_str() {
         "open-field" => {}
         "warehouse-aisles" => {
-            let aisle = spec.aisle_spacing.ok_or("aisle_spacing required")?;
-            let cross = spec
-                .cross_aisle_spacing
-                .ok_or("cross_aisle_spacing required")?;
+            let aisle = spec.aisle_spacing.ok_or_else(|| {
+                ArtifactDataError::contract(
+                    crate::ArtifactContractKind::MissingRequiredField,
+                    "aisle_spacing required",
+                )
+            })?;
+            let cross = spec.cross_aisle_spacing.ok_or_else(|| {
+                ArtifactDataError::contract(
+                    crate::ArtifactContractKind::MissingRequiredField,
+                    "cross_aisle_spacing required",
+                )
+            })?;
             crate::grid_generators::apply_warehouse_aisles(&mut grid, aisle, cross)?;
         }
         "rooms-and-corridors" => {
-            let spacing = spec.partition_spacing.ok_or("partition_spacing required")?;
+            let spacing = spec.partition_spacing.ok_or_else(|| {
+                ArtifactDataError::contract(
+                    crate::ArtifactContractKind::MissingRequiredField,
+                    "partition_spacing required",
+                )
+            })?;
             let gap = spec.gap_width.unwrap_or(1);
             crate::grid_generators::apply_rooms_and_corridors(&mut grid, spacing, gap)?;
         }
         other => {
-            return Err(format!(
-                "unsupported flow generator '{other}' on {}",
-                spec.scenario_id
-            )
-            .into());
+            return Err(ArtifactDataError::contract(
+                crate::ArtifactContractKind::InvalidValue,
+                format!(
+                    "unsupported flow generator '{other}' on {}",
+                    spec.scenario_id
+                ),
+            ));
         }
     }
 
     let goal = Point::new(spec.goal[0], spec.goal[1]);
     if !grid.is_walkable(goal) {
-        return Err(format!("goal not walkable on {}", spec.scenario_id).into());
+        return Err(ArtifactDataError::contract(
+            crate::ArtifactContractKind::OutOfBounds,
+            format!("goal not walkable on {}", spec.scenario_id),
+        ));
     }
     let agent_starts: Vec<Point> = spec
         .agent_starts
@@ -420,18 +443,23 @@ fn materialize_flow_scenario(spec: FlowScenarioSpec) -> Result<FlowFieldScenario
         .collect();
     for (i, start) in agent_starts.iter().enumerate() {
         if !grid.is_walkable(*start) {
-            return Err(format!("agent_starts[{i}] not walkable on {}", spec.scenario_id).into());
+            return Err(ArtifactDataError::contract(
+                crate::ArtifactContractKind::OutOfBounds,
+                format!("agent_starts[{i}] not walkable on {}", spec.scenario_id),
+            ));
         }
     }
 
     let field = FlowFieldBuilder::new().preprocess(&grid, goal)?;
     for start in &agent_starts {
         if field.integration_at(*start).is_none() {
-            return Err(format!(
-                "agent at {:?} cannot reach goal on {}",
-                start, spec.scenario_id
-            )
-            .into());
+            return Err(ArtifactDataError::contract(
+                crate::ArtifactContractKind::InconsistentData,
+                format!(
+                    "agent at {:?} cannot reach goal on {}",
+                    start, spec.scenario_id
+                ),
+            ));
         }
     }
 
@@ -491,6 +519,29 @@ mod tests {
             field.sample_path(Point::new(3, 0)),
             Err(GridSearchError::InvalidStart {
                 point: Point::new(3, 0),
+            })
+        );
+    }
+
+    #[test]
+    fn limited_sample_reports_truncation_instead_of_no_path() {
+        let grid = Grid::new(4, 1).unwrap();
+        let field = FlowFieldBuilder::new()
+            .preprocess(&grid, Point::new(3, 0))
+            .unwrap();
+
+        assert_eq!(
+            field.sample_path_limited(Point::new(0, 0), 0),
+            Err(GridSearchError::StepLimitReached {
+                max_steps: 0,
+                reached: Point::new(0, 0),
+            })
+        );
+        assert_eq!(
+            field.sample_path_limited(Point::new(0, 0), 2),
+            Err(GridSearchError::StepLimitReached {
+                max_steps: 2,
+                reached: Point::new(2, 0),
             })
         );
     }

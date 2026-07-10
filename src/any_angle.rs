@@ -7,7 +7,11 @@ use serde::Deserialize;
 use std::{error::Error, fmt};
 
 use crate::{
-    error::ArtifactLoadError, grid::Grid, point::Point, polygonal::Point2, search::SearchOutcome,
+    error::{ArtifactDataError, ArtifactLoadError},
+    grid::Grid,
+    point::Point,
+    polygonal::Point2,
+    search::SearchOutcome,
 };
 
 /// Embedded any-angle benchmark pack with prebuilt grids and requests.
@@ -49,21 +53,18 @@ pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, Artifact
     load_any_angle_benchmark_pack_from_str(include_str!(
         "../fixtures/any_angle_benchmark_pack_v0.toml"
     ))
-    .map_err(|error| {
-        ArtifactLoadError::materialization("any-angle benchmark pack", "scenario", error)
-    })
+    .map_err(ArtifactLoadError::any_angle)
 }
 
 fn load_any_angle_benchmark_pack_from_str(
     manifest: &str,
-) -> Result<AnyAngleBenchmarkPack, Box<dyn std::error::Error>> {
+) -> Result<AnyAngleBenchmarkPack, ArtifactDataError> {
     let pack: AnyAngleBenchmarkPackManifest = toml::from_str(manifest)?;
     if pack.format_version != 1 {
-        return Err(format!(
-            "unexpected any-angle benchmark-pack format version: {}",
-            pack.format_version
-        )
-        .into());
+        return Err(ArtifactDataError::contract(
+            crate::ArtifactContractKind::UnsupportedVersion,
+            format!("any-angle benchmark-pack version {}", pack.format_version),
+        ));
     }
 
     let scenarios = pack
@@ -102,7 +103,7 @@ struct AnyAngleBenchmarkScenarioSpec {
 
 fn build_benchmark_scenario(
     spec: AnyAngleBenchmarkScenarioSpec,
-) -> Result<AnyAngleBenchmarkScenario, Box<dyn std::error::Error>> {
+) -> Result<AnyAngleBenchmarkScenario, ArtifactDataError> {
     let mut grid = Grid::new(spec.width, spec.height)?;
     for blocked in spec.blocked_cells {
         grid.set_cell(

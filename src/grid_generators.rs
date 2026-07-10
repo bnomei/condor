@@ -3,9 +3,8 @@
 //! Mutates an existing open [`Grid`] in place: warehouse aisles and room/corridor
 //! partitions used by deterministic generators, not public map formats.
 
-use std::error::Error;
-
 use crate::{
+    ArtifactDataError,
     grid::{Cell, Grid},
     point::Point,
 };
@@ -15,9 +14,12 @@ pub(crate) fn apply_warehouse_aisles(
     grid: &mut Grid,
     aisle_spacing: usize,
     cross_aisle_spacing: usize,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<(), ArtifactDataError> {
     if aisle_spacing == 0 || cross_aisle_spacing == 0 {
-        return Err("warehouse aisle spacings must be non-zero".into());
+        return Err(ArtifactDataError::contract(
+            crate::ArtifactContractKind::InvalidValue,
+            "warehouse aisle spacings must be non-zero",
+        ));
     }
     let width = grid.width();
     let height = grid.height();
@@ -37,9 +39,12 @@ pub(crate) fn apply_rooms_and_corridors(
     grid: &mut Grid,
     partition_spacing: usize,
     gap_width: usize,
-) -> Result<(), Box<dyn Error>> {
+) -> Result<(), ArtifactDataError> {
     if partition_spacing == 0 {
-        return Err("partition_spacing must be non-zero".into());
+        return Err(ArtifactDataError::contract(
+            crate::ArtifactContractKind::InvalidValue,
+            "partition_spacing must be non-zero",
+        ));
     }
     let width = grid.width();
     let height = grid.height();

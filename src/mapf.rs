@@ -5,14 +5,11 @@
 //! agents are planned in problem order within an inclusive `max_timesteps` horizon,
 //! then paths are padded to `max_timesteps + 1` positions (wait-in-place after arrival).
 
-use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
-    error::Error,
-};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::Deserialize;
 
-use crate::{ArtifactLoadError, Cell, Grid, Point};
+use crate::{ArtifactDataError, ArtifactLoadError, Cell, Grid, Point};
 
 const MAPF_MANIFEST: &str = include_str!("../fixtures/mapf_fixture_pack_v0.toml");
 
@@ -483,8 +480,7 @@ pub struct MapfFixturePack {
 /// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
 /// fixture violates the MAPF data contract.
 pub fn load_mapf_fixture_pack() -> Result<MapfFixturePack, ArtifactLoadError> {
-    load_mapf_fixture_pack_from_str(MAPF_MANIFEST)
-        .map_err(|error| ArtifactLoadError::materialization("MAPF fixture pack", "fixture", error))
+    load_mapf_fixture_pack_from_str(MAPF_MANIFEST).map_err(ArtifactLoadError::mapf)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -831,17 +827,19 @@ fn metrics_for(
     }
 }
 
-fn load_mapf_fixture_pack_from_str(manifest: &str) -> Result<MapfFixturePack, Box<dyn Error>> {
+fn load_mapf_fixture_pack_from_str(manifest: &str) -> Result<MapfFixturePack, ArtifactDataError> {
     let pack: FixturePackSpec = toml::from_str(manifest)?;
     if pack.format_version != 1 {
-        return Err(format!(
-            "unexpected MAPF fixture-pack format version: {}",
-            pack.format_version
-        )
-        .into());
+        return Err(ArtifactDataError::contract(
+            crate::ArtifactContractKind::UnsupportedVersion,
+            format!("MAPF fixture-pack version {}", pack.format_version),
+        ));
     }
     if pack.pack_id.trim().is_empty() {
-        return Err("MAPF fixture-pack id must not be empty".into());
+        return Err(ArtifactDataError::contract(
+            crate::ArtifactContractKind::EmptyIdentifier,
+            "MAPF fixture-pack id",
+        ));
     }
 
     let fixtures = pack
@@ -857,23 +855,27 @@ fn load_mapf_fixture_pack_from_str(manifest: &str) -> Result<MapfFixturePack, Bo
     })
 }
 
-fn build_fixture(spec: FixtureSpec) -> Result<MapfFixture, Box<dyn Error>> {
+fn build_fixture(spec: FixtureSpec) -> Result<MapfFixture, ArtifactDataError> {
     if spec.movement_model != "4-way-with-wait" {
-        return Err(format!(
-            "MAPF fixture '{}' uses unsupported movement model '{}'",
-            spec.fixture_id, spec.movement_model
-        )
-        .into());
+        return Err(ArtifactDataError::contract(
+            crate::ArtifactContractKind::InvalidValue,
+            format!(
+                "MAPF fixture '{}' uses unsupported movement model '{}'",
+                spec.fixture_id, spec.movement_model
+            ),
+        ));
     }
 
     let mut grid = Grid::new(spec.width, spec.height)?;
     for blocked in spec.blocked {
         if grid.set_cell(point(blocked), Cell::Blocked).is_err() {
-            return Err(format!(
-                "MAPF fixture '{}' has out-of-bounds blocked cell {:?}",
-                spec.fixture_id, blocked
-            )
-            .into());
+            return Err(ArtifactDataError::contract(
+                crate::ArtifactContractKind::OutOfBounds,
+                format!(
+                    "MAPF fixture '{}' has out-of-bounds blocked cell {:?}",
+                    spec.fixture_id, blocked
+                ),
+            ));
         }
     }
 

@@ -4,11 +4,9 @@
 //! welded across cells; `triangle_to_cell` maps each output triangle back to its
 //! source cell index.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
-
 use glam::Vec2;
 use polyanya::{Mesh as ExternalMesh, Trimesh};
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{Navmesh, Point2};
 
@@ -16,32 +14,17 @@ const EPSILON: f64 = 1e-9;
 const KEY_SCALE: f64 = 1_000_000_000.0;
 
 /// Failure while adapting or validating a navmesh for Polyanya.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum PolyanyaMeshAdapterError {
+    #[error("navmesh cell {cell_index} degenerates during mesh adaptation")]
     DegenerateCell { cell_index: usize },
-    ExternalMesh(polyanya::MeshError),
-}
-
-impl fmt::Display for PolyanyaMeshAdapterError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::DegenerateCell { cell_index } => {
-                write!(
-                    formatter,
-                    "navmesh cell {cell_index} degenerates during mesh adaptation"
-                )
-            }
-            Self::ExternalMesh(error) => error.fmt(formatter),
-        }
-    }
-}
-
-impl std::error::Error for PolyanyaMeshAdapterError {}
-
-impl From<polyanya::MeshError> for PolyanyaMeshAdapterError {
-    fn from(error: polyanya::MeshError) -> Self {
-        Self::ExternalMesh(error)
-    }
+    #[error("{0}")]
+    ExternalMesh(
+        #[from]
+        #[source]
+        polyanya::MeshError,
+    ),
 }
 
 /// Intermediate triangle mesh plus per-triangle source-cell mapping.
@@ -53,6 +36,12 @@ pub struct PolyanyaMeshAdapter {
 }
 
 impl PolyanyaMeshAdapter {
+    /// Triangulates every navmesh cell while retaining its source-cell mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PolyanyaMeshAdapterError::DegenerateCell`] when a cell
+    /// collapses during conversion to Polyanya's `f32` geometry.
     pub fn from_navmesh(navmesh: &Navmesh) -> Result<Self, PolyanyaMeshAdapterError> {
         let mut vertices = Vec::new();
         let mut triangles = Vec::new();
@@ -95,6 +84,12 @@ impl PolyanyaMeshAdapter {
         })
     }
 
+    /// Validates and converts the intermediate triangles into a Polyanya mesh.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PolyanyaMeshAdapterError::ExternalMesh`] with the original
+    /// [`polyanya::MeshError`] as its source when Polyanya rejects the mesh.
     pub fn into_external_mesh(self) -> Result<ExternalMesh, PolyanyaMeshAdapterError> {
         Trimesh {
             vertices: self.vertices,

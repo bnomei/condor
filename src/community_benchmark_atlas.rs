@@ -316,7 +316,7 @@ impl CommunityBenchmarkAtlas {
             .iter()
             .map(|scenario| {
                 let family = find_family(scenario.family.as_str()).ok_or_else(|| {
-                    crate::ArtifactLoadError::invalid(
+                    crate::ArtifactLoadError::invalid_benchmark(
                         "community benchmark atlas",
                         format!(
                             "scenario '{}' references unknown community family '{}'",

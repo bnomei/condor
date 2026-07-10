@@ -162,3 +162,17 @@ fn adapter_reports_degenerate_cell_when_f32_quantization_collapses_triangles() {
         Err(other) => panic!("expected DegenerateCell, got {other:?}"),
     }
 }
+
+#[test]
+fn adapter_external_mesh_error_preserves_polyanya_source() {
+    use condor::navmesh::adapter::PolyanyaMeshAdapterError;
+    use std::error::Error as _;
+
+    let error = PolyanyaMeshAdapterError::from(polyanya::MeshError::EmptyMesh);
+    let source = error
+        .source()
+        .expect("external mesh error keeps its source");
+
+    assert_eq!(source.to_string(), "The mesh is empty");
+    assert_eq!(error.to_string(), source.to_string());
+}

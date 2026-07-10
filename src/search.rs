@@ -73,12 +73,13 @@ impl<P, S> SearchOutcome<P, S> {
     }
 }
 
-/// Request rejected before search: start or goal is blocked or out of bounds.
+/// Failure to execute a grid search request.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GridSearchError {
     InvalidStart { point: Point },
     InvalidGoal { point: Point },
+    StepLimitReached { max_steps: usize, reached: Point },
 }
 
 impl fmt::Display for GridSearchError {
@@ -86,6 +87,10 @@ impl fmt::Display for GridSearchError {
         match self {
             Self::InvalidStart { point } => write!(formatter, "invalid start point: {point:?}"),
             Self::InvalidGoal { point } => write!(formatter, "invalid goal point: {point:?}"),
+            Self::StepLimitReached { max_steps, reached } => write!(
+                formatter,
+                "search stopped after {max_steps} steps at {reached:?} before reaching the goal"
+            ),
         }
     }
 }

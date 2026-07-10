@@ -15,12 +15,11 @@
 //!
 //! Oversized dimensions or overlong lines fail before buffering the full row.
 
-use std::error::Error;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-use crate::{ArtifactLoadError, Cell, Grid, Point, SearchRequest};
+use crate::{ArtifactDataError, ArtifactLoadError, Cell, Grid, Point, SearchRequest};
 
 const MAX_ATLAS_HEADER_LINE_BYTES: usize = 1 << 10;
 
@@ -31,7 +30,7 @@ const MAX_ATLAS_SCENARIO_LINE_BYTES: usize = 1 << 13;
 fn read_capped_line<R: BufRead>(
     reader: &mut R,
     max_bytes: usize,
-) -> Result<Option<String>, Box<dyn Error>> {
+) -> Result<Option<String>, ArtifactDataError> {
     let mut buf: Vec<u8> = Vec::new();
 
     loop {
@@ -64,15 +63,18 @@ fn read_capped_line<R: BufRead>(
     }
 }
 
-fn finish_capped_line(mut buf: Vec<u8>) -> Result<String, Box<dyn Error>> {
+fn finish_capped_line(mut buf: Vec<u8>) -> Result<String, ArtifactDataError> {
     if buf.last() == Some(&b'\r') {
         buf.pop();
     }
     Ok(String::from_utf8(buf)?)
 }
 
-fn line_too_long_error(max_bytes: usize) -> Box<dyn Error> {
-    format!("atlas line exceeds the maximum of {max_bytes} bytes").into()
+fn line_too_long_error(max_bytes: usize) -> ArtifactDataError {
+    ArtifactDataError::contract(
+        crate::ArtifactContractKind::OutOfBounds,
+        format!("atlas line exceeds the maximum of {max_bytes} bytes"),
+    )
 }
 
 /// Parsed Moving AI `.map` grid with enforced dimension and line-size caps.
@@ -100,12 +102,10 @@ impl AtlasMap {
     /// Returns [`ArtifactLoadError`] for I/O, decoding, header, dimension, or
     /// grid materialization failures.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, ArtifactLoadError> {
-        Self::load_inner(path).map_err(|error| {
-            ArtifactLoadError::materialization("Moving AI map", "map decoding", error)
-        })
+        Self::load_inner(path).map_err(ArtifactLoadError::atlas)
     }
 
-    fn load_inner(path: impl AsRef<Path>) -> Result<Self, Box<dyn Error>> {
+    fn load_inner(path: impl AsRef<Path>) -> Result<Self, ArtifactDataError> {
         let file = File::open(resolve_repo_path(path))?;
         let mut reader = BufReader::new(file);
 
@@ -120,11 +120,21 @@ impl AtlasMap {
 
             match parts[0] {
                 "height" => {
-                    let value = parts.get(1).ok_or("map height header is missing a value")?;
+                    let value = parts.get(1).ok_or_else(|| {
+                        ArtifactDataError::contract(
+                            crate::ArtifactContractKind::MissingRequiredField,
+                            "map height header is missing a value",
+                        )
+                    })?;
                     height = value.parse()?;
                 }
                 "width" => {
-                    let value = parts.get(1).ok_or("map width header is missing a value")?;
+                    let value = parts.get(1).ok_or_else(|| {
+                        ArtifactDataError::contract(
+                            crate::ArtifactContractKind::MissingRequiredField,
+                            "map width header is missing a value",
+                        )
+                    })?;
                     width = value.parse()?;
                 }
                 "map" => break,
@@ -134,24 +144,34 @@ impl AtlasMap {
         }
 
         if width == 0 || height == 0 {
-            return Err("invalid map dimensions".into());
+            return Err(ArtifactDataError::contract(
+                crate::ArtifactContractKind::OutOfBounds,
+                "map dimensions must be non-zero",
+            ));
         }
         if width > Self::MAX_MAP_DIMENSION || height > Self::MAX_MAP_DIMENSION {
-            return Err(format!(
-                "map dimensions {width}x{height} exceed the maximum of {}",
-                Self::MAX_MAP_DIMENSION
-            )
-            .into());
+            return Err(ArtifactDataError::contract(
+                crate::ArtifactContractKind::OutOfBounds,
+                format!(
+                    "map dimensions {width}x{height} exceed the maximum of {}",
+                    Self::MAX_MAP_DIMENSION
+                ),
+            ));
         }
-        let cell_count = width
-            .checked_mul(height)
-            .ok_or("map cell count overflows usize")?;
-        if cell_count > Self::MAX_MAP_CELLS {
-            return Err(format!(
-                "map cell count {cell_count} exceeds the maximum of {}",
-                Self::MAX_MAP_CELLS
+        let cell_count = width.checked_mul(height).ok_or_else(|| {
+            ArtifactDataError::contract(
+                crate::ArtifactContractKind::OutOfBounds,
+                "map cell count overflows usize",
             )
-            .into());
+        })?;
+        if cell_count > Self::MAX_MAP_CELLS {
+            return Err(ArtifactDataError::contract(
+                crate::ArtifactContractKind::OutOfBounds,
+                format!(
+                    "map cell count {cell_count} exceeds the maximum of {}",
+                    Self::MAX_MAP_CELLS
+                ),
+            ));
         }
 
         let mut grid = Grid::new(width, height)?;
@@ -159,11 +179,18 @@ impl AtlasMap {
             .saturating_mul(4)
             .saturating_add(ATLAS_MAP_ROW_BYTE_SLACK);
         for y in 0..height {
-            let line = read_capped_line(&mut reader, max_row_bytes)?
-                .ok_or("unexpected end of map file")?;
+            let line = read_capped_line(&mut reader, max_row_bytes)?.ok_or_else(|| {
+                ArtifactDataError::contract(
+                    crate::ArtifactContractKind::MissingRequiredField,
+                    "unexpected end of map file",
+                )
+            })?;
             let chars: Vec<char> = line.chars().collect();
             if chars.len() < width {
-                return Err(format!("map line {y} is too short").into());
+                return Err(ArtifactDataError::contract(
+                    crate::ArtifactContractKind::InconsistentData,
+                    format!("map line {y} is too short"),
+                ));
             }
 
             for (x, &c) in chars.iter().enumerate().take(width) {
@@ -207,28 +234,45 @@ impl AtlasScenario {
     /// Returns [`ArtifactLoadError`] for I/O, decoding, bounds, or field parsing
     /// failures in the selected scenario line.
     pub fn load_line(path: impl AsRef<Path>, line_index: usize) -> Result<Self, ArtifactLoadError> {
-        Self::load_line_inner(path, line_index).map_err(|error| {
-            ArtifactLoadError::materialization("Moving AI scenario", "scenario decoding", error)
-        })
+        Self::load_line_inner(path, line_index).map_err(ArtifactLoadError::atlas)
     }
 
-    fn load_line_inner(path: impl AsRef<Path>, line_index: usize) -> Result<Self, Box<dyn Error>> {
+    fn load_line_inner(
+        path: impl AsRef<Path>,
+        line_index: usize,
+    ) -> Result<Self, ArtifactDataError> {
         let file = File::open(resolve_repo_path(path))?;
         let mut reader = BufReader::new(file);
 
-        read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?
-            .ok_or("empty scenario file")?;
+        read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?.ok_or_else(|| {
+            ArtifactDataError::contract(
+                crate::ArtifactContractKind::EmptyCollection,
+                "empty scenario file",
+            )
+        })?;
 
         for _ in 0..line_index {
-            read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?
-                .ok_or("scenario line index out of bounds")?;
+            read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?.ok_or_else(|| {
+                ArtifactDataError::contract(
+                    crate::ArtifactContractKind::OutOfBounds,
+                    "scenario line index out of bounds",
+                )
+            })?;
         }
 
-        let line = read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?
-            .ok_or("scenario line index out of bounds")?;
+        let line =
+            read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?.ok_or_else(|| {
+                ArtifactDataError::contract(
+                    crate::ArtifactContractKind::OutOfBounds,
+                    "scenario line index out of bounds",
+                )
+            })?;
         let parts: Vec<&str> = line.split_whitespace().collect();
         if parts.len() < 9 {
-            return Err("invalid scenario line format".into());
+            return Err(ArtifactDataError::contract(
+                crate::ArtifactContractKind::InconsistentData,
+                "scenario line must contain at least nine fields",
+            ));
         }
 
         let startx: usize = parts[4].parse()?;

@@ -116,7 +116,7 @@ pub use continuous::{
     PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchError, PolygonSearchResult,
     PolygonSearchStats,
 };
-pub use error::ArtifactLoadError;
+pub use error::{ArtifactContractKind, ArtifactDataError, ArtifactLoadError};
 pub use flow_field::{
     FlowDirection, FlowFieldBuildError, FlowFieldBuilder, FlowFieldScenario, FlowFieldStoryPack,
     PreparedFlowField, load_flow_field_story_pack,
@@ -145,9 +145,9 @@ pub use path::{Path, PathBuildError};
 pub use point::Point;
 pub use polyanya::Polyanya;
 pub use polygonal::{
-    NoPathProof, Point2, Polygon, PolygonScene, PolygonScenePack, PolygonScenePackKind,
-    PolygonSearchRequest, SeparationAxis, WorldBounds, load_polygon_scene_pack,
-    load_polygon_scene_stress_pack,
+    NoPathProof, Point2, Polygon, PolygonEndpoint, PolygonScene, PolygonScenePack,
+    PolygonScenePackKind, PolygonSearchRequest, PolygonValidationError, SeparationAxis,
+    WorldBounds, load_polygon_scene_pack, load_polygon_scene_stress_pack,
 };
 pub use preprocessed_grid::{
     PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,

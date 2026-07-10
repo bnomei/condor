@@ -191,7 +191,10 @@ fn shortest_interpolated_path(
     }
     path_points.reverse();
 
-    let path = InterpolatedPath::from_points_on_grid(grid, path_points, cost_model)?;
+    let path = match InterpolatedPath::from_points_on_grid(grid, path_points, cost_model) {
+        Ok(path) => path,
+        Err(_) => return None,
+    };
     Some((path, visited_nodes))
 }
 

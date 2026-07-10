@@ -1,11 +1,64 @@
 use condor::{
     Cell, FieldDStar, Grid, InterpolatedGridReplanner, InterpolatedMovingGoalReplanner,
-    InterpolatedPath, InterpolatedPathOutcome, InterpolatedPathOutcomeKind,
-    InterpolatedSearchError, InterpolatedSearchRequest, InterpolatedSearchStats,
-    InterpolatedTraversalCostModel, Point, Point2, SearchOutcome, interpolated_path_cost,
+    InterpolatedPath, InterpolatedPathBuildError, InterpolatedPathOutcome,
+    InterpolatedPathOutcomeKind, InterpolatedSearchError, InterpolatedSearchRequest,
+    InterpolatedSearchStats, InterpolatedTraversalCostModel, Point, Point2, SearchOutcome,
+    interpolated_path_cost,
 };
 
 const EPSILON: f64 = 1e-9;
+
+#[test]
+fn on_grid_path_build_reports_precise_validation_variants() {
+    let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+    let cost_model = InterpolatedTraversalCostModel::CellLengthWeightedV0;
+
+    assert_eq!(
+        InterpolatedPath::from_points_on_grid(&grid, Vec::new(), cost_model),
+        Err(InterpolatedPathBuildError::Empty)
+    );
+
+    let non_finite = Point2::new(f64::NAN, 0.5);
+    assert!(matches!(
+        InterpolatedPath::from_points_on_grid(&grid, vec![non_finite], cost_model),
+        Err(InterpolatedPathBuildError::NonFinitePoint { index: 0, point })
+            if point.x.is_nan() && point.y == 0.5
+    ));
+
+    let outside = Point2::new(3.0, 0.5);
+    assert_eq!(
+        InterpolatedPath::from_points_on_grid(&grid, vec![outside], cost_model),
+        Err(InterpolatedPathBuildError::PointOutOfGrid {
+            index: 0,
+            point: outside,
+            width: 3,
+            height: 1,
+        })
+    );
+
+    grid.set_cell(Point::new(1, 0), Cell::Blocked)
+        .expect("blocked test cell should be valid");
+    let blocked = Point2::new(1.5, 0.5);
+    assert_eq!(
+        InterpolatedPath::from_points_on_grid(&grid, vec![blocked], cost_model),
+        Err(InterpolatedPathBuildError::PointNotWalkable {
+            index: 0,
+            point: blocked,
+            cell: Point::new(1, 0),
+        })
+    );
+
+    let start = Point2::new(0.5, 0.5);
+    let end = Point2::new(2.5, 0.5);
+    assert_eq!(
+        InterpolatedPath::from_points_on_grid(&grid, vec![start, end], cost_model),
+        Err(InterpolatedPathBuildError::SegmentNotWalkable {
+            index: 0,
+            start,
+            end,
+        })
+    );
+}
 
 #[test]
 fn shared_result_surface_classifies_all_interpolated_outcomes() {

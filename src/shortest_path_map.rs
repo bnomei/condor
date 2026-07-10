@@ -290,7 +290,7 @@ mod tests {
             error,
             crate::PolygonShortestPathMapBuildError::InvalidScene {
                 source: crate::polygonal::PolygonValidationError::EndpointNotTraversable {
-                    endpoint: "source",
+                    endpoint: crate::polygonal::PolygonEndpoint::Source,
                     point: Point2::new(5.0, 0.0),
                 },
             }
