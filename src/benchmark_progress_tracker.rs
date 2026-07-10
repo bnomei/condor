@@ -463,8 +463,12 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
         atlas_family_id: None,
         atlas_source_name: None,
         atlas_provenance: None,
-        standing_summary: Some("Foundation report records the pass-through baseline contract."),
-        gap_note: None,
+        standing_summary: Some(
+            "Foundation + story multi-query amortization captures exist; no acceleration claim.",
+        ),
+        gap_note: Some(
+            "Story multi-query: static-prepared-grid-story-multi-query-v0.json (capture_preprocessed_grid_multi_query_report).",
+        ),
         rationale: "The preprocessed-grid report records the pass-through static baseline without claiming acceleration.",
     },
     BenchmarkProgressRow {
@@ -481,12 +485,12 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "Correctness-first subgoal-graph foundation is capture-only without acceleration claims.",
+            "A*-matched costs on starter and story multi-query; lab sizes do not justify acceleration claims.",
         ),
         gap_note: Some(
-            "Promote acceleration claims only after atlas/community large-map evidence.",
+            "See static-prepared-grid-story-multi-query-v0.json; promote acceleration only after larger multi-query evidence.",
         ),
-        rationale: "SubgoalGraphBuilder implements PreprocessedGridBuilder with A*-matched path costs on starter scenarios.",
+        rationale: "SubgoalGraphBuilder implements PreprocessedGridBuilder with A*-matched path costs on starter and story multi-query scenarios.",
     },
     BenchmarkProgressRow {
         row_id: "grid-hpa-star-consumer",
@@ -502,9 +506,11 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "Foundation report labels HPA* as the first prepared-grid consumer.",
+            "First prepared-grid consumer; story multi-query shows path costs can diverge from A*.",
         ),
-        gap_note: None,
+        gap_note: Some(
+            "Not an optimal drop-in for all story maps; see static-prepared-grid-story-multi-query-v0.json.",
+        ),
         rationale: "The report labels HPA* separately as a concrete prepared-grid consumer, not broad prepared-grid acceleration coverage.",
     },
     BenchmarkProgressRow {

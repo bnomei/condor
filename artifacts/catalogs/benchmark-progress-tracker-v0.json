@@ -150,8 +150,8 @@
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "Foundation report labels HPA* as the first prepared-grid consumer.",
-      "gap_note": null,
+      "standing_summary": "First prepared-grid consumer; story multi-query shows path costs can diverge from A*.",
+      "gap_note": "Not an optimal drop-in for all story maps; see static-prepared-grid-story-multi-query-v0.json.",
       "rationale": "The report labels HPA* separately as a concrete prepared-grid consumer, not broad prepared-grid acceleration coverage."
     },
     {
@@ -188,8 +188,8 @@
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "Foundation report records the pass-through baseline contract.",
-      "gap_note": null,
+      "standing_summary": "Foundation + story multi-query amortization captures exist; no acceleration claim.",
+      "gap_note": "Story multi-query: static-prepared-grid-story-multi-query-v0.json (capture_preprocessed_grid_multi_query_report).",
       "rationale": "The preprocessed-grid report records the pass-through static baseline without claiming acceleration."
     },
     {
@@ -245,9 +245,9 @@
         "atlas_source_name": null,
         "atlas_provenance": null
       },
-      "standing_summary": "Correctness-first subgoal-graph foundation is capture-only without acceleration claims.",
-      "gap_note": "Promote acceleration claims only after atlas/community large-map evidence.",
-      "rationale": "SubgoalGraphBuilder implements PreprocessedGridBuilder with A*-matched path costs on starter scenarios."
+      "standing_summary": "A*-matched costs on starter and story multi-query; lab sizes do not justify acceleration claims.",
+      "gap_note": "See static-prepared-grid-story-multi-query-v0.json; promote acceleration only after larger multi-query evidence.",
+      "rationale": "SubgoalGraphBuilder implements PreprocessedGridBuilder with A*-matched path costs on starter and story multi-query scenarios."
     },
     {
       "row_id": "grid-weighted-dijkstra",
