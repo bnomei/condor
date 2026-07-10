@@ -82,7 +82,7 @@ fn checked_in_story_prep_multi_query_artifact_exists_and_lists_warehouse() {
 }
 
 #[test]
-fn story_prep_multi_query_stress_open_field_128_capture() {
+fn story_prep_multi_query_stress_open_field_and_warehouse_scale_capture() {
     let output_path = temp_output_path();
     capture_preprocessed_grid_multi_query_report::capture_report_with_options(true, &output_path)
         .expect("stress multi-query prep capture should succeed");
@@ -94,19 +94,36 @@ fn story_prep_multi_query_stress_open_field_128_capture() {
         "story-stress-multi-query-amortization"
     );
     let maps = report["maps"].as_array().expect("maps");
-    assert_eq!(maps.len(), 1);
-    assert_eq!(maps[0]["map_id"], "open-field-128");
-    assert_eq!(maps[0]["family"], "story-open-field-stress");
+    assert_eq!(maps.len(), 2, "open-field-128 stress + warehouse-128 scale");
+
+    let open = maps
+        .iter()
+        .find(|m| m["map_id"] == "open-field-128")
+        .expect("open-field-128");
+    assert_eq!(open["family"], "story-open-field-stress");
     assert!(
-        maps[0]["query_count"].as_u64().unwrap() >= 32,
+        open["query_count"].as_u64().unwrap() >= 32,
         "stress open-field-128 should have ≥32 multi-query samples"
     );
-    for lane in maps[0]["lanes"].as_array().expect("lanes") {
-        assert_eq!(
-            lane["cost_matches_online_astar"], true,
-            "{} costs must match A*",
-            lane["evidence_lane"]
-        );
+
+    let warehouse = maps
+        .iter()
+        .find(|m| m["map_id"] == "warehouse-128x96-a8")
+        .expect("warehouse scale map");
+    assert_eq!(warehouse["family"], "story-warehouse-stress");
+    assert!(
+        warehouse["query_count"].as_u64().unwrap() >= 64,
+        "warehouse prep-scale should have ≥64 multi-query samples"
+    );
+
+    for map in maps {
+        for lane in map["lanes"].as_array().expect("lanes") {
+            assert_eq!(
+                lane["cost_matches_online_astar"], true,
+                "{} on {} costs must match A*",
+                lane["evidence_lane"], map["map_id"]
+            );
+        }
     }
 
     let checked = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -115,8 +132,33 @@ fn story_prep_multi_query_stress_open_field_128_capture() {
         checked.exists(),
         "checked-in stress multi-query prep artifact missing (re-run capture -- stress)"
     );
+    let checked_raw = fs::read_to_string(&checked).expect("checked-in stress report");
+    let checked_report: Value = serde_json::from_str(&checked_raw).expect("parse checked-in");
+    let checked_maps = checked_report["maps"].as_array().expect("maps");
+    assert!(
+        checked_maps
+            .iter()
+            .any(|m| m["map_id"] == "warehouse-128x96-a8" && m["query_count"] == 64),
+        "checked-in stress multi-query artifact must include warehouse-128×96 × 64"
+    );
 
     fs::remove_file(output_path).expect("temp removable");
+}
+
+#[test]
+fn prep_grid_scale_pack_loads_warehouse_64_queries() {
+    let pack = condor::benchmark_scenario_pack::load_prep_grid_scale_pack()
+        .expect("prep grid scale pack should load");
+    assert_eq!(pack.pack_id, "prep-grid-scale-pack-v0-alpha");
+    assert_eq!(pack.scenarios.len(), 64);
+    assert!(
+        pack.scenarios
+            .iter()
+            .all(|s| s.family == "story-warehouse-stress"
+                && s.map_id.as_deref() == Some("warehouse-128x96-a8")
+                && s.width == 128
+                && s.height == 96)
+    );
 }
 
 fn temp_output_path() -> PathBuf {

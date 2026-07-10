@@ -14,6 +14,7 @@
 //! | `CommunityDerived` | `community_benchmark_derived_scenario_pack_v0.toml` |
 //! | `StoryGridLab` | `story_grid_lab_pack_v0.toml` |
 //! | `StoryWeightedLab` | `story_weighted_lab_pack_v0.toml` |
+//! | `PrepGridScale` | `prep_grid_scale_pack_v0.toml` |
 //!
 //! # Filesystem boundary
 //!
@@ -35,6 +36,7 @@ const COMMUNITY_DERIVED_MANIFEST: &str =
 const STORY_GRID_LAB_MANIFEST: &str = include_str!("../fixtures/story_grid_lab_pack_v0.toml");
 const STORY_WEIGHTED_LAB_MANIFEST: &str =
     include_str!("../fixtures/story_weighted_lab_pack_v0.toml");
+const PREP_GRID_SCALE_MANIFEST: &str = include_str!("../fixtures/prep_grid_scale_pack_v0.toml");
 
 /// Selects which embedded scenario-pack manifest to load.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +49,8 @@ pub enum ScenarioPackKind {
     StoryGridLab,
     /// Multi-query weighted story lab pack (corpus S2).
     StoryWeightedLab,
+    /// Prepared-grid multi-query scale pack (corpus S4; capture-only).
+    PrepGridScale,
 }
 
 impl ScenarioPackKind {
@@ -59,6 +63,7 @@ impl ScenarioPackKind {
             Self::CommunityDerived => load_community_benchmark_derived_scenario_pack(),
             Self::StoryGridLab => load_story_grid_lab_pack(),
             Self::StoryWeightedLab => load_story_weighted_lab_pack(),
+            Self::PrepGridScale => load_prep_grid_scale_pack(),
         }
     }
 }
@@ -196,6 +201,13 @@ pub fn load_story_grid_lab_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error
 /// Loads the multi-query weighted story lab pack (corpus S2).
 pub fn load_story_weighted_lab_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
     load_scenario_pack_from_str(STORY_WEIGHTED_LAB_MANIFEST)
+}
+
+/// Loads the prepared-grid multi-query scale pack (corpus S4 warehouse scale).
+///
+/// Capture-only amortization probe; not wired into Criterion story-grid Covered rows.
+pub fn load_prep_grid_scale_pack() -> Result<BenchmarkScenarioPack, Box<dyn Error>> {
+    load_scenario_pack_from_str(PREP_GRID_SCALE_MANIFEST)
 }
 
 /// Loads the community-atlas-derived local fixture scenario pack.

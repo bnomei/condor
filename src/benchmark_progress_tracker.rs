@@ -467,7 +467,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
             "Foundation + story multi-query amortization captures exist; no acceleration claim.",
         ),
         gap_note: Some(
-            "Story multi-query: static-prepared-grid-story-multi-query-v0.json (capture_preprocessed_grid_multi_query_report).",
+            "Lab + S4 stress multi-query: open-field-128×32 and warehouse-128×96×64 (capture_preprocessed_grid_multi_query_report).",
         ),
         rationale: "The preprocessed-grid report records the pass-through static baseline without claiming acceleration.",
     },
@@ -485,10 +485,10 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "A*-matched costs on starter and story multi-query; lab sizes do not justify acceleration claims.",
+            "A*-matched costs on starter and story multi-query; lab + S4 scale do not justify acceleration claims.",
         ),
         gap_note: Some(
-            "See static-prepared-grid-story-multi-query-v0.json; promote acceleration only after larger multi-query evidence.",
+            "See multi-query lab/stress artifacts; S4 warehouse-128×96×64 still no prep win vs online A*.",
         ),
         rationale: "SubgoalGraphBuilder implements PreprocessedGridBuilder with A*-matched path costs on starter and story multi-query scenarios.",
     },
@@ -506,10 +506,10 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 23] = [
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "First prepared-grid consumer; A*-matched costs on story lab maps after entrance densification.",
+            "First prepared-grid consumer; A*-matched costs on story lab + S4 scale after full-run entrances.",
         ),
         gap_note: Some(
-            "Story multi-query: static-prepared-grid-story-multi-query-v0.json; no lab-size acceleration claim.",
+            "Lab + open-field-128×32 + warehouse-128×96×64 multi-query; no acceleration claim (query stitch cost dominates).",
         ),
         rationale: "The report labels HPA* separately as a concrete prepared-grid consumer, not broad prepared-grid acceleration coverage.",
     },

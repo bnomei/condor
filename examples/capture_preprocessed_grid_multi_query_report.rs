@@ -10,6 +10,9 @@
 //! cargo run --example capture_preprocessed_grid_multi_query_report
 //! cargo run --example capture_preprocessed_grid_multi_query_report -- stress
 //! ```
+//!
+//! Stress mode merges story open-field-128 stress with the S4 prep scale pack
+//! (warehouse-128×96 × 64 queries).
 
 use std::{
     collections::BTreeMap,
@@ -23,11 +26,15 @@ use std::{
 use condor::{
     AStar, HPAStarBuilder, Pathfinder, PreparedGridSearch, PreprocessedGridBuilder,
     StaticPreparedGrid, SubgoalGraphBuilder,
-    benchmark_scenario_pack::{BenchmarkScenario, load_story_grid_lab_pack},
+    benchmark_scenario_pack::{
+        BenchmarkScenario, load_prep_grid_scale_pack, load_story_grid_lab_pack,
+    },
 };
 use serde::Serialize;
 
-const MANIFEST_PATH: &str = "fixtures/story_grid_lab_pack_v0.toml";
+const LAB_MANIFEST_PATH: &str = "fixtures/story_grid_lab_pack_v0.toml";
+const STRESS_MANIFEST_PATH: &str =
+    "fixtures/story_grid_lab_pack_v0.toml + fixtures/prep_grid_scale_pack_v0.toml";
 const HPA_STAR_CLUSTER_SIZE: usize = 8;
 
 #[derive(Debug, Serialize)]
@@ -104,23 +111,36 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
     capture_report_with_options(false, output_path)
 }
 
-/// Optional stress open-field-128 multi-query amortization capture.
+/// Optional stress multi-query amortization capture (open-field-128 + warehouse scale).
 pub fn capture_report_with_options(
     include_stress: bool,
     output_path: &Path,
 ) -> Result<(), Box<dyn Error>> {
-    let pack = load_story_grid_lab_pack()?;
-    let selected: Vec<&BenchmarkScenario> = pack
-        .scenarios
-        .iter()
-        .filter(|s| {
-            if include_stress {
-                s.family == "story-open-field-stress"
-            } else {
-                s.family != "story-open-field-stress"
-            }
-        })
-        .collect();
+    let (pack_id, manifest_path, owned_scenarios) = if include_stress {
+        let story = load_story_grid_lab_pack()?;
+        let scale = load_prep_grid_scale_pack()?;
+        let mut scenarios = story
+            .scenarios
+            .into_iter()
+            .filter(|s| s.family == "story-open-field-stress")
+            .collect::<Vec<_>>();
+        scenarios.extend(scale.scenarios);
+        (
+            "prep-grid-stress-multi-query-v0".to_string(),
+            STRESS_MANIFEST_PATH.to_string(),
+            scenarios,
+        )
+    } else {
+        let pack = load_story_grid_lab_pack()?;
+        let scenarios = pack
+            .scenarios
+            .into_iter()
+            .filter(|s| s.family != "story-open-field-stress")
+            .collect::<Vec<_>>();
+        (pack.pack_id, LAB_MANIFEST_PATH.to_string(), scenarios)
+    };
+
+    let selected: Vec<&BenchmarkScenario> = owned_scenarios.iter().collect();
 
     let mut by_map: BTreeMap<String, Vec<&BenchmarkScenario>> = BTreeMap::new();
     for scenario in selected {
@@ -176,7 +196,7 @@ pub fn capture_report_with_options(
         "story-lab-multi-query-amortization"
     };
     let amortization_claim = if include_stress {
-        "build once per stress map_id (open-field-128); sum query timings vs online A*; candid scale probe"
+        "build once per stress map_id (open-field-128 × 32 + warehouse-128×96 × 64); sum query timings vs online A*; candid S4 scale probe; no automatic acceleration claim"
     } else {
         "build once per map_id; sum query timings vs online A*; no automatic win claim on lab sizes"
     };
@@ -185,8 +205,8 @@ pub fn capture_report_with_options(
         format_version: 1,
         algorithm: "preprocessed-grid-multi-query".to_string(),
         baseline_algorithm: "astar".to_string(),
-        pack_id: pack.pack_id,
-        manifest_path: MANIFEST_PATH.to_string(),
+        pack_id,
+        manifest_path,
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
         evidence_role: evidence_role.to_string(),
         amortization_claim: amortization_claim.to_string(),

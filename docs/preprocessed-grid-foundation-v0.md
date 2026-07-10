@@ -67,7 +67,7 @@ baseline.
 
 ## Future Descendants
 
-### Story multi-query amortization (lab + stress open-field-128)
+### Story multi-query amortization (lab + S4 stress/scale)
 
 ```sh
 cargo run --example capture_preprocessed_grid_multi_query_report
@@ -75,14 +75,17 @@ cargo run --example capture_preprocessed_grid_multi_query_report -- stress
 ```
 
 - Lab: 6 multi-query `map_id` groups (`static-prepared-grid-story-multi-query-v0.json`)
-- Stress: open-field-128 with 32 queries
-  (`static-prepared-grid-story-multi-query-stress-v0.json`)
+- Stress/scale (`static-prepared-grid-story-multi-query-stress-v0.json`):
+  - open-field-128 × 32 queries (story stress slice)
+  - warehouse-128×96 × 64 queries (`fixtures/prep_grid_scale_pack_v0.toml`, S4)
 
 Candid takeaways:
 
-- Static prepared + subgoal + HPA\* (cluster_size=8, dense entrances): **cost-correct** vs A\*
-- Even at 128×128 with 32 queries, build+query totals still lose to online A\*
-  for HPA\*/subgoal (pass-through is ~parity). **No acceleration claim** at this scale.
+- Static prepared + subgoal + HPA\* (cluster_size=8, full-run entrances): **cost-correct** vs A\*
+- Even at open-field 128×128 / 32q and warehouse 128×96 / 64q, build+query totals
+  still lose to online A\* for HPA\* (query path stitching dominates) and often for
+  subgoal. Pass-through is ~parity. **No acceleration claim** at this scale;
+  scorecard stays correctness-first foundation until a measured win.
 
 Future prepared-grid descendants can implement the same neutral contract while
 keeping their family-specific internals private. Subgoal graphs, compressed path

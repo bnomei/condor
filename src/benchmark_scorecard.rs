@@ -196,7 +196,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
         artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: Some(
-            "Multi-query amortization: static-prepared-grid-story-multi-query-v0.json (lab) and static-prepared-grid-story-multi-query-stress-v0.json (open-field-128 × 32 queries).",
+            "Multi-query amortization: static-prepared-grid-story-multi-query-v0.json (lab) and static-prepared-grid-story-multi-query-stress-v0.json (open-field-128 × 32 + warehouse-128×96 × 64).",
         ),
         rationale: "The preprocessed-grid report records the pass-through static baseline as a contract proof without claiming acceleration.",
     },
@@ -206,7 +206,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
         artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: Some(
-            "Correctness-first foundation; A*-matched costs on story multi-query maps, but lab-size query totals do not justify an acceleration claim (see static-prepared-grid-story-multi-query-v0.json).",
+            "Correctness-first foundation; A*-matched costs on story multi-query maps, but lab + S4 stress/scale totals do not justify an acceleration claim (see multi-query lab/stress artifacts).",
         ),
         rationale: "SubgoalGraphBuilder is a PreprocessedGridBuilder consumer with A*-matched costs on starter and story multi-query scenarios; evidence lane is subgoal-graph-foundation.",
     },
@@ -216,7 +216,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 20] = [
         artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: Some(
-            "Story multi-query amortization at static-prepared-grid-story-multi-query-v0.json; A*-matched costs after denser entrance sampling (cluster_size=8). Lab sizes still do not establish an acceleration claim.",
+            "Story multi-query amortization (lab + open-field-128×32 + warehouse-128×96×64); A*-matched costs with full-run entrances (cluster_size=8). Still no acceleration claim.",
         ),
         rationale: "The foundation report labels HPA* as the first concrete prepared-grid consumer, not as broad prepared-grid acceleration coverage.",
     },

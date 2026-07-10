@@ -119,6 +119,9 @@ fn parse_pack_kind(value: &str) -> Option<ScenarioPackKind> {
         "story-weighted-lab" | "story-weighted-lab-pack-v0-alpha" => {
             Some(ScenarioPackKind::StoryWeightedLab)
         }
+        "prep-grid-scale" | "prep-grid-scale-pack-v0-alpha" => {
+            Some(ScenarioPackKind::PrepGridScale)
+        }
         _ => None,
     }
 }
@@ -130,6 +133,7 @@ fn default_scenario_id(pack_kind: ScenarioPackKind) -> &'static str {
         ScenarioPackKind::CommunityDerived => "mai-rts-frontier-96x64",
         ScenarioPackKind::StoryGridLab => "open-field-96-q00",
         ScenarioPackKind::StoryWeightedLab => "weighted-bands-48-q00",
+        ScenarioPackKind::PrepGridScale => "warehouse-128x96-q00",
         ScenarioPackKind::Weighted => {
             unreachable!("legacy weighted pack is not supported by this example")
         }
@@ -143,6 +147,7 @@ fn pack_slug(pack_kind: ScenarioPackKind) -> &'static str {
         ScenarioPackKind::CommunityDerived => "community-derived",
         ScenarioPackKind::StoryGridLab => "story-grid-lab",
         ScenarioPackKind::StoryWeightedLab => "story-weighted-lab",
+        ScenarioPackKind::PrepGridScale => "prep-grid-scale",
         ScenarioPackKind::Weighted => {
             unreachable!("legacy weighted pack is not supported by this example")
         }
@@ -156,6 +161,7 @@ fn pack_label(pack_kind: ScenarioPackKind) -> &'static str {
         ScenarioPackKind::CommunityDerived => "community-derived",
         ScenarioPackKind::StoryGridLab => "story-grid-lab",
         ScenarioPackKind::StoryWeightedLab => "story-weighted-lab",
+        ScenarioPackKind::PrepGridScale => "prep-grid-scale",
         ScenarioPackKind::Weighted => {
             unreachable!("legacy weighted pack is not supported by this example")
         }

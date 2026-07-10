@@ -1,0 +1,1090 @@
+pack_id = "prep-grid-scale-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q00"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [33, 92]
+goal = [85, 21]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q01"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [121, 77]
+goal = [21, 44]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q02"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [39, 55]
+goal = [74, 30]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q03"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [10, 20]
+goal = [115, 10]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q04"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [121, 90]
+goal = [63, 49]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q05"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [68, 55]
+goal = [110, 72]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q06"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [110, 13]
+goal = [85, 45]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q07"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [123, 95]
+goal = [63, 93]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q08"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [87, 76]
+goal = [107, 83]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q09"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [55, 17]
+goal = [89, 64]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q10"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [37, 61]
+goal = [33, 52]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q11"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [35, 76]
+goal = [113, 88]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q12"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [29, 31]
+goal = [26, 64]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q13"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [28, 83]
+goal = [100, 51]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q14"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [61, 94]
+goal = [30, 86]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q15"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [62, 55]
+goal = [125, 21]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q16"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [13, 68]
+goal = [117, 14]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q17"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [67, 72]
+goal = [57, 10]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q18"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [12, 30]
+goal = [60, 12]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q19"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [35, 60]
+goal = [22, 37]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q20"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [47, 43]
+goal = [29, 12]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q21"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [15, 31]
+goal = [44, 3]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q22"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [109, 68]
+goal = [19, 15]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q23"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [27, 38]
+goal = [62, 9]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q24"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [57, 7]
+goal = [63, 32]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q25"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [60, 77]
+goal = [37, 13]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q26"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [57, 94]
+goal = [14, 0]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q27"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [93, 62]
+goal = [13, 82]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q28"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [14, 81]
+goal = [67, 8]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q29"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [75, 87]
+goal = [83, 29]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q30"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [84, 62]
+goal = [55, 84]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q31"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [18, 34]
+goal = [9, 5]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q32"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [67, 24]
+goal = [107, 2]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q33"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [97, 57]
+goal = [26, 48]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q34"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [62, 40]
+goal = [34, 34]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q35"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [38, 83]
+goal = [122, 51]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q36"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [86, 78]
+goal = [37, 24]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q37"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [87, 57]
+goal = [15, 2]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q38"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [43, 63]
+goal = [84, 68]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q39"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [118, 41]
+goal = [116, 18]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q40"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [86, 73]
+goal = [15, 47]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q41"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [93, 78]
+goal = [15, 21]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q42"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [115, 32]
+goal = [66, 80]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q43"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [74, 40]
+goal = [98, 21]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q44"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [43, 59]
+goal = [81, 89]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q45"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [53, 66]
+goal = [118, 29]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q46"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [23, 45]
+goal = [66, 21]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q47"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [20, 9]
+goal = [51, 47]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q48"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [100, 30]
+goal = [97, 43]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q49"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [83, 65]
+goal = [93, 8]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q50"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [9, 30]
+goal = [78, 79]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q51"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [42, 46]
+goal = [83, 93]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q52"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [53, 4]
+goal = [76, 20]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q53"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [47, 48]
+goal = [95, 52]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q54"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [74, 52]
+goal = [92, 20]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q55"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [66, 89]
+goal = [79, 90]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q56"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [53, 35]
+goal = [100, 35]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q57"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [33, 3]
+goal = [103, 92]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q58"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [85, 53]
+goal = [3, 68]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q59"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "long"
+width = 128
+height = 96
+start = [127, 76]
+goal = [29, 60]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q60"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [79, 58]
+goal = [95, 8]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q61"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [86, 70]
+goal = [75, 35]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q62"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "medium"
+width = 128
+height = 96
+start = [56, 95]
+goal = [71, 16]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
+
+[[scenarios]]
+scenario_id = "warehouse-128x96-q63"
+family = "story-warehouse-stress"
+slice = "story-stress"
+generator = "warehouse-aisles"
+map_id = "warehouse-128x96-a8"
+difficulty_bucket = "short"
+width = 128
+height = 96
+start = [49, 73]
+goal = [35, 64]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "S4 prep multi-query warehouse scale (128x96, 64 queries; multi-query capture only)"
+aisle_spacing = 8
+cross_aisle_spacing = 12
