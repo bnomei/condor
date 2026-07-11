@@ -248,7 +248,12 @@ fn write_estimates(root: &Path, benchmark_id: &str, slope_point_estimate: f64) {
         slope_upper = slope_point_estimate + 1_000.0,
         slope = slope_point_estimate,
     );
-    fs::write(estimates_path, estimates).expect("estimates should be written");
+    fs::write(&estimates_path, estimates).expect("estimates should be written");
+    fs::write(
+        estimates_path.with_file_name("benchmark.json"),
+        format!(r#"{{"full_id":"{benchmark_id}"}}"#),
+    )
+    .expect("benchmark identity should be written");
 }
 
 #[test]

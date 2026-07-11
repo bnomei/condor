@@ -377,4 +377,10 @@ fn write_estimates(root: &Path, benchmark_id: &str, slope_point_estimate: f64) {
         serde_json::to_vec_pretty(&estimates).expect("estimates should serialize"),
     )
     .expect("criterion estimates should be writable");
+    fs::write(
+        estimate_dir.join("benchmark.json"),
+        serde_json::to_vec_pretty(&serde_json::json!({ "full_id": benchmark_id }))
+            .expect("benchmark identity should serialize"),
+    )
+    .expect("criterion benchmark identity should be writable");
 }

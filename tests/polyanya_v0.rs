@@ -48,3 +48,47 @@ fn polyanya_exercises_the_starter_exact_navmesh_pack() {
         }
     }
 }
+
+#[test]
+fn polyanya_propagates_f32_mesh_precision_collapse() {
+    use condor::navmesh::adapter::PolyanyaMeshAdapterError;
+    use condor::{Navmesh, NavmeshCell, NavmeshQuery, NavmeshSearchError, Point2};
+    use std::error::Error as _;
+
+    let base = 1.0e6;
+    let side = 0.01;
+    let navmesh = Navmesh::new(
+        vec![NavmeshCell::new(
+            "far-tiny",
+            vec![
+                Point2::new(base, base),
+                Point2::new(base + side, base),
+                Point2::new(base + side, base + side),
+                Point2::new(base, base + side),
+            ],
+        )],
+        Vec::new(),
+    );
+    navmesh.validate().expect("f64 cell geometry is valid");
+
+    let error = Polyanya
+        .search(
+            &navmesh,
+            NavmeshQuery::new(
+                Point2::new(base + 0.002, base + 0.002),
+                Point2::new(base + 0.008, base + 0.008),
+            ),
+        )
+        .expect_err("f32 precision collapse must be an adapter error, not no-path");
+
+    match &error {
+        NavmeshSearchError::PolyanyaMeshAdapter {
+            source: PolyanyaMeshAdapterError::DegenerateCell { cell_index },
+        } => assert_eq!(*cell_index, 0),
+        other => panic!("expected propagated DegenerateCell, got {other:?}"),
+    }
+    assert!(
+        error.source().is_some(),
+        "public search error must preserve its adapter source"
+    );
+}
