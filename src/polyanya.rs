@@ -12,6 +12,10 @@ use crate::{
 };
 
 /// Navmesh pathfinder that adapts geometry to Polyanya and string-pulls the result.
+///
+/// Mesh-adaptation failures are returned as
+/// [`NavmeshSearchError::PolyanyaMeshAdapter`](crate::NavmeshSearchError::PolyanyaMeshAdapter),
+/// preserving the underlying [`PolyanyaMeshAdapterError`](crate::navmesh::adapter::PolyanyaMeshAdapterError).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Polyanya;
 
@@ -40,15 +44,9 @@ impl NavmeshPathfinder for Polyanya {
             );
         }
 
-        let adapter = match PolyanyaMeshAdapter::from_navmesh(navmesh) {
-            Ok(a) => a,
-            Err(_) => return crate::navmesh::search_not_found(0),
-        };
+        let adapter = PolyanyaMeshAdapter::from_navmesh(navmesh)?;
         let triangle_to_cell = adapter.triangle_to_cell().to_vec();
-        let mut mesh = match adapter.into_external_mesh() {
-            Ok(m) => m,
-            Err(_) => return crate::navmesh::search_not_found(0),
-        };
+        let mut mesh = adapter.into_external_mesh()?;
         mesh.bake();
 
         let Some(path) = mesh.path(to_external_vec2(query.start), to_external_vec2(query.goal))

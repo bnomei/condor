@@ -872,23 +872,28 @@ impl InterpolatedMovingGoalTraceStep {
 
 /// Best partial path toward an unreachable goal: route to the closest reachable cell.
 ///
-/// Returns `Ok(None)` when start/goal are invalid, the pair is already connected,
-/// or no reachable partial target exists (callers should run a full search instead).
+/// Returns `Ok(None)` when the pair is already connected or no reachable partial
+/// target exists (callers should run a full search instead). Invalid endpoints are
+/// returned as typed [`InterpolatedSearchError`] values.
 ///
 /// # Errors
 ///
-/// Returns [`InterpolatedPathBuildError`] when the selected partial route cannot
-/// be represented as a valid interpolated path.
+/// Returns [`InterpolatedSearchError`] when an endpoint is invalid or the selected
+/// partial route cannot be represented as a valid interpolated path.
 pub fn best_partial_interpolated_path(
     grid: &Grid,
     request: InterpolatedSearchRequest,
     cost_model: InterpolatedTraversalCostModel,
-) -> Result<Option<InterpolatedPath>, InterpolatedPathBuildError> {
+) -> Result<Option<InterpolatedPath>, InterpolatedSearchError> {
     let Some(start_cell) = interpolated_point_to_cell(grid, request.start) else {
-        return Ok(None);
+        return Err(InterpolatedSearchError::InvalidStart {
+            point: request.start,
+        });
     };
     let Some(goal_cell) = interpolated_point_to_cell(grid, request.goal) else {
-        return Ok(None);
+        return Err(InterpolatedSearchError::InvalidGoal {
+            point: request.goal,
+        });
     };
     if interpolated_cells_connected(grid, start_cell, goal_cell) {
         return Ok(None);
@@ -911,19 +916,22 @@ pub fn best_partial_interpolated_path(
         points.push(center);
     }
 
-    InterpolatedPath::from_points_on_grid(grid, points, cost_model).map(Some)
+    InterpolatedPath::from_points_on_grid(grid, points, cost_model)
+        .map(Some)
+        .map_err(Into::into)
 }
 
 /// Fallback path when only the start cell is reachable (degenerate partial path).
 ///
 /// # Errors
 ///
-/// Returns [`InterpolatedPathBuildError`] when partial-path construction fails.
+/// Returns [`InterpolatedSearchError`] when an endpoint is invalid or partial-path
+/// construction fails.
 pub fn best_fallback_interpolated_path(
     grid: &Grid,
     request: InterpolatedSearchRequest,
     cost_model: InterpolatedTraversalCostModel,
-) -> Result<Option<InterpolatedPath>, InterpolatedPathBuildError> {
+) -> Result<Option<InterpolatedPath>, InterpolatedSearchError> {
     let Some(path) = best_partial_interpolated_path(grid, request, cost_model)? else {
         return Ok(None);
     };

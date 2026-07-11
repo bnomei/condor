@@ -40,8 +40,26 @@ pub struct TfsInspection {
 
 impl TopologicalFractureSearch {
     /// Run search with instrumentation for stress-pack keep/revert analysis.
+    /// Invalid endpoints are reported through [`TfsInspection::result`] with the
+    /// same errors as [`PolygonPathfinder::search`].
     #[must_use]
     pub fn inspect(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> TfsInspection {
+        if !scene.is_walkable(request.start) {
+            return TfsInspection {
+                result: Err(crate::PolygonSearchError::InvalidStart {
+                    point: request.start,
+                }),
+                diagnostics: TfsDiagnostics::default(),
+            };
+        }
+        if !scene.is_walkable(request.goal) {
+            return TfsInspection {
+                result: Err(crate::PolygonSearchError::InvalidGoal {
+                    point: request.goal,
+                }),
+                diagnostics: TfsDiagnostics::default(),
+            };
+        }
         let execution = search_impl::<true>(scene, request);
         TfsInspection {
             result: execution.result,

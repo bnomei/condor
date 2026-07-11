@@ -23,6 +23,7 @@ use crate::{
 
 /// LPA* grid replanner; incremental repair after cell or traversal-cost updates.
 pub struct LifelongPlanningAStar {
+    initialized: bool,
     grid: Grid,
     request: SearchRequest,
     /// g-values as f64 for LPA* keys (typical grid costs stay exact below 2^53).
@@ -51,6 +52,7 @@ impl LifelongPlanningAStar {
     #[must_use]
     pub fn new() -> Self {
         Self {
+            initialized: false,
             grid: Grid::new(1, 1).expect("grid dimensions are valid"),
             request: SearchRequest::new(Point::new(0, 0), Point::new(0, 0)),
             g_costs: Vec::new(),
@@ -183,8 +185,12 @@ impl LifelongPlanningAStar {
     }
 
     fn finish_search(&mut self, outcome: ComputeOutcome) -> SearchResult {
-        let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
+        if !self.initialized {
             return crate::search::not_found(self.visited_nodes);
+        }
+        crate::search::validate_request(&self.grid, self.request)?;
+        let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
+            unreachable!("validated goal has a grid index");
         };
         if !self.search_state_is_ready() {
             return crate::search::not_found(self.visited_nodes);
@@ -260,6 +266,8 @@ impl GridReplanner for LifelongPlanningAStar {
     }
 
     fn initialize(&mut self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(grid, request)?;
+        self.initialized = true;
         self.grid = grid.clone();
         self.request = request;
         self.g_costs.clear();
@@ -267,22 +275,13 @@ impl GridReplanner for LifelongPlanningAStar {
         self.queue.clear();
         self.visited_nodes = 0;
 
-        let Some(start_idx) = self.grid.index_of(request.start) else {
-            return crate::search::not_found(0);
-        };
-        if self.grid.index_of(request.goal).is_none() {
-            return crate::search::not_found(0);
-        }
+        let start_idx = self
+            .grid
+            .index_of(request.start)
+            .expect("validated start has a grid index");
         let n = self.grid.cell_count();
         self.g_costs = vec![f64::INFINITY; n];
         self.rhs_costs = vec![f64::INFINITY; n];
-
-        let start_walkable = self.grid.is_walkable(request.start);
-        let goal_walkable = self.grid.is_walkable(request.goal);
-
-        if !start_walkable || !goal_walkable {
-            return crate::search::not_found(0);
-        }
 
         self.rhs_costs[start_idx] = 0.0;
         if request.start == request.goal {
@@ -322,6 +321,9 @@ impl GridReplanner for LifelongPlanningAStar {
     }
 
     fn replan(&mut self) -> SearchResult {
+        if !self.initialized {
+            return crate::search::not_found(0);
+        }
         self.visited_nodes = 0;
         let outcome = self.compute_shortest_path();
         let result = self.finish_search(outcome);
@@ -372,7 +374,7 @@ impl PartialOrd for PriorityEntry {
 #[cfg(test)]
 mod tests {
     use super::LifelongPlanningAStar;
-    use crate::{Cell, Grid, Point, SearchRequest, replanning::GridReplanner};
+    use crate::{Cell, Grid, GridSearchError, Point, SearchRequest, replanning::GridReplanner};
 
     #[test]
     fn blocking_the_only_bridge_cell_removes_the_path() {
@@ -403,7 +405,12 @@ mod tests {
 
         replanner.update_cell(Point::new(2, 0), Cell::Blocked);
         let repaired = replanner.replan();
-        assert!(!repaired.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            repaired,
+            Err(GridSearchError::InvalidGoal {
+                point: Point::new(2, 0),
+            })
+        );
     }
 
     #[test]
@@ -417,7 +424,12 @@ mod tests {
 
         replanner.update_cell(Point::new(0, 0), Cell::Blocked);
         let blocked = replanner.replan();
-        assert!(!blocked.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            blocked,
+            Err(GridSearchError::InvalidStart {
+                point: Point::new(0, 0),
+            })
+        );
 
         replanner.update_cell(Point::new(0, 0), Cell::Open);
         let reopened = replanner.replan();
@@ -437,10 +449,16 @@ mod tests {
         let mut replanner = LifelongPlanningAStar::new();
 
         let initial = replanner.initialize(&grid, request);
-        assert!(!initial.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            initial,
+            Err(GridSearchError::InvalidStart {
+                point: Point::new(0, 0),
+            })
+        );
 
-        replanner.update_cell(Point::new(0, 0), Cell::Open);
-        let recovered = replanner.replan();
+        grid.set_cell(Point::new(0, 0), Cell::Open)
+            .expect("valid grid edit");
+        let recovered = replanner.initialize(&grid, request);
         assert!(recovered.as_ref().expect("valid search request").is_found());
         assert_eq!(
             recovered.as_ref().expect("valid search request").cost(),
@@ -457,10 +475,16 @@ mod tests {
         let mut replanner = LifelongPlanningAStar::new();
 
         let initial = replanner.initialize(&grid, request);
-        assert!(!initial.as_ref().expect("valid search request").is_found());
+        assert_eq!(
+            initial,
+            Err(GridSearchError::InvalidGoal {
+                point: Point::new(2, 0),
+            })
+        );
 
-        replanner.update_cell(Point::new(2, 0), Cell::Open);
-        let recovered = replanner.replan();
+        grid.set_cell(Point::new(2, 0), Cell::Open)
+            .expect("valid grid edit");
+        let recovered = replanner.initialize(&grid, request);
         assert!(recovered.as_ref().expect("valid search request").is_found());
         assert_eq!(
             recovered.as_ref().expect("valid search request").cost(),

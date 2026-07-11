@@ -51,8 +51,17 @@ pub struct JumpPointSearchInspection {
 }
 
 impl JumpPointSearch {
+    /// Runs an instrumented search. Invalid endpoints are reported through
+    /// [`JumpPointSearchInspection::result`] with the same errors as
+    /// [`Pathfinder::search`].
     #[must_use]
     pub fn inspect(&self, grid: &Grid, request: SearchRequest) -> JumpPointSearchInspection {
+        if let Err(error) = crate::search::validate_request(grid, request) {
+            return JumpPointSearchInspection {
+                result: Err(error),
+                diagnostics: JumpPointSearchDiagnostics::default(),
+            };
+        }
         let execution = search_impl::<true>(grid, request);
         JumpPointSearchInspection {
             result: execution.result,

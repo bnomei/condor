@@ -16,6 +16,8 @@ pub trait PolygonShortestPathMap {
 
     fn source(&self) -> Point2;
 
+    /// Queries a goal against the prepared source map. Invalid goals are typed
+    /// validation errors; `NoPath` is reserved for valid unreachable goals.
     fn query(&self, goal: Point2) -> PolygonSearchResult;
 }
 
@@ -104,7 +106,7 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         }
 
         if self.scene.validate_goal(goal).is_err() {
-            return crate::continuous::not_found(0);
+            return Err(crate::PolygonSearchError::InvalidGoal { point: goal });
         }
 
         let mut visited_nodes = 0usize;

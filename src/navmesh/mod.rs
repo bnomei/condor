@@ -11,8 +11,6 @@
 use std::{
     borrow::Borrow,
     collections::{BTreeMap, BTreeSet, VecDeque},
-    error::Error,
-    fmt,
 };
 
 use serde::Deserialize;
@@ -532,24 +530,21 @@ pub struct NavmeshSearchStats {
     pub visited_nodes: usize,
 }
 
-/// Request rejected before navmesh search: start or goal not in any cell.
+/// Failure to validate or prepare a navmesh search request.
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum NavmeshSearchError {
+    #[error("invalid navmesh start: {point:?}")]
     InvalidStart { point: Point2 },
+    #[error("invalid navmesh goal: {point:?}")]
     InvalidGoal { point: Point2 },
+    #[error("failed to adapt navmesh for Polyanya: {source}")]
+    PolyanyaMeshAdapter {
+        #[from]
+        #[source]
+        source: adapter::PolyanyaMeshAdapterError,
+    },
 }
-
-impl fmt::Display for NavmeshSearchError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidStart { point } => write!(formatter, "invalid navmesh start: {point:?}"),
-            Self::InvalidGoal { point } => write!(formatter, "invalid navmesh goal: {point:?}"),
-        }
-    }
-}
-
-impl Error for NavmeshSearchError {}
 
 /// Navmesh route return type: validation error, or found/no-path with stats.
 pub type NavmeshSearchResult =
@@ -1053,6 +1048,12 @@ pub struct DynamicNavmeshUpdateTracePack {
 pub trait NavmeshPathfinder {
     fn name(&self) -> &'static str;
 
+    /// Searches for a route between the query endpoints.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NavmeshSearchError`] when an endpoint is invalid or when an
+    /// implementation cannot prepare the navmesh for its search backend.
     fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult;
 }
 

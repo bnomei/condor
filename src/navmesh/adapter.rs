@@ -14,7 +14,7 @@ const EPSILON: f64 = 1e-9;
 const KEY_SCALE: f64 = 1_000_000_000.0;
 
 /// Failure while adapting or validating a navmesh for Polyanya.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolyanyaMeshAdapterError {
     #[error("navmesh cell {cell_index} degenerates during mesh adaptation")]

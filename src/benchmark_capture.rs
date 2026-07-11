@@ -11,7 +11,8 @@
 //!
 //! Resolution order per `benchmark_id`:
 //!
-//! 1. Exact directory: `benchmark_id` with `/` replaced by `_`.
+//! 1. Exact directory: `benchmark_id` with `/` replaced by `_`, provided its
+//!    `new/benchmark.json` `full_id` equals `benchmark_id`.
 //! 2. Scan each Criterion group dir: if `new/estimates.json` exists and
 //!    `new/benchmark.json` has `full_id` equal to `benchmark_id`, use that path
 //!    (covers Criterion's truncated / `_N`-disambiguated directory names).
@@ -207,8 +208,14 @@ fn resolve_estimates_path(
     benchmark_id: &str,
 ) -> Result<Option<PathBuf>, CriterionCoverageError> {
     let exact_path = exact_estimates_path(criterion_root, benchmark_id);
+    let mut matches = Vec::new();
     if exact_path.exists() {
-        return Ok(Some(exact_path));
+        let exact_candidate_dir = exact_path
+            .parent()
+            .expect("an estimates path always has a parent directory");
+        if criterion_benchmark_identity_matches(exact_candidate_dir, benchmark_id)? {
+            matches.push(exact_path.clone());
+        }
     }
 
     // Criterion truncates long directory names (mid-token and with `_N` disambiguators).
@@ -218,8 +225,6 @@ fn resolve_estimates_path(
             criterion_root: criterion_root.to_path_buf(),
             source: error,
         })?;
-    let mut matches = Vec::new();
-
     for entry in entries {
         let entry = entry.map_err(|error| CriterionCoverageError::ReadDir {
             criterion_root: criterion_root.to_path_buf(),
@@ -237,7 +242,8 @@ fn resolve_estimates_path(
 
         let candidate_dir = entry.path().join("new");
         let candidate_path = candidate_dir.join("estimates.json");
-        if candidate_path.exists()
+        if candidate_path != exact_path
+            && candidate_path.exists()
             && criterion_benchmark_identity_matches(&candidate_dir, benchmark_id)?
         {
             matches.push(candidate_path);
@@ -420,6 +426,28 @@ mod tests {
     }
 
     #[test]
+    fn malformed_exact_benchmark_identity_preserves_path_and_json_source() {
+        let root = fresh_temp_dir("exact-identity-json-source");
+        write_estimates(&root, "bfs/corpus-a", None);
+        let identity_path = root.join("bfs_corpus-a").join("new").join("benchmark.json");
+        fs::write(&identity_path, "{not-json")
+            .expect("malformed exact identity fixture should be written");
+
+        let error = resolve_estimate_coverage(&root, "bfs", vec!["bfs/corpus-a".to_string()])
+            .expect_err("malformed exact benchmark identity JSON must be reported");
+
+        match error {
+            CriterionCoverageError::ParseIdentity { path, source } => {
+                assert_eq!(path, identity_path);
+                assert!(!source.to_string().is_empty());
+            }
+            other => panic!("expected exact benchmark identity parse error, got {other:?}"),
+        }
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
     fn reports_missing_coverage_with_single_benchmark_rerun_hint() {
         let root = fresh_temp_dir("single-missing");
         write_estimates(&root, "bfs/corpus-a", None);
@@ -509,6 +537,117 @@ mod tests {
                 .estimates_path
                 .ends_with("rectangular-symmetry-reduction_corpus/new/estimates.json")
         );
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn sanitized_directory_collision_requires_matching_full_id() {
+        let root = fresh_temp_dir("sanitized-directory-collision");
+        write_estimates(&root, "a/b_c", None);
+
+        let error = resolve_estimate_coverage(&root, "a_b", vec!["a_b/c".to_string()])
+            .expect_err("a colliding sanitized directory must not satisfy another benchmark id");
+
+        match error {
+            CriterionCoverageError::Missing { missing, .. } => {
+                assert_eq!(missing.len(), 1);
+                assert_eq!(missing[0].benchmark_id, "a_b/c");
+                assert!(
+                    missing[0]
+                        .expected_path
+                        .ends_with("a_b_c/new/estimates.json")
+                );
+            }
+            other => panic!("expected missing coverage error, got {other:?}"),
+        }
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn sanitized_directory_collision_scans_for_disambiguated_match() {
+        let root = fresh_temp_dir("sanitized-directory-disambiguated");
+        write_estimates(&root, "a/b_c", None);
+        write_estimates(&root, "a_b/c", Some("a_b_c_2"));
+
+        let resolved = resolve_estimate_coverage(&root, "a_b", vec!["a_b/c".to_string()])
+            .expect("a disambiguated directory with the matching full id should resolve");
+
+        assert_eq!(resolved.len(), 1);
+        assert_eq!(resolved[0].benchmark_id, "a_b/c");
+        assert!(
+            resolved[0]
+                .estimates_path
+                .ends_with("a_b_c_2/new/estimates.json")
+        );
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn sanitized_directory_collision_reports_ambiguous_disambiguated_matches() {
+        let root = fresh_temp_dir("sanitized-directory-ambiguous");
+        write_estimates(&root, "a/b_c", None);
+        write_estimates(&root, "a_b/c", Some("a_b_c_2"));
+        write_estimates(&root, "a_b/c", Some("a_b_c_3"));
+
+        let error = resolve_estimate_coverage(&root, "a_b", vec!["a_b/c".to_string()])
+            .expect_err("multiple matching disambiguated identities must be ambiguous");
+
+        match error {
+            CriterionCoverageError::Ambiguous {
+                benchmark_id,
+                candidates,
+            } => {
+                assert_eq!(benchmark_id, "a_b/c");
+                assert_eq!(candidates.len(), 2);
+                assert!(
+                    candidates
+                        .iter()
+                        .any(|path| path.ends_with("a_b_c_2/new/estimates.json"))
+                );
+                assert!(
+                    candidates
+                        .iter()
+                        .any(|path| path.ends_with("a_b_c_3/new/estimates.json"))
+                );
+            }
+            other => panic!("expected ambiguous coverage error, got {other:?}"),
+        }
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn exact_and_disambiguated_identity_matches_are_ambiguous() {
+        let root = fresh_temp_dir("exact-and-disambiguated-ambiguous");
+        write_estimates(&root, "a/b_c", None);
+        write_estimates(&root, "a/b_c", Some("a_b_c_2"));
+
+        let error = resolve_estimate_coverage(&root, "a", vec!["a/b_c".to_string()])
+            .expect_err("an exact and disambiguated match must be ambiguous");
+
+        match error {
+            CriterionCoverageError::Ambiguous {
+                benchmark_id,
+                candidates,
+            } => {
+                assert_eq!(benchmark_id, "a/b_c");
+                assert_eq!(candidates.len(), 2);
+                assert!(
+                    candidates
+                        .iter()
+                        .any(|path| path.ends_with("a_b_c/new/estimates.json"))
+                );
+                assert!(
+                    candidates
+                        .iter()
+                        .any(|path| path.ends_with("a_b_c_2/new/estimates.json"))
+                );
+            }
+            other => panic!("expected ambiguous coverage error, got {other:?}"),
+        }
 
         cleanup_temp_dir(&root);
     }

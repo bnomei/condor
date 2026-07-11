@@ -292,14 +292,7 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, ArtifactDataE
 
     let start = point(spec.start);
     let goal = point(spec.goal);
-    let mut grid = Grid::new(spec.width, spec.height).map_err(|_| {
-        ArtifactDataError::out_of_bounds(
-            spec.scenario_id.clone(),
-            "dimensions",
-            crate::ArtifactContractLocation::NONE,
-            format!("{}x{}", spec.width, spec.height),
-        )
-    })?;
+    let mut grid = Grid::new(spec.width, spec.height)?;
     let mut provenance = None;
 
     match spec.generator {
@@ -541,7 +534,9 @@ where
 #[cfg(test)]
 mod tests {
     use super::load_scenario_pack_from_str;
-    use crate::{ArtifactContractError, ArtifactContractLocation, ArtifactDataError};
+    use crate::{
+        ArtifactContractError, ArtifactContractLocation, ArtifactDataError, GridBuildError,
+    };
 
     #[test]
     fn zero_grid_dimensions_return_error_instead_of_panicking() {
@@ -567,13 +562,42 @@ benchmark_reason = "zero-width dimension guard"
             .expect_err("zero width should return a structured error");
         assert!(matches!(
             error,
-            ArtifactDataError::Contract(contract)
-                if *contract == ArtifactContractError::OutOfBounds {
-                    artifact: "zero-width".into(),
-                    field: "dimensions".into(),
-                    location: ArtifactContractLocation::NONE,
-                    value: "0x5".into(),
-                }
+            ArtifactDataError::GridBuild(GridBuildError::ZeroWidth)
+        ));
+    }
+
+    #[test]
+    fn overflowing_grid_dimensions_preserve_grid_build_source() {
+        let manifest = format!(
+            r#"
+pack_id = "overflow-dimension-pack"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "overflowing-grid"
+family = "synthetic"
+slice = "test"
+generator = "open-field"
+width = {}
+height = 3
+start = [0, 0]
+goal = [0, 2]
+movement_model = "4-way"
+cost_model = "uniform"
+benchmark_reason = "cell-count overflow guard"
+"#,
+            i64::MAX
+        );
+
+        let error = load_scenario_pack_from_str(&manifest)
+            .expect_err("overflowing dimensions should preserve GridBuildError");
+        assert!(matches!(
+            error,
+            ArtifactDataError::GridBuild(GridBuildError::CellCountOverflow {
+                width,
+                height: 3,
+            })
+                if width == i64::MAX as usize
         ));
     }
 
