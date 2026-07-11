@@ -97,8 +97,14 @@ pub enum PolygonValidationError {
         obstacle_index: usize,
         actual: usize,
     },
-    #[error("polygon obstacle {obstacle_index} must not repeat vertices")]
-    DuplicateVertices { obstacle_index: usize },
+    #[error(
+        "polygon obstacle {obstacle_index} repeats vertices {first_vertex_index} and {second_vertex_index}"
+    )]
+    DuplicateVertices {
+        obstacle_index: usize,
+        first_vertex_index: usize,
+        second_vertex_index: usize,
+    },
     #[error("polygon obstacle {obstacle_index} must have non-zero area")]
     ZeroArea { obstacle_index: usize },
     #[error(
@@ -109,8 +115,14 @@ pub enum PolygonValidationError {
         vertex_index: usize,
         vertex: Point2,
     },
-    #[error("polygon obstacle {obstacle_index} must be simple and non-self-intersecting")]
-    SelfIntersection { obstacle_index: usize },
+    #[error(
+        "polygon obstacle {obstacle_index} edges starting at vertices {first_edge_start_index} and {second_edge_start_index} intersect"
+    )]
+    SelfIntersection {
+        obstacle_index: usize,
+        first_edge_start_index: usize,
+        second_edge_start_index: usize,
+    },
     #[error("polygon obstacles {left_index} and {right_index} must be disjoint")]
     ObstaclesOverlap {
         left_index: usize,
@@ -228,8 +240,14 @@ impl Polygon {
             });
         }
 
-        if has_duplicate_vertices(self.vertices()) {
-            return Err(PolygonValidationError::DuplicateVertices { obstacle_index });
+        if let Some((first_vertex_index, second_vertex_index)) =
+            duplicate_vertex_indices(self.vertices())
+        {
+            return Err(PolygonValidationError::DuplicateVertices {
+                obstacle_index,
+                first_vertex_index,
+                second_vertex_index,
+            });
         }
 
         if self.signed_area().abs() <= EPSILON {
@@ -246,8 +264,14 @@ impl Polygon {
             }
         }
 
-        if polygon_has_self_intersection(self.vertices()) {
-            return Err(PolygonValidationError::SelfIntersection { obstacle_index });
+        if let Some((first_edge_start_index, second_edge_start_index)) =
+            self_intersection_edge_indices(self.vertices())
+        {
+            return Err(PolygonValidationError::SelfIntersection {
+                obstacle_index,
+                first_edge_start_index,
+                second_edge_start_index,
+            });
         }
 
         Ok(())
@@ -484,16 +508,16 @@ pub fn load_polygon_scene_stress_pack() -> Result<PolygonScenePack, ArtifactLoad
 fn load_polygon_scene_pack_from_str(manifest: &str) -> Result<PolygonScenePack, ArtifactDataError> {
     let pack: PolygonScenePackManifest = toml::from_str(manifest)?;
     if pack.format_version != 1 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::UnsupportedVersion,
-            format!("polygon scene-pack version {}", pack.format_version),
+        return Err(ArtifactDataError::unsupported_version(
+            "polygon scene pack",
+            pack.format_version,
         ));
     }
 
     if pack.pack_id.trim().is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::EmptyIdentifier,
-            "polygon scene-pack id",
+        return Err(ArtifactDataError::empty_identifier(
+            "polygon scene pack",
+            "pack_id",
         ));
     }
 
@@ -541,9 +565,9 @@ struct PolygonSpec {
 
 fn build_fixture(spec: PolygonSceneSpec) -> Result<PolygonSceneFixture, ArtifactDataError> {
     if spec.family.trim().is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::MissingRequiredField,
-            format!("polygon scene '{}' family", spec.scene_id),
+        return Err(ArtifactDataError::missing_required_field(
+            spec.scene_id.clone(),
+            "family",
         ));
     }
 
@@ -576,24 +600,12 @@ fn build_fixture(spec: PolygonSceneSpec) -> Result<PolygonSceneFixture, Artifact
     let oracle = match spec.oracle_kind.as_str() {
         "exact-path-cost" => {
             let expected_cost = spec.expected_cost.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    format!(
-                        "polygon scene '{}' requires expected_cost for exact-path-cost oracle",
-                        spec.scene_id
-                    ),
-                )
+                ArtifactDataError::missing_required_field(spec.scene_id.clone(), "expected_cost")
             })?;
             let witness_path = spec
                 .witness_path
                 .ok_or_else(|| {
-                    ArtifactDataError::contract(
-                        crate::ArtifactContractKind::MissingRequiredField,
-                        format!(
-                            "polygon scene '{}' requires witness_path for exact-path-cost oracle",
-                            spec.scene_id
-                        ),
-                    )
+                    ArtifactDataError::missing_required_field(spec.scene_id.clone(), "witness_path")
                 })?
                 .into_iter()
                 .map(|point| Point2::new(point[0], point[1]))
@@ -606,42 +618,29 @@ fn build_fixture(spec: PolygonSceneSpec) -> Result<PolygonSceneFixture, Artifact
         }
         "no-path" => {
             let proof_kind = spec.proof_kind.as_deref().ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    format!(
-                        "polygon scene '{}' requires proof_kind for no-path oracle",
-                        spec.scene_id
-                    ),
-                )
+                ArtifactDataError::missing_required_field(spec.scene_id.clone(), "proof_kind")
             })?;
             let obstacle_index = spec.proof_obstacle_index.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    format!(
-                        "polygon scene '{}' requires proof_obstacle_index for no-path oracle",
-                        spec.scene_id
-                    ),
+                ArtifactDataError::missing_required_field(
+                    spec.scene_id.clone(),
+                    "proof_obstacle_index",
                 )
             })?;
             let axis = match spec.proof_axis.as_deref() {
                 Some("vertical") => SeparationAxis::Vertical,
                 Some("horizontal") => SeparationAxis::Horizontal,
                 Some(other) => {
-                    return Err(ArtifactDataError::contract(
-                        crate::ArtifactContractKind::InvalidValue,
-                        format!(
-                            "polygon scene '{}' uses unsupported proof_axis '{}'",
-                            spec.scene_id, other
-                        ),
+                    return Err(ArtifactDataError::invalid_value(
+                        spec.scene_id.clone(),
+                        "proof_axis",
+                        crate::ArtifactContractLocation::NONE,
+                        other,
                     ));
                 }
                 None => {
-                    return Err(ArtifactDataError::contract(
-                        crate::ArtifactContractKind::MissingRequiredField,
-                        format!(
-                            "polygon scene '{}' requires proof_axis for no-path oracle",
-                            spec.scene_id
-                        ),
+                    return Err(ArtifactDataError::missing_required_field(
+                        spec.scene_id.clone(),
+                        "proof_axis",
                     ));
                 }
             };
@@ -652,12 +651,11 @@ fn build_fixture(spec: PolygonSceneSpec) -> Result<PolygonSceneFixture, Artifact
                     axis,
                 },
                 other => {
-                    return Err(ArtifactDataError::contract(
-                        crate::ArtifactContractKind::InvalidValue,
-                        format!(
-                            "polygon scene '{}' uses unsupported proof_kind '{}'",
-                            spec.scene_id, other
-                        ),
+                    return Err(ArtifactDataError::invalid_value(
+                        spec.scene_id.clone(),
+                        "proof_kind",
+                        crate::ArtifactContractLocation::NONE,
+                        other,
                     ));
                 }
             };
@@ -665,12 +663,11 @@ fn build_fixture(spec: PolygonSceneSpec) -> Result<PolygonSceneFixture, Artifact
             PolygonSceneOracle::NoPath { proof }
         }
         other => {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::InvalidValue,
-                format!(
-                    "polygon scene '{}' uses unsupported oracle_kind '{}'",
-                    spec.scene_id, other
-                ),
+            return Err(ArtifactDataError::invalid_value(
+                spec.scene_id.clone(),
+                "oracle_kind",
+                crate::ArtifactContractLocation::NONE,
+                other,
             ));
         }
     };
@@ -799,23 +796,29 @@ fn validate_exact_path_oracle(
     scene_id: &str,
 ) -> Result<(), ArtifactDataError> {
     if witness_path.len() < 2 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InvalidValue,
-            format!("polygon scene '{scene_id}' requires a witness path with at least two points"),
+        return Err(ArtifactDataError::invalid_value(
+            scene_id,
+            "witness_path",
+            crate::ArtifactContractLocation::NONE,
+            witness_path.len(),
         ));
     }
 
     if witness_path.first() != Some(&request.start) {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!("polygon scene '{scene_id}' witness path must start at the request start"),
+        return Err(ArtifactDataError::inconsistent_data(
+            scene_id,
+            "witness_path/start",
+            crate::ArtifactContractLocation::index(0),
+            format!("{:?}", witness_path.first()),
         ));
     }
 
     if witness_path.last() != Some(&request.goal) {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!("polygon scene '{scene_id}' witness path must end at the request goal"),
+        return Err(ArtifactDataError::inconsistent_data(
+            scene_id,
+            "witness_path/goal",
+            crate::ArtifactContractLocation::index(witness_path.len() - 1),
+            format!("{:?}", witness_path.last()),
         ));
     }
 
@@ -825,11 +828,11 @@ fn validate_exact_path_oracle(
 
     let actual_cost = polyline_length(witness_path);
     if (actual_cost - expected_cost).abs() > EPSILON {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!(
-                "polygon scene '{scene_id}' witness path cost mismatch: expected {expected_cost}, got {actual_cost}"
-            ),
+        return Err(ArtifactDataError::inconsistent_data(
+            scene_id,
+            "witness_path/expected_cost",
+            crate::ArtifactContractLocation::NONE,
+            actual_cost,
         ));
     }
 
@@ -848,11 +851,11 @@ fn validate_no_path_proof(
             axis,
         } => {
             let obstacle = scene.obstacles.get(obstacle_index).ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::InvalidReference,
-                    format!(
-                        "polygon scene '{scene_id}' no-path proof references missing obstacle index {obstacle_index}"
-                    ),
+                ArtifactDataError::invalid_reference(
+                    scene_id,
+                    "proof_obstacle_index",
+                    crate::ArtifactContractLocation::index(obstacle_index),
+                    obstacle_index,
                 )
             })?;
             let (min_x, max_x, min_y, max_y) = polygon_bounds(obstacle.vertices());
@@ -862,11 +865,11 @@ fn validate_no_path_proof(
                     if (min_y - scene.world_bounds.min.y).abs() > EPSILON
                         || (max_y - scene.world_bounds.max.y).abs() > EPSILON
                     {
-                        return Err(ArtifactDataError::contract(
-                            crate::ArtifactContractKind::InconsistentData,
-                            format!(
-                                "polygon scene '{scene_id}' vertical boundary-separator proof must touch the bottom and top world bounds"
-                            ),
+                        return Err(ArtifactDataError::inconsistent_data(
+                            scene_id,
+                            "proof_axis/world_bounds",
+                            crate::ArtifactContractLocation::index(obstacle_index),
+                            "vertical",
                         ));
                     }
 
@@ -875,11 +878,11 @@ fn validate_no_path_proof(
                     let start_right = request.start.x > max_x;
                     let goal_right = request.goal.x > max_x;
                     if !((start_left && goal_right) || (start_right && goal_left)) {
-                        return Err(ArtifactDataError::contract(
-                            crate::ArtifactContractKind::InconsistentData,
-                            format!(
-                                "polygon scene '{scene_id}' vertical boundary-separator proof must place start and goal on opposite sides"
-                            ),
+                        return Err(ArtifactDataError::inconsistent_data(
+                            scene_id,
+                            "proof_axis/start_goal",
+                            crate::ArtifactContractLocation::index(obstacle_index),
+                            "vertical",
                         ));
                     }
                 }
@@ -887,11 +890,11 @@ fn validate_no_path_proof(
                     if (min_x - scene.world_bounds.min.x).abs() > EPSILON
                         || (max_x - scene.world_bounds.max.x).abs() > EPSILON
                     {
-                        return Err(ArtifactDataError::contract(
-                            crate::ArtifactContractKind::InconsistentData,
-                            format!(
-                                "polygon scene '{scene_id}' horizontal boundary-separator proof must touch the left and right world bounds"
-                            ),
+                        return Err(ArtifactDataError::inconsistent_data(
+                            scene_id,
+                            "proof_axis/world_bounds",
+                            crate::ArtifactContractLocation::index(obstacle_index),
+                            "horizontal",
                         ));
                     }
 
@@ -900,11 +903,11 @@ fn validate_no_path_proof(
                     let start_above = request.start.y > max_y;
                     let goal_above = request.goal.y > max_y;
                     if !((start_below && goal_above) || (start_above && goal_below)) {
-                        return Err(ArtifactDataError::contract(
-                            crate::ArtifactContractKind::InconsistentData,
-                            format!(
-                                "polygon scene '{scene_id}' horizontal boundary-separator proof must place start and goal on opposite sides"
-                            ),
+                        return Err(ArtifactDataError::inconsistent_data(
+                            scene_id,
+                            "proof_axis/start_goal",
+                            crate::ArtifactContractLocation::index(obstacle_index),
+                            "horizontal",
                         ));
                     }
                 }
@@ -922,9 +925,11 @@ fn validate_polyline_segment(
     scene_id: &str,
 ) -> Result<(), ArtifactDataError> {
     if !scene.segment_is_walkable(start, end) {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!("polygon scene '{scene_id}' witness path must not enter obstacle interior"),
+        return Err(ArtifactDataError::inconsistent_data(
+            scene_id,
+            "witness_path",
+            crate::ArtifactContractLocation::NONE,
+            format!("{:?}->{:?}", start, end),
         ));
     }
 
@@ -1026,21 +1031,22 @@ fn polygon_bounds(vertices: &[Point2]) -> (f64, f64, f64, f64) {
     (min_x, max_x, min_y, max_y)
 }
 
-fn has_duplicate_vertices(vertices: &[Point2]) -> bool {
+fn duplicate_vertex_indices(vertices: &[Point2]) -> Option<(usize, usize)> {
     for (index, vertex) in vertices.iter().enumerate() {
-        if vertices
+        if let Some(second_index) = vertices
             .iter()
+            .enumerate()
             .skip(index + 1)
-            .any(|other| points_equal(*vertex, *other))
+            .find_map(|(second_index, other)| points_equal(*vertex, *other).then_some(second_index))
         {
-            return true;
+            return Some((index, second_index));
         }
     }
 
-    false
+    None
 }
 
-fn polygon_has_self_intersection(vertices: &[Point2]) -> bool {
+fn self_intersection_edge_indices(vertices: &[Point2]) -> Option<(usize, usize)> {
     let edge_count = vertices.len();
     for first_index in 0..edge_count {
         let first = (
@@ -1057,12 +1063,12 @@ fn polygon_has_self_intersection(vertices: &[Point2]) -> bool {
                 vertices[(second_index + 1) % edge_count],
             );
             if segments_intersect(first.0, first.1, second.0, second.1) {
-                return true;
+                return Some((first_index, second_index));
             }
         }
     }
 
-    false
+    None
 }
 
 fn edges_are_adjacent(first_index: usize, second_index: usize, edge_count: usize) -> bool {
@@ -1124,6 +1130,7 @@ mod tests {
         Point2, Polygon, PolygonScene, PolygonSearchRequest, PolygonValidationError, WorldBounds,
         load_polygon_scene_pack_from_str,
     };
+    use crate::{ArtifactContractError, ArtifactContractLocation, ArtifactDataError};
 
     #[test]
     fn scene_validation_reports_the_failing_obstacle_index() {
@@ -1149,6 +1156,51 @@ mod tests {
     }
 
     #[test]
+    fn polygon_validation_reports_duplicate_vertex_indices() {
+        let polygon = Polygon::new(vec![
+            Point2::new(1.0, 1.0),
+            Point2::new(4.0, 1.0),
+            Point2::new(4.0, 4.0),
+            Point2::new(1.0, 1.0),
+        ]);
+
+        assert_eq!(
+            polygon.validate(WorldBounds::new(
+                Point2::new(0.0, 0.0),
+                Point2::new(10.0, 10.0),
+            )),
+            Err(PolygonValidationError::DuplicateVertices {
+                obstacle_index: 0,
+                first_vertex_index: 0,
+                second_vertex_index: 3,
+            })
+        );
+    }
+
+    #[test]
+    fn polygon_validation_reports_intersecting_edge_indices() {
+        let polygon = Polygon::new(vec![
+            Point2::new(2.0, 7.0),
+            Point2::new(4.0, 2.0),
+            Point2::new(8.0, 7.0),
+            Point2::new(2.0, 4.0),
+            Point2::new(8.0, 4.0),
+        ]);
+
+        assert_eq!(
+            polygon.validate(WorldBounds::new(
+                Point2::new(0.0, 0.0),
+                Point2::new(10.0, 10.0),
+            )),
+            Err(PolygonValidationError::SelfIntersection {
+                obstacle_index: 0,
+                first_edge_start_index: 0,
+                second_edge_start_index: 2,
+            })
+        );
+    }
+
+    #[test]
     fn rejects_self_intersecting_obstacles() {
         let manifest = r#"
 pack_id = "polygon-scene-pack-v0-alpha"
@@ -1169,12 +1221,14 @@ vertices = [[2.0, 7.0], [4.0, 2.0], [8.0, 7.0], [2.0, 4.0], [8.0, 4.0]]
 "#;
 
         let error = load_polygon_scene_pack_from_str(manifest).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("must be simple and non-self-intersecting"),
-            "unexpected error: {error}"
-        );
+        assert!(matches!(
+            error,
+            ArtifactDataError::PolygonValidation(PolygonValidationError::SelfIntersection {
+                obstacle_index: 0,
+                first_edge_start_index: 0,
+                second_edge_start_index: 2,
+            })
+        ));
     }
 
     #[test]
@@ -1225,10 +1279,16 @@ witness_path = [[1.0, 1.0], [9.0, 1.0]]
 "#;
 
         let error = load_polygon_scene_pack_from_str(manifest).unwrap_err();
-        assert!(
-            error.to_string().contains("witness path cost mismatch"),
-            "unexpected error: {error}"
-        );
+        assert!(matches!(
+            error,
+            ArtifactDataError::Contract(contract)
+                if *contract == ArtifactContractError::InconsistentData {
+                artifact: "wrong-cost".into(),
+                field: "witness_path/expected_cost".into(),
+                location: ArtifactContractLocation::NONE,
+                value: "8".into(),
+            }
+        ));
     }
 
     #[test]
@@ -1253,12 +1313,16 @@ vertices = [[4.0, 0.0], [6.0, 0.0], [6.0, 10.0], [4.0, 10.0]]
 "#;
 
         let error = load_polygon_scene_pack_from_str(manifest).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains("references missing obstacle index"),
-            "unexpected error: {error}"
-        );
+        assert!(matches!(
+            error,
+            ArtifactDataError::Contract(contract)
+                if *contract == ArtifactContractError::InvalidReference {
+                artifact: "bad-proof".into(),
+                field: "proof_obstacle_index".into(),
+                location: ArtifactContractLocation::index(1),
+                value: "1".into(),
+            }
+        ));
     }
 
     #[test]

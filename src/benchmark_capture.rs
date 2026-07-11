@@ -67,6 +67,18 @@ pub enum CriterionCoverageError {
         #[source]
         source: io::Error,
     },
+    #[error("failed to read Criterion benchmark identity '{}': {source}", path.display())]
+    ReadIdentity {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("failed to parse Criterion benchmark identity '{}': {source}", path.display())]
+    ParseIdentity {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
 }
 
 fn render_missing(
@@ -117,7 +129,7 @@ fn render_duplicate(estimates_path: &Path, benchmark_ids: &[String]) -> String {
 ///
 /// Returns [`CriterionCoverageError`] when coverage is missing or ambiguous,
 /// multiple benchmark ids resolve to one estimates file, or the Criterion
-/// directory cannot be read.
+/// directory or a benchmark identity cannot be read or parsed.
 pub fn resolve_estimate_coverage(
     criterion_root: &Path,
     algorithm: &str,
@@ -226,7 +238,7 @@ fn resolve_estimates_path(
         let candidate_dir = entry.path().join("new");
         let candidate_path = candidate_dir.join("estimates.json");
         if candidate_path.exists()
-            && criterion_benchmark_identity_matches(&candidate_dir, benchmark_id)
+            && criterion_benchmark_identity_matches(&candidate_dir, benchmark_id)?
         {
             matches.push(candidate_path);
         }
@@ -258,15 +270,23 @@ struct CriterionBenchmarkIdentity {
     full_id: String,
 }
 
-fn criterion_benchmark_identity_matches(candidate_dir: &Path, benchmark_id: &str) -> bool {
-    let Ok(raw) = fs::read_to_string(candidate_dir.join("benchmark.json")) else {
-        return false;
-    };
-    let Ok(identity) = serde_json::from_str::<CriterionBenchmarkIdentity>(&raw) else {
-        return false;
-    };
+fn criterion_benchmark_identity_matches(
+    candidate_dir: &Path,
+    benchmark_id: &str,
+) -> Result<bool, CriterionCoverageError> {
+    let path = candidate_dir.join("benchmark.json");
+    let raw = fs::read_to_string(&path).map_err(|source| CriterionCoverageError::ReadIdentity {
+        path: path.clone(),
+        source,
+    })?;
+    let identity = serde_json::from_str::<CriterionBenchmarkIdentity>(&raw).map_err(|source| {
+        CriterionCoverageError::ParseIdentity {
+            path: path.clone(),
+            source,
+        }
+    })?;
 
-    identity.full_id == benchmark_id
+    Ok(identity.full_id == benchmark_id)
 }
 
 fn rerun_hint(algorithm: &str, missing: &[MissingCriterionArtifact]) -> String {
@@ -337,6 +357,63 @@ mod tests {
                 assert!(!source.to_string().is_empty());
             }
             other => panic!("expected directory read error, got {other:?}"),
+        }
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn benchmark_identity_read_failure_preserves_path_and_io_source() {
+        let root = fresh_temp_dir("identity-read-source");
+        let candidate = root.join("truncated").join("new");
+        fs::create_dir_all(candidate.join("benchmark.json"))
+            .expect("identity fixture directory should be created");
+        fs::write(candidate.join("estimates.json"), "{}")
+            .expect("estimates fixture should be written");
+        let identity_path = candidate.join("benchmark.json");
+
+        let error = resolve_estimate_coverage(&root, "bfs", vec!["bfs/corpus-a".to_string()])
+            .expect_err("a directory cannot be read as a benchmark identity document");
+        assert!(
+            error
+                .source()
+                .and_then(|source| source.downcast_ref::<std::io::Error>())
+                .is_some()
+        );
+        match error {
+            CriterionCoverageError::ReadIdentity { path, .. } => {
+                assert_eq!(path, identity_path);
+            }
+            other => panic!("expected benchmark identity read error, got {other:?}"),
+        }
+
+        cleanup_temp_dir(&root);
+    }
+
+    #[test]
+    fn malformed_benchmark_identity_preserves_path_and_json_source() {
+        let root = fresh_temp_dir("identity-json-source");
+        let candidate = root.join("truncated").join("new");
+        fs::create_dir_all(&candidate).expect("identity fixture directory should be created");
+        fs::write(candidate.join("estimates.json"), "{}")
+            .expect("estimates fixture should be written");
+        let identity_path = candidate.join("benchmark.json");
+        fs::write(&identity_path, "{not-json")
+            .expect("malformed identity fixture should be written");
+
+        let error = resolve_estimate_coverage(&root, "bfs", vec!["bfs/corpus-a".to_string()])
+            .expect_err("malformed benchmark identity JSON must be reported");
+        assert!(
+            error
+                .source()
+                .and_then(|source| source.downcast_ref::<serde_json::Error>())
+                .is_some()
+        );
+        match error {
+            CriterionCoverageError::ParseIdentity { path, .. } => {
+                assert_eq!(path, identity_path);
+            }
+            other => panic!("expected benchmark identity parse error, got {other:?}"),
         }
 
         cleanup_temp_dir(&root);

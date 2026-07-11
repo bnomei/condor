@@ -61,9 +61,9 @@ fn load_any_angle_benchmark_pack_from_str(
 ) -> Result<AnyAngleBenchmarkPack, ArtifactDataError> {
     let pack: AnyAngleBenchmarkPackManifest = toml::from_str(manifest)?;
     if pack.format_version != 1 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::UnsupportedVersion,
-            format!("any-angle benchmark-pack version {}", pack.format_version),
+        return Err(ArtifactDataError::unsupported_version(
+            "any-angle benchmark pack",
+            pack.format_version,
         ));
     }
 

@@ -68,11 +68,11 @@ impl FieldDStar {
                 })
             }
             InterpolatedQueryResult::NoPath { .. } => {
-                if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)
+                if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)?
                 {
                     return crate::replanning::interpolated_fallback(path, 0);
                 }
-                match best_partial_interpolated_path(grid, request, self.cost_model) {
+                match best_partial_interpolated_path(grid, request, self.cost_model)? {
                     Some(path) => crate::replanning::interpolated_partial(path, 0),
                     None => crate::replanning::interpolated_not_found(0),
                 }

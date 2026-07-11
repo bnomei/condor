@@ -116,7 +116,10 @@ pub use continuous::{
     PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchError, PolygonSearchResult,
     PolygonSearchStats,
 };
-pub use error::{ArtifactContractKind, ArtifactDataError, ArtifactLoadError};
+pub use error::{
+    ArtifactContractError, ArtifactContractKind, ArtifactContractLocation, ArtifactDataError,
+    ArtifactLoadError,
+};
 pub use flow_field::{
     FlowDirection, FlowFieldBuildError, FlowFieldBuilder, FlowFieldScenario, FlowFieldStoryPack,
     PreparedFlowField, load_flow_field_story_pack,

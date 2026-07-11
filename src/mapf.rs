@@ -830,15 +830,15 @@ fn metrics_for(
 fn load_mapf_fixture_pack_from_str(manifest: &str) -> Result<MapfFixturePack, ArtifactDataError> {
     let pack: FixturePackSpec = toml::from_str(manifest)?;
     if pack.format_version != 1 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::UnsupportedVersion,
-            format!("MAPF fixture-pack version {}", pack.format_version),
+        return Err(ArtifactDataError::unsupported_version(
+            "MAPF fixture pack",
+            pack.format_version,
         ));
     }
     if pack.pack_id.trim().is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::EmptyIdentifier,
-            "MAPF fixture-pack id",
+        return Err(ArtifactDataError::empty_identifier(
+            "MAPF fixture pack",
+            "pack_id",
         ));
     }
 
@@ -857,24 +857,22 @@ fn load_mapf_fixture_pack_from_str(manifest: &str) -> Result<MapfFixturePack, Ar
 
 fn build_fixture(spec: FixtureSpec) -> Result<MapfFixture, ArtifactDataError> {
     if spec.movement_model != "4-way-with-wait" {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InvalidValue,
-            format!(
-                "MAPF fixture '{}' uses unsupported movement model '{}'",
-                spec.fixture_id, spec.movement_model
-            ),
+        return Err(ArtifactDataError::invalid_value(
+            spec.fixture_id.clone(),
+            "movement_model",
+            crate::ArtifactContractLocation::NONE,
+            &spec.movement_model,
         ));
     }
 
     let mut grid = Grid::new(spec.width, spec.height)?;
     for blocked in spec.blocked {
         if grid.set_cell(point(blocked), Cell::Blocked).is_err() {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::OutOfBounds,
-                format!(
-                    "MAPF fixture '{}' has out-of-bounds blocked cell {:?}",
-                    spec.fixture_id, blocked
-                ),
+            return Err(ArtifactDataError::out_of_bounds(
+                spec.fixture_id.clone(),
+                "blocked",
+                crate::ArtifactContractLocation::row_column(blocked[1], blocked[0]),
+                format!("{},{}", blocked[0], blocked[1]),
             ));
         }
     }

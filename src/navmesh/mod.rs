@@ -1160,15 +1160,15 @@ fn load_navmesh_fixture_pack_from_str(
 ) -> Result<NavmeshFixturePack, ArtifactDataError> {
     let pack: NavmeshFixturePackManifest = toml::from_str(manifest)?;
     if pack.format_version != 1 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::UnsupportedVersion,
-            format!("navmesh fixture-pack version {}", pack.format_version),
+        return Err(ArtifactDataError::unsupported_version(
+            "navmesh fixture pack",
+            pack.format_version,
         ));
     }
     if pack.pack_id.trim().is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::EmptyIdentifier,
-            "navmesh fixture-pack id",
+        return Err(ArtifactDataError::empty_identifier(
+            "navmesh fixture pack",
+            "pack_id",
         ));
     }
 
@@ -1190,15 +1190,15 @@ fn load_navmesh_benchmark_pack_from_str(
 ) -> Result<NavmeshBenchmarkPack, ArtifactDataError> {
     let pack: NavmeshBenchmarkPackManifest = toml::from_str(manifest)?;
     if pack.format_version != 1 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::UnsupportedVersion,
-            format!("navmesh benchmark-pack version {}", pack.format_version),
+        return Err(ArtifactDataError::unsupported_version(
+            "navmesh benchmark pack",
+            pack.format_version,
         ));
     }
     if pack.pack_id.trim().is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::EmptyIdentifier,
-            "navmesh benchmark-pack id",
+        return Err(ArtifactDataError::empty_identifier(
+            "navmesh benchmark pack",
+            "pack_id",
         ));
     }
 
@@ -1368,12 +1368,11 @@ fn build_benchmark_scenario(
     )?;
 
     if !navmesh.query(query).is_connected() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!(
-                "navmesh benchmark scenario '{}' must be connected",
-                spec.scenario_id
-            ),
+        return Err(ArtifactDataError::inconsistent_data(
+            spec.scenario_id.clone(),
+            "start/goal",
+            crate::ArtifactContractLocation::NONE,
+            "disconnected",
         ));
     }
 
@@ -1393,18 +1392,15 @@ fn load_dynamic_navmesh_update_trace_pack_from_str(
 ) -> Result<DynamicNavmeshUpdateTracePack, ArtifactDataError> {
     let pack: DynamicNavmeshUpdateTracePackManifest = toml::from_str(manifest)?;
     if pack.format_version != 1 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::UnsupportedVersion,
-            format!(
-                "dynamic navmesh update trace-pack version {}",
-                pack.format_version
-            ),
+        return Err(ArtifactDataError::unsupported_version(
+            "dynamic navmesh update trace pack",
+            pack.format_version,
         ));
     }
     if pack.pack_id.trim().is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::EmptyIdentifier,
-            "dynamic navmesh update trace-pack id",
+        return Err(ArtifactDataError::empty_identifier(
+            "dynamic navmesh update trace pack",
+            "pack_id",
         ));
     }
 
@@ -1483,37 +1479,39 @@ fn build_dynamic_expected_result(
     match spec.kind.as_str() {
         "connected" => Ok(DynamicNavmeshQueryExpectation::connected(
             spec.start_cell.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    "connected expectation requires a start cell",
+                ArtifactDataError::missing_required_field(
+                    "dynamic navmesh expectation",
+                    "start_cell",
                 )
             })?,
             spec.goal_cell.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    "connected expectation requires a goal cell",
+                ArtifactDataError::missing_required_field(
+                    "dynamic navmesh expectation",
+                    "goal_cell",
                 )
             })?,
         )),
         "no-path" => Ok(DynamicNavmeshQueryExpectation::no_path(
             spec.start_cell.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    "no-path expectation requires a start cell",
+                ArtifactDataError::missing_required_field(
+                    "dynamic navmesh expectation",
+                    "start_cell",
                 )
             })?,
             spec.goal_cell.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    "no-path expectation requires a goal cell",
+                ArtifactDataError::missing_required_field(
+                    "dynamic navmesh expectation",
+                    "goal_cell",
                 )
             })?,
         )),
         "invalid-start" => Ok(DynamicNavmeshQueryExpectation::invalid_start()),
         "invalid-goal" => Ok(DynamicNavmeshQueryExpectation::invalid_goal()),
-        other => Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InvalidValue,
-            format!("unsupported dynamic navmesh expectation kind '{other}'"),
+        other => Err(ArtifactDataError::invalid_value(
+            "dynamic navmesh expectation",
+            "kind",
+            crate::ArtifactContractLocation::NONE,
+            other,
         )),
     }
 }
@@ -1527,34 +1525,24 @@ fn validate_dynamic_update_trace(
         let navmesh = state.materialize()?;
         let raw = DynamicNavmeshQueryExpectation::from_result(&navmesh, navmesh.query(trace.query));
         if raw != step.expected_raw_result {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::InconsistentData,
-                format!(
-                    "dynamic navmesh trace '{}' step '{}' raw expectation mismatch: expected {:?}, got {:?}",
-                    trace.trace_id, step.step_id, step.expected_raw_result, raw
-                ),
+            return Err(ArtifactDataError::inconsistent_data(
+                trace.trace_id.clone(),
+                "expected_raw_result",
+                crate::ArtifactContractLocation::NONE,
+                format!("{}:{raw:?}", step.step_id),
             ));
         }
-        let prepared = StaticPreparedNavmeshBuilder.preprocess(&navmesh).map_err(|error| {
-            ArtifactDataError::contract(
-                crate::ArtifactContractKind::InconsistentData,
-                format!(
-                    "dynamic navmesh trace '{}' step '{}' rebuilt-prepared preprocess failed: {error}",
-                    trace.trace_id, step.step_id
-                ),
-            )
-        })?;
+        let prepared = StaticPreparedNavmeshBuilder.preprocess(&navmesh)?;
         let rebuilt = DynamicNavmeshQueryExpectation::from_result(
             prepared.navmesh(),
             prepared.query(trace.query),
         );
         if rebuilt != step.expected_rebuilt_prepared_result {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::InconsistentData,
-                format!(
-                    "dynamic navmesh trace '{}' step '{}' rebuilt-prepared expectation mismatch: expected {:?}, got {:?}",
-                    trace.trace_id, step.step_id, step.expected_rebuilt_prepared_result, rebuilt
-                ),
+            return Err(ArtifactDataError::inconsistent_data(
+                trace.trace_id.clone(),
+                "expected_rebuilt_prepared_result",
+                crate::ArtifactContractLocation::NONE,
+                format!("{}:{rebuilt:?}", step.step_id),
             ));
         }
     }
@@ -1569,10 +1557,7 @@ fn build_navmesh_and_query(
     portals_spec: Vec<NavmeshPortalSpec>,
 ) -> Result<(Navmesh, NavmeshQuery), ArtifactDataError> {
     if id.trim().is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::EmptyIdentifier,
-            "navmesh id",
-        ));
+        return Err(ArtifactDataError::empty_identifier("navmesh", "id"));
     }
 
     let cells = cells_spec
@@ -1598,21 +1583,19 @@ fn build_navmesh_and_query(
         .into_iter()
         .map(|portal| {
             let left_cell = *cell_index_by_id.get(portal.left.as_str()).ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::InvalidReference,
-                    format!(
-                        "navmesh portal references missing left cell '{}'",
-                        portal.left
-                    ),
+                ArtifactDataError::invalid_reference(
+                    id,
+                    "portals.left",
+                    crate::ArtifactContractLocation::NONE,
+                    &portal.left,
                 )
             })?;
             let right_cell = *cell_index_by_id.get(portal.right.as_str()).ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::InvalidReference,
-                    format!(
-                        "navmesh portal references missing right cell '{}'",
-                        portal.right
-                    ),
+                ArtifactDataError::invalid_reference(
+                    id,
+                    "portals.right",
+                    crate::ArtifactContractLocation::NONE,
+                    &portal.right,
                 )
             })?;
 
@@ -1648,49 +1631,39 @@ fn build_oracle(
         "exact-path-cost" => {
             let witness_path = witness_path
                 .ok_or_else(|| {
-                    ArtifactDataError::contract(
-                        crate::ArtifactContractKind::MissingRequiredField,
-                        format!(
-                            "navmesh fixture '{fixture_id}' exact oracle requires a witness path"
-                        ),
-                    )
+                    ArtifactDataError::missing_required_field(fixture_id, "witness_path")
                 })?
                 .into_iter()
                 .map(|point| Point2::new(point[0], point[1]))
                 .collect::<Vec<_>>();
             let expected_cost = expected_cost.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    format!(
-                        "navmesh fixture '{fixture_id}' exact oracle requires an expected cost"
-                    ),
-                )
+                ArtifactDataError::missing_required_field(fixture_id, "expected_cost")
             })?;
 
             match actual {
                 NavmeshQueryResult::Connected { .. } => {}
                 NavmeshQueryResult::NoPath { .. } => {
-                    return Err(ArtifactDataError::contract(
-                        crate::ArtifactContractKind::InconsistentData,
-                        format!(
-                            "navmesh fixture '{fixture_id}' exact oracle expects connectivity but the cells are disconnected"
-                        ),
+                    return Err(ArtifactDataError::inconsistent_data(
+                        fixture_id,
+                        "oracle_kind/query_result",
+                        crate::ArtifactContractLocation::NONE,
+                        "no-path",
                     ));
                 }
                 NavmeshQueryResult::InvalidStart => {
-                    return Err(ArtifactDataError::contract(
-                        crate::ArtifactContractKind::OutOfBounds,
-                        format!(
-                            "navmesh fixture '{fixture_id}' start lies outside navmesh coverage"
-                        ),
+                    return Err(ArtifactDataError::out_of_bounds(
+                        fixture_id,
+                        "start",
+                        crate::ArtifactContractLocation::NONE,
+                        format!("{:?}", query.start),
                     ));
                 }
                 NavmeshQueryResult::InvalidGoal => {
-                    return Err(ArtifactDataError::contract(
-                        crate::ArtifactContractKind::OutOfBounds,
-                        format!(
-                            "navmesh fixture '{fixture_id}' goal lies outside navmesh coverage"
-                        ),
+                    return Err(ArtifactDataError::out_of_bounds(
+                        fixture_id,
+                        "goal",
+                        crate::ArtifactContractLocation::NONE,
+                        format!("{:?}", query.goal),
                     ));
                 }
             }
@@ -1703,38 +1676,41 @@ fn build_oracle(
         }
         "no-path" => {
             if expected_cost.is_some() || witness_path.is_some() {
-                return Err(ArtifactDataError::contract(
-                    crate::ArtifactContractKind::InconsistentData,
-                    format!(
-                        "navmesh fixture '{fixture_id}' no-path oracle must not provide reachable-path metadata"
-                    ),
+                return Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/expected_cost/witness_path",
+                    crate::ArtifactContractLocation::NONE,
+                    "no-path",
                 ));
             }
 
             match actual {
                 NavmeshQueryResult::NoPath { .. } => Ok(NavmeshFixtureOracle::NoPath),
-                NavmeshQueryResult::Connected { .. } => Err(ArtifactDataError::contract(
-                    crate::ArtifactContractKind::InconsistentData,
-                    format!(
-                        "navmesh fixture '{fixture_id}' no-path oracle disagrees with connected navmesh cells"
-                    ),
+                NavmeshQueryResult::Connected { .. } => Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/query_result",
+                    crate::ArtifactContractLocation::NONE,
+                    "connected",
                 )),
-                NavmeshQueryResult::InvalidStart => Err(ArtifactDataError::contract(
-                    crate::ArtifactContractKind::OutOfBounds,
-                    format!("navmesh fixture '{fixture_id}' start lies outside navmesh coverage"),
+                NavmeshQueryResult::InvalidStart => Err(ArtifactDataError::out_of_bounds(
+                    fixture_id,
+                    "start",
+                    crate::ArtifactContractLocation::NONE,
+                    format!("{:?}", query.start),
                 )),
-                NavmeshQueryResult::InvalidGoal => Err(ArtifactDataError::contract(
-                    crate::ArtifactContractKind::OutOfBounds,
-                    format!("navmesh fixture '{fixture_id}' goal lies outside navmesh coverage"),
+                NavmeshQueryResult::InvalidGoal => Err(ArtifactDataError::out_of_bounds(
+                    fixture_id,
+                    "goal",
+                    crate::ArtifactContractLocation::NONE,
+                    format!("{:?}", query.goal),
                 )),
             }
         }
-        other => Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InvalidValue,
-            format!(
-                "navmesh fixture '{}' uses unsupported oracle kind '{}'",
-                fixture_id, other
-            ),
+        other => Err(ArtifactDataError::invalid_value(
+            fixture_id,
+            "oracle_kind",
+            crate::ArtifactContractLocation::NONE,
+            other,
         )),
     }
 }
@@ -1747,44 +1723,48 @@ fn validate_exact_path_oracle(
     fixture_id: &str,
 ) -> Result<(), ArtifactDataError> {
     if witness_path.len() < 2 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InvalidValue,
-            format!(
-                "navmesh fixture '{fixture_id}' exact oracle requires a witness path with at least two points"
-            ),
+        return Err(ArtifactDataError::invalid_value(
+            fixture_id,
+            "witness_path",
+            crate::ArtifactContractLocation::NONE,
+            witness_path.len(),
         ));
     }
 
     if witness_path.first() != Some(&query.start) {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!("navmesh fixture '{fixture_id}' witness path must start at the query start"),
+        return Err(ArtifactDataError::inconsistent_data(
+            fixture_id,
+            "witness_path/start",
+            crate::ArtifactContractLocation::index(0),
+            format!("{:?}", witness_path.first()),
         ));
     }
 
     if witness_path.last() != Some(&query.goal) {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!("navmesh fixture '{fixture_id}' witness path must end at the query goal"),
+        return Err(ArtifactDataError::inconsistent_data(
+            fixture_id,
+            "witness_path/goal",
+            crate::ArtifactContractLocation::index(witness_path.len() - 1),
+            format!("{:?}", witness_path.last()),
         ));
     }
 
     if !navmesh.path_is_walkable(witness_path) {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!(
-                "navmesh fixture '{fixture_id}' witness path must stay inside navmesh coverage"
-            ),
+        return Err(ArtifactDataError::inconsistent_data(
+            fixture_id,
+            "witness_path",
+            crate::ArtifactContractLocation::NONE,
+            "outside-coverage",
         ));
     }
 
     let actual_cost = polyline_length(witness_path);
     if (actual_cost - expected_cost).abs() > EPSILON {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!(
-                "navmesh fixture '{fixture_id}' witness path cost must match expected cost: expected {expected_cost}, got {actual_cost}"
-            ),
+        return Err(ArtifactDataError::inconsistent_data(
+            fixture_id,
+            "witness_path/expected_cost",
+            crate::ArtifactContractLocation::NONE,
+            actual_cost,
         ));
     }
 
@@ -1951,6 +1931,7 @@ mod tests {
         NavmeshQueryResult, load_navmesh_fixture_pack_from_str,
     };
     use crate::polygonal::Point2;
+    use crate::{ArtifactContractError, ArtifactContractLocation, ArtifactDataError};
 
     #[test]
     fn rejects_non_convex_cells() {
@@ -2165,11 +2146,16 @@ segment = [[5.0, 1.0], [5.0, 3.0]]
 
         let error = load_navmesh_fixture_pack_from_str(manifest)
             .expect_err("mismatched expectation should fail");
-        assert!(
-            error
-                .to_string()
-                .contains("no-path oracle disagrees with connected navmesh cells")
-        );
+        assert!(matches!(
+            error,
+            ArtifactDataError::Contract(contract)
+                if *contract == ArtifactContractError::InconsistentData {
+                artifact: "starter-connected".into(),
+                field: "oracle_kind/query_result".into(),
+                location: ArtifactContractLocation::NONE,
+                value: "connected".into(),
+            }
+        ));
     }
 
     #[test]
@@ -2212,11 +2198,16 @@ segment = [[4.5, 4.0], [7.5, 4.0]]
 
         let error = load_navmesh_fixture_pack_from_str(manifest)
             .expect_err("invalid exact witness should fail");
-        assert!(
-            error
-                .to_string()
-                .contains("witness path must stay inside navmesh coverage")
-        );
+        assert!(matches!(
+            error,
+            ArtifactDataError::Contract(contract)
+                if *contract == ArtifactContractError::InconsistentData {
+                artifact: "starter-l-bend".into(),
+                field: "witness_path".into(),
+                location: ArtifactContractLocation::NONE,
+                value: "outside-coverage".into(),
+            }
+        ));
     }
 
     #[test]

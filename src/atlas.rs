@@ -71,9 +71,11 @@ fn finish_capped_line(mut buf: Vec<u8>) -> Result<String, ArtifactDataError> {
 }
 
 fn line_too_long_error(max_bytes: usize) -> ArtifactDataError {
-    ArtifactDataError::contract(
-        crate::ArtifactContractKind::OutOfBounds,
-        format!("atlas line exceeds the maximum of {max_bytes} bytes"),
+    ArtifactDataError::out_of_bounds(
+        "Moving AI atlas",
+        "line_bytes",
+        crate::ArtifactContractLocation::NONE,
+        max_bytes,
     )
 }
 
@@ -121,19 +123,13 @@ impl AtlasMap {
             match parts[0] {
                 "height" => {
                     let value = parts.get(1).ok_or_else(|| {
-                        ArtifactDataError::contract(
-                            crate::ArtifactContractKind::MissingRequiredField,
-                            "map height header is missing a value",
-                        )
+                        ArtifactDataError::missing_required_field("Moving AI map", "height")
                     })?;
                     height = value.parse()?;
                 }
                 "width" => {
                     let value = parts.get(1).ok_or_else(|| {
-                        ArtifactDataError::contract(
-                            crate::ArtifactContractKind::MissingRequiredField,
-                            "map width header is missing a value",
-                        )
+                        ArtifactDataError::missing_required_field("Moving AI map", "width")
                     })?;
                     width = value.parse()?;
                 }
@@ -144,33 +140,35 @@ impl AtlasMap {
         }
 
         if width == 0 || height == 0 {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::OutOfBounds,
-                "map dimensions must be non-zero",
+            return Err(ArtifactDataError::out_of_bounds(
+                "Moving AI map",
+                "dimensions",
+                crate::ArtifactContractLocation::NONE,
+                format!("{width}x{height}"),
             ));
         }
         if width > Self::MAX_MAP_DIMENSION || height > Self::MAX_MAP_DIMENSION {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::OutOfBounds,
-                format!(
-                    "map dimensions {width}x{height} exceed the maximum of {}",
-                    Self::MAX_MAP_DIMENSION
-                ),
+            return Err(ArtifactDataError::out_of_bounds(
+                "Moving AI map",
+                "dimensions",
+                crate::ArtifactContractLocation::NONE,
+                format!("{width}x{height}"),
             ));
         }
         let cell_count = width.checked_mul(height).ok_or_else(|| {
-            ArtifactDataError::contract(
-                crate::ArtifactContractKind::OutOfBounds,
-                "map cell count overflows usize",
+            ArtifactDataError::out_of_bounds(
+                "Moving AI map",
+                "cell_count",
+                crate::ArtifactContractLocation::NONE,
+                format!("{width}x{height}"),
             )
         })?;
         if cell_count > Self::MAX_MAP_CELLS {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::OutOfBounds,
-                format!(
-                    "map cell count {cell_count} exceeds the maximum of {}",
-                    Self::MAX_MAP_CELLS
-                ),
+            return Err(ArtifactDataError::out_of_bounds(
+                "Moving AI map",
+                "cell_count",
+                crate::ArtifactContractLocation::NONE,
+                cell_count,
             ));
         }
 
@@ -180,16 +178,15 @@ impl AtlasMap {
             .saturating_add(ATLAS_MAP_ROW_BYTE_SLACK);
         for y in 0..height {
             let line = read_capped_line(&mut reader, max_row_bytes)?.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    "unexpected end of map file",
-                )
+                ArtifactDataError::missing_required_field("Moving AI map", "rows")
             })?;
             let chars: Vec<char> = line.chars().collect();
             if chars.len() < width {
-                return Err(ArtifactDataError::contract(
-                    crate::ArtifactContractKind::InconsistentData,
-                    format!("map line {y} is too short"),
+                return Err(ArtifactDataError::inconsistent_data(
+                    "Moving AI map",
+                    "row_width",
+                    crate::ArtifactContractLocation::row(y),
+                    chars.len(),
                 ));
             }
 
@@ -245,33 +242,36 @@ impl AtlasScenario {
         let mut reader = BufReader::new(file);
 
         read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?.ok_or_else(|| {
-            ArtifactDataError::contract(
-                crate::ArtifactContractKind::EmptyCollection,
-                "empty scenario file",
-            )
+            ArtifactDataError::empty_collection("Moving AI scenario file", "rows")
         })?;
 
         for _ in 0..line_index {
             read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::OutOfBounds,
-                    "scenario line index out of bounds",
+                ArtifactDataError::out_of_bounds(
+                    "Moving AI scenario file",
+                    "line_index",
+                    crate::ArtifactContractLocation::index(line_index),
+                    line_index,
                 )
             })?;
         }
 
         let line =
             read_capped_line(&mut reader, MAX_ATLAS_SCENARIO_LINE_BYTES)?.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::OutOfBounds,
-                    "scenario line index out of bounds",
+                ArtifactDataError::out_of_bounds(
+                    "Moving AI scenario file",
+                    "line_index",
+                    crate::ArtifactContractLocation::index(line_index),
+                    line_index,
                 )
             })?;
         let parts: Vec<&str> = line.split_whitespace().collect();
         if parts.len() < 9 {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::InconsistentData,
-                "scenario line must contain at least nine fields",
+            return Err(ArtifactDataError::inconsistent_data(
+                "Moving AI scenario file",
+                "field_count",
+                crate::ArtifactContractLocation::index(line_index),
+                parts.len(),
             ));
         }
 
@@ -317,6 +317,9 @@ fn resolve_repo_path(path: impl AsRef<Path>) -> std::path::PathBuf {
 #[cfg(test)]
 mod tests {
     use super::AtlasMap;
+    use crate::{
+        ArtifactContractError, ArtifactContractLocation, ArtifactDataError, ArtifactLoadError,
+    };
     use std::io::Write;
 
     fn write_temp_map(name: &str, contents: &str) -> std::path::PathBuf {
@@ -336,10 +339,17 @@ mod tests {
         );
 
         let error = AtlasMap::load(&path).expect_err("oversized header should be rejected");
-        assert!(
-            error.to_string().contains("exceed"),
-            "unexpected error: {error}"
-        );
+        assert!(matches!(
+            error,
+            ArtifactLoadError::Atlas {
+                source: ArtifactDataError::Contract(contract),
+            } if *contract == ArtifactContractError::OutOfBounds {
+                artifact: "Moving AI map".into(),
+                field: "dimensions".into(),
+                location: ArtifactContractLocation::NONE,
+                value: "100000x100000".into(),
+            }
+        ));
 
         let _ = std::fs::remove_file(&path);
     }
@@ -353,10 +363,18 @@ mod tests {
             let path = write_temp_map(name, header);
             let error =
                 AtlasMap::load(&path).expect_err("value-less dimension header should be rejected");
-            assert!(
-                error.to_string().contains("missing a value"),
-                "unexpected error: {error}"
-            );
+            let field = name
+                .strip_prefix("missing-")
+                .expect("fixture names encode field");
+            assert!(matches!(
+                error,
+                ArtifactLoadError::Atlas {
+                    source: ArtifactDataError::Contract(contract),
+                } if *contract == ArtifactContractError::MissingRequiredField {
+                    artifact: "Moving AI map".into(),
+                    field: field.into(),
+                }
+            ));
             let _ = std::fs::remove_file(&path);
         }
     }
@@ -369,10 +387,17 @@ mod tests {
         let path = write_temp_map("overlong-row", &contents);
 
         let error = AtlasMap::load(&path).expect_err("overlong map row should be rejected");
-        assert!(
-            error.to_string().contains("exceeds the maximum"),
-            "unexpected error: {error}"
-        );
+        assert!(matches!(
+            error,
+            ArtifactLoadError::Atlas {
+                source: ArtifactDataError::Contract(contract),
+            } if *contract == ArtifactContractError::OutOfBounds {
+                artifact: "Moving AI atlas".into(),
+                field: "line_bytes".into(),
+                location: ArtifactContractLocation::NONE,
+                value: "24".into(),
+            }
+        ));
 
         let _ = std::fs::remove_file(&path);
     }
@@ -385,10 +410,17 @@ mod tests {
         let path = write_temp_map("overlong-header", &contents);
 
         let error = AtlasMap::load(&path).expect_err("overlong header line should be rejected");
-        assert!(
-            error.to_string().contains("exceeds the maximum"),
-            "unexpected error: {error}"
-        );
+        assert!(matches!(
+            error,
+            ArtifactLoadError::Atlas {
+                source: ArtifactDataError::Contract(contract),
+            } if *contract == ArtifactContractError::OutOfBounds {
+                artifact: "Moving AI atlas".into(),
+                field: "line_bytes".into(),
+                location: ArtifactContractLocation::NONE,
+                value: "1024".into(),
+            }
+        ));
 
         let _ = std::fs::remove_file(&path);
     }

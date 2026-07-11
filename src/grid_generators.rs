@@ -16,9 +16,11 @@ pub(crate) fn apply_warehouse_aisles(
     cross_aisle_spacing: usize,
 ) -> Result<(), ArtifactDataError> {
     if aisle_spacing == 0 || cross_aisle_spacing == 0 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InvalidValue,
-            "warehouse aisle spacings must be non-zero",
+        return Err(ArtifactDataError::invalid_value(
+            "warehouse aisle generator",
+            "aisle_spacing/cross_aisle_spacing",
+            crate::ArtifactContractLocation::NONE,
+            format!("{aisle_spacing}/{cross_aisle_spacing}"),
         ));
     }
     let width = grid.width();
@@ -41,9 +43,11 @@ pub(crate) fn apply_rooms_and_corridors(
     gap_width: usize,
 ) -> Result<(), ArtifactDataError> {
     if partition_spacing == 0 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InvalidValue,
-            "partition_spacing must be non-zero",
+        return Err(ArtifactDataError::invalid_value(
+            "rooms-and-corridors generator",
+            "partition_spacing",
+            crate::ArtifactContractLocation::NONE,
+            partition_spacing,
         ));
     }
     let width = grid.width();

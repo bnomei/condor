@@ -235,16 +235,16 @@ fn load_named_scenario_pack(
 fn load_scenario_pack_from_str(manifest: &str) -> Result<BenchmarkScenarioPack, ArtifactDataError> {
     let pack: ScenarioPackManifest = toml::from_str(manifest)?;
     if pack.format_version != 1 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::UnsupportedVersion,
-            format!("benchmark scenario-pack version {}", pack.format_version),
+        return Err(ArtifactDataError::unsupported_version(
+            "benchmark scenario pack",
+            pack.format_version,
         ));
     }
 
     if pack.pack_id.trim().is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::EmptyIdentifier,
-            "benchmark scenario-pack id",
+        return Err(ArtifactDataError::empty_identifier(
+            "benchmark scenario pack",
+            "pack_id",
         ));
     }
 
@@ -263,47 +263,41 @@ fn load_scenario_pack_from_str(manifest: &str) -> Result<BenchmarkScenarioPack, 
 
 fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, ArtifactDataError> {
     if spec.movement_model != "4-way" {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InvalidValue,
-            format!(
-                "scenario '{}' uses unsupported movement model '{}'",
-                spec.scenario_id, spec.movement_model
-            ),
+        return Err(ArtifactDataError::invalid_value(
+            spec.scenario_id.clone(),
+            "movement_model",
+            crate::ArtifactContractLocation::NONE,
+            &spec.movement_model,
         ));
     }
 
     match spec.cost_model.as_str() {
         "uniform" | "weighted" => {}
         _ => {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::InvalidValue,
-                format!(
-                    "scenario '{}' uses unsupported cost model '{}'",
-                    spec.scenario_id, spec.cost_model
-                ),
+            return Err(ArtifactDataError::invalid_value(
+                spec.scenario_id.clone(),
+                "cost_model",
+                crate::ArtifactContractLocation::NONE,
+                &spec.cost_model,
             ));
         }
     }
 
     if spec.benchmark_reason.trim().is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::MissingRequiredField,
-            format!(
-                "scenario '{}' is missing a benchmark reason",
-                spec.scenario_id
-            ),
+        return Err(ArtifactDataError::missing_required_field(
+            spec.scenario_id.clone(),
+            "benchmark_reason",
         ));
     }
 
     let start = point(spec.start);
     let goal = point(spec.goal);
-    let mut grid = Grid::new(spec.width, spec.height).map_err(|error| {
-        ArtifactDataError::contract(
-            crate::ArtifactContractKind::OutOfBounds,
-            format!(
-                "scenario '{}' has invalid grid dimensions {}x{}: {error}",
-                spec.scenario_id, spec.width, spec.height
-            ),
+    let mut grid = Grid::new(spec.width, spec.height).map_err(|_| {
+        ArtifactDataError::out_of_bounds(
+            spec.scenario_id.clone(),
+            "dimensions",
+            crate::ArtifactContractLocation::NONE,
+            format!("{}x{}", spec.width, spec.height),
         )
     })?;
     let mut provenance = None;
@@ -326,28 +320,20 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, ArtifactDataE
                     .map_err(ArtifactLoadError::into_data)?;
 
             if atlas_grid.width() != spec.width || atlas_grid.height() != spec.height {
-                return Err(ArtifactDataError::contract(
-                    crate::ArtifactContractKind::InconsistentData,
-                    format!(
-                        "scenario '{}' map dimensions {}x{} do not match manifest {}x{}",
-                        spec.scenario_id,
-                        atlas_grid.width(),
-                        atlas_grid.height(),
-                        spec.width,
-                        spec.height
-                    ),
+                return Err(ArtifactDataError::inconsistent_data(
+                    spec.scenario_id.clone(),
+                    "source_map/dimensions",
+                    crate::ArtifactContractLocation::NONE,
+                    format!("{}x{}", atlas_grid.width(), atlas_grid.height()),
                 ));
             }
 
             if atlas_request.start != start || atlas_request.goal != goal {
-                return Err(ArtifactDataError::contract(
-                    crate::ArtifactContractKind::InconsistentData,
-                    format!(
-                        "scenario '{}' request {:?} does not match manifest starting at {:?}",
-                        spec.scenario_id,
-                        atlas_request,
-                        [spec.start[0], spec.start[1]]
-                    ),
+                return Err(ArtifactDataError::inconsistent_data(
+                    spec.scenario_id.clone(),
+                    "source_scen/start_goal",
+                    crate::ArtifactContractLocation::NONE,
+                    format!("{:?}", atlas_request),
                 ));
             }
 
@@ -370,12 +356,11 @@ fn build_scenario(spec: ScenarioSpec) -> Result<BenchmarkScenario, ArtifactDataE
         _ => unreachable!("cost model already validated"),
     }?;
     if !result.is_found() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!(
-                "scenario '{}' should be reachable for the benchmark pack",
-                spec.scenario_id
-            ),
+        return Err(ArtifactDataError::inconsistent_data(
+            spec.scenario_id.clone(),
+            "start/goal",
+            crate::ArtifactContractLocation::NONE,
+            "unreachable",
         ));
     }
 
@@ -491,12 +476,11 @@ fn point(raw: [usize; 2]) -> Point {
 
 fn apply_cost_rectangles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), ArtifactDataError> {
     if spec.cost_model == "uniform" && !spec.cost_rectangles.is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InconsistentData,
-            format!(
-                "scenario '{}' declares cost rectangles but uses uniform cost",
-                spec.scenario_id
-            ),
+        return Err(ArtifactDataError::inconsistent_data(
+            spec.scenario_id.clone(),
+            "cost_model/cost_rectangles",
+            crate::ArtifactContractLocation::NONE,
+            &spec.cost_model,
         ));
     }
 
@@ -505,12 +489,11 @@ fn apply_cost_rectangles(grid: &mut Grid, spec: &ScenarioSpec) -> Result<(), Art
             for x in rectangle.x..rectangle.x + rectangle.width {
                 let point = Point::new(x, y);
                 if !grid.contains(point) {
-                    return Err(ArtifactDataError::contract(
-                        crate::ArtifactContractKind::OutOfBounds,
-                        format!(
-                            "cost rectangle for scenario '{}' extends outside the grid at ({x}, {y})",
-                            spec.scenario_id
-                        ),
+                    return Err(ArtifactDataError::out_of_bounds(
+                        spec.scenario_id.clone(),
+                        "cost_rectangles",
+                        crate::ArtifactContractLocation::row_column(y, x),
+                        format!("{x},{y}"),
                     ));
                 }
 
@@ -532,12 +515,7 @@ fn expect_param<T: Copy>(
     name: &str,
     scenario_id: &str,
 ) -> Result<T, ArtifactDataError> {
-    value.ok_or_else(|| {
-        ArtifactDataError::contract(
-            crate::ArtifactContractKind::MissingRequiredField,
-            format!("scenario '{scenario_id}' is missing '{name}'"),
-        )
-    })
+    value.ok_or_else(|| ArtifactDataError::missing_required_field(scenario_id, name))
 }
 
 fn expect_nonzero_param<T>(
@@ -550,9 +528,11 @@ where
 {
     let value = expect_param(value, name, scenario_id)?;
     if value == T::from(0u8) {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::InvalidValue,
-            format!("scenario '{scenario_id}' parameter '{name}' must be greater than zero"),
+        return Err(ArtifactDataError::invalid_value(
+            scenario_id,
+            name,
+            crate::ArtifactContractLocation::NONE,
+            0,
         ));
     }
     Ok(value)
@@ -561,6 +541,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::load_scenario_pack_from_str;
+    use crate::{ArtifactContractError, ArtifactContractLocation, ArtifactDataError};
 
     #[test]
     fn zero_grid_dimensions_return_error_instead_of_panicking() {
@@ -584,10 +565,16 @@ benchmark_reason = "zero-width dimension guard"
 
         let error = load_scenario_pack_from_str(manifest)
             .expect_err("zero width should return a structured error");
-        assert!(
-            error.to_string().contains("invalid grid dimensions"),
-            "unexpected error: {error}"
-        );
+        assert!(matches!(
+            error,
+            ArtifactDataError::Contract(contract)
+                if *contract == ArtifactContractError::OutOfBounds {
+                    artifact: "zero-width".into(),
+                    field: "dimensions".into(),
+                    location: ArtifactContractLocation::NONE,
+                    value: "0x5".into(),
+                }
+        ));
     }
 
     fn manifest_with(generator: &str, extra: &str) -> String {
@@ -616,28 +603,41 @@ benchmark_reason = "zero-width dimension guard"
             (
                 "density-scatter",
                 "seed = 1\nblock_modulus = 0\nblock_threshold = 1",
+                "block_modulus",
             ),
             (
                 "rooms-and-corridors",
                 "partition_spacing = 0\ngap_width = 2",
+                "partition_spacing",
             ),
             (
                 "warehouse-aisles",
                 "aisle_spacing = 0\ncross_aisle_spacing = 2",
+                "aisle_spacing",
             ),
             (
                 "warehouse-aisles",
                 "aisle_spacing = 2\ncross_aisle_spacing = 0",
+                "cross_aisle_spacing",
             ),
-            ("comb-teeth", "tooth_spacing = 0"),
+            ("comb-teeth", "tooth_spacing = 0", "tooth_spacing"),
         ];
 
-        for (generator, extra) in cases {
+        for (generator, extra, field) in cases {
             let manifest = manifest_with(generator, extra);
             let error = load_scenario_pack_from_str(&manifest).unwrap_err();
             assert!(
-                error.to_string().contains("must be greater than zero"),
-                "unexpected error for {generator} ({extra:?}): {error}"
+                matches!(
+                    error,
+                    ArtifactDataError::Contract(contract)
+                        if *contract == ArtifactContractError::InvalidValue {
+                            artifact: "s".into(),
+                            field: field.into(),
+                            location: ArtifactContractLocation::NONE,
+                            value: "0".into(),
+                        }
+                ),
+                "unexpected error for {generator} ({extra:?})"
             );
         }
     }

@@ -48,12 +48,8 @@ pub fn load_replan_trace_pack() -> Result<UpdateTrace, ArtifactLoadError> {
     let pack: UpdateTrace =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid_replanning(
-            ARTIFACT,
-            format!(
-                "unexpected replan trace-pack format version: {}",
-                pack.format_version
-            ),
+        return Err(ArtifactLoadError::replanning(
+            crate::ArtifactDataError::unsupported_version(ARTIFACT, pack.format_version),
         ));
     }
     Ok(pack)
@@ -71,21 +67,15 @@ pub fn load_replan_story_pack() -> Result<StoryReplanPack, ArtifactLoadError> {
     let pack: StoryReplanPack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid_replanning(
-            ARTIFACT,
-            format!(
-                "unexpected replan story-pack format version: {}",
-                pack.format_version
-            ),
+        return Err(ArtifactLoadError::replanning(
+            crate::ArtifactDataError::unsupported_version(ARTIFACT, pack.format_version),
         ));
     }
     if pack.traces.len() < 12 {
         return Err(ArtifactLoadError::invalid_replanning(
             ARTIFACT,
-            format!(
-                "replan story pack needs ≥12 traces, found {}",
-                pack.traces.len()
-            ),
+            "traces",
+            pack.traces.len(),
         ));
     }
     Ok(pack)
@@ -384,6 +374,7 @@ pub enum InterpolatedSearchError {
     InvalidStart { point: Point2 },
     InvalidGoal { point: Point2 },
     NotInitialized,
+    PathBuild { source: InterpolatedPathBuildError },
 }
 
 impl fmt::Display for InterpolatedSearchError {
@@ -398,11 +389,25 @@ impl fmt::Display for InterpolatedSearchError {
             Self::NotInitialized => {
                 formatter.write_str("interpolated replanner is not initialized")
             }
+            Self::PathBuild { source } => write!(formatter, "interpolated path build: {source}"),
         }
     }
 }
 
-impl Error for InterpolatedSearchError {}
+impl Error for InterpolatedSearchError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::PathBuild { source } => Some(source),
+            Self::InvalidStart { .. } | Self::InvalidGoal { .. } | Self::NotInitialized => None,
+        }
+    }
+}
+
+impl From<InterpolatedPathBuildError> for InterpolatedSearchError {
+    fn from(source: InterpolatedPathBuildError) -> Self {
+        Self::PathBuild { source }
+    }
+}
 
 /// Found/no-path outcome carrying an [`InterpolatedPathOutcome`] and stats.
 pub type InterpolatedSearchOutcome =
@@ -655,12 +660,8 @@ pub fn load_interpolated_replan_trace_pack()
     let pack: InterpolatedUpdateTracePack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid_replanning(
-            ARTIFACT,
-            format!(
-                "unexpected interpolated replan trace-pack format version: {}",
-                pack.format_version
-            ),
+        return Err(ArtifactLoadError::replanning(
+            crate::ArtifactDataError::unsupported_version(ARTIFACT, pack.format_version),
         ));
     }
     Ok(pack)
@@ -679,12 +680,8 @@ pub fn load_interpolated_moving_goal_replan_trace_pack()
     let pack: InterpolatedMovingGoalTracePack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid_replanning(
-            ARTIFACT,
-            format!(
-                "unexpected interpolated moving-goal replan trace-pack format version: {}",
-                pack.format_version
-            ),
+        return Err(ArtifactLoadError::replanning(
+            crate::ArtifactDataError::unsupported_version(ARTIFACT, pack.format_version),
         ));
     }
     Ok(pack)
@@ -703,12 +700,8 @@ pub fn load_interpolated_partial_path_replan_trace_pack()
     let pack: InterpolatedPartialPathTracePack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid_replanning(
-            ARTIFACT,
-            format!(
-                "unexpected interpolated partial-path replan trace-pack format version: {}",
-                pack.format_version
-            ),
+        return Err(ArtifactLoadError::replanning(
+            crate::ArtifactDataError::unsupported_version(ARTIFACT, pack.format_version),
         ));
     }
     Ok(pack)
@@ -727,12 +720,8 @@ pub fn load_interpolated_fallback_replan_trace_pack()
     let pack: InterpolatedFallbackTracePack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
-        return Err(ArtifactLoadError::invalid_replanning(
-            ARTIFACT,
-            format!(
-                "unexpected interpolated fallback replan trace-pack format version: {}",
-                pack.format_version
-            ),
+        return Err(ArtifactLoadError::replanning(
+            crate::ArtifactDataError::unsupported_version(ARTIFACT, pack.format_version),
         ));
     }
     Ok(pack)
@@ -883,23 +872,35 @@ impl InterpolatedMovingGoalTraceStep {
 
 /// Best partial path toward an unreachable goal: route to the closest reachable cell.
 ///
-/// Returns `None` when start/goal are invalid or the pair is already connected
-/// (callers should run a full search instead).
-#[must_use]
+/// Returns `Ok(None)` when start/goal are invalid, the pair is already connected,
+/// or no reachable partial target exists (callers should run a full search instead).
+///
+/// # Errors
+///
+/// Returns [`InterpolatedPathBuildError`] when the selected partial route cannot
+/// be represented as a valid interpolated path.
 pub fn best_partial_interpolated_path(
     grid: &Grid,
     request: InterpolatedSearchRequest,
     cost_model: InterpolatedTraversalCostModel,
-) -> Option<InterpolatedPath> {
-    let start_cell = interpolated_point_to_cell(grid, request.start)?;
-    let goal_cell = interpolated_point_to_cell(grid, request.goal)?;
+) -> Result<Option<InterpolatedPath>, InterpolatedPathBuildError> {
+    let Some(start_cell) = interpolated_point_to_cell(grid, request.start) else {
+        return Ok(None);
+    };
+    let Some(goal_cell) = interpolated_point_to_cell(grid, request.goal) else {
+        return Ok(None);
+    };
     if interpolated_cells_connected(grid, start_cell, goal_cell) {
-        return None;
+        return Ok(None);
     }
 
     let (parents, distances) = reachable_interpolated_cells(grid, start_cell);
-    let target = select_partial_target(grid, request, &distances)?;
-    let cell_path = reconstruct_cell_path(grid, start_cell, target, &parents)?;
+    let Some(target) = select_partial_target(grid, request, &distances) else {
+        return Ok(None);
+    };
+    let Some(cell_path) = reconstruct_cell_path(grid, start_cell, target, &parents) else {
+        return Ok(None);
+    };
 
     let mut points = vec![request.start];
     for cell in cell_path.into_iter().skip(1) {
@@ -910,21 +911,23 @@ pub fn best_partial_interpolated_path(
         points.push(center);
     }
 
-    let Ok(path) = InterpolatedPath::from_points_on_grid(grid, points, cost_model) else {
-        return None;
-    };
-    Some(path)
+    InterpolatedPath::from_points_on_grid(grid, points, cost_model).map(Some)
 }
 
 /// Fallback path when only the start cell is reachable (degenerate partial path).
-#[must_use]
+///
+/// # Errors
+///
+/// Returns [`InterpolatedPathBuildError`] when partial-path construction fails.
 pub fn best_fallback_interpolated_path(
     grid: &Grid,
     request: InterpolatedSearchRequest,
     cost_model: InterpolatedTraversalCostModel,
-) -> Option<InterpolatedPath> {
-    let path = best_partial_interpolated_path(grid, request, cost_model)?;
-    (path.points().len() == 1).then_some(path)
+) -> Result<Option<InterpolatedPath>, InterpolatedPathBuildError> {
+    let Some(path) = best_partial_interpolated_path(grid, request, cost_model)? else {
+        return Ok(None);
+    };
+    Ok((path.points().len() == 1).then_some(path))
 }
 
 fn interpolated_segment_cost_cell_length_weighted_v0(

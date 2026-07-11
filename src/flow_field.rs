@@ -361,9 +361,9 @@ pub fn load_flow_field_story_pack() -> Result<FlowFieldStoryPack, ArtifactLoadEr
 fn load_flow_field_story_pack_inner() -> Result<FlowFieldStoryPack, ArtifactDataError> {
     let manifest: FlowPackManifest = toml::from_str(FLOW_FIELD_PACK)?;
     if manifest.format_version != 1 {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::UnsupportedVersion,
-            format!("flow-field pack version {}", manifest.format_version),
+        return Err(ArtifactDataError::unsupported_version(
+            "flow-field pack",
+            manifest.format_version,
         ));
     }
     let scenarios = manifest
@@ -382,12 +382,9 @@ fn materialize_flow_scenario(
     spec: FlowScenarioSpec,
 ) -> Result<FlowFieldScenario, ArtifactDataError> {
     if spec.agent_starts.is_empty() {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::EmptyCollection,
-            format!(
-                "flow scenario '{}' needs at least one agent start",
-                spec.scenario_id
-            ),
+        return Err(ArtifactDataError::empty_collection(
+            spec.scenario_id.clone(),
+            "agent_starts",
         ));
     }
     let mut grid = Grid::new(spec.width, spec.height)?;
@@ -395,45 +392,43 @@ fn materialize_flow_scenario(
         "open-field" => {}
         "warehouse-aisles" => {
             let aisle = spec.aisle_spacing.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    "aisle_spacing required",
-                )
+                ArtifactDataError::missing_required_field(spec.scenario_id.clone(), "aisle_spacing")
             })?;
             let cross = spec.cross_aisle_spacing.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    "cross_aisle_spacing required",
+                ArtifactDataError::missing_required_field(
+                    spec.scenario_id.clone(),
+                    "cross_aisle_spacing",
                 )
             })?;
             crate::grid_generators::apply_warehouse_aisles(&mut grid, aisle, cross)?;
         }
         "rooms-and-corridors" => {
             let spacing = spec.partition_spacing.ok_or_else(|| {
-                ArtifactDataError::contract(
-                    crate::ArtifactContractKind::MissingRequiredField,
-                    "partition_spacing required",
+                ArtifactDataError::missing_required_field(
+                    spec.scenario_id.clone(),
+                    "partition_spacing",
                 )
             })?;
             let gap = spec.gap_width.unwrap_or(1);
             crate::grid_generators::apply_rooms_and_corridors(&mut grid, spacing, gap)?;
         }
         other => {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::InvalidValue,
-                format!(
-                    "unsupported flow generator '{other}' on {}",
-                    spec.scenario_id
-                ),
+            return Err(ArtifactDataError::invalid_value(
+                spec.scenario_id.clone(),
+                "generator",
+                crate::ArtifactContractLocation::NONE,
+                other,
             ));
         }
     }
 
     let goal = Point::new(spec.goal[0], spec.goal[1]);
     if !grid.is_walkable(goal) {
-        return Err(ArtifactDataError::contract(
-            crate::ArtifactContractKind::OutOfBounds,
-            format!("goal not walkable on {}", spec.scenario_id),
+        return Err(ArtifactDataError::out_of_bounds(
+            spec.scenario_id.clone(),
+            "goal",
+            crate::ArtifactContractLocation::row_column(goal.y, goal.x),
+            format!("{},{}", goal.x, goal.y),
         ));
     }
     let agent_starts: Vec<Point> = spec
@@ -443,9 +438,15 @@ fn materialize_flow_scenario(
         .collect();
     for (i, start) in agent_starts.iter().enumerate() {
         if !grid.is_walkable(*start) {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::OutOfBounds,
-                format!("agent_starts[{i}] not walkable on {}", spec.scenario_id),
+            return Err(ArtifactDataError::out_of_bounds(
+                spec.scenario_id.clone(),
+                "agent_starts",
+                crate::ArtifactContractLocation {
+                    index: Some(i),
+                    row: Some(start.y),
+                    column: Some(start.x),
+                },
+                format!("{},{}", start.x, start.y),
             ));
         }
     }
@@ -453,12 +454,11 @@ fn materialize_flow_scenario(
     let field = FlowFieldBuilder::new().preprocess(&grid, goal)?;
     for start in &agent_starts {
         if field.integration_at(*start).is_none() {
-            return Err(ArtifactDataError::contract(
-                crate::ArtifactContractKind::InconsistentData,
-                format!(
-                    "agent at {:?} cannot reach goal on {}",
-                    start, spec.scenario_id
-                ),
+            return Err(ArtifactDataError::inconsistent_data(
+                spec.scenario_id.clone(),
+                "agent_starts/goal",
+                crate::ArtifactContractLocation::row_column(start.y, start.x),
+                "unreachable",
             ));
         }
     }

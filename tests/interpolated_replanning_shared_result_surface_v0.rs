@@ -3,7 +3,7 @@ use condor::{
     InterpolatedPath, InterpolatedPathBuildError, InterpolatedPathOutcome,
     InterpolatedPathOutcomeKind, InterpolatedSearchError, InterpolatedSearchRequest,
     InterpolatedSearchStats, InterpolatedTraversalCostModel, Point, Point2, SearchOutcome,
-    interpolated_path_cost,
+    best_partial_interpolated_path, interpolated_path_cost,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -58,6 +58,24 @@ fn on_grid_path_build_reports_precise_validation_variants() {
             end,
         })
     );
+}
+
+#[test]
+fn partial_path_helper_distinguishes_not_applicable_from_a_path() {
+    let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+    let request = InterpolatedSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(2.5, 0.5));
+    let cost_model = InterpolatedTraversalCostModel::CellLengthWeightedV0;
+
+    let connected = best_partial_interpolated_path(&grid, request, cost_model)
+        .expect("valid partial-path construction");
+    assert!(connected.is_none(), "connected requests are not applicable");
+
+    grid.set_cell(Point::new(1, 0), Cell::Blocked)
+        .expect("barrier point should be valid");
+    let partial = best_partial_interpolated_path(&grid, request, cost_model)
+        .expect("valid partial-path construction")
+        .expect("disconnected request should produce a partial path");
+    assert_eq!(partial.points(), &[request.start]);
 }
 
 #[test]

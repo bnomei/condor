@@ -561,7 +561,7 @@ fn capture_interpolated_partial_path_report(
                         interpolated_found(path)
                     }
                     condor::InterpolatedQueryResult::NoPath { .. } => {
-                        match best_partial_interpolated_path(&grid, request, pack.cost_model) {
+                        match best_partial_interpolated_path(&grid, request, pack.cost_model)? {
                             Some(path) => interpolated_partial(path),
                             None => interpolated_no_path(),
                         }
@@ -697,11 +697,11 @@ fn capture_interpolated_fallback_report(
                     }
                     condor::InterpolatedQueryResult::NoPath { .. } => {
                         if let Some(path) =
-                            best_fallback_interpolated_path(&grid, request, pack.cost_model)
+                            best_fallback_interpolated_path(&grid, request, pack.cost_model)?
                         {
                             interpolated_fallback(path)
                         } else {
-                            match best_partial_interpolated_path(&grid, request, pack.cost_model) {
+                            match best_partial_interpolated_path(&grid, request, pack.cost_model)? {
                                 Some(path) => interpolated_partial(path),
                                 None => interpolated_no_path(),
                             }

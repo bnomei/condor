@@ -50,7 +50,7 @@ impl FoundationFallbackReplanner {
                 ))
             }
             condor::InterpolatedQueryResult::NoPath { .. } => {
-                if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)
+                if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)?
                 {
                     return Ok(SearchOutcome::found(
                         InterpolatedPathOutcome::Fallback(path),
@@ -58,7 +58,7 @@ impl FoundationFallbackReplanner {
                     ));
                 }
 
-                match best_partial_interpolated_path(grid, request, self.cost_model) {
+                match best_partial_interpolated_path(grid, request, self.cost_model)? {
                     Some(path) => Ok(SearchOutcome::found(
                         InterpolatedPathOutcome::PartialPath(path),
                         InterpolatedSearchStats { visited_nodes: 0 },

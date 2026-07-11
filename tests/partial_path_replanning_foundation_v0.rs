@@ -49,7 +49,7 @@ impl FoundationPartialPathReplanner {
                 ))
             }
             condor::InterpolatedQueryResult::NoPath { .. } => {
-                match best_partial_interpolated_path(grid, request, self.cost_model) {
+                match best_partial_interpolated_path(grid, request, self.cost_model)? {
                     Some(path) => Ok(SearchOutcome::found(
                         InterpolatedPathOutcome::PartialPath(path),
                         InterpolatedSearchStats { visited_nodes: 0 },
