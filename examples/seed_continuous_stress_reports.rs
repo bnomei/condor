@@ -89,6 +89,10 @@ fn write_estimates(root: &Path, benchmark_id: &str, slope: f64) -> Result<(), Bo
 }}"#,
         s = slope
     );
-    fs::write(estimates_path, payload)?;
+    fs::write(&estimates_path, payload)?;
+    fs::write(
+        estimates_path.with_file_name("benchmark.json"),
+        format!(r#"{{"full_id":"{benchmark_id}"}}"#),
+    )?;
     Ok(())
 }
