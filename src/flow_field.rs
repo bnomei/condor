@@ -1,12 +1,23 @@
-//! Same-goal flow / integration field foundation (not MAPF).
+//! Same-goal flow / integration field foundation for multi-agent amortization.
 //!
-//! Build once from a static grid and a goal: reverse BFS integration
-//! (uniform cost 1) plus a cardinal direction field. Many agents sample the
-//! field independently — no agent–agent collision resolution.
+//! # Boundary
 //!
-//! Under this v0 **uniform 4-way unit-cost** model, greedy
-//! [`PreparedFlowField::sample_path`] length equals distance-to-goal (optimal).
-//! The product claim is multi-agent **amortization**, not MAPF cooperation.
+//! This is **not MAPF**. Agents share one goal and sample the prepared field
+//! independently; there is no agent–agent collision resolution. For collision-aware
+//! multi-agent plans, see [`crate::mapf`].
+//!
+//! # Lifecycle
+//!
+//! 1. [`FlowFieldBuilder::preprocess`] builds a reverse-BFS integration field
+//!    (uniform cost 1) and a cardinal direction field for one walkable goal.
+//! 2. Many agents call [`PreparedFlowField::sample_path`] (or the step-limited
+//!    variant) from independent starts.
+//!
+//! Under the v0 **uniform 4-way unit-cost** model, greedy sample-path length
+//! equals distance-to-goal (optimal vs A\*). The product claim is multi-agent
+//! **amortization** of one preprocess over N samples, not cooperation.
+//!
+//! Story-pack evidence loads via [`load_flow_field_story_pack`].
 
 use std::collections::VecDeque;
 
@@ -24,13 +35,18 @@ const FLOW_FIELD_PACK: &str = include_str!("../fixtures/flow_field_story_pack_v0
 pub enum FlowDirection {
     /// Unreachable or goal cell (no step).
     None,
+    /// Step toward decreasing x.
     Left,
+    /// Step toward increasing x.
     Right,
+    /// Step toward decreasing y.
     Up,
+    /// Step toward increasing y.
     Down,
 }
 
 impl FlowDirection {
+    /// Returns the `(dx, dy)` step for this direction, or `None` for [`Self::None`].
     #[must_use]
     pub const fn delta(self) -> Option<(isize, isize)> {
         match self {
@@ -48,12 +64,19 @@ impl FlowDirection {
 pub struct FlowFieldBuilder;
 
 impl FlowFieldBuilder {
+    /// Creates a default builder (stateless).
     #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Preprocess a static grid for many agents sharing `goal`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FlowFieldBuildError::InvalidGoal`] when `goal` is blocked or
+    /// out of bounds, and [`FlowFieldBuildError::NonUniformCost`] when any
+    /// walkable cell has a traversal cost other than `1`.
     pub fn preprocess(
         &self,
         grid: &Grid,
@@ -135,7 +158,10 @@ impl FlowFieldBuilder {
     }
 }
 
-/// Prepared same-goal flow field.
+/// Prepared same-goal flow field (integration + direction per cell).
+///
+/// Immutable after [`FlowFieldBuilder::preprocess`]. Safe to sample from many
+/// independent starts without mutating the field.
 #[derive(Debug, Clone)]
 pub struct PreparedFlowField {
     grid: Grid,
@@ -145,26 +171,31 @@ pub struct PreparedFlowField {
 }
 
 impl PreparedFlowField {
+    /// Stable algorithm label for capture reports.
     #[must_use]
     pub fn name(&self) -> &'static str {
         "flow-field"
     }
 
+    /// Grid snapshot used during preprocess.
     #[must_use]
     pub fn grid(&self) -> &Grid {
         &self.grid
     }
 
+    /// Shared goal the field was built for.
     #[must_use]
     pub fn goal(&self) -> Point {
         self.goal
     }
 
+    /// Grid width in cells.
     #[must_use]
     pub fn width(&self) -> usize {
         self.grid.width()
     }
 
+    /// Grid height in cells.
     #[must_use]
     pub fn height(&self) -> usize {
         self.grid.height()
@@ -177,6 +208,8 @@ impl PreparedFlowField {
         self.integration[index]
     }
 
+    /// Greedy cardinal step stored for `point`, or [`FlowDirection::None`] when
+    /// out of bounds, blocked, goal, or unreachable.
     #[must_use]
     pub fn direction_at(&self, point: Point) -> FlowDirection {
         self.grid
@@ -273,8 +306,10 @@ impl PreparedFlowField {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum FlowFieldBuildError {
+    /// Goal is blocked or outside the grid.
     #[error("flow field goal {goal:?} must be a walkable in-bounds cell")]
     InvalidGoal { goal: Point },
+    /// Grid has a non-unit traversal cost (v0 supports uniform cost only).
     #[error("flow field supports only uniform cost; cell {point:?} has cost {cost}")]
     NonUniformCost { point: Point, cost: usize },
 }
@@ -296,22 +331,34 @@ fn ensure_uniform_costs(grid: &Grid) -> Result<(), FlowFieldBuildError> {
 /// Loaded flow-field story pack (same-goal multi-agent scenarios).
 #[derive(Debug, Clone)]
 pub struct FlowFieldStoryPack {
+    /// Stable pack identifier.
     pub pack_id: String,
+    /// Embedded pack format version (currently `1`).
     pub format_version: u32,
+    /// Materialized scenarios in manifest order.
     pub scenarios: Vec<FlowFieldScenario>,
 }
 
 /// One map + goal + agent start list for flow amortization evidence.
 #[derive(Debug, Clone)]
 pub struct FlowFieldScenario {
+    /// Stable scenario identifier.
     pub scenario_id: String,
+    /// Story family label (open / warehouse / rooms, etc.).
     pub family: String,
+    /// Shared layout identity when multiple scenarios reuse a map.
     pub map_id: String,
+    /// Grid width.
     pub width: usize,
+    /// Grid height.
     pub height: usize,
+    /// Shared goal used to build the flow field.
     pub goal: Point,
+    /// Independent agent start cells (all must reach `goal`).
     pub agent_starts: Vec<Point>,
+    /// Materialized grid after applying the scenario generator.
     pub grid: Grid,
+    /// Whether this scenario is a thesis (expect amortization win) row.
     pub thesis: bool,
 }
 

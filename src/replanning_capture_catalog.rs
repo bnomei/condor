@@ -1,7 +1,18 @@
 //! Catalog of the shipped interpolated replanning capture/report surfaces.
 //!
-//! This is a transparency surface over the fixed-goal, moving-goal,
-//! partial-path, and fallback capture families that the repo already emits.
+//! Static transparency inventory over the **found / partial / fallback** capture
+//! families for the interpolated replanning lane ([`crate::replanning`]). Each
+//! row points at a CLI capture target, pack id, and tracked artifact path so
+//! docs and the condor-lab TUI can browse coverage without parsing JSON.
+//!
+//! # Families × stages
+//!
+//! Each of fixed-goal, moving-goal, partial-path, and fallback has:
+//!
+//! - a **foundation** capture (lane-level pack)
+//! - a **FieldDStar** capture (direct solver surface on the same pack)
+//!
+//! This module does not run captures or load fixtures; it only enumerates them.
 //!
 //! # Examples
 //!

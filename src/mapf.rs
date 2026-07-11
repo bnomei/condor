@@ -1,9 +1,21 @@
-//! Solver-independent multi-agent pathfinding model and validation.
+//! Multi-agent pathfinding (MAPF) foundation: problem model, plan validation, and
+//! a bounded starter planner — not a complete or optimal MAPF solver.
 //!
-//! [`MapfProblem`] and [`MapfPlan`] define the static problem and time-indexed
-//! solution shape. [`MapfStarterPlanner`] is a bounded reservation-table baseline:
-//! agents are planned in problem order within an inclusive `max_timesteps` horizon,
-//! then paths are padded to `max_timesteps + 1` positions (wait-in-place after arrival).
+//! # What this module is
+//!
+//! - [`MapfProblem`] / [`MapfPlan`] — static grid + agents and time-indexed paths.
+//! - [`MapfValidationReport`] / [`MapfConflict`] — vertex, edge-swap, and structural
+//!   conflict checks independent of how a plan was produced.
+//! - [`MapfStarterPlanner`] — fixed-order reservation-table baseline for fixture
+//!   evidence and capture reports only.
+//! - [`load_mapf_fixture_pack`] — Condor-owned fixture pack with expected-valid plans.
+//!
+//! # What this module is not
+//!
+//! No optimality claim, no competitive MAPF benchmark standing, and no
+//! agent–agent cooperation beyond sequential reservation. For same-goal
+//! multi-agent *amortization* without collision resolution, see
+//! [`crate::flow_field`].
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -16,12 +28,16 @@ const MAPF_MANIFEST: &str = include_str!("../fixtures/mapf_fixture_pack_v0.toml"
 /// One MAPF agent with a static start and goal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfAgent {
+    /// Stable agent identity used in plans and conflict reports.
     pub agent_id: String,
+    /// Required walkable start cell at timestep 0.
     pub start: Point,
+    /// Required walkable goal; plans must reach and then stay on this cell.
     pub goal: Point,
 }
 
 impl MapfAgent {
+    /// Creates an agent with the given identity and static endpoints.
     #[must_use]
     pub fn new(agent_id: impl Into<String>, start: Point, goal: Point) -> Self {
         Self {
@@ -33,13 +49,19 @@ impl MapfAgent {
 }
 
 /// Objective label used by the MAPF validation foundation.
+///
+/// Metrics are always computed for both labels; the objective only tags the
+/// problem for reporting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapfObjective {
+    /// Minimize the last agent arrival time.
     Makespan,
+    /// Minimize the sum of individual first-arrival times.
     SumOfCosts,
 }
 
 impl MapfObjective {
+    /// Returns the stable artifact slug for this objective.
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
@@ -52,13 +74,21 @@ impl MapfObjective {
 /// Static-grid MAPF problem: grid, agents, and objective label.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfProblem {
+    /// Stable problem identity for fixtures and capture reports.
     pub problem_id: String,
+    /// Shared static map; movement is 4-way with wait-in-place.
     pub grid: Grid,
+    /// Agents in planning order for the starter planner.
     pub agents: Vec<MapfAgent>,
+    /// Reporting objective label (does not change validation rules).
     pub objective: MapfObjective,
 }
 
 impl MapfProblem {
+    /// Validates `plan` against this problem's agents, grid, and conflict rules.
+    ///
+    /// Always returns a full [`MapfValidationReport`]; `valid` is true only when
+    /// `conflicts` is empty.
     #[must_use]
     pub fn validate_plan(&self, plan: &MapfPlan) -> MapfValidationReport {
         validate_mapf_plan(self, plan)
@@ -67,17 +97,28 @@ impl MapfProblem {
 
 /// Deterministic fixed-order reservation-table starter baseline for MAPF problems.
 ///
-/// Search and validation are bounded by [`Self::max_timesteps`]. Failure at any
-/// agent yields a partial plan for already-planned agents only.
+/// # Contract
+///
+/// - Agents are planned **in problem order** with a shared reservation table.
+/// - Search is bounded by the inclusive [`Self::max_timesteps`] horizon.
+/// - Successful agent paths are padded to `max_timesteps + 1` positions
+///   (wait-in-place after first arrival).
+/// - Failure at any agent yields [`MapfStarterPlannerOutcome::Failed`] with a
+///   partial plan for already-planned agents only.
+/// - A fully built plan is re-validated before reporting success; validation
+///   failures surface as [`MapfStarterPlannerFailure::UnvalidatedPlan`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MapfStarterPlanner {
     max_timesteps: usize,
 }
 
 impl MapfStarterPlanner {
+    /// Hard ceiling applied when constructing the planner (prevents runaway horizons).
     pub const MAX_TIMESTEPS: usize = 1 << 20;
 
     /// Creates a bounded starter planner with an inclusive maximum timestep.
+    ///
+    /// Values above [`Self::MAX_TIMESTEPS`] are clamped.
     #[must_use]
     pub const fn new(max_timesteps: usize) -> Self {
         let max_timesteps = if max_timesteps > Self::MAX_TIMESTEPS {
@@ -88,6 +129,7 @@ impl MapfStarterPlanner {
         Self { max_timesteps }
     }
 
+    /// Inclusive maximum timestep used for search and path padding.
     #[must_use]
     pub const fn max_timesteps(self) -> usize {
         self.max_timesteps
@@ -205,10 +247,12 @@ impl Default for MapfStarterPlanner {
 /// Result from the bounded MAPF starter planner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfStarterPlannerResult {
+    /// Explicit solved or failed payload.
     pub outcome: MapfStarterPlannerOutcome,
 }
 
 impl MapfStarterPlannerResult {
+    /// Returns true when the outcome is a validated full plan.
     #[must_use]
     pub const fn is_solved(&self) -> bool {
         matches!(self.outcome, MapfStarterPlannerOutcome::Solved { .. })
@@ -233,6 +277,7 @@ impl MapfStarterPlannerResult {
     }
 
     /// Returns any plan payload carried by the result.
+    ///
     /// Use [`Self::solved_plan`] or [`Self::partial_plan`] when the outcome
     /// distinction matters.
     #[must_use]
@@ -243,6 +288,8 @@ impl MapfStarterPlannerResult {
         }
     }
 
+    /// Returns the validation report when present (solved plans always include one;
+    /// failed plans include it only for [`MapfStarterPlannerFailure::UnvalidatedPlan`]).
     #[must_use]
     pub const fn validation_report(&self) -> Option<&MapfValidationReport> {
         match &self.outcome {
@@ -274,12 +321,15 @@ impl MapfStarterPlannerResult {
 /// Explicit solved or failed starter-planner outcome.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MapfStarterPlannerOutcome {
+    /// Fully planned agents with a validation report that reported no conflicts.
     Solved {
         plan: MapfPlan,
         validation: MapfValidationReport,
     },
+    /// Planning stopped early or post-plan validation failed.
     Failed {
         reason: MapfStarterPlannerFailure,
+        /// Agents planned successfully before failure (may be empty).
         partial_plan: MapfPlan,
     },
 }
@@ -287,35 +337,32 @@ pub enum MapfStarterPlannerOutcome {
 /// Explicit bounded-failure reason for the starter planner.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MapfStarterPlannerFailure {
-    InvalidStart {
-        agent_id: String,
-        point: Point,
-    },
-    InvalidGoal {
-        agent_id: String,
-        point: Point,
-    },
-    StartReserved {
-        agent_id: String,
-        point: Point,
-    },
+    /// Agent start is blocked or out of bounds.
+    InvalidStart { agent_id: String, point: Point },
+    /// Agent goal is blocked or out of bounds.
+    InvalidGoal { agent_id: String, point: Point },
+    /// Another agent already reserved the start vertex at timestep 0.
+    StartReserved { agent_id: String, point: Point },
+    /// No reservation-safe path within the inclusive horizon.
     NoPathWithinHorizon {
         agent_id: String,
         max_timesteps: usize,
     },
-    UnvalidatedPlan {
-        validation: MapfValidationReport,
-    },
+    /// All agents planned, but re-validation found conflicts.
+    UnvalidatedPlan { validation: MapfValidationReport },
 }
 
-/// Time-indexed path for one agent.
+/// Time-indexed path for one agent (`positions[t]` is the cell at timestep `t`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfAgentPath {
+    /// Must match a problem agent id.
     pub agent_id: String,
+    /// Positions from timestep 0 through the plan horizon.
     pub positions: Vec<Point>,
 }
 
 impl MapfAgentPath {
+    /// Creates a time-indexed path; does not validate geometry or conflicts.
     #[must_use]
     pub fn new(agent_id: impl Into<String>, positions: Vec<Point>) -> Self {
         Self {
@@ -325,13 +372,15 @@ impl MapfAgentPath {
     }
 }
 
-/// Time-stepped multi-agent plan indexed by timestep.
+/// Time-stepped multi-agent plan indexed by agent paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfPlan {
+    /// One path per planned agent (order is not significant for validation).
     pub agent_paths: Vec<MapfAgentPath>,
 }
 
 impl MapfPlan {
+    /// Creates a plan from agent paths without running validation.
     #[must_use]
     pub fn new(agent_paths: Vec<MapfAgentPath>) -> Self {
         Self { agent_paths }
@@ -339,65 +388,69 @@ impl MapfPlan {
 }
 
 /// Validation issue or conflict found in a MAPF plan.
+///
+/// Structural issues (missing paths, illegal moves) are reported alongside
+/// multi-agent vertex and edge-swap conflicts. Any non-empty conflict list
+/// makes [`MapfValidationReport::valid`] false.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MapfConflict {
-    InvalidStart {
-        agent_id: String,
-        point: Point,
-    },
-    InvalidGoal {
-        agent_id: String,
-        point: Point,
-    },
-    EmptyAgentPath {
-        agent_id: String,
-    },
-    MissingAgentPath {
-        agent_id: String,
-    },
-    UnknownAgentPath {
-        agent_id: String,
-    },
-    DuplicateAgentPath {
-        agent_id: String,
-    },
+    /// Problem start is not walkable.
+    InvalidStart { agent_id: String, point: Point },
+    /// Problem goal is not walkable.
+    InvalidGoal { agent_id: String, point: Point },
+    /// Agent path has zero positions.
+    EmptyAgentPath { agent_id: String },
+    /// Problem agent has no path entry in the plan.
+    MissingAgentPath { agent_id: String },
+    /// Plan path references an unknown agent id.
+    UnknownAgentPath { agent_id: String },
+    /// More than one path for the same agent id.
+    DuplicateAgentPath { agent_id: String },
+    /// Path timestep 0 does not match the problem start.
     StartMismatch {
         agent_id: String,
         expected: Point,
         actual: Point,
     },
+    /// Path visits a cell outside the grid.
     OutOfBoundsCell {
         agent_id: String,
         timestep: usize,
         point: Point,
     },
+    /// Path visits a blocked cell.
     BlockedCell {
         agent_id: String,
         timestep: usize,
         point: Point,
     },
+    /// Consecutive positions are not a legal 4-way step or wait.
     IllegalTransition {
         agent_id: String,
         timestep: usize,
         from: Point,
         to: Point,
     },
+    /// Path never occupies the agent goal.
     GoalNotReached {
         agent_id: String,
         expected: Point,
         actual: Point,
     },
+    /// Agent left the goal after first arrival.
     GoalDeparted {
         agent_id: String,
         timestep: usize,
         goal: Point,
         actual: Point,
     },
+    /// Two or more agents occupy the same cell at the same timestep.
     Vertex {
         timestep: usize,
         point: Point,
         agent_ids: Vec<String>,
     },
+    /// Two agents swap edges between consecutive timesteps.
     EdgeSwap {
         timestep: usize,
         from: Point,
@@ -408,6 +461,7 @@ pub enum MapfConflict {
 }
 
 impl MapfConflict {
+    /// Returns the stable kebab-case kind label for capture/export.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -429,47 +483,66 @@ impl MapfConflict {
     }
 }
 
-/// Objective metrics derived from a plan.
+/// Objective metrics derived from a plan (first-arrival based).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MapfPlanMetrics {
+    /// Maximum first-arrival timestep across agents with paths.
     pub makespan: usize,
+    /// Sum of first-arrival timesteps across agents with paths.
     pub sum_of_costs: usize,
 }
 
 /// Complete MAPF plan validation result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfValidationReport {
+    /// True only when `conflicts` is empty.
     pub valid: bool,
+    /// Structural issues and multi-agent conflicts in discovery order.
     pub conflicts: Vec<MapfConflict>,
+    /// Makespan and sum-of-costs computed from first arrivals.
     pub metrics: MapfPlanMetrics,
 }
 
 /// Provenance metadata for Condor-owned MAPF starter fixtures.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfFixtureProvenance {
+    /// Cited source suite or Condor-authored label.
     pub source_name: String,
+    /// How the fixture was derived from the source.
     pub derivation_mode: String,
+    /// Human-readable provenance note.
     pub note: String,
 }
 
-/// One starter MAPF fixture.
+/// One starter MAPF fixture: problem, plan, and expected validation result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfFixture {
+    /// Stable fixture identifier.
     pub fixture_id: String,
+    /// Story/family grouping label.
     pub family: String,
+    /// Slice within the family (e.g. smoke / conflict).
     pub slice: String,
+    /// Movement model string (pack requires `4-way-with-wait`).
     pub movement_model: String,
+    /// Static problem to validate against.
     pub problem: MapfProblem,
+    /// Fixture plan under test.
     pub plan: MapfPlan,
+    /// Whether validation is expected to report `valid == true`.
     pub expected_valid: bool,
+    /// Condor-owned provenance for the fixture.
     pub provenance: MapfFixtureProvenance,
 }
 
 /// Manifest-backed fixture pack for the MAPF foundation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfFixturePack {
+    /// Stable pack identifier.
     pub pack_id: String,
+    /// Embedded pack format version (currently `1`).
     pub format_version: u32,
+    /// Materialized fixtures in manifest order.
     pub fixtures: Vec<MapfFixture>,
 }
 

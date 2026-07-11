@@ -1,8 +1,14 @@
 //! Curated recommendation surface for Condor's endorsed public solver entrypoints.
 //!
-//! This module is the first stop for external users who want to map a problem
-//! model to the current recommended public surface without introducing a
-//! universal runtime dispatch layer.
+//! First stop for external users mapping a problem model to the current
+//! recommended public surface. This is a **compile-time catalog**, not a
+//! universal runtime dispatch layer: [`SolverPortfolio::recommend`] always
+//! returns a static row; solvers are still invoked through their own traits
+//! (`Pathfinder`, `GridReplanner`, `InterpolatedGridReplanner`, etc.).
+//!
+//! Related productization surfaces: [`crate::stability_matrix`] (stable vs
+//! watch-only), [`crate::benchmark_scorecard`] (coverage), and
+//! [`crate::consumer_surface_index`] (discovery packets).
 //!
 //! # Examples
 //!

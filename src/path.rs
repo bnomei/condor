@@ -5,6 +5,7 @@
 //! true traversal cost rather than step count.
 
 use crate::point::Point;
+
 /// Path construction failed because the step list was empty or otherwise invalid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
@@ -54,16 +55,19 @@ impl Path {
         false
     }
 
+    /// Hop count (`from_steps`) or algorithm-supplied traversal cost (`from_steps_with_cost`).
     #[must_use]
     pub fn cost(&self) -> usize {
         self.cost
     }
 
+    /// First step; always defined because paths are non-empty by construction.
     #[must_use]
     pub fn start(&self) -> Point {
         self.steps[0]
     }
 
+    /// Last step; always defined because paths are non-empty by construction.
     #[must_use]
     pub fn goal(&self) -> Point {
         self.steps[self.steps.len() - 1]

@@ -1,4 +1,8 @@
-//! Read-only Condor Lab binary: TUI browser or `--summary` plain-text dump.
+//! Read-only **condor-lab** binary: TUI browser or `--summary` plain-text dump.
+//!
+//! Thin process shell over [`condor::condor_lab`]. Builds
+//! [`CondorLabModel::from_catalogs`](condor::condor_lab::CondorLabModel::from_catalogs)
+//! once, then either runs the full-screen TUI or prints a deterministic summary.
 //!
 //! # Modes
 //!
@@ -8,7 +12,8 @@
 //! | `condor-lab --summary` | Deterministic text summary to stdout |
 //! | `condor-lab --help` | Usage text |
 //!
-//! Exit code 2 on argument or catalog-build errors.
+//! Exit code 2 on argument or catalog-build errors. No benches, network I/O, or
+//! artifact writes.
 
 use std::{env, error::Error, process::ExitCode};
 

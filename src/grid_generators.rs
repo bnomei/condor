@@ -1,7 +1,16 @@
 //! Shared synthetic grid layout helpers for story packs and flow-field fixtures.
 //!
-//! Mutates an existing open [`Grid`] in place: warehouse aisles and room/corridor
-//! partitions used by deterministic generators, not public map formats.
+//! # Role
+//!
+//! Crate-internal generators that mutate an existing open [`Grid`] in place.
+//! Used by benchmark scenario packs, replan story packs, and the flow-field
+//! story pack when materializing deterministic layouts from TOML `generator`
+//! fields — not public map formats (see [`crate::atlas`] for Moving AI maps).
+//!
+//! # Layouts
+//!
+//! - warehouse aisles — vertical shelves with periodic cross-aisle gaps
+//! - rooms and corridors — vertical partitions with alternating door gaps
 
 use crate::{
     ArtifactDataError,

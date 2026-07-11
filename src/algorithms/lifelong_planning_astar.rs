@@ -1,14 +1,18 @@
-//! Lifelong Planning A* (LPA*) incremental replanner for dynamic weighted grids.
+//! Dynamic-grid [`GridReplanner`]: Lifelong Planning A* (LPA*).
 //!
-//! Maintains `g`/`rhs` costs and a priority queue keyed by Manhattan heuristic plus
-//! one-step lookahead. Cost model: per-cell [`traversal_cost`](crate::grid::Grid::traversal_cost)
-//! on 4-connected edges. Backing implementation for [`DStarLite`](crate::DStarLite).
+//! Lifecycle: [`GridReplanner::initialize`] owns a grid copy and
+//! request, [`GridReplanner::update_cell`] /
+//! [`GridReplanner::update_cost`] mark affected vertices, and
+//! [`GridReplanner::replan`] resumes the priority queue.
+//! Backing implementation for [`DStarLite`](crate::DStarLite).
 //!
-//! The open set is a **lazy** binary heap: outdated keys are skipped on pop rather than
-//! deleted in place. Consistent vertices (`g == rhs`) must never re-enter the
-//! underconsistent branch—doing so set `g = ∞` and looped forever under early prototypes.
-//! Incomplete compute (iteration cap) forces a cold `initialize` on replan; paths are
-//! never reconstructed from a non-converged state.
+//! Cost model: per-cell [`traversal_cost`](crate::Grid::traversal_cost) on 4-connected
+//! edges; keys use Manhattan heuristic plus one-step lookahead.
+//!
+//! Implementation notes: the open set is a **lazy** binary heap (stale keys skipped on pop).
+//! Consistent vertices (`g == rhs`) must not re-enter the underconsistent branch. Incomplete
+//! compute (iteration cap) forces a cold `initialize` on replan—paths are never reconstructed
+//! from a non-converged state.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, BinaryHeap};
@@ -21,7 +25,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// LPA* grid replanner; incremental repair after cell or traversal-cost updates.
+/// Incremental LPA* replanner for dynamic weighted grids (`g`/`rhs` + priority queue).
 pub struct LifelongPlanningAStar {
     initialized: bool,
     grid: Grid,
@@ -49,6 +53,7 @@ impl Default for LifelongPlanningAStar {
 }
 
 impl LifelongPlanningAStar {
+    /// Creates an uninitialized replanner; call [`GridReplanner::initialize`] before replan.
     #[must_use]
     pub fn new() -> Self {
         Self {

@@ -2,7 +2,7 @@
 //!
 //! # Lanes
 //!
-//! - **Static grid** ([`Pathfinder`](crate::search::Pathfinder)): [`astar`],
+//! - **Static grid** ([`Pathfinder`](crate::Pathfinder)): [`astar`],
 //!   [`dijkstra`], [`bfs`],
 //!   [`bidirectional_bfs`],
 //!   [`jump_point_search`],
@@ -13,15 +13,15 @@
 //! - **Navmesh** ([`NavmeshPathfinder`](crate::NavmeshPathfinder)): [`channel_search`],
 //!   [`ta_star`]; prepared [`tra_star`] builders
 //! - **Preprocessed grid**: [`hpastar`], [`subgoal_graph`], [`jps_plus`]
-//! - **Dynamic replanning** ([`GridReplanner`](crate::replanning::GridReplanner)):
+//! - **Dynamic replanning** ([`GridReplanner`](crate::GridReplanner)):
 //!   [`lifelong_planning_astar`],
 //!   [`d_star_lite`]
-//! - **Interpolated replanning** ([`InterpolatedGridReplanner`](crate::replanning::InterpolatedGridReplanner)):
+//! - **Interpolated replanning** ([`InterpolatedGridReplanner`](crate::InterpolatedGridReplanner)):
 //!   [`field_d_star`]
 //!
 //! # Cost-model split
 //!
-//! Per-cell `traversal_cost` applies to grid [`Pathfinder`](crate::search::Pathfinder) solvers except
+//! Per-cell `traversal_cost` applies to grid [`Pathfinder`](crate::Pathfinder) solvers except
 //! [`bfs`] and [`bidirectional_bfs`], which count
 //! unit hops. [`hpastar`] rejects non-uniform weights at preprocess.
 //! JPS and RSR sum `traversal_cost` along cardinal segments but prune with Manhattan geometry.

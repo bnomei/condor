@@ -1,8 +1,12 @@
-//! Static benchmark progress tracker over Condor's curated benchmark surfaces.
+//! Static **benchmark progress tracker** over Condor's curated benchmark surfaces.
 //!
-//! The tracker is an export-first catalog. It reuses the public coverage labels
-//! from the benchmark scorecard while adding stable row ids, domain/family
-//! grouping, evidence kinds, and optional community-atlas provenance.
+//! Export-first catalog: reuses scorecard coverage labels
+//! ([`crate::benchmark_scorecard::CoverageStatus`]) while adding stable `row_id`s,
+//! domain/family grouping, evidence kinds, and optional community-atlas
+//! provenance. Capture tooling serializes [`BenchmarkProgressTracker::export`]
+//! to JSON; Condor Lab browses [`BenchmarkProgressTracker::rows`].
+//!
+//! Does not run benches or read artifacts from disk.
 
 use serde::Serialize;
 

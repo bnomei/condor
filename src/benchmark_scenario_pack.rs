@@ -1,8 +1,9 @@
-//! Versioned TOML scenario packs for Criterion benchmark harnesses.
+//! Versioned TOML **scenario packs** for Criterion benchmark harnesses.
 //!
 //! Manifests are embedded at compile time from `fixtures/`. Each pack expands
 //! into in-memory [`Grid`] + [`SearchRequest`] pairs with a stable
-//! [`BenchmarkScenario::benchmark_id`].
+//! [`BenchmarkScenario::benchmark_id`]. Story packs and community-derived packs
+//! share this materialization path with the uniform/weighted smoke corpora.
 //!
 //! # Pack kinds
 //!
@@ -42,9 +43,13 @@ const PREP_GRID_SCALE_MANIFEST: &str = include_str!("../fixtures/prep_grid_scale
 /// Selects which embedded scenario-pack manifest to load.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScenarioPackKind {
+    /// Uniform-cost synthetic smoke pack.
     Uniform,
+    /// Weighted-cost synthetic pack.
     Weighted,
+    /// Moving AI atlas-backed pack (reads `.map`/`.scen` on load).
     Atlas,
+    /// Condor-owned community-derived local fixtures.
     CommunityDerived,
     /// Multi-query Condor story lab pack (corpus S1).
     StoryGridLab,
@@ -77,38 +82,57 @@ impl ScenarioPackKind {
 /// Loaded scenario pack: id, format version, and materialized scenarios.
 #[derive(Debug)]
 pub struct BenchmarkScenarioPack {
+    /// Stable pack identifier from the manifest.
     pub pack_id: String,
+    /// Embedded pack format version (currently `1`).
     pub format_version: u32,
+    /// Materialized scenarios in manifest order.
     pub scenarios: Vec<BenchmarkScenario>,
 }
 
 /// One benchmark-ready grid search scenario from a pack manifest.
 #[derive(Debug)]
 pub struct BenchmarkScenario {
+    /// Path segment used inside Criterion ids (`{algorithm}/{benchmark_path}`).
     pub benchmark_path: String,
+    /// Stable scenario identifier within the pack.
     pub scenario_id: String,
+    /// Family label for grouping and story gates.
     pub family: String,
+    /// Slice within the family.
     pub slice: String,
     /// Shared layout identity for multi-query story packs.
     pub map_id: Option<String>,
     /// Difficulty bucket label (`short` / `medium` / `long`), when present.
     pub difficulty_bucket: Option<String>,
+    /// Grid width.
     pub width: usize,
+    /// Grid height.
     pub height: usize,
+    /// Movement model string (pack requires `4-way` for synthetic/atlas loaders).
     pub movement_model: String,
+    /// Cost model label from the manifest.
     pub cost_model: String,
+    /// Human-readable reason this scenario is in the pack.
     pub benchmark_reason: String,
+    /// Materialized walkable grid.
     pub grid: Grid,
+    /// Start/goal request for the scenario.
     pub request: SearchRequest,
+    /// Moving AI provenance when the `atlas` generator was used.
     pub provenance: Option<AtlasProvenance>,
 }
 
 /// Source Moving AI files when a scenario was built from the `atlas` generator.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AtlasProvenance {
+    /// Path to the source `.map` file.
     pub source_map: String,
+    /// Path to the source `.scen` file.
     pub source_scen: String,
+    /// 0-based data line index within the scenario file.
     pub source_line: usize,
+    /// Optimal length field from the scenario line (provenance only).
     pub source_optimal_length: f64,
 }
 
@@ -185,26 +209,51 @@ enum GeneratorKind {
 }
 
 /// Loads the uniform-cost synthetic scenario pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
 pub fn load_scenario_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
     load_named_scenario_pack("uniform benchmark scenario pack", MANIFEST)
 }
 
 /// Loads the weighted-cost synthetic scenario pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
 pub fn load_weighted_scenario_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
     load_named_scenario_pack("weighted benchmark scenario pack", WEIGHTED_MANIFEST)
 }
 
 /// Loads the Moving AI atlas-backed scenario pack (reads `.map`/`.scen` from disk).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed, a
+/// scenario cannot be materialized, or an atlas map/scenario file fails to load.
 pub fn load_atlas_scenario_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
     load_named_scenario_pack("atlas benchmark scenario pack", ATLAS_MANIFEST)
 }
 
 /// Loads the multi-query Condor story grid lab pack (corpus S1).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
 pub fn load_story_grid_lab_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
     load_named_scenario_pack("story grid-lab pack", STORY_GRID_LAB_MANIFEST)
 }
 
 /// Loads the multi-query weighted story lab pack (corpus S2).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
 pub fn load_story_weighted_lab_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
     load_named_scenario_pack("story weighted-lab pack", STORY_WEIGHTED_LAB_MANIFEST)
 }
@@ -212,11 +261,21 @@ pub fn load_story_weighted_lab_pack() -> Result<BenchmarkScenarioPack, ArtifactL
 /// Loads the prepared-grid multi-query scale pack (corpus S4 warehouse scale).
 ///
 /// Capture-only amortization probe; not wired into Criterion story-grid Covered rows.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
 pub fn load_prep_grid_scale_pack() -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
     load_named_scenario_pack("prepared-grid scale pack", PREP_GRID_SCALE_MANIFEST)
 }
 
 /// Loads the community-atlas-derived local fixture scenario pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
 pub fn load_community_benchmark_derived_scenario_pack()
 -> Result<BenchmarkScenarioPack, ArtifactLoadError> {
     load_named_scenario_pack(

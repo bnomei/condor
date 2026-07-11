@@ -1,7 +1,10 @@
-//! Unweighted 4-connected breadth-first search.
+//! Static-grid [`Pathfinder`](crate::Pathfinder): unweighted 4-connected BFS.
 //!
-//! Cost model: each cardinal step costs 1; [`Grid::traversal_cost`](crate::grid::Grid::traversal_cost)
-//! is ignored. Optimal when hop count equals path cost.
+//! No preprocess; each search is independent.
+//!
+//! Cost model: unit hop count per cardinal edge;
+//! [`Grid::traversal_cost`] is ignored. Optimal when hop count
+//! equals path cost.
 
 use std::collections::VecDeque;
 

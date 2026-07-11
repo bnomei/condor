@@ -1,7 +1,8 @@
-//! Full-screen terminal UI for Condor Lab.
+//! Full-screen terminal UI for the condor-lab TUI.
 //!
-//! Takes over stdout with raw mode and an alternate screen. Restored on normal
-//! exit or via the [`TerminalRestore`] drop guard on error.
+//! Takes over stdout with raw mode and an alternate screen. Layout: section
+//! sidebar, row table, detail pane, and key-binding footer. Terminal state is
+//! restored on normal exit or via the drop guard on error.
 
 use std::{error::Error, io, time::Duration};
 

@@ -1,6 +1,7 @@
 //! Plain-text summary renderer for Condor Lab catalog rows.
 //!
-//! Non-interactive stdout path used when a full TUI is not requested.
+//! Non-interactive stdout path for `condor-lab --summary`. Deterministic
+//! section/row order matching [`CondorLabModel::sections`]; no ANSI codes.
 
 use super::CondorLabModel;
 

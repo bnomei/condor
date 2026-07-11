@@ -1,8 +1,14 @@
-//! Build-once/query-many contracts for navmesh search structures.
+//! Build-once / query-many contracts for navmesh adjacency snapshots.
 //!
-//! [`PreparedNavmeshBuilder::preprocess`] captures an immutable [`Navmesh`] snapshot.
-//! Dynamic availability changes invalidate any existing prepared map until rebuilt
-//! from a fresh materialized navmesh.
+//! A [`PreparedNavmeshBuilder`] clones a validated static [`Navmesh`] and indexes
+//! neighbors and portals for repeated lookup. Prepared maps are **immutable**:
+//! dynamic availability updates never patch them in place. When
+//! [`crate::DynamicNavmeshState::prepared_stale`] is set, discard the map and
+//! rebuild from a fresh [`crate::DynamicNavmeshState::materialize`] snapshot
+//! (see [`crate::DynamicPreparedNavmeshQuery`]).
+//!
+//! Locate/query defaults delegate to the owned mesh; the value of preparation is
+//! O(1)/indexed neighbor and portal access for corridor search and pathfinders.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -11,39 +17,66 @@ use crate::{
     navmesh::{NavmeshValidationError, corridor::NavmeshCorridor},
 };
 
-/// Preprocesses a validated navmesh into a query-ready prepared map.
+/// Preprocesses a validated static navmesh into an immutable prepared map.
+///
+/// Builders may add indexing, acceleration, or algorithm-specific caches; the
+/// starter [`StaticPreparedNavmeshBuilder`] only materializes adjacency tables.
 pub trait PreparedNavmeshBuilder {
     type Map: PreparedNavmesh;
 
+    /// Stable builder name for reports and dynamic-query metadata.
     fn name(&self) -> &'static str;
 
+    /// Validates and snapshots `navmesh` into a query-ready prepared map.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PreparedNavmeshBuildError`] when the source mesh fails validation.
     fn preprocess(&self, navmesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError>;
 }
 
 /// Immutable prepared navmesh snapshot with fast adjacency and portal lookup.
+///
+/// Owns (or borrows through) a static [`Navmesh`]. Default locate/query methods
+/// forward to that mesh so connectivity semantics match the unprepared substrate.
 pub trait PreparedNavmesh {
+    /// Stable prepared-map name (usually the builder name).
     fn name(&self) -> &'static str;
 
+    /// Owned static mesh snapshot this preparation was built from.
     fn navmesh(&self) -> &Navmesh;
 
+    /// First cell containing `point`; see [`Navmesh::locate_point`].
     fn locate_point(&self, point: Point2) -> Option<usize> {
         self.navmesh().locate_point(point)
     }
 
+    /// All cells containing `point`; see [`Navmesh::locate_cells`].
     fn locate_cells(&self, point: Point2) -> Vec<usize> {
         self.navmesh().locate_cells(point)
     }
 
+    /// Cell-graph connectivity for `query`; see [`Navmesh::query`].
     fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
         self.navmesh().query(query)
     }
 
+    /// Indexed neighbor cell list for `cell_index`, or `None` if out of range.
     fn neighbors(&self, cell_index: usize) -> Option<&[usize]>;
 
+    /// Indexed portals incident to `cell_index`, or `None` if out of range.
     fn portals_from(&self, cell_index: usize) -> Option<&[NavmeshPortal]>;
 
+    /// Portal joining two cells when one was recorded at preprocess time.
+    ///
+    /// If multiple portals connect the same pair, the first in navmesh order wins
+    /// (matches corridor materialization).
     fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<NavmeshPortal>;
 
+    /// BFS over prepared neighbors: whether `start_cell` can reach `goal_cell`.
+    ///
+    /// Out-of-range indices return `false`. Prefer this over scanning raw portals
+    /// when the prepared index is already available.
     fn cells_connected(&self, start_cell: usize, goal_cell: usize) -> bool {
         let cell_count = self.navmesh().cells().len();
         if start_cell >= cell_count || goal_cell >= cell_count {
@@ -75,6 +108,9 @@ pub trait PreparedNavmesh {
         false
     }
 
+    /// Builds a [`NavmeshCorridor`] for a known cell sequence using the owned mesh portals.
+    ///
+    /// Returns `None` when `cells` is empty or any consecutive pair lacks a portal.
     fn materialize_corridor(
         &self,
         start: Point2,
@@ -97,6 +133,9 @@ pub enum PreparedNavmeshBuildError {
 }
 
 /// Starter builder that indexes neighbors and portals from a static navmesh.
+///
+/// Clones the mesh, validates it, and builds per-cell neighbor/portal tables plus a
+/// bidirectional portal lookup. No hierarchical or algorithm-specific caches.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StaticPreparedNavmeshBuilder;
 
@@ -142,6 +181,9 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
 }
 
 /// Pass-through prepared snapshot owning a cloned navmesh and adjacency indexes.
+///
+/// Safe to share across queries until the underlying availability overlay changes;
+/// then rebuild rather than mutating this type.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StaticPreparedNavmesh {
     navmesh: Navmesh,
@@ -151,6 +193,7 @@ pub struct StaticPreparedNavmesh {
 }
 
 impl StaticPreparedNavmesh {
+    /// Returns the default static prepared builder.
     #[must_use]
     pub fn builder() -> StaticPreparedNavmeshBuilder {
         StaticPreparedNavmeshBuilder

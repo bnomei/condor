@@ -1,8 +1,14 @@
-//! Dynamic grid replanning entrypoint backed by Lifelong Planning A*.
+//! Dynamic-grid [`GridReplanner`](crate::GridReplanner) entrypoint (D* Lite surface).
 //!
-//! Public name matches the D* Lite product surface; implementation reuses
-//! [`LifelongPlanningAStar`] state (`g`/`rhs` + priority queue) under the
-//! [`GridReplanner`] lifecycle.
+//! Lifecycle: [`GridReplanner::initialize`] seeds LPA* state, then
+//! [`GridReplanner::update_cell`] /
+//! [`GridReplanner::update_cost`] invalidate vertices and
+//! [`GridReplanner::replan`] repairs incrementally.
+//! Product name matches D* Lite; implementation reuses
+//! [`LifelongPlanningAStar`] (`g`/`rhs` + priority queue).
+//!
+//! Cost model: per-cell [`traversal_cost`](crate::Grid::traversal_cost) on 4-connected
+//! edges with Manhattan heuristic keys.
 //!
 //! # Examples
 //!
@@ -23,7 +29,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Grid replanner exposing the D* Lite product name over LPA* state.
+/// Curated dynamic-grid replanner (D* Lite name, LPA* state machine).
 pub struct DStarLite {
     replanner: LifelongPlanningAStar,
 }
@@ -35,6 +41,7 @@ impl Default for DStarLite {
 }
 
 impl DStarLite {
+    /// Creates an uninitialized replanner; call [`GridReplanner::initialize`] before replan.
     #[must_use]
     pub fn new() -> Self {
         Self {

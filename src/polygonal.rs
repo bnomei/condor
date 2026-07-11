@@ -1,8 +1,27 @@
-//! Polygon obstacle scenes, geometry predicates, and benchmark fixture loading.
+//! Polygon obstacle scenes, free-space predicates, and benchmark fixture loading.
 //!
-//! [`PolygonScene`] defines traversable free space inside [`WorldBounds`] with
-//! simple polygon obstacles. Obstacle edges that coincide with the world
-//! boundary are sealed and cannot be traversed.
+//! A [`PolygonScene`] models continuous 2D free space inside axis-aligned
+//! [`WorldBounds`] with simple polygon obstacles. Pathfinders and prepared maps
+//! treat this as the authoritative geometry for walkability and Euclidean cost.
+//!
+//! ## Walkability contracts
+//!
+//! - [`PolygonScene::is_walkable`]: point is inside world bounds and not strictly
+//!   inside any obstacle interior. Obstacle boundary points (non-sealed) count
+//!   as free space.
+//! - [`PolygonScene::segment_is_walkable`]: every sample of the open segment
+//!   (endpoints, edge intersections, interval midpoints) must be traversable.
+//! - **Sealed edges**: obstacle edges that lie on the world boundary are
+//!   non-traversable. Endpoints on sealed edges fail
+//!   [`PolygonScene::validate`] / `validate_source` / `validate_goal` even when
+//!   they pass the looser point predicate used by some online checks.
+//!
+//! ## Validation vs search
+//!
+//! Static geometry (bounds, simple polygons, pairwise disjoint obstacles) is
+//! checked by [`PolygonScene::validate_static`]. Search requests add endpoint
+//! traversability. Fixture loaders enforce oracles (exact path cost or
+//! structural no-path proofs) after geometry validation.
 
 use serde::Deserialize;
 
@@ -12,7 +31,7 @@ const MANIFEST: &str = include_str!("../fixtures/polygon_scene_pack_v0.toml");
 const STRESS_MANIFEST: &str = include_str!("../fixtures/polygon_scene_stress_pack_v0.toml");
 const EPSILON: f64 = 1e-9;
 
-/// Embedded polygon scene pack identity for multi-pack loaders.
+/// Which embedded polygon scene pack a multi-pack loader should open.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PolygonScenePackKind {
     /// Starter continuous pack (`polygon-scene-pack-v0-alpha`).
@@ -22,6 +41,7 @@ pub enum PolygonScenePackKind {
 }
 
 impl PolygonScenePackKind {
+    /// Stable pack identifier stored in the TOML manifest.
     #[must_use]
     pub const fn pack_id(self) -> &'static str {
         match self {
@@ -30,6 +50,7 @@ impl PolygonScenePackKind {
         }
     }
 
+    /// Repository-relative path of the embedded fixture manifest.
     #[must_use]
     pub const fn manifest_path(self) -> &'static str {
         match self {
@@ -38,7 +59,7 @@ impl PolygonScenePackKind {
         }
     }
 
-    /// Loads the embedded pack for this kind.
+    /// Loads and validates the embedded pack for this kind.
     ///
     /// # Errors
     ///
@@ -52,7 +73,7 @@ impl PolygonScenePackKind {
     }
 }
 
-/// Continuous 2D point in scene coordinates.
+/// Continuous 2D point in polygon-scene coordinates (not grid cells).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point2 {
     pub x: f64,
@@ -60,11 +81,13 @@ pub struct Point2 {
 }
 
 impl Point2 {
+    /// Constructs a scene-space point. No bounds or NaN checks.
     #[must_use]
     pub const fn new(x: f64, y: f64) -> Self {
         Self { x, y }
     }
 
+    /// Euclidean distance to `other` (path cost for a single free-space segment).
     #[must_use]
     pub fn distance_to(self, other: Self) -> f64 {
         let dx = self.x - other.x;
@@ -79,7 +102,10 @@ impl From<(f64, f64)> for Point2 {
     }
 }
 
-/// Axis-aligned rectangular world extent for a polygon scene.
+/// Axis-aligned rectangular world extent that bounds a [`PolygonScene`].
+///
+/// Free space is the closed rectangle minus obstacle interiors. Constructors do
+/// not enforce `min < max`; call [`WorldBounds::validate`] before search setup.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldBounds {
     pub min: Point2,
@@ -87,16 +113,23 @@ pub struct WorldBounds {
 }
 
 /// Static geometry or endpoint validation failure for polygonal scenes.
+///
+/// Variants describe invariants required before online [`crate::PolygonPathfinder`]
+/// search or prepared-map preprocess. Fixture loaders map these into artifact
+/// load errors.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolygonValidationError {
+    /// `min` is not strictly less than `max` on both axes (zero or negative area).
     #[error("polygon scene world bounds must have positive area")]
     InvalidWorldBounds,
+    /// Obstacle ring has fewer than three vertices.
     #[error("polygon obstacle {obstacle_index} must have at least three vertices (found {actual})")]
     TooFewVertices {
         obstacle_index: usize,
         actual: usize,
     },
+    /// Two vertices of the same obstacle coincide within geometry epsilon.
     #[error(
         "polygon obstacle {obstacle_index} repeats vertices {first_vertex_index} and {second_vertex_index}"
     )]
@@ -105,8 +138,10 @@ pub enum PolygonValidationError {
         first_vertex_index: usize,
         second_vertex_index: usize,
     },
+    /// Obstacle has near-zero signed area (degenerate ring).
     #[error("polygon obstacle {obstacle_index} must have non-zero area")]
     ZeroArea { obstacle_index: usize },
+    /// Obstacle vertex lies outside the inclusive world rectangle.
     #[error(
         "polygon obstacle {obstacle_index} vertex {vertex_index} {vertex:?} must stay inside world bounds"
     )]
@@ -115,6 +150,7 @@ pub enum PolygonValidationError {
         vertex_index: usize,
         vertex: Point2,
     },
+    /// Non-adjacent edges of the same obstacle properly intersect.
     #[error(
         "polygon obstacle {obstacle_index} edges starting at vertices {first_edge_start_index} and {second_edge_start_index} intersect"
     )]
@@ -123,11 +159,13 @@ pub enum PolygonValidationError {
         first_edge_start_index: usize,
         second_edge_start_index: usize,
     },
+    /// Two obstacles share interior points, edge crossings, or nested vertices.
     #[error("polygon obstacles {left_index} and {right_index} must be disjoint")]
     ObstaclesOverlap {
         left_index: usize,
         right_index: usize,
     },
+    /// Start, goal, or source is outside free space (including sealed boundary).
     #[error("polygon scene {endpoint:?} endpoint {point:?} must lie in traversable free space")]
     EndpointNotTraversable {
         endpoint: PolygonEndpoint,
@@ -135,21 +173,26 @@ pub enum PolygonValidationError {
     },
 }
 
-/// Endpoint role used by polygon-scene validation errors.
+/// Endpoint role carried by [`PolygonValidationError::EndpointNotTraversable`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PolygonEndpoint {
+    /// Request start for pair search.
     Start,
+    /// Request goal for pair search or map query.
     Goal,
+    /// Fixed source for source-rooted shortest-path maps.
     Source,
 }
 
 impl WorldBounds {
+    /// Constructs bounds without validating area. Prefer [`WorldBounds::validate`].
     #[must_use]
     pub const fn new(min: Point2, max: Point2) -> Self {
         Self { min, max }
     }
 
+    /// Inclusive containment with geometry epsilon (points on the rectangle edge count as inside).
     #[must_use]
     pub fn contains(self, point: Point2) -> bool {
         point.x >= self.min.x - EPSILON
@@ -158,6 +201,7 @@ impl WorldBounds {
             && point.y <= self.max.y + EPSILON
     }
 
+    /// Ensures the rectangle has strictly positive width and height.
     ///
     /// # Errors
     ///
@@ -172,13 +216,18 @@ impl WorldBounds {
     }
 }
 
-/// Simple polygon obstacle defined by an ordered vertex ring.
+/// Simple polygon obstacle: closed ordered vertex ring, not necessarily convex.
+///
+/// Does not auto-validate. Scene validation requires ≥3 distinct vertices,
+/// non-zero area, vertices inside world bounds, no self-intersections, and
+/// pairwise disjointness with other obstacles.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Polygon {
     vertices: Vec<Point2>,
 }
 
 impl Polygon {
+    /// Builds an obstacle from a vertex ring. Does not check geometry invariants.
     #[must_use]
     pub fn new(vertices: Vec<Point2>) -> Self {
         Self { vertices }
@@ -189,6 +238,9 @@ impl Polygon {
         &self.vertices
     }
 
+    /// Shoelace signed area (positive for counter-clockwise rings in this coordinate system).
+    ///
+    /// Absolute value near zero is treated as degenerate during validation.
     #[must_use]
     pub fn signed_area(&self) -> f64 {
         let mut area = 0.0;
@@ -198,9 +250,10 @@ impl Polygon {
         area / 2.0
     }
 
-    /// Returns whether `point` lies strictly inside the polygon interior.
+    /// Ray-cast interior test: true only for strict interior points.
     ///
-    /// Points on any edge, including the boundary ring, return `false`.
+    /// Points on any edge of the boundary ring return `false` (boundary is free
+    /// space unless the edge is sealed against the world boundary).
     #[must_use]
     pub fn contains_point_strict(&self, point: Point2) -> bool {
         if polygon_edges(self.vertices()).any(|(start, end)| point_on_segment(point, start, end)) {
@@ -219,6 +272,7 @@ impl Polygon {
         inside
     }
 
+    /// Validates this obstacle as if it were obstacle index `0` in `world_bounds`.
     ///
     /// # Errors
     ///
@@ -278,7 +332,10 @@ impl Polygon {
     }
 }
 
-/// Start and goal endpoints for a polygon scene search.
+/// Start/goal pair for online [`crate::PolygonPathfinder`] search.
+///
+/// Coordinates are continuous scene space. Callers validate endpoints through
+/// the scene (or accept pathfinder-reported invalid-endpoint errors).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PolygonSearchRequest {
     pub start: Point2,
@@ -286,6 +343,7 @@ pub struct PolygonSearchRequest {
 }
 
 impl PolygonSearchRequest {
+    /// Builds a request without validating walkability.
     #[must_use]
     pub const fn new(start: Point2, goal: Point2) -> Self {
         Self { start, goal }
@@ -293,6 +351,9 @@ impl PolygonSearchRequest {
 }
 
 /// Bounded free space with polygon obstacles and walkability predicates.
+///
+/// Public fields are the static scene snapshot: world rectangle plus obstacle
+/// rings. Pathfinders and prepared maps treat geometry as immutable for a query.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonScene {
     pub world_bounds: WorldBounds,
@@ -300,7 +361,11 @@ pub struct PolygonScene {
 }
 
 impl PolygonScene {
-    /// Returns whether `point` lies in traversable free space.
+    /// Point free-space test: in bounds and not strictly inside any obstacle.
+    ///
+    /// Does **not** reject sealed world-boundary edges by itself; endpoint
+    /// validation (`validate`, `validate_source`, `validate_goal`) and
+    /// [`Self::segment_is_walkable`] apply the sealed-edge rule.
     #[must_use]
     pub fn is_walkable(&self, point: Point2) -> bool {
         self.world_bounds.contains(point)
@@ -310,7 +375,12 @@ impl PolygonScene {
                 .any(|obstacle| obstacle.contains_point_strict(point))
     }
 
-    /// Returns whether the open segment from `start` to `end` stays in traversable free space.
+    /// Whether the segment from `start` to `end` stays in free space.
+    ///
+    /// Rejects either endpoint when non-traversable (including sealed boundary),
+    /// then samples every obstacle-edge intersection parameter and each open
+    /// sub-interval midpoint. Visibility graphs and TFS use this as the edge
+    /// legality predicate; cost is always Euclidean length of accepted segments.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
         if !point_is_traversable(self, start) || !point_is_traversable(self, end) {
@@ -405,32 +475,38 @@ impl PolygonScene {
     }
 }
 
-/// Axis along which a boundary-separator no-path proof is oriented.
+/// Axis of a full-width/height obstacle that separates start from goal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SeparationAxis {
+    /// Obstacle spans the world vertically and splits left/right free space.
     Vertical,
+    /// Obstacle spans the world horizontally and splits below/above free space.
     Horizontal,
 }
 
-/// Structural proof that no continuous path exists between separated endpoints.
+/// Structural certificate that no continuous free-space path exists.
+///
+/// Used by fixture oracles; solvers still prove no-path by search exhaustion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NoPathProof {
+    /// Obstacle touches both opposite world boundaries on `axis` and endpoints
+    /// lie on opposite sides of that separator.
     BoundarySeparator {
         obstacle_index: usize,
         axis: SeparationAxis,
     },
 }
 
-/// Expected search outcome attached to a benchmark fixture.
+/// Expected search outcome attached to a polygon benchmark fixture.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PolygonSceneOracle {
+    /// Reachable: witness polyline must be walkable and match `expected_cost` within epsilon.
     ExactPathCost {
         expected_cost: f64,
         witness_path: Vec<Point2>,
     },
-    NoPath {
-        proof: NoPathProof,
-    },
+    /// Unreachable: structural separator proof checked at load time.
+    NoPath { proof: NoPathProof },
 }
 
 /// One validated polygon benchmark scene with request and oracle metadata.
@@ -444,6 +520,7 @@ pub struct PolygonSceneFixture {
 }
 
 impl PolygonSceneFixture {
+    /// Criterion / report slice: `"reachable"` or `"no-path"`.
     #[must_use]
     pub fn benchmark_slice(&self) -> &'static str {
         match self.oracle {
@@ -452,6 +529,7 @@ impl PolygonSceneFixture {
         }
     }
 
+    /// Stable path fragment `{slice}/{family}/{scene_id}` for report grouping.
     #[must_use]
     pub fn benchmark_path(&self) -> String {
         format!(
@@ -462,11 +540,13 @@ impl PolygonSceneFixture {
         )
     }
 
+    /// Full benchmark id `{algorithm}/{benchmark_path}` for capture reports.
     #[must_use]
     pub fn benchmark_id(&self, algorithm: &str) -> String {
         format!("{algorithm}/{}", self.benchmark_path())
     }
 
+    /// Human-readable reason string for scorecards and catalog exports.
     #[must_use]
     pub fn benchmark_reason(&self) -> String {
         let obstacle_count = self.scene.obstacles.len();
@@ -487,7 +567,7 @@ impl PolygonSceneFixture {
     }
 }
 
-/// Embedded polygon benchmark pack loaded from the v0 TOML manifest.
+/// Loaded polygon benchmark pack: identity, format version, and validated fixtures.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonScenePack {
     pub pack_id: String,
@@ -495,12 +575,20 @@ pub struct PolygonScenePack {
     pub scenes: Vec<PolygonSceneFixture>,
 }
 
-/// Loads the embedded polygon scene benchmark pack.
+/// Loads the embedded starter polygon scene pack (`polygon-scene-pack-v0-alpha`).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the manifest or any fixture fails validation.
 pub fn load_polygon_scene_pack() -> Result<PolygonScenePack, ArtifactLoadError> {
     load_polygon_scene_pack_from_str(MANIFEST).map_err(ArtifactLoadError::polygon)
 }
 
-/// Loads the embedded continuous stress polygon scene pack (`G-CONT-STRESS`).
+/// Loads the embedded continuous stress pack (`polygon-scene-stress-pack-v0-alpha`).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the manifest or any fixture fails validation.
 pub fn load_polygon_scene_stress_pack() -> Result<PolygonScenePack, ArtifactLoadError> {
     load_polygon_scene_pack_from_str(STRESS_MANIFEST).map_err(ArtifactLoadError::polygon)
 }

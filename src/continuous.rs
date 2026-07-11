@@ -1,7 +1,7 @@
 //! Continuous polygonal path types and the [`PolygonPathfinder`] search trait.
 //!
 //! Exact polygonal solvers (visibility graph, topological fracture search) share
-//! this lane: free-space geometry in a [`PolygonScene`], Euclidean polyline cost,
+//! this lane: free-space geometry in a [`PolygonScene`](crate::PolygonScene), Euclidean polyline cost,
 //! and the same found/no-path outcome shape as grid search via [`SearchOutcome`].
 
 use crate::{
@@ -59,11 +59,17 @@ impl PolygonPath {
         self.points.len()
     }
 
+    /// Always `false` for successfully constructed paths (`from_points*` reject empty).
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.points.is_empty()
     }
 
+    /// First vertex.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the path is empty (cannot occur for values built via `from_points*`).
     #[must_use]
     pub fn start(&self) -> Point2 {
         self.points
@@ -72,6 +78,11 @@ impl PolygonPath {
             .expect("polygon paths must contain at least one point")
     }
 
+    /// Last vertex.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the path is empty (cannot occur for values built via `from_points*`).
     #[must_use]
     pub fn goal(&self) -> Point2 {
         self.points
@@ -80,6 +91,7 @@ impl PolygonPath {
             .expect("polygon paths must contain at least one point")
     }
 
+    /// Euclidean polyline length, or the explicit value from `from_points_with_cost`.
     #[must_use]
     pub const fn cost(&self) -> f64 {
         self.cost
@@ -93,10 +105,15 @@ pub struct PolygonSearchStats {
 }
 
 /// Request rejected before search: start or goal is not in free space.
+///
+/// Unreachable but valid free-space endpoints produce
+/// [`SearchOutcome::NoPath`], not these variants.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PolygonSearchError {
+    /// Start is outside free space for the scene.
     InvalidStart { point: Point2 },
+    /// Goal is outside free space for the scene.
     InvalidGoal { point: Point2 },
 }
 
@@ -139,9 +156,17 @@ impl SearchOutcome<PolygonPath, PolygonSearchStats> {
 }
 
 /// Online exact pathfinder over a static polygonal obstacle scene.
+///
+/// Implementations must reject non-free-space endpoints with [`PolygonSearchError`]
+/// and otherwise return found/no-path outcomes with Euclidean polyline cost.
 pub trait PolygonPathfinder {
+    /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;
 
+    /// Runs one search on `scene` for `request`.
+    ///
+    /// Returns `Err` for endpoints not in free space, `Ok(NoPath)` when no route
+    /// exists, and `Ok(Found)` with a non-empty polyline when a route is found.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult;
 }
 

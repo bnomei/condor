@@ -1,4 +1,14 @@
-//! Structured load errors for manifests, fixtures, and story packs.
+//! Structured load errors for manifests, fixtures, story packs, and related artifacts.
+//!
+//! Loading surfaces errors at two layers:
+//! - [`ArtifactLoadError`] is the **public load boundary**: which artifact family failed
+//!   (atlas, benchmark, navmesh, …) while preserving the concrete source chain.
+//! - [`ArtifactDataError`] is the **data/contract failure**: I/O, parse, domain build,
+//!   or a typed [`ArtifactContractError`] when a decoded payload violates its schema.
+//!
+//! Prefer matching on the load-boundary family at API edges, then drill into
+//! `ArtifactDataError::Contract` / [`ArtifactContractError::kind`] for stable
+//! machine-readable categories without string-parsing display text.
 
 use crate::{
     FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError, PreparedNavmeshBuildError,
@@ -7,6 +17,10 @@ use crate::{
 };
 
 /// Concrete parser, I/O, validation, or materialization failure behind a loader.
+///
+/// Domain build failures (`GridBuild`, `NavmeshValidation`, …) and
+/// [`ArtifactContractError`] (via [`Self::Contract`]) both live here so loaders
+/// can unify transport/format errors with payload-contract violations.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum ArtifactDataError {
@@ -103,6 +117,10 @@ pub enum ArtifactContractError {
 }
 
 /// Optional position of a contract violation within a decoded artifact.
+///
+/// Fields are independent hints (list index and/or grid row/column). Absent
+/// coordinates mean the violation is artifact-wide or the loader did not attach
+/// a finer location.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ArtifactContractLocation {
@@ -112,12 +130,14 @@ pub struct ArtifactContractLocation {
 }
 
 impl ArtifactContractLocation {
+    /// No positional context (artifact-wide or unspecified).
     pub const NONE: Self = Self {
         index: None,
         row: None,
         column: None,
     };
 
+    /// Violation at a single collection index (scenario list, portal list, …).
     pub const fn index(index: usize) -> Self {
         Self {
             index: Some(index),
@@ -126,6 +146,7 @@ impl ArtifactContractLocation {
         }
     }
 
+    /// Violation on a map/grid row without a column.
     pub const fn row(row: usize) -> Self {
         Self {
             index: None,
@@ -134,6 +155,7 @@ impl ArtifactContractLocation {
         }
     }
 
+    /// Violation at a map/grid cell (`row`, `column`).
     pub const fn row_column(row: usize, column: usize) -> Self {
         Self {
             index: None,
@@ -144,6 +166,10 @@ impl ArtifactContractLocation {
 }
 
 impl ArtifactContractError {
+    /// Stable category for this error, independent of field names and display text.
+    ///
+    /// Use for routing, metrics, and fixture assertions without matching every
+    /// payload-bearing variant arm.
     pub const fn kind(&self) -> ArtifactContractKind {
         match self {
             Self::UnsupportedVersion { .. } => ArtifactContractKind::UnsupportedVersion,
@@ -248,7 +274,11 @@ impl ArtifactDataError {
     }
 }
 
-/// Public loading boundary that identifies the artifact family and preserves its source.
+/// Public loading boundary: identifies the artifact family and preserves its source.
+///
+/// Variants name the **loader surface** (atlas maps, benchmark packs, story/fixture
+/// packs for polygon/navmesh/MAPF/replanning/any-angle, …). The nested
+/// [`ArtifactDataError`] holds parse, I/O, materialization, or contract detail.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum ArtifactLoadError {

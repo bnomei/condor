@@ -1,7 +1,9 @@
 //! Criterion `estimates.json` coverage resolver for benchmark capture.
 //!
 //! Given a list of benchmark ids, maps each id to exactly one
-//! `target/criterion/<dir>/new/estimates.json` under `criterion_root`.
+//! `target/criterion/<dir>/new/estimates.json` under `criterion_root`. Capture
+//! tooling uses this to assemble scorecard/progress artifacts after
+//! `cargo bench` without hard-coding Criterion's on-disk directory mangling.
 //!
 //! # Filesystem boundary
 //!

@@ -1,7 +1,9 @@
-//! Any-angle grid pathfinder that mirrors the documented [`crate::SolverPortfolio`] pick.
+//! Any-angle [`AnyAnglePathfinder`](crate::AnyAnglePathfinder) portfolio pick (`Anya`).
 //!
-//! `Anya` delegates to `ThetaStar` and shares the same Euclidean legality semantics
-//! without new movement models.
+//! No preprocess; each search is independent. v0 delegates to [`ThetaStar`](crate::ThetaStar) and
+//! shares its Euclidean legality / no-corner-cut semantics without a separate movement model.
+//!
+//! Cost model: Euclidean segment length (identical to Theta*).
 //!
 //! # Examples
 //!
@@ -25,10 +27,9 @@ use crate::{
     any_angle::{AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult},
 };
 
-/// Bounded v0 `Anya` descendant on the shared any-angle contract.
+/// Portfolio any-angle pathfinder; v0 delegates to [`ThetaStar`](crate::ThetaStar).
 ///
-/// This implementation intentionally reuses the existing any-angle legality and
-/// Euclidean cost semantics without widening the movement model.
+/// Shares Theta* legality and Euclidean cost semantics without a separate movement model.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Anya;
 

@@ -1,4 +1,16 @@
-//! Interpolated dynamic replanning surface that matches the watch-only portfolio mention.
+//! Interpolated-grid [`InterpolatedGridReplanner`](crate::InterpolatedGridReplanner)
+//! surface (Field D* product name; portfolio watch-only).
+//!
+//! Lifecycle: [`InterpolatedGridReplanner::initialize`] owns a
+//! grid copy and fractional request;
+//! [`InterpolatedGridReplanner::update_cell`] /
+//! [`InterpolatedGridReplanner::update_cost`] mutate the owned
+//! grid; [`InterpolatedGridReplanner::replan`] re-solves. Also
+//! implements [`InterpolatedMovingGoalReplanner`](crate::InterpolatedMovingGoalReplanner).
+//!
+//! Cost model: [`InterpolatedTraversalCostModel::CellLengthWeightedV0`](crate::InterpolatedTraversalCostModel::CellLengthWeightedV0)
+//! on cell-center Dijkstra with Euclidean segment lengths between fractional endpoints.
+//! Returns fallback or partial paths when start–goal connectivity is lost.
 //!
 //! # Examples
 //!
@@ -28,10 +40,10 @@ use crate::{
 
 const EPSILON: f64 = 1e-9;
 
-/// Interpolated grid replanner using cell-center Dijkstra and segment cost model.
+/// Interpolated dynamic-grid replanner (Field D* product name).
 ///
-/// Supports fractional start/goal via [`InterpolatedSearchRequest`].
-/// Cost model: [`InterpolatedTraversalCostModel::CellLengthWeightedV0`].
+/// Fractional start/goal via [`InterpolatedSearchRequest`];
+/// cost model [`InterpolatedTraversalCostModel::CellLengthWeightedV0`](crate::InterpolatedTraversalCostModel::CellLengthWeightedV0).
 /// Returns fallback or partial paths when start–goal connectivity is lost.
 pub struct FieldDStar {
     grid: Option<Grid>,
@@ -46,6 +58,7 @@ impl Default for FieldDStar {
 }
 
 impl FieldDStar {
+    /// Creates an uninitialized interpolating replanner; call `initialize` before replan.
     #[must_use]
     pub fn new() -> Self {
         Self {

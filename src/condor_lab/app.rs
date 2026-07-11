@@ -1,7 +1,7 @@
 //! Keyboard navigation state over a frozen [`CondorLabModel`] snapshot.
 //!
-//! Tracks the focused section and row for TUI and summary rendering without
-//! mutating catalog sources.
+//! Pure selection indices for the condor-lab TUI (and any host that wants the
+//! same focus model). Does not mutate catalog sources or touch the filesystem.
 
 use super::{CondorLabDetail, CondorLabModel, CondorLabRow, CondorLabSection};
 

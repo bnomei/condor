@@ -1,7 +1,10 @@
 //! Moving AI Benchmarks (`.map` / `.scen`) loader for the benchmark harness.
 //!
-//! Maps and scenarios are read from the local filesystem. Relative paths resolve
-//! under `CARGO_MANIFEST_DIR`; absolute paths are used as given.
+//! Filesystem-backed atlas used when scenario packs select the `atlas` generator
+//! or when tools need a single map/scenario pair via [`load_atlas_request`].
+//! Relative paths resolve under `CARGO_MANIFEST_DIR`; absolute paths are used as
+//! given. This is **not** the community-derived atlas
+//! ([`crate::community_benchmark_atlas`]), which only cites upstream suites.
 //!
 //! # Untrusted input bounds
 //!
@@ -293,6 +296,11 @@ impl AtlasScenario {
 ///
 /// Combines [`AtlasMap::load`] and [`AtlasScenario::load_line`]; returns the
 /// third value for benchmark provenance, not solver input validation.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when either the map or the selected scenario
+/// line fails to load or parse under the atlas input bounds.
 pub fn load_atlas_request(
     map_path: impl AsRef<Path>,
     scen_path: impl AsRef<Path>,

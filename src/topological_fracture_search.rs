@@ -1,7 +1,22 @@
-//! Exact polygonal pathfinder using topological fracture search.
+//! Exact polygonal pathfinder using topological fracture search (TFS).
 //!
-//! Expands taut paths by fracturing the first obstructed segment against
-//! obstacle boundary vertices until a fully walkable route is found.
+//! TFS is an online [`crate::PolygonPathfinder`] alternative to the visibility
+//! graph. Instead of materializing all-pairs visible edges, it expands a best-
+//! first frontier of **taut** free-space polylines:
+//!
+//! 1. Start from the straight start→goal candidate (tautened against free space).
+//! 2. When the first obstructed segment collides with an obstacle, **fracture**
+//!    that segment around the obstacle boundary by splicing vertex chains.
+//! 3. Deduplicate taut path keys, expand cheapest incomplete path first, and
+//!    stop when a fully walkable taut path is dequeued.
+//!
+//! **Cost model**: Euclidean length of the taut polyline. **Exactness**: same
+//! free-space contract as [`crate::VisibilityGraph`] under scene geometry
+//! predicates. Often cheaper on sparse "pillar forest" scenes; denser all-pairs
+//! graphs can still win on many pack scenes.
+//!
+//! Use [`TopologicalFractureSearch::inspect`] for expansion counters
+//! (keep/revert); plain [`PolygonPathfinder::search`] stays lean.
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashSet};
@@ -11,37 +26,54 @@ use crate::polygonal::{Point2, Polygon, PolygonScene, PolygonSearchRequest, Worl
 
 const EPSILON: f64 = 1e-9;
 
-/// Exact continuous polygon pathfinder based on topological fracture search.
+/// Online exact continuous pathfinder via topological fracture search.
+///
+/// Stateless solver unit: each `search` / `inspect` owns its frontier. Invalid
+/// endpoints use the same typed errors as other polygon pathfinders; no-path
+/// after frontier exhaustion means no free-space route under the geometry model.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TopologicalFractureSearch;
 
-/// Keep/revert counters for [`TopologicalFractureSearch::inspect`].
+/// Expansion counters collected only by [`TopologicalFractureSearch::inspect`].
 ///
-/// `memory_proxy` is `peak_frontier_len + visited_path_keys` (node-count proxy,
-/// not heap bytes).
+/// Use for relative keep/revert comparisons on the same pack; not wall-clock
+/// latency. `memory_proxy` is a node-count proxy, not heap byte size:
+/// `peak_frontier_len + visited_path_keys`.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct TfsDiagnostics {
+    /// Nodes dequeued from the best-first frontier (including the solution node).
     pub visited_nodes: usize,
+    /// Times an obstructed taut path was fractured against an obstacle.
     pub fractures: usize,
+    /// Child candidates produced by fracture (before visited-set filtering).
     pub children_generated: usize,
+    /// Children inserted into the frontier (new taut path keys only).
     pub children_admitted: usize,
+    /// Peak anchor-chain length observed on any node.
     pub max_anchors: usize,
+    /// Peak taut polyline vertex count observed on any node.
     pub max_taut_len: usize,
+    /// Peak binary-heap size during search.
     pub peak_frontier_len: usize,
+    /// `peak_frontier_len + |visited path keys|` for relative memory ranking.
     pub memory_proxy: usize,
 }
 
-/// Result of an instrumented TFS search.
+/// Instrumented TFS outcome: pathfinder result plus expansion diagnostics.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TfsInspection {
+    /// Same found / no-path / invalid-endpoint shape as [`PolygonPathfinder::search`].
     pub result: PolygonSearchResult,
+    /// Counters for the run; zeroed on early invalid-endpoint returns.
     pub diagnostics: TfsDiagnostics,
 }
 
 impl TopologicalFractureSearch {
-    /// Run search with instrumentation for stress-pack keep/revert analysis.
+    /// Search with instrumentation for stress-pack keep/revert analysis.
+    ///
     /// Invalid endpoints are reported through [`TfsInspection::result`] with the
-    /// same errors as [`PolygonPathfinder::search`].
+    /// same errors as [`PolygonPathfinder::search`]. Diagnostics remain default
+    /// when search aborts before expansion.
     #[must_use]
     pub fn inspect(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> TfsInspection {
         if !scene.is_walkable(request.start) {
@@ -73,6 +105,9 @@ impl PolygonPathfinder for TopologicalFractureSearch {
         "topological-fracture-search"
     }
 
+    /// Exact free-space path via taut-path fracture expansion (no diagnostics).
+    ///
+    /// Prefer [`Self::inspect`] when expansion counters are needed for keep/revert.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult {
         if !scene.is_walkable(request.start) {
             return Err(crate::PolygonSearchError::InvalidStart {

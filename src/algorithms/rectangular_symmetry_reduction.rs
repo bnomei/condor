@@ -1,10 +1,11 @@
-//! Rectangular Symmetry Reduction via room decomposition and abstract A*.
+//! Static-grid [`Pathfinder`](crate::Pathfinder): Rectangular Symmetry Reduction (RSR).
 //!
-//! Decomposes open rectangular rooms, searches perimeter and macro edges only, then
-//! materializes straight cardinal segments. Cost model: macro-edge geometry uses
-//! Manhattan distances; reported path cost recomputes per-cell
-//! [`traversal_cost`](crate::grid::Grid::traversal_cost) over the final steps (matches Dijkstra on
-//! tested weighted corridors).
+//! Per-search room decomposition (no durable preprocess). Searches perimeter and macro edges
+//! only, then materializes straight cardinal segments into a concrete path.
+//!
+//! Cost model: abstract macro-edge geometry uses Manhattan distances; reported path cost
+//! recomputes per-cell [`traversal_cost`](crate::Grid::traversal_cost) over the final steps
+//! (matches Dijkstra on tested weighted corridors).
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 

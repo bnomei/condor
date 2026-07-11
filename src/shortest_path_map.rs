@@ -1,7 +1,15 @@
 //! Source-rooted shortest-path maps for repeated polygonal goal queries.
 //!
-//! Preprocess once from a fixed [`PolygonScene`] source, then answer many goal
-//! queries by stitching precomputed distances with a final visibility segment.
+//! Prep/query lifecycle for continuous free space with a **fixed source**:
+//!
+//! 1. [`PolygonShortestPathMapBuilder::preprocess`] validates the source and
+//!    builds a prepared map (visibility-graph distances from that source).
+//! 2. [`PolygonShortestPathMap::query`] answers many goals without rebuilding
+//!    the source-rooted structure, stitching the best terminal vertex to the
+//!    goal with a final walkable segment.
+//!
+//! This lane is for many goals / one source. Arbitrary start–goal pairs still
+//! use online [`crate::PolygonPathfinder`] solvers.
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
@@ -11,22 +19,42 @@ use crate::polygonal::{Point2, PolygonScene, PolygonValidationError};
 const EPSILON: f64 = 1e-9;
 
 /// Prepared map that answers shortest-path queries from a fixed source.
+///
+/// Built once via [`PolygonShortestPathMapBuilder`]; subsequent `query` calls
+/// must use goals in the same scene geometry the map was prepared from.
 pub trait PolygonShortestPathMap {
+    /// Stable algorithm / builder identity for reports and portfolios.
     fn name(&self) -> &'static str;
 
+    /// Scene-space source the map was rooted at during preprocess.
     fn source(&self) -> Point2;
 
-    /// Queries a goal against the prepared source map. Invalid goals are typed
-    /// validation errors; `NoPath` is reserved for valid unreachable goals.
+    /// Shortest free-space path from [`Self::source`] to `goal`.
+    ///
+    /// Invalid goals (non-traversable free space, including sealed boundary)
+    /// return [`PolygonSearchError::InvalidGoal`](crate::PolygonSearchError::InvalidGoal).
+    /// Reachable goals return a Euclidean polyline; unreachable valid goals
+    /// return no-path (`NoPath` outcome), not a validation error.
     fn query(&self, goal: Point2) -> PolygonSearchResult;
 }
 
 /// Preprocesses a polygon scene into a source-rooted shortest-path map.
+///
+/// Implementations own the expensive visibility / distance work so that
+/// [`PolygonShortestPathMap::query`] stays cheap relative to online pair search.
 pub trait PolygonShortestPathMapBuilder {
+    /// Prepared map type produced by this builder.
     type Map: PolygonShortestPathMap;
 
+    /// Stable builder identity (usually matches the prepared map name).
     fn name(&self) -> &'static str;
 
+    /// Build a map rooted at `source` for repeated goal queries on `scene`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PolygonShortestPathMapBuildError`] when static scene geometry
+    /// or the source endpoint fails validation (including sealed-boundary sources).
     fn preprocess(
         &self,
         scene: &PolygonScene,
@@ -34,10 +62,11 @@ pub trait PolygonShortestPathMapBuilder {
     ) -> Result<Self::Map, PolygonShortestPathMapBuildError>;
 }
 
-/// Error returned when shortest-path map preprocessing fails.
+/// Preprocess failed before a prepared map could be produced.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolygonShortestPathMapBuildError {
+    /// Scene or source rejected by [`PolygonScene::validate_source`].
     #[error("invalid source-rooted polygon scene: {source}")]
     InvalidScene {
         #[from]
@@ -46,10 +75,18 @@ pub enum PolygonShortestPathMapBuildError {
 }
 
 /// Visibility-graph builder for source-rooted continuous shortest-path maps.
+///
+/// Preprocess: nodes = `{source}` ∪ obstacle vertices; undirected walkable
+/// edges with Euclidean cost; multi-target Dijkstra from the source.
+/// Query: minimize `dist[node] + dist(node, goal)` over nodes visible to the goal.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ContinuousShortestPathMap;
 
 /// Precomputed visibility-graph distances from one fixed source.
+///
+/// Owns a cloned [`PolygonScene`] snapshot plus node distances and predecessor
+/// chains. Thread-safe for concurrent `query` if shared behind a shared reference
+/// (no interior mutability).
 #[derive(Debug, Clone)]
 pub struct PreparedContinuousShortestPathMap {
     scene: PolygonScene,

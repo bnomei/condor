@@ -1,8 +1,10 @@
-//! Triangulation-aware A* on navmeshes with local portal refinement.
+//! Navmesh [`NavmeshPathfinder`](crate::NavmeshPathfinder): TA* with local portal refinement.
 //!
-//! Cell-corridor BFS, funnel string-pull from portal midpoints, then local portal-endpoint
-//! refinement when it strictly lowers Euclidean path cost. Cost model: geometric segment
-//! length; baseline midpoints are kept unless refinement is cheaper and walkable.
+//! No preprocess; each search is independent. Pipeline: cell-corridor BFS, funnel string-pull
+//! from portal midpoints, then local portal-endpoint refinement when it strictly lowers path cost.
+//!
+//! Cost model: Euclidean segment length; baseline midpoints are kept unless refinement is
+//! cheaper and walkable.
 
 use crate::{
     Navmesh, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, Point2,

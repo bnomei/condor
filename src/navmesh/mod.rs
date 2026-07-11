@@ -1,12 +1,30 @@
-//! Convex-cell navmesh model, walkability queries, and dynamic availability.
+//! Deterministic convex-cell navmesh substrate: geometry, walkability, and availability.
 //!
-//! A [`Navmesh`] is the authoritative geometry graph. [`PreparedNavmesh`] snapshots
-//! (see [`prepared`]) precompute adjacency for repeated search. [`DynamicNavmeshState`]
-//! layers cell/portal enable flags on the base mesh; each update marks prepared data
-//! stale until a caller rebuilds from a fresh [`DynamicNavmeshState::materialize`] snapshot.
+//! This module owns the **static mesh contract** that solvers and adapters consume. It does
+//! **not** run online routing itself—[`NavmeshPathfinder`] implementations (channel search,
+//! TA*, TRA*, Polyanya) and the Polyanya [`adapter`] sit on top of a validated [`Navmesh`].
 //!
-//! Submodules: [`adapter`] (Polyanya mesh conversion), [`corridor`] (portal chains),
-//! [`funnel`] (string pulling), [`prepared`] (preprocess/query contracts).
+//! # Lifecycle
+//!
+//! 1. **Build / validate** — assemble [`NavmeshCell`]s and [`NavmeshPortal`]s, then
+//!    [`Navmesh::validate`]. Invalid geometry fails closed before any query.
+//! 2. **Locate** — map continuous points into cell indices with [`Navmesh::locate_point`] /
+//!    [`Navmesh::locate_cells`] (shared by connectivity checks and pathfinders).
+//! 3. **Query connectivity or route** — [`Navmesh::query`] answers cell-graph reachability
+//!    without a geometric path; pathfinders produce polylines via corridor + funnel.
+//! 4. **Prepared snapshots** — [`PreparedNavmeshBuilder`] clones a static mesh and indexes
+//!    adjacency for repeated neighbor/portal lookup ([`prepared`]).
+//! 5. **Dynamic availability** — [`DynamicNavmeshState`] overlays cell/portal enable flags.
+//!    Each update sets [`DynamicNavmeshState::prepared_stale`]; consumers
+//!    [`DynamicNavmeshState::materialize`] a static snapshot and rebuild prepared data
+//!    (for example via [`DynamicPreparedNavmeshQuery::run`]). No in-place prepared repair.
+//!
+//! # Submodules
+//!
+//! - [`adapter`] — fan-triangulate cells for the external Polyanya mesh API
+//! - [`corridor`] — ordered portal chain along a known cell sequence
+//! - [`funnel`] — string-pull a seed polyline inside a corridor
+//! - [`prepared`] — build-once / query-many adjacency contracts
 
 use std::{
     borrow::Borrow,
@@ -31,6 +49,10 @@ use crate::{
 };
 
 /// Static navmesh cell or portal validation failure.
+///
+/// Raised by [`NavmeshCell::validate`] and [`Navmesh::validate`] when geometry or
+/// indexing violates the convex-cell / portal-boundary contract. Build and prepare
+/// paths fail closed on these errors rather than searching an inconsistent mesh.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum NavmeshValidationError {
@@ -61,6 +83,9 @@ pub enum NavmeshValidationError {
 }
 
 /// Failure while applying or materializing dynamic navmesh availability.
+///
+/// Covers empty bases, invalid base meshes, updates that reference unknown cell or
+/// portal ids, and prepared rebuild failures after materialization.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum DynamicNavmeshError {
@@ -90,7 +115,11 @@ const DYNAMIC_UPDATE_MANIFEST: &str =
 const EPSILON: f64 = 1e-9;
 const ENDPOINT_PROBE_PARAMETER: f64 = 1e-6;
 
-/// One convex walkable polygon in a navmesh, keyed by stable `cell_id`.
+/// One convex walkable polygon in a navmesh, keyed by a stable `cell_id`.
+///
+/// Cell ids are the durable identity used by dynamic availability updates; portal
+/// endpoints must lie on the cell boundary. Construction does not validate—call
+/// [`Self::validate`] (or [`Navmesh::validate`]) before search.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshCell {
     cell_id: String,
@@ -98,6 +127,7 @@ pub struct NavmeshCell {
 }
 
 impl NavmeshCell {
+    /// Creates an unvalidated cell; geometry and id contracts are checked by [`Self::validate`].
     #[must_use]
     pub fn new(cell_id: impl Into<String>, vertices: Vec<Point2>) -> Self {
         Self {
@@ -116,6 +146,7 @@ impl NavmeshCell {
         &self.vertices
     }
 
+    /// Checks non-empty id, at least three vertices, non-zero area, and convexity.
     ///
     /// # Errors
     ///
@@ -148,6 +179,7 @@ impl NavmeshCell {
         Ok(())
     }
 
+    /// Inclusive membership: interior points and boundary edges (including vertices) count.
     #[must_use]
     pub fn contains_point_inclusive(&self, point: Point2) -> bool {
         if polygon_edges(&self.vertices).any(|(start, end)| point_on_segment(point, start, end)) {
@@ -174,6 +206,7 @@ impl NavmeshCell {
         true
     }
 
+    /// Whether both endpoints of a portal segment lie on a single cell boundary edge.
     #[must_use]
     pub fn has_boundary_segment(&self, start: Point2, end: Point2) -> bool {
         polygon_edges(&self.vertices).any(|(edge_start, edge_end)| {
@@ -183,7 +216,10 @@ impl NavmeshCell {
     }
 }
 
-/// Directed adjacency segment between two cells; endpoints must lie on both boundaries.
+/// Adjacency segment between two cells; endpoints must lie on both cell boundaries.
+///
+/// Cell indices refer into the owning [`Navmesh`]'s cell list. Direction is not
+/// semantic—either endpoint order may appear—but both sides must share the segment.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavmeshPortal {
     pub left_cell: usize,
@@ -192,7 +228,11 @@ pub struct NavmeshPortal {
     pub end: Point2,
 }
 
-/// Validated graph of convex cells and portal segments for connectivity and walkability.
+/// Graph of convex cells and portal segments for connectivity and walkability.
+///
+/// Construction does not validate. Treat a mesh as authoritative only after
+/// [`Self::validate`] (or after materialization from a valid [`DynamicNavmeshState`]).
+/// Solvers and prepared builders clone this snapshot; they do not mutate it in place.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Navmesh {
     cells: Vec<NavmeshCell>,
@@ -200,6 +240,7 @@ pub struct Navmesh {
 }
 
 impl Navmesh {
+    /// Creates an unvalidated mesh; call [`Self::validate`] before search or preprocess.
     #[must_use]
     pub fn new(cells: Vec<NavmeshCell>, portals: Vec<NavmeshPortal>) -> Self {
         Self { cells, portals }
@@ -215,6 +256,7 @@ impl Navmesh {
         &self.portals
     }
 
+    /// Validates every cell and every portal's indices, non-degeneracy, and boundary endpoints.
     ///
     /// # Errors
     ///
@@ -269,11 +311,18 @@ impl Navmesh {
         Ok(())
     }
 
+    /// Index of the first cell that contains `point` under inclusive membership, if any.
+    ///
+    /// When a point lies on a shared boundary, the lowest-index containing cell wins.
+    /// Prefer [`Self::locate_cells`] when multi-membership matters (connectivity BFS).
     #[must_use]
     pub fn locate_point(&self, point: Point2) -> Option<usize> {
         self.locate_cells(point).into_iter().next()
     }
 
+    /// All cell indices whose polygons contain `point` (inclusive boundary).
+    ///
+    /// Order follows cell list order. Overlapping or boundary-sharing cells all appear.
     #[must_use]
     pub fn locate_cells(&self, point: Point2) -> Vec<usize> {
         self.cells
@@ -283,6 +332,10 @@ impl Navmesh {
             .collect()
     }
 
+    /// Cell indices reachable in one portal hop from `cell_index` (unsorted, portal order).
+    ///
+    /// Out-of-range indices yield an empty list. Duplicate portals to the same neighbor
+    /// produce duplicate entries.
     #[must_use]
     pub fn neighbors(&self, cell_index: usize) -> Vec<usize> {
         self.portals
@@ -299,6 +352,7 @@ impl Navmesh {
             .collect()
     }
 
+    /// Portals incident to `cell_index`, in mesh portal order.
     #[must_use]
     pub fn portals_from(&self, cell_index: usize) -> Vec<&NavmeshPortal> {
         self.portals
@@ -307,6 +361,15 @@ impl Navmesh {
             .collect()
     }
 
+    /// Cell-graph connectivity between query endpoints (no geometric path).
+    ///
+    /// Locates every cell covering start and goal. If either endpoint lies outside all
+    /// cells, returns [`NavmeshQueryResult::InvalidStart`] or
+    /// [`NavmeshQueryResult::InvalidGoal`]. Otherwise BFS over portals from the full start
+    /// cell set; when any goal cell is reachable, returns
+    /// [`NavmeshQueryResult::Connected`] with the source start cell and hit goal cell.
+    /// Multi-cell endpoints use the first located cell only for the reported
+    /// `NoPath` indices when disconnected.
     #[must_use]
     pub fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
         // First located cell wins when start/goal overlap multiple polygons.
@@ -368,11 +431,18 @@ impl Navmesh {
         None
     }
 
+    /// Whether `point` lies in at least one cell (inclusive boundary).
     #[must_use]
     pub fn is_walkable(&self, point: Point2) -> bool {
         !self.locate_cells(point).is_empty()
     }
 
+    /// Whether the open segment from `start` to `end` stays on walkable cells.
+    ///
+    /// Endpoints must be walkable. The check samples cell-edge intersections along the
+    /// segment and requires each open sub-interval to lie inside some cell; when adjacent
+    /// intervals occupy disjoint cell sets, a portal must cover the transition point.
+    /// Used by funnel string-pull and path validation—not a free-space raycast.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
         if !self.is_walkable(start) || !self.is_walkable(end) {
@@ -435,6 +505,10 @@ impl Navmesh {
         true
     }
 
+    /// Whether every consecutive segment of `path` is walkable and vertices admit portal transitions.
+    ///
+    /// Empty paths are not walkable. A single point is walkable iff it lies in some cell.
+    /// At interior vertices, incoming and outgoing probes must share a cell or cross a portal.
     #[must_use]
     pub fn path_is_walkable(&self, path: &[Point2]) -> bool {
         match path {
@@ -491,7 +565,9 @@ impl Navmesh {
     }
 }
 
-/// Start/goal point pair for navmesh connectivity queries.
+/// Start/goal endpoints for connectivity checks and route search.
+///
+/// Points are continuous world coordinates; cell membership is resolved by the mesh.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavmeshQuery {
     pub start: Point2,
@@ -505,16 +581,24 @@ impl NavmeshQuery {
     }
 }
 
-/// Connectivity outcome for a start/goal pair on a navmesh (no geometric path).
+/// Connectivity outcome for a start/goal pair (no geometric path polyline).
+///
+/// Distinct from [`NavmeshSearchResult`]: this answers only whether the cell graph
+/// links the endpoints. Pathfinders use it as a precheck before corridor search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NavmeshQueryResult {
+    /// Portal-connected cells cover start and goal; indices are the BFS-chosen pair.
     Connected { start_cell: usize, goal_cell: usize },
+    /// Both endpoints locate, but no portal path joins their cell sets.
     NoPath { start_cell: usize, goal_cell: usize },
+    /// Start lies outside every cell.
     InvalidStart,
+    /// Goal lies outside every cell (start was valid).
     InvalidGoal,
 }
 
 impl NavmeshQueryResult {
+    /// Whether the outcome is [`Self::Connected`].
     #[must_use]
     pub fn is_connected(self) -> bool {
         matches!(self, Self::Connected { .. })
@@ -530,7 +614,10 @@ pub struct NavmeshSearchStats {
     pub visited_nodes: usize,
 }
 
-/// Failure to validate or prepare a navmesh search request.
+/// Failure to validate or prepare a navmesh route search request.
+///
+/// Endpoint errors mean the point is off-mesh. Adapter errors mean a backend could
+/// not build its intermediate representation (for example Polyanya triangulation).
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum NavmeshSearchError {
@@ -562,11 +649,13 @@ pub(crate) const fn search_not_found(visited_nodes: usize) -> NavmeshSearchResul
 }
 
 impl SearchOutcome<NavmeshPath, NavmeshSearchStats> {
+    /// Nodes visited by the pathfinder (algorithm-defined expansion count).
     #[must_use]
     pub const fn visited_nodes(&self) -> usize {
         self.stats().visited_nodes
     }
 
+    /// Euclidean polyline cost when a path was found.
     #[must_use]
     pub fn cost(&self) -> Option<f64> {
         self.path().map(PolygonPath::cost)
@@ -574,6 +663,9 @@ impl SearchOutcome<NavmeshPath, NavmeshSearchStats> {
 }
 
 /// Canonical undirected portal identity for dynamic enable/disable updates.
+///
+/// Cell ids are sorted so `(A,B)` and `(B,A)` map to the same key regardless of
+/// the order written in an update or fixture.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DynamicNavmeshPortalKey {
     left_cell_id: String,
@@ -581,6 +673,7 @@ pub struct DynamicNavmeshPortalKey {
 }
 
 impl DynamicNavmeshPortalKey {
+    /// Builds a order-normalized key from the two cell ids a portal connects.
     #[must_use]
     pub fn new(left_cell_id: impl Into<String>, right_cell_id: impl Into<String>) -> Self {
         let left_cell_id = left_cell_id.into();
@@ -610,12 +703,14 @@ impl DynamicNavmeshPortalKey {
 }
 
 /// Single availability mutation applied to a [`DynamicNavmeshState`].
+///
+/// Cell and portal identities use stable string ids from the base mesh—not cell
+/// indices—so updates remain valid across materializations that reindex survivors.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DynamicNavmeshUpdate {
-    SetCellEnabled {
-        cell_id: String,
-        enabled: bool,
-    },
+    /// Enable or disable a whole cell by `cell_id`.
+    SetCellEnabled { cell_id: String, enabled: bool },
+    /// Enable or disable the portal between two cell ids (order-insensitive).
     SetPortalEnabled {
         left_cell_id: String,
         right_cell_id: String,
@@ -624,6 +719,7 @@ pub enum DynamicNavmeshUpdate {
 }
 
 impl DynamicNavmeshUpdate {
+    /// Disables (`enabled = false`) or re-enables a cell in the availability overlay.
     #[must_use]
     pub fn set_cell_enabled(cell_id: impl Into<String>, enabled: bool) -> Self {
         Self::SetCellEnabled {
@@ -632,6 +728,7 @@ impl DynamicNavmeshUpdate {
         }
     }
 
+    /// Disables or re-enables the undirected portal between two cell ids.
     #[must_use]
     pub fn set_portal_enabled(
         left_cell_id: impl Into<String>,
@@ -648,10 +745,18 @@ impl DynamicNavmeshUpdate {
 
 /// Mutable availability overlay on a validated base [`Navmesh`].
 ///
-/// `apply_update` sets [`Self::prepared_stale`]; callers must rebuild prepared
-/// search structures from [`Self::materialize`] after changes. Staleness clears
-/// only when a prepared snapshot is rebuilt (for example via
-/// [`DynamicPreparedNavmeshQuery::run`]).
+/// The base geometry is immutable. Disabled cells and portals form a subtractive
+/// overlay: [`Self::materialize`] emits a static [`Navmesh`] containing only enabled
+/// cells and portals (with remapped indices). This is **not** mesh carving or
+/// in-place prepared repair.
+///
+/// # Prepared staleness
+///
+/// Every successful [`Self::apply_update`] sets [`Self::prepared_stale`]. Callers that
+/// hold a [`PreparedNavmesh`] built from a prior snapshot must discard it and rebuild
+/// from a fresh materialization. Staleness clears only when a rebuild-backed helper
+/// (for example [`DynamicPreparedNavmeshQuery::run`]) marks the state rebuilt—not
+/// merely from calling [`Self::materialize`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshState {
     base: Navmesh,
@@ -661,6 +766,7 @@ pub struct DynamicNavmeshState {
 }
 
 impl DynamicNavmeshState {
+    /// Validates `base` (non-empty, passes [`Navmesh::validate`]) with all cells/portals enabled.
     ///
     /// # Errors
     ///
@@ -678,6 +784,14 @@ impl DynamicNavmeshState {
         })
     }
 
+    /// Like [`Self::new`], then seeds the disabled cell and portal sets without marking stale.
+    ///
+    /// Use for fixture restore and cold start. Subsequent [`Self::apply_update`] calls still
+    /// mark prepared data stale as usual.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DynamicNavmeshError`] when the base is invalid or a disabled id is unknown.
     pub fn with_disabled_availability(
         base: Navmesh,
         disabled_cells: impl IntoIterator<Item = String>,
@@ -695,21 +809,27 @@ impl DynamicNavmeshState {
         Ok(state)
     }
 
+    /// Immutable base geometry (full cell/portal set, ignoring availability).
     #[must_use]
     pub fn base(&self) -> &Navmesh {
         &self.base
     }
 
+    /// Stable cell ids currently excluded from materialization.
     #[must_use]
     pub fn disabled_cells(&self) -> &BTreeSet<String> {
         &self.disabled_cells
     }
 
+    /// Portal keys currently excluded from materialization.
     #[must_use]
     pub fn disabled_portals(&self) -> &BTreeSet<DynamicNavmeshPortalKey> {
         &self.disabled_portals
     }
 
+    /// Whether any availability change has not yet been followed by a prepared rebuild.
+    ///
+    /// When `true`, any prepared snapshot derived before the last update must not be trusted.
     #[must_use]
     pub fn prepared_stale(&self) -> bool {
         self.prepared_stale
@@ -719,6 +839,10 @@ impl DynamicNavmeshState {
         self.prepared_stale = false;
     }
 
+    /// Applies one cell or portal availability change and marks prepared data stale.
+    ///
+    /// Disabling a cell drops it from the next materialization. Disabling a portal drops
+    /// connectivity between the two cell ids while leaving both cells present when enabled.
     ///
     /// # Errors
     ///
@@ -756,6 +880,14 @@ impl DynamicNavmeshState {
         Ok(())
     }
 
+    /// Builds a static [`Navmesh`] snapshot of currently enabled cells and portals.
+    ///
+    /// Survivor cells keep their geometry and stable `cell_id`s but receive new dense
+    /// indices. Portals between two surviving enabled cells are remapped; portals that
+    /// touch a disabled cell or sit in the disabled-portal set are dropped. Does **not**
+    /// clear [`Self::prepared_stale`]—callers must rebuild prepared structures separately.
+    /// If every cell is disabled, the snapshot is empty and queries return
+    /// [`NavmeshQueryResult::InvalidStart`].
     ///
     /// # Errors
     ///
@@ -833,12 +965,17 @@ impl DynamicNavmeshState {
 }
 
 /// How a dynamic prepared query restored a fresh prepared snapshot.
+///
+/// V0 always discards prior prepared data and rebuilds from the materialized
+/// snapshot—there is no incremental patch path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DynamicPreparedNavmeshRebuildStatus {
+    /// Prepared map was rebuilt from [`DynamicNavmeshState::materialize`] output.
     RebuiltFromMaterializedSnapshot,
 }
 
 impl DynamicPreparedNavmeshRebuildStatus {
+    /// Stable string token for reports and fixtures.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -860,7 +997,10 @@ pub struct DynamicPreparedNavmeshQueryMetadata {
     pub rebuild_status: DynamicPreparedNavmeshRebuildStatus,
 }
 
-/// Materialized navmesh, rebuilt prepared map, and before/after query outcomes.
+/// Materialized navmesh, rebuilt prepared map, and raw vs rebuilt query outcomes.
+///
+/// `raw_result` is [`Navmesh::query`] on the materialization; `rebuilt_prepared_result`
+/// is the same query on the freshly prepared map (parity check for rebuild correctness).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicPreparedNavmeshQueryResult<M> {
     pub materialized_navmesh: Navmesh,
@@ -870,11 +1010,24 @@ pub struct DynamicPreparedNavmeshQueryResult<M> {
     pub metadata: DynamicPreparedNavmeshQueryMetadata,
 }
 
-/// Applies dynamic updates, materializes, and rebuilds a prepared navmesh snapshot.
+/// Applies dynamic updates, materializes, rebuilds prepared data, and runs connectivity.
+///
+/// Canonical lifecycle helper for the dynamic availability lane: ordered updates →
+/// materialize → [`PreparedNavmeshBuilder::preprocess`] → query both raw and prepared →
+/// clear [`DynamicNavmeshState::prepared_stale`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DynamicPreparedNavmeshQuery;
 
 impl DynamicPreparedNavmeshQuery {
+    /// Applies `updates` in order, materializes, rebuilds via `builder`, and queries both.
+    ///
+    /// On success, marks `state` as no longer prepared-stale. Does not mutate the base
+    /// mesh geometry—only the availability overlay and staleness flag.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DynamicNavmeshError`] when an update is invalid, materialization fails,
+    /// or prepared preprocess fails.
     pub fn run<B, U>(
         state: &mut DynamicNavmeshState,
         updates: impl IntoIterator<Item = U>,
@@ -923,6 +1076,8 @@ impl DynamicPreparedNavmeshQuery {
 }
 
 /// Expected connectivity kind for dynamic navmesh fixture steps.
+///
+/// Mirrors [`NavmeshQueryResult`] variants using stable cell ids instead of indices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DynamicNavmeshQueryOutcomeKind {
     Connected,
@@ -932,6 +1087,8 @@ pub enum DynamicNavmeshQueryOutcomeKind {
 }
 
 /// Fixture expectation for a dynamic navmesh connectivity query.
+///
+/// Cell ids are optional for invalid-endpoint kinds and required for connected/no-path.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicNavmeshQueryExpectation {
     pub kind: DynamicNavmeshQueryOutcomeKind,
@@ -976,6 +1133,7 @@ impl DynamicNavmeshQueryExpectation {
         }
     }
 
+    /// Projects a live [`NavmeshQueryResult`] into id-stable fixture expectation form.
     #[must_use]
     pub fn from_result(navmesh: &Navmesh, result: NavmeshQueryResult) -> Self {
         match result {
@@ -1000,6 +1158,9 @@ impl DynamicNavmeshQueryExpectation {
 }
 
 /// One dynamic availability update plus expected raw and rebuilt query outcomes.
+///
+/// `expected_raw_result` is after materialization without prepared indexing;
+/// `expected_rebuilt_prepared_result` is after a full prepared rebuild—parity is required.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshUpdateStep {
     pub step_id: String,
@@ -1008,7 +1169,10 @@ pub struct DynamicNavmeshUpdateStep {
     pub expected_rebuilt_prepared_result: DynamicNavmeshQueryExpectation,
 }
 
-/// Dynamic navmesh scenario: base mesh, query, initial disables, and update steps.
+/// Dynamic navmesh scenario: base mesh, query, initial disables, and ordered update steps.
+///
+/// Loaded from the embedded dynamic update pack; drives harness traces that prove
+/// availability changes flip connectivity and mark prepared data stale correctly.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicNavmeshUpdateTrace {
     pub trace_id: String,
@@ -1044,11 +1208,20 @@ pub struct DynamicNavmeshUpdateTracePack {
     pub traces: Vec<DynamicNavmeshUpdateTrace>,
 }
 
-/// Online navmesh route search over a validated [`Navmesh`] snapshot.
+/// Online route search over a validated static [`Navmesh`] snapshot.
+///
+/// Implementations own the algorithm (corridor BFS, any-angle, Polyanya, …) but
+/// share this module's mesh, walkability, and query contracts. They do not apply
+/// dynamic availability—callers materialize a static mesh first when needed.
 pub trait NavmeshPathfinder {
+    /// Stable algorithm name for reports and benchmark ids.
     fn name(&self) -> &'static str;
 
-    /// Searches for a route between the query endpoints.
+    /// Searches for a continuous polyline between the query endpoints.
+    ///
+    /// Successful computation returns [`Ok`] with found or no-path
+    /// [`SearchOutcome`]; invalid endpoints and backend prep failures return
+    /// [`NavmeshSearchError`].
     ///
     /// # Errors
     ///
@@ -1060,10 +1233,12 @@ pub trait NavmeshPathfinder {
 /// Correctness oracle for a navmesh fixture (exact path witness or no-path).
 #[derive(Debug, Clone, PartialEq)]
 pub enum NavmeshFixtureOracle {
+    /// Known optimal (or witness) cost and polyline for exact-routing checks.
     ExactPath {
         expected_cost: f64,
         witness_path: Vec<Point2>,
     },
+    /// Endpoints are expected to have no portal-connected path.
     NoPath,
 }
 
@@ -1106,6 +1281,7 @@ pub struct NavmeshBenchmarkScenario {
 }
 
 impl NavmeshBenchmarkScenario {
+    /// Composite report key `{algorithm}/{benchmark_path}`.
     #[must_use]
     pub fn benchmark_id(&self, algorithm: &str) -> String {
         format!("{algorithm}/{}", self.benchmark_path)

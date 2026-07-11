@@ -1,7 +1,13 @@
 //! Discovery catalog for Condor's public-facing productization surfaces.
 //!
-//! Use this when tooling or docs need to enumerate the higher-level user
-//! surfaces built on top of the crate's solver APIs.
+//! Enumerates higher-level **consumer surfaces** (recommendation APIs, guides,
+//! catalogs, catalog exports) layered on top of solver entrypoints. Each row
+//! is a landed productization packet with doc path, optional Rust entrypoint,
+//! example command, and artifact path.
+//!
+//! Distinct from [`crate::public_surface_audit`] (raw inventory of every public
+//! type) and [`crate::solver_portfolio`] (which solver to pick). Condor Lab
+//! browses this index under the `consumer-surfaces` section.
 //!
 //! # Examples
 //!

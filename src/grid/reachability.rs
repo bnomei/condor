@@ -19,7 +19,10 @@ pub struct GridReachabilityIndex {
 }
 
 impl GridReachabilityIndex {
-    /// Flood-fills walkable cells into 4-connected components.
+    /// Flood-fills walkable cells into 4-connected components (same neighbor model as search).
+    ///
+    /// Snapshot of `grid` at call time; rebuild after walkability edits. Blocked cells
+    /// receive no component id.
     #[must_use]
     pub fn from_grid(grid: &Grid) -> Self {
         let width = grid.width();
@@ -71,7 +74,10 @@ impl GridReachabilityIndex {
         self.components[index]
     }
 
-    /// Returns whether `start` and `goal` lie in the same walkable component.
+    /// Whether `start` and `goal` share a walkable 4-connected component.
+    ///
+    /// Returns `false` if either point is blocked, out of bounds, or the pair
+    /// lies in different components. A walkable cell is reachable from itself.
     #[must_use]
     pub fn is_reachable(&self, start: Point, goal: Point) -> bool {
         let start_comp = self.component_id(start);

@@ -1,11 +1,40 @@
-//! Incremental grid replanning contracts and interpolated continuous-grid lanes.
+//! Incremental grid replanning contracts and the two Condor replanning lanes.
 //!
-//! Discrete lane: [`GridReplanner`] — `initialize` cold-starts, `update_cell` /
-//! `update_cost` apply deltas, `replan` reuses prior search state.
+//! # Replanning lanes
 //!
-//! Interpolated lane: [`InterpolatedGridReplanner`] — same lifecycle over
-//! [`InterpolatedSearchRequest`] with fractional coordinates; [`InterpolatedMovingGoalReplanner`]
-//! adds `update_goal` for moving-goal traces.
+//! | Lane | Trait | Coordinates | Primary solvers |
+//! |------|-------|-------------|-----------------|
+//! | Discrete grid replan | [`GridReplanner`] | integer [`Point`] cells | [`crate::DStarLite`], LPA* |
+//! | Interpolated grid replan | [`InterpolatedGridReplanner`] | fractional [`Point2`] | [`crate::FieldDStar`] |
+//!
+//! Both lanes share the same lifecycle: `initialize` cold-starts on a grid
+//! snapshot, `update_cell` / `update_cost` record deltas, and `replan` reuses
+//! prior search state. [`InterpolatedMovingGoalReplanner`] extends the
+//! interpolated lane with `update_goal` for moving-goal traces.
+//!
+//! # Path outcomes (interpolated lane)
+//!
+//! Successful interpolated searches return [`InterpolatedPathOutcome`]:
+//!
+//! - **Found** — continuous path reaches the goal under the active cost model.
+//! - **PartialPath** — goal cell is unreachable; path routes to the closest
+//!   reachable cell (see [`best_partial_interpolated_path`]).
+//! - **Fallback** — degenerate partial path when only the start cell is
+//!   reachable (see [`best_fallback_interpolated_path`]).
+//!
+//! Discrete [`GridReplanner::replan`] uses the shared grid
+//! [`SearchResult`] (found / no-path), not partial
+//! or fallback kinds.
+//!
+//! # Story packs and fixture packs
+//!
+//! Embedded TOML packs drive capture and CI:
+//!
+//! - Discrete: [`load_replan_trace_pack`], story-scale [`load_replan_story_pack`]
+//! - Interpolated fixed-goal / moving-goal / partial / fallback loaders below
+//!
+//! Capture surface inventory lives in
+//! [`crate::replanning_capture_catalog`].
 
 use crate::{
     ArtifactLoadError,
@@ -20,7 +49,16 @@ use std::{collections::VecDeque, error::Error, fmt};
 const INTERPOLATED_EPSILON: f64 = 1e-9;
 
 /// Discrete-grid replanner: initialize once, apply cell/cost deltas, then replan.
+///
+/// # Contract
+///
+/// - `initialize` must succeed before `replan`; implementations may return
+///   [`crate::search::GridSearchError`] for invalid start/goal.
+/// - Cell and cost updates are deferred until the next `replan` call.
+/// - Outcomes are found / no-path via [`SearchResult`]; this lane does not
+///   emit interpolated partial or fallback path kinds.
 pub trait GridReplanner {
+    /// Stable algorithm label for capture reports and solver identity.
     fn name(&self) -> &'static str;
 
     /// Cold-start search on the current grid snapshot.
@@ -30,6 +68,11 @@ pub trait GridReplanner {
     fn update_cell(&mut self, point: Point, cell: Cell);
 
     /// Record a traversal-cost change; takes effect on the next [`Self::replan`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GridEditError`] when `point` is out of bounds or the cost is
+    /// rejected by the underlying grid edit contract.
     fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError>;
 
     /// Recompute the shortest path, reusing prior search state when possible.
@@ -155,6 +198,7 @@ impl StoryReplanTrace {
         Ok(grid)
     }
 
+    /// Builds the initial integer start/goal request for this story trace.
     #[must_use]
     pub fn request(&self) -> SearchRequest {
         SearchRequest::new(
@@ -192,7 +236,9 @@ pub struct CostUpdate {
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ReplanCellKind {
+    /// Walkable cell.
     Open,
+    /// Non-walkable cell.
     Blocked,
 }
 
@@ -216,11 +262,14 @@ pub enum InterpolatedTraversalCostModel {
 /// Fractional start/goal coordinates for interpolated grid search.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct InterpolatedSearchRequest {
+    /// Continuous-space start (mapped onto a discrete cell by floor).
     pub start: Point2,
+    /// Continuous-space goal (mapped onto a discrete cell by floor).
     pub goal: Point2,
 }
 
 impl InterpolatedSearchRequest {
+    /// Creates a fractional start/goal pair without validating grid membership.
     #[must_use]
     pub const fn new(start: Point2, goal: Point2) -> Self {
         Self { start, goal }
@@ -228,6 +277,9 @@ impl InterpolatedSearchRequest {
 }
 
 /// Continuous polyline over a grid with an associated traversal cost.
+///
+/// Construct via [`Self::from_points`] (trusted cost) or
+/// [`Self::from_points_on_grid`] (validated geometry + derived cost).
 #[derive(Debug, Clone, PartialEq)]
 pub struct InterpolatedPath {
     points: Vec<Point2>,
@@ -238,10 +290,13 @@ pub struct InterpolatedPath {
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum InterpolatedPathBuildError {
+    /// Path had no vertices.
     #[error("interpolated paths must contain at least one point")]
     Empty,
+    /// A vertex was NaN or infinite.
     #[error("interpolated path point {index} is not finite: {point:?}")]
     NonFinitePoint { index: usize, point: Point2 },
+    /// A vertex fell outside the grid AABB.
     #[error("interpolated path point {index} is outside the {width}x{height} grid: {point:?}")]
     PointOutOfGrid {
         index: usize,
@@ -249,18 +304,21 @@ pub enum InterpolatedPathBuildError {
         width: usize,
         height: usize,
     },
+    /// A vertex landed in a blocked cell.
     #[error("interpolated path point {index} is in blocked cell {cell:?}: {point:?}")]
     PointNotWalkable {
         index: usize,
         point: Point2,
         cell: Point,
     },
+    /// A segment crossed non-walkable space under the cost probe.
     #[error("interpolated path segment {index} is not walkable from {start:?} to {end:?}")]
     SegmentNotWalkable {
         index: usize,
         start: Point2,
         end: Point2,
     },
+    /// Segment cost was non-finite under the selected model.
     #[error("interpolated path segment {index} produced a non-finite cost under {cost_model:?}")]
     NonFiniteCost {
         index: usize,
@@ -269,6 +327,14 @@ pub enum InterpolatedPathBuildError {
 }
 
 impl InterpolatedPath {
+    /// Builds a path from vertices and a precomputed cost without grid checks.
+    ///
+    /// Prefer [`Self::from_points_on_grid`] when geometry and cost must be
+    /// validated against a concrete grid.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InterpolatedPathBuildError::Empty`] when `points` is empty.
     pub fn from_points(points: Vec<Point2>, cost: f64) -> Result<Self, InterpolatedPathBuildError> {
         if points.is_empty() {
             return Err(InterpolatedPathBuildError::Empty);
@@ -356,24 +422,35 @@ impl InterpolatedPath {
 /// Work counters for one interpolated search or replan.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 pub struct InterpolatedSearchStats {
+    /// Nodes expanded or visited during the search/replan step.
     pub visited_nodes: usize,
 }
 
 /// Path quality returned by an interpolated search (full, partial, or fallback).
+///
+/// All three variants own an [`InterpolatedPath`]; the discriminant is what
+/// fixture packs and capture oracles assert via [`InterpolatedExpectedKind`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum InterpolatedPathOutcome {
+    /// Continuous path reaches the goal.
     Found(InterpolatedPath),
+    /// Goal unreachable; path ends at the best partial target cell.
     PartialPath(InterpolatedPath),
+    /// Degenerate partial path (typically start-only) used as last resort.
     Fallback(InterpolatedPath),
 }
 
-/// Invalid interpolated-search request.
+/// Invalid interpolated-search request or uninitialized replanner state.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum InterpolatedSearchError {
+    /// Start does not map to a walkable in-bounds cell.
     InvalidStart { point: Point2 },
+    /// Goal does not map to a walkable in-bounds cell.
     InvalidGoal { point: Point2 },
+    /// `replan` was called before a successful `initialize`.
     NotInitialized,
+    /// Path materialization failed after a search candidate was produced.
     PathBuild { source: InterpolatedPathBuildError },
 }
 
@@ -418,12 +495,18 @@ pub type InterpolatedSearchResult = Result<InterpolatedSearchOutcome, Interpolat
 /// Discriminant for [`InterpolatedPathOutcome`] without owning the path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterpolatedPathOutcomeKind {
+    /// Full path to the goal.
     Found,
+    /// Best reachable approach toward an unreachable goal.
     PartialPath,
+    /// Start-only or otherwise degenerate fallback path.
     Fallback,
 }
 
 /// Borrowed view of a successful interpolated path plus its stats.
+///
+/// Produced by [`InterpolatedSearchOutcome::path_outcome`]; never constructed
+/// for `NoPath` outcomes.
 #[derive(Debug, Clone, Copy)]
 pub struct InterpolatedPathOutcomeRef<'a> {
     kind: InterpolatedPathOutcomeKind,
@@ -432,11 +515,16 @@ pub struct InterpolatedPathOutcomeRef<'a> {
 }
 
 impl<'a> InterpolatedPathOutcomeRef<'a> {
+    /// Returns the path-quality discriminant.
     #[must_use]
     pub const fn kind(&self) -> InterpolatedPathOutcomeKind {
         self.kind
     }
 
+    /// Maps this outcome onto the fixture/oracle expected-kind enum.
+    ///
+    /// Never returns [`InterpolatedExpectedKind::NoPath`] or the invalid
+    /// endpoint kinds; those apply only to full search outcomes.
     #[must_use]
     pub fn expected_kind(&self) -> InterpolatedExpectedKind {
         match self.kind {
@@ -446,16 +534,22 @@ impl<'a> InterpolatedPathOutcomeRef<'a> {
         }
     }
 
+    /// Returns the owned path reference carried by this outcome.
     #[must_use]
     pub const fn path(&self) -> &'a InterpolatedPath {
         self.path
     }
 
+    /// Returns the work counters for the search/replan that produced this path.
     #[must_use]
     pub const fn stats(&self) -> &'a InterpolatedSearchStats {
         self.stats
     }
 
+    /// Recomputes path cost from geometry under `cost_model`.
+    ///
+    /// Returns `None` when any segment is invalid on `grid` (oracle mismatch
+    /// signal when compared to [`InterpolatedPath::cost`]).
     #[must_use]
     pub fn derived_cost(
         &self,
@@ -465,6 +559,7 @@ impl<'a> InterpolatedPathOutcomeRef<'a> {
         interpolated_path_cost(grid, self.path.points(), cost_model)
     }
 
+    /// Returns the number of continuous vertices on the path (witness length).
     #[must_use]
     pub fn witness_points(&self) -> usize {
         self.path.points().len()
@@ -472,6 +567,7 @@ impl<'a> InterpolatedPathOutcomeRef<'a> {
 }
 
 impl InterpolatedPathOutcome {
+    /// Returns the path-quality discriminant without cloning the path.
     #[must_use]
     pub const fn kind(&self) -> InterpolatedPathOutcomeKind {
         match self {
@@ -481,6 +577,7 @@ impl InterpolatedPathOutcome {
         }
     }
 
+    /// Returns the path for any successful quality kind.
     #[must_use]
     pub const fn path(&self) -> &InterpolatedPath {
         match self {
@@ -526,11 +623,16 @@ pub(crate) const fn interpolated_not_found(visited_nodes: usize) -> Interpolated
 }
 
 impl InterpolatedSearchOutcome {
+    /// Returns the path cost when a path outcome is present.
     #[must_use]
     pub fn cost(&self) -> Option<f64> {
         self.path().map(|outcome| outcome.path().cost())
     }
 
+    /// Maps this search outcome onto the fixture/oracle expected-kind enum.
+    ///
+    /// `NoPath` becomes [`InterpolatedExpectedKind::NoPath`]; found outcomes
+    /// preserve found / partial / fallback quality.
     #[must_use]
     pub fn expected_kind(&self) -> InterpolatedExpectedKind {
         match self {
@@ -543,6 +645,7 @@ impl InterpolatedSearchOutcome {
         }
     }
 
+    /// Borrows the path outcome when the search found a path of any quality.
     #[must_use]
     pub fn path_outcome(&self) -> Option<InterpolatedPathOutcomeRef<'_>> {
         match self {
@@ -557,33 +660,61 @@ impl InterpolatedSearchOutcome {
 }
 
 /// Continuous-coordinate replanner over a discrete grid backing store.
+///
+/// # Contract
+///
+/// - Same lifecycle as [`GridReplanner`], but requests and outcomes use
+///   fractional coordinates and [`InterpolatedPathOutcome`] quality kinds.
+/// - `update_cell` / `update_cost` edit the discrete backing grid; continuous
+///   endpoints stay fixed until a moving-goal extension changes them.
+/// - `replan` without a prior successful `initialize` should return
+///   [`InterpolatedSearchError::NotInitialized`].
 pub trait InterpolatedGridReplanner {
+    /// Stable algorithm label for capture reports and solver identity.
     fn name(&self) -> &'static str;
 
+    /// Cold-start search from fractional start/goal on the current grid.
     fn initialize(
         &mut self,
         grid: &Grid,
         request: InterpolatedSearchRequest,
     ) -> InterpolatedSearchResult;
 
+    /// Record a discrete walkability change; takes effect on the next [`Self::replan`].
     fn update_cell(&mut self, point: Point, cell: Cell);
 
+    /// Record a discrete traversal-cost change; takes effect on the next [`Self::replan`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`GridEditError`] when the edit is rejected by the grid contract.
     fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError>;
 
+    /// Recompute under the last request, reusing prior continuous search state when possible.
     fn replan(&mut self) -> InterpolatedSearchResult;
 }
 
 /// Interpolated replanner lane that also accepts moving-goal updates between replans.
+///
+/// `update_goal` records a new fractional goal; it takes effect on the next
+/// [`InterpolatedGridReplanner::replan`]. Start remains the last initialize/replan start.
 pub trait InterpolatedMovingGoalReplanner: InterpolatedGridReplanner {
+    /// Queue a fractional goal change for the next replan.
     fn update_goal(&mut self, goal: Point2);
 }
 
 /// Connectivity probe for fractional endpoints mapped onto discrete cells.
+///
+/// Produced by [`query_interpolated_grid`]; does not construct a continuous path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InterpolatedQueryResult {
+    /// Both endpoints map to walkable cells that are 4-connected.
     Connected { start_cell: Point, goal_cell: Point },
+    /// Both endpoints map, but no 4-connected discrete path exists.
     NoPath { start_cell: Point, goal_cell: Point },
+    /// Start is non-finite, out of bounds, or blocked.
     InvalidStart,
+    /// Goal is non-finite, out of bounds, or blocked.
     InvalidGoal,
 }
 
@@ -750,6 +881,7 @@ pub struct InterpolatedReplanTrace {
 }
 
 impl InterpolatedReplanTrace {
+    /// Builds the initial fractional start/goal request for this fixed-goal trace.
     #[must_use]
     pub fn request(&self) -> InterpolatedSearchRequest {
         InterpolatedSearchRequest::new(
@@ -760,14 +892,23 @@ impl InterpolatedReplanTrace {
 }
 
 /// Expected outcome kind asserted by interpolated replan fixtures and oracles.
+///
+/// Aligns with [`InterpolatedPathOutcome`] plus `NoPath` and endpoint validation
+/// failures so packs can encode the full observed surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum InterpolatedExpectedKind {
+    /// Full continuous path to the goal.
     Found,
+    /// Best partial path toward an unreachable goal.
     PartialPath,
+    /// Degenerate fallback path.
     Fallback,
+    /// No path of any quality was produced.
     NoPath,
+    /// Start failed discrete mapping / walkability checks.
     InvalidStart,
+    /// Goal failed discrete mapping / walkability checks.
     InvalidGoal,
 }
 
@@ -785,6 +926,7 @@ pub struct InterpolatedTraceStep {
 }
 
 impl InterpolatedTraceStep {
+    /// Materializes the fixture witness polyline as continuous points.
     #[must_use]
     pub fn witness_points(&self) -> Vec<Point2> {
         self.witness_path
@@ -830,6 +972,7 @@ pub struct InterpolatedMovingGoalTrace {
 }
 
 impl InterpolatedMovingGoalTrace {
+    /// Builds the initial fractional start/goal request before any step goal moves.
     #[must_use]
     pub fn request(&self) -> InterpolatedSearchRequest {
         InterpolatedSearchRequest::new(
@@ -855,12 +998,14 @@ pub struct InterpolatedMovingGoalTraceStep {
 }
 
 impl InterpolatedMovingGoalTraceStep {
+    /// Returns the optional goal move for this step as a continuous point.
     #[must_use]
     pub fn goal_point(&self) -> Option<Point2> {
         self.goal_update
             .map(|point| Point2::new(point[0], point[1]))
     }
 
+    /// Materializes the fixture witness polyline as continuous points.
     #[must_use]
     pub fn witness_points(&self) -> Vec<Point2> {
         self.witness_path

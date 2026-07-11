@@ -1,7 +1,10 @@
-//! Bidirectional breadth-first search meeting in the middle.
+//! Static-grid [`Pathfinder`](crate::Pathfinder): bidirectional BFS meeting in the middle.
 //!
-//! Cost model: unit hop count per cardinal edge; [`Grid::traversal_cost`](crate::grid::Grid::traversal_cost)
-//! is ignored. Alternates frontier expansion from start and goal until frontiers meet.
+//! No preprocess; each search is independent. Alternates frontier expansion from start and goal
+//! until the frontiers meet.
+//!
+//! Cost model: unit hop count per cardinal edge;
+//! [`Grid::traversal_cost`] is ignored.
 
 use std::collections::VecDeque;
 

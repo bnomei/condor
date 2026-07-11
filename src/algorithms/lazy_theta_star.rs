@@ -1,7 +1,10 @@
-//! Lazy Theta* variant that defers line-of-sight validation until vertex expansion.
+//! Any-angle [`AnyAnglePathfinder`](crate::AnyAnglePathfinder): Lazy Theta* with deferred LOS.
 //!
-//! Shares Theta* vertex grid, no-corner-cut neighbor rules, and Euclidean segment costs.
-//! Parent chains are repaired at expansion time when a popped vertex lacks LOS to its parent.
+//! No preprocess; each search is independent. Shares Theta* vertex grid and no-corner-cut
+//! neighbor rules. Parent chains are repaired at expansion time when a popped vertex lacks LOS
+//! to its parent.
+//!
+//! Cost model: Euclidean segment length between vertex coordinates.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;

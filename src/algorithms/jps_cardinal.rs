@@ -1,8 +1,11 @@
 //! Shared 4-way Jump Point Search primitives for online JPS and JPS+.
 //!
-//! Classifies free cells (corridor / branch / elbow / dead-end), steps along
-//! cardinal rays, and materializes jump edges. Not a public solver entrypoint;
-//! consumed by [`super::jump_point_search`] and [`super::jps_plus`].
+//! Not a public solver entrypoint. Classifies free cells (corridor / branch / elbow /
+//! dead-end), steps along cardinal rays, and materializes jump edges for
+//! [`super::jump_point_search`] and [`super::jps_plus`].
+//!
+//! Cost model helpers sum per-cell `traversal_cost` along scanned segments; point-kind
+//! classification is geometry-only (Manhattan / neighbor mask).
 
 use crate::{Grid, Path, Point};
 

@@ -1,4 +1,8 @@
-//! Read-only terminal lab over Condor's public catalog surfaces.
+//! Read-only **condor-lab** terminal UI over Condor's public catalog surfaces.
+//!
+//! Productization browser for solver portfolio picks, consumer surfaces,
+//! benchmark scorecard/progress, stability matrix, and community atlas rows.
+//! Library entrypoint used by the `condor-lab` binary (`src/bin/condor-lab.rs`).
 //!
 //! # Sections (via [`CondorLabModel::from_catalogs`])
 //!

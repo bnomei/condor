@@ -1,10 +1,11 @@
-//! Subgoal-graph foundation on the prepared static-grid contract.
+//! Preprocessed-grid foundation: sparse subgoal graph over free-space corners.
 //!
-//! Build selects free-space **corners** (walkable cells at obstacle corners)
-//! as subgoals. Queries search a sparse abstract graph whose edge costs are
-//! shortest-path lengths on the grid (lazy BFS with per-query cache). Falls
-//! back to online [`AStar`] when the subgoal set is empty or abstract search
-//! fails. Correctness-first: no large-map acceleration claim.
+//! Lifecycle: [`SubgoalGraphBuilder`] preprocess selects corner subgoals on a uniform-cost
+//! grid; [`PreparedSubgoalGraph`] runs abstract A* with lazy BFS edge costs (per-query cache).
+//! Falls back to online [`AStar`] when the subgoal set is empty, larger than 64, or abstract
+//! search fails. Correctness-first: no large-map acceleration claim.
+//!
+//! Cost model: uniform hop count only—preprocess rejects `traversal_cost != 1`.
 
 use std::{
     cmp::Ordering,
@@ -20,11 +21,12 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Builder for the subgoal-graph prepared static grid.
+/// Preprocess builder that selects free-space corner subgoals for multi-query search.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SubgoalGraphBuilder;
 
 impl SubgoalGraphBuilder {
+    /// Creates a subgoal-graph builder (no configuration knobs in v0).
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -50,6 +52,8 @@ impl PreprocessedGridBuilder for SubgoalGraphBuilder {
 }
 
 /// Prepared subgoal graph over a static uniform-cost grid.
+///
+/// Sparse abstract search with online A* fallback; not a performance claim for huge maps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedSubgoalGraph {
     grid: Grid,
@@ -58,11 +62,13 @@ pub struct PreparedSubgoalGraph {
 }
 
 impl PreparedSubgoalGraph {
+    /// Returns a [`SubgoalGraphBuilder`] for preprocess entry.
     #[must_use]
     pub fn builder() -> SubgoalGraphBuilder {
         SubgoalGraphBuilder
     }
 
+    /// Number of corner subgoals retained after preprocess.
     #[must_use]
     pub fn subgoal_count(&self) -> usize {
         self.subgoals.len()

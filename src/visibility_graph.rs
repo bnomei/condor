@@ -1,12 +1,23 @@
 //! Exact polygonal pathfinder using a visibility graph over scene vertices.
 //!
-//! Nodes are the request endpoints plus obstacle vertices. Edges connect mutually
-//! visible pairs with Euclidean cost.
+//! [`VisibilityGraph`] is the online [`crate::PolygonPathfinder`] baseline for
+//! continuous free-space search. Each query:
+//!
+//! 1. rejects non-walkable endpoints with typed errors;
+//! 2. builds nodes = `{start, goal}` ∪ obstacle vertices;
+//! 3. inserts undirected edges for every pair that passes
+//!    [`PolygonScene::segment_is_walkable`]
+//!    with Euclidean edge cost;
+//! 4. runs Dijkstra from start to goal.
+//!
+//! There is no preprocess/query split: the graph is rebuilt per search. Equal
+//! cost to the topological-fracture solver under the scene geometry predicates;
+//! denser vertex sets pay more for all-pairs visibility tests.
 //!
 //! # Examples
 //!
 //! ```
-//! use condor::{VisibilityGraph, PolygonPathfinder, PolygonScene, Point2, PolygonSearchRequest, WorldBounds, Polygon};
+//! use condor::{VisibilityGraph, PolygonPathfinder, PolygonScene, Point2, PolygonSearchRequest, WorldBounds};
 //!
 //! let scene = PolygonScene {
 //!     world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(3.0, 3.0)),
@@ -16,6 +27,7 @@
 //! let result = VisibilityGraph.search(&scene, request).expect("request is valid");
 //! assert!(result.is_found());
 //! ```
+
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
@@ -24,7 +36,16 @@ use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
 
 const EPSILON: f64 = 1e-9;
 
-/// Visibility-graph baseline for exact continuous polygon pathfinding.
+/// Online exact continuous pathfinder: visibility graph + Dijkstra.
+///
+/// **Cost model**: Euclidean polyline length of free-space segments.
+/// **Exactness**: optimal under Condor's `f64` / epsilon walkability predicates
+/// (same contract as topological fracture search).
+///
+/// Invalid start/goal (non-walkable by [`PolygonScene::is_walkable`]) return
+/// [`PolygonSearchError`](crate::PolygonSearchError). `start == goal` yields a
+/// one-point zero-cost path. Static geometry failures or sealed endpoints that
+/// pass the looser walkability check still produce no-path rather than panic.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VisibilityGraph;
 
@@ -33,6 +54,9 @@ impl PolygonPathfinder for VisibilityGraph {
         "visibility-graph"
     }
 
+    /// Exact free-space path via per-query visibility graph + Dijkstra.
+    ///
+    /// See the type-level contract for cost, exactness, and endpoint errors.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult {
         if !scene.is_walkable(request.start) {
             return Err(crate::PolygonSearchError::InvalidStart {

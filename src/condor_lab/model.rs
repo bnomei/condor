@@ -1,7 +1,8 @@
 //! Read-only catalog snapshot that backs Condor Lab sections and rows.
 //!
-//! Materialized once from portfolio, scorecard, atlas, and stability APIs so the
-//! TUI never re-queries live loaders mid-session.
+//! Materialized once from portfolio, scorecard, progress tracker, atlas, and
+//! stability APIs so the TUI never re-queries live loaders mid-session. The only
+//! fallible path is community-atlas scenario indexing (embedded pack load).
 
 use std::error::Error;
 
@@ -22,8 +23,13 @@ pub struct CondorLabModel {
 impl CondorLabModel {
     /// Builds a transient model from the current in-crate catalog APIs.
     ///
-    /// This does not execute benchmarks, mutate artifacts, download datasets,
-    /// or parse exported JSON artifacts.
+    /// Does not execute benchmarks, mutate artifacts, download datasets, or
+    /// parse exported JSON artifacts.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when community-atlas scenario indexing fails to load
+    /// or join the embedded derived pack.
     pub fn from_catalogs() -> Result<Self, Box<dyn Error>> {
         Ok(Self {
             sections: vec![

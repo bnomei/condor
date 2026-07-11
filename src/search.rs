@@ -18,6 +18,7 @@ pub struct SearchRequest {
 }
 
 impl SearchRequest {
+    /// Pairs start and goal cells; walkability is checked at search time, not here.
     #[must_use]
     pub const fn new(start: Point, goal: Point) -> Self {
         Self { start, goal }
@@ -42,21 +43,27 @@ pub enum SearchOutcome<P, S> {
 }
 
 impl<P, S> SearchOutcome<P, S> {
+    /// Successful route with work stats (not a validation error).
     #[must_use]
     pub const fn found(path: P, stats: S) -> Self {
         Self::Found { path, stats }
     }
 
+    /// Exhaustive search found no route; still carries work stats for comparison.
+    ///
+    /// Distinct from request validation: invalid endpoints are outer `Err`, not `NoPath`.
     #[must_use]
     pub const fn no_path(stats: S) -> Self {
         Self::NoPath { stats }
     }
 
+    /// Whether this outcome is [`Self::Found`] (validation failures are outer `Err`).
     #[must_use]
     pub const fn is_found(&self) -> bool {
         matches!(self, Self::Found { .. })
     }
 
+    /// Path when found; `None` for [`Self::NoPath`].
     #[must_use]
     pub const fn path(&self) -> Option<&P> {
         match self {
@@ -65,6 +72,7 @@ impl<P, S> SearchOutcome<P, S> {
         }
     }
 
+    /// Work stats from either branch (`Found` and `NoPath` both always carry stats).
     #[must_use]
     pub const fn stats(&self) -> &S {
         match self {
@@ -73,12 +81,17 @@ impl<P, S> SearchOutcome<P, S> {
     }
 }
 
-/// Failure to execute a grid search request.
+/// Failure to execute a grid search request (request validation or hard stop).
+///
+/// Unreachable but valid endpoints produce [`SearchOutcome::NoPath`], not these variants.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GridSearchError {
+    /// Start is out of bounds or not walkable.
     InvalidStart { point: Point },
+    /// Goal is out of bounds or not walkable.
     InvalidGoal { point: Point },
+    /// Bounded search stopped after `max_steps` steps without reaching the goal.
     StepLimitReached { max_steps: usize, reached: Point },
 }
 
@@ -136,10 +149,15 @@ impl SearchOutcome<Path, SearchStats> {
 
 /// Online algorithm entrypoint for static 4-connected grid search.
 ///
-/// Implementations must validate the request (or share
-/// [`validate_request`]-equivalent rules) and never panic on in-bounds grids.
+/// Implementations must validate endpoints (walkable start/goal) and never panic
+/// on in-bounds grids.
 pub trait Pathfinder {
+    /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;
 
+    /// Runs one search on `grid` for `request`.
+    ///
+    /// Returns `Err` for invalid endpoints, `Ok(NoPath)` when no route exists,
+    /// and `Ok(Found)` with a non-empty path and stats when a route is found.
     fn search(&self, grid: &Grid, request: SearchRequest) -> SearchResult;
 }

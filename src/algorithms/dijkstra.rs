@@ -1,7 +1,9 @@
-//! Uniform-priority Dijkstra over the shared weighted grid contract.
+//! Static-grid [`Pathfinder`](crate::Pathfinder): uniform-priority Dijkstra.
 //!
-//! Cost model: sums per-cell [`traversal_cost`](crate::grid::Grid::traversal_cost)
-//! on 4-connected edges; no heuristic. Reference weighted baseline for A* and JPS.
+//! No preprocess; each search is independent. Weighted baseline for A* and JPS comparisons.
+//!
+//! Cost model: sums per-cell [`traversal_cost`](crate::Grid::traversal_cost)
+//! on 4-connected edges; no heuristic.
 //!
 //! # Examples
 //!
@@ -22,7 +24,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Weighted-grid [`Pathfinder`] that expands cells in increasing path cost order.
+/// Weighted-grid [`Pathfinder`](crate::Pathfinder) that expands cells in increasing path cost order.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Dijkstra;
 

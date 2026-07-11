@@ -1,9 +1,11 @@
-//! Navmesh channel search: cell-corridor BFS plus funnel string-pull.
+//! Navmesh [`NavmeshPathfinder`](crate::NavmeshPathfinder): cell-corridor BFS + funnel string-pull.
 //!
-//! Pipeline: BFS over navmesh cells, build a portal corridor, seed funnel with portal
-//! midpoints, then [`pull_string`](crate::navmesh::funnel::pull_string). Cost model: BFS
-//! stats count cell hops; returned [`PolygonPath`] length is geometric
-//! (no per-cell weights).
+//! No preprocess; each search is independent. Pipeline: BFS over navmesh cells, build a portal
+//! corridor, seed the funnel with portal midpoints, then
+//! [`pull_string`](crate::navmesh::funnel::pull_string).
+//!
+//! Cost model: returned [`PolygonPath`](crate::PolygonPath) length is Euclidean geometric (no per-cell weights);
+//! BFS `visited_nodes` count cell hops.
 
 use std::collections::VecDeque;
 

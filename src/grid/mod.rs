@@ -1,8 +1,14 @@
-//! Rectangular grid for discrete 4-way pathfinding.
+//! Rectangular grid for discrete 4-connected pathfinding.
 //!
-//! [`Grid`] stores walkability and per-cell traversal costs. Optional
-//! [`reachability::GridReachabilityIndex`] precomputes connected components for
-//! cheap no-path checks before search.
+//! [`Grid`] is the shared map model for online [`crate::Pathfinder`] algorithms:
+//! walkability ([`Cell`]), per-cell [`Grid::traversal_cost`] (positive on open
+//! cells; default 1), and optional [`reachability::GridReachabilityIndex`] for
+//! cheap same-component checks before search. Edits that change walkability
+//! invalidate a cached reachability index; rebuild with
+//! [`Grid::index_reachability`].
+//!
+//! Prefer [`GridBuilder`] / [`Grid::builder`] for bulk blocked cells and costs,
+//! or [`Grid::try_from_rows`] / the [`grid!`](crate::grid!) macro for textual fixtures.
 
 use std::{error::Error, fmt};
 
@@ -13,7 +19,9 @@ pub mod reachability;
 /// Walkability state of a single grid cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cell {
+    /// Passable; participates in 4-connected search and may carry a traversal cost.
     Open,
+    /// Impassable; excluded from neighbors and path validation.
     Blocked,
 }
 
@@ -115,17 +123,16 @@ impl From<GridEditError> for GridBuildError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GridEditError {
+    /// Target cell lies outside `0..width` × `0..height`.
     OutOfBounds {
         point: Point,
         width: usize,
         height: usize,
     },
-    BlockedCell {
-        point: Point,
-    },
-    ZeroTraversalCost {
-        point: Point,
-    },
+    /// Traversal cost cannot be set on a blocked cell.
+    BlockedCell { point: Point },
+    /// Traversal cost must be strictly positive.
+    ZeroTraversalCost { point: Point },
 }
 
 impl fmt::Display for GridEditError {
@@ -172,6 +179,10 @@ pub struct GridBuilder {
 }
 
 impl GridBuilder {
+    /// Queues edits for a `width`×`height` grid; dimensions are validated on [`Self::build`].
+    ///
+    /// Starts fully open with unit traversal costs. Call [`Self::index_reachability`]
+    /// if the built grid should short-circuit disconnected start/goal pairs.
     #[must_use]
     pub const fn new(width: usize, height: usize) -> Self {
         Self {
@@ -417,7 +428,10 @@ impl Grid {
         self.index_of(point).map(|index| self.cells[index])
     }
 
-    /// Sets a cell and clears any cached reachability index.
+    /// Sets walkability; clears the cached reachability index when the value changes.
+    ///
+    /// Blocking an open cell hides its traversal cost from queries but retains the
+    /// stored cost so reopening restores it.
     ///
     /// # Errors
     ///
@@ -438,6 +452,7 @@ impl Grid {
         Ok(())
     }
 
+    /// In-bounds and [`Cell::Open`]; out-of-bounds and blocked cells are not walkable.
     #[must_use]
     pub fn is_walkable(&self, point: Point) -> bool {
         matches!(self.cell(point), Some(Cell::Open))

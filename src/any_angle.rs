@@ -138,6 +138,7 @@ pub struct AnyAngleSearchRequest {
 }
 
 impl AnyAngleSearchRequest {
+    /// Pairs continuous start and goal; validity is checked at search time, not here.
     #[must_use]
     pub fn new(start: Point2, goal: Point2) -> Self {
         Self { start, goal }
@@ -155,11 +156,17 @@ pub struct AnyAnglePath {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum AnyAnglePathBuildError {
+    /// `from_points*` require at least one vertex.
     #[error("any-angle paths must contain at least one point")]
     Empty,
 }
 
 impl AnyAnglePath {
+    /// Builds a path and sets cost to the sum of consecutive Euclidean segments.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AnyAnglePathBuildError::Empty`] when `points` is empty.
     pub fn from_points(points: Vec<Point2>) -> Result<Self, AnyAnglePathBuildError> {
         if points.is_empty() {
             return Err(AnyAnglePathBuildError::Empty);
@@ -171,6 +178,11 @@ impl AnyAnglePath {
         Ok(Self { points, cost })
     }
 
+    /// Builds a path with an explicit cost (callers must ensure consistency with geometry).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AnyAnglePathBuildError::Empty`] when `points` is empty.
     pub fn from_points_with_cost(
         points: Vec<Point2>,
         cost: f64,
@@ -191,21 +203,33 @@ impl AnyAnglePath {
         self.points.len()
     }
 
+    /// Always `false` for successfully constructed paths (`from_points*` reject empty).
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.points.is_empty()
     }
 
+    /// First vertex.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the path is empty (cannot occur for values built via `from_points*`).
     #[must_use]
     pub fn start(&self) -> Point2 {
         self.points[0]
     }
 
+    /// Last vertex.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the path is empty (cannot occur for values built via `from_points*`).
     #[must_use]
     pub fn goal(&self) -> Point2 {
         self.points[self.points.len() - 1]
     }
 
+    /// Euclidean polyline length, or the explicit value from `from_points_with_cost`.
     #[must_use]
     pub const fn cost(&self) -> f64 {
         self.cost
@@ -218,11 +242,16 @@ pub struct AnyAngleSearchStats {
     pub visited_nodes: usize,
 }
 
-/// Invalid any-angle search request.
+/// Invalid any-angle search request (endpoints rejected before search).
+///
+/// Unreachable but valid endpoints produce
+/// [`SearchOutcome::NoPath`], not these variants.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AnyAngleSearchError {
+    /// Start is not a valid free-space position on the grid.
     InvalidStart { point: Point2 },
+    /// Goal is not a valid free-space position on the grid.
     InvalidGoal { point: Point2 },
 }
 
@@ -267,9 +296,17 @@ impl SearchOutcome<AnyAnglePath, AnyAngleSearchStats> {
 }
 
 /// Any-angle grid pathfinding algorithm entrypoint.
+///
+/// Search uses continuous coordinates on a blocked [`Grid`] with Euclidean edge
+/// costs between mutually visible points ([`has_line_of_sight`]).
 pub trait AnyAnglePathfinder {
+    /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;
 
+    /// Runs one any-angle search on `grid` for `request`.
+    ///
+    /// Returns `Err` for invalid endpoints, `Ok(NoPath)` when no route exists,
+    /// and `Ok(Found)` with a non-empty polyline when a route is found.
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult;
 }
 

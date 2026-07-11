@@ -1,8 +1,12 @@
 //! Final pre-release summary over the landed public-readiness packet set.
 //!
-//! This module does not automate publishing. It records the current gate
-//! surfaces and the manual checklist that still remains before a release is
-//! declared.
+//! **Release readiness** snapshot: which public-readiness gates have landed
+//! (surface audit, API curation, quickstart, scorecard, stability matrix) and
+//! which remain a **manual checklist** before declaring a release.
+//!
+//! Does not automate publishing, version bumps, or crates.io upload. Each gate
+//! points at a doc path, optional artifact, and validation command so humans
+//! and capture tooling can re-prove the gate exists.
 //!
 //! # Examples
 //!

@@ -1,8 +1,13 @@
 //! Inventory of Condor's external-facing public surfaces.
 //!
-//! This audit is the raw input to the curated public API, scorecard, and
-//! stability layers. It is useful when you need to answer “what public things
-//! does this crate currently expose?” before deciding how to present them.
+//! Raw **public surface audit**: every primary or supporting crate, doc, or
+//! capture surface Condor currently exposes, tagged by category, role, and
+//! domain. This is the uncurated inventory that feeds API curation, the
+//! benchmark scorecard, and the stability matrix — not a recommendation of
+//! what consumers should call first (see [`crate::solver_portfolio`]).
+//!
+//! Static catalog only. Capture example regenerates the JSON artifact listed
+//! on export-bearing rows.
 //!
 //! # Examples
 //!

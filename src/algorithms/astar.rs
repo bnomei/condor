@@ -1,8 +1,9 @@
-//! A* grid search implementation over the shared grid and search contract.
+//! Static-grid [`Pathfinder`](crate::Pathfinder) A* over the shared search contract.
 //!
-//! This is the curated static grid entrypoint referenced by the solver portfolio and README quickstarts.
+//! Curated portfolio / README entrypoint for weighted 4-connected grids. No preprocess; each
+//! [`search`](Pathfinder::search) is independent.
 //!
-//! Cost model: sums per-cell [`traversal_cost`](crate::grid::Grid::traversal_cost) on 4-connected
+//! Cost model: sums per-cell [`traversal_cost`](crate::Grid::traversal_cost) on 4-connected
 //! edges; Manhattan distance heuristic.
 //!
 //! # Examples
@@ -29,11 +30,13 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Public grid pathfinder for the A* algorithm.
+/// Weighted static-grid A* pathfinder (Manhattan heuristic, 4-connected `traversal_cost` edges).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AStar;
 
-/// Detailed open-set and relaxation counters for A* inspection and bakeoffs.
+/// Open-set and relaxation counters from an instrumented [`AStar::inspect`] run.
+///
+/// Used by bakeoffs and inspection tools; fields are raw event tallies, not normalized rates.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct AStarDiagnostics {
     pub frontier_pushes: usize,

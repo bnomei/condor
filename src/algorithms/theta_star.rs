@@ -1,8 +1,10 @@
-//! Theta* any-angle search on grid corner vertices with line-of-sight shortcuts.
+//! Any-angle [`AnyAnglePathfinder`](crate::AnyAnglePathfinder): Theta* on grid corner vertices.
 //!
-//! Cost model: Euclidean distance between vertex [`Point2`] coordinates.
-//! Start and goal must be grid-aligned vertices. Neighbor moves obey no-corner-cut cell
-//! legality; parent shortcuts require [`has_line_of_sight`].
+//! No preprocess; each search is independent. Start and goal must be grid-aligned vertices.
+//! Neighbor moves obey no-corner-cut cell legality; parent shortcuts require
+//! [`has_line_of_sight`].
+//!
+//! Cost model: Euclidean segment length between vertex [`Point2`] coordinates.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;

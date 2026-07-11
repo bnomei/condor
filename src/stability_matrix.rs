@@ -1,7 +1,12 @@
 //! External-facing stability classification over Condor's curated surfaces.
 //!
-//! This matrix turns recommendation status, benchmark evidence, and supporting
-//! docs into one stable/watch-only/supporting statement for crate consumers.
+//! Turns solver-portfolio recommendation status, benchmark/capture evidence, and
+//! supporting docs into one **stable / watch-only / supporting** statement per
+//! surface. Complements the scorecard (coverage) and portfolio (which solver to
+//! call); this matrix answers “how ready is this surface for default use?”.
+//!
+//! Static catalog only — no filesystem reads. Export via the capture example
+//! documented on each row's evidence pointers.
 //!
 //! # Examples
 //!
@@ -251,6 +256,9 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
 
 /// Static readiness matrix over Condor's curated public surfaces.
 ///
+/// Rows are compile-time constants. Class labels feed release readiness and
+/// the condor-lab TUI; they do not gate compilation or CI by themselves.
+///
 /// # Examples
 ///
 /// ```
@@ -266,7 +274,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
 pub struct StabilityMatrix;
 
 impl StabilityMatrix {
-    /// Returns the static stability rows.
+    /// Returns the static stability rows in declaration order.
     #[must_use]
     pub const fn rows() -> &'static [StabilityMatrixRow] {
         &STABILITY_MATRIX_ROWS

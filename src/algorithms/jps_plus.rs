@@ -1,9 +1,14 @@
-//! JPS+ (4-way): precomputed jump lengths on uniform or weighted cardinal grids.
+//! Preprocessed-grid [`PreparedGridSearch`](crate::PreparedGridSearch): JPS+ (4-way).
 //!
-//! Preprocess stores, for every walkable cell and cardinal direction, the next
-//! primary jump stop (branch / elbow / dead-end). Queries use table lookup and
-//! still stop early when the goal lies on the jump ray. Path costs match online
-//! [`JumpPointSearch`] / A\* on Condor 4-way packs.
+//! Lifecycle: [`JpsPlusBuilder`] preprocess builds a durable jump table;
+//! [`PreparedJpsPlus`] answers many queries without rescanning.
+//! Preprocess stores, for every walkable cell and cardinal direction, the next primary jump stop
+//! (branch / elbow / dead-end). Queries table-lookup jumps and still stop early when the goal
+//! lies on the jump ray.
+//!
+//! Cost model: jump edges sum per-cell [`traversal_cost`](crate::Grid::traversal_cost)
+//! along the cardinal segment (matches online [`JumpPointSearch`](crate::JumpPointSearch) / A* on
+//! Condor 4-way packs); Manhattan heuristic.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -20,11 +25,12 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Builds a [`PreparedJpsPlus`] map with precomputed jump stops.
+/// Preprocess builder that materializes cardinal jump stops for [`PreparedJpsPlus`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct JpsPlusBuilder;
 
 impl JpsPlusBuilder {
+    /// Creates a JPS+ builder (no configuration knobs in v0).
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -60,7 +66,9 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
     }
 }
 
-/// Prepared JPS+ map.
+/// Static grid with precomputed cardinal jump tables for multi-query JPS+.
+///
+/// Path costs match online [`JumpPointSearch`](crate::JumpPointSearch) on 4-way weighted packs.
 #[derive(Debug, Clone)]
 pub struct PreparedJpsPlus {
     grid: Grid,
@@ -70,7 +78,7 @@ pub struct PreparedJpsPlus {
 }
 
 impl PreparedJpsPlus {
-    /// Convenience constructor matching other prepared-grid builders.
+    /// Returns a [`JpsPlusBuilder`] for preprocess entry.
     #[must_use]
     pub fn builder() -> JpsPlusBuilder {
         JpsPlusBuilder::new()

@@ -1,14 +1,18 @@
 //! Portal chain along a known cell sequence between start and goal.
 //!
-//! Built after cell-corridor search; consumed by funnel string-pull to turn a
-//! discrete cell path into a continuous polyline through portal endpoints.
+//! Produced after discrete cell-corridor search (BFS or pathfinder expansion).
+//! Consumed by [`super::funnel::pull_string`] to turn a cell path into a continuous
+//! polyline that respects portal crossings. This type does not search the mesh;
+//! it only records an already-chosen corridor.
 
 use crate::{Navmesh, NavmeshPortal, Point2};
 
 /// Ordered portal crossings and cells linking two navmesh points.
 ///
-/// `cells` is the visited cell sequence; `portals[i]` bridges `cells[i]` and
-/// `cells[i + 1]`. Empty cell lists are rejected by constructors.
+/// Invariant: `portals.len() + 1 == cells.len()` when built via [`Self::from_cells`].
+/// `portals[i]` bridges `cells[i]` and `cells[i + 1]`. Start and goal are continuous
+/// endpoints that should lie in the first and last cells respectively (callers enforce
+/// that contract before funneling).
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshCorridor {
     pub start: Point2,
@@ -18,6 +22,9 @@ pub struct NavmeshCorridor {
 }
 
 impl NavmeshCorridor {
+    /// Assembles a corridor without checking portal/cell consistency.
+    ///
+    /// Prefer [`Self::from_cells`] when the cell sequence comes from search over a mesh.
     #[must_use]
     pub fn new(
         start: Point2,
@@ -33,8 +40,11 @@ impl NavmeshCorridor {
         }
     }
 
-    /// Builds the portal chain for adjacent cells in `cells`; returns `None` when empty
-    /// or when any consecutive pair lacks a portal.
+    /// Resolves the portal chain for consecutive cells in `cells`.
+    ///
+    /// Returns `None` when `cells` is empty or any consecutive pair lacks a portal on
+    /// `navmesh`. When multiple portals connect the same pair, the first in mesh order wins
+    /// (aligned with prepared [`super::prepared::PreparedNavmesh::portal_between`]).
     #[must_use]
     pub fn from_cells(
         navmesh: &Navmesh,

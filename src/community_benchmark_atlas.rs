@@ -1,8 +1,13 @@
-//! Catalog of Condor-owned derived benchmark families informed by community suites.
+//! Catalog of Condor-owned **derived benchmark families** informed by community suites.
 //!
-//! This surface records the first local derived families and the normalized
-//! scenario rows that later docs, exports, and TUIs can browse without pulling
-//! raw third-party corpora into the repository.
+//! Records local families (and normalized scenario rows) inspired or derived from
+//! external suites such as Moving AI and Iron Harvest **without redistributing**
+//! upstream assets. Docs, exports, and the condor-lab TUI browse this atlas
+//! instead of pulling raw third-party corpora into the repository.
+//!
+//! Materialized scenarios load from the embedded community-derived scenario pack
+//! ([`COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH`]) via
+//! [`CommunityBenchmarkAtlas::load_pack`].
 //!
 //! # Examples
 //!
@@ -301,13 +306,22 @@ impl CommunityBenchmarkAtlas {
     /// [`COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH`].
     ///
     /// Does not download upstream corpora; only Condor-owned fixtures are read.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::ArtifactLoadError`] when the embedded pack is malformed
+    /// or a scenario cannot be materialized.
     pub fn load_pack() -> Result<BenchmarkScenarioPack, crate::ArtifactLoadError> {
         load_community_benchmark_derived_scenario_pack()
     }
 
     /// Returns normalized scenario rows for all locally staged starter scenarios.
     ///
-    /// Joins [`Self::load_pack`] with [`Self::families`]; errors when a
+    /// Joins [`Self::load_pack`] with [`Self::families`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::ArtifactLoadError`] when the pack fails to load or a
     /// scenario's `family` field does not match a known atlas family id.
     pub fn scenario_index() -> Result<Vec<CommunityBenchmarkScenarioRow>, crate::ArtifactLoadError>
     {

@@ -1,8 +1,12 @@
-//! Converts a [`Navmesh`] into a Polyanya triangle mesh.
+//! Converts a Condor [`Navmesh`] into a Polyanya triangle mesh.
 //!
-//! Each convex cell is fan-triangulated from its centroid. Portal endpoints are
-//! welded across cells; `triangle_to_cell` maps each output triangle back to its
-//! source cell index.
+//! Boundary between Condor's convex-cell substrate and the external Polyanya
+//! solver: each cell is fan-triangulated from its centroid; portal endpoints are
+//! welded so adjacent cells share vertices; [`PolyanyaMeshAdapter::triangle_to_cell`]
+//! maps each output triangle back to its source cell index for corridor recovery.
+//!
+//! This module does not pathfind. Callers build the adapter, convert to an
+//! external mesh, run Polyanya, then map triangle corridors back onto navmesh cells.
 
 use glam::Vec2;
 use polyanya::{Mesh as ExternalMesh, Trimesh};
@@ -14,6 +18,10 @@ const EPSILON: f64 = 1e-9;
 const KEY_SCALE: f64 = 1_000_000_000.0;
 
 /// Failure while adapting or validating a navmesh for Polyanya.
+///
+/// Distinct from [`super::NavmeshValidationError`]: the source mesh may already
+/// validate under Condor rules yet still collapse under `f32` welding or Polyanya's
+/// mesh construction constraints.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolyanyaMeshAdapterError {
@@ -28,6 +36,9 @@ pub enum PolyanyaMeshAdapterError {
 }
 
 /// Intermediate triangle mesh plus per-triangle source-cell mapping.
+///
+/// Hold this before calling [`Self::into_external_mesh`] if the caller needs
+/// [`Self::triangle_to_cell`] for post-search cell corridor reconstruction.
 #[derive(Debug)]
 pub struct PolyanyaMeshAdapter {
     vertices: Vec<Vec2>,
@@ -36,7 +47,11 @@ pub struct PolyanyaMeshAdapter {
 }
 
 impl PolyanyaMeshAdapter {
-    /// Triangulates every navmesh cell while retaining its source-cell mapping.
+    /// Fan-triangulates every navmesh cell while retaining its source-cell mapping.
+    ///
+    /// Portal endpoints shared across cells are welded to a single vertex index so
+    /// Polyanya sees a connected trimesh. Non-portal boundary vertices stay local
+    /// to their cell.
     ///
     /// # Errors
     ///
@@ -84,7 +99,9 @@ impl PolyanyaMeshAdapter {
         })
     }
 
-    /// Validates and converts the intermediate triangles into a Polyanya mesh.
+    /// Consumes the adapter and builds a Polyanya [`ExternalMesh`] from the triangles.
+    ///
+    /// Drops access to [`Self::triangle_to_cell`]; copy that mapping first if needed.
     ///
     /// # Errors
     ///
@@ -99,6 +116,7 @@ impl PolyanyaMeshAdapter {
         .map_err(Into::into)
     }
 
+    /// Per-triangle source cell index: `triangle_to_cell[t]` is the navmesh cell that produced triangle `t`.
     #[must_use]
     pub fn triangle_to_cell(&self) -> &[usize] {
         &self.triangle_to_cell

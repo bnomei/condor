@@ -1,8 +1,10 @@
-//! Jump Point Search on 4-connected grids with cardinal jump pruning.
+//! Static-grid [`Pathfinder`](crate::Pathfinder): cardinal Jump Point Search (online).
 //!
-//! Cost model: jump edges sum per-cell [`traversal_cost`](crate::grid::Grid::traversal_cost) along the
-//! scanned segment (matches Dijkstra on cardinal-only grids). Heuristic: Manhattan distance.
-//! Open rooms classify interior cells as branches, so pruning is limited there.
+//! No preprocess; each search scans jump rays at query time. Open rooms classify interior cells
+//! as branches, so pruning is limited there. Weighted edges match Dijkstra on cardinal-only grids.
+//!
+//! Cost model: jump edges sum per-cell [`traversal_cost`](crate::Grid::traversal_cost) along the
+//! scanned segment; Manhattan distance heuristic.
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
@@ -16,11 +18,11 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Cardinal JPS pathfinder with weighted jump edges and Manhattan A* ordering.
+/// Online cardinal JPS pathfinder (weighted jump edges, Manhattan A* ordering).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct JumpPointSearch;
 
-/// Frontier and jump-scan counters from [`JumpPointSearch::inspect`].
+/// Frontier and jump-scan counters from an instrumented [`JumpPointSearch::inspect`] run.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct JumpPointSearchDiagnostics {
     pub frontier_pushes: usize,

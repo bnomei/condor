@@ -1,8 +1,12 @@
-//! Public benchmark and capture coverage scorecard for Condor's curated surfaces.
+//! Public benchmark and capture **coverage scorecard** for Condor's curated surfaces.
 //!
-//! The scorecard is a reporting surface. It records whether a public entrypoint
-//! currently has a benchmark artifact, only a capture target, or an explicit
-//! public gap.
+//! Reporting surface only: each row states whether a public entrypoint has a
+//! tracked Criterion/catalog **artifact**, only a **capture** target/trace pack,
+//! or an explicit public **gap**. Complements [`crate::benchmark_progress_tracker`]
+//! (stable row ids + evidence pointers) and [`crate::stability_matrix`] (readiness
+//! class, not coverage).
+//!
+//! Static catalog — no filesystem reads at query time.
 //!
 //! # Examples
 //!
@@ -285,7 +289,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
 pub struct BenchmarkScorecard;
 
 impl BenchmarkScorecard {
-    /// Returns the static scorecard rows.
+    /// Returns the static scorecard rows in declaration order.
     #[must_use]
     pub const fn rows() -> &'static [BenchmarkScorecardRow] {
         &BENCHMARK_SCORECARD_ROWS

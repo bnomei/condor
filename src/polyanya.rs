@@ -1,7 +1,20 @@
-//! Polyanya-backed [`NavmeshPathfinder`] over validated navmeshes.
+//! Polyanya-backed [`NavmeshPathfinder`](crate::NavmeshPathfinder) over validated navmeshes.
 //!
-//! Pipeline: connectivity precheck → [`PolyanyaMeshAdapter`]
-//! → cell corridor → [`pull_string`](crate::navmesh::funnel::pull_string) → walkability validation.
+//! [`Polyanya`] adapts Condor's convex-cell [`Navmesh`] into the
+//! external Polyanya mesh representation, runs the library path query, then
+//! maps the triangle corridor back to Condor cells and string-pulls for a
+//! walkable free-space polyline.
+//!
+//! Pipeline:
+//!
+//! 1. Connectivity precheck via [`Navmesh::query`]
+//! 2. [`PolyanyaMeshAdapter`] conversion + bake
+//! 3. External path → cell corridor
+//! 4. [`pull_string`](crate::navmesh::funnel::pull_string) funnel
+//! 5. Final [`Navmesh::path_is_walkable`] check
+//!
+//! This is a [`NavmeshPathfinder`](crate::NavmeshPathfinder) adapter, not a grid pathfinder and not a
+//! prepared preprocess/query builder (use prepared navmesh surfaces for that).
 
 use glam::Vec2;
 
@@ -11,11 +24,17 @@ use crate::{
     navmesh::adapter::{PolyanyaMeshAdapter, points_equal, to_external_vec2},
 };
 
-/// Navmesh pathfinder that adapts geometry to Polyanya and string-pulls the result.
+/// [`NavmeshPathfinder`](crate::NavmeshPathfinder) that routes through Polyanya then Condor string-pulling.
+///
+/// **Role**: exact-style continuous path on a static navmesh cell graph.
+/// **Cost**: Euclidean polyline length after funneling.
 ///
 /// Mesh-adaptation failures are returned as
-/// [`NavmeshSearchError::PolyanyaMeshAdapter`](crate::NavmeshSearchError::PolyanyaMeshAdapter),
+/// [`NavmeshSearchError::PolyanyaMeshAdapter`](crate::navmesh::NavmeshSearchError::PolyanyaMeshAdapter),
 /// preserving the underlying [`PolyanyaMeshAdapterError`](crate::navmesh::adapter::PolyanyaMeshAdapterError).
+/// Invalid start/goal (outside walkable cells) use the standard navmesh search
+/// errors. Failed external path, corridor build, or post-funnel walkability
+/// yields no-path with whatever expansion count was observed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Polyanya;
 
@@ -24,6 +43,9 @@ impl NavmeshPathfinder for Polyanya {
         "polyanya"
     }
 
+    /// Route `query` on `navmesh` through Polyanya + funnel validation.
+    ///
+    /// See the type-level docs for pipeline stages and error mapping.
     fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
         match navmesh.query(query) {
             NavmeshQueryResult::InvalidStart => {

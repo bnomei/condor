@@ -1,20 +1,30 @@
 //! Export-first catalog of pathfinding **story families** (corpus wave S0).
 //!
-//! Rows declare candid thesis, algo focus, size class, and CI policy. They do
-//! not run benchmarks. See `docs/story-family-contract.md`.
+//! Each row is a contract: candid thesis, primary/counter algorithms, size
+//! class, query policy, CI placement, and fail-if gate. The catalog does **not**
+//! run benchmarks; packs under `fixtures/` and capture/CI tooling own execution.
+//! See `docs/story-family-contract.md`.
+//!
+//! Related: scenario materialization in [`crate::benchmark_scenario_pack`],
+//! coverage in [`crate::benchmark_scorecard`].
 
 use serde::Serialize;
 
-/// Size class for a story family.
+/// Size class for a story family (toy through scale).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum StorySizeClass {
+    /// Small smoke / legacy seed sizes.
     Toy,
+    /// Default CI lab multi-query sizes.
     Lab,
+    /// Opt-in stress sizes (`CONDOR_STORY_STRESS`).
     Stress,
+    /// Larger scale probes (often capture-only).
     Scale,
 }
 
 impl StorySizeClass {
+    /// Returns the stable export label for this size class.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -29,12 +39,16 @@ impl StorySizeClass {
 /// How scenarios are sampled for the family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum StoryQueryPolicy {
+    /// One start/goal pair per scenario.
     Single,
+    /// Multiple queries bucketed by difficulty on a shared map.
     MultiBucket,
+    /// One fixed source with many goals (preprocess amortization).
     FixedSourceMultiGoal,
 }
 
 impl StoryQueryPolicy {
+    /// Returns the stable export label for this query policy.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -45,16 +59,21 @@ impl StoryQueryPolicy {
     }
 }
 
-/// Provenance class.
+/// Provenance class for how the family entered the corpus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum StoryProvenance {
+    /// Authored entirely by Condor.
     CondorAuthored,
+    /// Inspired by Moving AI Benchmarks properties.
     CondorInspiredMai,
+    /// Inspired by Iron Harvest benchmark properties.
     CondorInspiredIh,
+    /// Legacy single-query seed retained for continuity.
     LegacySeed,
 }
 
 impl StoryProvenance {
+    /// Returns the stable export label for this provenance class.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -76,6 +95,7 @@ pub enum StoryCiPolicy {
 }
 
 impl StoryCiPolicy {
+    /// Returns the stable export label for this CI policy.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -94,10 +114,12 @@ pub enum StoryFamilyStatus {
     Active,
     /// Gate failed or blocked.
     Blocked,
+    /// Retired from active corpus claims.
     Retired,
 }
 
 impl StoryFamilyStatus {
+    /// Returns the stable export label for this status.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -110,20 +132,36 @@ impl StoryFamilyStatus {
 }
 
 /// One story family contract row.
+///
+/// Fields are public for serde export and docs generation; treat them as
+/// immutable catalog data rather than a mutable API.
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct StoryFamilyRow {
+    /// Stable story identifier.
     pub story_id: &'static str,
+    /// Candid success thesis for the family.
     pub thesis: &'static str,
+    /// Algorithms expected to demonstrate the thesis.
     pub primary_algos: &'static str,
+    /// Algorithms or baselines used as counter-evidence.
     pub counter_algos: &'static str,
+    /// Gate condition that falsifies the thesis.
     pub fail_if: &'static str,
+    /// Size class for CI and capture expectations.
     pub size_class: StorySizeClass,
+    /// How start/goal samples are drawn.
     pub query_policy: StoryQueryPolicy,
+    /// Authorship / inspiration class.
     pub provenance: StoryProvenance,
+    /// Metric(s) used for success (e.g. `visited_nodes`, `path_cost`).
     pub success_metric: &'static str,
+    /// Fixture pack path that stages scenarios for this family.
     pub pack_path: &'static str,
+    /// Default vs stress-nightly CI placement.
     pub ci_policy: StoryCiPolicy,
+    /// Lifecycle status of the row.
     pub status: StoryFamilyStatus,
+    /// Optional deep-dive doc path.
     pub doc_path: Option<&'static str>,
 }
 
@@ -520,7 +558,10 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
     },
 ];
 
-/// Static story family catalog.
+/// Static story family catalog facade.
+///
+/// Rows are compile-time constants. [`Self::export`] flattens enum fields to
+/// string labels for JSON capture without reading the filesystem.
 ///
 /// # Examples
 ///
@@ -538,7 +579,7 @@ impl StoryFamilyCatalog {
         &STORY_FAMILY_ROWS
     }
 
-    /// JSON-friendly export with string labels for enums.
+    /// Returns a JSON-friendly export envelope with string labels for enums.
     #[must_use]
     pub fn export() -> StoryFamilyExport {
         StoryFamilyExport {
@@ -555,26 +596,42 @@ impl StoryFamilyCatalog {
 /// Versioned machine-readable catalog export.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StoryFamilyExport {
+    /// Stable schema version for the export envelope.
     pub schema_version: &'static str,
+    /// Producer string for audit trails.
     pub generated_by: &'static str,
+    /// Flattened rows in declaration order.
     pub rows: Vec<StoryFamilyExportRow>,
 }
 
-/// One export row with stable string labels.
+/// One export row with stable string labels (enums already labeled).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StoryFamilyExportRow {
+    /// Stable story identifier.
     pub story_id: &'static str,
+    /// Candid success thesis.
     pub thesis: &'static str,
+    /// Primary algorithm focus.
     pub primary_algos: &'static str,
+    /// Counter / baseline algorithms.
     pub counter_algos: &'static str,
+    /// Falsification gate.
     pub fail_if: &'static str,
+    /// Labeled size class.
     pub size_class: &'static str,
+    /// Labeled query policy.
     pub query_policy: &'static str,
+    /// Labeled provenance.
     pub provenance: &'static str,
+    /// Success metric label(s).
     pub success_metric: &'static str,
+    /// Fixture pack path.
     pub pack_path: &'static str,
+    /// Labeled CI policy.
     pub ci_policy: &'static str,
+    /// Labeled lifecycle status.
     pub status: &'static str,
+    /// Optional deep-dive doc path.
     pub doc_path: Option<&'static str>,
 }
 
