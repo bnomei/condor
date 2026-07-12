@@ -427,6 +427,11 @@ This policy has already produced these bounded descendants:
   short-circuiting for disconnected valid start/goal pairs
 - `navmesh-foundation-v0` and `navmesh-exact-search-contract-v0`: deterministic
   navmesh validity, invalid-query, no-path, and exact-path oracle surfaces
+- `any-angle-exact-oracle-v0`: independent corner-visibility oracle for the
+  frozen integer-grid any-angle domain in `docs/any-angle-geometry-v0.md`,
+  with corpus `fixtures/any_angle_correctness_pack_v0.toml`. The oracle is the
+  correctness authority for Euclidean optimality on that domain; production
+  `Anya` still delegates to `ThetaStar` and is not certified by this oracle.
 
 No additional spec is required just to clarify the current continuous and
 navmesh correctness policy; that gap is resolved by this shared baseline.

@@ -2,11 +2,19 @@
 //!
 //! Any-angle search uses continuous coordinates on a blocked grid with Euclidean
 //! edge costs between mutually visible points.
+//!
+//! Exact-cost correctness for the frozen v0 domain is judged by the independent
+//! corner-visibility oracle (`src/algorithms/any_angle_visibility_graph.rs`),
+//! not by production [`has_line_of_sight`] alone. See `docs/any-angle-geometry-v0.md`.
 
 use serde::Deserialize;
 use std::{error::Error, fmt};
 
 use crate::{
+    ArtifactContractLocation,
+    algorithms::any_angle_visibility_graph::AnyAngleVisibilityGraphOracle,
+    algorithms::theta_star::ThetaStar,
+    any_angle_geometry::{approximately_equal, recompute_path_cost, validate_path},
     error::{ArtifactDataError, ArtifactLoadError},
     grid::Grid,
     point::Point,
@@ -99,6 +107,356 @@ struct AnyAngleBenchmarkScenarioSpec {
     goal: [f64; 2],
     #[serde(default)]
     blocked_cells: Vec<[usize; 2]>,
+}
+
+/// Embedded any-angle correctness pack with oracle metadata.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnyAngleCorrectnessPack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub scenarios: Vec<AnyAngleCorrectnessScenario>,
+}
+
+/// One any-angle correctness scenario with oracle expectations.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnyAngleCorrectnessScenario {
+    pub scenario_id: String,
+    pub family: String,
+    pub oracle_level: AnyAngleOracleLevel,
+    pub width: usize,
+    pub height: usize,
+    pub grid: Grid,
+    pub request: AnyAngleSearchRequest,
+    pub expected_found: bool,
+    pub expected_cost: Option<f64>,
+    pub witness_path: Option<Vec<Point2>>,
+}
+
+/// Oracle assertion level for any-angle correctness fixtures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnyAngleOracleLevel {
+    /// Exact path shape and exact cost.
+    ExactPathAndCost,
+    /// Exact optimal cost; path shape may vary.
+    ExactCost,
+    /// Reachability / no-path only.
+    Reachability,
+}
+
+/// Loads the embedded any-angle correctness pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the manifest is malformed or a witness
+/// fails independent validation.
+pub fn load_any_angle_correctness_pack() -> Result<AnyAngleCorrectnessPack, ArtifactLoadError> {
+    load_any_angle_correctness_pack_from_str(include_str!(
+        "../fixtures/any_angle_correctness_pack_v0.toml"
+    ))
+    .map_err(ArtifactLoadError::any_angle)
+}
+
+/// Validates a correctness-pack manifest string (offline capture readback).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the manifest violates the v0 contract or
+/// fails independent oracle verification.
+pub fn validate_any_angle_correctness_pack_manifest(
+    manifest: &str,
+) -> Result<AnyAngleCorrectnessPack, ArtifactLoadError> {
+    load_any_angle_correctness_pack_from_str(manifest).map_err(ArtifactLoadError::any_angle)
+}
+
+fn load_any_angle_correctness_pack_from_str(
+    manifest: &str,
+) -> Result<AnyAngleCorrectnessPack, ArtifactDataError> {
+    let pack: AnyAngleCorrectnessPackManifest = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(ArtifactDataError::unsupported_version(
+            "any-angle correctness pack",
+            pack.format_version,
+        ));
+    }
+
+    let scenarios = pack
+        .scenarios
+        .into_iter()
+        .map(build_correctness_scenario)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(AnyAngleCorrectnessPack {
+        pack_id: pack.pack_id,
+        format_version: pack.format_version,
+        scenarios,
+    })
+}
+
+#[derive(Debug, Deserialize)]
+struct AnyAngleCorrectnessPackManifest {
+    pack_id: String,
+    format_version: u32,
+    scenarios: Vec<AnyAngleCorrectnessScenarioSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AnyAngleCorrectnessScenarioSpec {
+    scenario_id: String,
+    family: String,
+    oracle_level: String,
+    width: usize,
+    height: usize,
+    start: [f64; 2],
+    goal: [f64; 2],
+    expected_found: bool,
+    #[serde(default)]
+    production_no_path: bool,
+    #[serde(default)]
+    expected_cost: Option<f64>,
+    #[serde(default)]
+    witness_path: Vec<[f64; 2]>,
+    #[serde(default)]
+    blocked_cells: Vec<[usize; 2]>,
+}
+
+fn build_correctness_scenario(
+    spec: AnyAngleCorrectnessScenarioSpec,
+) -> Result<AnyAngleCorrectnessScenario, ArtifactDataError> {
+    let mut grid = Grid::new(spec.width, spec.height)?;
+    for blocked in spec.blocked_cells {
+        grid.set_cell(
+            Point::new(blocked[0], blocked[1]),
+            crate::grid::Cell::Blocked,
+        )?;
+    }
+
+    let request = AnyAngleSearchRequest::new(
+        Point2::new(spec.start[0], spec.start[1]),
+        Point2::new(spec.goal[0], spec.goal[1]),
+    );
+
+    let oracle_level = parse_oracle_level(&spec.oracle_level, &spec.scenario_id)?;
+    let witness_path = if spec.witness_path.is_empty() {
+        None
+    } else {
+        Some(
+            spec.witness_path
+                .iter()
+                .map(|pair| Point2::new(pair[0], pair[1]))
+                .collect::<Vec<_>>(),
+        )
+    };
+
+    validate_correctness_oracle(
+        &grid,
+        &request,
+        CorrectnessOracleExpectation {
+            oracle_level,
+            expected_found: spec.expected_found,
+            production_no_path: spec.production_no_path,
+            expected_cost: spec.expected_cost,
+            witness_path: witness_path.as_deref(),
+            scenario_id: &spec.scenario_id,
+        },
+    )?;
+
+    Ok(AnyAngleCorrectnessScenario {
+        scenario_id: spec.scenario_id,
+        family: spec.family,
+        oracle_level,
+        width: spec.width,
+        height: spec.height,
+        grid,
+        request,
+        expected_found: spec.expected_found,
+        expected_cost: spec.expected_cost,
+        witness_path,
+    })
+}
+
+fn parse_oracle_level(
+    raw: &str,
+    scenario_id: &str,
+) -> Result<AnyAngleOracleLevel, ArtifactDataError> {
+    match raw {
+        "exact-path-and-cost" => Ok(AnyAngleOracleLevel::ExactPathAndCost),
+        "exact-cost" => Ok(AnyAngleOracleLevel::ExactCost),
+        "reachability" => Ok(AnyAngleOracleLevel::Reachability),
+        _ => Err(ArtifactDataError::invalid_value(
+            scenario_id,
+            "oracle_level",
+            ArtifactContractLocation::NONE,
+            raw,
+        )),
+    }
+}
+
+struct CorrectnessOracleExpectation<'a> {
+    oracle_level: AnyAngleOracleLevel,
+    expected_found: bool,
+    production_no_path: bool,
+    expected_cost: Option<f64>,
+    witness_path: Option<&'a [Point2]>,
+    scenario_id: &'a str,
+}
+
+fn validate_correctness_oracle(
+    grid: &Grid,
+    request: &AnyAngleSearchRequest,
+    expectation: CorrectnessOracleExpectation<'_>,
+) -> Result<(), ArtifactDataError> {
+    let CorrectnessOracleExpectation {
+        oracle_level,
+        expected_found,
+        production_no_path,
+        expected_cost,
+        witness_path,
+        scenario_id,
+    } = expectation;
+
+    if expected_found {
+        let Some(expected_cost) = expected_cost else {
+            return Err(ArtifactDataError::missing_required_field(
+                scenario_id,
+                "expected_cost",
+            ));
+        };
+        if let Some(witness) = witness_path {
+            if witness.len() < 2 {
+                return Err(ArtifactDataError::invalid_value(
+                    scenario_id,
+                    "witness_path",
+                    ArtifactContractLocation::NONE,
+                    witness.len(),
+                ));
+            }
+            if witness.first() != Some(&request.start) {
+                return Err(ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "witness_path/start",
+                    ArtifactContractLocation::index(0),
+                    format!("{:?}", witness.first()),
+                ));
+            }
+            if witness.last() != Some(&request.goal) {
+                return Err(ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "witness_path/goal",
+                    ArtifactContractLocation::index(witness.len() - 1),
+                    format!("{:?}", witness.last()),
+                ));
+            }
+            if !validate_path(grid, witness) {
+                return Err(ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "witness_path/legality",
+                    ArtifactContractLocation::NONE,
+                    "illegal witness segment",
+                ));
+            }
+            let witness_cost = recompute_path_cost(witness);
+            if !approximately_equal(witness_cost, expected_cost) {
+                return Err(ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "witness_path/expected_cost",
+                    ArtifactContractLocation::NONE,
+                    witness_cost,
+                ));
+            }
+        }
+
+        let oracle = AnyAngleVisibilityGraphOracle;
+        let oracle_result = oracle.search(grid, *request).map_err(|error| {
+            ArtifactDataError::inconsistent_data(
+                scenario_id,
+                "request",
+                ArtifactContractLocation::NONE,
+                format!("{error:?}"),
+            )
+        })?;
+        if !oracle_result.is_found() {
+            return Err(ArtifactDataError::inconsistent_data(
+                scenario_id,
+                "expected_found",
+                ArtifactContractLocation::NONE,
+                "oracle reported no path",
+            ));
+        }
+        let oracle_cost = oracle_result.path().expect("found path").cost();
+        if !approximately_equal(oracle_cost, expected_cost) {
+            return Err(ArtifactDataError::inconsistent_data(
+                scenario_id,
+                "expected_cost",
+                ArtifactContractLocation::NONE,
+                oracle_cost,
+            ));
+        }
+
+        if matches!(oracle_level, AnyAngleOracleLevel::ExactPathAndCost) {
+            let Some(witness) = witness_path else {
+                return Err(ArtifactDataError::missing_required_field(
+                    scenario_id,
+                    "witness_path",
+                ));
+            };
+            let oracle_points = oracle_result.path().expect("found path").points().to_vec();
+            if oracle_points != witness {
+                return Err(ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "witness_path/shape",
+                    ArtifactContractLocation::NONE,
+                    "oracle path shape mismatch",
+                ));
+            }
+        }
+    } else {
+        if expected_cost.is_some() {
+            return Err(ArtifactDataError::inconsistent_data(
+                scenario_id,
+                "expected_cost",
+                ArtifactContractLocation::NONE,
+                "unreachable scenario should not declare expected_cost",
+            ));
+        }
+        if production_no_path {
+            let production = ThetaStar.search(grid, *request).map_err(|error| {
+                ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "request",
+                    ArtifactContractLocation::NONE,
+                    format!("{error:?}"),
+                )
+            })?;
+            if production.is_found() {
+                return Err(ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "expected_found",
+                    ArtifactContractLocation::NONE,
+                    "production Theta* reported a path",
+                ));
+            }
+        } else {
+            let oracle = AnyAngleVisibilityGraphOracle;
+            let oracle_result = oracle.search(grid, *request).map_err(|error| {
+                ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "request",
+                    ArtifactContractLocation::NONE,
+                    format!("{error:?}"),
+                )
+            })?;
+            if oracle_result.is_found() {
+                return Err(ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "expected_found",
+                    ArtifactContractLocation::NONE,
+                    "oracle reported a path",
+                ));
+            }
+        }
+    }
+
+    Ok(())
 }
 
 fn build_benchmark_scenario(
@@ -391,4 +749,16 @@ fn is_blocked(grid: &Grid, x: i64, y: i64) -> bool {
         return true;
     }
     !grid.is_walkable(Point::new(x as usize, y as usize))
+}
+
+/// Hidden exports for correctness tests and offline oracle capture.
+#[doc(hidden)]
+pub mod exact_oracle_v0 {
+    pub use crate::algorithms::any_angle_visibility_graph::{
+        AnyAngleDenseVertexOracle, AnyAngleOracleDiagnostics, AnyAngleVisibilityGraphOracle,
+    };
+    pub use crate::any_angle_geometry::{
+        approximately_equal, is_endpoint_valid, recompute_path_cost, segment_is_legal,
+        validate_path,
+    };
 }

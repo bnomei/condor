@@ -27,6 +27,7 @@
 //! JPS and RSR sum `traversal_cost` along cardinal segments but prune with Manhattan geometry.
 //! Any-angle and navmesh lanes use Euclidean segment length.
 
+pub(crate) mod any_angle_visibility_graph;
 pub mod anya;
 pub mod astar;
 pub mod bfs;

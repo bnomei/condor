@@ -1,0 +1,621 @@
+//! Independent any-angle grid geometry for the v0 exact oracle.
+//!
+//! See `docs/any-angle-geometry-v0.md` for the frozen contract. This module does
+//! **not** call [`crate::any_angle::has_line_of_sight`] for legality decisions.
+
+use std::cmp::Ordering;
+
+use crate::{
+    Grid, Point,
+    any_angle::{AnyAnglePath, AnyAnglePathBuildError},
+    polygonal::Point2,
+};
+
+/// Scale-aware floating equality for derived geometry values.
+#[must_use]
+pub fn approximately_equal(a: f64, b: f64) -> bool {
+    let scale = 1.0_f64.max(a.abs()).max(b.abs());
+    (a - b).abs() <= 1e-12 * scale
+}
+
+/// Whether `value` is within `1e-9` of a non-negative integer grid coordinate.
+#[must_use]
+pub fn is_grid_vertex_coordinate(value: f64) -> bool {
+    value.is_finite() && value >= 0.0 && (value - value.round()).abs() <= 1e-9
+}
+
+/// Parses a grid vertex from continuous coordinates.
+#[must_use]
+pub fn parse_grid_vertex(point: Point2) -> Option<(usize, usize)> {
+    if !is_grid_vertex_coordinate(point.x) || !is_grid_vertex_coordinate(point.y) {
+        return None;
+    }
+    Some((point.x.round() as usize, point.y.round() as usize))
+}
+
+/// v0 endpoint validity: finite grid-aligned vertex inside inclusive bounds.
+#[must_use]
+pub fn is_endpoint_valid(grid: &Grid, point: Point2) -> bool {
+    let Some((x, y)) = parse_grid_vertex(point) else {
+        return false;
+    };
+    x <= grid.width() && y <= grid.height()
+}
+
+/// Local `2×2` occupancy around integer vertex `(vx, vy)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuadrantOccupancy {
+    pub northwest: bool,
+    pub northeast: bool,
+    pub southwest: bool,
+    pub southeast: bool,
+}
+
+impl QuadrantOccupancy {
+    #[must_use]
+    pub const fn blocked_count(self) -> u8 {
+        (self.northwest as u8)
+            + (self.northeast as u8)
+            + (self.southwest as u8)
+            + (self.southeast as u8)
+    }
+
+    #[must_use]
+    pub const fn has_forbidden_pinch_mask(self) -> bool {
+        (self.northwest && self.southeast) || (self.northeast && self.southwest)
+    }
+}
+
+/// Classification of a grid vertex from its local `2×2` mask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
+pub enum VertexClass {
+    /// No blocked quadrant touches this vertex.
+    Open,
+    /// All four incident cells are blocked.
+    FullyBlocked,
+    /// Exactly one blocked quadrant: convex obstacle corner.
+    ConvexObstacleCorner,
+    /// Two adjacent blocked quadrants: concave obstacle corner.
+    ConcaveObstacleCorner,
+    /// Two diagonally opposite blocked quadrants.
+    ForbiddenPinch,
+    /// Three blocked quadrants.
+    ConcaveFreeSpace,
+    /// Mixed boundary without a retained turning role.
+    Boundary,
+}
+
+/// One directed obstacle-union boundary segment between grid vertices.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoundaryEdge {
+    pub start: Point2,
+    pub end: Point2,
+}
+
+/// Whether cell `(cx, cy)` is blocked. Out-of-bounds counts as blocked.
+#[must_use]
+pub fn cell_is_blocked(grid: &Grid, cx: i32, cy: i32) -> bool {
+    if cx < 0 || cy < 0 {
+        return true;
+    }
+    let (cx, cy) = (cx as usize, cy as usize);
+    if cx >= grid.width() || cy >= grid.height() {
+        return true;
+    }
+    !grid.is_walkable(Point::new(cx, cy))
+}
+
+/// Reads quadrant occupancy around integer vertex `(vx, vy)`.
+#[must_use]
+pub fn quadrant_occupancy(grid: &Grid, vx: i32, vy: i32) -> QuadrantOccupancy {
+    QuadrantOccupancy {
+        northwest: quadrant_cell_is_blocked(grid, vx - 1, vy - 1),
+        northeast: quadrant_cell_is_blocked(grid, vx, vy - 1),
+        southwest: quadrant_cell_is_blocked(grid, vx - 1, vy),
+        southeast: quadrant_cell_is_blocked(grid, vx, vy),
+    }
+}
+
+/// Quadrant mask for corner retention; out-of-bounds is open exterior, not blocked.
+fn quadrant_cell_is_blocked(grid: &Grid, cx: i32, cy: i32) -> bool {
+    if cx < 0 || cy < 0 {
+        return false;
+    }
+    let (cx, cy) = (cx as usize, cy as usize);
+    if cx >= grid.width() || cy >= grid.height() {
+        return false;
+    }
+    !grid.is_walkable(Point::new(cx, cy))
+}
+
+/// Classifies a grid vertex for corner retention and diagnostics.
+#[must_use]
+#[allow(dead_code)]
+pub fn classify_vertex(grid: &Grid, vx: i32, vy: i32) -> VertexClass {
+    let mask = quadrant_occupancy(grid, vx, vy);
+    match mask.blocked_count() {
+        0 => VertexClass::Open,
+        4 => VertexClass::FullyBlocked,
+        1 => VertexClass::ConvexObstacleCorner,
+        2 if mask.has_forbidden_pinch_mask() => VertexClass::ForbiddenPinch,
+        2 => VertexClass::ConcaveObstacleCorner,
+        3 => VertexClass::ConcaveFreeSpace,
+        _ => VertexClass::Boundary,
+    }
+}
+
+/// Whether `vertex` should be retained in the corner-visibility oracle graph.
+///
+/// Retains every grid vertex whose local `2×2` mask mixes blocked and open
+/// quadrants. This is intentionally conservative: ambiguous boundary vertices
+/// stay available rather than being optimistically pruned.
+#[must_use]
+pub fn retain_as_corner(grid: &Grid, vx: i32, vy: i32) -> bool {
+    if vx < 0 || vy < 0 || vx > grid.width() as i32 || vy > grid.height() as i32 {
+        return false;
+    }
+    let blocked = quadrant_occupancy(grid, vx, vy).blocked_count();
+    (1..=3).contains(&blocked)
+}
+
+/// Grid vertices used by the v0 corner-visibility oracle.
+///
+/// Retains turning corners and boundary-edge endpoints, then adds every in-bounds
+/// grid vertex. Open interior vertices stay available until corner-only
+/// optimality is proven (see `docs/any-angle-geometry-v0.md` §8).
+#[must_use]
+pub fn retained_visibility_vertices(grid: &Grid) -> Vec<Point2> {
+    let mut vertices = retained_turning_corners(grid);
+    for edge in extract_boundary_edges(grid) {
+        vertices.push(edge.start);
+        vertices.push(edge.end);
+    }
+    for vy in 0..=grid.height() {
+        for vx in 0..=grid.width() {
+            vertices.push(Point2::new(vx as f64, vy as f64));
+        }
+    }
+    dedup_vertices(&mut vertices);
+    vertices
+}
+
+fn dedup_vertices(vertices: &mut Vec<Point2>) {
+    vertices.sort_by(|left, right| {
+        left.x
+            .partial_cmp(&right.x)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| left.y.partial_cmp(&right.y).unwrap_or(Ordering::Equal))
+    });
+    vertices.dedup_by(|left, right| {
+        approximately_equal(left.x, right.x) && approximately_equal(left.y, right.y)
+    });
+}
+
+/// Extracts maximal obstacle-union boundary edges from blocked cells.
+#[must_use]
+pub fn extract_boundary_edges(grid: &Grid) -> Vec<BoundaryEdge> {
+    let mut edges = Vec::new();
+    for cy in 0..grid.height() as i32 {
+        for cx in 0..grid.width() as i32 {
+            if !cell_is_blocked(grid, cx, cy) {
+                continue;
+            }
+            let x0 = cx as f64;
+            let y0 = cy as f64;
+            let x1 = (cx + 1) as f64;
+            let y1 = (cy + 1) as f64;
+            if !cell_is_blocked(grid, cx - 1, cy) {
+                edges.push(BoundaryEdge {
+                    start: Point2::new(x0, y0),
+                    end: Point2::new(x0, y1),
+                });
+            }
+            if !cell_is_blocked(grid, cx + 1, cy) {
+                edges.push(BoundaryEdge {
+                    start: Point2::new(x1, y0),
+                    end: Point2::new(x1, y1),
+                });
+            }
+            if !cell_is_blocked(grid, cx, cy - 1) {
+                edges.push(BoundaryEdge {
+                    start: Point2::new(x0, y0),
+                    end: Point2::new(x1, y0),
+                });
+            }
+            if !cell_is_blocked(grid, cx, cy + 1) {
+                edges.push(BoundaryEdge {
+                    start: Point2::new(x0, y1),
+                    end: Point2::new(x1, y1),
+                });
+            }
+        }
+    }
+    edges
+}
+
+/// Collects retained turning corners for the visibility graph.
+#[must_use]
+pub fn retained_turning_corners(grid: &Grid) -> Vec<Point2> {
+    let mut corners = Vec::new();
+    for vy in 0..=grid.height() as i32 {
+        for vx in 0..=grid.width() as i32 {
+            if retain_as_corner(grid, vx, vy) {
+                corners.push(Point2::new(vx as f64, vy as f64));
+            }
+        }
+    }
+    corners
+}
+
+/// Independent segment legality predicate for the v0 any-angle domain.
+#[must_use]
+pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
+    if !is_endpoint_valid(grid, start) || !is_endpoint_valid(grid, end) {
+        return false;
+    }
+    if approximately_equal(start.x, end.x) && approximately_equal(start.y, end.y) {
+        return true;
+    }
+
+    if segment_crosses_blocked_interior(grid, start, end) {
+        return false;
+    }
+
+    if segment_has_interior_pinch_violation(grid, start, end) {
+        return false;
+    }
+
+    !segment_has_column_pinch_violation(grid, start, end)
+}
+
+/// Validates every consecutive segment and endpoint identity.
+#[must_use]
+pub fn validate_path(grid: &Grid, points: &[Point2]) -> bool {
+    if points.is_empty() {
+        return false;
+    }
+    if !is_endpoint_valid(grid, points[0]) || !is_endpoint_valid(grid, *points.last().unwrap()) {
+        return false;
+    }
+    points
+        .windows(2)
+        .all(|pair| segment_is_legal(grid, pair[0], pair[1]))
+}
+
+/// Recomputes Euclidean polyline length.
+#[must_use]
+pub fn recompute_path_cost(points: &[Point2]) -> f64 {
+    points
+        .windows(2)
+        .map(|pair| pair[0].distance_to(pair[1]))
+        .sum()
+}
+
+/// Builds an [`AnyAnglePath`] after independent validation.
+///
+/// # Errors
+///
+/// Returns [`AnyAnglePathBuildError::Empty`] when `points` is empty.
+pub fn validated_any_angle_path(
+    grid: &Grid,
+    points: Vec<Point2>,
+) -> Result<AnyAnglePath, AnyAnglePathBuildError> {
+    if points.is_empty() {
+        return Err(AnyAnglePathBuildError::Empty);
+    }
+    if !validate_path(grid, &points) {
+        return Err(AnyAnglePathBuildError::Empty);
+    }
+    AnyAnglePath::from_points(points)
+}
+
+fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
+    for (cx, cy) in supercover_cells(start, end) {
+        if !cell_is_blocked(grid, cx, cy) {
+            continue;
+        }
+        if segment_intersects_open_cell_interior(start, end, cx, cy) {
+            return true;
+        }
+    }
+    false
+}
+
+fn segment_intersects_open_cell_interior(start: Point2, end: Point2, cx: i32, cy: i32) -> bool {
+    let min_x = cx as f64;
+    let min_y = cy as f64;
+    let max_x = min_x + 1.0;
+    let max_y = min_y + 1.0;
+    segment_intersects_open_rectangle(start, end, min_x, min_y, max_x, max_y)
+}
+
+fn segment_intersects_open_rectangle(
+    start: Point2,
+    end: Point2,
+    min_x: f64,
+    min_y: f64,
+    max_x: f64,
+    max_y: f64,
+) -> bool {
+    if !segment_intersects_closed_rectangle(start, end, min_x, min_y, max_x, max_y) {
+        return false;
+    }
+
+    if point_in_open_rectangle(start, min_x, min_y, max_x, max_y)
+        || point_in_open_rectangle(end, min_x, min_y, max_x, max_y)
+    {
+        return true;
+    }
+
+    if segment_hits_open_rectangle_interior(start, end, min_x, min_y, max_x, max_y) {
+        return true;
+    }
+
+    false
+}
+
+fn segment_hits_open_rectangle_interior(
+    start: Point2,
+    end: Point2,
+    min_x: f64,
+    min_y: f64,
+    max_x: f64,
+    max_y: f64,
+) -> bool {
+    let candidates = [
+        parameter_for_vertical_line(start, end, min_x),
+        parameter_for_vertical_line(start, end, max_x),
+        parameter_for_horizontal_line(start, end, min_y),
+        parameter_for_horizontal_line(start, end, max_y),
+    ];
+    candidates.into_iter().flatten().any(|t| {
+        let point = Point2::new(
+            start.x + t * (end.x - start.x),
+            start.y + t * (end.y - start.y),
+        );
+        point_in_open_rectangle(point, min_x, min_y, max_x, max_y)
+    })
+}
+
+fn parameter_for_vertical_line(start: Point2, end: Point2, x: f64) -> Option<f64> {
+    let dx = end.x - start.x;
+    if dx.abs() <= 1e-15 {
+        return None;
+    }
+    let t = (x - start.x) / dx;
+    if t <= 0.0 || t >= 1.0 {
+        return None;
+    }
+    Some(t)
+}
+
+fn parameter_for_horizontal_line(start: Point2, end: Point2, y: f64) -> Option<f64> {
+    let dy = end.y - start.y;
+    if dy.abs() <= 1e-15 {
+        return None;
+    }
+    let t = (y - start.y) / dy;
+    if t <= 0.0 || t >= 1.0 {
+        return None;
+    }
+    Some(t)
+}
+
+fn point_in_open_rectangle(point: Point2, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> bool {
+    point.x > min_x && point.x < max_x && point.y > min_y && point.y < max_y
+}
+
+fn segment_intersects_closed_rectangle(
+    start: Point2,
+    end: Point2,
+    min_x: f64,
+    min_y: f64,
+    max_x: f64,
+    max_y: f64,
+) -> bool {
+    let mut t0 = 0.0_f64;
+    let mut t1 = 1.0_f64;
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+
+    for (p, dp, min, max) in [(start.x, dx, min_x, max_x), (start.y, dy, min_y, max_y)] {
+        if dp.abs() <= 1e-15 {
+            if p < min || p > max {
+                return false;
+            }
+        } else {
+            let mut t_enter = (min - p) / dp;
+            let mut t_exit = (max - p) / dp;
+            if t_enter > t_exit {
+                std::mem::swap(&mut t_enter, &mut t_exit);
+            }
+            t0 = t0.max(t_enter);
+            t1 = t1.min(t_exit);
+            if t0 > t1 {
+                return false;
+            }
+        }
+    }
+
+    t0 <= t1
+}
+
+fn segment_has_column_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
+    let (x0, y0) = (start.x.round() as i32, start.y.round() as i32);
+    let (x1, y1) = (end.x.round() as i32, end.y.round() as i32);
+
+    if y0 == y1 {
+        let (x_min, x_max) = (x0.min(x1), x0.max(x1));
+        for x in x_min..=x_max {
+            if quadrant_cell_is_blocked(grid, x, y0) && quadrant_cell_is_blocked(grid, x, y0 - 1) {
+                return true;
+            }
+        }
+    }
+
+    if x0 == x1 {
+        let (y_min, y_max) = (y0.min(y1), y0.max(y1));
+        for y in y_min..=y_max {
+            if quadrant_cell_is_blocked(grid, x0, y) && quadrant_cell_is_blocked(grid, x0 - 1, y) {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+fn segment_has_interior_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
+    let (x0, y0) = (start.x.round() as i32, start.y.round() as i32);
+    let (x1, y1) = (end.x.round() as i32, end.y.round() as i32);
+    let dx = x1 - x0;
+    let dy = y1 - y0;
+
+    let gcd = gcd_i32(dx.abs(), dy.abs()).max(1);
+    let step_x = dx / gcd;
+    let step_y = dy / gcd;
+
+    let mut vx = x0;
+    let mut vy = y0;
+    for step in 0..=gcd {
+        if step != 0 && step != gcd && pinch_violation_at_vertex(grid, vx, vy, dx, dy) {
+            return true;
+        }
+        if step < gcd {
+            vx += step_x;
+            vy += step_y;
+        }
+    }
+    false
+}
+
+fn pinch_violation_at_vertex(grid: &Grid, vx: i32, vy: i32, dx: i32, dy: i32) -> bool {
+    let mask = quadrant_occupancy(grid, vx, vy);
+    if dx != 0 && dy != 0 {
+        return mask.has_forbidden_pinch_mask();
+    }
+    if dx == 0 && dy != 0 {
+        return quadrant_cell_is_blocked(grid, vx - 1, vy)
+            && quadrant_cell_is_blocked(grid, vx, vy);
+    }
+    if dy == 0 && dx != 0 {
+        return quadrant_cell_is_blocked(grid, vx, vy - 1)
+            && quadrant_cell_is_blocked(grid, vx, vy);
+    }
+    false
+}
+
+fn supercover_cells(start: Point2, end: Point2) -> Vec<(i32, i32)> {
+    let x0 = start.x.round() as i32;
+    let y0 = start.y.round() as i32;
+    let x1 = end.x.round() as i32;
+    let y1 = end.y.round() as i32;
+
+    let dx = (x1 - x0).abs();
+    let dy = (y1 - y0).abs();
+    let sx = if x0 < x1 { 1 } else { -1 };
+    let sy = if y0 < y1 { 1 } else { -1 };
+    let mut err = dx - dy;
+
+    let mut x = x0;
+    let mut y = y0;
+    let mut cells = Vec::new();
+
+    loop {
+        cells.push((x, y));
+        if x == x1 && y == y1 {
+            break;
+        }
+        let e2 = 2 * err;
+        if e2 > -dy {
+            err -= dy;
+            x += sx;
+        }
+        if e2 < dx {
+            err += dx;
+            y += sy;
+        }
+    }
+
+    cells
+}
+
+fn gcd_i32(mut a: i32, mut b: i32) -> i32 {
+    while b != 0 {
+        let remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    a.abs()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grid::Cell;
+
+    fn block(grid: &mut Grid, cells: &[(usize, usize)]) {
+        for &(x, y) in cells {
+            grid.set_cell(Point::new(x, y), Cell::Blocked)
+                .expect("cell in bounds");
+        }
+    }
+
+    #[test]
+    fn open_diagonal_is_legal() {
+        let grid = Grid::new(5, 5).expect("grid");
+        assert!(segment_is_legal(
+            &grid,
+            Point2::new(0.0, 0.0),
+            Point2::new(4.0, 4.0)
+        ));
+    }
+
+    #[test]
+    fn blocked_interior_is_illegal() {
+        let mut grid = Grid::new(5, 5).expect("grid");
+        block(&mut grid, &[(2, 2)]);
+        assert!(!segment_is_legal(
+            &grid,
+            Point2::new(0.0, 0.0),
+            Point2::new(4.0, 4.0)
+        ));
+    }
+
+    #[test]
+    fn opposite_blocked_pinch_is_illegal() {
+        let mut grid = Grid::new(4, 4).expect("grid");
+        block(&mut grid, &[(1, 1), (2, 2)]);
+        assert!(!segment_is_legal(
+            &grid,
+            Point2::new(0.0, 0.0),
+            Point2::new(3.0, 3.0)
+        ));
+    }
+
+    #[test]
+    fn boundary_edge_touch_is_legal() {
+        let mut grid = Grid::new(5, 5).expect("grid");
+        block(&mut grid, &[(2, 2)]);
+        assert!(segment_is_legal(
+            &grid,
+            Point2::new(0.0, 2.0),
+            Point2::new(4.0, 2.0)
+        ));
+    }
+}
+#[cfg(test)]
+mod approx_tests {
+    use super::*;
+    use crate::polygonal::Point2;
+
+    #[test]
+    fn eight_and_nine_are_distinct() {
+        assert!(!approximately_equal(8.0, 9.0));
+        assert!(!approximately_equal(
+            Point2::new(0.0, 8.0).y,
+            Point2::new(0.0, 9.0).y
+        ));
+    }
+}

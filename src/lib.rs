@@ -43,6 +43,7 @@
 
 pub mod algorithms;
 pub mod any_angle;
+pub(crate) mod any_angle_geometry;
 pub mod atlas;
 pub mod benchmark_capture;
 pub mod benchmark_progress_tracker;

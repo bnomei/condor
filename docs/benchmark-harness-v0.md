@@ -249,6 +249,14 @@ interpolated contract again.
 The any-angle lane now uses one benchmark-pack and report schema for
 `ThetaStar`, `LazyThetaStar`, and `Anya`, so descendant comparisons stay on
 the same deterministic scenarios without widening the any-angle contract.
+That benchmark scorecard records coverage and timing; it is **not** proof of
+global Euclidean optimality. The independent correctness authority is the
+crate-private corner-visibility oracle (`AnyAngleVisibilityGraphOracle`) and
+dedicated corpus `fixtures/any_angle_correctness_pack_v0.toml`. Oracle
+`search_with_diagnostics` exposes build/query counters (boundary edges, retained
+corners, visibility checks, graph size, settled nodes, frontier peak) for
+offline capture and future benchmark wiring. Production `Anya` still delegates
+to `ThetaStar` until a real row-interval solver lands.
 Mutable-start policy and broader pragmatic-navmesh rebundling remain deferred.
 
 The interpolated replanning lane now also has one dedicated fallback trace

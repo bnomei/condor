@@ -18,6 +18,13 @@ hop count. They do not prove globally shortest Euclidean paths around blocked
 cells. The report label `euclidean-exact` currently describes how returned
 segment costs are summed, not an independent optimality certificate.
 
+The independent v0 corner-visibility oracle now lives in
+`src/algorithms/any_angle_visibility_graph.rs` with geometry in
+`src/any_angle_geometry.rs` and frozen semantics in
+`docs/any-angle-geometry-v0.md`. The dedicated correctness corpus is
+`fixtures/any_angle_correctness_pack_v0.toml`; the existing benchmark pack
+remains performance-oriented and is not proof of Euclidean optimality.
+
 The recommended order is:
 
 | Rank | Candidate | Role | Optimality posture | Recommendation |
