@@ -1,0 +1,336 @@
+//! Row-interval root search (Anya-family) for the any-angle grid lane.
+//!
+//! Searches interval states on horizontal grid rows with root-based cones rather
+//! than individual Theta* vertices. [`AnyAngleSearchStats::visited_nodes`] counts
+//! non-stale popped interval states and is not comparable to Theta* vertex pops.
+//!
+//! Use [`Anya::inspect`] for solver-local diagnostics.
+
+mod diagnostics;
+mod geometry;
+mod runs;
+mod state;
+mod successors;
+
+use std::cell::Cell;
+use std::collections::{BinaryHeap, HashMap};
+
+pub use diagnostics::{AnyaDiagnostics, AnyaInspection};
+pub use geometry::IntervalKind;
+
+use crate::{
+    Grid,
+    any_angle::{
+        AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, found,
+        not_found,
+    },
+    any_angle_geometry::{approximately_equal, recompute_path_cost},
+    polygonal::Point2,
+};
+
+use diagnostics::AnyaDiagnostics as Diagnostics;
+use geometry::{best_interval_goal_candidate, parse_request, segment_legal, validate_path};
+use runs::RowRunIndex;
+use state::{HeapEntry, IntervalState, StateArena, StateId};
+use successors::{SuccessorContext, expand_state, initial_state, push_interval};
+
+/// One-shot row-interval any-angle pathfinder.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Anya;
+
+impl Anya {
+    /// Search with solver-local diagnostics (not included in public stats).
+    #[must_use]
+    pub fn inspect(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyaInspection {
+        let (result, diagnostics) = search_impl(grid, request, true);
+        AnyaInspection {
+            result,
+            diagnostics,
+        }
+    }
+}
+
+impl AnyAnglePathfinder for Anya {
+    fn name(&self) -> &'static str {
+        "anya"
+    }
+
+    fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
+        search_impl(grid, request, false).0
+    }
+}
+
+fn search_impl(
+    grid: &Grid,
+    request: AnyAngleSearchRequest,
+    collect_diagnostics: bool,
+) -> (AnyAngleSearchResult, Diagnostics) {
+    let mut diagnostics = Diagnostics::default();
+
+    let (start, goal) = match parse_request(grid, request.start, request.goal) {
+        Ok(endpoints) => endpoints,
+        Err(error) => return (Err(error), diagnostics),
+    };
+
+    if approximately_equal(start.x, goal.x) && approximately_equal(start.y, goal.y) {
+        let path = AnyAnglePath::from_points(vec![start, goal]).expect("non-empty path");
+        return (found(path, 1), diagnostics);
+    }
+
+    if segment_legal(grid, start, goal) {
+        let path = AnyAnglePath::from_points(vec![start, goal]).expect("non-empty path");
+        diagnostics.path_points = 2;
+        return (found(path, 1), diagnostics);
+    }
+
+    let runs = RowRunIndex::build(grid);
+    diagnostics.run_index_bytes = runs.bytes();
+
+    let Some(start_run) = runs.run_containing(start) else {
+        return (not_found(0), diagnostics);
+    };
+
+    let mut arena = StateArena::default();
+    let mut best_by_interval = HashMap::new();
+    let mut heap = BinaryHeap::new();
+    let best_goal_cost = Cell::new(f64::INFINITY);
+    let goal_state = Cell::new(None::<StateId>);
+    let mut visited_nodes = 0usize;
+
+    let initial = initial_state(start, start_run);
+    let initial_enqueued = enqueue_interval(
+        grid,
+        &runs,
+        goal,
+        &mut arena,
+        &mut best_by_interval,
+        &mut diagnostics,
+        &best_goal_cost,
+        &goal_state,
+        StateId(0),
+        initial,
+    );
+    for entry in initial_enqueued {
+        heap.push(entry);
+    }
+    diagnostics.heap_peak = heap.len();
+
+    while let Some(entry) = heap.pop() {
+        diagnostics.popped += 1;
+        let state_id = entry.state_id;
+        let state = *arena.get(state_id);
+
+        if arena.generation(state_id) != state.generation {
+            diagnostics.stale += 1;
+            continue;
+        }
+
+        visited_nodes += 1;
+
+        if goal_state.get().is_some() && entry.key > best_goal_cost.get() + 1e-12 {
+            break;
+        }
+
+        let enqueued = expand_and_enqueue(
+            grid,
+            &runs,
+            goal,
+            &mut arena,
+            &mut best_by_interval,
+            &mut diagnostics,
+            &best_goal_cost,
+            &goal_state,
+            state_id,
+            state,
+        );
+        for queued in enqueued {
+            heap.push(queued);
+        }
+        diagnostics.heap_peak = diagnostics.heap_peak.max(heap.len());
+    }
+
+    let Some(_) = goal_state.get() else {
+        return (not_found(visited_nodes), diagnostics);
+    };
+
+    let points = reconstruct_path(grid, &arena, goal_state.get(), start, goal);
+    diagnostics.path_points = points.len();
+    diagnostics.validation_segments = points.len().saturating_sub(1);
+
+    if !validate_path(grid, &points) {
+        return (not_found(visited_nodes), diagnostics);
+    }
+
+    let cost = recompute_path_cost(&points);
+    let path = AnyAnglePath::from_points_with_cost(points, cost).expect("non-empty path");
+
+    if collect_diagnostics {
+        diagnostics.state_bytes = arena.bytes();
+    }
+
+    (found(path, visited_nodes), diagnostics)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn enqueue_interval(
+    grid: &Grid,
+    runs: &RowRunIndex,
+    goal: Point2,
+    arena: &mut StateArena,
+    best_by_interval: &mut HashMap<successors::DominanceKey, (f64, StateId)>,
+    diagnostics: &mut Diagnostics,
+    best_goal_cost: &Cell<f64>,
+    goal_state: &Cell<Option<StateId>>,
+    predecessor: StateId,
+    state: IntervalState,
+) -> Vec<HeapEntry> {
+    let mut pending = Vec::new();
+    let mut ctx = SuccessorContext {
+        grid,
+        runs,
+        goal,
+        arena,
+        best_by_interval,
+        diagnostics,
+        best_goal_cost,
+        goal_state,
+        pending_heap: &mut pending,
+    };
+    push_interval(&mut ctx, predecessor, state);
+    pending
+}
+
+#[allow(clippy::too_many_arguments)]
+fn expand_and_enqueue(
+    grid: &Grid,
+    runs: &RowRunIndex,
+    goal: Point2,
+    arena: &mut StateArena,
+    best_by_interval: &mut HashMap<successors::DominanceKey, (f64, StateId)>,
+    diagnostics: &mut Diagnostics,
+    best_goal_cost: &Cell<f64>,
+    goal_state: &Cell<Option<StateId>>,
+    state_id: StateId,
+    state: IntervalState,
+) -> Vec<HeapEntry> {
+    let mut pending = Vec::new();
+    let mut ctx = SuccessorContext {
+        grid,
+        runs,
+        goal,
+        arena,
+        best_by_interval,
+        diagnostics,
+        best_goal_cost,
+        goal_state,
+        pending_heap: &mut pending,
+    };
+    expand_state(&mut ctx, state_id, state);
+    pending
+}
+
+fn reconstruct_path(
+    grid: &Grid,
+    arena: &StateArena,
+    goal_state: Option<StateId>,
+    start: Point2,
+    goal: Point2,
+) -> Vec<Point2> {
+    let mut points = vec![goal];
+    let Some(goal_id) = goal_state else {
+        return points;
+    };
+    let terminal = arena.get(goal_id);
+    let (probe, _) = best_interval_goal_candidate(
+        terminal.root,
+        terminal.root_g,
+        terminal.row as f64,
+        terminal.left,
+        terminal.right,
+        goal,
+    );
+    if !approximately_equal(probe.x, goal.x) || !approximately_equal(probe.y, goal.y) {
+        if segment_legal(grid, probe, goal) {
+            points.push(probe);
+        }
+    } else if !segment_legal(grid, terminal.root, goal)
+        && segment_legal(grid, terminal.root, probe)
+        && segment_legal(grid, probe, goal)
+    {
+        points.push(probe);
+    }
+
+    let mut current = Some(goal_id);
+    while let Some(id) = current {
+        let state = arena.get(id);
+        if points.last().is_none_or(|last| {
+            !approximately_equal(last.x, state.root.x) || !approximately_equal(last.y, state.root.y)
+        }) {
+            points.push(state.root);
+        }
+        current = state.predecessor;
+    }
+    if points.last().is_none_or(|last| {
+        !approximately_equal(last.x, start.x) || !approximately_equal(last.y, start.y)
+    }) {
+        points.push(start);
+    }
+    points.reverse();
+    simplify_collinear(&mut points);
+    points
+}
+
+fn simplify_collinear(points: &mut Vec<Point2>) {
+    if points.len() < 3 {
+        return;
+    }
+    let mut simplified = Vec::with_capacity(points.len());
+    simplified.push(points[0]);
+    for idx in 1..points.len() - 1 {
+        let prev = simplified[simplified.len() - 1];
+        let current = points[idx];
+        let next = points[idx + 1];
+        if !are_collinear(prev, current, next) {
+            simplified.push(current);
+        }
+    }
+    simplified.push(*points.last().expect("non-empty"));
+    *points = simplified;
+}
+
+fn are_collinear(a: Point2, b: Point2, c: Point2) -> bool {
+    let abx = b.x - a.x;
+    let aby = b.y - a.y;
+    let bcx = c.x - b.x;
+    let bcy = c.y - b.y;
+    (abx * bcy - aby * bcx).abs() <= 1e-12
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{grid::Cell, point::Point};
+
+    #[test]
+    fn fully_blocked_grid_matches_oracle_reachability() {
+        use crate::algorithms::any_angle_visibility_graph::AnyAngleVisibilityGraphOracle;
+        let mut grid = Grid::new(2, 2).expect("grid");
+        for x in 0..2 {
+            for y in 0..2 {
+                grid.set_cell(Point::new(x, y), Cell::Blocked)
+                    .expect("block");
+            }
+        }
+        let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(2.0, 2.0));
+        let oracle = AnyAngleVisibilityGraphOracle
+            .search(&grid, request)
+            .expect("valid");
+        let result = Anya.search(&grid, request).expect("valid");
+        assert_eq!(
+            result.is_found(),
+            oracle.is_found(),
+            "anya/oracle reachability mismatch on fully blocked 2x2 (anya path={:?})",
+            result.path().map(|p| p.points().to_vec())
+        );
+    }
+}

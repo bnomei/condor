@@ -14,7 +14,9 @@ use crate::{
     ArtifactContractLocation,
     algorithms::any_angle_visibility_graph::AnyAngleVisibilityGraphOracle,
     algorithms::theta_star::ThetaStar,
-    any_angle_geometry::{approximately_equal, recompute_path_cost, validate_path},
+    any_angle_geometry::{
+        approximately_equal, recompute_path_cost, sampling_segment_is_legal, validate_path,
+    },
     error::{ArtifactDataError, ArtifactLoadError},
     grid::Grid,
     point::Point,
@@ -42,6 +44,14 @@ pub struct AnyAngleBenchmarkScenario {
     pub height: usize,
     pub grid: Grid,
     pub request: AnyAngleSearchRequest,
+    /// Generator kind when the grid was produced procedurally (`None` for literal layouts).
+    pub generator_kind: Option<String>,
+    /// Reproducible generator seed when applicable.
+    pub generator_seed: Option<u64>,
+    /// Generator schema version when applicable.
+    pub generator_version: Option<u32>,
+    /// Blocked cells after materialization (literal + generated).
+    pub blocked_cell_count: usize,
 }
 
 impl AnyAngleBenchmarkScenario {
@@ -60,6 +70,19 @@ impl AnyAngleBenchmarkScenario {
 pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
     load_any_angle_benchmark_pack_from_str(include_str!(
         "../fixtures/any_angle_benchmark_pack_v0.toml"
+    ))
+    .map_err(ArtifactLoadError::any_angle)
+}
+
+/// Loads the v1 any-angle benchmark pack (generator-backed topology families).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
+pub fn load_any_angle_benchmark_pack_v1() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
+    load_any_angle_benchmark_pack_from_str(include_str!(
+        "../fixtures/any_angle_benchmark_pack_v1.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }
@@ -107,6 +130,45 @@ struct AnyAngleBenchmarkScenarioSpec {
     goal: [f64; 2],
     #[serde(default)]
     blocked_cells: Vec<[usize; 2]>,
+    #[serde(default)]
+    generator: Option<AnyAngleBenchmarkGeneratorSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AnyAngleBenchmarkGeneratorSpec {
+    kind: String,
+    #[serde(default = "default_generator_version")]
+    version: u32,
+    #[serde(default)]
+    seed: u64,
+    #[serde(default)]
+    wall_row: Option<usize>,
+    #[serde(default)]
+    wall_start_x: Option<usize>,
+    #[serde(default)]
+    wall_end_x: Option<usize>,
+    #[serde(default)]
+    gate_spacing: Option<usize>,
+    #[serde(default)]
+    gate_width: Option<usize>,
+    #[serde(default)]
+    density_percent: Option<u8>,
+    #[serde(default)]
+    ribbon_start_x: Option<usize>,
+    #[serde(default)]
+    ribbon_start_y: Option<usize>,
+    #[serde(default)]
+    ribbon_step_x: Option<usize>,
+    #[serde(default)]
+    ribbon_step_y: Option<usize>,
+    #[serde(default)]
+    ribbon_thickness: Option<usize>,
+    #[serde(default)]
+    ribbon_length: Option<usize>,
+}
+
+const fn default_generator_version() -> u32 {
+    1
 }
 
 /// Embedded any-angle correctness pack with oracle metadata.
@@ -227,6 +289,7 @@ fn validate_any_angle_correctness_pack_witnesses_from_str(
             WitnessExpectation {
                 oracle_level,
                 expected_found: spec.expected_found,
+                production_no_path: spec.production_no_path,
                 expected_cost: spec.expected_cost,
                 witness_path: witness_path.as_deref(),
                 scenario_id: &spec.scenario_id,
@@ -373,6 +436,7 @@ struct CorrectnessOracleExpectation<'a> {
 struct WitnessExpectation<'a> {
     oracle_level: AnyAngleOracleLevel,
     expected_found: bool,
+    production_no_path: bool,
     expected_cost: Option<f64>,
     witness_path: Option<&'a [Point2]>,
     scenario_id: &'a str,
@@ -386,6 +450,7 @@ fn validate_scenario_witnesses(
     let WitnessExpectation {
         oracle_level,
         expected_found,
+        production_no_path,
         expected_cost,
         witness_path,
         scenario_id,
@@ -447,13 +512,31 @@ fn validate_scenario_witnesses(
                 "witness_path",
             ));
         }
-    } else if expected_cost.is_some() {
-        return Err(ArtifactDataError::inconsistent_data(
-            scenario_id,
-            "expected_cost",
-            ArtifactContractLocation::NONE,
-            "unreachable scenario should not declare expected_cost",
-        ));
+    } else {
+        if expected_cost.is_some() {
+            return Err(ArtifactDataError::inconsistent_data(
+                scenario_id,
+                "expected_cost",
+                ArtifactContractLocation::NONE,
+                "unreachable scenario should not declare expected_cost",
+            ));
+        }
+        if witness_path.is_some() {
+            return Err(ArtifactDataError::inconsistent_data(
+                scenario_id,
+                "witness_path",
+                ArtifactContractLocation::NONE,
+                "unreachable scenario should not declare witness_path",
+            ));
+        }
+        if production_no_path {
+            return Err(ArtifactDataError::inconsistent_data(
+                scenario_id,
+                "production_no_path",
+                ArtifactContractLocation::NONE,
+                "unreachable scenario must not declare production_no_path",
+            ));
+        }
     }
 
     Ok(())
@@ -479,6 +562,7 @@ fn validate_correctness_oracle(
         WitnessExpectation {
             oracle_level,
             expected_found,
+            production_no_path,
             expected_cost,
             witness_path,
             scenario_id,
@@ -596,13 +680,25 @@ fn build_benchmark_scenario(
     spec: AnyAngleBenchmarkScenarioSpec,
 ) -> Result<AnyAngleBenchmarkScenario, ArtifactDataError> {
     let mut grid = Grid::new(spec.width, spec.height)?;
-    for blocked in spec.blocked_cells {
+    for blocked in &spec.blocked_cells {
         grid.set_cell(
             Point::new(blocked[0], blocked[1]),
             crate::grid::Cell::Blocked,
         )?;
     }
+    let (generator_kind, generator_seed, generator_version) =
+        if let Some(generator) = spec.generator.as_ref() {
+            apply_any_angle_benchmark_generator(&mut grid, generator)?;
+            (
+                Some(generator.kind.clone()),
+                Some(generator.seed),
+                Some(generator.version),
+            )
+        } else {
+            (None, None, None)
+        };
 
+    let blocked_cell_count = count_blocked_cells(&grid);
     let request = AnyAngleSearchRequest::new(
         Point2::new(spec.start[0], spec.start[1]),
         Point2::new(spec.goal[0], spec.goal[1]),
@@ -618,7 +714,73 @@ fn build_benchmark_scenario(
         height: spec.height,
         grid,
         request,
+        generator_kind,
+        generator_seed,
+        generator_version,
+        blocked_cell_count,
     })
+}
+
+fn count_blocked_cells(grid: &Grid) -> usize {
+    let mut count = 0usize;
+    for y in 0..grid.height() {
+        for x in 0..grid.width() {
+            if grid.cell(Point::new(x, y)) == Some(crate::grid::Cell::Blocked) {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
+fn apply_any_angle_benchmark_generator(
+    grid: &mut Grid,
+    generator: &AnyAngleBenchmarkGeneratorSpec,
+) -> Result<(), ArtifactDataError> {
+    use crate::grid_generators::{
+        apply_alternating_gates, apply_horizontal_wall, apply_salt_and_pepper,
+        apply_staircase_ribbon,
+    };
+
+    match generator.kind.as_str() {
+        "horizontal_wall" => {
+            let row = generator.wall_row.ok_or_else(|| {
+                ArtifactDataError::missing_required_field("horizontal_wall generator", "wall_row")
+            })?;
+            let start_x = generator.wall_start_x.unwrap_or(0);
+            let end_x = generator
+                .wall_end_x
+                .unwrap_or(grid.width().saturating_sub(1));
+            apply_horizontal_wall(grid, row, start_x, end_x)
+        }
+        "alternating_gates" => {
+            let row = generator.wall_row.ok_or_else(|| {
+                ArtifactDataError::missing_required_field("alternating_gates generator", "wall_row")
+            })?;
+            let spacing = generator.gate_spacing.unwrap_or(8);
+            let width = generator.gate_width.unwrap_or(2);
+            apply_alternating_gates(grid, &[row], spacing, width)
+        }
+        "staircase_ribbon" => apply_staircase_ribbon(
+            grid,
+            generator.ribbon_start_x.unwrap_or(2),
+            generator.ribbon_start_y.unwrap_or(2),
+            generator.ribbon_step_x.unwrap_or(3),
+            generator.ribbon_step_y.unwrap_or(2),
+            generator.ribbon_thickness.unwrap_or(1),
+            generator.ribbon_length.unwrap_or(20),
+        ),
+        "salt_and_pepper" => {
+            let density = generator.density_percent.unwrap_or(15);
+            apply_salt_and_pepper(grid, generator.seed, density)
+        }
+        other => Err(ArtifactDataError::invalid_value(
+            "any-angle benchmark generator",
+            "kind",
+            ArtifactContractLocation::NONE,
+            other,
+        )),
+    }
 }
 
 /// Start and goal endpoints for an any-angle grid search.
@@ -803,85 +965,12 @@ pub trait AnyAnglePathfinder {
 
 /// Returns whether `start` and `end` are mutually visible on `grid`.
 ///
-/// Coordinates are rounded to cell centers. The check uses no-corner-cut
-/// semantics: diagonal sight lines cannot pass through opposite blocked corners.
+/// Coordinates are canonicalized to grid vertices. The check uses the v0
+/// no-corner-cut geometry contract through an implementation independent from
+/// the oracle's clipping predicate.
 #[must_use]
 pub fn has_line_of_sight(grid: &Grid, start: Point2, end: Point2) -> bool {
-    let mut x0 = start.x.round() as i64;
-    let mut y0 = start.y.round() as i64;
-    let x1 = end.x.round() as i64;
-    let y1 = end.y.round() as i64;
-
-    let mut dx = x1 - x0;
-    let mut dy = y1 - y0;
-    let mut f = 0;
-
-    let sx = if dx < 0 {
-        dx = -dx;
-        -1
-    } else {
-        1
-    };
-
-    let sy = if dy < 0 {
-        dy = -dy;
-        -1
-    } else {
-        1
-    };
-
-    if dx >= dy {
-        while x0 != x1 {
-            f += dy;
-            if f >= dx {
-                if is_blocked(grid, x0 + (sx - 1) / 2, y0 + (sy - 1) / 2) {
-                    return false;
-                }
-                y0 += sy;
-                f -= dx;
-            }
-            if f != 0 && is_blocked(grid, x0 + (sx - 1) / 2, y0 + (sy - 1) / 2) {
-                return false;
-            }
-            if dy == 0
-                && is_blocked(grid, x0 + (sx - 1) / 2, y0)
-                && is_blocked(grid, x0 + (sx - 1) / 2, y0 - 1)
-            {
-                return false;
-            }
-            x0 += sx;
-        }
-    } else {
-        while y0 != y1 {
-            f += dx;
-            if f >= dy {
-                if is_blocked(grid, x0 + (sx - 1) / 2, y0 + (sy - 1) / 2) {
-                    return false;
-                }
-                x0 += sx;
-                f -= dy;
-            }
-            if f != 0 && is_blocked(grid, x0 + (sx - 1) / 2, y0 + (sy - 1) / 2) {
-                return false;
-            }
-            if dx == 0
-                && is_blocked(grid, x0, y0 + (sy - 1) / 2)
-                && is_blocked(grid, x0 - 1, y0 + (sy - 1) / 2)
-            {
-                return false;
-            }
-            y0 += sy;
-        }
-    }
-
-    true
-}
-
-fn is_blocked(grid: &Grid, x: i64, y: i64) -> bool {
-    if x < 0 || x >= grid.width() as i64 || y < 0 || y >= grid.height() as i64 {
-        return true;
-    }
-    !grid.is_walkable(Point::new(x as usize, y as usize))
+    sampling_segment_is_legal(grid, start, end)
 }
 
 /// Hidden exports for correctness tests and offline oracle capture.

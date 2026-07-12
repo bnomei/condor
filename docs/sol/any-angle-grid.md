@@ -2,14 +2,11 @@
 
 ## Decision summary
 
-Condor's current `Anya` is not an Anya-family interval search. The complete
-implementation in `src/algorithms/anya.rs` delegates every request to
-`ThetaStar`. This is visible in the checked-in benchmark evidence: all 26
-Anya rows have exactly the same path cost and `visited_nodes` as the matching
-Theta* rows. The Anya capture is nevertheless about 1.11x slower by geometric
-mean in that particular run, with per-scenario ratios from 0.93x to 1.55x.
-That timing difference is capture noise and code-placement noise around the
-same engine, not algorithmic evidence.
+Condor's `Anya` is now a row-interval root search in `src/algorithms/anya/`.
+It no longer forwards to `ThetaStar`. Checked-in v0 benchmark captures that still
+show identical Anya/Theta* costs are legacy forwarding artifacts and must be
+recaptured after promotion. `visited_nodes` counts popped interval states for
+Anya and vertex pops for Theta*; the fields are not directly comparable.
 
 The current tests prove useful but narrower properties: endpoint preservation,
 segment legality according to `has_line_of_sight`, explicit no-path behavior,
@@ -68,15 +65,14 @@ The public lane is small and worth preserving:
 A true implementation should keep this entrypoint and endpoint policy in its
 first wave. Any prepared-grid or bounded-search surface should be additive.
 
-### What the current `Anya` actually does
+### What `Anya` does now
 
-`src/algorithms/anya.rs` contains no search state. Its `search` body is:
+`src/algorithms/anya/` implements row-interval root search with flat and cone
+states, horizontal run preprocessing, same-root dominance, and
+[`Anya::inspect`](crate::Anya::inspect) diagnostics. `visited_nodes` counts
+non-stale popped interval states.
 
-```text
-ThetaStar.search(grid, request)
-```
-
-The inherited Theta* engine:
+Theta* (the prior forwarding target) for comparison:
 
 - allocates `g_costs` and `parents` for every one of the `(width + 1) *
   (height + 1)` vertices on every query;

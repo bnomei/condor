@@ -8,6 +8,7 @@ type GridOutcome = SearchOutcome<Path, SearchStats>;
 type PolygonOutcome = SearchOutcome<PolygonPath, PolygonSearchStats>;
 type NavmeshOutcome = SearchOutcome<NavmeshPath, NavmeshSearchStats>;
 
+pub mod anya_oracle_parity;
 pub mod story_gate;
 
 const POLYGON_EPSILON: f64 = 1e-9;

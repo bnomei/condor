@@ -77,7 +77,7 @@ pub mod story_family_catalog;
 pub mod topological_fracture_search;
 pub mod visibility_graph;
 
-pub use algorithms::anya::Anya;
+pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};
 pub use algorithms::astar::AStar;
 pub use algorithms::bfs::Bfs;
 pub use algorithms::bidirectional_bfs::BidirectionalBfs;

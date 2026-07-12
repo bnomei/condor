@@ -12,7 +12,10 @@ use condor::{
     TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
     TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar, TopologicalFractureSearch,
     VisibilityGraph,
-    any_angle::{AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, load_any_angle_benchmark_pack},
+    any_angle::{
+        AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, load_any_angle_benchmark_pack,
+        load_any_angle_benchmark_pack_v1,
+    },
     benchmark_scenario_pack::{self, BenchmarkScenarioPack, ScenarioPackKind},
     navmesh::{NavmeshBenchmarkPack, NavmeshBenchmarkScenario, load_navmesh_benchmark_pack},
     polygonal::{
@@ -195,6 +198,13 @@ fn benchmark_baseline(c: &mut Criterion) {
         benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, ThetaStar);
         benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, LazyThetaStar);
         benchmark_any_angle_pathfinder(c, &any_angle_pack.scenarios, Anya);
+    }
+
+    if bench_pack_enabled("any-angle-v1") {
+        let any_angle_v1_pack =
+            load_any_angle_benchmark_pack_v1().expect("any-angle v1 benchmark pack should load");
+        validate_any_angle_pack(&any_angle_v1_pack);
+        benchmark_any_angle_pathfinder(c, &any_angle_v1_pack.scenarios, Anya);
     }
 }
 

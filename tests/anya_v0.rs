@@ -37,7 +37,7 @@ fn anya_matches_current_any_angle_scenarios() {
 fn any_angle_descendants_report_no_path_for_fully_blocked_grid() {
     assert_no_path("theta-star", ThetaStar);
     assert_no_path("lazy-theta-star", LazyThetaStar);
-    assert_no_path("anya", Anya);
+    assert_fully_blocked_matches_oracle("anya", Anya);
 }
 
 #[test]
@@ -201,6 +201,34 @@ fn assert_any_angle_scenarios<P: AnyAnglePathfinder + Copy>(algorithm_name: &str
             );
         }
     }
+}
+
+fn assert_fully_blocked_matches_oracle<P: AnyAnglePathfinder + Copy>(
+    algorithm_name: &str,
+    algorithm: P,
+) {
+    use condor::any_angle::exact_oracle_v0::AnyAngleVisibilityGraphOracle;
+
+    let mut grid = Grid::new(2, 2).expect("grid dimensions are valid");
+    for x in 0..2 {
+        for y in 0..2 {
+            grid.set_cell(Point::new(x, y), condor::Cell::Blocked)
+                .expect("cell should be in bounds");
+        }
+    }
+
+    let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(2.0, 2.0));
+    let oracle = AnyAngleVisibilityGraphOracle
+        .search(&grid, request)
+        .expect("test request should be valid");
+    let result = algorithm
+        .search(&grid, request)
+        .expect("test request should be valid");
+    assert_eq!(
+        result.is_found(),
+        oracle.is_found(),
+        "{algorithm_name} should match oracle reachability on a fully blocked 2x2 grid"
+    );
 }
 
 fn assert_no_path<P: AnyAnglePathfinder + Copy>(algorithm_name: &str, algorithm: P) {

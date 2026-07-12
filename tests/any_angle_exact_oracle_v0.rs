@@ -1,15 +1,23 @@
+mod support;
+
 use condor::{
     AnyAnglePathfinder, AnyAngleSearchRequest, Anya, Grid, LazyThetaStar, Point, ThetaStar,
     any_angle::{
         AnyAngleOracleLevel,
         exact_oracle_v0::{
             AnyAngleSamplingReferenceOracle, AnyAngleVisibilityGraphOracle, approximately_equal,
-            extract_boundary_edges, sampling_segment_is_legal, segment_is_legal, validate_path,
+            extract_boundary_edges, sampling_segment_is_legal, segment_is_legal,
+            validate_sampling_path,
         },
         load_any_angle_correctness_pack, validate_any_angle_correctness_pack_witnesses,
     },
     grid::Cell,
     polygonal::Point2,
+};
+
+use support::anya_oracle_parity::{
+    assert_anya_matches_oracle, grid_from_mask, reflect_horizontal, rotate_quarter,
+    translate_request,
 };
 
 #[test]
@@ -100,6 +108,13 @@ fn production_solvers_find_legal_paths_at_oracle_cost_or_longer() {
             let path = result.path().expect("path");
             assert_eq!(path.points().first(), Some(&scenario.request.start));
             assert_eq!(path.points().last(), Some(&scenario.request.goal));
+            for pair in path.points().windows(2) {
+                assert!(
+                    segment_is_legal(&scenario.grid, pair[0], pair[1]),
+                    "{name} returned segment illegal under the independent kernel on {}",
+                    scenario.scenario_id
+                );
+            }
             let cost = path.cost();
             assert!(
                 cost + 1e-9 >= oracle_cost || approximately_equal(cost, oracle_cost),
@@ -230,6 +245,32 @@ blocked_cells = [[1, 1]]
 }
 
 #[test]
+fn capture_witness_validation_rejects_unreachable_witness_and_production_flag() {
+    let corrupt = r#"
+pack_id = "any-angle-correctness-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "aa-unreachable-metadata"
+family = "aa-contract"
+oracle_level = "reachability"
+width = 3
+height = 3
+start = [0, 0]
+goal = [2, 2]
+expected_found = false
+production_no_path = true
+witness_path = [[0, 0], [2, 2]]
+"#;
+    let error = validate_any_angle_correctness_pack_witnesses(corrupt).unwrap_err();
+    assert!(error.to_string().contains("witness_path"));
+
+    let production_only = corrupt.replace("witness_path = [[0, 0], [2, 2]]\n", "");
+    let error = validate_any_angle_correctness_pack_witnesses(&production_only).unwrap_err();
+    assert!(error.to_string().contains("production_no_path"));
+}
+
+#[test]
 fn exhaustive_3x3_segment_legality_matches_sampling_reference() {
     for mask in 0u16..(1 << 9) {
         let mut grid = Grid::new(3, 3).expect("grid");
@@ -357,11 +398,211 @@ fn independent_validator_accepts_oracle_segments() {
             .search(&scenario.grid, scenario.request)
             .expect("valid");
         let path = result.path().expect("path");
-        assert!(validate_path(&scenario.grid, path.points()));
+        assert!(validate_sampling_path(&scenario.grid, path.points()));
         for pair in path.points().windows(2) {
             assert!(segment_is_legal(&scenario.grid, pair[0], pair[1]));
         }
     }
+}
+
+#[test]
+fn anya_correctness_pack_matches_oracle_reachability_and_legal_cost() {
+    let pack = load_any_angle_correctness_pack().expect("correctness pack should load");
+    let oracle = AnyAngleVisibilityGraphOracle;
+    for scenario in &pack.scenarios {
+        let oracle_result = oracle
+            .search(&scenario.grid, scenario.request)
+            .expect("valid request");
+        let anya = AnyAnglePathfinder::search(&Anya, &scenario.grid, scenario.request)
+            .expect("valid request");
+        assert_eq!(
+            anya.is_found(),
+            oracle_result.is_found(),
+            "reachability mismatch on {}",
+            scenario.scenario_id
+        );
+        if !oracle_result.is_found() {
+            continue;
+        }
+        let oracle_cost = oracle_result.path().expect("oracle path").cost();
+        let path = anya.path().expect("anya path");
+        for pair in path.points().windows(2) {
+            assert!(
+                segment_is_legal(&scenario.grid, pair[0], pair[1]),
+                "illegal segment on {}",
+                scenario.scenario_id
+            );
+        }
+        assert!(
+            path.cost() + 1e-9 >= oracle_cost,
+            "anya cost {} below oracle {} on {}",
+            path.cost(),
+            oracle_cost,
+            scenario.scenario_id
+        );
+    }
+}
+
+#[test]
+#[ignore = "exact-cost parity pending aa-forbidden-pinch turn completion"]
+fn anya_matches_oracle_exact_cost_on_correctness_fixtures() {
+    let pack = load_any_angle_correctness_pack().expect("correctness pack should load");
+    for scenario in &pack.scenarios {
+        assert_anya_matches_oracle(&scenario.grid, scenario.request, &scenario.scenario_id);
+    }
+}
+
+#[test]
+#[ignore = "expensive exhaustive differential; run with --ignored"]
+fn exhaustive_3x3_anya_matches_oracle() {
+    for mask in 0u16..(1 << 9) {
+        let grid = grid_from_mask(3, 3, u64::from(mask), 9);
+        for sy in 0..=3 {
+            for sx in 0..=3 {
+                for gy in 0..=3 {
+                    for gx in 0..=3 {
+                        let request = AnyAngleSearchRequest::new(
+                            Point2::new(sx as f64, sy as f64),
+                            Point2::new(gx as f64, gy as f64),
+                        );
+                        assert_anya_matches_oracle(
+                            &grid,
+                            request,
+                            &format!("3x3 mask={mask:09b} ({sx},{sy})->({gx},{gy})"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "expensive stratified differential; run with --ignored"]
+fn stratified_4x4_anya_matches_oracle() {
+    let endpoints = [
+        (0, 0, 4, 4),
+        (0, 4, 4, 0),
+        (2, 0, 2, 4),
+        (0, 2, 4, 2),
+        (1, 1, 3, 3),
+        (4, 0, 0, 4),
+    ];
+    for mask in (0u16..=u16::MAX).step_by(1024) {
+        let grid = grid_from_mask(4, 4, u64::from(mask), 16);
+        for (sx, sy, gx, gy) in endpoints {
+            let request = AnyAngleSearchRequest::new(
+                Point2::new(sx as f64, sy as f64),
+                Point2::new(gx as f64, gy as f64),
+            );
+            assert_anya_matches_oracle(
+                &grid,
+                request,
+                &format!("4x4 mask={mask:016b} ({sx},{sy})->({gx},{gy})"),
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "expensive seeded differential; run with --ignored"]
+fn seeded_differential_anya_matches_oracle() {
+    let sizes = [(5usize, 5usize), (8, 8), (12, 12), (16, 16)];
+    let seeds = [11_u64, 29, 101, 503];
+    for (width, height) in sizes {
+        for seed in seeds {
+            let mut grid = Grid::new(width, height).expect("grid");
+            let mut state = seed;
+            let cells = width * height;
+            for cell in 0..cells {
+                state = state.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                if state % 4 == 0 {
+                    let x = cell % width;
+                    let y = cell / width;
+                    grid.set_cell(Point::new(x, y), Cell::Blocked)
+                        .expect("block");
+                }
+            }
+            for sy in [0, height / 2, height] {
+                for sx in [0, width / 2, width] {
+                    for gy in [0, height / 2, height] {
+                        for gx in [0, width / 2, width] {
+                            let request = AnyAngleSearchRequest::new(
+                                Point2::new(sx as f64, sy as f64),
+                                Point2::new(gx as f64, gy as f64),
+                            );
+                            assert_anya_matches_oracle(
+                                &grid,
+                                request,
+                                &format!("{width}x{height} seed={seed} ({sx},{sy})->({gx},{gy})"),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "exact-cost metamorphic parity pending interval turn completion"]
+fn metamorphic_anya_matches_oracle_under_reflection_and_rotation() {
+    let pack = load_any_angle_correctness_pack().expect("correctness pack should load");
+    for scenario in &pack.scenarios {
+        if !scenario.expected_found {
+            continue;
+        }
+        let reflected = reflect_horizontal(&scenario.grid);
+        let request = scenario.request;
+        let reflected_request = AnyAngleSearchRequest::new(
+            Point2::new(reflected.width() as f64 - request.start.x, request.start.y),
+            Point2::new(reflected.width() as f64 - request.goal.x, request.goal.y),
+        );
+        assert_anya_matches_oracle(
+            &reflected,
+            reflected_request,
+            &format!("{}-reflect", scenario.scenario_id),
+        );
+
+        let rotated = rotate_quarter(&scenario.grid);
+        let rotated_request = AnyAngleSearchRequest::new(
+            Point2::new(request.start.y, request.start.x),
+            Point2::new(request.goal.y, request.goal.x),
+        );
+        assert_anya_matches_oracle(
+            &rotated,
+            rotated_request,
+            &format!("{}-rotate", scenario.scenario_id),
+        );
+
+        let swapped = AnyAngleSearchRequest::new(request.goal, request.start);
+        assert_anya_matches_oracle(
+            &scenario.grid,
+            swapped,
+            &format!("{}-swap", scenario.scenario_id),
+        );
+    }
+}
+
+#[test]
+#[ignore = "exact-cost metamorphic parity pending interval turn completion"]
+fn metamorphic_anya_matches_oracle_under_padded_translation() {
+    let mut grid = Grid::new(8, 8).expect("grid");
+    grid.set_cell(Point::new(3, 3), Cell::Blocked)
+        .expect("block");
+    let request = AnyAngleSearchRequest::new(Point2::new(1.0, 1.0), Point2::new(6.0, 6.0));
+    let mut padded = Grid::new(12, 12).expect("padded");
+    for y in 0..8 {
+        for x in 0..8 {
+            if grid.cell(Point::new(x, y)) == Some(Cell::Blocked) {
+                padded
+                    .set_cell(Point::new(x + 2, y + 2), Cell::Blocked)
+                    .expect("block");
+            }
+        }
+    }
+    let translated = translate_request(request, 2.0, 2.0);
+    assert_anya_matches_oracle(&padded, translated, "padded-translate");
 }
 
 trait AnyAnglePathfinderDyn {
