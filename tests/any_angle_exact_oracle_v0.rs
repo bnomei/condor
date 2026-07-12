@@ -4,9 +4,9 @@ use condor::{
         AnyAngleOracleLevel,
         exact_oracle_v0::{
             AnyAngleSamplingReferenceOracle, AnyAngleVisibilityGraphOracle, approximately_equal,
-            sampling_segment_is_legal, segment_is_legal, validate_path,
+            extract_boundary_edges, sampling_segment_is_legal, segment_is_legal, validate_path,
         },
-        load_any_angle_correctness_pack,
+        load_any_angle_correctness_pack, validate_any_angle_correctness_pack_witnesses,
     },
     grid::Cell,
     polygonal::Point2,
@@ -151,6 +151,82 @@ fn invalid_start_goal_and_start_equals_goal() {
         )
         .expect("canonical near-integer endpoints should be valid");
     assert!(near_integer.is_found());
+
+    for solver in [&ThetaStar as &dyn AnyAnglePathfinderDyn, &LazyThetaStar] {
+        let same_vertex = solver
+            .search(
+                &grid,
+                AnyAngleSearchRequest::new(
+                    Point2::new(2.0000000001, 2.0),
+                    Point2::new(2.0, 2.0000000001),
+                ),
+            )
+            .expect("near-integer endpoints should canonicalize");
+        assert!(same_vertex.is_found());
+        assert!(approximately_equal(
+            same_vertex.path().expect("path").cost(),
+            0.0
+        ));
+
+        let detour = solver
+            .search(
+                &grid,
+                AnyAngleSearchRequest::new(
+                    Point2::new(2.0000000001, 2.0),
+                    Point2::new(3.9999999999, 3.9999999999),
+                ),
+            )
+            .expect("near-integer endpoints should canonicalize");
+        let points = detour.path().expect("path").points();
+        assert_eq!(points.first(), Some(&Point2::new(2.0, 2.0)));
+        assert_eq!(points.last(), Some(&Point2::new(4.0, 4.0)));
+    }
+}
+
+#[test]
+fn perimeter_blocked_cells_emit_world_boundary_edges() {
+    let mut grid = Grid::new(3, 3).expect("grid");
+    grid.set_cell(Point::new(0, 0), Cell::Blocked)
+        .expect("block");
+    grid.set_cell(Point::new(2, 2), Cell::Blocked)
+        .expect("block");
+
+    let edges = extract_boundary_edges(&grid);
+    assert!(edges.iter().any(|edge| {
+        approximately_equal(edge.start.x, 0.0)
+            && approximately_equal(edge.start.y, 0.0)
+            && approximately_equal(edge.end.x, 1.0)
+            && approximately_equal(edge.end.y, 0.0)
+    }));
+    assert!(edges.iter().any(|edge| {
+        approximately_equal(edge.start.x, 0.0)
+            && approximately_equal(edge.start.y, 0.0)
+            && approximately_equal(edge.end.x, 0.0)
+            && approximately_equal(edge.end.y, 1.0)
+    }));
+}
+
+#[test]
+fn capture_witness_validation_rejects_illegal_manifest_witness() {
+    let corrupt = r#"
+pack_id = "any-angle-correctness-pack-v0-alpha"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "aa-corrupt-witness"
+family = "aa-open"
+oracle_level = "exact-cost"
+width = 3
+height = 3
+start = [0, 0]
+goal = [2, 2]
+expected_found = true
+expected_cost = 2.82842712474619010
+witness_path = [[0, 0], [1, 1], [2, 2]]
+blocked_cells = [[1, 1]]
+"#;
+    let error = validate_any_angle_correctness_pack_witnesses(corrupt).unwrap_err();
+    assert!(error.to_string().contains("witness_path/legality"));
 }
 
 #[test]

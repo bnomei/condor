@@ -14,6 +14,7 @@ use condor::{
         AnyAngleOracleLevel,
         exact_oracle_v0::{AnyAngleVisibilityGraphOracle, approximately_equal},
         validate_any_angle_correctness_pack_manifest,
+        validate_any_angle_correctness_pack_witnesses,
     },
     grid::Cell,
     polygonal::Point2,
@@ -24,6 +25,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let manifest_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("fixtures/any_angle_correctness_pack_v0.toml");
     let raw = fs::read_to_string(&manifest_path)?;
+    validate_any_angle_correctness_pack_witnesses(&raw)?;
     let pack = load_capture_pack(&raw)?;
 
     let oracle = AnyAngleVisibilityGraphOracle;
@@ -92,6 +94,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let output = render_manifest(&pack.pack_id, &captured);
     validate_any_angle_correctness_pack_manifest(&output)?;
     if write_mode {
+        if !mismatches.is_empty() {
+            eprintln!(
+                "regenerating manifest from oracle after {} divergence(s)",
+                mismatches.len()
+            );
+        }
         let temp_path = manifest_path.with_extension("toml.tmp");
         fs::write(&temp_path, &output)?;
         validate_any_angle_correctness_pack_manifest(&fs::read_to_string(&temp_path)?)?;

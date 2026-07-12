@@ -199,6 +199,14 @@ fn dedup_vertices(vertices: &mut Vec<Point2>) {
     });
 }
 
+/// Whether the neighbor across a blocked-cell side is open or outside the grid.
+fn neighbor_is_open_or_outside_for_boundary(grid: &Grid, cx: i32, cy: i32) -> bool {
+    if cx < 0 || cy < 0 || cx >= grid.width() as i32 || cy >= grid.height() as i32 {
+        return true;
+    }
+    grid.is_walkable(Point::new(cx as usize, cy as usize))
+}
+
 /// Extracts maximal obstacle-union boundary edges from blocked cells.
 #[must_use]
 pub fn extract_boundary_edges(grid: &Grid) -> Vec<BoundaryEdge> {
@@ -212,25 +220,25 @@ pub fn extract_boundary_edges(grid: &Grid) -> Vec<BoundaryEdge> {
             let y0 = cy as f64;
             let x1 = (cx + 1) as f64;
             let y1 = (cy + 1) as f64;
-            if !cell_is_blocked(grid, cx - 1, cy) {
+            if neighbor_is_open_or_outside_for_boundary(grid, cx - 1, cy) {
                 edges.push(BoundaryEdge {
                     start: Point2::new(x0, y0),
                     end: Point2::new(x0, y1),
                 });
             }
-            if !cell_is_blocked(grid, cx + 1, cy) {
+            if neighbor_is_open_or_outside_for_boundary(grid, cx + 1, cy) {
                 edges.push(BoundaryEdge {
                     start: Point2::new(x1, y0),
                     end: Point2::new(x1, y1),
                 });
             }
-            if !cell_is_blocked(grid, cx, cy - 1) {
+            if neighbor_is_open_or_outside_for_boundary(grid, cx, cy - 1) {
                 edges.push(BoundaryEdge {
                     start: Point2::new(x0, y0),
                     end: Point2::new(x1, y0),
                 });
             }
-            if !cell_is_blocked(grid, cx, cy + 1) {
+            if neighbor_is_open_or_outside_for_boundary(grid, cx, cy + 1) {
                 edges.push(BoundaryEdge {
                     start: Point2::new(x0, y1),
                     end: Point2::new(x1, y1),
@@ -280,8 +288,9 @@ pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
 
 /// Independent DDA-based segment legality for differential reference tests.
 ///
-/// Uses grid DDA traversal for blocked interiors and the same pinch rules as
-/// [`segment_is_legal`], but does not share the bbox/rectangle-clipping path.
+/// Uses grid DDA traversal for blocked interiors and a separately implemented
+/// pinch predicate. It does not call the authority bbox/rectangle-clipping path
+/// or the authority pinch helpers.
 #[must_use]
 pub fn sampling_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     let Some(start) = canonicalize_grid_vertex(start) else {
@@ -299,7 +308,7 @@ pub fn sampling_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> boo
     if reference_segment_crosses_blocked_interior(grid, start, end) {
         return false;
     }
-    !segment_has_interior_pinch_violation(grid, start, end)
+    !reference_segment_has_interior_pinch_violation(grid, start, end)
 }
 
 /// Validates a polyline with the sampling reference predicate.
@@ -500,6 +509,86 @@ fn axis_aligned_vertical_boundary_following(grid: &Grid, vx: i32, vy: i32) -> bo
     let east_boundary = quadrant_cell_is_blocked(grid, vx - 1, vy - 1)
         && quadrant_cell_is_blocked(grid, vx - 1, vy);
     west_boundary || east_boundary
+}
+
+fn reference_quadrant_cell_is_blocked(grid: &Grid, cx: i32, cy: i32) -> bool {
+    if cx < 0 || cy < 0 {
+        return false;
+    }
+    let (cx, cy) = (cx as usize, cy as usize);
+    if cx >= grid.width() || cy >= grid.height() {
+        return false;
+    }
+    !grid.is_walkable(Point::new(cx, cy))
+}
+
+fn reference_quadrant_occupancy(grid: &Grid, vx: i32, vy: i32) -> QuadrantOccupancy {
+    QuadrantOccupancy {
+        northwest: reference_quadrant_cell_is_blocked(grid, vx - 1, vy - 1),
+        northeast: reference_quadrant_cell_is_blocked(grid, vx, vy - 1),
+        southwest: reference_quadrant_cell_is_blocked(grid, vx - 1, vy),
+        southeast: reference_quadrant_cell_is_blocked(grid, vx, vy),
+    }
+}
+
+fn reference_axis_aligned_horizontal_boundary_following(grid: &Grid, vx: i32, vy: i32) -> bool {
+    let south_boundary = reference_quadrant_cell_is_blocked(grid, vx - 1, vy)
+        && reference_quadrant_cell_is_blocked(grid, vx, vy);
+    let north_boundary = reference_quadrant_cell_is_blocked(grid, vx - 1, vy - 1)
+        && reference_quadrant_cell_is_blocked(grid, vx, vy - 1);
+    south_boundary || north_boundary
+}
+
+fn reference_axis_aligned_vertical_boundary_following(grid: &Grid, vx: i32, vy: i32) -> bool {
+    let west_boundary = reference_quadrant_cell_is_blocked(grid, vx, vy - 1)
+        && reference_quadrant_cell_is_blocked(grid, vx, vy);
+    let east_boundary = reference_quadrant_cell_is_blocked(grid, vx - 1, vy - 1)
+        && reference_quadrant_cell_is_blocked(grid, vx - 1, vy);
+    west_boundary || east_boundary
+}
+
+fn reference_pinch_violation_at_vertex(grid: &Grid, vx: i32, vy: i32, dx: i32, dy: i32) -> bool {
+    let mask = reference_quadrant_occupancy(grid, vx, vy);
+    if dx != 0 && dy != 0 {
+        return mask.has_forbidden_pinch_mask();
+    }
+    if dy == 0 && dx != 0 {
+        if reference_axis_aligned_horizontal_boundary_following(grid, vx, vy) {
+            return false;
+        }
+        return mask.southwest && mask.southeast;
+    }
+    if dx == 0 && dy != 0 {
+        if reference_axis_aligned_vertical_boundary_following(grid, vx, vy) {
+            return false;
+        }
+        return mask.southwest && mask.northwest;
+    }
+    false
+}
+
+fn reference_segment_has_interior_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
+    let (x0, y0) = (start.x.round() as i32, start.y.round() as i32);
+    let (x1, y1) = (end.x.round() as i32, end.y.round() as i32);
+    let dx = x1 - x0;
+    let dy = y1 - y0;
+
+    let gcd = gcd_i32(dx.abs(), dy.abs()).max(1);
+    let step_x = dx / gcd;
+    let step_y = dy / gcd;
+
+    let mut vx = x0;
+    let mut vy = y0;
+    for step in 0..=gcd {
+        if step != 0 && step != gcd && reference_pinch_violation_at_vertex(grid, vx, vy, dx, dy) {
+            return true;
+        }
+        if step < gcd {
+            vx += step_x;
+            vy += step_y;
+        }
+    }
+    false
 }
 
 fn reference_segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {

@@ -169,6 +169,74 @@ pub fn validate_any_angle_correctness_pack_manifest(
     load_any_angle_correctness_pack_from_str(manifest).map_err(ArtifactLoadError::any_angle)
 }
 
+/// Validates manifest witnesses and structural fields without re-running the oracle.
+///
+/// Offline capture uses this before `--write` so corrupt or regressed witness
+/// data cannot be silently replaced by fresh oracle output.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the manifest is malformed or a witness
+/// fails independent validation.
+pub fn validate_any_angle_correctness_pack_witnesses(
+    manifest: &str,
+) -> Result<(), ArtifactLoadError> {
+    validate_any_angle_correctness_pack_witnesses_from_str(manifest)
+        .map_err(ArtifactLoadError::any_angle)
+}
+
+fn validate_any_angle_correctness_pack_witnesses_from_str(
+    manifest: &str,
+) -> Result<(), ArtifactDataError> {
+    let pack: AnyAngleCorrectnessPackManifest = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(ArtifactDataError::unsupported_version(
+            "any-angle correctness pack",
+            pack.format_version,
+        ));
+    }
+
+    for spec in pack.scenarios {
+        let mut grid = Grid::new(spec.width, spec.height)?;
+        for blocked in &spec.blocked_cells {
+            grid.set_cell(
+                Point::new(blocked[0], blocked[1]),
+                crate::grid::Cell::Blocked,
+            )?;
+        }
+
+        let request = AnyAngleSearchRequest::new(
+            Point2::new(spec.start[0], spec.start[1]),
+            Point2::new(spec.goal[0], spec.goal[1]),
+        );
+        let oracle_level = parse_oracle_level(&spec.oracle_level, &spec.scenario_id)?;
+        let witness_path = if spec.witness_path.is_empty() {
+            None
+        } else {
+            Some(
+                spec.witness_path
+                    .iter()
+                    .map(|pair| Point2::new(pair[0], pair[1]))
+                    .collect::<Vec<_>>(),
+            )
+        };
+
+        validate_scenario_witnesses(
+            &grid,
+            &request,
+            WitnessExpectation {
+                oracle_level,
+                expected_found: spec.expected_found,
+                expected_cost: spec.expected_cost,
+                witness_path: witness_path.as_deref(),
+                scenario_id: &spec.scenario_id,
+            },
+        )?;
+    }
+
+    Ok(())
+}
+
 fn load_any_angle_correctness_pack_from_str(
     manifest: &str,
 ) -> Result<AnyAngleCorrectnessPack, ArtifactDataError> {
@@ -302,15 +370,22 @@ struct CorrectnessOracleExpectation<'a> {
     scenario_id: &'a str,
 }
 
-fn validate_correctness_oracle(
+struct WitnessExpectation<'a> {
+    oracle_level: AnyAngleOracleLevel,
+    expected_found: bool,
+    expected_cost: Option<f64>,
+    witness_path: Option<&'a [Point2]>,
+    scenario_id: &'a str,
+}
+
+fn validate_scenario_witnesses(
     grid: &Grid,
     request: &AnyAngleSearchRequest,
-    expectation: CorrectnessOracleExpectation<'_>,
+    expectation: WitnessExpectation<'_>,
 ) -> Result<(), ArtifactDataError> {
-    let CorrectnessOracleExpectation {
+    let WitnessExpectation {
         oracle_level,
         expected_found,
-        production_no_path,
         expected_cost,
         witness_path,
         scenario_id,
@@ -366,6 +441,52 @@ fn validate_correctness_oracle(
                 ));
             }
         }
+        if matches!(oracle_level, AnyAngleOracleLevel::ExactPathAndCost) && witness_path.is_none() {
+            return Err(ArtifactDataError::missing_required_field(
+                scenario_id,
+                "witness_path",
+            ));
+        }
+    } else if expected_cost.is_some() {
+        return Err(ArtifactDataError::inconsistent_data(
+            scenario_id,
+            "expected_cost",
+            ArtifactContractLocation::NONE,
+            "unreachable scenario should not declare expected_cost",
+        ));
+    }
+
+    Ok(())
+}
+
+fn validate_correctness_oracle(
+    grid: &Grid,
+    request: &AnyAngleSearchRequest,
+    expectation: CorrectnessOracleExpectation<'_>,
+) -> Result<(), ArtifactDataError> {
+    let CorrectnessOracleExpectation {
+        oracle_level,
+        expected_found,
+        production_no_path,
+        expected_cost,
+        witness_path,
+        scenario_id,
+    } = expectation;
+
+    validate_scenario_witnesses(
+        grid,
+        request,
+        WitnessExpectation {
+            oracle_level,
+            expected_found,
+            expected_cost,
+            witness_path,
+            scenario_id,
+        },
+    )?;
+
+    if expected_found {
+        let expected_cost = expected_cost.expect("validated reachable scenario has cost");
 
         let oracle = AnyAngleVisibilityGraphOracle;
         let oracle_result = oracle.search(grid, *request).map_err(|error| {
@@ -431,14 +552,6 @@ fn validate_correctness_oracle(
             }
         }
     } else {
-        if expected_cost.is_some() {
-            return Err(ArtifactDataError::inconsistent_data(
-                scenario_id,
-                "expected_cost",
-                ArtifactContractLocation::NONE,
-                "unreachable scenario should not declare expected_cost",
-            ));
-        }
         let oracle = AnyAngleVisibilityGraphOracle;
         let oracle_result = oracle.search(grid, *request).map_err(|error| {
             ArtifactDataError::inconsistent_data(
@@ -778,7 +891,8 @@ pub mod exact_oracle_v0 {
         AnyAngleOracleDiagnostics, AnyAngleSamplingReferenceOracle, AnyAngleVisibilityGraphOracle,
     };
     pub use crate::any_angle_geometry::{
-        approximately_equal, canonicalize_grid_vertex, is_endpoint_valid, recompute_path_cost,
-        sampling_segment_is_legal, segment_is_legal, validate_path, validate_sampling_path,
+        approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
+        recompute_path_cost, sampling_segment_is_legal, segment_is_legal, validate_path,
+        validate_sampling_path,
     };
 }

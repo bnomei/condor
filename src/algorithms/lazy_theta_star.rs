@@ -15,6 +15,7 @@ use crate::{
         AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult,
         has_line_of_sight,
     },
+    any_angle_geometry::canonicalize_grid_vertex,
     polygonal::Point2,
 };
 
@@ -30,31 +31,33 @@ impl AnyAnglePathfinder for LazyThetaStar {
     }
 
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
-        let Some(start_v) = Vertex::from_point2(request.start) else {
+        let Some(start) = canonicalize_grid_vertex(request.start) else {
             return Err(crate::AnyAngleSearchError::InvalidStart {
                 point: request.start,
             });
         };
-        let Some(goal_v) = Vertex::from_point2(request.goal) else {
+        let Some(goal) = canonicalize_grid_vertex(request.goal) else {
             return Err(crate::AnyAngleSearchError::InvalidGoal {
                 point: request.goal,
             });
+        };
+        let Some(start_v) = Vertex::from_point2(start) else {
+            return Err(crate::AnyAngleSearchError::InvalidStart { point: start });
+        };
+        let Some(goal_v) = Vertex::from_point2(goal) else {
+            return Err(crate::AnyAngleSearchError::InvalidGoal { point: goal });
         };
 
         if !is_vertex_valid(grid, start_v) {
-            return Err(crate::AnyAngleSearchError::InvalidStart {
-                point: request.start,
-            });
+            return Err(crate::AnyAngleSearchError::InvalidStart { point: start });
         }
         if !is_vertex_valid(grid, goal_v) {
-            return Err(crate::AnyAngleSearchError::InvalidGoal {
-                point: request.goal,
-            });
+            return Err(crate::AnyAngleSearchError::InvalidGoal { point: goal });
         }
 
         if start_v == goal_v {
             return crate::any_angle::found(
-                AnyAnglePath::from_points(vec![request.start, request.goal])
+                AnyAnglePath::from_points(vec![start, goal])
                     .expect("any-angle path contains at least one point"),
                 1,
             );
@@ -76,7 +79,7 @@ impl AnyAnglePathfinder for LazyThetaStar {
         let mut frontier = BinaryHeap::new();
         frontier.push(FrontierEntry {
             vertex: start_v,
-            f_cost: request.start.distance_to(request.goal),
+            f_cost: start.distance_to(goal),
         });
 
         while let Some(current_entry) = frontier.pop() {
@@ -88,7 +91,7 @@ impl AnyAnglePathfinder for LazyThetaStar {
             }
 
             if current_entry.f_cost
-                > g_costs[current_idx] + current_v.to_point2().distance_to(request.goal) + EPSILON
+                > g_costs[current_idx] + current_v.to_point2().distance_to(goal) + EPSILON
             {
                 continue;
             }
@@ -141,7 +144,7 @@ impl AnyAnglePathfinder for LazyThetaStar {
                     parents[neighbor_idx] = Some(candidate_parent_idx);
                     frontier.push(FrontierEntry {
                         vertex: neighbor_v,
-                        f_cost: candidate_g + neighbor_v.to_point2().distance_to(request.goal),
+                        f_cost: candidate_g + neighbor_v.to_point2().distance_to(goal),
                     });
                 }
             }
@@ -151,7 +154,7 @@ impl AnyAnglePathfinder for LazyThetaStar {
             return crate::any_angle::not_found(visited_nodes);
         }
 
-        let mut points = vec![request.goal];
+        let mut points = vec![goal];
         let mut current_idx = goal_idx;
         while current_idx != start_idx {
             let next_idx = parents[current_idx].unwrap();
@@ -169,9 +172,9 @@ impl AnyAnglePathfinder for LazyThetaStar {
         }
         if points
             .last()
-            .is_some_and(|last| request.start.distance_to(*last) > EPSILON)
+            .is_some_and(|last| start.distance_to(*last) > EPSILON)
         {
-            points.push(request.start);
+            points.push(start);
         }
         points.reverse();
 

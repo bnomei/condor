@@ -15,6 +15,7 @@ use crate::{
         AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult,
         has_line_of_sight,
     },
+    any_angle_geometry::canonicalize_grid_vertex,
     polygonal::Point2,
 };
 
@@ -28,31 +29,33 @@ impl AnyAnglePathfinder for ThetaStar {
     }
 
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
-        let Some(start_v) = Vertex::from_point2(request.start) else {
+        let Some(start) = canonicalize_grid_vertex(request.start) else {
             return Err(crate::AnyAngleSearchError::InvalidStart {
                 point: request.start,
             });
         };
-        let Some(goal_v) = Vertex::from_point2(request.goal) else {
+        let Some(goal) = canonicalize_grid_vertex(request.goal) else {
             return Err(crate::AnyAngleSearchError::InvalidGoal {
                 point: request.goal,
             });
+        };
+        let Some(start_v) = Vertex::from_point2(start) else {
+            return Err(crate::AnyAngleSearchError::InvalidStart { point: start });
+        };
+        let Some(goal_v) = Vertex::from_point2(goal) else {
+            return Err(crate::AnyAngleSearchError::InvalidGoal { point: goal });
         };
 
         if !is_vertex_valid(grid, start_v) {
-            return Err(crate::AnyAngleSearchError::InvalidStart {
-                point: request.start,
-            });
+            return Err(crate::AnyAngleSearchError::InvalidStart { point: start });
         }
         if !is_vertex_valid(grid, goal_v) {
-            return Err(crate::AnyAngleSearchError::InvalidGoal {
-                point: request.goal,
-            });
+            return Err(crate::AnyAngleSearchError::InvalidGoal { point: goal });
         }
 
         if start_v == goal_v {
             return crate::any_angle::found(
-                AnyAnglePath::from_points(vec![request.start, request.goal])
+                AnyAnglePath::from_points(vec![start, goal])
                     .expect("any-angle path contains at least one point"),
                 1,
             );
@@ -73,7 +76,7 @@ impl AnyAnglePathfinder for ThetaStar {
         let mut frontier = BinaryHeap::new();
         frontier.push(FrontierEntry {
             vertex: start_v,
-            f_cost: request.start.distance_to(request.goal),
+            f_cost: start.distance_to(goal),
         });
 
         while let Some(current_entry) = frontier.pop() {
@@ -81,7 +84,7 @@ impl AnyAnglePathfinder for ThetaStar {
             let current_idx = vertex_index(current_v, width);
 
             if current_entry.f_cost
-                > g_costs[current_idx] + current_v.to_point2().distance_to(request.goal) + 1e-9
+                > g_costs[current_idx] + current_v.to_point2().distance_to(goal) + 1e-9
             {
                 continue;
             }
@@ -105,7 +108,7 @@ impl AnyAnglePathfinder for ThetaStar {
                         parents[neighbor_idx] = Some(parent_idx);
                         frontier.push(FrontierEntry {
                             vertex: neighbor_v,
-                            f_cost: new_g + neighbor_v.to_point2().distance_to(request.goal),
+                            f_cost: new_g + neighbor_v.to_point2().distance_to(goal),
                         });
                     }
                 } else {
@@ -116,7 +119,7 @@ impl AnyAnglePathfinder for ThetaStar {
                         parents[neighbor_idx] = Some(current_idx);
                         frontier.push(FrontierEntry {
                             vertex: neighbor_v,
-                            f_cost: new_g + neighbor_v.to_point2().distance_to(request.goal),
+                            f_cost: new_g + neighbor_v.to_point2().distance_to(goal),
                         });
                     }
                 }
@@ -127,7 +130,7 @@ impl AnyAnglePathfinder for ThetaStar {
             return crate::any_angle::not_found(visited_nodes);
         }
 
-        let mut points = vec![request.goal];
+        let mut points = vec![goal];
         let mut curr_idx = goal_idx;
         while curr_idx != start_idx {
             let next_idx = parents[curr_idx].unwrap();
@@ -145,9 +148,9 @@ impl AnyAnglePathfinder for ThetaStar {
         }
         if points
             .last()
-            .is_some_and(|last| request.start.distance_to(*last) > 1e-9)
+            .is_some_and(|last| start.distance_to(*last) > 1e-9)
         {
-            points.push(request.start);
+            points.push(start);
         }
         points.reverse();
 
