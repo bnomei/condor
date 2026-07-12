@@ -19,7 +19,10 @@ use condor::{
     TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
     TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar, TopologicalFractureSearch,
     VisibilityGraph,
-    any_angle::{AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, load_any_angle_benchmark_pack},
+    any_angle::{
+        AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, load_any_angle_benchmark_pack,
+        load_any_angle_benchmark_pack_v1,
+    },
     benchmark_capture::resolve_estimate_coverage,
     benchmark_scenario_pack::{
         BenchmarkScenarioPack, load_atlas_scenario_pack,
@@ -43,6 +46,7 @@ const CONTINUOUS_STRESS_MANIFEST_PATH: &str = "fixtures/polygon_scene_stress_pac
 const ATLAS_MANIFEST_PATH: &str = "fixtures/atlas_scenario_pack_v0.toml";
 const NAVMESH_MANIFEST_PATH: &str = "fixtures/navmesh_benchmark_pack_v0.toml";
 const ANY_ANGLE_MANIFEST_PATH: &str = "fixtures/any_angle_benchmark_pack_v0.toml";
+const ANY_ANGLE_V1_MANIFEST_PATH: &str = "fixtures/any_angle_benchmark_pack_v1.toml";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackKind {
@@ -56,6 +60,7 @@ pub enum PackKind {
     Atlas,
     Navmesh,
     AnyAngle,
+    AnyAngleV1,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -265,6 +270,7 @@ fn parse_pack_kind(value: &str) -> Option<PackKind> {
         "atlas" | "moving-ai-atlas-v0-alpha" => Some(PackKind::Atlas),
         "navmesh" | "navmesh-benchmark-pack-v0-alpha" => Some(PackKind::Navmesh),
         "any-angle" | "any-angle-benchmark-pack-v0-alpha" => Some(PackKind::AnyAngle),
+        "any-angle-v1" | "any-angle-benchmark-pack-v1-alpha" => Some(PackKind::AnyAngleV1),
         _ => None,
     }
 }
@@ -281,6 +287,7 @@ fn pack_kind_name(pack_kind: PackKind) -> &'static str {
         PackKind::Atlas => "atlas",
         PackKind::Navmesh => "navmesh",
         PackKind::AnyAngle => "any-angle",
+        PackKind::AnyAngleV1 => "any-angle-v1",
     }
 }
 
@@ -296,11 +303,12 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
         PackKind::Atlas => ATLAS_MANIFEST_PATH,
         PackKind::Navmesh => NAVMESH_MANIFEST_PATH,
         PackKind::AnyAngle => ANY_ANGLE_MANIFEST_PATH,
+        PackKind::AnyAngleV1 => ANY_ANGLE_V1_MANIFEST_PATH,
     }
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|community-derived|story-grid-lab|story-weighted-lab|continuous|continuous-stress|atlas|navmesh|any-angle] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|community-derived|story-grid-lab|story-weighted-lab|continuous|continuous-stress|atlas|navmesh|any-angle|any-angle-v1] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -370,7 +378,23 @@ pub fn capture_report(
         }
         PackKind::AnyAngle => {
             let pack = load_any_angle_benchmark_pack()?;
-            capture_any_angle_report_for_pack(algorithm, pack, criterion_root, output_path)
+            capture_any_angle_report_for_pack(
+                algorithm,
+                pack,
+                ANY_ANGLE_MANIFEST_PATH,
+                criterion_root,
+                output_path,
+            )
+        }
+        PackKind::AnyAngleV1 => {
+            let pack = load_any_angle_benchmark_pack_v1()?;
+            capture_any_angle_report_for_pack(
+                algorithm,
+                pack,
+                ANY_ANGLE_V1_MANIFEST_PATH,
+                criterion_root,
+                output_path,
+            )
         }
     }
 }
@@ -590,6 +614,7 @@ fn capture_navmesh_report_for_pack(
 fn capture_any_angle_report_for_pack(
     algorithm: AlgorithmKind,
     pack: AnyAngleBenchmarkPack,
+    manifest_path: &str,
     criterion_root: &Path,
     output_path: &Path,
 ) -> Result<(), Box<dyn Error>> {
@@ -649,7 +674,7 @@ fn capture_any_angle_report_for_pack(
         benchmark_command: BENCHMARK_COMMAND.to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id: pack.pack_id,
-        manifest_path: ANY_ANGLE_MANIFEST_PATH.to_string(),
+        manifest_path: manifest_path.to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
         scenarios,
     };
@@ -669,6 +694,7 @@ fn pack_id_for_kind(pack_kind: PackKind) -> Result<String, Box<dyn Error>> {
         PackKind::ContinuousStress => Ok(load_polygon_scene_stress_pack()?.pack_id),
         PackKind::Navmesh => Ok(load_navmesh_benchmark_pack()?.pack_id),
         PackKind::AnyAngle => Ok(load_any_angle_benchmark_pack()?.pack_id),
+        PackKind::AnyAngleV1 => Ok(load_any_angle_benchmark_pack_v1()?.pack_id),
     }
 }
 
@@ -761,7 +787,7 @@ impl AlgorithmKind {
             PackKind::Weighted | PackKind::StoryWeightedLab => Self::Dijkstra,
             PackKind::Continuous | PackKind::ContinuousStress => Self::VisibilityGraph,
             PackKind::Navmesh => Self::TRAStar,
-            PackKind::AnyAngle => Self::ThetaStar,
+            PackKind::AnyAngle | PackKind::AnyAngleV1 => Self::ThetaStar,
         }
     }
 
@@ -812,7 +838,7 @@ impl AlgorithmKind {
                         | Self::TRAStarWaypointDatabasePolicyProfileV1
                 )
             }
-            PackKind::AnyAngle => {
+            PackKind::AnyAngle | PackKind::AnyAngleV1 => {
                 matches!(self, Self::ThetaStar | Self::LazyThetaStar | Self::Anya)
             }
         }

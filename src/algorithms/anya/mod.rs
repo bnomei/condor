@@ -241,23 +241,24 @@ fn reconstruct_path(
         return points;
     };
     let terminal = arena.get(goal_id);
-    let (probe, _) = best_interval_goal_candidate(
+    if let Some((probe, _)) = best_interval_goal_candidate(
+        grid,
         terminal.root,
         terminal.root_g,
         terminal.row as f64,
         terminal.left,
         terminal.right,
         goal,
-    );
-    if !approximately_equal(probe.x, goal.x) || !approximately_equal(probe.y, goal.y) {
-        if segment_legal(grid, probe, goal) {
+    ) {
+        let probe_differs_from_goal =
+            !approximately_equal(probe.x, goal.x) || !approximately_equal(probe.y, goal.y);
+        let needs_probe_waypoint = (probe_differs_from_goal && segment_legal(grid, probe, goal))
+            || (!segment_legal(grid, terminal.root, goal)
+                && segment_legal(grid, terminal.root, probe)
+                && segment_legal(grid, probe, goal));
+        if needs_probe_waypoint {
             points.push(probe);
         }
-    } else if !segment_legal(grid, terminal.root, goal)
-        && segment_legal(grid, terminal.root, probe)
-        && segment_legal(grid, probe, goal)
-    {
-        points.push(probe);
     }
 
     let mut current = Some(goal_id);
@@ -276,11 +277,11 @@ fn reconstruct_path(
         points.push(start);
     }
     points.reverse();
-    simplify_collinear(&mut points);
+    simplify_collinear(grid, &mut points);
     points
 }
 
-fn simplify_collinear(points: &mut Vec<Point2>) {
+fn simplify_collinear(grid: &Grid, points: &mut Vec<Point2>) {
     if points.len() < 3 {
         return;
     }
@@ -290,9 +291,10 @@ fn simplify_collinear(points: &mut Vec<Point2>) {
         let prev = simplified[simplified.len() - 1];
         let current = points[idx];
         let next = points[idx + 1];
-        if !are_collinear(prev, current, next) {
-            simplified.push(current);
+        if are_collinear(prev, current, next) && segment_legal(grid, prev, next) {
+            continue;
         }
+        simplified.push(current);
     }
     simplified.push(*points.last().expect("non-empty"));
     *points = simplified;
@@ -310,6 +312,67 @@ fn are_collinear(a: Point2, b: Point2, c: Point2) -> bool {
 mod tests {
     use super::*;
     use crate::{grid::Cell, point::Point};
+
+    #[test]
+    fn legality_aware_collinear_simplification_retains_checkerboard_corners() {
+        let mut points = vec![
+            Point2::new(0.0, 0.0),
+            Point2::new(1.0, 1.0),
+            Point2::new(2.0, 2.0),
+            Point2::new(3.0, 3.0),
+            Point2::new(4.0, 4.0),
+        ];
+        let mut grid = Grid::new(5, 5).expect("grid");
+        for (x, y) in [
+            (1, 0),
+            (3, 0),
+            (0, 1),
+            (2, 1),
+            (4, 1),
+            (1, 2),
+            (3, 2),
+            (0, 3),
+            (2, 3),
+            (4, 3),
+            (1, 4),
+            (3, 4),
+        ] {
+            grid.set_cell(Point::new(x, y), Cell::Blocked)
+                .expect("block");
+        }
+        simplify_collinear(&grid, &mut points);
+        assert_eq!(
+            points.len(),
+            5,
+            "must retain corner waypoints, got {points:?}"
+        );
+    }
+
+    #[test]
+    fn forbidden_pinch_matches_oracle_cost() {
+        use crate::{
+            algorithms::any_angle_visibility_graph::AnyAngleVisibilityGraphOracle,
+            any_angle::load_any_angle_correctness_pack, any_angle_geometry::approximately_equal,
+        };
+
+        let pack = load_any_angle_correctness_pack().expect("pack");
+        let scenario = pack
+            .scenarios
+            .iter()
+            .find(|s| s.scenario_id == "aa-forbidden-pinch")
+            .expect("pinch scenario");
+        let oracle = AnyAngleVisibilityGraphOracle
+            .search(&scenario.grid, scenario.request)
+            .expect("valid");
+        let result = Anya
+            .search(&scenario.grid, scenario.request)
+            .expect("valid");
+
+        assert!(result.is_found());
+        let oracle_cost = oracle.path().expect("oracle").cost();
+        let anya_cost = result.path().expect("anya").cost();
+        assert!(approximately_equal(anya_cost, oracle_cost));
+    }
 
     #[test]
     fn fully_blocked_grid_matches_oracle_reachability() {

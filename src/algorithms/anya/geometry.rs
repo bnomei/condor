@@ -5,8 +5,8 @@ use std::cmp::Ordering;
 use crate::{
     Grid,
     any_angle_geometry::{
-        approximately_equal, canonicalize_grid_vertex, is_endpoint_valid, quadrant_occupancy,
-        retain_as_corner, sampling_segment_is_legal, validate_sampling_path,
+        approximately_equal, canonicalize_grid_vertex, is_endpoint_valid, retain_as_corner,
+        sampling_segment_is_legal, validate_sampling_path,
     },
     polygonal::Point2,
 };
@@ -56,6 +56,7 @@ pub fn compare_f64_total(left: f64, right: f64) -> Ordering {
 /// Admissible lower bound for an interval state.
 #[must_use]
 pub fn interval_state_key(
+    grid: &Grid,
     root: Point2,
     root_g: f64,
     row: f64,
@@ -66,52 +67,103 @@ pub fn interval_state_key(
     if !root_g.is_finite() {
         return f64::INFINITY;
     }
-    let best_p = minimizing_point_on_interval(root, row, left, right, goal);
+    let Some(best_p) = minimizing_legal_point_on_interval(grid, root, row, left, right, goal)
+    else {
+        return f64::INFINITY;
+    };
     root_g + root.distance_to(best_p) + best_p.distance_to(goal)
 }
 
 /// Best point on `[left,right]` at `row` for a final leg to `goal` after reaching `root`.
 #[must_use]
 pub fn best_interval_goal_candidate(
+    grid: &Grid,
     root: Point2,
     root_g: f64,
     row: f64,
     left: f64,
     right: f64,
     goal: Point2,
-) -> (Point2, f64) {
-    let best_p = minimizing_point_on_interval(root, row, left, right, goal);
+) -> Option<(Point2, f64)> {
+    let best_p = minimizing_legal_point_on_interval(grid, root, row, left, right, goal)?;
     let cost = root_g + root.distance_to(best_p) + best_p.distance_to(goal);
-    (best_p, cost)
+    Some((best_p, cost))
 }
 
-fn minimizing_point_on_interval(
+/// Maximal open horizontal span from `corner`, clipped to `[clip_left, clip_right]`.
+#[must_use]
+pub fn visible_flat_span_from_corner(
+    grid: &Grid,
+    corner: Point2,
+    clip_left: f64,
+    clip_right: f64,
+) -> Option<(f64, f64)> {
+    let row_y = corner.y;
+    let cx = corner.x.round() as i32;
+    let left_bound = clip_left.round() as i32;
+    let right_bound = clip_right.round() as i32;
+
+    let mut lo = cx;
+    while lo > left_bound {
+        let prev = Point2::new((lo - 1) as f64, row_y);
+        if !segment_legal(grid, corner, prev) {
+            break;
+        }
+        lo -= 1;
+    }
+
+    let mut hi = cx;
+    while hi < right_bound {
+        let next = Point2::new((hi + 1) as f64, row_y);
+        if !segment_legal(grid, corner, next) {
+            break;
+        }
+        hi += 1;
+    }
+
+    let left = (lo as f64).max(clip_left);
+    let right = (hi as f64).min(clip_right);
+    if right + 1e-12 < left {
+        None
+    } else {
+        Some((left, right))
+    }
+}
+
+fn minimizing_legal_point_on_interval(
+    grid: &Grid,
     root: Point2,
     row: f64,
     left: f64,
     right: f64,
     goal: Point2,
-) -> Point2 {
-    let mut best = Point2::new(left, row);
-    let mut best_cost = point_goal_cost(root, best, goal);
+) -> Option<Point2> {
+    let mut best: Option<Point2> = None;
+    let mut best_cost = f64::INFINITY;
 
-    let right_point = Point2::new(right, row);
-    let right_cost = point_goal_cost(root, right_point, goal);
-    if right_cost < best_cost {
-        best = right_point;
-        best_cost = right_cost;
-    }
+    let mut consider = |candidate: Point2| {
+        if candidate.x + 1e-12 < left || candidate.x > right + 1e-12 {
+            return;
+        }
+        if !segment_legal(grid, root, candidate) {
+            return;
+        }
+        let cost = point_goal_cost(root, candidate, goal);
+        if cost < best_cost {
+            best = Some(candidate);
+            best_cost = cost;
+        }
+    };
+
+    consider(Point2::new(left, row));
+    consider(Point2::new(right, row));
 
     if !approximately_equal(root.y, goal.y) {
         let t = (row - root.y) / (goal.y - root.y);
         if t.is_finite() && (0.0..=1.0).contains(&t) {
             let x = root.x + t * (goal.x - root.x);
-            if x >= left - 1e-12 && x <= right + 1e-12 {
-                let candidate = Point2::new(x.clamp(left, right), row);
-                let cost = point_goal_cost(root, candidate, goal);
-                if cost < best_cost {
-                    best = candidate;
-                }
+            if right + 1e-12 >= left {
+                consider(Point2::new(x.clamp(left, right), row));
             }
         }
     }
@@ -205,25 +257,6 @@ pub fn validate_path(grid: &Grid, points: &[Point2]) -> bool {
     validate_sampling_path(grid, points)
 }
 
-/// Whether pinch classification differs across integer vertices in `[left,right]` on `row`.
-pub fn split_points_for_pinch_change(grid: &Grid, row: i32, left: i32, right: i32) -> Vec<i32> {
-    let mut splits = Vec::new();
-    if left >= right {
-        return splits;
-    }
-    let mut prev = quadrant_occupancy(grid, left, row);
-    for x in (left + 1)..=right {
-        let next = quadrant_occupancy(grid, x, row);
-        if next.has_forbidden_pinch_mask() != prev.has_forbidden_pinch_mask()
-            || next.blocked_count() != prev.blocked_count()
-        {
-            splits.push(x);
-        }
-        prev = next;
-    }
-    splits
-}
-
 /// Canonicalize and validate request endpoints.
 pub fn parse_request(
     grid: &Grid,
@@ -257,7 +290,7 @@ pub fn is_turn_candidate(grid: &Grid, vx: i32, vy: i32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::polygonal::Point2;
+    use crate::{Grid, grid::Cell, point::Point, polygonal::Point2};
 
     #[test]
     fn project_cone_from_root_on_row_reaches_adjacent_rows() {
@@ -265,5 +298,106 @@ mod tests {
         let projected = project_cone_to_row(root, 0.0, 0.0, 63.0, 1.0).expect("projection");
         assert!(projected.0 <= 0.0 + 1e-9);
         assert!(projected.1 >= 63.0 - 1e-9);
+    }
+
+    #[test]
+    fn checkerboard_direct_diagonal_is_illegal() {
+        let mut grid = Grid::new(5, 5).expect("grid");
+        for (x, y) in [
+            (1, 0),
+            (3, 0),
+            (0, 1),
+            (2, 1),
+            (4, 1),
+            (1, 2),
+            (3, 2),
+            (0, 3),
+            (2, 3),
+            (4, 3),
+            (1, 4),
+            (3, 4),
+        ] {
+            grid.set_cell(Point::new(x, y), Cell::Blocked)
+                .expect("block");
+        }
+        assert!(!segment_legal(
+            &grid,
+            Point2::new(0.0, 0.0),
+            Point2::new(4.0, 4.0)
+        ));
+    }
+
+    #[test]
+    fn staircase_concave_witness_segments_are_legal() {
+        let mut grid = Grid::new(6, 4).expect("grid");
+        for (x, y) in [
+            (1, 0),
+            (2, 0),
+            (2, 1),
+            (3, 1),
+            (4, 1),
+            (4, 2),
+            (5, 2),
+            (5, 3),
+        ] {
+            grid.set_cell(Point::new(x, y), Cell::Blocked)
+                .expect("block");
+        }
+        let pts = [
+            Point2::new(0.0, 3.0),
+            Point2::new(2.0, 1.0),
+            Point2::new(3.0, 1.0),
+            Point2::new(5.0, 0.0),
+        ];
+        for pair in pts.windows(2) {
+            assert!(
+                segment_legal(&grid, pair[0], pair[1]),
+                "{:?} -> {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+        assert!(is_turn_candidate(&grid, 2, 1));
+        assert!(is_turn_candidate(&grid, 3, 1));
+        assert!(segment_legal(
+            &grid,
+            Point2::new(0.0, 3.0),
+            Point2::new(2.0, 1.0)
+        ));
+    }
+
+    #[test]
+    fn forbidden_pinch_corner_geometry() {
+        let mut grid = Grid::new(4, 4).expect("grid");
+        grid.set_cell(Point::new(1, 1), Cell::Blocked)
+            .expect("block");
+        grid.set_cell(Point::new(2, 2), Cell::Blocked)
+            .expect("block");
+
+        assert!(segment_legal(
+            &grid,
+            Point2::new(0.0, 0.0),
+            Point2::new(1.0, 2.0)
+        ));
+        assert!(segment_legal(
+            &grid,
+            Point2::new(1.0, 2.0),
+            Point2::new(2.0, 3.0)
+        ));
+        assert!(is_turn_candidate(&grid, 1, 2));
+
+        let key = interval_state_key(
+            &grid,
+            Point2::new(1.0, 2.0),
+            2.0_f64.sqrt(),
+            2.0,
+            1.0,
+            3.0,
+            Point2::new(3.0, 3.0),
+        );
+        assert!(
+            key < 5.0,
+            "turn key should beat suboptimal detour, got {key}"
+        );
     }
 }

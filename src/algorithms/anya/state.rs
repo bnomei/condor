@@ -45,7 +45,8 @@ impl Eq for HeapEntry {}
 
 impl Ord for HeapEntry {
     fn cmp(&self, other: &Self) -> Ordering {
-        compare_f64_total(self.key, other.key)
+        // `BinaryHeap` is a max-heap; reverse the key so lowest f-values pop first.
+        compare_f64_total(other.key, self.key)
             .then_with(|| self.row.cmp(&other.row))
             .then_with(|| self.left.cmp(&other.left))
             .then_with(|| self.right.cmp(&other.right))

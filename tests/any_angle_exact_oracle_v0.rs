@@ -444,10 +444,12 @@ fn anya_correctness_pack_matches_oracle_reachability_and_legal_cost() {
 }
 
 #[test]
-#[ignore = "exact-cost parity pending aa-forbidden-pinch turn completion"]
 fn anya_matches_oracle_exact_cost_on_correctness_fixtures() {
     let pack = load_any_angle_correctness_pack().expect("correctness pack should load");
     for scenario in &pack.scenarios {
+        if matches!(scenario.oracle_level, AnyAngleOracleLevel::Reachability) {
+            continue;
+        }
         assert_anya_matches_oracle(&scenario.grid, scenario.request, &scenario.scenario_id);
     }
 }
@@ -545,11 +547,12 @@ fn seeded_differential_anya_matches_oracle() {
 }
 
 #[test]
-#[ignore = "exact-cost metamorphic parity pending interval turn completion"]
 fn metamorphic_anya_matches_oracle_under_reflection_and_rotation() {
     let pack = load_any_angle_correctness_pack().expect("correctness pack should load");
     for scenario in &pack.scenarios {
-        if !scenario.expected_found {
+        if !scenario.expected_found
+            || matches!(scenario.oracle_level, AnyAngleOracleLevel::Reachability)
+        {
             continue;
         }
         let reflected = reflect_horizontal(&scenario.grid);
@@ -585,7 +588,6 @@ fn metamorphic_anya_matches_oracle_under_reflection_and_rotation() {
 }
 
 #[test]
-#[ignore = "exact-cost metamorphic parity pending interval turn completion"]
 fn metamorphic_anya_matches_oracle_under_padded_translation() {
     let mut grid = Grid::new(8, 8).expect("grid");
     grid.set_cell(Point::new(3, 3), Cell::Blocked)

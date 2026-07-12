@@ -9,7 +9,7 @@ use super::{
     diagnostics::AnyaDiagnostics,
     geometry::{
         IntervalKind, best_interval_goal_candidate, interval_state_key, is_turn_candidate,
-        project_cone_to_row, segment_legal, split_points_for_pinch_change,
+        project_cone_to_row, segment_legal, visible_flat_span_from_corner,
     },
     runs::{RowRun, RowRunIndex},
     state::{HeapEntry, IntervalState, StateArena, StateId, heap_entry_for},
@@ -82,15 +82,18 @@ fn try_goal_via_interval_point(
     state_id: StateId,
     state: &IntervalState,
 ) {
-    let (probe, cost) = best_interval_goal_candidate(
+    let Some((probe, cost)) = best_interval_goal_candidate(
+        ctx.grid,
         state.root,
         state.root_g,
         state.row as f64,
         state.left,
         state.right,
         ctx.goal,
-    );
-    if !segment_legal(ctx.grid, state.root, probe) || !segment_legal(ctx.grid, probe, ctx.goal) {
+    ) else {
+        return;
+    };
+    if !segment_legal(ctx.grid, probe, ctx.goal) {
         return;
     }
     record_goal(ctx, state_id, cost);
@@ -134,24 +137,30 @@ fn project_to_row(
         let Some(span) = intersect_spans(cone_left, cone_right, run.left, run.right) else {
             continue;
         };
-        for sub in split_span(ctx.grid, target_row, span) {
-            push_interval(
-                ctx,
-                predecessor,
-                IntervalState {
-                    row: target_row,
-                    left: sub.left,
-                    right: sub.right,
-                    root: state.root,
-                    root_g: state.root_g,
-                    predecessor: Some(predecessor),
-                    kind: IntervalKind::Cone,
-                    generation: 0,
-                },
-            );
-            ctx.diagnostics.cone_successors += 1;
-            emit_turn_corners_in_span(ctx, predecessor, state, target_row, sub.left, sub.right);
-        }
+        push_interval(
+            ctx,
+            predecessor,
+            IntervalState {
+                row: target_row,
+                left: span.left,
+                right: span.right,
+                root: state.root,
+                root_g: state.root_g,
+                predecessor: Some(predecessor),
+                kind: IntervalKind::Cone,
+                generation: 0,
+            },
+        );
+        ctx.diagnostics.cone_successors += 1;
+        emit_turn_corners_in_span(
+            ctx,
+            predecessor,
+            state,
+            target_row,
+            span.left,
+            span.right,
+            TurnSpanMode::Projected,
+        );
     }
 }
 
@@ -160,7 +169,23 @@ fn emit_turn_successors(
     predecessor: StateId,
     state: &IntervalState,
 ) {
-    emit_turn_corners_in_span(ctx, predecessor, state, state.row, state.left, state.right);
+    emit_turn_corners_in_span(
+        ctx,
+        predecessor,
+        state,
+        state.row,
+        state.left,
+        state.right,
+        TurnSpanMode::Horizontal,
+    );
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TurnSpanMode {
+    /// Clip to the projected cone interval on the target row.
+    Projected,
+    /// Walk along the row from the corner using segment legality.
+    Horizontal,
 }
 
 fn emit_turn_corners_in_span(
@@ -170,10 +195,38 @@ fn emit_turn_corners_in_span(
     row: i32,
     left: f64,
     right: f64,
+    span_mode: TurnSpanMode,
 ) {
-    let vx_left = left.round() as i32;
-    let vx_right = right.round() as i32;
-    for vx in vx_left..=vx_right {
+    let span_left = left.round() as i32;
+    let span_right = right.round() as i32;
+    let mut corner_xs = Vec::new();
+    let mut consider_corner = |vx: i32| {
+        if vx < span_left || vx > span_right {
+            let corner = Point2::new(vx as f64, row as f64);
+            if !segment_legal(ctx.grid, parent.root, corner) {
+                return;
+            }
+        }
+        if !corner_xs.contains(&vx) {
+            corner_xs.push(vx);
+        }
+    };
+    for vx in span_left..=span_right {
+        consider_corner(vx);
+    }
+    if span_mode == TurnSpanMode::Projected {
+        for run in ctx.runs.runs_on_row(row) {
+            for vx in run.left.round() as i32..=run.right.round() as i32 {
+                if !is_turn_candidate(ctx.grid, vx, row) {
+                    continue;
+                }
+                consider_corner(vx);
+            }
+        }
+    }
+    corner_xs.sort_unstable();
+    corner_xs.dedup();
+    for vx in corner_xs {
         if !is_turn_candidate(ctx.grid, vx, row) {
             continue;
         }
@@ -185,8 +238,19 @@ fn emit_turn_corners_in_span(
         let Some(run) = ctx.runs.run_containing(corner) else {
             continue;
         };
-        let flat_left = parent.left.max(run.left).max(left);
-        let flat_right = parent.right.min(run.right).min(right);
+        let clip_left = match span_mode {
+            TurnSpanMode::Projected => run.left,
+            TurnSpanMode::Horizontal => parent.left.max(run.left).max(left),
+        };
+        let clip_right = match span_mode {
+            TurnSpanMode::Projected => run.right,
+            TurnSpanMode::Horizontal => parent.right.min(run.right).min(right),
+        };
+        let Some((flat_left, flat_right)) =
+            visible_flat_span_from_corner(ctx.grid, corner, clip_left, clip_right)
+        else {
+            continue;
+        };
         if flat_right + 1e-12 < flat_left {
             continue;
         }
@@ -208,37 +272,6 @@ fn emit_turn_corners_in_span(
     }
 }
 
-fn split_span(grid: &Grid, row: i32, span: IntervalSpan) -> Vec<IntervalSpan> {
-    let left = span.left.round() as i32;
-    let right = span.right.round() as i32;
-    let mut bounds = vec![left];
-    bounds.extend(split_points_for_pinch_change(grid, row, left, right));
-    for x in left..=right {
-        if is_turn_candidate(grid, x, row) {
-            bounds.push(x);
-        }
-    }
-    bounds.sort_unstable();
-    bounds.dedup();
-    bounds.push(right + 1);
-
-    let mut out = Vec::new();
-    for window in bounds.windows(2) {
-        let sub_left = window[0] as f64;
-        let sub_right = (window[1] - 1) as f64;
-        if sub_right + 1e-12 >= sub_left {
-            out.push(IntervalSpan {
-                left: sub_left.max(span.left),
-                right: sub_right.min(span.right),
-            });
-        }
-    }
-    if out.is_empty() {
-        out.push(span);
-    }
-    out
-}
-
 fn intersect_spans(a0: f64, a1: f64, b0: f64, b1: f64) -> Option<IntervalSpan> {
     let left = if a0.is_finite() { a0.max(b0) } else { b0 };
     let right = if a1.is_finite() { a1.min(b1) } else { b1 };
@@ -250,7 +283,7 @@ fn intersect_spans(a0: f64, a1: f64, b0: f64, b1: f64) -> Option<IntervalSpan> {
 
 pub fn push_interval(ctx: &mut SuccessorContext<'_>, _predecessor: StateId, state: IntervalState) {
     ctx.diagnostics.generated += 1;
-    if !state.root_g.is_finite() {
+    if !state.root_g.is_finite() || state.right + 1e-12 < state.left {
         return;
     }
 
@@ -273,6 +306,7 @@ pub fn push_interval(ctx: &mut SuccessorContext<'_>, _predecessor: StateId, stat
     apply_same_root_dominance(ctx, &state);
 
     let key_f = interval_state_key(
+        ctx.grid,
         state.root,
         state.root_g,
         state.row as f64,
