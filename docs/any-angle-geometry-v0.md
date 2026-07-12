@@ -29,7 +29,9 @@ Free space is therefore the closed world rectangle minus blocked-cell interiors.
 - v0 requests use **integer grid vertices**: coordinates `(vx, vy)` with
   `vx ∈ {0,…,width}` and `vy ∈ {0,…,height}`.
 - A coordinate is a legal grid vertex when it is finite, non-negative, within
-  `1e-9` of an integer, and inside the inclusive vertex bounds above.
+  `1e-9` of an integer, and inside the inclusive vertex bounds above. Accepted
+  near-integer coordinates are canonicalized to their rounded grid vertex before
+  search and endpoint-equality checks.
 - Invalid start or invalid goal are explicit contract errors, distinct from
   reachable no-path outcomes.
 - Path cost is the sum of Euclidean lengths of consecutive vertices.
@@ -51,7 +53,10 @@ cell occupancy; floating point is reserved for distances and tolerances.
 ### 3.2 Boundary following
 
 A segment may run along a blocked-cell boundary (including world edges) because
-boundary points are not interior points.
+boundary points are not interior points. Axis-aligned interior pinch checks are
+suppressed on vertices where the segment is following the shared boundary of two
+blocked cells on the same row or column; legality therefore does not depend on
+whether that boundary vertex appears as an explicit waypoint.
 
 ### 3.3 Single-corner touch
 
@@ -92,7 +97,11 @@ v0 matches the public Theta* vertex policy:
 - finite, non-negative, grid-aligned coordinates within inclusive vertex bounds;
 - no additional walkability filter beyond the bounds check.
 
-Unreachable but valid endpoints return explicit no-path results.
+Unreachable but valid endpoints return explicit no-path results. Under the
+current v0 boundary-following rules, exhaustive 2×2 mask testing has not found
+any valid vertex pair that is oracle-disconnected; `expected_found = false`
+fixtures remain reserved for future contract tightening or larger adversarial
+maps.
 
 ## 5. Floating comparison policy
 
@@ -126,8 +135,13 @@ The v0 exact oracle builds a conservative visibility graph:
    predecessor tie-breaking on lower node index.
 
 Differential tests compare this oracle against
-`AnyAngleSamplingReferenceOracle`, which uses uniform interior sampling plus
-the same pinch rules but does not share the rectangle-clipping implementation.
+`AnyAngleSamplingReferenceOracle`, which uses grid DDA traversal for blocked
+interiors plus the same pinch rules but does not share the bbox/rectangle-clipping
+implementation.
+
+Correctness fixtures may set `production_no_path = true` on **reachable** scenarios
+to record that production Theta* reports no path while the oracle finds one.
+Unreachable scenarios use `expected_found = false` without that flag.
 
 When geometry is ambiguous, the oracle retains candidates or rejects a claimed
 optimum; it never optimistically prunes.

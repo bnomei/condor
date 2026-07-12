@@ -92,7 +92,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let output = render_manifest(&pack.pack_id, &captured);
     validate_any_angle_correctness_pack_manifest(&output)?;
     if write_mode {
-        fs::write(&manifest_path, &output)?;
+        let temp_path = manifest_path.with_extension("toml.tmp");
+        fs::write(&temp_path, &output)?;
+        validate_any_angle_correctness_pack_manifest(&fs::read_to_string(&temp_path)?)?;
+        fs::rename(&temp_path, &manifest_path)?;
         println!(
             "wrote oracle-verified manifest to {}",
             manifest_path.display()

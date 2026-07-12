@@ -27,10 +27,17 @@ pub fn is_grid_vertex_coordinate(value: f64) -> bool {
 /// Parses a grid vertex from continuous coordinates.
 #[must_use]
 pub fn parse_grid_vertex(point: Point2) -> Option<(usize, usize)> {
+    let canonical = canonicalize_grid_vertex(point)?;
+    Some((canonical.x as usize, canonical.y as usize))
+}
+
+/// Rounds a near-integer coordinate to its canonical grid vertex.
+#[must_use]
+pub fn canonicalize_grid_vertex(point: Point2) -> Option<Point2> {
     if !is_grid_vertex_coordinate(point.x) || !is_grid_vertex_coordinate(point.y) {
         return None;
     }
-    Some((point.x.round() as usize, point.y.round() as usize))
+    Some(Point2::new(point.x.round(), point.y.round()))
 }
 
 /// v0 endpoint validity: finite grid-aligned vertex inside inclusive bounds.
@@ -251,6 +258,12 @@ pub fn retained_turning_corners(grid: &Grid) -> Vec<Point2> {
 /// Independent segment legality predicate for the v0 any-angle domain.
 #[must_use]
 pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
+    let Some(start) = canonicalize_grid_vertex(start) else {
+        return false;
+    };
+    let Some(end) = canonicalize_grid_vertex(end) else {
+        return false;
+    };
     if !is_endpoint_valid(grid, start) || !is_endpoint_valid(grid, end) {
         return false;
     }
@@ -265,22 +278,28 @@ pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     !segment_has_interior_pinch_violation(grid, start, end)
 }
 
-/// Independent sampling-based segment legality for differential reference tests.
+/// Independent DDA-based segment legality for differential reference tests.
 ///
-/// Uses uniform interior samples and integer pinch checks. It does not share
-/// the rectangle-clipping implementation with [`segment_is_legal`].
+/// Uses grid DDA traversal for blocked interiors and the same pinch rules as
+/// [`segment_is_legal`], but does not share the bbox/rectangle-clipping path.
 #[must_use]
 pub fn sampling_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
+    let Some(start) = canonicalize_grid_vertex(start) else {
+        return false;
+    };
+    let Some(end) = canonicalize_grid_vertex(end) else {
+        return false;
+    };
     if !is_endpoint_valid(grid, start) || !is_endpoint_valid(grid, end) {
         return false;
     }
     if approximately_equal(start.x, end.x) && approximately_equal(start.y, end.y) {
         return true;
     }
-    if sampling_segment_crosses_blocked_interior(grid, start, end) {
+    if reference_segment_crosses_blocked_interior(grid, start, end) {
         return false;
     }
-    !sampling_segment_has_interior_pinch_violation(grid, start, end)
+    !segment_has_interior_pinch_violation(grid, start, end)
 }
 
 /// Validates a polyline with the sampling reference predicate.
@@ -451,78 +470,166 @@ fn pinch_violation_at_vertex(grid: &Grid, vx: i32, vy: i32, dx: i32, dy: i32) ->
         return mask.has_forbidden_pinch_mask();
     }
     if dy == 0 && dx != 0 {
-        return quadrant_cell_is_blocked(grid, vx - 1, vy)
-            && quadrant_cell_is_blocked(grid, vx, vy);
-    }
-    if dx == 0 && dy != 0 {
-        return quadrant_cell_is_blocked(grid, vx - 1, vy)
-            && quadrant_cell_is_blocked(grid, vx - 1, vy - 1);
-    }
-    false
-}
-
-fn sampling_segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
-    const SAMPLES: usize = 64;
-    let dx = end.x - start.x;
-    let dy = end.y - start.y;
-    for step in 1..SAMPLES {
-        let t = step as f64 / SAMPLES as f64;
-        let x = start.x + t * dx;
-        let y = start.y + t * dy;
-        if point_in_blocked_cell_open_interior(grid, x, y) {
-            return true;
+        if axis_aligned_horizontal_boundary_following(grid, vx, vy) {
+            return false;
         }
-    }
-    false
-}
-
-fn point_in_blocked_cell_open_interior(grid: &Grid, x: f64, y: f64) -> bool {
-    let cx = x.floor() as i32;
-    let cy = y.floor() as i32;
-    if !cell_is_blocked(grid, cx, cy) {
-        return false;
-    }
-    let min_x = cx as f64;
-    let min_y = cy as f64;
-    x > min_x && x < min_x + 1.0 && y > min_y && y < min_y + 1.0
-}
-
-fn sampling_segment_has_interior_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
-    let (x0, y0) = (start.x.round() as i32, start.y.round() as i32);
-    let (x1, y1) = (end.x.round() as i32, end.y.round() as i32);
-    let dx = x1 - x0;
-    let dy = y1 - y0;
-
-    let gcd = gcd_i32(dx.abs(), dy.abs()).max(1);
-    let step_x = dx / gcd;
-    let step_y = dy / gcd;
-
-    let mut vx = x0;
-    let mut vy = y0;
-    for step in 0..=gcd {
-        if step != 0 && step != gcd && sampling_pinch_violation_at_vertex(grid, vx, vy, dx, dy) {
-            return true;
-        }
-        if step < gcd {
-            vx += step_x;
-            vy += step_y;
-        }
-    }
-    false
-}
-
-fn sampling_pinch_violation_at_vertex(grid: &Grid, vx: i32, vy: i32, dx: i32, dy: i32) -> bool {
-    let mask = quadrant_occupancy(grid, vx, vy);
-    if dx != 0 && dy != 0 {
-        return mask.has_forbidden_pinch_mask();
-    }
-    if dy == 0 && dx != 0 {
         return mask.southwest && mask.southeast;
     }
     if dx == 0 && dy != 0 {
+        if axis_aligned_vertical_boundary_following(grid, vx, vy) {
+            return false;
+        }
         return mask.southwest && mask.northwest;
     }
     false
+}
+
+/// Whether a horizontal segment at `y = vy` is following blocked-cell boundaries.
+fn axis_aligned_horizontal_boundary_following(grid: &Grid, vx: i32, vy: i32) -> bool {
+    let south_boundary =
+        quadrant_cell_is_blocked(grid, vx - 1, vy) && quadrant_cell_is_blocked(grid, vx, vy);
+    let north_boundary = quadrant_cell_is_blocked(grid, vx - 1, vy - 1)
+        && quadrant_cell_is_blocked(grid, vx, vy - 1);
+    south_boundary || north_boundary
+}
+
+/// Whether a vertical segment at `x = vx` is following blocked-cell boundaries.
+fn axis_aligned_vertical_boundary_following(grid: &Grid, vx: i32, vy: i32) -> bool {
+    let west_boundary =
+        quadrant_cell_is_blocked(grid, vx, vy - 1) && quadrant_cell_is_blocked(grid, vx, vy);
+    let east_boundary = quadrant_cell_is_blocked(grid, vx - 1, vy - 1)
+        && quadrant_cell_is_blocked(grid, vx - 1, vy);
+    west_boundary || east_boundary
+}
+
+fn reference_segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
+    for (cx, cy) in dda_traverse_cells(start, end) {
+        if !cell_is_blocked(grid, cx, cy) {
+            continue;
+        }
+        if reference_segment_hits_cell_open_interior(start, end, cx, cy) {
+            return true;
+        }
+    }
+    false
+}
+
+fn reference_segment_hits_cell_open_interior(start: Point2, end: Point2, cx: i32, cy: i32) -> bool {
+    let min_x = cx as f64;
+    let min_y = cy as f64;
+    let max_x = min_x + 1.0;
+    let max_y = min_y + 1.0;
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    let mut t_enter = 0.0_f64;
+    let mut t_exit = 1.0_f64;
+
+    for (p, dp, min, max) in [(start.x, dx, min_x, max_x), (start.y, dy, min_y, max_y)] {
+        if dp.abs() <= 1e-15 {
+            if !(p > min && p < max) {
+                return false;
+            }
+        } else {
+            let mut enter = (min - p) / dp;
+            let mut exit = (max - p) / dp;
+            if enter > exit {
+                std::mem::swap(&mut enter, &mut exit);
+            }
+            t_enter = t_enter.max(enter);
+            t_exit = t_exit.min(exit);
+            if t_enter > t_exit {
+                return false;
+            }
+        }
+    }
+
+    const EPS: f64 = 1e-12;
+    if t_exit - t_enter <= EPS {
+        return false;
+    }
+
+    let open_enter = t_enter.max(0.0) + EPS;
+    let open_exit = t_exit.min(1.0) - EPS;
+    if open_exit <= open_enter {
+        return false;
+    }
+
+    let mid = (open_enter + open_exit) * 0.5;
+    let x = start.x + mid * dx;
+    let y = start.y + mid * dy;
+    x > min_x && x < max_x && y > min_y && y < max_y
+}
+
+/// Grid DDA traversal: every cell the open segment may intersect.
+fn dda_traverse_cells(start: Point2, end: Point2) -> Vec<(i32, i32)> {
+    let mut cells = Vec::new();
+    let mut cx = start.x.floor() as i32;
+    let mut cy = start.y.floor() as i32;
+    let end_cx = end.x.floor() as i32;
+    let end_cy = end.y.floor() as i32;
+
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    let step_x = if dx >= 0.0 { 1 } else { -1 };
+    let step_y = if dy >= 0.0 { 1 } else { -1 };
+
+    let t_delta_x = if dx.abs() <= 1e-15 {
+        f64::INFINITY
+    } else {
+        (step_x as f64) / dx
+    };
+    let t_delta_y = if dy.abs() <= 1e-15 {
+        f64::INFINITY
+    } else {
+        (step_y as f64) / dy
+    };
+
+    let mut t_max_x = if dx.abs() <= 1e-15 {
+        f64::INFINITY
+    } else if dx > 0.0 {
+        ((cx + 1) as f64 - start.x) / dx
+    } else {
+        (start.x - cx as f64) / -dx
+    };
+    let mut t_max_y = if dy.abs() <= 1e-15 {
+        f64::INFINITY
+    } else if dy > 0.0 {
+        ((cy + 1) as f64 - start.y) / dy
+    } else {
+        (start.y - cy as f64) / -dy
+    };
+
+    cells.push((cx, cy));
+    let max_steps = (cx - end_cx).unsigned_abs() + (cy - end_cy).unsigned_abs() + 1;
+    let mut steps = 0_u32;
+    while cx != end_cx || cy != end_cy {
+        steps += 1;
+        debug_assert!(
+            steps <= max_steps,
+            "grid DDA failed to terminate between ({cx},{cy}) and ({end_cx},{end_cy})"
+        );
+        if steps > max_steps {
+            break;
+        }
+
+        if cx == end_cx {
+            t_max_y += t_delta_y.abs();
+            cy += step_y;
+        } else if cy == end_cy || t_max_x < t_max_y {
+            t_max_x += t_delta_x.abs();
+            cx += step_x;
+        } else if t_max_y < t_max_x {
+            t_max_y += t_delta_y.abs();
+            cy += step_y;
+        } else {
+            t_max_x += t_delta_x.abs();
+            t_max_y += t_delta_y.abs();
+            cx += step_x;
+            cy += step_y;
+        }
+        cells.push((cx, cy));
+    }
+    cells
 }
 
 fn gcd_i32(mut a: i32, mut b: i32) -> i32 {
@@ -608,6 +715,68 @@ mod tests {
             Point2::new(0.0, 0.0),
             Point2::new(1.0, 0.0)
         ));
+    }
+
+    #[test]
+    fn boundary_following_is_independent_of_waypoint_insertion() {
+        let mut grid = Grid::new(7, 5).expect("grid");
+        block(&mut grid, &[(3, 1), (3, 2), (3, 3), (4, 2), (5, 2)]);
+        let start = Point2::new(0.0, 2.0);
+        let goal = Point2::new(6.0, 2.0);
+        assert!(segment_is_legal(&grid, start, goal));
+        assert!(segment_is_legal(&grid, start, Point2::new(4.0, 2.0)));
+        assert!(segment_is_legal(
+            &grid,
+            Point2::new(4.0, 2.0),
+            Point2::new(5.0, 2.0)
+        ));
+        assert!(segment_is_legal(&grid, Point2::new(5.0, 2.0), goal));
+    }
+
+    #[test]
+    fn dda_traversal_terminates_on_all_vertex_pairs() {
+        for height in 2..=3 {
+            for width in 2..=3 {
+                for sy in 0..=height {
+                    for sx in 0..=width {
+                        for gy in 0..=height {
+                            for gx in 0..=width {
+                                let start = Point2::new(sx as f64, sy as f64);
+                                let end = Point2::new(gx as f64, gy as f64);
+                                let cells = dda_traverse_cells(start, end);
+                                assert!(
+                                    !cells.is_empty(),
+                                    "DDA returned no cells for ({sx},{sy})->({gx},{gy})"
+                                );
+                                assert_eq!(
+                                    *cells.last().expect("terminal cell"),
+                                    (end.x.floor() as i32, end.y.floor() as i32),
+                                    "DDA missed terminal cell for ({sx},{sy})->({gx},{gy})"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn dda_reference_detects_early_blocked_crossing() {
+        let mut grid = Grid::new(130, 1).expect("grid");
+        block(&mut grid, &[(1, 0)]);
+        let start = Point2::new(0.0, 0.0);
+        let end = Point2::new(130.0, 1.0);
+        assert!(!sampling_segment_is_legal(&grid, start, end));
+        assert!(!segment_is_legal(&grid, start, end));
+    }
+
+    #[test]
+    fn near_integer_endpoints_canonicalize_for_search() {
+        let grid = Grid::new(4, 4).expect("grid");
+        let start = canonicalize_grid_vertex(Point2::new(2.0000000001, 2.0)).expect("start");
+        let goal = canonicalize_grid_vertex(Point2::new(3.0, 3.9999999999)).expect("goal");
+        assert!(segment_is_legal(&grid, start, goal));
     }
 }
 #[cfg(test)]

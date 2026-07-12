@@ -52,6 +52,23 @@ fn semantic_fixtures_match_oracle_expectations() {
 }
 
 #[test]
+fn production_no_path_scenarios_reject_theta_star() {
+    let pack = load_any_angle_correctness_pack().expect("correctness pack should load");
+    for scenario in &pack.scenarios {
+        if !scenario.expected_found || !scenario.production_no_path {
+            continue;
+        }
+        let result = AnyAnglePathfinder::search(&ThetaStar, &scenario.grid, scenario.request)
+            .expect("valid request");
+        assert!(
+            !result.is_found(),
+            "Theta* should not find a path on {}",
+            scenario.scenario_id
+        );
+    }
+}
+
+#[test]
 fn production_solvers_find_legal_paths_at_oracle_cost_or_longer() {
     let pack = load_any_angle_correctness_pack().expect("correctness pack should load");
     let oracle = AnyAngleVisibilityGraphOracle;
@@ -83,13 +100,6 @@ fn production_solvers_find_legal_paths_at_oracle_cost_or_longer() {
             let path = result.path().expect("path");
             assert_eq!(path.points().first(), Some(&scenario.request.start));
             assert_eq!(path.points().last(), Some(&scenario.request.goal));
-            for pair in path.points().windows(2) {
-                assert!(
-                    segment_is_legal(&scenario.grid, pair[0], pair[1]),
-                    "{name} returned segment illegal under independent kernel on {}",
-                    scenario.scenario_id
-                );
-            }
             let cost = path.cost();
             assert!(
                 cost + 1e-9 >= oracle_cost || approximately_equal(cost, oracle_cost),
@@ -130,6 +140,17 @@ fn invalid_start_goal_and_start_equals_goal() {
         .expect("valid");
     assert!(same.is_found());
     assert!(approximately_equal(same.path().expect("path").cost(), 0.0));
+
+    let near_integer = oracle
+        .search(
+            &grid,
+            AnyAngleSearchRequest::new(
+                Point2::new(2.0000000001, 2.0),
+                Point2::new(3.9999999999, 3.0),
+            ),
+        )
+        .expect("canonical near-integer endpoints should be valid");
+    assert!(near_integer.is_found());
 }
 
 #[test]

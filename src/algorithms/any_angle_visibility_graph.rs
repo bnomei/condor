@@ -13,7 +13,7 @@ use crate::{
         AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
     },
     any_angle_geometry::{
-        approximately_equal, extract_boundary_edges, is_endpoint_valid,
+        approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
         retained_visibility_vertices, sampling_segment_is_legal, segment_is_legal,
         validated_any_angle_path,
     },
@@ -47,7 +47,23 @@ impl AnyAngleVisibilityGraphOracle {
         grid: &Grid,
         request: AnyAngleSearchRequest,
     ) -> (AnyAngleSearchResult, AnyAngleOracleDiagnostics) {
-        if !is_endpoint_valid(grid, request.start) {
+        let Some(start) = canonicalize_grid_vertex(request.start) else {
+            return (
+                Err(AnyAngleSearchError::InvalidStart {
+                    point: request.start,
+                }),
+                AnyAngleOracleDiagnostics::default(),
+            );
+        };
+        let Some(goal) = canonicalize_grid_vertex(request.goal) else {
+            return (
+                Err(AnyAngleSearchError::InvalidGoal {
+                    point: request.goal,
+                }),
+                AnyAngleOracleDiagnostics::default(),
+            );
+        };
+        if !is_endpoint_valid(grid, start) {
             return (
                 Err(AnyAngleSearchError::InvalidStart {
                     point: request.start,
@@ -55,7 +71,7 @@ impl AnyAngleVisibilityGraphOracle {
                 AnyAngleOracleDiagnostics::default(),
             );
         }
-        if !is_endpoint_valid(grid, request.goal) {
+        if !is_endpoint_valid(grid, goal) {
             return (
                 Err(AnyAngleSearchError::InvalidGoal {
                     point: request.goal,
@@ -63,6 +79,7 @@ impl AnyAngleVisibilityGraphOracle {
                 AnyAngleOracleDiagnostics::default(),
             );
         }
+        let request = AnyAngleSearchRequest::new(start, goal);
 
         if approximately_equal(request.start.x, request.goal.x)
             && approximately_equal(request.start.y, request.goal.y)
@@ -193,16 +210,27 @@ fn run_vertex_graph_oracle(
     build_path: fn(&Grid, Vec<Point2>) -> Result<crate::any_angle::AnyAnglePath, ()>,
     elide_collinear: fn(&Grid, &mut Vec<Point2>),
 ) -> AnyAngleSearchResult {
-    if !is_endpoint_valid(grid, request.start) {
+    let Some(start) = canonicalize_grid_vertex(request.start) else {
+        return Err(AnyAngleSearchError::InvalidStart {
+            point: request.start,
+        });
+    };
+    let Some(goal) = canonicalize_grid_vertex(request.goal) else {
+        return Err(AnyAngleSearchError::InvalidGoal {
+            point: request.goal,
+        });
+    };
+    if !is_endpoint_valid(grid, start) {
         return Err(AnyAngleSearchError::InvalidStart {
             point: request.start,
         });
     }
-    if !is_endpoint_valid(grid, request.goal) {
+    if !is_endpoint_valid(grid, goal) {
         return Err(AnyAngleSearchError::InvalidGoal {
             point: request.goal,
         });
     }
+    let request = AnyAngleSearchRequest::new(start, goal);
 
     if approximately_equal(request.start.x, request.goal.x)
         && approximately_equal(request.start.y, request.goal.y)
@@ -493,6 +521,43 @@ mod tests {
         let path = result.path().expect("path");
         assert_eq!(path.points().first(), Some(&request.start));
         assert_eq!(path.points().last(), Some(&request.goal));
+    }
+
+    #[test]
+    fn finite_2x2_vertex_pairs_are_oracle_connected() {
+        let oracle = AnyAngleVisibilityGraphOracle;
+        for mask in 0u16..(1 << 4) {
+            let mut grid = Grid::new(2, 2).expect("grid");
+            for y in 0..2 {
+                for x in 0..2 {
+                    if mask & (1 << (y * 2 + x)) != 0 {
+                        grid.set_cell(crate::Point::new(x, y), crate::grid::Cell::Blocked)
+                            .expect("block");
+                    }
+                }
+            }
+            for sy in 0..=2 {
+                for sx in 0..=2 {
+                    for gy in 0..=2 {
+                        for gx in 0..=2 {
+                            if sx == gx && sy == gy {
+                                continue;
+                            }
+                            let request = AnyAngleSearchRequest::new(
+                                Point2::new(sx as f64, sy as f64),
+                                Point2::new(gx as f64, gy as f64),
+                            );
+                            let (result, _) = oracle.search_with_diagnostics(&grid, request);
+                            let result = result.expect("valid request");
+                            assert!(
+                                result.is_found(),
+                                "mask={mask:04b} ({sx},{sy})->({gx},{gy}) should be reachable"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

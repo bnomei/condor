@@ -19,24 +19,24 @@ family = "aa-wall"
 oracle_level = "exact-cost"
 width = 10
 height = 10
-start = [0, 0]
-goal = [0, 9]
+start = [0, 4]
+goal = [9, 4]
 expected_found = true
 expected_cost = 9.00000000000000000
-witness_path = [[0, 0], [0, 9]]
-blocked_cells = [[0, 5], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5]]
+witness_path = [[0, 4], [9, 4]]
+blocked_cells = [[1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4]]
 
 [[scenarios]]
 scenario_id = "aa-boundary-following"
 family = "aa-boundary"
-oracle_level = "exact-cost"
+oracle_level = "exact-path-and-cost"
 width = 7
 height = 5
 start = [0, 2]
 goal = [6, 2]
 expected_found = true
 expected_cost = 6.00000000000000000
-witness_path = [[0, 2], [4, 2], [5, 2], [6, 2]]
+witness_path = [[0, 2], [6, 2]]
 blocked_cells = [[3, 1], [3, 2], [3, 3], [4, 2], [5, 2]]
 
 [[scenarios]]
@@ -101,13 +101,12 @@ height = 5
 start = [0, 0]
 goal = [4, 4]
 expected_found = true
-production_no_path = true
 expected_cost = 5.65685424949238058
 witness_path = [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4]]
 blocked_cells = [[1, 0], [3, 0], [0, 1], [2, 1], [4, 1], [1, 2], [3, 2], [0, 3], [2, 3], [4, 3], [1, 4], [3, 4]]
 
 [[scenarios]]
-scenario_id = "aa-disconnected"
+scenario_id = "aa-production-boundary-gap"
 family = "aa-disconnected"
 oracle_level = "reachability"
 width = 5
@@ -130,4 +129,4 @@ goal = [4, 2]
 expected_found = true
 expected_cost = 4.00000000000000000
 witness_path = [[0, 2], [4, 2]]
-blocked_cells = [[2, 1], [2, 2], [2, 3]]
+blocked_cells = [[1, 2], [3, 2]]

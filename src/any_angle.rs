@@ -411,6 +411,25 @@ fn validate_correctness_oracle(
                 ));
             }
         }
+
+        if production_no_path {
+            let production = ThetaStar.search(grid, *request).map_err(|error| {
+                ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "request",
+                    ArtifactContractLocation::NONE,
+                    format!("{error:?}"),
+                )
+            })?;
+            if production.is_found() {
+                return Err(ArtifactDataError::inconsistent_data(
+                    scenario_id,
+                    "production_no_path",
+                    ArtifactContractLocation::NONE,
+                    "production Theta* reported a path",
+                ));
+            }
+        }
     } else {
         if expected_cost.is_some() {
             return Err(ArtifactDataError::inconsistent_data(
@@ -759,7 +778,7 @@ pub mod exact_oracle_v0 {
         AnyAngleOracleDiagnostics, AnyAngleSamplingReferenceOracle, AnyAngleVisibilityGraphOracle,
     };
     pub use crate::any_angle_geometry::{
-        approximately_equal, is_endpoint_valid, recompute_path_cost, sampling_segment_is_legal,
-        segment_is_legal, validate_path, validate_sampling_path,
+        approximately_equal, canonicalize_grid_vertex, is_endpoint_valid, recompute_path_cost,
+        sampling_segment_is_legal, segment_is_legal, validate_path, validate_sampling_path,
     };
 }
