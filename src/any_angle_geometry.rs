@@ -159,11 +159,11 @@ pub fn retain_as_corner(grid: &Grid, vx: i32, vy: i32) -> bool {
     (1..=3).contains(&blocked)
 }
 
-/// Grid vertices used by the v0 corner-visibility oracle.
+/// Grid vertices retained by the corner-visibility oracle.
 ///
-/// Retains turning corners and boundary-edge endpoints, then adds every in-bounds
-/// grid vertex. Open interior vertices stay available until corner-only
-/// optimality is proven (see `docs/any-angle-geometry-v0.md` §8).
+/// Turning corners and boundary-edge endpoints are always retained. Every
+/// in-bounds grid vertex is also included until corner-only optimality is
+/// proven (see `docs/any-angle-geometry-v0.md` §8).
 #[must_use]
 pub fn retained_visibility_vertices(grid: &Grid) -> Vec<Point2> {
     let mut vertices = retained_turning_corners(grid);
@@ -262,11 +262,39 @@ pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
         return false;
     }
 
-    if segment_has_interior_pinch_violation(grid, start, end) {
+    !segment_has_interior_pinch_violation(grid, start, end)
+}
+
+/// Independent sampling-based segment legality for differential reference tests.
+///
+/// Uses uniform interior samples and integer pinch checks. It does not share
+/// the rectangle-clipping implementation with [`segment_is_legal`].
+#[must_use]
+pub fn sampling_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
+    if !is_endpoint_valid(grid, start) || !is_endpoint_valid(grid, end) {
         return false;
     }
+    if approximately_equal(start.x, end.x) && approximately_equal(start.y, end.y) {
+        return true;
+    }
+    if sampling_segment_crosses_blocked_interior(grid, start, end) {
+        return false;
+    }
+    !sampling_segment_has_interior_pinch_violation(grid, start, end)
+}
 
-    !segment_has_column_pinch_violation(grid, start, end)
+/// Validates a polyline with the sampling reference predicate.
+#[must_use]
+pub fn validate_sampling_path(grid: &Grid, points: &[Point2]) -> bool {
+    if points.is_empty() {
+        return false;
+    }
+    if !is_endpoint_valid(grid, points[0]) || !is_endpoint_valid(grid, *points.last().unwrap()) {
+        return false;
+    }
+    points
+        .windows(2)
+        .all(|pair| sampling_segment_is_legal(grid, pair[0], pair[1]))
 }
 
 /// Validates every consecutive segment and endpoint identity.
@@ -311,12 +339,18 @@ pub fn validated_any_angle_path(
 }
 
 fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
-    for (cx, cy) in supercover_cells(start, end) {
-        if !cell_is_blocked(grid, cx, cy) {
-            continue;
-        }
-        if segment_intersects_open_cell_interior(start, end, cx, cy) {
-            return true;
+    let min_cx = start.x.min(end.x).floor() as i32;
+    let max_cx = start.x.max(end.x).ceil() as i32;
+    let min_cy = start.y.min(end.y).floor() as i32;
+    let max_cy = start.y.max(end.y).ceil() as i32;
+    for cy in min_cy..max_cy {
+        for cx in min_cx..max_cx {
+            if !cell_is_blocked(grid, cx, cy) {
+                continue;
+            }
+            if segment_intersects_open_cell_interior(start, end, cx, cy) {
+                return true;
+            }
         }
     }
     false
@@ -338,82 +372,23 @@ fn segment_intersects_open_rectangle(
     max_x: f64,
     max_y: f64,
 ) -> bool {
-    if !segment_intersects_closed_rectangle(start, end, min_x, min_y, max_x, max_y) {
-        return false;
-    }
-
     if point_in_open_rectangle(start, min_x, min_y, max_x, max_y)
         || point_in_open_rectangle(end, min_x, min_y, max_x, max_y)
     {
         return true;
     }
-
-    if segment_hits_open_rectangle_interior(start, end, min_x, min_y, max_x, max_y) {
-        return true;
-    }
-
-    false
+    clip_segment_to_open_rectangle(start, end, min_x, min_y, max_x, max_y).is_some()
 }
 
-fn segment_hits_open_rectangle_interior(
+fn clip_segment_to_open_rectangle(
     start: Point2,
     end: Point2,
     min_x: f64,
     min_y: f64,
     max_x: f64,
     max_y: f64,
-) -> bool {
-    let candidates = [
-        parameter_for_vertical_line(start, end, min_x),
-        parameter_for_vertical_line(start, end, max_x),
-        parameter_for_horizontal_line(start, end, min_y),
-        parameter_for_horizontal_line(start, end, max_y),
-    ];
-    candidates.into_iter().flatten().any(|t| {
-        let point = Point2::new(
-            start.x + t * (end.x - start.x),
-            start.y + t * (end.y - start.y),
-        );
-        point_in_open_rectangle(point, min_x, min_y, max_x, max_y)
-    })
-}
-
-fn parameter_for_vertical_line(start: Point2, end: Point2, x: f64) -> Option<f64> {
-    let dx = end.x - start.x;
-    if dx.abs() <= 1e-15 {
-        return None;
-    }
-    let t = (x - start.x) / dx;
-    if t <= 0.0 || t >= 1.0 {
-        return None;
-    }
-    Some(t)
-}
-
-fn parameter_for_horizontal_line(start: Point2, end: Point2, y: f64) -> Option<f64> {
-    let dy = end.y - start.y;
-    if dy.abs() <= 1e-15 {
-        return None;
-    }
-    let t = (y - start.y) / dy;
-    if t <= 0.0 || t >= 1.0 {
-        return None;
-    }
-    Some(t)
-}
-
-fn point_in_open_rectangle(point: Point2, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> bool {
-    point.x > min_x && point.x < max_x && point.y > min_y && point.y < max_y
-}
-
-fn segment_intersects_closed_rectangle(
-    start: Point2,
-    end: Point2,
-    min_x: f64,
-    min_y: f64,
-    max_x: f64,
-    max_y: f64,
-) -> bool {
+) -> Option<(f64, f64)> {
+    const EPS: f64 = 1e-12;
     let mut t0 = 0.0_f64;
     let mut t1 = 1.0_f64;
     let dx = end.x - start.x;
@@ -421,49 +396,29 @@ fn segment_intersects_closed_rectangle(
 
     for (p, dp, min, max) in [(start.x, dx, min_x, max_x), (start.y, dy, min_y, max_y)] {
         if dp.abs() <= 1e-15 {
-            if p < min || p > max {
-                return false;
+            if !(p > min + EPS && p < max - EPS) {
+                return None;
             }
+        } else if dp > 0.0 {
+            t0 = t0.max((min - p) / dp + EPS);
+            t1 = t1.min((max - p) / dp - EPS);
         } else {
-            let mut t_enter = (min - p) / dp;
-            let mut t_exit = (max - p) / dp;
-            if t_enter > t_exit {
-                std::mem::swap(&mut t_enter, &mut t_exit);
-            }
-            t0 = t0.max(t_enter);
-            t1 = t1.min(t_exit);
-            if t0 > t1 {
-                return false;
-            }
+            t0 = t0.max((max - p) / dp + EPS);
+            t1 = t1.min((min - p) / dp - EPS);
+        }
+        if t0 > t1 {
+            return None;
         }
     }
 
-    t0 <= t1
+    if t1 - t0 <= EPS {
+        return None;
+    }
+    Some((t0.max(0.0), t1.min(1.0)))
 }
 
-fn segment_has_column_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
-    let (x0, y0) = (start.x.round() as i32, start.y.round() as i32);
-    let (x1, y1) = (end.x.round() as i32, end.y.round() as i32);
-
-    if y0 == y1 {
-        let (x_min, x_max) = (x0.min(x1), x0.max(x1));
-        for x in x_min..=x_max {
-            if quadrant_cell_is_blocked(grid, x, y0) && quadrant_cell_is_blocked(grid, x, y0 - 1) {
-                return true;
-            }
-        }
-    }
-
-    if x0 == x1 {
-        let (y_min, y_max) = (y0.min(y1), y0.max(y1));
-        for y in y_min..=y_max {
-            if quadrant_cell_is_blocked(grid, x0, y) && quadrant_cell_is_blocked(grid, x0 - 1, y) {
-                return true;
-            }
-        }
-    }
-
-    false
+fn point_in_open_rectangle(point: Point2, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> bool {
+    point.x > min_x && point.x < max_x && point.y > min_y && point.y < max_y
 }
 
 fn segment_has_interior_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
@@ -495,50 +450,79 @@ fn pinch_violation_at_vertex(grid: &Grid, vx: i32, vy: i32, dx: i32, dy: i32) ->
     if dx != 0 && dy != 0 {
         return mask.has_forbidden_pinch_mask();
     }
-    if dx == 0 && dy != 0 {
+    if dy == 0 && dx != 0 {
         return quadrant_cell_is_blocked(grid, vx - 1, vy)
             && quadrant_cell_is_blocked(grid, vx, vy);
     }
-    if dy == 0 && dx != 0 {
-        return quadrant_cell_is_blocked(grid, vx, vy - 1)
-            && quadrant_cell_is_blocked(grid, vx, vy);
+    if dx == 0 && dy != 0 {
+        return quadrant_cell_is_blocked(grid, vx - 1, vy)
+            && quadrant_cell_is_blocked(grid, vx - 1, vy - 1);
     }
     false
 }
 
-fn supercover_cells(start: Point2, end: Point2) -> Vec<(i32, i32)> {
-    let x0 = start.x.round() as i32;
-    let y0 = start.y.round() as i32;
-    let x1 = end.x.round() as i32;
-    let y1 = end.y.round() as i32;
-
-    let dx = (x1 - x0).abs();
-    let dy = (y1 - y0).abs();
-    let sx = if x0 < x1 { 1 } else { -1 };
-    let sy = if y0 < y1 { 1 } else { -1 };
-    let mut err = dx - dy;
-
-    let mut x = x0;
-    let mut y = y0;
-    let mut cells = Vec::new();
-
-    loop {
-        cells.push((x, y));
-        if x == x1 && y == y1 {
-            break;
-        }
-        let e2 = 2 * err;
-        if e2 > -dy {
-            err -= dy;
-            x += sx;
-        }
-        if e2 < dx {
-            err += dx;
-            y += sy;
+fn sampling_segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
+    const SAMPLES: usize = 64;
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    for step in 1..SAMPLES {
+        let t = step as f64 / SAMPLES as f64;
+        let x = start.x + t * dx;
+        let y = start.y + t * dy;
+        if point_in_blocked_cell_open_interior(grid, x, y) {
+            return true;
         }
     }
+    false
+}
 
-    cells
+fn point_in_blocked_cell_open_interior(grid: &Grid, x: f64, y: f64) -> bool {
+    let cx = x.floor() as i32;
+    let cy = y.floor() as i32;
+    if !cell_is_blocked(grid, cx, cy) {
+        return false;
+    }
+    let min_x = cx as f64;
+    let min_y = cy as f64;
+    x > min_x && x < min_x + 1.0 && y > min_y && y < min_y + 1.0
+}
+
+fn sampling_segment_has_interior_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
+    let (x0, y0) = (start.x.round() as i32, start.y.round() as i32);
+    let (x1, y1) = (end.x.round() as i32, end.y.round() as i32);
+    let dx = x1 - x0;
+    let dy = y1 - y0;
+
+    let gcd = gcd_i32(dx.abs(), dy.abs()).max(1);
+    let step_x = dx / gcd;
+    let step_y = dy / gcd;
+
+    let mut vx = x0;
+    let mut vy = y0;
+    for step in 0..=gcd {
+        if step != 0 && step != gcd && sampling_pinch_violation_at_vertex(grid, vx, vy, dx, dy) {
+            return true;
+        }
+        if step < gcd {
+            vx += step_x;
+            vy += step_y;
+        }
+    }
+    false
+}
+
+fn sampling_pinch_violation_at_vertex(grid: &Grid, vx: i32, vy: i32, dx: i32, dy: i32) -> bool {
+    let mask = quadrant_occupancy(grid, vx, vy);
+    if dx != 0 && dy != 0 {
+        return mask.has_forbidden_pinch_mask();
+    }
+    if dy == 0 && dx != 0 {
+        return mask.southwest && mask.southeast;
+    }
+    if dx == 0 && dy != 0 {
+        return mask.southwest && mask.northwest;
+    }
+    false
 }
 
 fn gcd_i32(mut a: i32, mut b: i32) -> i32 {
@@ -602,6 +586,27 @@ mod tests {
             &grid,
             Point2::new(0.0, 2.0),
             Point2::new(4.0, 2.0)
+        ));
+    }
+
+    #[test]
+    fn kernel_and_sampling_reject_blocked_interior() {
+        let mut grid = Grid::new(5, 5).expect("grid");
+        block(&mut grid, &[(2, 2)]);
+        let start = Point2::new(0.0, 0.0);
+        let end = Point2::new(4.0, 4.0);
+        assert!(!segment_is_legal(&grid, start, end));
+        assert!(!sampling_segment_is_legal(&grid, start, end));
+    }
+
+    #[test]
+    fn pinch_checks_skip_segment_endpoints() {
+        let mut grid = Grid::new(3, 3).expect("grid");
+        block(&mut grid, &[(0, 0), (1, 0)]);
+        assert!(segment_is_legal(
+            &grid,
+            Point2::new(0.0, 0.0),
+            Point2::new(1.0, 0.0)
         ));
     }
 }

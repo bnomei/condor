@@ -1,9 +1,10 @@
 //! Offline capture for any-angle correctness oracle expected costs.
 //!
-//! Writes `fixtures/any_angle_correctness_pack_v0.toml` witness costs after
-//! independent oracle verification. Normal `cargo test` does not overwrite
-//! checked-in fixtures.
+//! Default mode verifies the checked-in manifest against the oracle and refuses
+//! to write when reachability or costs diverge. Pass `--write` to regenerate
+//! witness costs after intentional oracle or corpus changes.
 
+use std::env;
 use std::fs;
 use std::path::PathBuf;
 
@@ -19,45 +20,107 @@ use condor::{
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let write_mode = env::args().any(|arg| arg == "--write");
     let manifest_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("fixtures/any_angle_correctness_pack_v0.toml");
     let raw = fs::read_to_string(&manifest_path)?;
     let pack = load_capture_pack(&raw)?;
 
     let oracle = AnyAngleVisibilityGraphOracle;
+    let mut mismatches = Vec::new();
+    let mut captured = Vec::new();
+
+    for scenario in &pack.scenarios {
+        let result = oracle.search(&scenario.grid, scenario.request)?;
+        let found = result.is_found();
+        if scenario.expected_found != found {
+            mismatches.push(format!(
+                "{}: manifest expected_found={}, oracle found={found}",
+                scenario.scenario_id, scenario.expected_found
+            ));
+        }
+        if scenario.expected_found {
+            let Some(cost) = result.path().map(|path| path.cost()) else {
+                mismatches.push(format!(
+                    "{}: oracle reported no path for reachable scenario",
+                    scenario.scenario_id
+                ));
+                continue;
+            };
+            if let Some(expected) = scenario.expected_cost
+                && !approximately_equal(cost, expected)
+            {
+                mismatches.push(format!(
+                    "{}: manifest cost {expected}, oracle cost {cost}",
+                    scenario.scenario_id
+                ));
+            }
+            captured.push(CapturedScenario {
+                spec: scenario,
+                found: true,
+                cost: Some(cost),
+                witness: result.path().map(|path| path.points().to_vec()),
+            });
+        } else if found {
+            captured.push(CapturedScenario {
+                spec: scenario,
+                found: true,
+                cost: result.path().map(|path| path.cost()),
+                witness: result.path().map(|path| path.points().to_vec()),
+            });
+        } else {
+            captured.push(CapturedScenario {
+                spec: scenario,
+                found: false,
+                cost: None,
+                witness: None,
+            });
+        }
+    }
+
+    if !mismatches.is_empty() && !write_mode {
+        for mismatch in &mismatches {
+            eprintln!("{mismatch}");
+        }
+        return Err(format!(
+            "oracle diverged from checked-in manifest ({} mismatches); pass --write to regenerate",
+            mismatches.len()
+        )
+        .into());
+    }
+
+    let output = render_manifest(&pack.pack_id, &captured);
+    validate_any_angle_correctness_pack_manifest(&output)?;
+    if write_mode {
+        fs::write(&manifest_path, &output)?;
+        println!(
+            "wrote oracle-verified manifest to {}",
+            manifest_path.display()
+        );
+    } else {
+        println!("manifest matches oracle ({})", manifest_path.display());
+    }
+    println!("readback validation succeeded");
+
+    Ok(())
+}
+
+struct CapturedScenario<'a> {
+    spec: &'a CaptureScenario,
+    found: bool,
+    cost: Option<f64>,
+    witness: Option<Vec<Point2>>,
+}
+
+fn render_manifest(pack_id: &str, scenarios: &[CapturedScenario<'_>]) -> String {
     let mut lines = vec![
-        format!("pack_id = \"{}\"", pack.pack_id),
+        format!("pack_id = \"{pack_id}\""),
         "format_version = 1".to_string(),
         String::new(),
     ];
 
-    for scenario in &pack.scenarios {
-        let result = oracle.search(&scenario.grid, scenario.request)?;
-        let actual_cost = result.path().map(|path| path.cost());
-        if scenario.expected_found {
-            let expected = scenario
-                .expected_cost
-                .unwrap_or_else(|| actual_cost.expect("oracle should find a path"));
-            let Some(actual) = actual_cost else {
-                eprintln!(
-                    "oracle found no path for reachable scenario {}",
-                    scenario.scenario_id
-                );
-                continue;
-            };
-            if scenario.expected_cost.is_some() && !approximately_equal(actual, expected) {
-                eprintln!(
-                    "cost mismatch for {}: manifest {expected}, oracle {actual}",
-                    scenario.scenario_id
-                );
-            }
-        } else if result.is_found() && !scenario.production_no_path {
-            eprintln!(
-                "reachability mismatch for {}: manifest unreachable, oracle found path",
-                scenario.scenario_id
-            );
-        }
-
+    for entry in scenarios {
+        let scenario = entry.spec;
         lines.push("[[scenarios]]".to_string());
         lines.push(format!("scenario_id = \"{}\"", scenario.scenario_id));
         lines.push(format!("family = \"{}\"", scenario.family));
@@ -75,29 +138,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "goal = [{}, {}]",
             scenario.request.goal.x, scenario.request.goal.y
         ));
-        lines.push(format!("expected_found = {}", scenario.expected_found));
+        lines.push(format!("expected_found = {}", entry.found));
         if scenario.production_no_path {
             lines.push("production_no_path = true".to_string());
         }
-        if scenario.expected_found {
-            let cost = actual_cost.expect("reachable scenario should have oracle cost");
+        if entry.found {
+            let cost = entry.cost.expect("reachable capture should have cost");
             lines.push(format!("expected_cost = {cost:.17}"));
             if matches!(
                 scenario.oracle_level,
                 AnyAngleOracleLevel::ExactPathAndCost | AnyAngleOracleLevel::ExactCost
-            ) {
-                let witness = result
-                    .path()
-                    .expect("reachable scenario should have witness")
-                    .points();
-                if witness.len() >= 2 {
-                    let rendered = witness
-                        .iter()
-                        .map(|point| format!("[{}, {}]", point.x, point.y))
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    lines.push(format!("witness_path = [{rendered}]"));
-                }
+            ) && let Some(witness) = &entry.witness
+                && witness.len() >= 2
+            {
+                let rendered = witness
+                    .iter()
+                    .map(|point| format!("[{}, {}]", point.x, point.y))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                lines.push(format!("witness_path = [{rendered}]"));
             }
         }
         if !scenario.blocked_cells.is_empty() {
@@ -112,16 +171,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         lines.push(String::new());
     }
 
-    let output = lines.join("\n");
-    validate_any_angle_correctness_pack_manifest(&output)?;
-    fs::write(&manifest_path, &output)?;
-    println!(
-        "wrote oracle-verified manifest to {}",
-        manifest_path.display()
-    );
-    println!("readback validation succeeded");
-
-    Ok(())
+    lines.join("\n")
 }
 
 fn oracle_level_name(level: AnyAngleOracleLevel) -> &'static str {

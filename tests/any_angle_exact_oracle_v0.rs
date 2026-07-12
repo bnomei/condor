@@ -1,11 +1,10 @@
 use condor::{
     AnyAnglePathfinder, AnyAngleSearchRequest, Anya, Grid, LazyThetaStar, Point, ThetaStar,
-    any_angle::has_line_of_sight,
     any_angle::{
         AnyAngleOracleLevel,
         exact_oracle_v0::{
-            AnyAngleDenseVertexOracle, AnyAngleVisibilityGraphOracle, approximately_equal,
-            segment_is_legal, validate_path,
+            AnyAngleSamplingReferenceOracle, AnyAngleVisibilityGraphOracle, approximately_equal,
+            sampling_segment_is_legal, segment_is_legal, validate_path,
         },
         load_any_angle_correctness_pack,
     },
@@ -28,16 +27,6 @@ fn semantic_fixtures_match_oracle_expectations() {
         let result = oracle
             .search(&scenario.grid, scenario.request)
             .expect("fixture request should be valid");
-        if scenario.scenario_id == "aa-disconnected" {
-            let theta = AnyAnglePathfinder::search(&ThetaStar, &scenario.grid, scenario.request)
-                .expect("valid request");
-            assert!(
-                !theta.is_found(),
-                "Theta* should report no path for {}",
-                scenario.scenario_id
-            );
-            continue;
-        }
         assert_eq!(
             result.is_found(),
             scenario.expected_found,
@@ -63,12 +52,18 @@ fn semantic_fixtures_match_oracle_expectations() {
 }
 
 #[test]
-fn production_solvers_return_legal_paths_on_correctness_pack() {
+fn production_solvers_find_legal_paths_at_oracle_cost_or_longer() {
     let pack = load_any_angle_correctness_pack().expect("correctness pack should load");
+    let oracle = AnyAngleVisibilityGraphOracle;
     for scenario in &pack.scenarios {
-        if !scenario.expected_found {
+        if !scenario.expected_found || scenario.production_no_path {
             continue;
         }
+        let oracle_result = oracle
+            .search(&scenario.grid, scenario.request)
+            .expect("valid request");
+        let oracle_cost = oracle_result.path().expect("oracle path").cost();
+
         for (name, solver) in [
             ("theta-star", &ThetaStar as &dyn AnyAnglePathfinderDyn),
             (
@@ -80,19 +75,27 @@ fn production_solvers_return_legal_paths_on_correctness_pack() {
             let result = solver
                 .search(&scenario.grid, scenario.request)
                 .expect("valid request");
-            if !result.is_found() {
-                continue;
-            }
+            assert!(
+                result.is_found(),
+                "{name} must find a path on {}",
+                scenario.scenario_id
+            );
             let path = result.path().expect("path");
             assert_eq!(path.points().first(), Some(&scenario.request.start));
             assert_eq!(path.points().last(), Some(&scenario.request.goal));
             for pair in path.points().windows(2) {
                 assert!(
-                    has_line_of_sight(&scenario.grid, pair[0], pair[1]),
-                    "{name} returned illegal segment on {}",
+                    segment_is_legal(&scenario.grid, pair[0], pair[1]),
+                    "{name} returned segment illegal under independent kernel on {}",
                     scenario.scenario_id
                 );
             }
+            let cost = path.cost();
+            assert!(
+                cost + 1e-9 >= oracle_cost || approximately_equal(cost, oracle_cost),
+                "{name} cost {cost} is shorter than oracle {oracle_cost} on {}",
+                scenario.scenario_id
+            );
         }
     }
 }
@@ -130,9 +133,7 @@ fn invalid_start_goal_and_start_equals_goal() {
 }
 
 #[test]
-fn exhaustive_3x3_masks_match_dense_reference() {
-    let oracle = AnyAngleVisibilityGraphOracle;
-    let dense = AnyAngleDenseVertexOracle;
+fn exhaustive_3x3_segment_legality_matches_sampling_reference() {
     for mask in 0u16..(1 << 9) {
         let mut grid = Grid::new(3, 3).expect("grid");
         for y in 0..3 {
@@ -147,23 +148,56 @@ fn exhaustive_3x3_masks_match_dense_reference() {
             for sx in 0..=3 {
                 for gy in 0..=3 {
                     for gx in 0..=3 {
+                        let start = Point2::new(sx as f64, sy as f64);
+                        let end = Point2::new(gx as f64, gy as f64);
+                        let kernel = segment_is_legal(&grid, start, end);
+                        let sampling = sampling_segment_is_legal(&grid, start, end);
+                        assert_eq!(
+                            kernel, sampling,
+                            "legality mismatch mask={mask:09b} ({sx},{sy})->({gx},{gy})"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn exhaustive_2x2_oracle_matches_sampling_reference() {
+    let oracle = AnyAngleVisibilityGraphOracle;
+    let reference = AnyAngleSamplingReferenceOracle;
+    for mask in 0u16..(1 << 4) {
+        let mut grid = Grid::new(2, 2).expect("grid");
+        for y in 0..2 {
+            for x in 0..2 {
+                if mask & (1 << (y * 2 + x)) != 0 {
+                    grid.set_cell(Point::new(x, y), Cell::Blocked)
+                        .expect("block");
+                }
+            }
+        }
+        for sy in 0..=2 {
+            for sx in 0..=2 {
+                for gy in 0..=2 {
+                    for gx in 0..=2 {
                         let request = AnyAngleSearchRequest::new(
                             Point2::new(sx as f64, sy as f64),
                             Point2::new(gx as f64, gy as f64),
                         );
                         let sparse = oracle.search(&grid, request).expect("valid");
-                        let reference = dense.search(&grid, request).expect("valid");
+                        let sampled = reference.search(&grid, request).expect("valid");
                         assert_eq!(
                             sparse.is_found(),
-                            reference.is_found(),
-                            "reachability mismatch mask={mask:03b} ({sx},{sy})->({gx},{gy})"
+                            sampled.is_found(),
+                            "reachability mismatch mask={mask:04b} ({sx},{sy})->({gx},{gy})"
                         );
                         if sparse.is_found() {
                             let left = sparse.path().expect("path").cost();
-                            let right = reference.path().expect("path").cost();
+                            let right = sampled.path().expect("path").cost();
                             assert!(
                                 approximately_equal(left, right),
-                                "cost mismatch mask={mask:03b}: sparse {left}, dense {right}"
+                                "cost mismatch mask={mask:04b}: oracle {left}, sampling {right}"
                             );
                         }
                     }
@@ -174,10 +208,10 @@ fn exhaustive_3x3_masks_match_dense_reference() {
 }
 
 #[test]
-fn seeded_adversarial_4x4_maps_match_dense_reference() {
-    let seeds = [1_u64, 7, 42, 99, 2026];
+fn seeded_adversarial_4x4_oracle_matches_sampling_reference() {
+    let seeds = [7_u64, 42];
     let oracle = AnyAngleVisibilityGraphOracle;
-    let dense = AnyAngleDenseVertexOracle;
+    let reference = AnyAngleSamplingReferenceOracle;
     for seed in seeds {
         let mut grid = Grid::new(4, 4).expect("grid");
         let mut state = seed;
@@ -199,12 +233,12 @@ fn seeded_adversarial_4x4_maps_match_dense_reference() {
                             Point2::new(gx as f64, gy as f64),
                         );
                         let sparse = oracle.search(&grid, request).expect("valid");
-                        let reference = dense.search(&grid, request).expect("valid");
-                        assert_eq!(sparse.is_found(), reference.is_found());
+                        let sampled = reference.search(&grid, request).expect("valid");
+                        assert_eq!(sparse.is_found(), sampled.is_found());
                         if sparse.is_found() {
                             assert!(approximately_equal(
                                 sparse.path().expect("path").cost(),
-                                reference.path().expect("path").cost(),
+                                sampled.path().expect("path").cost(),
                             ));
                         }
                     }

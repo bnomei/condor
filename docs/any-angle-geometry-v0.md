@@ -119,12 +119,15 @@ The v0 exact oracle builds a conservative visibility graph:
    vertices remain in the candidate set but edges through forbidden pinch
    geometry are rejected by the independent segment predicate.
 4. Add every in-bounds grid vertex until corner-only optimality is proven
-   (§8). This is intentionally conservative: open interior vertices stay
-   available rather than being optimistically pruned.
+   (§8).
 5. Add source and goal.
 6. Connect every pair with a legal segment (initial implementation: all pairs).
 7. Run deterministic Dijkstra with Euclidean weights and reconstruct by
    predecessor tie-breaking on lower node index.
+
+Differential tests compare this oracle against
+`AnyAngleSamplingReferenceOracle`, which uses uniform interior sampling plus
+the same pinch rules but does not share the rectangle-clipping implementation.
 
 When geometry is ambiguous, the oracle retains candidates or rejects a claimed
 optimum; it never optimistically prunes.

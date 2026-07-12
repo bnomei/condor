@@ -14,7 +14,8 @@ use crate::{
     },
     any_angle_geometry::{
         approximately_equal, extract_boundary_edges, is_endpoint_valid,
-        retained_visibility_vertices, segment_is_legal, validated_any_angle_path,
+        retained_visibility_vertices, sampling_segment_is_legal, segment_is_legal,
+        validated_any_angle_path,
     },
     polygonal::Point2,
     search::SearchOutcome,
@@ -169,97 +170,160 @@ impl AnyAngleVisibilityGraphOracle {
     }
 }
 
-/// Dense all-grid-vertex reference oracle for exhaustive tiny-map differential tests.
+/// All-grid-vertex reference oracle using the independent sampling legality predicate.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct AnyAngleDenseVertexOracle;
+pub struct AnyAngleSamplingReferenceOracle;
 
-impl AnyAngleDenseVertexOracle {
+impl AnyAngleSamplingReferenceOracle {
     pub fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
-        if !is_endpoint_valid(grid, request.start) {
-            return Err(AnyAngleSearchError::InvalidStart {
-                point: request.start,
-            });
-        }
-        if !is_endpoint_valid(grid, request.goal) {
-            return Err(AnyAngleSearchError::InvalidGoal {
-                point: request.goal,
-            });
-        }
+        run_vertex_graph_oracle(
+            grid,
+            request,
+            sampling_segment_is_legal,
+            validated_sampling_any_angle_path,
+            elide_collinear_sampling_points,
+        )
+    }
+}
 
-        if approximately_equal(request.start.x, request.goal.x)
-            && approximately_equal(request.start.y, request.goal.y)
-        {
-            let path = validated_any_angle_path(grid, vec![request.start, request.goal])
-                .expect("start equals goal path is non-empty");
-            return Ok(SearchOutcome::found(
-                path,
-                AnyAngleSearchStats { visited_nodes: 1 },
-            ));
-        }
+fn run_vertex_graph_oracle(
+    grid: &Grid,
+    request: AnyAngleSearchRequest,
+    segment_legal: fn(&Grid, Point2, Point2) -> bool,
+    build_path: fn(&Grid, Vec<Point2>) -> Result<crate::any_angle::AnyAnglePath, ()>,
+    elide_collinear: fn(&Grid, &mut Vec<Point2>),
+) -> AnyAngleSearchResult {
+    if !is_endpoint_valid(grid, request.start) {
+        return Err(AnyAngleSearchError::InvalidStart {
+            point: request.start,
+        });
+    }
+    if !is_endpoint_valid(grid, request.goal) {
+        return Err(AnyAngleSearchError::InvalidGoal {
+            point: request.goal,
+        });
+    }
 
-        let mut nodes = Vec::new();
-        for vy in 0..=grid.height() {
-            for vx in 0..=grid.width() {
-                let point = Point2::new(vx as f64, vy as f64);
-                if is_endpoint_valid(grid, point) {
-                    nodes.push(point);
-                }
-            }
-        }
-
-        let node_count = nodes.len();
-        let mut adjacency = vec![Vec::new(); node_count];
-        for left in 0..node_count {
-            for right in left + 1..node_count {
-                if !segment_is_legal(grid, nodes[left], nodes[right]) {
-                    continue;
-                }
-                let weight = nodes[left].distance_to(nodes[right]);
-                adjacency[left].push((right, weight));
-                adjacency[right].push((left, weight));
-            }
-        }
-
-        let start_index = nodes
-            .iter()
-            .position(|point| points_equal(*point, request.start))
-            .expect("start node should exist");
-        let goal_index = nodes
-            .iter()
-            .position(|point| points_equal(*point, request.goal))
-            .expect("goal node should exist");
-
-        let mut diagnostics = AnyAngleOracleDiagnostics::default();
-        let search = run_dijkstra(
-            &nodes,
-            &adjacency,
-            start_index,
-            goal_index,
-            &mut diagnostics,
-        );
-
-        let Some((_, predecessors)) = search else {
-            return Ok(SearchOutcome::no_path(AnyAngleSearchStats {
-                visited_nodes: diagnostics.settled_nodes,
-            }));
-        };
-
-        let mut path_points = reconstruct_path(&nodes, &predecessors, goal_index);
-        elide_collinear_points(grid, &mut path_points);
-        let path = validated_any_angle_path(grid, path_points)
-            .expect("dense oracle reconstructed path must remain legal");
-        if !path_endpoints_match_request(&path, request) {
-            return Ok(SearchOutcome::no_path(AnyAngleSearchStats {
-                visited_nodes: diagnostics.settled_nodes,
-            }));
-        }
-
-        Ok(SearchOutcome::found(
+    if approximately_equal(request.start.x, request.goal.x)
+        && approximately_equal(request.start.y, request.goal.y)
+    {
+        let path = build_path(grid, vec![request.start, request.goal])
+            .expect("start equals goal path is non-empty");
+        return Ok(SearchOutcome::found(
             path,
-            AnyAngleSearchStats {
-                visited_nodes: diagnostics.settled_nodes,
-            },
-        ))
+            AnyAngleSearchStats { visited_nodes: 1 },
+        ));
+    }
+
+    let mut nodes = Vec::new();
+    for vy in 0..=grid.height() {
+        for vx in 0..=grid.width() {
+            let point = Point2::new(vx as f64, vy as f64);
+            if is_endpoint_valid(grid, point) {
+                nodes.push(point);
+            }
+        }
+    }
+
+    let node_count = nodes.len();
+    let mut adjacency = vec![Vec::new(); node_count];
+    for left in 0..node_count {
+        for right in left + 1..node_count {
+            if !segment_legal(grid, nodes[left], nodes[right]) {
+                continue;
+            }
+            let weight = nodes[left].distance_to(nodes[right]);
+            adjacency[left].push((right, weight));
+            adjacency[right].push((left, weight));
+        }
+    }
+
+    let start_index = nodes
+        .iter()
+        .position(|point| points_equal(*point, request.start))
+        .expect("start node should exist");
+    let goal_index = nodes
+        .iter()
+        .position(|point| points_equal(*point, request.goal))
+        .expect("goal node should exist");
+
+    let mut diagnostics = AnyAngleOracleDiagnostics::default();
+    let search = run_dijkstra(
+        &nodes,
+        &adjacency,
+        start_index,
+        goal_index,
+        &mut diagnostics,
+    );
+
+    let Some((_, predecessors)) = search else {
+        return Ok(SearchOutcome::no_path(AnyAngleSearchStats {
+            visited_nodes: diagnostics.settled_nodes,
+        }));
+    };
+
+    let mut path_points = reconstruct_path(&nodes, &predecessors, goal_index);
+    elide_collinear(grid, &mut path_points);
+    let Ok(path) = build_path(grid, path_points) else {
+        return Ok(SearchOutcome::no_path(AnyAngleSearchStats {
+            visited_nodes: diagnostics.settled_nodes,
+        }));
+    };
+    if !path_endpoints_match_request(&path, request) {
+        return Ok(SearchOutcome::no_path(AnyAngleSearchStats {
+            visited_nodes: diagnostics.settled_nodes,
+        }));
+    }
+
+    Ok(SearchOutcome::found(
+        path,
+        AnyAngleSearchStats {
+            visited_nodes: diagnostics.settled_nodes,
+        },
+    ))
+}
+
+fn validated_sampling_any_angle_path(
+    grid: &Grid,
+    points: Vec<Point2>,
+) -> Result<crate::any_angle::AnyAnglePath, ()> {
+    if points.is_empty() {
+        return Err(());
+    }
+    if !crate::any_angle_geometry::validate_sampling_path(grid, &points) {
+        return Err(());
+    }
+    crate::any_angle::AnyAnglePath::from_points(points).map_err(|_| ())
+}
+
+fn elide_collinear_sampling_points(grid: &Grid, points: &mut Vec<Point2>) {
+    elide_collinear_with_predicate(grid, points, sampling_segment_is_legal);
+}
+
+fn elide_collinear_with_predicate(
+    grid: &Grid,
+    points: &mut Vec<Point2>,
+    segment_legal: fn(&Grid, Point2, Point2) -> bool,
+) {
+    if points.len() < 3 {
+        return;
+    }
+    let mut simplified = Vec::with_capacity(points.len());
+    simplified.push(points[0]);
+    for index in 1..points.len() - 1 {
+        let prev = simplified[simplified.len() - 1];
+        let current = points[index];
+        let next = points[index + 1];
+        if !are_collinear(prev, current, next) {
+            simplified.push(current);
+        }
+    }
+    simplified.push(*points.last().expect("non-empty path"));
+    if simplified
+        .windows(2)
+        .all(|pair| segment_legal(grid, pair[0], pair[1]))
+    {
+        *points = simplified;
     }
 }
 
@@ -351,26 +415,7 @@ fn reconstruct_path(
 }
 
 fn elide_collinear_points(grid: &Grid, points: &mut Vec<Point2>) {
-    if points.len() < 3 {
-        return;
-    }
-    let mut simplified = Vec::with_capacity(points.len());
-    simplified.push(points[0]);
-    for index in 1..points.len() - 1 {
-        let prev = simplified[simplified.len() - 1];
-        let current = points[index];
-        let next = points[index + 1];
-        if !are_collinear(prev, current, next) {
-            simplified.push(current);
-        }
-    }
-    simplified.push(*points.last().expect("non-empty path"));
-    if simplified
-        .windows(2)
-        .all(|pair| segment_is_legal(grid, pair[0], pair[1]))
-    {
-        *points = simplified;
-    }
+    elide_collinear_with_predicate(grid, points, segment_is_legal);
 }
 
 fn are_collinear(a: Point2, b: Point2, c: Point2) -> bool {

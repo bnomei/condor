@@ -128,6 +128,7 @@ pub struct AnyAngleCorrectnessScenario {
     pub grid: Grid,
     pub request: AnyAngleSearchRequest,
     pub expected_found: bool,
+    pub production_no_path: bool,
     pub expected_cost: Option<f64>,
     pub witness_path: Option<Vec<Point2>>,
 }
@@ -269,6 +270,7 @@ fn build_correctness_scenario(
         grid,
         request,
         expected_found: spec.expected_found,
+        production_no_path: spec.production_no_path,
         expected_cost: spec.expected_cost,
         witness_path,
     })
@@ -418,6 +420,23 @@ fn validate_correctness_oracle(
                 "unreachable scenario should not declare expected_cost",
             ));
         }
+        let oracle = AnyAngleVisibilityGraphOracle;
+        let oracle_result = oracle.search(grid, *request).map_err(|error| {
+            ArtifactDataError::inconsistent_data(
+                scenario_id,
+                "request",
+                ArtifactContractLocation::NONE,
+                format!("{error:?}"),
+            )
+        })?;
+        if oracle_result.is_found() {
+            return Err(ArtifactDataError::inconsistent_data(
+                scenario_id,
+                "expected_found",
+                ArtifactContractLocation::NONE,
+                "oracle reported a path",
+            ));
+        }
         if production_no_path {
             let production = ThetaStar.search(grid, *request).map_err(|error| {
                 ArtifactDataError::inconsistent_data(
@@ -433,24 +452,6 @@ fn validate_correctness_oracle(
                     "expected_found",
                     ArtifactContractLocation::NONE,
                     "production Theta* reported a path",
-                ));
-            }
-        } else {
-            let oracle = AnyAngleVisibilityGraphOracle;
-            let oracle_result = oracle.search(grid, *request).map_err(|error| {
-                ArtifactDataError::inconsistent_data(
-                    scenario_id,
-                    "request",
-                    ArtifactContractLocation::NONE,
-                    format!("{error:?}"),
-                )
-            })?;
-            if oracle_result.is_found() {
-                return Err(ArtifactDataError::inconsistent_data(
-                    scenario_id,
-                    "expected_found",
-                    ArtifactContractLocation::NONE,
-                    "oracle reported a path",
                 ));
             }
         }
@@ -755,10 +756,10 @@ fn is_blocked(grid: &Grid, x: i64, y: i64) -> bool {
 #[doc(hidden)]
 pub mod exact_oracle_v0 {
     pub use crate::algorithms::any_angle_visibility_graph::{
-        AnyAngleDenseVertexOracle, AnyAngleOracleDiagnostics, AnyAngleVisibilityGraphOracle,
+        AnyAngleOracleDiagnostics, AnyAngleSamplingReferenceOracle, AnyAngleVisibilityGraphOracle,
     };
     pub use crate::any_angle_geometry::{
-        approximately_equal, is_endpoint_valid, recompute_path_cost, segment_is_legal,
-        validate_path,
+        approximately_equal, is_endpoint_valid, recompute_path_cost, sampling_segment_is_legal,
+        segment_is_legal, validate_path, validate_sampling_path,
     };
 }
