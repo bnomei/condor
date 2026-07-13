@@ -7,13 +7,19 @@
 //! only as a post-search safety assertion on reconstructed paths.
 
 use std::cmp::Ordering;
-use std::collections::BinaryHeap;
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 use condor::{Navmesh, NavmeshPortal, NavmeshQuery, Point2};
 
 pub const ABS_EPSILON: f64 = 1e-9;
+/// Maximum mesh cell count for exhaustive corridor plus funnel enumeration.
 pub const MAX_CORRIDOR_ORACLE_CELLS: usize = 8;
-const MAX_CORRIDOR_ENUMERATIONS: usize = 256;
+/// Safety cap when simple-path count explodes on degenerate meshes.
+const MAX_SIMPLE_CELL_PATHS: usize = 256;
+/// Safety cap for portal alternatives across one simple cell corridor.
+const MAX_PORTAL_ASSIGNMENTS: usize = 256;
+/// Total corridor/funnel work permitted for one oracle query.
+const MAX_CORRIDOR_EVALUATIONS: usize = 256;
 
 /// Scale-aware cost comparison for oracle differentials.
 #[must_use]
@@ -138,18 +144,21 @@ impl NavmeshCornerVisibilityOracle {
     }
 }
 
-/// Bounded tiny-mesh diagnostic: corridor and portal-assignment witness enumeration.
+/// Second independent authority: exhaustive simple-corridor enumeration with a
+/// deterministic canonical ordered-portal funnel per fixed corridor.
 ///
-/// This samples portal endpoints and midpoints; it is a useful independent
-/// cross-check for frozen fixtures, not a continuous ordered-portal oracle.
+/// For each fixed portal chain, the Detour-style simple stupid funnel emits the
+/// taut corner chain through oriented portal bounds. Global optimality on tiny
+/// meshes is the minimum across deduplicated simple corridors and portal
+/// assignments, compared against the conservative corner-visibility graph.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct NavmeshCorridorWitnessEnumerator;
+pub struct NavmeshOrderedPortalFunnelOracle;
 
-impl NavmeshCorridorWitnessEnumerator {
+impl NavmeshOrderedPortalFunnelOracle {
     pub fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshOracleOutcome {
         if navmesh.cells().len() > MAX_CORRIDOR_ORACLE_CELLS {
             panic!(
-                "corridor funnel oracle is limited to {MAX_CORRIDOR_ORACLE_CELLS} cells, found {}",
+                "ordered-portal funnel oracle is limited to {MAX_CORRIDOR_ORACLE_CELLS} cells, found {}",
                 navmesh.cells().len()
             );
         }
@@ -170,82 +179,289 @@ impl NavmeshCorridorWitnessEnumerator {
 
         let start_cells = navmesh.locate_cells(query.start);
         let goal_cells = navmesh.locate_cells(query.goal);
-        let Some((start_cell, goal_cell)) = connected_cell_pair(navmesh, &start_cells, &goal_cells)
-        else {
+        let cell_pairs = connected_cell_pairs(navmesh, &start_cells, &goal_cells);
+        if cell_pairs.is_empty() {
             return NavmeshOracleOutcome::NoPath;
-        };
+        }
 
         let mut best: Option<(Vec<Point2>, f64)> = None;
+        let mut seen_corridors = BTreeSet::new();
 
-        for (corridors_seen, cell_path) in enumerate_cell_paths(navmesh, start_cell, goal_cell)
-            .into_iter()
-            .enumerate()
-        {
-            if corridors_seen >= MAX_CORRIDOR_ENUMERATIONS {
-                break;
-            }
+        if oracle_segment_is_walkable(navmesh, query.start, query.goal) {
+            let path = vec![query.start, query.goal];
+            update_best_candidate(&mut best, path, polyline_length(&[query.start, query.goal]));
+        }
 
-            for portal_assignments in portal_assignments_for_path(navmesh, &cell_path) {
-                let portals: Vec<NavmeshPortal> = portal_assignments;
-                for seed in portal_seed_combinations(&portals) {
-                    let path = independent_pull_string(navmesh, query.start, query.goal, seed);
-                    if path.len() < 2
-                        || !path.windows(2).all(|segment| {
-                            oracle_segment_is_walkable(navmesh, segment[0], segment[1])
-                        })
-                    {
+        for (start_cell, goal_cell) in cell_pairs {
+            for cell_path in enumerate_cell_paths(navmesh, start_cell, goal_cell) {
+                if cell_path.len() < 2 {
+                    continue;
+                }
+                for portal_assignments in portal_assignments_for_path(navmesh, &cell_path) {
+                    let corridor_key = corridor_key(&cell_path, &portal_assignments);
+                    if seen_corridors.contains(&corridor_key) {
                         continue;
                     }
-                    let cost = polyline_length(&path);
-                    if best
-                        .as_ref()
-                        .is_none_or(|(_, best_cost)| cost + ABS_EPSILON < *best_cost)
-                    {
-                        best = Some((path, cost));
+                    if seen_corridors.len() >= MAX_CORRIDOR_EVALUATIONS {
+                        panic!("corridor evaluation exceeded {MAX_CORRIDOR_EVALUATIONS}");
+                    }
+                    seen_corridors.insert(corridor_key);
+                    if let Some((path, cost)) = funnel_path_for_corridor(
+                        navmesh,
+                        query.start,
+                        query.goal,
+                        &cell_path,
+                        &portal_assignments,
+                    ) {
+                        update_best_candidate(&mut best, path, cost);
                     }
                 }
             }
         }
 
         best.map_or(NavmeshOracleOutcome::NoPath, |(path, cost)| {
+            debug_assert!(
+                navmesh.path_is_walkable(&path),
+                "funnel oracle path must satisfy public walkability contract"
+            );
             NavmeshOracleOutcome::Found { path, cost }
         })
     }
+
+    /// Funnel cost for one fixed simple corridor; used by mutation differentials.
+    pub fn funnel_cost_for_fixed_corridor(
+        navmesh: &Navmesh,
+        query: NavmeshQuery,
+        cell_path: &[usize],
+        portals: &[NavmeshPortal],
+    ) -> Option<f64> {
+        funnel_path_for_corridor(navmesh, query.start, query.goal, cell_path, portals)
+            .map(|(_, cost)| cost)
+    }
 }
 
-/// Local string pull for the second oracle. It intentionally uses this module's
-/// portal-aware predicate rather than Condor's production funnel or validator.
-fn independent_pull_string(
+fn funnel_path_for_corridor(
     navmesh: &Navmesh,
     start: Point2,
     goal: Point2,
-    seeds: Vec<Point2>,
-) -> Vec<Point2> {
-    let mut candidates = Vec::with_capacity(seeds.len() + 2);
-    candidates.push(start);
-    for point in seeds {
-        if candidates
-            .last()
-            .is_none_or(|previous| !points_equal(*previous, point))
-        {
-            candidates.push(point);
-        }
-    }
-    if candidates
-        .last()
-        .is_none_or(|previous| !points_equal(*previous, goal))
-    {
-        candidates.push(goal);
+    cell_path: &[usize],
+    portals: &[NavmeshPortal],
+) -> Option<(Vec<Point2>, f64)> {
+    if portals.len() + 1 != cell_path.len() {
+        return None;
     }
 
-    let mut taut = Vec::with_capacity(candidates.len());
-    for point in candidates {
-        while taut.len() >= 2 && oracle_segment_is_walkable(navmesh, taut[taut.len() - 2], point) {
-            taut.pop();
-        }
-        taut.push(point);
+    let oriented = orient_portals_for_path(navmesh, cell_path, portals);
+    let mut path = ordered_portal_funnel(start, goal, &oriented);
+    dedup_consecutive_points(&mut path);
+    if path.len() < 2 {
+        return None;
     }
-    taut
+    if !path_segments_walkable(navmesh, &path) {
+        return None;
+    }
+    let cost = polyline_length(&path);
+    Some((path, cost))
+}
+
+fn corridor_key(cell_path: &[usize], portals: &[NavmeshPortal]) -> Vec<u64> {
+    let mut key = Vec::with_capacity(cell_path.len() + portals.len() * 4);
+    for &cell in cell_path {
+        key.push(cell as u64);
+    }
+    key.push(u64::MAX);
+    for portal in portals {
+        key.push(portal.left_cell as u64);
+        key.push(portal.right_cell as u64);
+        key.push(portal.start.x.to_bits());
+        key.push(portal.end.x.to_bits());
+        key.push(portal.start.y.to_bits());
+        key.push(portal.end.y.to_bits());
+    }
+    key
+}
+
+fn orient_portals_for_path(
+    navmesh: &Navmesh,
+    cell_path: &[usize],
+    portals: &[NavmeshPortal],
+) -> Vec<(Point2, Point2)> {
+    cell_path
+        .windows(2)
+        .zip(portals.iter())
+        .map(|(cells, portal)| orient_portal(navmesh, cells[0], cells[1], *portal))
+        .collect()
+}
+
+fn orient_portal(
+    navmesh: &Navmesh,
+    from_cell: usize,
+    to_cell: usize,
+    portal: NavmeshPortal,
+) -> (Point2, Point2) {
+    let from_center = cell_centroid(navmesh, from_cell);
+    let to_center = cell_centroid(navmesh, to_cell);
+    let forward_x = to_center.x - from_center.x;
+    let forward_y = to_center.y - from_center.y;
+    let start_side = cross(
+        forward_x,
+        forward_y,
+        portal.start.x - from_center.x,
+        portal.start.y - from_center.y,
+    );
+    let end_side = cross(
+        forward_x,
+        forward_y,
+        portal.end.x - from_center.x,
+        portal.end.y - from_center.y,
+    );
+    if start_side + ABS_EPSILON >= end_side {
+        (portal.start, portal.end)
+    } else {
+        (portal.end, portal.start)
+    }
+}
+
+fn cell_centroid(navmesh: &Navmesh, cell_index: usize) -> Point2 {
+    let vertices = navmesh.cells()[cell_index].vertices();
+    let count = vertices.len() as f64;
+    let x = vertices.iter().map(|point| point.x).sum::<f64>() / count;
+    let y = vertices.iter().map(|point| point.y).sum::<f64>() / count;
+    Point2::new(x, y)
+}
+
+/// Detour-style simple stupid funnel with corridor-relative portal orientation.
+///
+/// Corner restarts resume at `bound_index + 1` so degenerate portal chains cannot
+/// spin on the apex portal.
+fn ordered_portal_funnel(start: Point2, goal: Point2, portals: &[(Point2, Point2)]) -> Vec<Point2> {
+    let mut chain = Vec::with_capacity(portals.len() + 2);
+    chain.push((start, start));
+    chain.extend_from_slice(portals);
+    chain.push((goal, goal));
+
+    let mut path = vec![start];
+    let mut apex = start;
+    let mut portal_left = start;
+    let mut portal_right = start;
+    let mut left_index = 0usize;
+    let mut right_index = 0usize;
+
+    let mut index = 1usize;
+    let mut steps = 0usize;
+    let step_limit = chain.len().saturating_mul(chain.len()).max(1);
+    while index < chain.len() {
+        steps += 1;
+        assert!(
+            steps <= step_limit,
+            "ordered-portal funnel did not converge within {step_limit} steps"
+        );
+        let (new_left, new_right) = chain[index];
+
+        if funnel_triarea2(apex, portal_right, new_right) <= 0.0 {
+            if points_equal(apex, portal_right)
+                || funnel_triarea2(apex, portal_left, new_right) > 0.0
+            {
+                portal_right = new_right;
+                right_index = index;
+            } else {
+                let corner = portal_left;
+                push_corner(&mut path, corner);
+                apex = corner;
+                portal_left = corner;
+                portal_right = corner;
+                right_index = left_index;
+                index = left_index.saturating_add(1);
+                continue;
+            }
+        }
+
+        if funnel_triarea2(apex, portal_left, new_left) >= 0.0 {
+            if points_equal(apex, portal_left)
+                || funnel_triarea2(apex, portal_right, new_left) < 0.0
+            {
+                portal_left = new_left;
+                left_index = index;
+            } else {
+                let corner = portal_right;
+                push_corner(&mut path, corner);
+                apex = corner;
+                portal_left = corner;
+                portal_right = corner;
+                left_index = right_index;
+                index = right_index.saturating_add(1);
+                continue;
+            }
+        }
+
+        index += 1;
+    }
+
+    push_corner(&mut path, goal);
+    path
+}
+
+fn push_corner(points: &mut Vec<Point2>, point: Point2) {
+    if points.last().is_none_or(|last| !points_equal(*last, point)) {
+        points.push(point);
+    }
+}
+
+/// Detour `triarea2(apex, b, c) = (c - apex) x (b - apex)`.
+fn funnel_triarea2(apex: Point2, left: Point2, right: Point2) -> f64 {
+    let ax = left.x - apex.x;
+    let ay = left.y - apex.y;
+    let bx = right.x - apex.x;
+    let by = right.y - apex.y;
+    (bx * ay) - (ax * by)
+}
+
+fn path_segments_walkable(navmesh: &Navmesh, path: &[Point2]) -> bool {
+    path.windows(2)
+        .all(|segment| oracle_segment_is_walkable(navmesh, segment[0], segment[1]))
+}
+
+fn update_best_candidate(best: &mut Option<(Vec<Point2>, f64)>, path: Vec<Point2>, cost: f64) {
+    match best {
+        None => *best = Some((path, cost)),
+        Some((best_path, best_cost)) => {
+            if cost + ABS_EPSILON < *best_cost
+                || (cost_equal(cost, *best_cost) && path_lexicographically_less(&path, best_path))
+            {
+                *best = Some((path, cost));
+            }
+        }
+    }
+}
+
+fn path_lexicographically_less(left: &[Point2], right: &[Point2]) -> bool {
+    for (left_point, right_point) in left.iter().zip(right.iter()) {
+        if points_equal(*left_point, *right_point) {
+            continue;
+        }
+        match (
+            left_point.x.total_cmp(&right_point.x),
+            left_point.y.total_cmp(&right_point.y),
+        ) {
+            (Ordering::Less, _) | (Ordering::Equal, Ordering::Less) => return true,
+            (Ordering::Greater, _) | (Ordering::Equal, Ordering::Greater) => return false,
+            (Ordering::Equal, Ordering::Equal) => {}
+        }
+    }
+    left.len() < right.len()
+}
+
+fn dedup_consecutive_points(path: &mut Vec<Point2>) {
+    let mut deduped = Vec::with_capacity(path.len());
+    for point in path.drain(..) {
+        if deduped
+            .last()
+            .is_none_or(|last| !points_equal(*last, point))
+        {
+            deduped.push(point);
+        }
+    }
+    *path = deduped;
 }
 
 /// Returns whether the independent and public segment predicates agree.
@@ -495,42 +711,47 @@ fn oracle_portal_transition_allowed(
     })
 }
 
-fn connected_cell_pair(
+fn connected_cell_pairs(
     navmesh: &Navmesh,
     start_cells: &[usize],
     goal_cells: &[usize],
-) -> Option<(usize, usize)> {
-    use std::collections::{BTreeSet, VecDeque};
-
-    let goal_set: BTreeSet<usize> = goal_cells.iter().copied().collect();
-    let mut seen = vec![false; navmesh.cells().len()];
-    let mut frontier = VecDeque::new();
-
+) -> Vec<(usize, usize)> {
+    let mut pairs = BTreeSet::new();
     for &start_cell in start_cells {
-        if start_cell >= seen.len() || seen[start_cell] {
-            continue;
+        for &goal_cell in goal_cells {
+            if start_cell == goal_cell || cells_connected(navmesh, start_cell, goal_cell) {
+                pairs.insert((start_cell, goal_cell));
+            }
         }
-        if goal_set.contains(&start_cell) {
-            return Some((start_cell, start_cell));
-        }
-        seen[start_cell] = true;
-        frontier.push_back((start_cell, start_cell));
+    }
+    pairs.into_iter().collect()
+}
+
+fn cells_connected(navmesh: &Navmesh, start_cell: usize, goal_cell: usize) -> bool {
+    use std::collections::VecDeque;
+
+    if start_cell >= navmesh.cells().len() || goal_cell >= navmesh.cells().len() {
+        return false;
     }
 
-    while let Some((cell_index, source_start_cell)) = frontier.pop_front() {
-        for neighbor in navmesh.neighbors(cell_index) {
+    let mut seen = vec![false; navmesh.cells().len()];
+    let mut frontier = VecDeque::from([start_cell]);
+    seen[start_cell] = true;
+
+    while let Some(cell_index) = frontier.pop_front() {
+        if cell_index == goal_cell {
+            return true;
+        }
+        for neighbor in unique_neighbors(navmesh, cell_index) {
             if neighbor >= seen.len() || seen[neighbor] {
                 continue;
             }
-            if goal_set.contains(&neighbor) {
-                return Some((source_start_cell, neighbor));
-            }
             seen[neighbor] = true;
-            frontier.push_back((neighbor, source_start_cell));
+            frontier.push_back(neighbor);
         }
     }
 
-    None
+    false
 }
 
 fn enumerate_cell_paths(navmesh: &Navmesh, start_cell: usize, goal_cell: usize) -> Vec<Vec<usize>> {
@@ -546,8 +767,6 @@ fn enumerate_cell_paths(navmesh: &Navmesh, start_cell: usize, goal_cell: usize) 
         &mut on_path,
         &mut paths,
     );
-    paths.sort();
-    paths.dedup();
     paths
 }
 
@@ -560,13 +779,14 @@ fn enumerate_cell_paths_dfs(
     paths: &mut Vec<Vec<usize>>,
 ) {
     if cell_index == goal_cell {
+        if paths.len() >= MAX_SIMPLE_CELL_PATHS {
+            panic!("simple cell path enumeration exceeded {MAX_SIMPLE_CELL_PATHS}");
+        }
         paths.push(current_path.clone());
         return;
     }
 
-    let mut neighbors = navmesh.neighbors(cell_index);
-    neighbors.sort_unstable();
-    for neighbor in neighbors {
+    for neighbor in unique_neighbors(navmesh, cell_index) {
         if neighbor >= on_path.len() || on_path[neighbor] {
             continue;
         }
@@ -587,15 +807,7 @@ fn portal_assignments_for_path(navmesh: &Navmesh, cell_path: &[usize]) -> Vec<Ve
     for window in cell_path.windows(2) {
         let left = window[0];
         let right = window[1];
-        let matching = navmesh
-            .portals()
-            .iter()
-            .copied()
-            .filter(|portal| {
-                (portal.left_cell == left && portal.right_cell == right)
-                    || (portal.left_cell == right && portal.right_cell == left)
-            })
-            .collect::<Vec<_>>();
+        let matching = unique_portals_between(navmesh, left, right);
 
         if matching.is_empty() {
             return Vec::new();
@@ -604,6 +816,9 @@ fn portal_assignments_for_path(navmesh: &Navmesh, cell_path: &[usize]) -> Vec<Ve
         let mut next = Vec::new();
         for existing in results {
             for portal in &matching {
+                if next.len() >= MAX_PORTAL_ASSIGNMENTS {
+                    panic!("portal assignment enumeration exceeded {MAX_PORTAL_ASSIGNMENTS}");
+                }
                 let mut extended = existing.clone();
                 extended.push(*portal);
                 next.push(extended);
@@ -614,28 +829,54 @@ fn portal_assignments_for_path(navmesh: &Navmesh, cell_path: &[usize]) -> Vec<Ve
     results
 }
 
-fn portal_midpoint(portal: NavmeshPortal) -> Point2 {
-    Point2::new(
-        (portal.start.x + portal.end.x) / 2.0,
-        (portal.start.y + portal.end.y) / 2.0,
-    )
+fn unique_neighbors(navmesh: &Navmesh, cell_index: usize) -> Vec<usize> {
+    let mut neighbors = BTreeSet::new();
+    for portal in navmesh.portals() {
+        let neighbor = if portal.left_cell == cell_index {
+            Some(portal.right_cell)
+        } else if portal.right_cell == cell_index {
+            Some(portal.left_cell)
+        } else {
+            None
+        };
+        if let Some(neighbor) = neighbor {
+            neighbors.insert(neighbor);
+        }
+    }
+    neighbors.into_iter().collect()
 }
 
-fn portal_seed_combinations(portals: &[NavmeshPortal]) -> Vec<Vec<Point2>> {
-    let mut seeds = vec![Vec::new()];
-    for portal in portals {
-        let candidates = [portal.start, portal_midpoint(*portal), portal.end];
-        let mut next = Vec::new();
-        for existing in seeds {
-            for &candidate in &candidates {
-                let mut extended = existing.clone();
-                extended.push(candidate);
-                next.push(extended);
-            }
+fn unique_portals_between(navmesh: &Navmesh, left: usize, right: usize) -> Vec<NavmeshPortal> {
+    let mut portals = BTreeMap::new();
+    for &portal in navmesh.portals() {
+        if !((portal.left_cell == left && portal.right_cell == right)
+            || (portal.left_cell == right && portal.right_cell == left))
+        {
+            continue;
         }
-        seeds = next;
+        let key = canonical_portal_key(portal);
+        if !portals.contains_key(&key) && portals.len() >= MAX_PORTAL_ASSIGNMENTS {
+            panic!("portal alternative enumeration exceeded {MAX_PORTAL_ASSIGNMENTS}");
+        }
+        portals.entry(key).or_insert(portal);
     }
-    seeds
+    portals.into_values().collect()
+}
+
+fn canonical_portal_key(portal: NavmeshPortal) -> (usize, usize, (u64, u64), (u64, u64)) {
+    let cells = if portal.left_cell <= portal.right_cell {
+        (portal.left_cell, portal.right_cell)
+    } else {
+        (portal.right_cell, portal.left_cell)
+    };
+    let start = (portal.start.x.to_bits(), portal.start.y.to_bits());
+    let end = (portal.end.x.to_bits(), portal.end.y.to_bits());
+    let endpoints = if start <= end {
+        (start, end)
+    } else {
+        (end, start)
+    };
+    (cells.0, cells.1, endpoints.0, endpoints.1)
 }
 
 fn polyline_length(path: &[Point2]) -> f64 {

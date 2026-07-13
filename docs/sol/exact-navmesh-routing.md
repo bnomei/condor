@@ -212,11 +212,14 @@ Checked-in surfaces:
   `.config/nextest.toml` `oracle-exact` group)
 - opt-in scale/traffic generators: `CONDOR_NAVMESH_ORACLE_SCALE=1` with
   `just test-navmesh-oracle <test>`
-- current generated coverage is deliberately capped at 64 cells. Hole, full
-  alternating-slalom, and varied-traffic fixture families remain the next
-  discriminator-corpus extension; they are not represented as landed evidence.
-- the bounded corridor witness enumerator is a frozen-fixture diagnostic only;
-  a continuous ordered-portal funnel remains deferred and is not an authority.
+- frozen corpus evidence includes ring-hole routing, alternating portal slalom,
+  and varied traffic-trace queries.
+- two bounded independent authorities agree on the frozen corpus when the mesh
+  has at most `MAX_CORRIDOR_ORACLE_CELLS = 8` cells: the portal-corner
+  visibility graph and an exhaustive deduplicated simple-corridor canonical
+  ordered-portal funnel in `tests/support/navmesh_exact_oracle.rs`.
+- opt-in generated ladder scale checks above 8 cells exercise only the corner
+  oracle; funnel differential evidence is limited to the 8-cell authority cap.
 
 Deferred from this packet:
 
@@ -282,14 +285,14 @@ Add a new `fixtures/navmesh_exact_discriminator_pack_v1.toml` and loader with:
 - large and tiny coordinates, near-collinear edges, and portal endpoints near
   cell vertices;
 - equal-cost symmetric alternatives;
-- generated convex-cell ladders with 16, 64, 256, 1,024, and 4,096 cells;
 - traffic traces with hot corridors, scans, phase changes, and uniform random
   endpoint pairs.
 
-For tiny planar complexes, enumerate all simple cell corridors up to a bounded
-cell count and solve each corridor with a canonical ordered-portal funnel. The
-minimum across corridors is a second independent oracle. Compare it to the
-corner graph and fail corpus generation if they disagree.
+For tiny planar complexes with at most eight cells, enumerate every reachable
+start-cell × goal-cell pair, deduplicate simple corridors, and solve each with
+a canonical ordered-portal funnel. The minimum across corridors is a second
+independent oracle. Compare it to the corner graph and fail corpus generation
+if they disagree.
 
 ### Implementation surface
 
@@ -298,9 +301,9 @@ corner graph and fail corpus generation if they disagree.
   `load_navmesh_exact_discriminator_pack()` in `src/navmesh/mod.rs`, and
   `tests/navmesh_exact_discriminator_v1.rs`.
 - Deferred: benchmark capture and Criterion scale/trace groups remain future
-  evidence work. Generated ladder/traffic cases are opt-in test-only and capped
-  at 64 cells; the remaining hole/slalom/traffic corpus expansion is a separate
-  correctness package.
+  evidence work. Opt-in generated ladder checks compare both authorities only at
+  eight cells; larger ladders remain corner-oracle reachability smoke only.
+  Opt-in traffic traces use eight-cell meshes and stay within the funnel cap.
 
 ### Keep gates
 

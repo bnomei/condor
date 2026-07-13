@@ -468,13 +468,16 @@ This policy has already produced these bounded descendants:
   with corpus `fixtures/any_angle_correctness_pack_v0.toml`. The oracle is the
   correctness authority for Euclidean optimality on that domain; production
   `Anya` still delegates to `ThetaStar` and is not certified by this oracle.
-- `navmesh-exact-discriminator-v1` and `navmesh-corner-visibility-oracle`:
-  independent portal-corner visibility oracle in
-  `tests/support/navmesh_exact_oracle.rs`, with corpus
-  `fixtures/navmesh_exact_discriminator_pack_v1.toml` and differential tests in
-  `tests/navmesh_exact_discriminator_v1.rs`. Production `TRAStarBuilder` is not
-  globally exact; frozen TRA* evidence costs are documentation, not failing
-  suboptimality assertions.
+- `navmesh-exact-discriminator-v1`, `navmesh-corner-visibility-oracle`, and
+  `navmesh-ordered-portal-funnel-oracle`: two bounded independent authorities in
+  `tests/support/navmesh_exact_oracle.rs` (portal-corner visibility graph plus
+  exhaustive deduplicated simple-corridor canonical ordered-portal funnel capped
+  at eight cells), with corpus `fixtures/navmesh_exact_discriminator_pack_v1.toml`
+  and differential tests in `tests/navmesh_exact_discriminator_v1.rs`. Frozen
+  fixtures assert both authorities agree on reachability and exact cost. Opt-in
+  generated ladder scale above eight cells checks corner reachability only.
+  Production `TRAStarBuilder` is not globally exact; frozen TRA* evidence costs
+  are documentation, not failing suboptimality assertions.
 
 No additional spec is required just to clarify the current continuous and
 navmesh correctness policy; that gap is resolved by this shared baseline.

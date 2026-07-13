@@ -658,3 +658,335 @@ oracle_level = "reachability"
 [[fixtures.cells]]
 cell_id = "only"
 vertices = [[0.0, 0.0], [10.0, 0.0], [10.0, 4.0], [0.0, 4.0]]
+
+[[fixtures]]
+fixture_id = "ring-hole-opposite-corners"
+family = "topology-ring-hole"
+start = [1.0, 1.0]
+goal = [7.0, 7.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 8.625316113301073
+witness_path = [[1.0, 1.0], [4.0, 3.0], [5.0, 4.0], [7.0, 7.0]]
+
+[[fixtures.cells]]
+cell_id = "south-west"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "south-east"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 4.0], [4.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "north-east"
+vertices = [[4.0, 4.0], [8.0, 4.0], [8.0, 8.0], [4.0, 8.0]]
+
+[[fixtures.cells]]
+cell_id = "north-west"
+vertices = [[0.0, 4.0], [4.0, 4.0], [4.0, 8.0], [0.0, 8.0]]
+
+[[fixtures.portals]]
+left = "south-west"
+right = "south-east"
+segment = [[4.0, 1.0], [4.0, 3.0]]
+
+[[fixtures.portals]]
+left = "south-east"
+right = "north-east"
+segment = [[5.0, 4.0], [7.0, 4.0]]
+
+[[fixtures.portals]]
+left = "north-east"
+right = "north-west"
+segment = [[4.0, 5.0], [4.0, 7.0]]
+
+[[fixtures.portals]]
+left = "north-west"
+right = "south-west"
+segment = [[1.0, 4.0], [3.0, 4.0]]
+
+[[fixtures]]
+fixture_id = "alternating-portal-slalom"
+family = "portal-slalom"
+start = [1.0, 1.0]
+goal = [19.0, 3.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 18.452079407151203
+witness_path = [[1.0, 1.0], [4.0, 1.5], [8.0, 2.5], [12.0, 1.5], [16.0, 2.5], [19.0, 3.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-0"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-1"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 4.0], [4.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-2"
+vertices = [[8.0, 0.0], [12.0, 0.0], [12.0, 4.0], [8.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-3"
+vertices = [[12.0, 0.0], [16.0, 0.0], [16.0, 4.0], [12.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-4"
+vertices = [[16.0, 0.0], [20.0, 0.0], [20.0, 4.0], [16.0, 4.0]]
+
+[[fixtures.portals]]
+left = "lane-0"
+right = "lane-1"
+segment = [[4.0, 0.5], [4.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-1"
+right = "lane-2"
+segment = [[8.0, 2.5], [8.0, 3.5]]
+
+[[fixtures.portals]]
+left = "lane-2"
+right = "lane-3"
+segment = [[12.0, 0.5], [12.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-3"
+right = "lane-4"
+segment = [[16.0, 2.5], [16.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "traffic-trace-hot-corridor"
+family = "traffic-trace"
+start = [1.0, 1.0]
+goal = [7.0, 1.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 6.0
+witness_path = [[1.0, 1.0], [7.0, 1.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-0"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [0.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-1"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 2.0], [4.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-2"
+vertices = [[8.0, 0.0], [12.0, 0.0], [12.0, 2.0], [8.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-3"
+vertices = [[12.0, 0.0], [16.0, 0.0], [16.0, 2.0], [12.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-4"
+vertices = [[16.0, 0.0], [20.0, 0.0], [20.0, 2.0], [16.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-5"
+vertices = [[20.0, 0.0], [24.0, 0.0], [24.0, 2.0], [20.0, 2.0]]
+
+[[fixtures.portals]]
+left = "lane-0"
+right = "lane-1"
+segment = [[4.0, 0.5], [4.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-1"
+right = "lane-2"
+segment = [[8.0, 0.5], [8.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-2"
+right = "lane-3"
+segment = [[12.0, 0.5], [12.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-3"
+right = "lane-4"
+segment = [[16.0, 0.5], [16.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-4"
+right = "lane-5"
+segment = [[20.0, 0.5], [20.0, 1.5]]
+
+[[fixtures]]
+fixture_id = "traffic-trace-end-scan"
+family = "traffic-trace"
+start = [1.0, 1.0]
+goal = [23.0, 1.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 22.0
+witness_path = [[1.0, 1.0], [23.0, 1.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-0"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [0.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-1"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 2.0], [4.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-2"
+vertices = [[8.0, 0.0], [12.0, 0.0], [12.0, 2.0], [8.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-3"
+vertices = [[12.0, 0.0], [16.0, 0.0], [16.0, 2.0], [12.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-4"
+vertices = [[16.0, 0.0], [20.0, 0.0], [20.0, 2.0], [16.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-5"
+vertices = [[20.0, 0.0], [24.0, 0.0], [24.0, 2.0], [20.0, 2.0]]
+
+[[fixtures.portals]]
+left = "lane-0"
+right = "lane-1"
+segment = [[4.0, 0.5], [4.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-1"
+right = "lane-2"
+segment = [[8.0, 0.5], [8.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-2"
+right = "lane-3"
+segment = [[12.0, 0.5], [12.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-3"
+right = "lane-4"
+segment = [[16.0, 0.5], [16.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-4"
+right = "lane-5"
+segment = [[20.0, 0.5], [20.0, 1.5]]
+
+[[fixtures]]
+fixture_id = "traffic-trace-phase-change"
+family = "traffic-trace"
+start = [1.0, 1.5]
+goal = [23.0, 0.5]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 22.02271554554524
+witness_path = [[1.0, 1.5], [23.0, 0.5]]
+
+[[fixtures.cells]]
+cell_id = "lane-0"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [0.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-1"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 2.0], [4.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-2"
+vertices = [[8.0, 0.0], [12.0, 0.0], [12.0, 2.0], [8.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-3"
+vertices = [[12.0, 0.0], [16.0, 0.0], [16.0, 2.0], [12.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-4"
+vertices = [[16.0, 0.0], [20.0, 0.0], [20.0, 2.0], [16.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-5"
+vertices = [[20.0, 0.0], [24.0, 0.0], [24.0, 2.0], [20.0, 2.0]]
+
+[[fixtures.portals]]
+left = "lane-0"
+right = "lane-1"
+segment = [[4.0, 0.5], [4.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-1"
+right = "lane-2"
+segment = [[8.0, 0.5], [8.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-2"
+right = "lane-3"
+segment = [[12.0, 0.5], [12.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-3"
+right = "lane-4"
+segment = [[16.0, 0.5], [16.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-4"
+right = "lane-5"
+segment = [[20.0, 0.5], [20.0, 1.5]]
+
+[[fixtures]]
+fixture_id = "traffic-trace-reverse-scan"
+family = "traffic-trace"
+start = [23.0, 1.0]
+goal = [1.0, 1.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 22.0
+witness_path = [[23.0, 1.0], [1.0, 1.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-0"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 2.0], [0.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-1"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 2.0], [4.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-2"
+vertices = [[8.0, 0.0], [12.0, 0.0], [12.0, 2.0], [8.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-3"
+vertices = [[12.0, 0.0], [16.0, 0.0], [16.0, 2.0], [12.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-4"
+vertices = [[16.0, 0.0], [20.0, 0.0], [20.0, 2.0], [16.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "lane-5"
+vertices = [[20.0, 0.0], [24.0, 0.0], [24.0, 2.0], [20.0, 2.0]]
+
+[[fixtures.portals]]
+left = "lane-0"
+right = "lane-1"
+segment = [[4.0, 0.5], [4.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-1"
+right = "lane-2"
+segment = [[8.0, 0.5], [8.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-2"
+right = "lane-3"
+segment = [[12.0, 0.5], [12.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-3"
+right = "lane-4"
+segment = [[16.0, 0.5], [16.0, 1.5]]
+
+[[fixtures.portals]]
+left = "lane-4"
+right = "lane-5"
+segment = [[20.0, 0.5], [20.0, 1.5]]
