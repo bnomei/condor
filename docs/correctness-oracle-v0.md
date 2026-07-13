@@ -358,6 +358,41 @@ Witness note:
   points or equal-cost portal routes; reserve Level A for fixtures that
   intentionally freeze a portal-subsegment turn or endpoint choice
 
+### Class 11: Navmesh exactness discriminator fixtures
+
+Purpose:
+
+- freeze topological and numeric traps that distinguish globally exact navmesh
+  routing from first-corridor TRA* heuristics
+- provide an independent portal-corner visibility oracle authority for the
+  current `f64` navmesh domain
+
+Examples:
+
+- equal-hop corridors where sorted-cell BFS commits to a longer geometry
+- longer-hop corridors that are geometrically shorter than the first corridor
+- duplicate cell-pair portals, portal-endpoint turns, and boundary endpoint cases
+- disconnected, ring, dead-end, winding-order, and numeric edge cases
+- frozen TRA* evidence fixtures that record `documented_tra_star_cost` without
+  treating TRA* suboptimality as a CI regression gate
+
+Oracle level:
+
+- Level A for canonical direct-visibility and forced-turn witnesses
+- Level B for symmetric or portal-placement variants
+- Level C for disconnected and invalid-query fixtures
+
+Tolerance policy:
+
+- manifest witness validation keeps legacy absolute `1e-9`
+- oracle/solver differentials use scale-aware
+  `abs(a - b) <= max(1e-10 * max(1, abs(a), abs(b)), 1e-9)`
+
+Witness note:
+
+- TRA* evidence fixtures document frozen suboptimal costs as corpus evidence.
+  They do not assert that production TRA* must remain suboptimal forever.
+
 ### Class 10: Navmesh invalid-query and disconnected fixtures
 
 Purpose:
@@ -406,6 +441,7 @@ Use this matrix when writing tests:
 | Exact navmesh reachable fixtures | required | required | only when canonical | n/a | n/a |
 | Navmesh invalid-query fixtures | n/a | n/a | n/a | n/a | required |
 | Navmesh disconnected fixtures | n/a | n/a | n/a | required | n/a |
+| Navmesh exactness discriminator fixtures | required | required | only when canonical | n/a | n/a |
 
 ## 11. Operational Descendants
 
@@ -432,6 +468,13 @@ This policy has already produced these bounded descendants:
   with corpus `fixtures/any_angle_correctness_pack_v0.toml`. The oracle is the
   correctness authority for Euclidean optimality on that domain; production
   `Anya` still delegates to `ThetaStar` and is not certified by this oracle.
+- `navmesh-exact-discriminator-v1` and `navmesh-corner-visibility-oracle`:
+  independent portal-corner visibility oracle in
+  `tests/support/navmesh_exact_oracle.rs`, with corpus
+  `fixtures/navmesh_exact_discriminator_pack_v1.toml` and differential tests in
+  `tests/navmesh_exact_discriminator_v1.rs`. Production `TRAStarBuilder` is not
+  globally exact; frozen TRA* evidence costs are documentation, not failing
+  suboptimality assertions.
 
 No additional spec is required just to clarify the current continuous and
 navmesh correctness policy; that gap is resolved by this shared baseline.

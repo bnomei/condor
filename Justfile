@@ -69,6 +69,11 @@ test-full:
 test-oracle test:
     CONDOR_ORACLE_EXHAUSTIVE=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run --test any_angle --run-ignored only "{{test}}"
 
+# Navmesh exactness oracle scale/traffic evidence: one ignored test at a time.
+# Example: just test-navmesh-oracle generated_ladder_matches_oracle
+test-navmesh-oracle test:
+    CONDOR_NAVMESH_ORACLE_SCALE=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run --test navmesh --run-ignored only "{{test}}"
+
 # Benchmark evidence is deliberately explicit and lane-scoped. Pass Criterion
 # arguments after `--`, for example: `just bench-any-angle-v2 -- --sample-size 30`.
 bench-grid-core packs="uniform" *criterion_args:

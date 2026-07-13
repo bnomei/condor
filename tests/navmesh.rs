@@ -8,6 +8,8 @@ mod channel_search_v0;
 mod dynamic_navmesh_rebuild_query_v0;
 #[path = "dynamic_navmesh_update_foundation_v0.rs"]
 mod dynamic_navmesh_update_foundation_v0;
+#[path = "navmesh_exact_discriminator_v1.rs"]
+mod navmesh_exact_discriminator_v1;
 #[path = "navmesh_exact_mesh_adapter_v0.rs"]
 mod navmesh_exact_mesh_adapter_v0;
 #[path = "navmesh_exact_search_contract_v0.rs"]

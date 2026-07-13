@@ -201,6 +201,38 @@ selection corpus.
 
 ## Candidate 0: discriminator corpus and portal-corner visibility oracle
 
+Status: landed for correctness-foundation work.
+
+Checked-in surfaces:
+
+- corpus: `fixtures/navmesh_exact_discriminator_pack_v1.toml`
+- loader: `load_navmesh_exact_discriminator_pack()` in `src/navmesh/mod.rs`
+- independent oracle: `tests/support/navmesh_exact_oracle.rs`
+- differential tests: `tests/navmesh_exact_discriminator_v1.rs` (serial via
+  `.config/nextest.toml` `oracle-exact` group)
+- opt-in scale/traffic generators: `CONDOR_NAVMESH_ORACLE_SCALE=1` with
+  `just test-navmesh-oracle <test>`
+- current generated coverage is deliberately capped at 64 cells. Hole, full
+  alternating-slalom, and varied-traffic fixture families remain the next
+  discriminator-corpus extension; they are not represented as landed evidence.
+- the bounded corridor witness enumerator is a frozen-fixture diagnostic only;
+  a continuous ordered-portal funnel remains deferred and is not an authority.
+
+Deferred from this packet:
+
+- `examples/capture_benchmark_report.rs` discriminator capture
+- Criterion scale/trace benchmark groups
+
+Honest TRA* posture:
+
+- `TRAStarBuilder` is not globally exact in the `f64` navmesh domain.
+- Three frozen evidence fixtures record `documented_tra_star_cost` versus oracle
+  optimum without treating TRA* suboptimality as a failing CI assertion.
+- Current frozen evidence fixtures:
+  - `equal-hop-wide-portal-trap` (oracle `7.0`, documented TRA* `14.704699910719626`)
+  - `longer-hop-aligned-portals` (oracle `9.0`, documented TRA* `16.48196849029075`)
+  - `equal-hop-narrow-bottom-trap` (oracle `8.0`, documented TRA* `15.704699910719626`)
+
 ### Algorithm
 
 Build a deliberately simple exact reference graph for each query:
@@ -261,14 +293,14 @@ corner graph and fail corpus generation if they disagree.
 
 ### Implementation surface
 
-- Add test/reference machinery under `tests/support/navmesh_exact_oracle.rs`.
-- Add the manifest and loader types beside existing navmesh fixture loaders in
-  `src/navmesh/mod.rs`, or keep generated scale cases entirely in test support
-  if no public fixture API is wanted.
-- Add `tests/navmesh_exact_discriminator_v1.rs`.
-- Extend `examples/capture_benchmark_report.rs` with a distinct pack kind;
-  never overwrite the v0 artifact.
-- Add scale and trace Criterion groups in `benches/baseline.rs`.
+- Landed: `tests/support/navmesh_exact_oracle.rs`,
+  `fixtures/navmesh_exact_discriminator_pack_v1.toml`,
+  `load_navmesh_exact_discriminator_pack()` in `src/navmesh/mod.rs`, and
+  `tests/navmesh_exact_discriminator_v1.rs`.
+- Deferred: benchmark capture and Criterion scale/trace groups remain future
+  evidence work. Generated ladder/traffic cases are opt-in test-only and capped
+  at 64 cells; the remaining hole/slalom/traffic corpus expansion is a separate
+  correctness package.
 
 ### Keep gates
 

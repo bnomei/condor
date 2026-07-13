@@ -1260,6 +1260,67 @@ pub struct NavmeshFixturePack {
     pub fixtures: Vec<NavmeshFixture>,
 }
 
+/// Oracle assertion level for navmesh exactness discriminator fixtures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NavmeshDiscriminatorOracleLevel {
+    /// Exact path shape and exact cost.
+    ExactPath,
+    /// Exact optimal cost; path shape may vary.
+    ExactCost,
+    /// Reachability / no-path only.
+    Reachability,
+}
+
+/// Correctness oracle for a navmesh discriminator fixture.
+#[derive(Debug, Clone, PartialEq)]
+pub enum NavmeshDiscriminatorOracle {
+    /// Known optimal (or witness) cost and polyline for exact-routing checks.
+    ExactPath {
+        expected_cost: f64,
+        witness_path: Vec<Point2>,
+    },
+    /// Known optimal cost; witness path is a proof only.
+    ExactCost {
+        expected_cost: f64,
+        witness_path: Vec<Point2>,
+    },
+    /// Endpoints are expected to have no portal-connected path.
+    NoPath,
+    /// Start lies outside every cell.
+    InvalidStart,
+    /// Goal lies outside every cell.
+    InvalidGoal,
+}
+
+/// Single exact-navmesh discriminator fixture with query and oracle metadata.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NavmeshDiscriminatorFixture {
+    pub fixture_id: String,
+    pub family: String,
+    pub navmesh: Navmesh,
+    pub query: NavmeshQuery,
+    pub oracle: NavmeshDiscriminatorOracle,
+    pub oracle_level: NavmeshDiscriminatorOracleLevel,
+    pub tra_star_evidence: bool,
+    pub documented_tra_star_cost: Option<f64>,
+}
+
+/// Recorded seeds for opt-in generated discriminator scenarios.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NavmeshDiscriminatorGeneratorSeeds {
+    pub ladder: u64,
+    pub traffic: u64,
+}
+
+/// Embedded pack of exact-navmesh discriminator fixtures.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NavmeshExactDiscriminatorPack {
+    pub pack_id: String,
+    pub format_version: u32,
+    pub generator_seeds: NavmeshDiscriminatorGeneratorSeeds,
+    pub fixtures: Vec<NavmeshDiscriminatorFixture>,
+}
+
 /// Named navmesh scenarios for benchmark capture (no oracle required).
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshBenchmarkPack {
@@ -1321,6 +1382,19 @@ pub fn load_practical_navmesh_fixture_pack() -> Result<NavmeshFixturePack, Artif
     .map_err(ArtifactLoadError::navmesh)
 }
 
+/// Loads the embedded exact-navmesh discriminator fixture pack.
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when decoding or materialization fails.
+pub fn load_navmesh_exact_discriminator_pack()
+-> Result<NavmeshExactDiscriminatorPack, ArtifactLoadError> {
+    load_navmesh_exact_discriminator_pack_from_str(include_str!(
+        "../../fixtures/navmesh_exact_discriminator_pack_v1.toml"
+    ))
+    .map_err(ArtifactLoadError::navmesh)
+}
+
 /// Loads the embedded dynamic navmesh update trace pack.
 ///
 /// # Errors
@@ -1362,6 +1436,40 @@ fn load_navmesh_fixture_pack_from_str(
     })
 }
 
+fn load_navmesh_exact_discriminator_pack_from_str(
+    manifest: &str,
+) -> Result<NavmeshExactDiscriminatorPack, ArtifactDataError> {
+    let pack: NavmeshExactDiscriminatorPackManifest = toml::from_str(manifest)?;
+    if pack.format_version != 1 {
+        return Err(ArtifactDataError::unsupported_version(
+            "navmesh exact discriminator pack",
+            pack.format_version,
+        ));
+    }
+    if pack.pack_id.trim().is_empty() {
+        return Err(ArtifactDataError::empty_identifier(
+            "navmesh exact discriminator pack",
+            "pack_id",
+        ));
+    }
+
+    let fixtures = pack
+        .fixtures
+        .into_iter()
+        .map(build_discriminator_fixture)
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(NavmeshExactDiscriminatorPack {
+        pack_id: pack.pack_id,
+        format_version: pack.format_version,
+        generator_seeds: NavmeshDiscriminatorGeneratorSeeds {
+            ladder: pack.generator_seeds.ladder,
+            traffic: pack.generator_seeds.traffic,
+        },
+        fixtures,
+    })
+}
+
 fn load_navmesh_benchmark_pack_from_str(
     manifest: &str,
 ) -> Result<NavmeshBenchmarkPack, ArtifactDataError> {
@@ -1397,6 +1505,43 @@ struct NavmeshFixturePackManifest {
     pack_id: String,
     format_version: u32,
     fixtures: Vec<NavmeshFixtureSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NavmeshExactDiscriminatorPackManifest {
+    pack_id: String,
+    format_version: u32,
+    generator_seeds: NavmeshDiscriminatorGeneratorSeedsSpec,
+    fixtures: Vec<NavmeshDiscriminatorFixtureSpec>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NavmeshDiscriminatorGeneratorSeedsSpec {
+    ladder: u64,
+    traffic: u64,
+}
+
+#[derive(Debug, Deserialize)]
+struct NavmeshDiscriminatorFixtureSpec {
+    fixture_id: String,
+    family: String,
+    start: [f64; 2],
+    goal: [f64; 2],
+    oracle_kind: String,
+    #[serde(default = "default_discriminator_oracle_level")]
+    oracle_level: String,
+    expected_cost: Option<f64>,
+    witness_path: Option<Vec<[f64; 2]>>,
+    #[serde(default)]
+    tra_star_evidence: bool,
+    documented_tra_star_cost: Option<f64>,
+    cells: Vec<NavmeshCellSpec>,
+    #[serde(default)]
+    portals: Vec<NavmeshPortalSpec>,
+}
+
+fn default_discriminator_oracle_level() -> String {
+    "exact-cost".to_owned()
 }
 
 #[derive(Debug, Deserialize)]
@@ -1531,6 +1676,349 @@ fn build_fixture(spec: NavmeshFixtureSpec) -> Result<NavmeshFixture, ArtifactDat
         query,
         oracle,
     })
+}
+
+fn build_discriminator_fixture(
+    spec: NavmeshDiscriminatorFixtureSpec,
+) -> Result<NavmeshDiscriminatorFixture, ArtifactDataError> {
+    let (navmesh, query) = build_navmesh_and_query(
+        &spec.fixture_id,
+        spec.start,
+        spec.goal,
+        spec.cells,
+        spec.portals,
+    )?;
+
+    let actual = navmesh.query(query);
+    let oracle_level = parse_discriminator_oracle_level(&spec.oracle_level, &spec.fixture_id)?;
+    let oracle = build_discriminator_oracle(DiscriminatorOracleBuildInput {
+        navmesh: &navmesh,
+        query,
+        actual,
+        fixture_id: &spec.fixture_id,
+        oracle_kind: spec.oracle_kind,
+        expected_cost: spec.expected_cost,
+        witness_path: spec.witness_path,
+        oracle_level,
+        tra_star_evidence: spec.tra_star_evidence,
+        documented_tra_star_cost: spec.documented_tra_star_cost,
+    })?;
+
+    Ok(NavmeshDiscriminatorFixture {
+        fixture_id: spec.fixture_id,
+        family: spec.family,
+        navmesh,
+        query,
+        oracle,
+        oracle_level,
+        tra_star_evidence: spec.tra_star_evidence,
+        documented_tra_star_cost: spec.documented_tra_star_cost,
+    })
+}
+
+fn parse_discriminator_oracle_level(
+    oracle_level: &str,
+    fixture_id: &str,
+) -> Result<NavmeshDiscriminatorOracleLevel, ArtifactDataError> {
+    match oracle_level {
+        "exact-path" => Ok(NavmeshDiscriminatorOracleLevel::ExactPath),
+        "exact-cost" => Ok(NavmeshDiscriminatorOracleLevel::ExactCost),
+        "reachability" => Ok(NavmeshDiscriminatorOracleLevel::Reachability),
+        other => Err(ArtifactDataError::invalid_value(
+            fixture_id,
+            "oracle_level",
+            crate::ArtifactContractLocation::NONE,
+            other,
+        )),
+    }
+}
+
+struct DiscriminatorOracleBuildInput<'a> {
+    navmesh: &'a Navmesh,
+    query: NavmeshQuery,
+    actual: NavmeshQueryResult,
+    fixture_id: &'a str,
+    oracle_kind: String,
+    expected_cost: Option<f64>,
+    witness_path: Option<Vec<[f64; 2]>>,
+    oracle_level: NavmeshDiscriminatorOracleLevel,
+    tra_star_evidence: bool,
+    documented_tra_star_cost: Option<f64>,
+}
+
+fn build_discriminator_oracle(
+    input: DiscriminatorOracleBuildInput<'_>,
+) -> Result<NavmeshDiscriminatorOracle, ArtifactDataError> {
+    let DiscriminatorOracleBuildInput {
+        navmesh,
+        query,
+        actual,
+        fixture_id,
+        oracle_kind,
+        expected_cost,
+        witness_path,
+        oracle_level,
+        tra_star_evidence,
+        documented_tra_star_cost,
+    } = input;
+
+    if tra_star_evidence {
+        let expected_cost = expected_cost.ok_or_else(|| {
+            ArtifactDataError::missing_required_field(fixture_id, "expected_cost")
+        })?;
+        let documented_tra_star_cost = documented_tra_star_cost.ok_or_else(|| {
+            ArtifactDataError::missing_required_field(fixture_id, "documented_tra_star_cost")
+        })?;
+        if documented_tra_star_cost <= expected_cost + EPSILON {
+            return Err(ArtifactDataError::inconsistent_data(
+                fixture_id,
+                "documented_tra_star_cost/expected_cost",
+                crate::ArtifactContractLocation::NONE,
+                "tra-star evidence must document a strictly larger frozen cost",
+            ));
+        }
+    }
+
+    match oracle_kind.as_str() {
+        "exact-path-cost" => {
+            let witness_path = witness_path
+                .ok_or_else(|| {
+                    ArtifactDataError::missing_required_field(fixture_id, "witness_path")
+                })?
+                .into_iter()
+                .map(|point| Point2::new(point[0], point[1]))
+                .collect::<Vec<_>>();
+            let expected_cost = expected_cost.ok_or_else(|| {
+                ArtifactDataError::missing_required_field(fixture_id, "expected_cost")
+            })?;
+
+            match actual {
+                NavmeshQueryResult::Connected { .. } => {}
+                NavmeshQueryResult::NoPath { .. } => {
+                    return Err(ArtifactDataError::inconsistent_data(
+                        fixture_id,
+                        "oracle_kind/query_result",
+                        crate::ArtifactContractLocation::NONE,
+                        "no-path",
+                    ));
+                }
+                NavmeshQueryResult::InvalidStart => {
+                    return Err(ArtifactDataError::out_of_bounds(
+                        fixture_id,
+                        "start",
+                        crate::ArtifactContractLocation::NONE,
+                        format!("{:?}", query.start),
+                    ));
+                }
+                NavmeshQueryResult::InvalidGoal => {
+                    return Err(ArtifactDataError::out_of_bounds(
+                        fixture_id,
+                        "goal",
+                        crate::ArtifactContractLocation::NONE,
+                        format!("{:?}", query.goal),
+                    ));
+                }
+            }
+
+            validate_exact_path_oracle(navmesh, query, expected_cost, &witness_path, fixture_id)?;
+            if !matches!(oracle_level, NavmeshDiscriminatorOracleLevel::ExactPath) {
+                return Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/oracle_level",
+                    crate::ArtifactContractLocation::NONE,
+                    "exact-path-cost requires exact-path oracle level",
+                ));
+            }
+            Ok(NavmeshDiscriminatorOracle::ExactPath {
+                expected_cost,
+                witness_path,
+            })
+        }
+        "exact-cost" => {
+            let witness_path = witness_path
+                .ok_or_else(|| {
+                    ArtifactDataError::missing_required_field(fixture_id, "witness_path")
+                })?
+                .into_iter()
+                .map(|point| Point2::new(point[0], point[1]))
+                .collect::<Vec<_>>();
+            let expected_cost = expected_cost.ok_or_else(|| {
+                ArtifactDataError::missing_required_field(fixture_id, "expected_cost")
+            })?;
+
+            match actual {
+                NavmeshQueryResult::Connected { .. } => {}
+                NavmeshQueryResult::NoPath { .. } => {
+                    return Err(ArtifactDataError::inconsistent_data(
+                        fixture_id,
+                        "oracle_kind/query_result",
+                        crate::ArtifactContractLocation::NONE,
+                        "no-path",
+                    ));
+                }
+                NavmeshQueryResult::InvalidStart => {
+                    return Err(ArtifactDataError::out_of_bounds(
+                        fixture_id,
+                        "start",
+                        crate::ArtifactContractLocation::NONE,
+                        format!("{:?}", query.start),
+                    ));
+                }
+                NavmeshQueryResult::InvalidGoal => {
+                    return Err(ArtifactDataError::out_of_bounds(
+                        fixture_id,
+                        "goal",
+                        crate::ArtifactContractLocation::NONE,
+                        format!("{:?}", query.goal),
+                    ));
+                }
+            }
+
+            validate_exact_path_oracle(navmesh, query, expected_cost, &witness_path, fixture_id)?;
+            if !matches!(
+                oracle_level,
+                NavmeshDiscriminatorOracleLevel::ExactPath
+                    | NavmeshDiscriminatorOracleLevel::ExactCost
+            ) {
+                return Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/oracle_level",
+                    crate::ArtifactContractLocation::NONE,
+                    "exact-cost requires exact-path or exact-cost oracle level",
+                ));
+            }
+
+            if matches!(oracle_level, NavmeshDiscriminatorOracleLevel::ExactPath) {
+                Ok(NavmeshDiscriminatorOracle::ExactPath {
+                    expected_cost,
+                    witness_path,
+                })
+            } else {
+                Ok(NavmeshDiscriminatorOracle::ExactCost {
+                    expected_cost,
+                    witness_path,
+                })
+            }
+        }
+        "no-path" => {
+            if expected_cost.is_some() || witness_path.is_some() {
+                return Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/expected_cost/witness_path",
+                    crate::ArtifactContractLocation::NONE,
+                    "no-path",
+                ));
+            }
+            if !matches!(oracle_level, NavmeshDiscriminatorOracleLevel::Reachability) {
+                return Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/oracle_level",
+                    crate::ArtifactContractLocation::NONE,
+                    "no-path requires reachability oracle level",
+                ));
+            }
+
+            match actual {
+                NavmeshQueryResult::NoPath { .. } => Ok(NavmeshDiscriminatorOracle::NoPath),
+                NavmeshQueryResult::Connected { .. } => Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/query_result",
+                    crate::ArtifactContractLocation::NONE,
+                    "connected",
+                )),
+                NavmeshQueryResult::InvalidStart => Err(ArtifactDataError::out_of_bounds(
+                    fixture_id,
+                    "start",
+                    crate::ArtifactContractLocation::NONE,
+                    format!("{:?}", query.start),
+                )),
+                NavmeshQueryResult::InvalidGoal => Err(ArtifactDataError::out_of_bounds(
+                    fixture_id,
+                    "goal",
+                    crate::ArtifactContractLocation::NONE,
+                    format!("{:?}", query.goal),
+                )),
+            }
+        }
+        "invalid-start" => {
+            if expected_cost.is_some() || witness_path.is_some() {
+                return Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/expected_cost/witness_path",
+                    crate::ArtifactContractLocation::NONE,
+                    "invalid-start",
+                ));
+            }
+            if !matches!(oracle_level, NavmeshDiscriminatorOracleLevel::Reachability) {
+                return Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/oracle_level",
+                    crate::ArtifactContractLocation::NONE,
+                    "invalid-start requires reachability oracle level",
+                ));
+            }
+
+            match actual {
+                NavmeshQueryResult::InvalidStart => Ok(NavmeshDiscriminatorOracle::InvalidStart),
+                NavmeshQueryResult::InvalidGoal => Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/query_result",
+                    crate::ArtifactContractLocation::NONE,
+                    "invalid-goal",
+                )),
+                NavmeshQueryResult::Connected { .. } | NavmeshQueryResult::NoPath { .. } => {
+                    Err(ArtifactDataError::inconsistent_data(
+                        fixture_id,
+                        "oracle_kind/query_result",
+                        crate::ArtifactContractLocation::NONE,
+                        "connected-or-no-path",
+                    ))
+                }
+            }
+        }
+        "invalid-goal" => {
+            if expected_cost.is_some() || witness_path.is_some() {
+                return Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/expected_cost/witness_path",
+                    crate::ArtifactContractLocation::NONE,
+                    "invalid-goal",
+                ));
+            }
+            if !matches!(oracle_level, NavmeshDiscriminatorOracleLevel::Reachability) {
+                return Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/oracle_level",
+                    crate::ArtifactContractLocation::NONE,
+                    "invalid-goal requires reachability oracle level",
+                ));
+            }
+
+            match actual {
+                NavmeshQueryResult::InvalidGoal => Ok(NavmeshDiscriminatorOracle::InvalidGoal),
+                NavmeshQueryResult::InvalidStart => Err(ArtifactDataError::inconsistent_data(
+                    fixture_id,
+                    "oracle_kind/query_result",
+                    crate::ArtifactContractLocation::NONE,
+                    "invalid-start",
+                )),
+                NavmeshQueryResult::Connected { .. } | NavmeshQueryResult::NoPath { .. } => {
+                    Err(ArtifactDataError::inconsistent_data(
+                        fixture_id,
+                        "oracle_kind/query_result",
+                        crate::ArtifactContractLocation::NONE,
+                        "connected-or-no-path",
+                    ))
+                }
+            }
+        }
+        other => Err(ArtifactDataError::invalid_value(
+            fixture_id,
+            "oracle_kind",
+            crate::ArtifactContractLocation::NONE,
+            other,
+        )),
+    }
 }
 
 fn build_benchmark_scenario(

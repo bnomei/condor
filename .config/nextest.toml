@@ -20,6 +20,12 @@ threads-required = 'num-test-threads'
 run-extra-args = ['--test-threads=1']
 
 [[profile.default.overrides]]
+filter = 'test(/^navmesh_exact_discriminator_v1::/)'
+test-group = 'oracle-exact'
+threads-required = 'num-test-threads'
+run-extra-args = ['--test-threads=1']
+
+[[profile.default.overrides]]
 filter = 'test(/^(benchmark_progress_tracker_integration_v0|community_benchmark_atlas_v0|consumer_surface_index_v0|interpolated_replanning_capture_catalog_v0|solver_portfolio_catalog_export_v0)::/)'
 test-group = 'nested-cargo'
 threads-required = 'num-test-threads'

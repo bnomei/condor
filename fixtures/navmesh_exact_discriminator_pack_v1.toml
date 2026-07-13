@@ -1,0 +1,660 @@
+pack_id = "navmesh-exact-discriminator-pack-v1-alpha"
+format_version = 1
+
+[generator_seeds]
+ladder = 42
+traffic = 7
+
+[[fixtures]]
+fixture_id = "direct-same-cell"
+family = "direct-visibility"
+start = [1.0, 1.0]
+goal = [8.0, 2.0]
+oracle_kind = "exact-path-cost"
+oracle_level = "exact-path"
+expected_cost = 7.0710678118654755
+witness_path = [[1.0, 1.0], [8.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "room"
+vertices = [[0.0, 0.0], [10.0, 0.0], [10.0, 4.0], [0.0, 4.0]]
+
+[[fixtures]]
+fixture_id = "direct-two-cell-wide-portal"
+family = "direct-visibility"
+start = [1.0, 2.0]
+goal = [9.0, 2.0]
+oracle_kind = "exact-path-cost"
+oracle_level = "exact-path"
+expected_cost = 8.0
+witness_path = [[1.0, 2.0], [9.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "equal-hop-wide-portal-trap"
+family = "equal-hop-tra-discriminator"
+start = [2.0, 7.5]
+goal = [9.0, 7.5]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 7.0
+witness_path = [[2.0, 7.5], [9.0, 7.5]]
+tra_star_evidence = true
+documented_tra_star_cost = 14.704699910719626
+
+[[fixtures.cells]]
+cell_id = "start"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 10.0], [0.0, 10.0]]
+
+[[fixtures.cells]]
+cell_id = "top"
+vertices = [[4.0, 0.0], [7.0, 0.0], [7.0, 5.0], [4.0, 5.0]]
+
+[[fixtures.cells]]
+cell_id = "bottom"
+vertices = [[4.0, 5.0], [7.0, 5.0], [7.0, 10.0], [4.0, 10.0]]
+
+[[fixtures.cells]]
+cell_id = "goal"
+vertices = [[7.0, 0.0], [11.0, 0.0], [11.0, 10.0], [7.0, 10.0]]
+
+[[fixtures.portals]]
+left = "start"
+right = "top"
+segment = [[4.0, 1.0], [4.0, 2.0]]
+
+[[fixtures.portals]]
+left = "start"
+right = "bottom"
+segment = [[4.0, 7.0], [4.0, 8.0]]
+
+[[fixtures.portals]]
+left = "top"
+right = "goal"
+segment = [[7.0, 1.0], [7.0, 2.0]]
+
+[[fixtures.portals]]
+left = "bottom"
+right = "goal"
+segment = [[7.0, 7.0], [7.0, 8.0]]
+
+[[fixtures]]
+fixture_id = "longer-hop-aligned-portals"
+family = "longer-hop-tra-discriminator"
+start = [2.0, 7.5]
+goal = [11.0, 7.5]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 9.0
+witness_path = [[2.0, 7.5], [11.0, 7.5]]
+tra_star_evidence = true
+documented_tra_star_cost = 16.48196849029075
+
+[[fixtures.cells]]
+cell_id = "a"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 10.0], [0.0, 10.0]]
+
+[[fixtures.cells]]
+cell_id = "b"
+vertices = [[5.0, 0.0], [9.0, 0.0], [9.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "c"
+vertices = [[5.0, 4.0], [9.0, 4.0], [9.0, 10.0], [5.0, 10.0]]
+
+[[fixtures.cells]]
+cell_id = "d"
+vertices = [[9.0, 0.0], [13.0, 0.0], [13.0, 10.0], [9.0, 10.0]]
+
+[[fixtures.portals]]
+left = "a"
+right = "b"
+segment = [[5.0, 0.8], [5.0, 1.8]]
+
+[[fixtures.portals]]
+left = "a"
+right = "c"
+segment = [[5.0, 7.0], [5.0, 8.0]]
+
+[[fixtures.portals]]
+left = "c"
+right = "b"
+segment = [[5.5, 4.0], [6.5, 4.0]]
+
+[[fixtures.portals]]
+left = "b"
+right = "d"
+segment = [[9.0, 0.8], [9.0, 1.8]]
+
+[[fixtures.portals]]
+left = "c"
+right = "d"
+segment = [[9.0, 7.0], [9.0, 8.0]]
+
+[[fixtures]]
+fixture_id = "equal-hop-narrow-bottom-trap"
+family = "equal-hop-tra-discriminator"
+start = [2.0, 9.0]
+goal = [10.0, 9.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 8.0
+witness_path = [[2.0, 9.0], [10.0, 9.0]]
+tra_star_evidence = true
+documented_tra_star_cost = 15.704699910719626
+
+[[fixtures.cells]]
+cell_id = "start"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 12.0], [0.0, 12.0]]
+
+[[fixtures.cells]]
+cell_id = "top"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 6.0], [4.0, 6.0]]
+
+[[fixtures.cells]]
+cell_id = "bottom"
+vertices = [[4.0, 6.0], [8.0, 6.0], [8.0, 12.0], [4.0, 12.0]]
+
+[[fixtures.cells]]
+cell_id = "goal"
+vertices = [[8.0, 0.0], [12.0, 0.0], [12.0, 12.0], [8.0, 12.0]]
+
+[[fixtures.portals]]
+left = "start"
+right = "top"
+segment = [[4.0, 0.5], [4.0, 3.5]]
+
+[[fixtures.portals]]
+left = "start"
+right = "bottom"
+segment = [[4.0, 8.5], [4.0, 9.5]]
+
+[[fixtures.portals]]
+left = "top"
+right = "goal"
+segment = [[8.0, 0.5], [8.0, 3.5]]
+
+[[fixtures.portals]]
+left = "bottom"
+right = "goal"
+segment = [[8.0, 8.5], [8.0, 9.5]]
+
+[[fixtures]]
+fixture_id = "duplicate-cell-pair-portals"
+family = "duplicate-portals"
+start = [1.0, 3.0]
+goal = [9.0, 3.0]
+oracle_kind = "exact-path-cost"
+oracle_level = "exact-path"
+expected_cost = 8.0
+witness_path = [[1.0, 3.0], [9.0, 3.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 1.5]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 2.5], [5.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "portal-endpoint-forced-turn"
+family = "portal-endpoint-turn"
+start = [1.0, 1.0]
+goal = [5.0, 7.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 7.653612884288984
+witness_path = [[1.0, 1.0], [4.0, 3.5], [4.5, 4.0], [5.0, 7.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "bridge"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 4.0], [4.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "upper"
+vertices = [[4.0, 4.0], [8.0, 4.0], [8.0, 8.0], [4.0, 8.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "bridge"
+segment = [[4.0, 0.5], [4.0, 3.5]]
+
+[[fixtures.portals]]
+left = "bridge"
+right = "upper"
+segment = [[4.5, 4.0], [7.5, 4.0]]
+
+[[fixtures]]
+fixture_id = "start-on-portal-endpoint"
+family = "boundary-endpoints"
+start = [5.0, 1.0]
+goal = [9.0, 2.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 4.123105625617661
+witness_path = [[5.0, 1.0], [9.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+
+[[fixtures]]
+fixture_id = "goal-on-portal-interior"
+family = "boundary-endpoints"
+start = [1.0, 2.0]
+goal = [5.0, 2.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 4.0
+witness_path = [[1.0, 2.0], [5.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.0], [5.0, 3.0]]
+
+[[fixtures]]
+fixture_id = "start-on-cell-edge"
+family = "boundary-endpoints"
+start = [0.0, 2.0]
+goal = [9.0, 2.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 9.0
+witness_path = [[0.0, 2.0], [9.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "shared-vertex-endpoints"
+family = "boundary-endpoints"
+start = [5.0, 0.0]
+goal = [5.0, 4.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 4.0
+witness_path = [[5.0, 0.0], [5.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "u-turn-corridor"
+family = "topology-uturn"
+start = [1.0, 1.0]
+goal = [1.0, 7.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 19.13274595042156
+witness_path = [[1.0, 1.0], [8.5, 2.0], [8.5, 6.0], [1.0, 7.0]]
+
+[[fixtures.cells]]
+cell_id = "bottom"
+vertices = [[0.0, 0.0], [10.0, 0.0], [10.0, 2.0], [0.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "side"
+vertices = [[8.0, 2.0], [10.0, 2.0], [10.0, 6.0], [8.0, 6.0]]
+
+[[fixtures.cells]]
+cell_id = "top"
+vertices = [[0.0, 6.0], [10.0, 6.0], [10.0, 8.0], [0.0, 8.0]]
+
+[[fixtures.portals]]
+left = "bottom"
+right = "side"
+segment = [[8.5, 2.0], [9.5, 2.0]]
+
+[[fixtures.portals]]
+left = "side"
+right = "top"
+segment = [[8.5, 6.0], [9.5, 6.0]]
+
+[[fixtures]]
+fixture_id = "ring-corridor"
+family = "topology-ring"
+start = [1.0, 1.0]
+goal = [1.0, 7.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 6.0
+witness_path = [[1.0, 1.0], [1.0, 7.0]]
+
+[[fixtures.cells]]
+cell_id = "south-west"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "south-east"
+vertices = [[4.0, 0.0], [8.0, 0.0], [8.0, 4.0], [4.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "north-east"
+vertices = [[4.0, 4.0], [8.0, 4.0], [8.0, 8.0], [4.0, 8.0]]
+
+[[fixtures.cells]]
+cell_id = "north-west"
+vertices = [[0.0, 4.0], [4.0, 4.0], [4.0, 8.0], [0.0, 8.0]]
+
+[[fixtures.portals]]
+left = "south-west"
+right = "south-east"
+segment = [[4.0, 1.0], [4.0, 3.0]]
+
+[[fixtures.portals]]
+left = "south-east"
+right = "north-east"
+segment = [[5.0, 4.0], [7.0, 4.0]]
+
+[[fixtures.portals]]
+left = "north-east"
+right = "north-west"
+segment = [[4.0, 5.0], [4.0, 7.0]]
+
+[[fixtures.portals]]
+left = "north-west"
+right = "south-west"
+segment = [[1.0, 4.0], [3.0, 4.0]]
+
+[[fixtures]]
+fixture_id = "dead-end-spur"
+family = "topology-dead-end"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 8.0
+witness_path = [[1.0, 1.0], [9.0, 1.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "spur"
+vertices = [[5.0, 4.0], [7.0, 4.0], [7.0, 8.0], [5.0, 8.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 3.5]]
+
+[[fixtures.portals]]
+left = "right"
+right = "spur"
+segment = [[6.0, 4.0], [7.0, 4.0]]
+
+[[fixtures]]
+fixture_id = "disconnected-islands"
+family = "topology-disconnected"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "no-path"
+oracle_level = "reachability"
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[6.0, 0.0], [10.0, 0.0], [10.0, 4.0], [6.0, 4.0]]
+
+[[fixtures]]
+fixture_id = "winding-ccw-rectangle"
+family = "winding-order"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "exact-path-cost"
+oracle_level = "exact-path"
+expected_cost = 8.0
+witness_path = [[1.0, 1.0], [9.0, 1.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "winding-cw-rectangle"
+family = "winding-order"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "exact-path-cost"
+oracle_level = "exact-path"
+expected_cost = 8.0
+witness_path = [[1.0, 1.0], [9.0, 1.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [0.0, 4.0], [5.0, 4.0], [5.0, 0.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [5.0, 4.0], [10.0, 4.0], [10.0, 0.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "large-coordinates"
+family = "numeric-edge"
+start = [1000000.5, 1000000.5]
+goal = [1000007.5, 1000000.5]
+oracle_kind = "exact-path-cost"
+oracle_level = "exact-path"
+expected_cost = 7.0
+witness_path = [[1000000.5, 1000000.5], [1000007.5, 1000000.5]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[1000000.0, 1000000.0], [1000004.0, 1000000.0], [1000004.0, 1000004.0], [1000000.0, 1000004.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[1000004.0, 1000000.0], [1000008.0, 1000000.0], [1000008.0, 1000004.0], [1000004.0, 1000004.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[1000004.0, 1000000.5], [1000004.0, 1000003.5]]
+
+[[fixtures]]
+fixture_id = "tiny-coordinates"
+family = "numeric-edge"
+start = [0.001, 0.001]
+goal = [0.007, 0.001]
+oracle_kind = "exact-path-cost"
+oracle_level = "exact-path"
+expected_cost = 0.006
+witness_path = [[0.001, 0.001], [0.007, 0.001]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [0.004, 0.0], [0.004, 0.004], [0.0, 0.004]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[0.004, 0.0], [0.008, 0.0], [0.008, 0.004], [0.004, 0.004]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[0.004, 0.0005], [0.004, 0.0035]]
+
+[[fixtures]]
+fixture_id = "near-collinear-edge"
+family = "numeric-edge"
+start = [1.0, 1.0]
+goal = [9.0, 1.000000001]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 8.0
+witness_path = [[1.0, 1.0], [9.0, 1.000000001]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "portal-near-cell-vertex"
+family = "numeric-edge"
+start = [1.0, 1.0]
+goal = [9.0, 1.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 8.0
+witness_path = [[1.0, 1.0], [9.0, 1.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.001], [5.0, 3.5]]
+
+[[fixtures]]
+fixture_id = "equal-cost-symmetric"
+family = "equal-cost-symmetric"
+start = [1.0, 2.0]
+goal = [9.0, 2.0]
+oracle_kind = "exact-cost"
+oracle_level = "exact-cost"
+expected_cost = 8.0
+witness_path = [[1.0, 2.0], [9.0, 2.0]]
+
+[[fixtures.cells]]
+cell_id = "left"
+vertices = [[0.0, 0.0], [5.0, 0.0], [5.0, 4.0], [0.0, 4.0]]
+
+[[fixtures.cells]]
+cell_id = "right"
+vertices = [[5.0, 0.0], [10.0, 0.0], [10.0, 4.0], [5.0, 4.0]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 0.5], [5.0, 3.5]]
+
+[[fixtures.portals]]
+left = "left"
+right = "right"
+segment = [[5.0, 1.5], [5.0, 2.5]]
+
+[[fixtures]]
+fixture_id = "invalid-start-outside"
+family = "invalid-query"
+start = [12.0, 2.0]
+goal = [1.0, 1.0]
+oracle_kind = "invalid-start"
+oracle_level = "reachability"
+
+[[fixtures.cells]]
+cell_id = "only"
+vertices = [[0.0, 0.0], [10.0, 0.0], [10.0, 4.0], [0.0, 4.0]]
+
+[[fixtures]]
+fixture_id = "invalid-goal-outside"
+family = "invalid-query"
+start = [1.0, 1.0]
+goal = [12.0, 2.0]
+oracle_kind = "invalid-goal"
+oracle_level = "reachability"
+
+[[fixtures.cells]]
+cell_id = "only"
+vertices = [[0.0, 0.0], [10.0, 0.0], [10.0, 4.0], [0.0, 4.0]]
