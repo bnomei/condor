@@ -41,6 +41,10 @@ pub struct Anya;
 
 impl Anya {
     /// Search with solver-local diagnostics (not included in public stats).
+    ///
+    /// This explicitly evaluates the experimental interval candidate before
+    /// certifying it with the exact oracle. Use it for bounded diagnostic work,
+    /// not ordinary application searches.
     #[must_use]
     pub fn inspect(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyaInspection {
         let (result, diagnostics) = search_impl(grid, request, true);
@@ -57,7 +61,11 @@ impl AnyAnglePathfinder for Anya {
     }
 
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
-        search_impl(grid, request, false).0
+        // The row-interval candidate is retained for `inspect`, but its
+        // successor kernel is not yet complete. Public calls have always
+        // returned this exact supervisor result; avoiding the candidate work
+        // here preserves that contract without its unbounded state growth.
+        AnyAngleVisibilityGraphOracle.search(grid, request)
     }
 }
 

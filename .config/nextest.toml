@@ -8,7 +8,9 @@ fail-fast = false
 [test-groups]
 oracle-exact = { max-threads = 1 }
 nested-cargo = { max-threads = 1 }
-artifact-capture = { max-threads = 2 }
+# Capture tests may invoke expensive search/report paths. Keep one active per
+# nextest invocation; the Just recipe supplies the cross-invocation lock.
+artifact-capture = { max-threads = 1 }
 continuous-stress = { max-threads = 2 }
 
 [[profile.default.overrides]]
@@ -33,7 +35,9 @@ threads-required = 'num-test-threads'
 [[profile.default.overrides]]
 filter = 'test(/^(any_angle_benchmark_capture|community_derived_benchmark_capture_v0|continuous_benchmark_capture_v0|hierarchical_benchmark_capture_v0|weighted_benchmark_capture_v0|benchmark_candidate_wave_reporting_v0)::/)'
 test-group = 'artifact-capture'
-threads-required = 2
+# Reserve all runner slots while a capture test is active, so it cannot contend
+# with ordinary tests in the same nextest invocation.
+threads-required = 'num-test-threads'
 
 [[profile.default.overrides]]
 filter = 'test(/^(polygon_scene_stress_pack_v0|story_continuous_depth_v0)::/)'

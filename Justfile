@@ -21,7 +21,7 @@ clippy-target target:
 
 # Normal agent edit-loop check: name the one affected integration test target.
 test-fast target:
-    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --test "{{target}}"
+    if [ "{{target}}" = "any_angle" ]; then scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --test "{{target}}"; else CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --test "{{target}}"; fi
 
 test-grid:
     just test-fast grid_core
@@ -60,14 +60,14 @@ test-mapf:
 # Final non-ignored test tier. Doctests remain a separate Cargo command because
 # cargo-nextest does not support them on stable Rust.
 test-full:
-    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --profile ci --all-targets --all-features
+    scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --profile ci --all-targets --all-features
     cargo test --doc --all-features
 
 # Exact oracle differential evidence: one ignored test at a time, with no
 # competing test processes. Example:
 # just test-oracle exhaustive_3x3_anya_matches_oracle
 test-oracle test:
-    CONDOR_ORACLE_EXHAUSTIVE=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run --test any_angle --run-ignored only "{{test}}"
+    scripts/with-any-angle-test-lock.sh env CONDOR_ORACLE_EXHAUSTIVE=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run --test any_angle --run-ignored only "{{test}}"
 
 # Navmesh exactness oracle scale/traffic evidence: one ignored test at a time.
 # Example: just test-navmesh-oracle generated_ladder_matches_oracle
