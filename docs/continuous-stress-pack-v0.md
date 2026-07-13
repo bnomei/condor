@@ -54,7 +54,7 @@ All scenes are Condor-authored. Witness costs and paths were frozen from
 Full baseline is large. Prefer pack filter:
 
 ```sh
-CONDOR_BENCH_PACKS=continuous-stress cargo bench --bench baseline -- \
+just bench-continuous-stress -- \
   --sample-size 25 --warm-up-time 0.3 --measurement-time 1.0
 cargo run --example capture_benchmark_report -- continuous-stress visibility-graph
 cargo run --example capture_benchmark_report -- continuous-stress topological-fracture-search

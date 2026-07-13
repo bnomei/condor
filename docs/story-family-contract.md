@@ -37,7 +37,7 @@ Executable as of G4: at least one stress-nightly family is wired —
 `tests/story_grid_lab_pack_v0.rs::story_stress_open_field_128_astar_vs_bfs`.
 
 ```sh
-CONDOR_STORY_STRESS=1 cargo test --test story_grid_lab_pack_v0 -- --ignored
+just test-story-stress
 ```
 
 Default Criterion `benches/baseline.rs` also **filters out**

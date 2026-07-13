@@ -8,7 +8,7 @@ table below.
 | Gate | Status | Evidence |
 | --- | --- | --- |
 | Public surface audit | complete | `docs/public-surface-audit-v0.md` + `cargo run --example capture_public_surface_audit` |
-| Public API curation | complete | `docs/public-api-curation-v0.md` + `cargo test --test public_api_curation_v0` |
+| Public API curation | complete | `docs/public-api-curation-v0.md` + `just test-product-surface` |
 | Quickstart suite | complete | `docs/quickstart-suite-v0.md` + `cargo run --example quickstart_suite` |
 | Benchmark scorecard | complete | `docs/benchmark-scorecard-v0.md` + `cargo run --example capture_benchmark_scorecard` |
 | Stability matrix | complete | `docs/stability-matrix-v0.md` + `cargo run --example capture_stability_matrix` |

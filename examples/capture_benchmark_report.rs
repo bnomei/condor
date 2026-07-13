@@ -47,6 +47,7 @@ const ATLAS_MANIFEST_PATH: &str = "fixtures/atlas_scenario_pack_v0.toml";
 const NAVMESH_MANIFEST_PATH: &str = "fixtures/navmesh_benchmark_pack_v0.toml";
 const ANY_ANGLE_MANIFEST_PATH: &str = "fixtures/any_angle_benchmark_pack_v0.toml";
 const ANY_ANGLE_V1_MANIFEST_PATH: &str = "fixtures/any_angle_benchmark_pack_v1.toml";
+const ANY_ANGLE_BASELINE_V2_MANIFEST_PATH: &str = "fixtures/any_angle_baseline_corpus_v2.toml";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackKind {
@@ -61,6 +62,7 @@ pub enum PackKind {
     Navmesh,
     AnyAngle,
     AnyAngleV1,
+    AnyAngleBaselineV2,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,6 +112,10 @@ struct ScenarioReport {
     result_found: bool,
     path_cost: Option<f64>,
     visited_nodes: usize,
+    visited_nodes_label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path_point_count: Option<usize>,
+    solver_role: String,
     timing_ns: TimingNs,
 }
 
@@ -271,6 +277,7 @@ fn parse_pack_kind(value: &str) -> Option<PackKind> {
         "navmesh" | "navmesh-benchmark-pack-v0-alpha" => Some(PackKind::Navmesh),
         "any-angle" | "any-angle-benchmark-pack-v0-alpha" => Some(PackKind::AnyAngle),
         "any-angle-v1" | "any-angle-benchmark-pack-v1-alpha" => Some(PackKind::AnyAngleV1),
+        "any-angle-v2" | "any-angle-baseline-corpus-v2-alpha" => Some(PackKind::AnyAngleBaselineV2),
         _ => None,
     }
 }
@@ -288,6 +295,7 @@ fn pack_kind_name(pack_kind: PackKind) -> &'static str {
         PackKind::Navmesh => "navmesh",
         PackKind::AnyAngle => "any-angle",
         PackKind::AnyAngleV1 => "any-angle-v1",
+        PackKind::AnyAngleBaselineV2 => "any-angle-v2",
     }
 }
 
@@ -304,11 +312,12 @@ fn manifest_path(pack_kind: PackKind) -> &'static str {
         PackKind::Navmesh => NAVMESH_MANIFEST_PATH,
         PackKind::AnyAngle => ANY_ANGLE_MANIFEST_PATH,
         PackKind::AnyAngleV1 => ANY_ANGLE_V1_MANIFEST_PATH,
+        PackKind::AnyAngleBaselineV2 => ANY_ANGLE_BASELINE_V2_MANIFEST_PATH,
     }
 }
 
 fn usage() -> &'static str {
-    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|community-derived|story-grid-lab|story-weighted-lab|continuous|continuous-stress|atlas|navmesh|any-angle|any-angle-v1] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
+    "usage: cargo run --example capture_benchmark_report -- [uniform|weighted|community-derived|story-grid-lab|story-weighted-lab|continuous|continuous-stress|atlas|navmesh|any-angle|any-angle-v1|any-angle-v2] [bfs|astar|bidirectional-bfs|dijkstra|jump-point-search|rectangular-symmetry-reduction|visibility-graph|topological-fracture-search|polyanya|channel-search|ta-star|tra-star|tra-star-portal-transition-cache|tra-star-waypoint-database-static|tra-star-waypoint-database-lazy-query|tra-star-waypoint-database-adaptive-lru|tra-star-waypoint-database-two-tier-lru|tra-star-waypoint-database-cost-aware-eviction|tra-star-waypoint-database-fixed-admission-threshold|tra-star-waypoint-database-fixed-demotion-rule|tra-star-waypoint-database-fixed-promotion-rule|theta-star|lazy-theta-star|anya] [output-path]"
 }
 
 fn load_estimates(path: &Path, benchmark_id: &str) -> Result<CriterionEstimates, Box<dyn Error>> {
@@ -396,6 +405,16 @@ pub fn capture_report(
                 output_path,
             )
         }
+        PackKind::AnyAngleBaselineV2 => {
+            let pack = condor::any_angle::load_any_angle_baseline_corpus_v2()?;
+            capture_any_angle_report_for_pack(
+                algorithm,
+                pack,
+                ANY_ANGLE_BASELINE_V2_MANIFEST_PATH,
+                criterion_root,
+                output_path,
+            )
+        }
     }
 }
 
@@ -447,6 +466,9 @@ fn capture_grid_report_for_pack(
                 result_found: result.is_found(),
                 path_cost: result.cost().map(|cost| cost as f64),
                 visited_nodes: result.visited_nodes(),
+                visited_nodes_label: grid_visited_nodes_label(algorithm).to_string(),
+                path_point_count: result.path().map(|path| path.len()),
+                solver_role: "standalone".to_string(),
                 timing_ns: TimingNs {
                     slope_point_estimate: slope.point_estimate,
                     slope_confidence_lower: slope.confidence_interval.lower_bound,
@@ -518,6 +540,9 @@ fn capture_continuous_report_for_pack(
                 result_found: result.is_found(),
                 path_cost: result.cost(),
                 visited_nodes: result.visited_nodes(),
+                visited_nodes_label: "polygon expansions".to_string(),
+                path_point_count: result.path().map(|path| path.points().len()),
+                solver_role: "standalone".to_string(),
                 timing_ns: TimingNs {
                     slope_point_estimate: slope.point_estimate,
                     slope_confidence_lower: slope.confidence_interval.lower_bound,
@@ -588,6 +613,9 @@ fn capture_navmesh_report_for_pack(
                 result_found: result.is_found(),
                 path_cost: result.cost(),
                 visited_nodes: result.visited_nodes(),
+                visited_nodes_label: "navmesh expansions".to_string(),
+                path_point_count: result.path().map(|path| path.points().len()),
+                solver_role: "standalone".to_string(),
                 timing_ns: TimingNs {
                     slope_point_estimate: slope.point_estimate,
                     slope_confidence_lower: slope.confidence_interval.lower_bound,
@@ -611,7 +639,41 @@ fn capture_navmesh_report_for_pack(
     write_report(output_path, &report)
 }
 
-fn capture_any_angle_report_for_pack(
+fn grid_visited_nodes_label(algorithm: AlgorithmKind) -> &'static str {
+    match algorithm {
+        AlgorithmKind::Dijkstra
+        | AlgorithmKind::AStar
+        | AlgorithmKind::Bfs
+        | AlgorithmKind::BidirectionalBfs
+        | AlgorithmKind::JumpPointSearch
+        | AlgorithmKind::RectangularSymmetryReduction => "vertex expansions",
+        _ => "solver-specific expansions",
+    }
+}
+
+fn any_angle_metrics(
+    algorithm: AlgorithmKind,
+    result: &condor::search::SearchOutcome<condor::AnyAnglePath, condor::AnyAngleSearchStats>,
+) -> (String, Option<usize>, String) {
+    let visited_nodes_label = match algorithm {
+        AlgorithmKind::ThetaStar | AlgorithmKind::LazyThetaStar => {
+            "non-stale vertex expansions".to_string()
+        }
+        AlgorithmKind::Anya => {
+            "oracle settled nodes (public search is supervisor-certified)".to_string()
+        }
+        _ => "solver-specific expansions".to_string(),
+    };
+    let solver_role = match algorithm {
+        AlgorithmKind::Anya => "oracle-supervised",
+        _ => "standalone",
+    }
+    .to_string();
+    let path_point_count = result.path().map(|path| path.points().len());
+    (visited_nodes_label, path_point_count, solver_role)
+}
+
+pub fn capture_any_angle_report_for_pack(
     algorithm: AlgorithmKind,
     pack: AnyAngleBenchmarkPack,
     manifest_path: &str,
@@ -643,6 +705,8 @@ fn capture_any_angle_report_for_pack(
             let result = algorithm.search_any_angle(&scenario.grid, scenario.request)?;
             let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
             let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
+            let (visited_nodes_label, path_point_count, solver_role) =
+                any_angle_metrics(algorithm, &result);
 
             Ok(ScenarioReport {
                 benchmark_id,
@@ -659,6 +723,9 @@ fn capture_any_angle_report_for_pack(
                 result_found: result.is_found(),
                 path_cost: result.cost(),
                 visited_nodes: result.visited_nodes(),
+                visited_nodes_label,
+                path_point_count,
+                solver_role,
                 timing_ns: TimingNs {
                     slope_point_estimate: slope.point_estimate,
                     slope_confidence_lower: slope.confidence_interval.lower_bound,
@@ -695,6 +762,9 @@ fn pack_id_for_kind(pack_kind: PackKind) -> Result<String, Box<dyn Error>> {
         PackKind::Navmesh => Ok(load_navmesh_benchmark_pack()?.pack_id),
         PackKind::AnyAngle => Ok(load_any_angle_benchmark_pack()?.pack_id),
         PackKind::AnyAngleV1 => Ok(load_any_angle_benchmark_pack_v1()?.pack_id),
+        PackKind::AnyAngleBaselineV2 => {
+            Ok(condor::any_angle::load_any_angle_baseline_corpus_v2()?.pack_id)
+        }
     }
 }
 
@@ -787,7 +857,9 @@ impl AlgorithmKind {
             PackKind::Weighted | PackKind::StoryWeightedLab => Self::Dijkstra,
             PackKind::Continuous | PackKind::ContinuousStress => Self::VisibilityGraph,
             PackKind::Navmesh => Self::TRAStar,
-            PackKind::AnyAngle | PackKind::AnyAngleV1 => Self::ThetaStar,
+            PackKind::AnyAngle | PackKind::AnyAngleV1 | PackKind::AnyAngleBaselineV2 => {
+                Self::ThetaStar
+            }
         }
     }
 
@@ -838,7 +910,7 @@ impl AlgorithmKind {
                         | Self::TRAStarWaypointDatabasePolicyProfileV1
                 )
             }
-            PackKind::AnyAngle | PackKind::AnyAngleV1 => {
+            PackKind::AnyAngle | PackKind::AnyAngleV1 | PackKind::AnyAngleBaselineV2 => {
                 matches!(self, Self::ThetaStar | Self::LazyThetaStar | Self::Anya)
             }
         }

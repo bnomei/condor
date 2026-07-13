@@ -1,0 +1,112 @@
+# Resource-safe validation entrypoints for humans and coding agents.
+# Keep Cargo output in this repository's normal target/ directory.
+
+default:
+    @just --list
+
+format:
+    cargo fmt --all
+
+format-check:
+    cargo fmt --all -- --check
+
+check:
+    CARGO_BUILD_JOBS=2 cargo check --all-features
+
+clippy-fast:
+    CARGO_BUILD_JOBS=2 cargo clippy --lib --all-features -- -D warnings
+
+clippy-target target:
+    CARGO_BUILD_JOBS=2 cargo clippy --lib --test "{{target}}" --all-features -- -D warnings
+
+# Normal agent edit-loop check: name the one affected integration test target.
+test-fast target:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --test "{{target}}"
+
+test-grid:
+    just test-fast grid_core
+
+test-any-angle:
+    just test-fast any_angle
+
+test-grid-preprocessing:
+    just test-fast grid_preprocessing
+
+test-continuous:
+    just test-fast continuous
+
+test-navmesh:
+    just test-fast navmesh
+
+test-replanning:
+    just test-fast replanning
+
+test-benchmark-metadata:
+    just test-fast benchmark_metadata
+
+test-product-surface:
+    just test-fast product_surface
+
+test-story:
+    just test-fast story
+
+# Explicit opt-in stress evidence. This remains excluded from normal test runs.
+test-story-stress:
+    CONDOR_STORY_STRESS=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run --test story --run-ignored only story_stress_open_field_128_astar_vs_bfs
+
+test-mapf:
+    just test-fast mapf
+
+# Final non-ignored test tier. Doctests remain a separate Cargo command because
+# cargo-nextest does not support them on stable Rust.
+test-full:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --profile ci --all-targets --all-features
+    cargo test --doc --all-features
+
+# Exact oracle differential evidence: one ignored test at a time, with no
+# competing test processes. Example:
+# just test-oracle exhaustive_3x3_anya_matches_oracle
+test-oracle test:
+    CONDOR_ORACLE_EXHAUSTIVE=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run --test any_angle --run-ignored only "{{test}}"
+
+# Benchmark evidence is deliberately explicit and lane-scoped. Pass Criterion
+# arguments after `--`, for example: `just bench-any-angle-v2 -- --sample-size 30`.
+bench-grid-core packs="uniform" *criterion_args:
+    CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench --bench grid_core {{criterion_args}}
+
+bench-grid-lab packs="story-grid" *criterion_args:
+    CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench --bench grid_lab {{criterion_args}}
+
+bench-continuous-core *criterion_args:
+    CARGO_BUILD_JOBS=2 cargo bench --bench continuous_core {{criterion_args}}
+
+bench-continuous-stress *criterion_args:
+    CARGO_BUILD_JOBS=2 cargo bench --bench continuous_stress {{criterion_args}}
+
+bench-navmesh-direct *criterion_args:
+    CARGO_BUILD_JOBS=2 cargo bench --bench navmesh_direct {{criterion_args}}
+
+bench-navmesh-prepared *criterion_args:
+    CARGO_BUILD_JOBS=2 cargo bench --bench navmesh_prepared {{criterion_args}}
+
+bench-any-angle packs="any-angle" *criterion_args:
+    CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench --bench any_angle {{criterion_args}}
+
+bench-any-angle-v2 *criterion_args:
+    CARGO_BUILD_JOBS=2 cargo bench --bench any_angle_v2 {{criterion_args}}
+
+# CI-equivalent quality gate. Avoid this in the normal edit loop.
+ci: format-check clippy-full test-full bench-compile
+
+clippy-full:
+    CARGO_BUILD_JOBS=2 cargo clippy --all-targets --all-features -- -D warnings
+
+# Compile one benchmark binary without collecting Criterion measurements.
+bench-compile-one bench:
+    CARGO_BUILD_JOBS=2 cargo bench --all-features --no-run --bench "{{bench}}"
+
+# CI/full-boundary compilation of every isolated benchmark binary.
+bench-compile-all:
+    CARGO_BUILD_JOBS=2 cargo bench --all-features --no-run
+
+bench-compile: bench-compile-all

@@ -1,3 +1,4 @@
+#[path = "support/mod.rs"]
 mod support;
 
 use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};

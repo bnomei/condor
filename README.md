@@ -349,7 +349,7 @@ or weak. They are lab evidence, not Moving AI publication parity.
 Program overview: [`docs/synthetic-story-corpus-waves-v0.md`](docs/synthetic-story-corpus-waves-v0.md).
 
 ```sh
-cargo test --test story_grid_lab_pack_v0
+just test-story
 cargo run --example capture_story_family_catalog
 cargo run --example seed_story_lab_reports
 cargo run --example capture_benchmark_report -- story-grid-lab astar
@@ -414,15 +414,20 @@ consumer-facing surfaces, use `SolverPortfolio::catalog()`.
 
 ## Benchmarks And Reports
 
-The Criterion benchmark target at [`benches/baseline.rs`](benches/baseline.rs)
-currently covers:
+Criterion is split into independent binaries so one evidence lane does not
+compile or execute every benchmark family. Select the narrowest owner:
 
-- uniform grid benchmarks
-- weighted grid benchmarks
-- community-derived and atlas grid benchmarks
-- exact polygonal benchmarks
-- exact navmesh benchmarks
-- any-angle grid benchmarks
+| Lane | Scope | Command |
+| --- | --- | --- |
+| `grid_core` | uniform, weighted, atlas, community grids | `just bench-grid-core` |
+| `grid_lab` | story-grid scenarios; stress is opt-in | `just bench-grid-lab` |
+| `continuous_core` | ordinary polygonal routing | `just bench-continuous-core` |
+| `continuous_stress` | polygonal stress scenarios | `just bench-continuous-stress` |
+| `navmesh_direct` / `navmesh_prepared` | direct and prepared navmesh work | `just bench-navmesh-direct` / `just bench-navmesh-prepared` |
+| `any_angle` / `any_angle_v2` | legacy and v2 any-angle corpora | `just bench-any-angle` / `just bench-any-angle-v2` |
+
+For compile-only coverage, use `just bench-compile-one <lane>`; the full suite is
+reserved for CI with `just bench-compile-all`.
 
 The report capture tool at
 [`examples/capture_benchmark_report.rs`](examples/capture_benchmark_report.rs)
@@ -493,11 +498,15 @@ graphical playback. See
 
 ## Useful Commands
 
-- `cargo test`
+- Fast focused test: `just test-fast <target>`
+- Full non-ignored tests plus doctests: `just test-full`
+- Exact oracle differential (explicit, serial): `just test-oracle <test-name>`
+- Story stress evidence (explicit, serial): `just test-story-stress`
 - `cargo fmt --all`
 - `cargo clippy --all-targets --all-features -- -D warnings`
 - `cargo audit --deny warnings`
-- `cargo bench --bench baseline`
+- Filtered benchmark evidence: `just bench-any-angle-v2 -- <Criterion args>`
+- Compile one benchmark lane only: `just bench-compile-one any_angle_v2`
 - `cargo run --example capture_benchmark_report -- uniform bfs`
 - `cargo run --example capture_benchmark_report -- community-derived astar`
 - `cargo run --example capture_benchmark_report -- atlas astar`

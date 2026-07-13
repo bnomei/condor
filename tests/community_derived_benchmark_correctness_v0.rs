@@ -1,3 +1,4 @@
+#[path = "support/mod.rs"]
 mod support;
 
 use condor::benchmark_scenario_pack::ScenarioPackKind;

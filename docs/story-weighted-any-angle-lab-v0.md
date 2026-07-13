@@ -46,10 +46,10 @@ Checked-in reports are **wall-clock Criterion**:
 - Weighted story: Dijkstra (scorecard primary)
 
 ```sh
-CONDOR_BENCH_PACKS=story-weighted cargo bench --bench baseline -- \
+CONDOR_BENCH_PACKS=story-weighted just bench-grid-lab -- \
   --sample-size 12 --warm-up-time 0.15 --measurement-time 0.4
 cargo run --example capture_benchmark_report -- story-weighted-lab dijkstra
-CONDOR_BENCH_PACKS=any-angle cargo bench --bench baseline -- \
+just bench-any-angle -- \
   --sample-size 20 --warm-up-time 0.3 --measurement-time 0.8
 cargo run --example capture_benchmark_report -- any-angle anya
 ```

@@ -2,6 +2,7 @@
 name = "condor-pathfinding"
 version = "0.3.0"
 edition = "2024"
+autotests = false
 rust-version = "1.93"
 description = "Rust pathfinding library for grids, polygonal scenes, navmeshes, and replanning."
 license = "MIT"
@@ -12,10 +13,51 @@ documentation = "https://docs.rs/condor-pathfinding"
 keywords = ["pathfinding", "navmesh", "polygonal", "replanning", "astar"]
 categories = ["algorithms", "game-development", "science"]
 exclude = ["artifacts/**", "loops/**", "specs/**", "target/**"]
+autobenches = false
 
 [lib]
 name = "condor"
 bench = false
+
+[[test]]
+name = "grid_core"
+path = "tests/grid_core.rs"
+
+[[test]]
+name = "any_angle"
+path = "tests/any_angle.rs"
+
+[[test]]
+name = "grid_preprocessing"
+path = "tests/grid_preprocessing.rs"
+
+[[test]]
+name = "continuous"
+path = "tests/continuous.rs"
+
+[[test]]
+name = "navmesh"
+path = "tests/navmesh.rs"
+
+[[test]]
+name = "replanning"
+path = "tests/replanning.rs"
+
+[[test]]
+name = "benchmark_metadata"
+path = "tests/benchmark_metadata.rs"
+
+[[test]]
+name = "product_surface"
+path = "tests/product_surface.rs"
+
+[[test]]
+name = "story"
+path = "tests/story.rs"
+
+[[test]]
+name = "mapf"
+path = "tests/mapf.rs"
 
 [dependencies]
 crossterm = "0.29.0"
@@ -34,5 +76,33 @@ toml = "0.8.23"
 criterion = "0.8.2"
 
 [[bench]]
-name = "baseline"
+name = "grid_core"
+harness = false
+
+[[bench]]
+name = "grid_lab"
+harness = false
+
+[[bench]]
+name = "continuous_core"
+harness = false
+
+[[bench]]
+name = "continuous_stress"
+harness = false
+
+[[bench]]
+name = "navmesh_direct"
+harness = false
+
+[[bench]]
+name = "navmesh_prepared"
+harness = false
+
+[[bench]]
+name = "any_angle"
+harness = false
+
+[[bench]]
+name = "any_angle_v2"
 harness = false

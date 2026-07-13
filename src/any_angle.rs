@@ -7,6 +7,8 @@
 //! corner-visibility oracle (`src/algorithms/any_angle_visibility_graph.rs`),
 //! not by production [`has_line_of_sight`] alone. See `docs/any-angle-geometry-v0.md`.
 
+mod baseline_harness;
+
 use serde::Deserialize;
 use std::{error::Error, fmt};
 
@@ -83,6 +85,19 @@ pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, Artifact
 pub fn load_any_angle_benchmark_pack_v1() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
     load_any_angle_benchmark_pack_from_str(include_str!(
         "../fixtures/any_angle_benchmark_pack_v1.toml"
+    ))
+    .map_err(ArtifactLoadError::any_angle)
+}
+
+/// Loads the v2 any-angle baseline corpus (canonical same-corpus comparison pack).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
+pub fn load_any_angle_baseline_corpus_v2() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
+    load_any_angle_benchmark_pack_from_str(include_str!(
+        "../fixtures/any_angle_baseline_corpus_v2.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }
@@ -165,6 +180,10 @@ struct AnyAngleBenchmarkGeneratorSpec {
     ribbon_thickness: Option<usize>,
     #[serde(default)]
     ribbon_length: Option<usize>,
+    #[serde(default)]
+    partition_spacing: Option<usize>,
+    #[serde(default)]
+    gap_width: Option<usize>,
 }
 
 const fn default_generator_version() -> u32 {
@@ -738,8 +757,8 @@ fn apply_any_angle_benchmark_generator(
     generator: &AnyAngleBenchmarkGeneratorSpec,
 ) -> Result<(), ArtifactDataError> {
     use crate::grid_generators::{
-        apply_alternating_gates, apply_horizontal_wall, apply_salt_and_pepper,
-        apply_staircase_ribbon,
+        apply_alternating_gates, apply_checkerboard, apply_horizontal_wall,
+        apply_rooms_and_corridors, apply_salt_and_pepper, apply_staircase_ribbon,
     };
 
     match generator.kind.as_str() {
@@ -773,6 +792,12 @@ fn apply_any_angle_benchmark_generator(
         "salt_and_pepper" => {
             let density = generator.density_percent.unwrap_or(15);
             apply_salt_and_pepper(grid, generator.seed, density)
+        }
+        "checkerboard" => apply_checkerboard(grid),
+        "rooms_and_corridors" => {
+            let spacing = generator.partition_spacing.unwrap_or(8);
+            let gap = generator.gap_width.unwrap_or(2);
+            apply_rooms_and_corridors(grid, spacing, gap)
         }
         other => Err(ArtifactDataError::invalid_value(
             "any-angle benchmark generator",
@@ -972,6 +997,14 @@ pub trait AnyAnglePathfinder {
 pub fn has_line_of_sight(grid: &Grid, start: Point2, end: Point2) -> bool {
     sampling_segment_is_legal(grid, start, end)
 }
+
+pub use baseline_harness::{
+    BaselineCorpusId, BaselineExactnessSummary, BaselineHarnessReport, BaselineSolverId,
+    BaselineSolverRole, OracleComparisonRecord, compare_solver_vs_oracle,
+    evaluate_all_baseline_corpora, evaluate_correctness_pack_baseline, evaluate_promotion_corpora,
+    evaluate_standalone_promotion_corpora, evaluate_standalone_promotion_smoke,
+    production_baseline_solvers,
+};
 
 /// Hidden exports for correctness tests and offline oracle capture.
 #[doc(hidden)]

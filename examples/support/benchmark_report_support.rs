@@ -13,6 +13,7 @@ pub struct BenchmarkReport {
     pub scenarios: Vec<ScenarioReport>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct ScenarioReport {
     pub benchmark_id: String,
@@ -29,6 +30,12 @@ pub struct ScenarioReport {
     pub result_found: bool,
     pub path_cost: Option<f64>,
     pub visited_nodes: usize,
+    #[serde(default)]
+    pub visited_nodes_label: String,
+    #[serde(default)]
+    pub path_point_count: Option<usize>,
+    #[serde(default)]
+    pub solver_role: String,
     pub timing_ns: TimingNs,
 }
 

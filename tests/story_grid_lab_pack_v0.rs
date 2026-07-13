@@ -4,6 +4,7 @@
 //! difference on the primary metric, or the family thesis is structural /
 //! cost-correctness only (see `docs/story-family-contract.md`).
 
+#[path = "support/mod.rs"]
 mod support;
 
 use condor::benchmark_scenario_pack::{ScenarioPackKind, load_story_grid_lab_pack};
@@ -78,7 +79,7 @@ fn story_grid_lab_pack_loads_six_families() {
 /// Stress-nightly open-field 128×128 gate.
 ///
 /// Default CI skips this test. Enable with:
-/// `CONDOR_STORY_STRESS=1 cargo test --test story_grid_lab_pack_v0 -- --ignored`
+/// `just test-story-stress`
 #[test]
 #[ignore = "set CONDOR_STORY_STRESS=1 for stress-nightly story scenarios"]
 fn story_stress_open_field_128_astar_vs_bfs() {

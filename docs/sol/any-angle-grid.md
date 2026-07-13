@@ -2,11 +2,13 @@
 
 ## Decision summary
 
-Condor's `Anya` is now a row-interval root search in `src/algorithms/anya/`.
-It no longer forwards to `ThetaStar`. Checked-in v0 benchmark captures that still
-show identical Anya/Theta* costs are legacy forwarding artifacts and must be
-recaptured after promotion. `visited_nodes` counts popped interval states for
-Anya and vertex pops for Theta*; the fields are not directly comparable.
+Condor's `Anya` runs a row-interval root-search candidate in
+`src/algorithms/anya/`, then certifies every non-trivial public result with the
+exact corner-visibility oracle. It no longer forwards to `ThetaStar`, but it is
+not a standalone interval solver until its successor-completeness proof and
+differential gates pass. Its public `visited_nodes` comes from the exact
+supervisor, while [`Anya::inspect`](crate::Anya::inspect) reports the interval
+candidate's separate counters.
 
 The current tests prove useful but narrower properties: endpoint preservation,
 segment legality according to `has_line_of_sight`, explicit no-path behavior,
@@ -42,10 +44,106 @@ row intervals rather than every pair of mutually visible corners. Candidate 2
 is the best repeated-query bet. Candidates 4 and 6 are the deliberately wild
 branches.
 
+### Current disposition: interval rewrite deferred
+
+The current row-run prototype is **not promotable and is deferred for now**.
+Its successor kernel does not represent complete observable/taut intervals, so
+it can omit a legal direct turning connection and return a longer path. The
+smallest confirmed discriminator is blocked mask `000001101` on a 3x3 grid for
+`(2,0) -> (0,2)`: the exact witness goes through `(1,2)` with cost
+`sqrt(5) + 1`, while the raw interval candidate detours through `(1,1)`.
+
+Do not pursue further local clipping, rounding, or termination patches as a
+path to promotion. Resuming this candidate requires a successor-kernel rewrite
+with initial observable fans and obstacle-boundary interval splitting at every
+expansion, followed by the complete exact-oracle differential suite. Until
+then, the visibility oracle is the exact implementation; any interval result
+must be labelled experimental or explicitly supervisor-certified rather than
+benchmarked or selected as standalone Anya.
+
 This proposal is derived only from Condor code, tests, fixtures, loop records,
 and checked-in artifacts. No web research is used.
 
 ## Repository-grounded baseline
+
+### Baseline corpus packs
+
+| Pack | Fixture | Role |
+| --- | --- | --- |
+| v0 | `fixtures/any_angle_benchmark_pack_v0.toml` | Legacy 26-scenario performance pack |
+| v1 | `fixtures/any_angle_benchmark_pack_v1.toml` | Frozen historical topology experiments |
+| v2 | `fixtures/any_angle_baseline_corpus_v2.toml` | Canonical same-corpus comparison surface |
+
+The v2 corpus (`any-angle-baseline-corpus-v2-alpha`, 21 scenarios) is
+generator-backed and checked in with deterministic seeds. Slices:
+
+- `v2-scale`: open-field ladder (32, 64, 128, 256)
+- `v2-density`: salt-and-pepper at 0%, 1%, 5%, 15%, 30%, 45%
+- `v2-topology`: walls, gates, staircase, checkerboard, rooms/corridors
+- `v2-direct-los`: axis and diagonal direct visibility on open grids
+- `v2-no-path`: oracle-reachable production-no-path witnesses (Theta*/LazyTheta*
+  may report no-path while the oracle finds a legal optimum)
+
+Correctness authority remains
+`fixtures/any_angle_correctness_pack_v0.toml` plus the differential families
+in `tests/any_angle_exact_oracle_v0.rs` (exhaustive 3x3, stratified 4x4,
+seeded grids).
+
+### Solver roles in baseline evidence
+
+| Surface | Role | Exactness posture |
+| --- | --- | --- |
+| `AnyAngleVisibilityGraphOracle` | Independent correctness authority | Exact for frozen v0 semantics |
+| `ThetaStar` / `LazyThetaStar` | Standalone competitors | Legal paths; may be suboptimal vs oracle |
+| Public `Anya` | Oracle-supervised certified wrapper | Exact on returned path/cost; not standalone |
+| `Anya::inspect` | Raw interval candidate diagnostics | Experimental; not promotion evidence |
+
+Public `Anya` still runs the interval candidate internally, but every
+non-trivial public result is replaced by the exact oracle supervisor when
+cost or reachability diverges. Benchmark captures therefore label public
+`anya` as `oracle-supervised`.
+
+### Metric glossary (capture reports)
+
+Benchmark JSON from `examples/capture_benchmark_report.rs` records:
+
+- `timing_ns.slope_point_estimate`: Criterion wall-clock slope (nanoseconds per
+  iteration). Oracle timings are intentionally excluded from performance
+  ranking; use the oracle only for correctness checks.
+- `result_found`, `path_cost`: solver outcome on the scenario
+- `path_point_count`: polyline vertex count when a path is returned
+- `visited_nodes`: solver-specific counter; must be read with
+  `visited_nodes_label`
+- `solver_role`: `standalone` or `oracle-supervised`
+
+Never compare `visited_nodes` across solver families without the label:
+
+| Algorithm | `visited_nodes` meaning |
+| --- | --- |
+| `theta-star` | Non-stale vertex expansions |
+| `lazy-theta-star` | Non-stale vertex expansions |
+| `anya` (public) | Oracle settled nodes after supervisor certification |
+| Raw interval candidate (`Anya::inspect` diagnostics only) | Not emitted as a solver result while public Anya is certified |
+| Oracle (exactness harness only) | Visibility-graph settled nodes |
+
+Do not derive cross-solver memory or scratch proxies from `visited_nodes`.
+
+### Promotion requirements
+
+`examples/evaluate_anya_promotion_gate.rs` is report-only. It declares
+`promotable: false` when any of the following hold:
+
+1. Oracle mismatches on correctness pack + bounded v2 smoke slice (short-32
+   direct-LOS reachability for standalone solvers; `v2-no-path` excluded from
+   that reachability check) + that same short direct-LOS case for
+   oracle-supervised `anya`
+2. Illegal paths or false no-paths for standalone solvers on those corpora
+3. Missing or incomplete v2 same-corpus Criterion captures for
+   `theta-star`, `lazy-theta-star`, and `anya`
+4. Candidate is oracle-supervised (`anya` today)
+
+Theta* agreement is not correctness evidence. Promotion requires zero oracle
+mismatches plus real same-corpus timing captures, not synthetic seed artifacts.
 
 ### Public and internal contract
 
@@ -67,10 +165,11 @@ first wave. Any prepared-grid or bounded-search surface should be additive.
 
 ### What `Anya` does now
 
-`src/algorithms/anya/` implements row-interval root search with flat and cone
-states, horizontal run preprocessing, same-root dominance, and
-[`Anya::inspect`](crate::Anya::inspect) diagnostics. `visited_nodes` counts
-non-stale popped interval states.
+`src/algorithms/anya/` implements an experimental row-interval root-search
+candidate with flat and cone states, horizontal run preprocessing, and
+[`Anya::inspect`](crate::Anya::inspect) diagnostics. The exact supervisor is
+required because exhaustive differential tests exposed missing taut successors;
+the candidate's popped interval count remains diagnostic-only.
 
 Theta* (the prior forwarding target) for comparison:
 
@@ -891,21 +990,25 @@ the temporary delegation marker.
 Focused correctness during development:
 
 ```sh
-cargo test --test anya_v0
-cargo test --test story_any_angle_lab_v0
-cargo test --test any_angle_exact_oracle_v0
-cargo test --test prepared_any_angle_v0
+just test-any-angle
 ```
 
 Targeted authority capture:
 
 ```sh
-CONDOR_BENCH_PACKS=any-angle cargo bench --bench baseline -- \
+just bench-any-angle-v2 -- \
   --sample-size 30 --warm-up-time 1 --measurement-time 3
-cargo run --example capture_benchmark_report -- any-angle anya
-cargo run --example capture_benchmark_report -- any-angle theta-star
-cargo run --example capture_benchmark_report -- any-angle lazy-theta-star
+cargo run --example capture_benchmark_report -- any-angle-v2 theta-star
+cargo run --example capture_benchmark_report -- any-angle-v2 lazy-theta-star
+cargo run --example capture_benchmark_report -- any-angle-v2 anya
+cargo run --example evaluate_anya_promotion_gate
+just test-any-angle
+just test-oracle exhaustive_3x3_anya_matches_oracle
 ```
+
+Legacy v0 capture remains available via `any-angle` pack kind; v2 is the
+canonical baseline comparison surface. The exact oracle is not benched for
+performance ranking.
 
 Add candidate names to capture rather than overwriting canonical `anya` while
 the implementation is experimental. Every comparison artifact should record

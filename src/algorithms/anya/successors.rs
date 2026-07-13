@@ -27,8 +27,18 @@ pub(crate) struct DominanceKey {
     root_x: i32,
     root_y: i32,
     kind: IntervalKind,
-    left: i32,
-    right: i32,
+    left: u64,
+    right: u64,
+}
+
+/// The terminal edge that produced the incumbent goal cost.
+///
+/// Keeping this is essential: re-deriving a convenient interval probe during
+/// reconstruction can produce a different path from the one whose cost won.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct GoalConnection {
+    pub terminal_state: StateId,
+    pub via: Option<Point2>,
 }
 
 pub struct SuccessorContext<'a> {
@@ -39,7 +49,7 @@ pub struct SuccessorContext<'a> {
     pub best_by_interval: &'a mut HashMap<DominanceKey, (f64, StateId)>,
     pub diagnostics: &'a mut AnyaDiagnostics,
     pub best_goal_cost: &'a Cell<f64>,
-    pub goal_state: &'a Cell<Option<StateId>>,
+    pub goal_connection: &'a Cell<Option<GoalConnection>>,
     pub pending_heap: &'a mut Vec<HeapEntry>,
 }
 
@@ -74,7 +84,7 @@ fn try_goal_on_interval(ctx: &mut SuccessorContext<'_>, state_id: StateId, state
         return;
     }
     let cost = state.root_g + state.root.distance_to(goal);
-    record_goal(ctx, state_id, cost);
+    record_goal(ctx, state_id, None, cost);
 }
 
 fn try_goal_via_interval_point(
@@ -96,7 +106,7 @@ fn try_goal_via_interval_point(
     if !segment_legal(ctx.grid, probe, ctx.goal) {
         return;
     }
-    record_goal(ctx, state_id, cost);
+    record_goal(ctx, state_id, Some(probe), cost);
 }
 
 fn try_goal_from_root(ctx: &mut SuccessorContext<'_>, state_id: StateId, state: &IntervalState) {
@@ -104,14 +114,22 @@ fn try_goal_from_root(ctx: &mut SuccessorContext<'_>, state_id: StateId, state: 
         return;
     }
     let cost = state.root_g + state.root.distance_to(ctx.goal);
-    record_goal(ctx, state_id, cost);
+    record_goal(ctx, state_id, None, cost);
 }
 
-fn record_goal(ctx: &mut SuccessorContext<'_>, predecessor: StateId, cost: f64) {
+fn record_goal(
+    ctx: &mut SuccessorContext<'_>,
+    predecessor: StateId,
+    via: Option<Point2>,
+    cost: f64,
+) {
     ctx.diagnostics.goal_candidates += 1;
     if cost + 1e-12 < ctx.best_goal_cost.get() {
         ctx.best_goal_cost.set(cost);
-        ctx.goal_state.set(Some(predecessor));
+        ctx.goal_connection.set(Some(GoalConnection {
+            terminal_state: predecessor,
+            via,
+        }));
         ctx.diagnostics.goal_improvements += 1;
     }
 }
@@ -292,8 +310,8 @@ pub fn push_interval(ctx: &mut SuccessorContext<'_>, _predecessor: StateId, stat
         root_x: state.root.x.round() as i32,
         root_y: state.root.y.round() as i32,
         kind: state.kind,
-        left: state.left.round() as i32,
-        right: state.right.round() as i32,
+        left: state.left.to_bits(),
+        right: state.right.to_bits(),
     };
 
     if let Some((best_g, _)) = ctx.best_by_interval.get(&key)
@@ -302,8 +320,6 @@ pub fn push_interval(ctx: &mut SuccessorContext<'_>, _predecessor: StateId, stat
         ctx.diagnostics.dominated += 1;
         return;
     }
-
-    apply_same_root_dominance(ctx, &state);
 
     let key_f = interval_state_key(
         ctx.grid,
@@ -330,33 +346,6 @@ pub fn push_interval(ctx: &mut SuccessorContext<'_>, _predecessor: StateId, stat
     ctx.diagnostics.state_bytes = ctx.arena.bytes();
     ctx.pending_heap
         .push(heap_entry_for(state_id, &state, key_f));
-}
-
-fn apply_same_root_dominance(ctx: &mut SuccessorContext<'_>, state: &IntervalState) {
-    let dominated_keys: Vec<DominanceKey> = ctx
-        .best_by_interval
-        .iter()
-        .filter_map(|(key, (g, _))| {
-            if key.row != state.row
-                || key.root_x != state.root.x.round() as i32
-                || key.root_y != state.root.y.round() as i32
-                || key.kind != state.kind
-            {
-                return None;
-            }
-            let contained =
-                key.left >= state.left.round() as i32 && key.right <= state.right.round() as i32;
-            if contained && state.root_g <= *g + 1e-12 {
-                Some(key.clone())
-            } else {
-                None
-            }
-        })
-        .collect::<Vec<_>>();
-    for key in dominated_keys {
-        ctx.best_by_interval.remove(&key);
-        ctx.diagnostics.dominated += 1;
-    }
 }
 
 pub fn initial_state(start: Point2, run: RowRun) -> IntervalState {

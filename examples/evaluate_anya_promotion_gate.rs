@@ -1,114 +1,179 @@
-//! Reports Anya row-interval promotion gate metrics against the v0 forwarding baseline.
+//! Report-only any-angle baseline gate: oracle exactness + v2 capture evidence.
 //!
 //! ```sh
 //! cargo run --example evaluate_anya_promotion_gate
 //! ```
 
 use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::ExitCode;
 
-use condor::{
-    AnyAnglePathfinder, Anya, ThetaStar,
-    any_angle::{load_any_angle_benchmark_pack, load_any_angle_benchmark_pack_v1},
+use condor::any_angle::{
+    BaselineCorpusId, BaselineSolverId, evaluate_promotion_corpora,
+    load_any_angle_baseline_corpus_v2,
 };
 
-#[derive(Debug, Default)]
-struct GateReport {
-    correctness_mismatches: usize,
-    open_regressions: usize,
-    wall_improvements: Vec<f64>,
-    max_anya_visited: usize,
-    max_theta_visited: usize,
+#[path = "support/benchmark_report_support.rs"]
+#[allow(dead_code)]
+mod benchmark_report_support;
+
+const V2_PACK_ID: &str = "any-angle-baseline-corpus-v2-alpha";
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
-fn main() {
-    let v0 = load_any_angle_benchmark_pack().expect("v0 pack");
-    let v1 = load_any_angle_benchmark_pack_v1().expect("v1 pack");
-    let mut report = GateReport::default();
+fn run() -> Result<(), String> {
+    let v2_pack = load_any_angle_baseline_corpus_v2()
+        .map_err(|error| format!("failed to load v2 baseline corpus: {error}"))?;
+    let exactness = evaluate_promotion_corpora();
 
-    for scenario in v0.scenarios.iter().chain(v1.scenarios.iter()) {
-        let anya = Anya
-            .search(&scenario.grid, scenario.request)
-            .expect("valid request");
-        let theta = ThetaStar
-            .search(&scenario.grid, scenario.request)
-            .expect("valid request");
-
-        if anya.is_found() != theta.is_found() {
-            report.correctness_mismatches += 1;
-            eprintln!(
-                "reachability mismatch on {}: anya={} theta={}",
-                scenario.scenario_id,
-                anya.is_found(),
-                theta.is_found()
-            );
-            continue;
-        }
-        if !anya.is_found() {
-            continue;
-        }
-
-        let anya_cost = anya.path().expect("path").cost();
-        let theta_cost = theta.path().expect("path").cost();
-        if anya_cost > theta_cost + 1e-9 {
-            report.correctness_mismatches += 1;
-            eprintln!(
-                "cost regression on {}: anya {anya_cost} > theta {theta_cost}",
-                scenario.scenario_id
-            );
-        }
-
-        report.max_anya_visited = report.max_anya_visited.max(anya.stats().visited_nodes);
-        report.max_theta_visited = report.max_theta_visited.max(theta.stats().visited_nodes);
-
-        if (scenario.family.contains("open") || scenario.scenario_id.contains("open"))
-            && anya_cost > theta_cost * 1.10 + 1e-9
-        {
-            report.open_regressions += 1;
-        }
-        if (scenario.family.contains("wall") || scenario.scenario_id.contains("wall"))
-            && theta_cost > 1e-12
-        {
-            report
-                .wall_improvements
-                .push((theta_cost - anya_cost) / theta_cost);
-        }
-    }
-
-    let summary = BTreeMap::from([
-        (
-            "correctness_mismatches",
-            report.correctness_mismatches.to_string(),
-        ),
-        ("open_regressions", report.open_regressions.to_string()),
-        (
-            "wall_mean_improvement_fraction",
-            format_mean(&report.wall_improvements),
-        ),
-        ("max_anya_visited", report.max_anya_visited.to_string()),
-        ("max_theta_visited", report.max_theta_visited.to_string()),
-        (
-            "scratch_bytes_ratio_cap",
-            format!(
-                "{:.3}",
-                (report.max_anya_visited as f64) / (report.max_theta_visited.max(1) as f64)
-            ),
-        ),
-    ]);
-
-    println!("Anya promotion gate (report-only; timing not measured here):");
-    for (key, value) in summary {
-        println!("  {key}: {value}");
-    }
+    println!("Any-angle baseline gate (report-only)");
+    println!("Oracle authority: AnyAngleVisibilityGraphOracle");
     println!(
-        "\nNote: geometric-mean runtime speedup requires Criterion capture; \
-         this example checks reachability/cost parity and expansion proxies only."
+        "Benchmark corpus: {V2_PACK_ID} ({} scenarios)",
+        v2_pack.scenarios.len()
     );
-}
+    println!("Performance oracle timings: excluded from ranking (correctness-only)");
+    println!();
 
-fn format_mean(samples: &[f64]) -> String {
-    if samples.is_empty() {
-        return "n/a".to_string();
+    let mut exactness_failures = false;
+    println!("Exactness (correctness-pack-v0 + v2 smoke slice + v2 direct-los for anya):");
+    for (corpus, solver, summary) in &exactness.summaries {
+        println!(
+            "  {} / {}: queries={} exact={} mismatches={} suboptimal={} false_no_path={} illegal={}",
+            corpus.name(),
+            solver.name(),
+            summary.queries_evaluated,
+            summary.exact_matches,
+            summary.exact_mismatches,
+            summary.suboptimal_results,
+            summary.false_no_paths,
+            summary.illegal_paths
+        );
+        if summary.illegal_paths > 0 || summary.false_no_paths > 0 {
+            exactness_failures = true;
+        }
+        if *solver == BaselineSolverId::AnyaCertified
+            && (summary.exact_mismatches > 0 || summary.reachability_mismatches > 0)
+        {
+            exactness_failures = true;
+        }
     }
-    let mean = samples.iter().sum::<f64>() / samples.len() as f64;
-    format!("{mean:.4}")
+    for record in &exactness.records {
+        if record.corpus != BaselineCorpusId::BaselineCorpusV2 {
+            continue;
+        }
+        if !matches!(
+            record.solver,
+            BaselineSolverId::ThetaStar | BaselineSolverId::LazyThetaStar
+        ) {
+            continue;
+        }
+        if record.scenario_label.starts_with("aa-v2-no-path-") {
+            continue;
+        }
+        if !record.reachability_match {
+            exactness_failures = true;
+        }
+    }
+    println!();
+
+    let capture_dir = Path::new("artifacts/benchmark-reports");
+    let required_captures = [
+        ("theta-star", BaselineSolverId::ThetaStar),
+        ("lazy-theta-star", BaselineSolverId::LazyThetaStar),
+        ("anya", BaselineSolverId::AnyaCertified),
+    ];
+
+    let mut missing_captures = Vec::new();
+    let mut capture_summaries = BTreeMap::new();
+    println!("Same-corpus timing evidence (v2 Criterion captures):");
+    for (algorithm, solver) in required_captures {
+        let path = capture_dir.join(format!("{algorithm}-{V2_PACK_ID}.json"));
+        match benchmark_report_support::load_report(&path) {
+            Ok(report) => {
+                let total_slope_ms: f64 = report
+                    .scenarios
+                    .iter()
+                    .map(|scenario| scenario.timing_ns.slope_point_estimate)
+                    .sum::<f64>()
+                    / 1_000_000.0;
+                let scenario_match = report.scenarios.len() == v2_pack.scenarios.len();
+                let label = report
+                    .scenarios
+                    .first()
+                    .map(|scenario| scenario.visited_nodes_label.as_str())
+                    .unwrap_or("missing");
+                println!(
+                    "  {algorithm}: pack={} scenarios={} expected={} slope_sum_ms={total_slope_ms:.3} visited_nodes_label={label} source={}",
+                    report.pack_id,
+                    report.scenarios.len(),
+                    v2_pack.scenarios.len(),
+                    path.display()
+                );
+                capture_summaries.insert(
+                    algorithm,
+                    (report.scenarios.len(), scenario_match, total_slope_ms),
+                );
+                if !scenario_match {
+                    missing_captures.push(format!(
+                        "{algorithm}: scenario count {} != v2 pack {}",
+                        report.scenarios.len(),
+                        v2_pack.scenarios.len()
+                    ));
+                }
+                if solver == BaselineSolverId::AnyaCertified {
+                    println!(
+                        "    note: anya capture timings measure oracle-supervised public search, not a standalone interval solver"
+                    );
+                }
+            }
+            Err(error) => {
+                missing_captures.push(format!("{algorithm}: {error}"));
+                println!("  {algorithm}: MISSING ({error})");
+            }
+        }
+    }
+    println!();
+
+    let mut blockers = Vec::new();
+    if exactness_failures {
+        blockers.push("oracle exactness mismatches or illegal/false-no-path results");
+    }
+    if !missing_captures.is_empty() {
+        blockers.push("incomplete or missing v2 same-corpus timing captures");
+        for item in &missing_captures {
+            blockers.push(item.as_str());
+        }
+    }
+    blockers.push("anya is oracle-supervised (not a standalone promotable interval solver)");
+
+    let promotable = false;
+    println!("Promotion verdict:");
+    println!("  promotable: {promotable}");
+    println!("  reasons:");
+    for reason in &blockers {
+        println!("    - {reason}");
+    }
+    println!();
+    println!(
+        "Required captures (real Criterion, not fabricated):\n  \
+         CONDOR_BENCH_PACKS=any-angle-v2 cargo bench --bench baseline\n  \
+         cargo run --example capture_benchmark_report -- any-angle-v2 theta-star\n  \
+         cargo run --example capture_benchmark_report -- any-angle-v2 lazy-theta-star\n  \
+         cargo run --example capture_benchmark_report -- any-angle-v2 anya"
+    );
+
+    if exactness_failures {
+        return Err("exactness gate failed: oracle mismatches present".to_string());
+    }
+
+    Ok(())
 }

@@ -30,7 +30,7 @@ Discrimination helper: `tests/support/story_gate.rs` (`MIN_FRACTION = 0.5`,
 ## How to re-run
 
 ```sh
-cargo test --test story_grid_lab_pack_v0
+just test-story
 cargo run --example capture_benchmark_report -- story-grid-lab astar
 cargo run --example capture_story_family_catalog
 ```

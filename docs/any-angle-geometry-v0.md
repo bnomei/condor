@@ -148,8 +148,9 @@ optimum; it never optimistically prunes.
 
 ## 7. Relationship to public solvers
 
-- [`Anya`](crate::Anya) is a row-interval root search; [`ThetaStar`](crate::ThetaStar)
-  remains a vertex-based any-angle baseline.
+- [`Anya`](crate::Anya) runs a row-interval candidate under an exact
+  corner-visibility supervisor; [`ThetaStar`](crate::ThetaStar) remains a
+  vertex-based any-angle baseline.
 - The checked-in any-angle benchmark scorecard records coverage and timing; it is
   **not** proof of global Euclidean optimality.
 - Promotion of a faster solver requires beating a real interval solver on held-out

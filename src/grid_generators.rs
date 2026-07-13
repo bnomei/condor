@@ -130,6 +130,20 @@ pub(crate) fn apply_staircase_ribbon(
     Ok(())
 }
 
+/// Checkerboard blocked cells on odd `(x + y)` parity.
+pub(crate) fn apply_checkerboard(grid: &mut Grid) -> Result<(), ArtifactDataError> {
+    let width = grid.width();
+    let height = grid.height();
+    for y in 0..height {
+        for x in 0..width {
+            if (x + y).is_multiple_of(2) {
+                grid.set_cell(Point::new(x, y), Cell::Blocked)?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Salt-and-pepper obstacles at a fixed density using a reproducible seed.
 pub(crate) fn apply_salt_and_pepper(
     grid: &mut Grid,

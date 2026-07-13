@@ -1,5 +1,6 @@
 //! Weighted story lab pack gates (corpus S2).
 
+#[path = "support/mod.rs"]
 mod support;
 
 use condor::benchmark_scenario_pack::{ScenarioPackKind, load_story_weighted_lab_pack};

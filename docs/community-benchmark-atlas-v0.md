@@ -88,8 +88,7 @@ cargo run --example inspect_astar_rooms -- community-derived mai-rts-frontier-96
 Correctness and capture verification:
 
 ```sh
-cargo test --test community_derived_benchmark_correctness_v0
-cargo test --test community_derived_benchmark_capture_v0
+just test-benchmark-metadata
 ```
 
 ## Current derived families

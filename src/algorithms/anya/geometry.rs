@@ -158,13 +158,29 @@ fn minimizing_legal_point_on_interval(
     consider(Point2::new(left, row));
     consider(Point2::new(right, row));
 
-    if !approximately_equal(root.y, goal.y) {
-        let t = (row - root.y) / (goal.y - root.y);
-        if t.is_finite() && (0.0..=1.0).contains(&t) {
-            let x = root.x + t * (goal.x - root.x);
-            if right + 1e-12 >= left {
-                consider(Point2::new(x.clamp(left, right), row));
-            }
+    // The reflected construction degenerates when either endpoint lies on the
+    // interval row.  Retain the projected endpoint positions explicitly: in
+    // particular, a state whose root and goal share a row may reach the goal
+    // directly, while the interval endpoints alone can be arbitrarily worse.
+    if approximately_equal(root.y, row) {
+        consider(Point2::new(root.x.clamp(left, right), row));
+    }
+    if approximately_equal(goal.y, row) {
+        consider(Point2::new(goal.x.clamp(left, right), row));
+    }
+
+    // Unfold the final leg across this horizontal row.  The stationary point of
+    // |root-p| + |p-goal| is where `root -> reflect(goal, row)` crosses the
+    // row, not where the unreflected root-goal segment happens to cross it.
+    // The latter can overestimate the interval key and invalidate A*'s early
+    // termination condition.
+    let reflected_goal_y = 2.0 * row - goal.y;
+    let dy = reflected_goal_y - root.y;
+    if dy.abs() > 1e-15 {
+        let t = (row - root.y) / dy;
+        let x = root.x + t * (goal.x - root.x);
+        if x.is_finite() {
+            consider(Point2::new(x.clamp(left, right), row));
         }
     }
 

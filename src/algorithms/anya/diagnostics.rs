@@ -26,6 +26,10 @@ pub struct AnyaDiagnostics {
     pub run_index_bytes: usize,
     pub path_points: usize,
     pub validation_segments: usize,
+    /// Exact visibility-graph supervisor queries issued for this search.
+    pub exact_supervisor_queries: usize,
+    /// Interval candidates replaced by the exact supervisor.
+    pub exact_supervisor_replacements: usize,
 }
 
 /// Instrumented Anya outcome: pathfinder result plus expansion diagnostics.

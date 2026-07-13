@@ -36,11 +36,11 @@ Use pack filters so full baseline is not required:
 
 ```sh
 # Continuous stress / any-angle / story (covered as of 2026-07 wall-clock)
-CONDOR_BENCH_PACKS=continuous-stress cargo bench --bench baseline -- \
+just bench-continuous-stress -- \
   --sample-size 25 --warm-up-time 0.3 --measurement-time 1.0
-CONDOR_BENCH_PACKS=any-angle cargo bench --bench baseline -- \
+just bench-any-angle -- \
   --sample-size 20 --warm-up-time 0.3 --measurement-time 0.8
-CONDOR_STORY_STRESS=1 CONDOR_BENCH_PACKS=story-grid,story-weighted cargo bench --bench baseline -- \
+CONDOR_STORY_STRESS=1 just bench-grid-lab -- \
   --sample-size 12 --warm-up-time 0.15 --measurement-time 0.4
 cargo run --example capture_benchmark_report -- continuous-stress visibility-graph
 cargo run --example capture_benchmark_report -- continuous-stress topological-fracture-search

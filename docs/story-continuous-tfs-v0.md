@@ -51,7 +51,7 @@ From offline VG/TFS runs when freeezing witnesses:
 ## Commands
 
 ```sh
-cargo test --test story_continuous_depth_v0
-cargo test --test polygon_scene_stress_pack_v0
+just test-story
+just test-continuous
 cargo run --example capture_benchmark_report -- continuous-stress topological-fracture-search
 ```

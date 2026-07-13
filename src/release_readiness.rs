@@ -72,7 +72,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         status: ReleaseGateStatus::Complete,
         doc_path: "docs/public-api-curation-v0.md",
         artifact_path: None,
-        validation: "cargo test --test public_api_curation_v0",
+        validation: "just test-product-surface",
         note: Some(
             "Curated entrypoint map plus README guidance keeps the split API shape explicit.",
         ),

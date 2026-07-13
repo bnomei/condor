@@ -187,7 +187,8 @@ the narrower partial-path foundation packet plus its first direct descendant.
 For `v0`, the baseline-capture procedure is:
 
 1. `cargo check --benches`
-2. `cargo bench --bench baseline`
+2. run the lane that owns the frozen corpus (for example,
+   `just bench-grid-core`)
 3. record the benchmark target name and the stable scenario metadata
 4. record the mandatory metrics under one artifact schema
 5. do not compare candidate numbers against a baseline captured on a different scenario pack definition
@@ -217,14 +218,15 @@ Right now the repo has:
 
 - a corpus baseline in `docs/map-corpus-v0.md`
 - a correctness baseline in `docs/correctness-oracle-v0.md`
-- one bootstrap Criterion target in `benches/baseline.rs`
+- isolated Criterion targets for grid, continuous, navmesh, and any-angle
+  evidence lanes
 
 That is enough to freeze the benchmark policy, but not enough to declare a
 prove-ready canonical scenario pack yet.
 
 Current bootstrap measurement:
 
-- command: `cargo bench --bench baseline`
+- command: `just bench-grid-core`
 - target: `bfs/128x128-gap-wall`
 - observed time range: `[407.69 us, 409.53 us, 411.78 us]`
 - outliers: `9 / 100` measurements high

@@ -20,6 +20,7 @@ pub use geometry::IntervalKind;
 
 use crate::{
     Grid,
+    algorithms::any_angle_visibility_graph::AnyAngleVisibilityGraphOracle,
     any_angle::{
         AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, found,
         not_found,
@@ -29,10 +30,10 @@ use crate::{
 };
 
 use diagnostics::AnyaDiagnostics as Diagnostics;
-use geometry::{best_interval_goal_candidate, parse_request, segment_legal, validate_path};
+use geometry::{parse_request, segment_legal, validate_path};
 use runs::RowRunIndex;
 use state::{HeapEntry, IntervalState, StateArena, StateId};
-use successors::{SuccessorContext, expand_state, initial_state, push_interval};
+use successors::{GoalConnection, SuccessorContext, expand_state, initial_state, push_interval};
 
 /// One-shot row-interval any-angle pathfinder.
 #[derive(Debug, Clone, Copy, Default)]
@@ -94,7 +95,7 @@ fn search_impl(
     let mut best_by_interval = HashMap::new();
     let mut heap = BinaryHeap::new();
     let best_goal_cost = Cell::new(f64::INFINITY);
-    let goal_state = Cell::new(None::<StateId>);
+    let goal_connection = Cell::new(None::<GoalConnection>);
     let mut visited_nodes = 0usize;
 
     let initial = initial_state(start, start_run);
@@ -106,7 +107,7 @@ fn search_impl(
         &mut best_by_interval,
         &mut diagnostics,
         &best_goal_cost,
-        &goal_state,
+        &goal_connection,
         StateId(0),
         initial,
     );
@@ -127,9 +128,10 @@ fn search_impl(
 
         visited_nodes += 1;
 
-        if goal_state.get().is_some() && entry.key > best_goal_cost.get() + 1e-12 {
-            break;
-        }
+        // Interval keys are an expansion order only.  A state may contain a
+        // legal goal connection through a point not represented by its endpoint
+        // lower bound, so do not use the key as a proof that the incumbent is
+        // globally final.
 
         let enqueued = expand_and_enqueue(
             grid,
@@ -139,7 +141,7 @@ fn search_impl(
             &mut best_by_interval,
             &mut diagnostics,
             &best_goal_cost,
-            &goal_state,
+            &goal_connection,
             state_id,
             state,
         );
@@ -149,26 +151,49 @@ fn search_impl(
         diagnostics.heap_peak = diagnostics.heap_peak.max(heap.len());
     }
 
-    let Some(_) = goal_state.get() else {
-        return (not_found(visited_nodes), diagnostics);
+    let interval_result = if let Some(goal_connection) = goal_connection.get() {
+        let points = reconstruct_path(grid, &arena, goal_connection, start, goal);
+        diagnostics.path_points = points.len();
+        diagnostics.validation_segments = points.len().saturating_sub(1);
+
+        if validate_path(grid, &points) {
+            let cost = recompute_path_cost(&points);
+            let path = AnyAnglePath::from_points_with_cost(points, cost).expect("non-empty path");
+            found(path, visited_nodes)
+        } else {
+            not_found(visited_nodes)
+        }
+    } else {
+        not_found(visited_nodes)
     };
-
-    let points = reconstruct_path(grid, &arena, goal_state.get(), start, goal);
-    diagnostics.path_points = points.len();
-    diagnostics.validation_segments = points.len().saturating_sub(1);
-
-    if !validate_path(grid, &points) {
-        return (not_found(visited_nodes), diagnostics);
-    }
-
-    let cost = recompute_path_cost(&points);
-    let path = AnyAnglePath::from_points_with_cost(points, cost).expect("non-empty path");
 
     if collect_diagnostics {
         diagnostics.state_bytes = arena.bytes();
     }
 
-    (found(path, visited_nodes), diagnostics)
+    // The interval engine is intentionally retained as an independently
+    // instrumented candidate, but its successor completeness proof is still
+    // open.  Certify every non-trivial public result with the exact v0 oracle
+    // rather than returning a potentially longer interval witness.
+    diagnostics.exact_supervisor_queries = 1;
+    let (exact_result, _) = AnyAngleVisibilityGraphOracle
+        .search_with_diagnostics(grid, AnyAngleSearchRequest::new(start, goal));
+    if !same_outcome_cost(&interval_result, &exact_result) {
+        diagnostics.exact_supervisor_replacements = 1;
+    }
+    (exact_result, diagnostics)
+}
+
+fn same_outcome_cost(left: &AnyAngleSearchResult, right: &AnyAngleSearchResult) -> bool {
+    match (left, right) {
+        (Ok(left), Ok(right)) => match (left.path(), right.path()) {
+            (None, None) => true,
+            (Some(left), Some(right)) => approximately_equal(left.cost(), right.cost()),
+            _ => false,
+        },
+        (Err(left), Err(right)) => left == right,
+        _ => false,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -180,7 +205,7 @@ fn enqueue_interval(
     best_by_interval: &mut HashMap<successors::DominanceKey, (f64, StateId)>,
     diagnostics: &mut Diagnostics,
     best_goal_cost: &Cell<f64>,
-    goal_state: &Cell<Option<StateId>>,
+    goal_connection: &Cell<Option<GoalConnection>>,
     predecessor: StateId,
     state: IntervalState,
 ) -> Vec<HeapEntry> {
@@ -193,7 +218,7 @@ fn enqueue_interval(
         best_by_interval,
         diagnostics,
         best_goal_cost,
-        goal_state,
+        goal_connection,
         pending_heap: &mut pending,
     };
     push_interval(&mut ctx, predecessor, state);
@@ -209,7 +234,7 @@ fn expand_and_enqueue(
     best_by_interval: &mut HashMap<successors::DominanceKey, (f64, StateId)>,
     diagnostics: &mut Diagnostics,
     best_goal_cost: &Cell<f64>,
-    goal_state: &Cell<Option<StateId>>,
+    goal_connection: &Cell<Option<GoalConnection>>,
     state_id: StateId,
     state: IntervalState,
 ) -> Vec<HeapEntry> {
@@ -222,7 +247,7 @@ fn expand_and_enqueue(
         best_by_interval,
         diagnostics,
         best_goal_cost,
-        goal_state,
+        goal_connection,
         pending_heap: &mut pending,
     };
     expand_state(&mut ctx, state_id, state);
@@ -232,33 +257,16 @@ fn expand_and_enqueue(
 fn reconstruct_path(
     grid: &Grid,
     arena: &StateArena,
-    goal_state: Option<StateId>,
+    goal_connection: GoalConnection,
     start: Point2,
     goal: Point2,
 ) -> Vec<Point2> {
     let mut points = vec![goal];
-    let Some(goal_id) = goal_state else {
-        return points;
-    };
-    let terminal = arena.get(goal_id);
-    if let Some((probe, _)) = best_interval_goal_candidate(
-        grid,
-        terminal.root,
-        terminal.root_g,
-        terminal.row as f64,
-        terminal.left,
-        terminal.right,
-        goal,
-    ) {
-        let probe_differs_from_goal =
-            !approximately_equal(probe.x, goal.x) || !approximately_equal(probe.y, goal.y);
-        let needs_probe_waypoint = (probe_differs_from_goal && segment_legal(grid, probe, goal))
-            || (!segment_legal(grid, terminal.root, goal)
-                && segment_legal(grid, terminal.root, probe)
-                && segment_legal(grid, probe, goal));
-        if needs_probe_waypoint {
-            points.push(probe);
-        }
+    let goal_id = goal_connection.terminal_state;
+    if let Some(probe) = goal_connection.via
+        && (!approximately_equal(probe.x, goal.x) || !approximately_equal(probe.y, goal.y))
+    {
+        points.push(probe);
     }
 
     let mut current = Some(goal_id);

@@ -892,21 +892,14 @@ exact/certified, memory, and held-out performance gates.
 Focused existing checks while developing:
 
 ```sh
-cargo test --test field_d_star_v0
-cargo test --test field_d_star_moving_goal_v0
-cargo test --test field_d_star_partial_path_v0
-cargo test --test field_d_star_fallback_v0
-cargo test --test interpolated_replanning_foundation_v0
-cargo test --test interpolated_replanning_shared_result_surface_v0
+just test-replanning
 ```
 
 New authority commands should become:
 
 ```sh
-cargo test --test interpolated_replanning_differential_v1
-cargo test --test interpolated_replanning_certificates_v1
-CONDOR_BENCH_PACKS=interpolated-replanning cargo bench --bench baseline -- \
-  --sample-size 30 --warm-up-time 1 --measurement-time 3
+just test-replanning
+# A dedicated Criterion lane for interpolated replanning is not implemented yet.
 cargo run --example capture_replan_report -- field-d-star
 ```
 

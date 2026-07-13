@@ -33,7 +33,7 @@ See also `docs/story-when-which-grid-algo-v0.md`.
 Stress open-field (`ci_policy = stress-nightly`):
 
 ```sh
-CONDOR_STORY_STRESS=1 cargo test --test story_grid_lab_pack_v0 -- --ignored
+just test-story-stress
 ```
 
 Both the env var **and** `--ignored` are required. Default Criterion baseline also
@@ -46,7 +46,7 @@ Condor lab story pack only. Not Moving AI parity. Expansion gates use `visited_n
 Checked-in A\* story-grid report is **wall-clock Criterion** (128 scenarios including stress). Recapture:
 
 ```sh
-CONDOR_STORY_STRESS=1 CONDOR_BENCH_PACKS=story-grid cargo bench --bench baseline -- \
+CONDOR_STORY_STRESS=1 just bench-grid-lab -- \
   --sample-size 12 --warm-up-time 0.15 --measurement-time 0.4
 cargo run --example capture_benchmark_report -- story-grid-lab astar
 ```

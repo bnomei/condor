@@ -1,3 +1,4 @@
+#[path = "support/mod.rs"]
 mod support;
 
 use condor::{
@@ -19,6 +20,13 @@ use support::anya_oracle_parity::{
     assert_anya_matches_oracle, grid_from_mask, reflect_horizontal, rotate_quarter,
     translate_request,
 };
+
+fn require_oracle_exhaustive_opt_in() {
+    assert!(
+        std::env::var_os("CONDOR_ORACLE_EXHAUSTIVE").is_some(),
+        "set CONDOR_ORACLE_EXHAUSTIVE=1 before running expensive oracle differentials"
+    );
+}
 
 #[test]
 fn correctness_pack_loads_with_oracle_validation() {
@@ -455,8 +463,9 @@ fn anya_matches_oracle_exact_cost_on_correctness_fixtures() {
 }
 
 #[test]
-#[ignore = "expensive exhaustive differential; run with --ignored"]
+#[ignore = "expensive exhaustive differential; run with CONDOR_ORACLE_EXHAUSTIVE=1 and --ignored"]
 fn exhaustive_3x3_anya_matches_oracle() {
+    require_oracle_exhaustive_opt_in();
     for mask in 0u16..(1 << 9) {
         let grid = grid_from_mask(3, 3, u64::from(mask), 9);
         for sy in 0..=3 {
@@ -480,8 +489,9 @@ fn exhaustive_3x3_anya_matches_oracle() {
 }
 
 #[test]
-#[ignore = "expensive stratified differential; run with --ignored"]
+#[ignore = "expensive stratified differential; run with CONDOR_ORACLE_EXHAUSTIVE=1 and --ignored"]
 fn stratified_4x4_anya_matches_oracle() {
+    require_oracle_exhaustive_opt_in();
     let endpoints = [
         (0, 0, 4, 4),
         (0, 4, 4, 0),
@@ -507,8 +517,9 @@ fn stratified_4x4_anya_matches_oracle() {
 }
 
 #[test]
-#[ignore = "expensive seeded differential; run with --ignored"]
+#[ignore = "expensive seeded differential; run with CONDOR_ORACLE_EXHAUSTIVE=1 and --ignored"]
 fn seeded_differential_anya_matches_oracle() {
+    require_oracle_exhaustive_opt_in();
     let sizes = [(5usize, 5usize), (8, 8), (12, 12), (16, 16)];
     let seeds = [11_u64, 29, 101, 503];
     for (width, height) in sizes {

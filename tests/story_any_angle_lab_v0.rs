@@ -1,5 +1,6 @@
 //! Any-angle story lab gates (corpus S2).
 
+#[path = "support/mod.rs"]
 mod support;
 
 use condor::any_angle::load_any_angle_benchmark_pack;
