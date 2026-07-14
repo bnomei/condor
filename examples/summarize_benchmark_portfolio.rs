@@ -61,7 +61,7 @@ fn render_portfolio_summary(reports: &[BenchmarkReport]) -> String {
                 let scenario = &report.scenarios[scenario_index];
                 (
                     report.algorithm.as_str(),
-                    scenario.timing_ns.slope_point_estimate,
+                    scenario.slope_point_estimate_ns(),
                     scenario.visited_nodes,
                 )
             })

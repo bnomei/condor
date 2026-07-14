@@ -23,7 +23,15 @@ use condor::{
         AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, load_any_angle_benchmark_pack,
         load_any_angle_benchmark_pack_v1,
     },
-    benchmark_capture::resolve_estimate_coverage,
+    any_angle_benchmark_report::{
+        ANY_ANGLE_V2_REPORT_FORMAT_VERSION, ANY_ANGLE_V2_SCENARIO_METADATA_VERSION,
+        AnyAngleV2EvidenceRole, AnyAngleV2OracleSolverDiagnostics, AnyAngleV2QueryMode,
+        AnyAngleV2SolverDiagnostics, AnyAngleV2TimingPhase, CaptureEnvironment,
+        algorithm_disclaimer_for_algorithm, anya_solver_diagnostics, build_scenario_metadata,
+        is_v2_baseline_pack, reachability_expectation_from_oracle, solver_role_for_algorithm,
+        visited_nodes_label_for_algorithm,
+    },
+    benchmark_capture::{capture_environment, resolve_estimate_coverage},
     benchmark_scenario_pack::{
         BenchmarkScenarioPack, load_atlas_scenario_pack,
         load_community_benchmark_derived_scenario_pack, load_scenario_pack,
@@ -84,11 +92,19 @@ impl CaptureSelection {
 #[derive(Debug, Serialize)]
 struct BenchmarkReport {
     format_version: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scenario_metadata_version: Option<u32>,
     benchmark_command: String,
     algorithm: String,
     pack_id: String,
     manifest_path: String,
     captured_at_epoch_seconds: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    evidence_role: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    capture_environment: Option<CaptureEnvironment>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    algorithm_disclaimer: Option<String>,
     scenarios: Vec<ScenarioReport>,
 }
 
@@ -109,6 +125,8 @@ struct ScenarioReport {
     movement_model: String,
     cost_model: String,
     benchmark_reason: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scenario_metadata: Option<condor::any_angle_benchmark_report::AnyAngleV2ScenarioMetadata>,
     result_found: bool,
     path_cost: Option<f64>,
     visited_nodes: usize,
@@ -116,7 +134,13 @@ struct ScenarioReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     path_point_count: Option<usize>,
     solver_role: String,
-    timing_ns: TimingNs,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    solver_diagnostics: Option<AnyAngleV2SolverDiagnostics>,
+    timing_measured: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    timing_phase: Option<AnyAngleV2TimingPhase>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    timing_ns: Option<TimingNs>,
 }
 
 #[derive(Debug, Serialize)]
@@ -234,6 +258,7 @@ fn finalize_selection(
                 | AlgorithmKind::TRAStarWaypointDatabasePolicyProfileV1,
             ),
         ) => PackKind::Navmesh,
+        (None, Some(AlgorithmKind::VisibilityGraphOracle)) => PackKind::AnyAngleBaselineV2,
         (
             None,
             Some(AlgorithmKind::ThetaStar | AlgorithmKind::LazyThetaStar | AlgorithmKind::Anya),
@@ -407,13 +432,21 @@ pub fn capture_report(
         }
         PackKind::AnyAngleBaselineV2 => {
             let pack = condor::any_angle::load_any_angle_baseline_corpus_v2()?;
-            capture_any_angle_report_for_pack(
-                algorithm,
-                pack,
-                ANY_ANGLE_BASELINE_V2_MANIFEST_PATH,
-                criterion_root,
-                output_path,
-            )
+            if algorithm == AlgorithmKind::VisibilityGraphOracle {
+                capture_any_angle_oracle_v2_report(
+                    pack,
+                    ANY_ANGLE_BASELINE_V2_MANIFEST_PATH,
+                    output_path,
+                )
+            } else {
+                capture_any_angle_report_for_pack(
+                    algorithm,
+                    pack,
+                    ANY_ANGLE_BASELINE_V2_MANIFEST_PATH,
+                    criterion_root,
+                    output_path,
+                )
+            }
         }
     }
 }
@@ -463,29 +496,32 @@ fn capture_grid_report_for_pack(
                 movement_model: scenario.movement_model.clone(),
                 cost_model: scenario.cost_model.clone(),
                 benchmark_reason: scenario.benchmark_reason.clone(),
+                scenario_metadata: None,
                 result_found: result.is_found(),
                 path_cost: result.cost().map(|cost| cost as f64),
                 visited_nodes: result.visited_nodes(),
                 visited_nodes_label: grid_visited_nodes_label(algorithm).to_string(),
                 path_point_count: result.path().map(|path| path.len()),
                 solver_role: "standalone".to_string(),
-                timing_ns: TimingNs {
-                    slope_point_estimate: slope.point_estimate,
-                    slope_confidence_lower: slope.confidence_interval.lower_bound,
-                    slope_confidence_upper: slope.confidence_interval.upper_bound,
-                    median_point_estimate: estimates.median.point_estimate,
-                },
+                solver_diagnostics: None,
+                timing_measured: true,
+                timing_phase: None,
+                timing_ns: Some(timing_ns_from_estimates(slope, &estimates)),
             })
         })
         .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
 
     let report = BenchmarkReport {
         format_version: 1,
-        benchmark_command: BENCHMARK_COMMAND.to_string(),
+        scenario_metadata_version: None,
+        benchmark_command: benchmark_command_for_pack_kind(pack_kind).to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id: pack.pack_id,
         manifest_path: manifest_path(pack_kind).to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        evidence_role: None,
+        capture_environment: None,
+        algorithm_disclaimer: None,
         scenarios,
     };
 
@@ -537,29 +573,32 @@ fn capture_continuous_report_for_pack(
                 movement_model: "continuous-2d".to_string(),
                 cost_model: "euclidean-exact".to_string(),
                 benchmark_reason: fixture.benchmark_reason(),
+                scenario_metadata: None,
                 result_found: result.is_found(),
                 path_cost: result.cost(),
                 visited_nodes: result.visited_nodes(),
                 visited_nodes_label: "polygon expansions".to_string(),
                 path_point_count: result.path().map(|path| path.points().len()),
                 solver_role: "standalone".to_string(),
-                timing_ns: TimingNs {
-                    slope_point_estimate: slope.point_estimate,
-                    slope_confidence_lower: slope.confidence_interval.lower_bound,
-                    slope_confidence_upper: slope.confidence_interval.upper_bound,
-                    median_point_estimate: estimates.median.point_estimate,
-                },
+                solver_diagnostics: None,
+                timing_measured: true,
+                timing_phase: None,
+                timing_ns: Some(timing_ns_from_estimates(slope, &estimates)),
             })
         })
         .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
 
     let report = BenchmarkReport {
         format_version: 1,
-        benchmark_command: BENCHMARK_COMMAND.to_string(),
+        scenario_metadata_version: None,
+        benchmark_command: benchmark_command_for_pack_kind(pack_kind).to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id: pack.pack_id,
         manifest_path: manifest_path(pack_kind).to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        evidence_role: None,
+        capture_environment: None,
+        algorithm_disclaimer: None,
         scenarios,
     };
 
@@ -610,33 +649,56 @@ fn capture_navmesh_report_for_pack(
                 movement_model: "exact-navmesh".to_string(),
                 cost_model: "euclidean-exact".to_string(),
                 benchmark_reason: scenario.benchmark_reason.clone(),
+                scenario_metadata: None,
                 result_found: result.is_found(),
                 path_cost: result.cost(),
                 visited_nodes: result.visited_nodes(),
                 visited_nodes_label: "navmesh expansions".to_string(),
                 path_point_count: result.path().map(|path| path.points().len()),
                 solver_role: "standalone".to_string(),
-                timing_ns: TimingNs {
-                    slope_point_estimate: slope.point_estimate,
-                    slope_confidence_lower: slope.confidence_interval.lower_bound,
-                    slope_confidence_upper: slope.confidence_interval.upper_bound,
-                    median_point_estimate: estimates.median.point_estimate,
-                },
+                solver_diagnostics: None,
+                timing_measured: true,
+                timing_phase: None,
+                timing_ns: Some(timing_ns_from_estimates(slope, &estimates)),
             })
         })
         .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
 
     let report = BenchmarkReport {
         format_version: 1,
+        scenario_metadata_version: None,
         benchmark_command: BENCHMARK_COMMAND.to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id: pack.pack_id,
         manifest_path: NAVMESH_MANIFEST_PATH.to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        evidence_role: None,
+        capture_environment: None,
+        algorithm_disclaimer: None,
         scenarios,
     };
 
     write_report(output_path, &report)
+}
+
+fn benchmark_command_for_pack_kind(pack_kind: PackKind) -> &'static str {
+    match pack_kind {
+        PackKind::AnyAngleBaselineV2 => "cargo bench --bench any_angle_v2",
+        PackKind::AnyAngle | PackKind::AnyAngleV1 => "cargo bench --bench any_angle",
+        _ => BENCHMARK_COMMAND,
+    }
+}
+
+fn timing_ns_from_estimates(
+    slope: &CriterionStatistic,
+    estimates: &CriterionEstimates,
+) -> TimingNs {
+    TimingNs {
+        slope_point_estimate: slope.point_estimate,
+        slope_confidence_lower: slope.confidence_interval.lower_bound,
+        slope_confidence_upper: slope.confidence_interval.upper_bound,
+        median_point_estimate: estimates.median.point_estimate,
+    }
 }
 
 fn grid_visited_nodes_label(algorithm: AlgorithmKind) -> &'static str {
@@ -651,26 +713,108 @@ fn grid_visited_nodes_label(algorithm: AlgorithmKind) -> &'static str {
     }
 }
 
-fn any_angle_metrics(
-    algorithm: AlgorithmKind,
-    result: &condor::search::SearchOutcome<condor::AnyAnglePath, condor::AnyAngleSearchStats>,
-) -> (String, Option<usize>, String) {
-    let visited_nodes_label = match algorithm {
-        AlgorithmKind::ThetaStar | AlgorithmKind::LazyThetaStar => {
-            "non-stale vertex expansions".to_string()
-        }
-        AlgorithmKind::Anya => {
-            "oracle settled nodes (public search is supervisor-certified)".to_string()
-        }
-        _ => "solver-specific expansions".to_string(),
-    };
-    let solver_role = match algorithm {
-        AlgorithmKind::Anya => "oracle-supervised",
-        _ => "standalone",
+fn any_angle_solver_diagnostics(algorithm: AlgorithmKind) -> Option<AnyAngleV2SolverDiagnostics> {
+    if algorithm == AlgorithmKind::Anya {
+        Some(anya_solver_diagnostics())
+    } else {
+        None
     }
-    .to_string();
-    let path_point_count = result.path().map(|path| path.points().len());
-    (visited_nodes_label, path_point_count, solver_role)
+}
+
+pub fn capture_any_angle_oracle_v2_report(
+    pack: AnyAngleBenchmarkPack,
+    manifest_path: &str,
+    output_path: &Path,
+) -> Result<(), Box<dyn Error>> {
+    use condor::any_angle::exact_oracle_v0::AnyAngleVisibilityGraphOracle;
+
+    if pack.format_version != 1 {
+        return Err(format!(
+            "unexpected any-angle benchmark-pack format version: {}",
+            pack.format_version
+        )
+        .into());
+    }
+    if !is_v2_baseline_pack(&pack.pack_id) {
+        return Err("oracle v2 capture requires the baseline corpus v2 pack".into());
+    }
+
+    let oracle = AnyAngleVisibilityGraphOracle;
+    let algorithm = AlgorithmKind::VisibilityGraphOracle.name();
+    let pack_id = pack.pack_id.clone();
+    let scenarios = pack
+        .scenarios
+        .iter()
+        .map(|scenario| {
+            let benchmark_id = scenario.benchmark_id(algorithm);
+            let (result, diagnostics) =
+                oracle.search_with_diagnostics(&scenario.grid, scenario.request);
+            let result = result?;
+            let reachability = reachability_expectation_from_oracle(result.is_found());
+
+            Ok(ScenarioReport {
+                benchmark_id,
+                scenario_id: scenario.scenario_id.clone(),
+                family: scenario.family.clone(),
+                slice: scenario.slice.clone(),
+                map_id: None,
+                difficulty_bucket: None,
+                width: Some(scenario.width),
+                height: Some(scenario.height),
+                movement_model: "any-angle-grid".to_string(),
+                cost_model: "euclidean-exact".to_string(),
+                benchmark_reason: scenario.benchmark_reason.clone(),
+                scenario_metadata: Some(build_scenario_metadata(
+                    scenario,
+                    &pack_id,
+                    AnyAngleV2QueryMode::OneShot,
+                    Some(reachability),
+                )),
+                result_found: result.is_found(),
+                path_cost: result.cost(),
+                visited_nodes: result.visited_nodes(),
+                visited_nodes_label: visited_nodes_label_for_algorithm(algorithm).to_string(),
+                path_point_count: result.path().map(|path| path.points().len()),
+                solver_role: solver_role_for_algorithm(algorithm).to_string(),
+                solver_diagnostics: Some(AnyAngleV2SolverDiagnostics::Oracle(
+                    AnyAngleV2OracleSolverDiagnostics {
+                        boundary_edges: diagnostics.boundary_edges,
+                        retained_corners: diagnostics.retained_corners,
+                        visibility_checks: diagnostics.visibility_checks,
+                        accepted_edges: diagnostics.accepted_edges,
+                        settled_nodes: diagnostics.settled_nodes,
+                        relaxations: diagnostics.relaxations,
+                        pushes: diagnostics.pushes,
+                        stale_pops: diagnostics.stale_pops,
+                        frontier_peak: diagnostics.frontier_peak,
+                        path_point_count: diagnostics.path_point_count,
+                    },
+                )),
+                timing_measured: false,
+                timing_phase: None,
+                timing_ns: None,
+            })
+        })
+        .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
+
+    let environment = capture_environment(&pack_id);
+    let report = BenchmarkReport {
+        format_version: ANY_ANGLE_V2_REPORT_FORMAT_VERSION,
+        scenario_metadata_version: Some(ANY_ANGLE_V2_SCENARIO_METADATA_VERSION),
+        benchmark_command: "not measured (correctness-authority capture)".to_string(),
+        algorithm: algorithm.to_string(),
+        pack_id,
+        manifest_path: manifest_path.to_string(),
+        captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        evidence_role: Some(evidence_role_label(
+            AnyAngleV2EvidenceRole::CorrectnessAuthority,
+        )),
+        capture_environment: Some(environment),
+        algorithm_disclaimer: algorithm_disclaimer_for_algorithm(algorithm).map(str::to_string),
+        scenarios,
+    };
+
+    write_report(output_path, &report)
 }
 
 pub fn capture_any_angle_report_for_pack(
@@ -688,6 +832,8 @@ pub fn capture_any_angle_report_for_pack(
         .into());
     }
 
+    let v2_report = is_v2_baseline_pack(&pack.pack_id);
+    let pack_id = pack.pack_id.clone();
     let benchmark_ids = pack
         .scenarios
         .iter()
@@ -705,8 +851,10 @@ pub fn capture_any_angle_report_for_pack(
             let result = algorithm.search_any_angle(&scenario.grid, scenario.request)?;
             let estimates = load_estimates(&resolved_benchmark.estimates_path, &benchmark_id)?;
             let slope = estimates.slope.as_ref().unwrap_or(&estimates.median);
-            let (visited_nodes_label, path_point_count, solver_role) =
-                any_angle_metrics(algorithm, &result);
+            let path_point_count = result.path().map(|path| path.points().len());
+            let scenario_metadata = v2_report.then(|| {
+                build_scenario_metadata(scenario, &pack_id, AnyAngleV2QueryMode::OneShot, None)
+            });
 
             Ok(ScenarioReport {
                 benchmark_id,
@@ -720,33 +868,59 @@ pub fn capture_any_angle_report_for_pack(
                 movement_model: "any-angle-grid".to_string(),
                 cost_model: "euclidean-exact".to_string(),
                 benchmark_reason: scenario.benchmark_reason.clone(),
+                scenario_metadata,
                 result_found: result.is_found(),
                 path_cost: result.cost(),
                 visited_nodes: result.visited_nodes(),
-                visited_nodes_label,
+                visited_nodes_label: visited_nodes_label_for_algorithm(algorithm.name())
+                    .to_string(),
                 path_point_count,
-                solver_role,
-                timing_ns: TimingNs {
-                    slope_point_estimate: slope.point_estimate,
-                    slope_confidence_lower: slope.confidence_interval.lower_bound,
-                    slope_confidence_upper: slope.confidence_interval.upper_bound,
-                    median_point_estimate: estimates.median.point_estimate,
-                },
+                solver_role: solver_role_for_algorithm(algorithm.name()).to_string(),
+                solver_diagnostics: any_angle_solver_diagnostics(algorithm),
+                timing_measured: true,
+                timing_phase: v2_report.then_some(AnyAngleV2TimingPhase::ColdOneShot),
+                timing_ns: Some(timing_ns_from_estimates(slope, &estimates)),
             })
         })
         .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
 
+    let benchmark_command = if v2_report {
+        benchmark_command_for_pack_kind(PackKind::AnyAngleBaselineV2).to_string()
+    } else {
+        benchmark_command_for_pack_kind(PackKind::AnyAngle).to_string()
+    };
+
+    let environment = v2_report.then(|| capture_environment(&pack_id));
     let report = BenchmarkReport {
-        format_version: 1,
-        benchmark_command: BENCHMARK_COMMAND.to_string(),
+        format_version: if v2_report {
+            ANY_ANGLE_V2_REPORT_FORMAT_VERSION
+        } else {
+            1
+        },
+        scenario_metadata_version: v2_report.then_some(ANY_ANGLE_V2_SCENARIO_METADATA_VERSION),
+        benchmark_command,
         algorithm: algorithm.name().to_string(),
-        pack_id: pack.pack_id,
+        pack_id,
         manifest_path: manifest_path.to_string(),
         captured_at_epoch_seconds: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+        evidence_role: v2_report.then_some(evidence_role_label(
+            AnyAngleV2EvidenceRole::PerformanceOneShot,
+        )),
+        capture_environment: environment,
+        algorithm_disclaimer: algorithm_disclaimer_for_algorithm(algorithm.name())
+            .map(str::to_string),
         scenarios,
     };
 
     write_report(output_path, &report)
+}
+
+fn evidence_role_label(role: AnyAngleV2EvidenceRole) -> String {
+    match role {
+        AnyAngleV2EvidenceRole::PerformanceOneShot => "performance-one-shot".to_string(),
+        AnyAngleV2EvidenceRole::CorrectnessAuthority => "correctness-authority".to_string(),
+        AnyAngleV2EvidenceRole::PerformancePrepared => "performance-prepared".to_string(),
+    }
 }
 
 fn pack_id_for_kind(pack_kind: PackKind) -> Result<String, Box<dyn Error>> {
@@ -805,6 +979,7 @@ pub enum AlgorithmKind {
     ThetaStar,
     LazyThetaStar,
     Anya,
+    VisibilityGraphOracle,
 }
 
 impl AlgorithmKind {
@@ -846,6 +1021,7 @@ impl AlgorithmKind {
             Self::ThetaStar => "theta-star",
             Self::LazyThetaStar => "lazy-theta-star",
             Self::Anya => "anya",
+            Self::VisibilityGraphOracle => "visibility-graph-oracle",
         }
     }
 
@@ -910,9 +1086,13 @@ impl AlgorithmKind {
                         | Self::TRAStarWaypointDatabasePolicyProfileV1
                 )
             }
-            PackKind::AnyAngle | PackKind::AnyAngleV1 | PackKind::AnyAngleBaselineV2 => {
+            PackKind::AnyAngle | PackKind::AnyAngleV1 => {
                 matches!(self, Self::ThetaStar | Self::LazyThetaStar | Self::Anya)
             }
+            PackKind::AnyAngleBaselineV2 => matches!(
+                self,
+                Self::ThetaStar | Self::LazyThetaStar | Self::Anya | Self::VisibilityGraphOracle
+            ),
         }
     }
 
@@ -1087,6 +1267,7 @@ impl std::str::FromStr for AlgorithmKind {
             "theta-star" => Ok(Self::ThetaStar),
             "lazy-theta-star" => Ok(Self::LazyThetaStar),
             "anya" => Ok(Self::Anya),
+            "visibility-graph-oracle" => Ok(Self::VisibilityGraphOracle),
             _ => Err(format!("unsupported algorithm '{value}'")),
         }
     }

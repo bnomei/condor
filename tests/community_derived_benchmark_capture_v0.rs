@@ -134,7 +134,7 @@ fn community_derived_capture_report_matches_pack_results_for_astar() {
                 .map(|cost| cost as f64)
         );
         assert_eq!(
-            scenario.timing_ns.slope_point_estimate,
+            scenario.slope_point_estimate_ns(),
             expected_timings[&scenario.scenario_id]
         );
         assert_eq!(scenario.cost_model, "uniform");

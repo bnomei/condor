@@ -139,7 +139,7 @@ fn continuous_capture_report_matches_polygon_pack_results() {
             }
         }
         assert_eq!(
-            scenario.timing_ns.slope_point_estimate,
+            scenario.slope_point_estimate_ns(),
             expected_timings[&scenario.scenario_id]
         );
     }

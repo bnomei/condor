@@ -102,7 +102,8 @@ fn run() -> Result<(), String> {
                 let total_slope_ms: f64 = report
                     .scenarios
                     .iter()
-                    .map(|scenario| scenario.timing_ns.slope_point_estimate)
+                    .filter(|scenario| scenario.timing_measured)
+                    .map(benchmark_report_support::ScenarioReport::slope_point_estimate_ns)
                     .sum::<f64>()
                     / 1_000_000.0;
                 let scenario_match = report.scenarios.len() == v2_pack.scenarios.len();
@@ -111,11 +112,19 @@ fn run() -> Result<(), String> {
                     .first()
                     .map(|scenario| scenario.visited_nodes_label.as_str())
                     .unwrap_or("missing");
+                let timing_measured = report
+                    .scenarios
+                    .iter()
+                    .filter(|scenario| scenario.timing_measured)
+                    .count();
                 println!(
-                    "  {algorithm}: pack={} scenarios={} expected={} slope_sum_ms={total_slope_ms:.3} visited_nodes_label={label} source={}",
+                    "  {algorithm}: format={} pack={} scenarios={} expected={} timing_measured={}/{} slope_sum_ms={total_slope_ms:.3} visited_nodes_label={label} source={}",
+                    report.format_version,
                     report.pack_id,
                     report.scenarios.len(),
                     v2_pack.scenarios.len(),
+                    timing_measured,
+                    report.scenarios.len(),
                     path.display()
                 );
                 capture_summaries.insert(
@@ -165,10 +174,12 @@ fn run() -> Result<(), String> {
     println!();
     println!(
         "Required captures (real Criterion, not fabricated):\n  \
-         CONDOR_BENCH_PACKS=any-angle-v2 cargo bench --bench baseline\n  \
+         just bench-any-angle-v2 -- --sample-size 30 --warm-up-time 1 --measurement-time 3\n  \
          cargo run --example capture_benchmark_report -- any-angle-v2 theta-star\n  \
          cargo run --example capture_benchmark_report -- any-angle-v2 lazy-theta-star\n  \
-         cargo run --example capture_benchmark_report -- any-angle-v2 anya"
+         cargo run --example capture_benchmark_report -- any-angle-v2 anya\n  \
+         cargo run --example capture_benchmark_report -- any-angle-v2 visibility-graph-oracle\n  \
+         cargo run --example capture_prepared_any_angle_v2_report"
     );
 
     if exactness_failures {

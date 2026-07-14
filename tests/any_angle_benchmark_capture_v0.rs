@@ -140,7 +140,7 @@ fn any_angle_capture_report_matches_pack_results_for_lazy_theta_star() {
             }
         }
         assert_eq!(
-            scenario.timing_ns.slope_point_estimate,
+            scenario.slope_point_estimate_ns(),
             expected_timings[&scenario.scenario_id]
         );
     }

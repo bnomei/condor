@@ -24,11 +24,91 @@
 
 use std::{
     collections::BTreeMap,
-    fs, io,
+    env, fs, io,
     path::{Path, PathBuf},
+    process::Command,
 };
 
 use serde::Deserialize;
+
+use crate::any_angle_benchmark_report::CaptureEnvironment;
+
+/// Collects capture-time environment metadata with explicit omission when unknown.
+#[must_use]
+pub fn capture_environment(corpus_version: &str) -> CaptureEnvironment {
+    let baseline_git_revision = git_revision();
+    let candidate_git_revision = env::var("CONDOR_CANDIDATE_GIT_REVISION")
+        .ok()
+        .filter(|revision| !revision.trim().is_empty());
+
+    CaptureEnvironment {
+        baseline_git_revision,
+        candidate_git_revision,
+        rust_toolchain: command_stdout(&["rustc", "--version"]),
+        target_triple: rustc_target_triple(),
+        cpu_model: cpu_model(),
+        corpus_version: corpus_version.to_string(),
+    }
+}
+
+fn git_revision() -> Option<String> {
+    let output = Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let revision = String::from_utf8(output.stdout).ok()?;
+    let revision = revision.trim();
+    if revision.is_empty() {
+        None
+    } else {
+        Some(revision.to_string())
+    }
+}
+
+fn rustc_target_triple() -> Option<String> {
+    let output = Command::new("rustc").args(["-vV"]).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8(output.stdout).ok()?;
+    stdout.lines().find_map(|line| {
+        line.strip_prefix("host: ")
+            .map(|triple| triple.trim().to_string())
+    })
+}
+
+fn cpu_model() -> Option<String> {
+    if cfg!(target_os = "macos") {
+        return command_stdout(&["sysctl", "-n", "machdep.cpu.brand_string"]);
+    }
+    if cfg!(target_os = "linux") {
+        let cpuinfo = fs::read_to_string("/proc/cpuinfo").ok()?;
+        for line in cpuinfo.lines() {
+            if let Some(model) = line.strip_prefix("model name\t: ") {
+                return Some(model.trim().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn command_stdout(command: &[&str]) -> Option<String> {
+    let (program, args) = command.split_first()?;
+    let output = Command::new(program).args(args).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8(output.stdout).ok()?;
+    let stdout = stdout.trim();
+    if stdout.is_empty() {
+        None
+    } else {
+        Some(stdout.to_string())
+    }
+}
 
 /// One benchmark id paired with its resolved Criterion estimates path.
 #[derive(Debug, Clone, PartialEq, Eq)]

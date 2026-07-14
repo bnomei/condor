@@ -134,7 +134,7 @@ fn weighted_capture_report_matches_weighted_pack_results() {
                 .map(|cost| cost as f64)
         );
         assert_eq!(
-            scenario.timing_ns.slope_point_estimate,
+            scenario.slope_point_estimate_ns(),
             expected_timings[&scenario.scenario_id]
         );
         assert_eq!(scenario.cost_model, "weighted");

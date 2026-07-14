@@ -1,16 +1,42 @@
 use std::{collections::BTreeSet, error::Error, fs, path::Path};
 
+use condor::any_angle_benchmark_report::AnyAngleV2ScenarioMetadata;
 use serde::Deserialize;
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct BenchmarkReport {
     pub format_version: u32,
+    #[serde(default)]
+    pub scenario_metadata_version: Option<u32>,
     pub benchmark_command: String,
     pub algorithm: String,
     pub pack_id: String,
     pub manifest_path: String,
     pub captured_at_epoch_seconds: u64,
+    #[serde(default)]
+    pub evidence_role: Option<String>,
+    #[serde(default)]
+    pub capture_environment: Option<CaptureEnvironment>,
+    #[serde(default)]
+    pub algorithm_disclaimer: Option<String>,
     pub scenarios: Vec<ScenarioReport>,
+}
+
+#[allow(dead_code)]
+#[derive(Debug, Clone, Deserialize)]
+pub struct CaptureEnvironment {
+    #[serde(default)]
+    pub baseline_git_revision: Option<String>,
+    #[serde(default)]
+    pub candidate_git_revision: Option<String>,
+    #[serde(default)]
+    pub rust_toolchain: Option<String>,
+    #[serde(default)]
+    pub target_triple: Option<String>,
+    #[serde(default)]
+    pub cpu_model: Option<String>,
+    pub corpus_version: String,
 }
 
 #[allow(dead_code)]
@@ -27,6 +53,8 @@ pub struct ScenarioReport {
     pub movement_model: String,
     pub cost_model: String,
     pub benchmark_reason: String,
+    #[serde(default)]
+    pub scenario_metadata: Option<AnyAngleV2ScenarioMetadata>,
     pub result_found: bool,
     pub path_cost: Option<f64>,
     pub visited_nodes: usize,
@@ -36,12 +64,29 @@ pub struct ScenarioReport {
     pub path_point_count: Option<usize>,
     #[serde(default)]
     pub solver_role: String,
-    pub timing_ns: TimingNs,
+    #[serde(default = "default_timing_measured")]
+    pub timing_measured: bool,
+    #[serde(default)]
+    pub timing_ns: Option<TimingNs>,
+}
+
+const fn default_timing_measured() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct TimingNs {
     pub slope_point_estimate: f64,
+}
+
+impl ScenarioReport {
+    #[must_use]
+    pub fn slope_point_estimate_ns(&self) -> f64 {
+        self.timing_ns
+            .as_ref()
+            .expect("scenario timing_ns should be present for performance captures")
+            .slope_point_estimate
+    }
 }
 
 pub fn load_report(path: &Path) -> Result<BenchmarkReport, Box<dyn Error>> {
@@ -173,6 +218,18 @@ fn validate_scenario_shape(
         {
             return Err(format!(
                 "scenario metadata mismatch for '{}'",
+                reference_scenario.scenario_id
+            )
+            .into());
+        }
+
+        if let (Some(left), Some(right)) = (
+            reference_scenario.scenario_metadata.as_ref(),
+            candidate_scenario.scenario_metadata.as_ref(),
+        ) && left != right
+        {
+            return Err(format!(
+                "scenario_metadata mismatch for '{}'",
                 reference_scenario.scenario_id
             )
             .into());

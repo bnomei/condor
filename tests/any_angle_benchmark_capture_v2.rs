@@ -8,11 +8,19 @@ use std::{
 use condor::any_angle::{
     AnyAngleBenchmarkPack, AnyAngleBenchmarkScenario, load_any_angle_baseline_corpus_v2,
 };
+use condor::any_angle_benchmark_report::{
+    ANY_ANGLE_V2_REPORT_FORMAT_VERSION, ANY_ANGLE_V2_SCENARIO_METADATA_VERSION,
+    topology_counters_for_grid, visited_nodes_label_for_algorithm,
+};
 use condor::{AnyAnglePathfinder, ThetaStar};
 
 #[path = "../examples/capture_benchmark_report.rs"]
 #[allow(dead_code)]
 mod capture_benchmark_report;
+
+#[path = "../examples/capture_prepared_any_angle_v2_report.rs"]
+#[allow(dead_code)]
+mod capture_prepared_any_angle_v2_report;
 
 #[path = "../examples/support/benchmark_report_support.rs"]
 #[allow(dead_code)]
@@ -74,14 +82,28 @@ fn baseline_corpus_v2_smoke_capture_report_matches_pack_results_for_all_solvers(
 
         let report =
             benchmark_report_support::load_report(&output_path).expect("report should parse");
+        assert_eq!(report.format_version, ANY_ANGLE_V2_REPORT_FORMAT_VERSION);
+        assert_eq!(
+            report.scenario_metadata_version,
+            Some(ANY_ANGLE_V2_SCENARIO_METADATA_VERSION)
+        );
         assert_eq!(report.pack_id, "any-angle-baseline-corpus-v2-alpha");
         assert_eq!(report.manifest_path, V2_MANIFEST_PATH);
+        assert_eq!(report.benchmark_command, "cargo bench --bench any_angle_v2");
         assert_eq!(report.scenarios.len(), pack.scenarios.len());
 
         for scenario in &report.scenarios {
             assert_eq!(scenario.movement_model, "any-angle-grid");
             assert!(!scenario.visited_nodes_label.is_empty());
             assert!(!scenario.solver_role.is_empty());
+            assert!(scenario.timing_measured);
+            assert!(scenario.timing_ns.is_some());
+            let metadata = scenario
+                .scenario_metadata
+                .as_ref()
+                .expect("v2 scenario metadata should be present");
+            assert_eq!(metadata.scenario_id, scenario.scenario_id);
+            assert_eq!(metadata.corpus_id, report.pack_id);
             assert!(
                 scenario.width.unwrap_or(0) <= 64,
                 "smoke capture should avoid large-scale scenarios: {}",
@@ -201,6 +223,347 @@ fn baseline_corpus_v2_smoke_portfolio_validation_matches_scenario_identity() {
     cleanup_temp_dir(&output_root);
 }
 
+#[test]
+fn capture_selection_supports_visibility_graph_oracle_on_v2() {
+    let selection = capture_benchmark_report::capture_selection_from_args(&[
+        "any-angle-v2".to_string(),
+        "visibility-graph-oracle".to_string(),
+    ])
+    .expect("oracle selection");
+    assert_eq!(
+        selection.pack_kind,
+        capture_benchmark_report::PackKind::AnyAngleBaselineV2
+    );
+    assert_eq!(
+        selection.algorithm,
+        capture_benchmark_report::AlgorithmKind::VisibilityGraphOracle
+    );
+}
+
+#[test]
+fn visited_nodes_labels_are_solver_specific_in_v2_capture() {
+    assert_ne!(
+        visited_nodes_label_for_algorithm("theta-star"),
+        visited_nodes_label_for_algorithm("anya")
+    );
+    assert_ne!(
+        visited_nodes_label_for_algorithm("anya"),
+        visited_nodes_label_for_algorithm("visibility-graph-oracle")
+    );
+    assert_eq!(
+        visited_nodes_label_for_algorithm("theta-star"),
+        visited_nodes_label_for_algorithm("lazy-theta-star")
+    );
+}
+
+#[test]
+fn oracle_v2_capture_omits_timing_and_records_oracle_role() {
+    let output_root = fresh_temp_dir("any-angle-v2-oracle-output");
+    let output_path = output_root.join("visibility-graph-oracle-v2-smoke.json");
+    let pack = v2_smoke_pack(&load_any_angle_baseline_corpus_v2().expect("v2 corpus"));
+
+    capture_benchmark_report::capture_any_angle_oracle_v2_report(
+        pack,
+        V2_MANIFEST_PATH,
+        &output_path,
+    )
+    .expect("oracle capture");
+
+    let report = benchmark_report_support::load_report(&output_path).expect("oracle report");
+    assert_eq!(report.format_version, ANY_ANGLE_V2_REPORT_FORMAT_VERSION);
+    assert_eq!(
+        report.evidence_role.as_deref(),
+        Some("correctness-authority")
+    );
+    assert_eq!(report.algorithm, "visibility-graph-oracle");
+
+    for scenario in &report.scenarios {
+        assert_eq!(scenario.solver_role, "oracle");
+        assert!(!scenario.timing_measured);
+        assert!(scenario.timing_ns.is_none());
+        assert_eq!(
+            scenario.visited_nodes_label,
+            visited_nodes_label_for_algorithm("visibility-graph-oracle")
+        );
+    }
+
+    cleanup_temp_dir(&output_root);
+}
+
+#[test]
+fn representative_scenario_metadata_is_deterministic() {
+    let pack = load_any_angle_baseline_corpus_v2().expect("v2 corpus");
+    let scenario = pack
+        .scenarios
+        .iter()
+        .find(|entry| entry.scenario_id == "aa-v2-density-1")
+        .expect("density scenario");
+
+    let output_root = fresh_temp_dir("any-angle-v2-metadata-output");
+    let criterion_root = fresh_temp_dir("any-angle-v2-metadata-criterion");
+    let output_path = output_root.join("theta-star-density-1.json");
+    let smoke_pack = AnyAngleBenchmarkPack {
+        pack_id: pack.pack_id.clone(),
+        format_version: pack.format_version,
+        scenarios: vec![scenario.clone()],
+    };
+
+    write_estimates(
+        &criterion_root,
+        &scenario.benchmark_id("theta-star"),
+        90_000.0,
+    );
+    capture_benchmark_report::capture_any_angle_report_for_pack(
+        capture_benchmark_report::AlgorithmKind::ThetaStar,
+        smoke_pack,
+        V2_MANIFEST_PATH,
+        &criterion_root,
+        &output_path,
+    )
+    .expect("capture");
+
+    let report = benchmark_report_support::load_report(&output_path).expect("report");
+    let metadata = report.scenarios[0]
+        .scenario_metadata
+        .as_ref()
+        .expect("metadata");
+    assert_eq!(metadata.generator_seed, Some(101));
+    assert_eq!(metadata.topology_kind, "salt_and_pepper");
+    assert_eq!(
+        metadata.topology_counters,
+        topology_counters_for_grid(&scenario.grid)
+    );
+    assert_eq!(metadata.blocked_cell_count, scenario.blocked_cell_count);
+
+    cleanup_temp_dir(&output_root);
+    cleanup_temp_dir(&criterion_root);
+}
+
+#[test]
+fn prepared_v2_capture_reports_admission_states_explicitly() {
+    let pack =
+        prepared_admission_smoke_pack(&load_any_angle_baseline_corpus_v2().expect("v2 corpus"));
+    let output_root = fresh_temp_dir("any-angle-v2-prepared-output");
+    let output_path = output_root.join("prepared-v2-smoke.json");
+
+    capture_prepared_any_angle_v2_report::capture_prepared_any_angle_v2_report(
+        pack.clone(),
+        &fresh_temp_dir("any-angle-v2-prepared-criterion-empty"),
+        &output_path,
+    )
+    .expect("prepared capture without criterion should still report admission");
+
+    let raw = fs::read_to_string(&output_path).expect("prepared report");
+    let value: serde_json::Value = serde_json::from_str(&raw).expect("json");
+    assert_eq!(
+        value
+            .get("format_version")
+            .and_then(serde_json::Value::as_u64),
+        Some(u64::from(ANY_ANGLE_V2_REPORT_FORMAT_VERSION))
+    );
+
+    let scenarios = value
+        .get("scenarios")
+        .and_then(serde_json::Value::as_array)
+        .expect("scenarios");
+    assert_eq!(scenarios.len(), 3);
+
+    let admitted = scenarios
+        .iter()
+        .filter(|scenario| {
+            scenario.get("prepared_admission").and_then(|v| v.as_str()) == Some("measure")
+        })
+        .count();
+    let deferred = scenarios
+        .iter()
+        .filter(|scenario| {
+            scenario.get("prepared_admission").and_then(|v| v.as_str()) == Some("deferred-heavy")
+        })
+        .count();
+    let unsupported = scenarios
+        .iter()
+        .filter(|scenario| {
+            scenario.get("prepared_admission").and_then(|v| v.as_str()) == Some("unsupported")
+        })
+        .count();
+
+    assert_eq!(admitted, 1);
+    assert_eq!(deferred, 1);
+    assert_eq!(unsupported, 1);
+
+    for scenario in scenarios {
+        let admission = scenario
+            .get("prepared_admission")
+            .and_then(serde_json::Value::as_str)
+            .expect("admission");
+        let timing_measured = scenario
+            .get("timing_measured")
+            .and_then(serde_json::Value::as_bool)
+            .expect("timing_measured");
+        if admission != "measure" {
+            assert!(!timing_measured);
+            assert!(scenario.get("measurements").is_none());
+        }
+    }
+
+    cleanup_temp_dir(&output_root);
+}
+
+#[test]
+fn prepared_v2_capture_timing_phases_are_labeled_when_criterion_exists() {
+    let source_pack = load_any_angle_baseline_corpus_v2().expect("v2 corpus");
+    let scenario = source_pack
+        .scenarios
+        .iter()
+        .find(|scenario| scenario.scenario_id == "aa-v2-direct-los-short-32")
+        .cloned()
+        .expect("small admitted scenario");
+    let pack = AnyAngleBenchmarkPack {
+        pack_id: source_pack.pack_id,
+        format_version: source_pack.format_version,
+        scenarios: vec![scenario],
+    };
+    let criterion_root = fresh_temp_dir("any-angle-v2-prepared-criterion");
+    let output_root = fresh_temp_dir("any-angle-v2-prepared-phases-output");
+    let output_path = output_root.join("prepared-v2-phases.json");
+
+    for scenario in &pack.scenarios {
+        let path = &scenario.benchmark_path;
+        write_estimates(
+            &criterion_root,
+            &format!("prepared-any-angle-grid-preprocess/{path}"),
+            100_000.0,
+        );
+        write_estimates(
+            &criterion_root,
+            &format!("prepared-any-angle-grid-repeated-query/{path}"),
+            10_000.0,
+        );
+        write_estimates(
+            &criterion_root,
+            &format!("prepared-any-angle-grid-batch-32/{path}"),
+            120_000.0,
+        );
+    }
+
+    capture_prepared_any_angle_v2_report::capture_prepared_any_angle_v2_report(
+        pack,
+        &criterion_root,
+        &output_path,
+    )
+    .expect("prepared capture with criterion");
+
+    let raw = fs::read_to_string(&output_path).expect("prepared report");
+    let value: serde_json::Value = serde_json::from_str(&raw).expect("json");
+    let measurements = value
+        .get("scenarios")
+        .and_then(serde_json::Value::as_array)
+        .expect("scenarios")
+        .iter()
+        .find(|scenario| {
+            scenario
+                .get("prepared_admission")
+                .and_then(serde_json::Value::as_str)
+                == Some("measure")
+        })
+        .and_then(|scenario| scenario.get("measurements"))
+        .and_then(serde_json::Value::as_array)
+        .expect("measure scenario measurements");
+    let phases = measurements
+        .iter()
+        .filter_map(|entry| {
+            entry
+                .get("timing_phase")
+                .and_then(serde_json::Value::as_str)
+        })
+        .collect::<Vec<_>>();
+    assert!(phases.contains(&"prepared-preprocess"));
+    assert!(phases.contains(&"warm-repeated-query"));
+    assert!(phases.contains(&"warm-batch-32"));
+
+    let modes = measurements
+        .iter()
+        .filter_map(|entry| entry.get("query_mode").and_then(serde_json::Value::as_str))
+        .collect::<Vec<_>>();
+    assert!(modes.contains(&"preprocess"), "modes: {modes:?}");
+    assert!(modes.contains(&"warm-repeated"), "modes: {modes:?}");
+    assert!(modes.contains(&"warm-batch-32"), "modes: {modes:?}");
+
+    cleanup_temp_dir(&criterion_root);
+    cleanup_temp_dir(&output_root);
+}
+
+#[test]
+fn v2_report_schema_shape_is_stable() {
+    let output_root = fresh_temp_dir("any-angle-v2-schema-output");
+    let output_path = output_root.join("schema-shape.json");
+    let pack = v2_smoke_pack(&load_any_angle_baseline_corpus_v2().expect("v2 corpus"));
+
+    capture_benchmark_report::capture_any_angle_oracle_v2_report(
+        pack,
+        V2_MANIFEST_PATH,
+        &output_path,
+    )
+    .expect("oracle capture");
+
+    let raw = fs::read_to_string(&output_path).expect("report");
+    let value: serde_json::Value = serde_json::from_str(&raw).expect("json");
+    for key in [
+        "format_version",
+        "scenario_metadata_version",
+        "benchmark_command",
+        "algorithm",
+        "pack_id",
+        "manifest_path",
+        "captured_at_epoch_seconds",
+        "evidence_role",
+        "capture_environment",
+        "algorithm_disclaimer",
+        "scenarios",
+    ] {
+        assert!(value.get(key).is_some(), "missing top-level key {key}");
+    }
+
+    let scenario = value
+        .get("scenarios")
+        .and_then(serde_json::Value::as_array)
+        .and_then(|entries| entries.first())
+        .expect("scenario");
+    for key in [
+        "benchmark_id",
+        "scenario_id",
+        "scenario_metadata",
+        "result_found",
+        "visited_nodes",
+        "visited_nodes_label",
+        "solver_role",
+        "solver_diagnostics",
+        "timing_measured",
+    ] {
+        assert!(scenario.get(key).is_some(), "missing scenario key {key}");
+    }
+
+    cleanup_temp_dir(&output_root);
+}
+
+fn prepared_admission_smoke_pack(pack: &AnyAngleBenchmarkPack) -> AnyAngleBenchmarkPack {
+    let scenarios = ["aa-v2-open-32", "aa-v2-open-64", "aa-v2-open-128"]
+        .into_iter()
+        .map(|scenario_id| {
+            pack.scenarios
+                .iter()
+                .find(|scenario| scenario.scenario_id == scenario_id)
+                .cloned()
+                .unwrap_or_else(|| panic!("missing admission smoke scenario {scenario_id}"))
+        })
+        .collect();
+    AnyAngleBenchmarkPack {
+        pack_id: pack.pack_id.clone(),
+        format_version: pack.format_version,
+        scenarios,
+    }
+}
+
 fn v2_smoke_pack(pack: &AnyAngleBenchmarkPack) -> AnyAngleBenchmarkPack {
     v2_smoke_pack_from(pack, true)
 }
@@ -218,7 +581,7 @@ fn v2_smoke_pack_from(
         .iter()
         .filter(|scenario| {
             if scenario.slice == "v2-direct-los" {
-                return true;
+                return scenario.scenario_id == "aa-v2-direct-los-short-32";
             }
             if include_no_path && scenario.slice == "v2-no-path" {
                 return true;

@@ -105,16 +105,40 @@ cost or reachability diverges. Benchmark captures therefore label public
 
 ### Metric glossary (capture reports)
 
-Benchmark JSON from `examples/capture_benchmark_report.rs` records:
+Any-angle v2 baseline artifacts use **report `format_version: 2`** with
+**`scenario_metadata_version: 1`**. Legacy v0/v1 any-angle captures remain at
+`format_version: 1`.
 
-- `timing_ns.slope_point_estimate`: Criterion wall-clock slope (nanoseconds per
-  iteration). Oracle timings are intentionally excluded from performance
-  ranking; use the oracle only for correctness checks.
-- `result_found`, `path_cost`: solver outcome on the scenario
-- `path_point_count`: polyline vertex count when a path is returned
-- `visited_nodes`: solver-specific counter; must be read with
-  `visited_nodes_label`
-- `solver_role`: `standalone` or `oracle-supervised`
+Report-level fields (v2):
+
+| Field | Meaning |
+| --- | --- |
+| `benchmark_command` | Lane-accurate command (`cargo bench --bench any_angle_v2`, `any_angle_prepared_v2`, or `not measured` for oracle correctness) |
+| `evidence_role` | `performance-one-shot`, `correctness-authority`, or `performance-prepared` |
+| `capture_environment` | `baseline_git_revision`, `candidate_git_revision`, `rust_toolchain`, `target_triple`, `cpu_model`, `corpus_version` — explicit `null` when unavailable |
+| `algorithm_disclaimer` | Honest posture for oracle-supervised `anya` and correctness-only oracle |
+
+Per-scenario `scenario_metadata` (v2, always present on v2 captures):
+
+| Field | Meaning |
+| --- | --- |
+| `corpus_id`, `scenario_id`, `family`, `slice` | Corpus identity |
+| `grid_width`, `grid_height`, `blocked_cell_count` | Materialized grid shape |
+| `topology_kind`, `generator_seed`, `generator_version` | Generator metadata (`literal` when hand-authored) |
+| `start`, `goal` | Query endpoints |
+| `query_mode` | `one-shot` for one-shot captures; prepared scenario outcomes use `warm-repeated` while every prepared measurement records its own `preprocess`, `warm-repeated`, or `warm-batch-32` mode |
+| `reachability_expectation` | When known: `oracle_expected_found` plus `source` (`v2-no-path-slice` or `oracle-derived`) |
+| `topology_counters` | `boundary_edge_count`, `retained_visibility_vertex_count` (cheap geometry only) |
+
+Outcome and timing fields (meaning unchanged from v1):
+
+- `timing_measured`: `false` for oracle correctness and deferred/unsupported prepared scenarios
+- `timing_phase`: `cold-one-shot`, `prepared-preprocess`, `warm-repeated-query`, or `warm-batch-32` when measured
+- `timing_ns.slope_point_estimate`: Criterion wall-clock slope (nanoseconds per iteration) when `timing_measured: true`
+- `result_found`, `path_cost`, `path_point_count`: solver outcome
+- `visited_nodes`: solver-specific counter; must be read with `visited_nodes_label`
+- `solver_role`: `standalone`, `oracle-supervised`, or `oracle`
+- `solver_diagnostics`: optional, solver-specific counters only when truthful
 
 Never compare `visited_nodes` across solver families without the label:
 
@@ -122,9 +146,16 @@ Never compare `visited_nodes` across solver families without the label:
 | --- | --- |
 | `theta-star` | Non-stale vertex expansions |
 | `lazy-theta-star` | Non-stale vertex expansions |
-| `anya` (public) | Oracle settled nodes after supervisor certification |
-| Raw interval candidate (`Anya::inspect` diagnostics only) | Not emitted as a solver result while public Anya is certified |
-| Oracle (exactness harness only) | Visibility-graph settled nodes |
+| `anya` (public) | Oracle settled nodes (public search delegates to exact oracle; interval candidate is inspect-only) |
+| `visibility-graph-oracle` | Visibility-graph settled nodes (correctness authority; no performance timing) |
+| `prepared-any-angle-grid` | Visibility-graph settled nodes on warm prepared query |
+| Raw interval candidate (`Anya::inspect` diagnostics only) | Not emitted as a solver result |
+
+Prepared-lane artifact (`capture_prepared_any_angle_v2_report`) adds per-scenario
+`prepared_admission` (`measure`, `deferred-heavy`, `unsupported`),
+`prepared_admission_detail`, and optional `measurements[]` with phase-labeled
+timings and their own `query_mode` for admitted scenarios only. Consumers must
+read prepared timing mode from each measurement, not from the scenario outcome.
 
 Do not derive cross-solver memory or scratch proxies from `visited_nodes`.
 
@@ -1066,7 +1097,15 @@ Focused correctness during development:
 just test-any-angle
 ```
 
-Targeted authority capture:
+Safe metadata/capture validation (no Criterion measurements required):
+
+```sh
+just bench-compile-one any_angle_v2
+just bench-compile-one any_angle_prepared_v2
+just test-any-angle-case any_angle_benchmark_capture_v2
+```
+
+Full v2 baseline capture (run measurements only when collecting real evidence):
 
 ```sh
 just bench-any-angle-v2 -- \
@@ -1074,19 +1113,23 @@ just bench-any-angle-v2 -- \
 cargo run --example capture_benchmark_report -- any-angle-v2 theta-star
 cargo run --example capture_benchmark_report -- any-angle-v2 lazy-theta-star
 cargo run --example capture_benchmark_report -- any-angle-v2 anya
+cargo run --example capture_benchmark_report -- any-angle-v2 visibility-graph-oracle
+just bench-any-angle-prepared-v2 -- \
+  --sample-size 30 --warm-up-time 1 --measurement-time 3
+cargo run --example capture_prepared_any_angle_v2_report
 cargo run --example evaluate_anya_promotion_gate
 just test-any-angle
 just test-oracle exhaustive_3x3_anya_matches_oracle
 ```
 
 Legacy v0 capture remains available via `any-angle` pack kind; v2 is the
-canonical baseline comparison surface. The exact oracle is not benched for
-performance ranking.
+canonical baseline comparison surface. The exact oracle capture records
+correctness and diagnostics only (`timing_measured: false`); do not rank it as
+a performance winner.
 
-Add candidate names to capture rather than overwriting canonical `anya` while
-the implementation is experimental. Every comparison artifact should record
-the baseline git revision, candidate git revision, toolchain, target, CPU,
-pack/generator version, and whether timings are cold, warm, or prepared.
+Do not claim new benchmark numbers unless Criterion captures were run and JSON
+artifacts were checked in. Format v2 reports record git/toolchain/target/CPU
+when available and label cold, warm, or prepared phases explicitly.
 
 Repository hygiene before handoff remains mandatory:
 

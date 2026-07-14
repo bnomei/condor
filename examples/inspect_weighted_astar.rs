@@ -98,7 +98,7 @@ fn load_scenario_timing(path: &str, scenario_id: &str) -> Result<ScenarioTiming,
         .ok_or_else(|| format!("scenario '{scenario_id}' missing from report '{path}'"))?;
 
     Ok(ScenarioTiming {
-        slope_ns: scenario.timing_ns.slope_point_estimate,
+        slope_ns: scenario.slope_point_estimate_ns(),
         visited_nodes: scenario.visited_nodes,
     })
 }

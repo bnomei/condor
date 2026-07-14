@@ -89,19 +89,19 @@ pub fn render_candidate_wave(
             .into());
         };
 
-        let delta_ns = candidate_scenario.timing_ns.slope_point_estimate
-            - baseline_scenario.timing_ns.slope_point_estimate;
-        let ratio = candidate_scenario.timing_ns.slope_point_estimate
-            / baseline_scenario.timing_ns.slope_point_estimate;
+        let delta_ns = candidate_scenario.slope_point_estimate_ns()
+            - baseline_scenario.slope_point_estimate_ns();
+        let ratio = candidate_scenario.slope_point_estimate_ns()
+            / baseline_scenario.slope_point_estimate_ns();
         let stat_consistency = baseline_scenario.result_found == candidate_scenario.result_found
             && same_path_cost(baseline_scenario.path_cost, candidate_scenario.path_cost);
 
-        if candidate_scenario.timing_ns.slope_point_estimate
-            < baseline_scenario.timing_ns.slope_point_estimate
+        if candidate_scenario.slope_point_estimate_ns()
+            < baseline_scenario.slope_point_estimate_ns()
         {
             candidate_wins += 1;
-        } else if baseline_scenario.timing_ns.slope_point_estimate
-            < candidate_scenario.timing_ns.slope_point_estimate
+        } else if baseline_scenario.slope_point_estimate_ns()
+            < candidate_scenario.slope_point_estimate_ns()
         {
             baseline_wins += 1;
         }
@@ -115,8 +115,8 @@ pub fn render_candidate_wave(
             baseline_scenario.scenario_id,
             baseline_scenario.family,
             baseline_scenario.slice,
-            baseline_scenario.timing_ns.slope_point_estimate / 1_000.0,
-            candidate_scenario.timing_ns.slope_point_estimate / 1_000.0,
+            baseline_scenario.slope_point_estimate_ns() / 1_000.0,
+            candidate_scenario.slope_point_estimate_ns() / 1_000.0,
             delta_ns / 1_000.0,
             ratio,
             baseline_scenario.visited_nodes,

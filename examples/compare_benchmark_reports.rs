@@ -60,19 +60,16 @@ pub fn render_comparison(
             .into());
         };
 
-        let delta_ns = right_scenario.timing_ns.slope_point_estimate
-            - left_scenario.timing_ns.slope_point_estimate;
-        let speedup = left_scenario.timing_ns.slope_point_estimate
-            / right_scenario.timing_ns.slope_point_estimate;
+        let delta_ns =
+            right_scenario.slope_point_estimate_ns() - left_scenario.slope_point_estimate_ns();
+        let speedup =
+            left_scenario.slope_point_estimate_ns() / right_scenario.slope_point_estimate_ns();
         let stat_consistency = left_scenario.result_found == right_scenario.result_found
             && same_path_cost(left_scenario.path_cost, right_scenario.path_cost);
 
-        if left_scenario.timing_ns.slope_point_estimate
-            < right_scenario.timing_ns.slope_point_estimate
-        {
+        if left_scenario.slope_point_estimate_ns() < right_scenario.slope_point_estimate_ns() {
             left_wins += 1;
-        } else if right_scenario.timing_ns.slope_point_estimate
-            < left_scenario.timing_ns.slope_point_estimate
+        } else if right_scenario.slope_point_estimate_ns() < left_scenario.slope_point_estimate_ns()
         {
             right_wins += 1;
         }
@@ -86,8 +83,8 @@ pub fn render_comparison(
             left_scenario.scenario_id,
             left_scenario.family,
             left_scenario.slice,
-            left_scenario.timing_ns.slope_point_estimate / 1_000.0,
-            right_scenario.timing_ns.slope_point_estimate / 1_000.0,
+            left_scenario.slope_point_estimate_ns() / 1_000.0,
+            right_scenario.slope_point_estimate_ns() / 1_000.0,
             delta_ns / 1_000.0,
             speedup,
             left_scenario.visited_nodes,
