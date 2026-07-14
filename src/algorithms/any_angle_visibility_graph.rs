@@ -4,11 +4,13 @@
 //! integer-grid vertices. It does not replace public [`crate::Anya`] (which still
 //! delegates to Theta*).
 
-use std::cmp::Ordering;
-use std::collections::BinaryHeap;
-
 use crate::{
     Grid,
+    algorithms::any_angle_visibility_graph_kernel::{
+        DijkstraSearchStats, VisibilityGraphBuildStats, build_visibility_adjacency, dedup_points,
+        elide_collinear_points, elide_collinear_with_predicate, node_index,
+        path_endpoints_match_request, reconstruct_path, run_dijkstra,
+    },
     any_angle::{
         AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
     },
@@ -34,6 +36,21 @@ pub struct AnyAngleOracleDiagnostics {
     pub stale_pops: usize,
     pub frontier_peak: usize,
     pub path_point_count: usize,
+}
+
+impl AnyAngleOracleDiagnostics {
+    fn absorb_build(&mut self, stats: VisibilityGraphBuildStats) {
+        self.visibility_checks = stats.visibility_checks;
+        self.accepted_edges = stats.accepted_undirected_edges;
+    }
+
+    fn absorb_search(&mut self, stats: DijkstraSearchStats) {
+        self.settled_nodes = stats.settled_nodes;
+        self.relaxations = stats.relaxations;
+        self.pushes = stats.pushes;
+        self.stale_pops = stats.stale_pops;
+        self.frontier_peak = stats.frontier_peak;
+    }
 }
 
 /// Exact corner-visibility oracle (all-pairs graph, deterministic Dijkstra).
@@ -109,39 +126,19 @@ impl AnyAngleVisibilityGraphOracle {
         nodes.push(request.goal);
         dedup_points(&mut nodes);
 
-        let node_count = nodes.len();
-        let mut adjacency = vec![Vec::new(); node_count];
-        for left in 0..node_count {
-            for right in left + 1..node_count {
-                diagnostics.visibility_checks += 1;
-                if !segment_is_legal(grid, nodes[left], nodes[right]) {
-                    continue;
-                }
-                let weight = nodes[left].distance_to(nodes[right]);
-                adjacency[left].push((right, weight));
-                adjacency[right].push((left, weight));
-                diagnostics.accepted_edges += 1;
-            }
-        }
+        let mut build_stats = VisibilityGraphBuildStats::default();
+        let adjacency =
+            build_visibility_adjacency(grid, &nodes, segment_is_legal, &mut build_stats);
+        diagnostics.absorb_build(build_stats);
 
-        let start_index = nodes
-            .iter()
-            .position(|point| points_equal(*point, request.start))
-            .expect("start node should exist");
-        let goal_index = nodes
-            .iter()
-            .position(|point| points_equal(*point, request.goal))
-            .expect("goal node should exist");
+        let start_index = node_index(&nodes, request.start).expect("start node should exist");
+        let goal_index = node_index(&nodes, request.goal).expect("goal node should exist");
 
-        let search = run_dijkstra(
-            &nodes,
-            &adjacency,
-            start_index,
-            goal_index,
-            &mut diagnostics,
-        );
+        let mut search_stats = DijkstraSearchStats::default();
+        let search = run_dijkstra(&adjacency, start_index, goal_index, &mut search_stats);
+        diagnostics.absorb_search(search_stats);
 
-        let Some((_, predecessors)) = search else {
+        let Some(predecessors) = search else {
             return (
                 Ok(SearchOutcome::no_path(AnyAngleSearchStats {
                     visited_nodes: diagnostics.settled_nodes,
@@ -253,40 +250,19 @@ fn run_vertex_graph_oracle(
         }
     }
 
-    let node_count = nodes.len();
-    let mut adjacency = vec![Vec::new(); node_count];
-    for left in 0..node_count {
-        for right in left + 1..node_count {
-            if !segment_legal(grid, nodes[left], nodes[right]) {
-                continue;
-            }
-            let weight = nodes[left].distance_to(nodes[right]);
-            adjacency[left].push((right, weight));
-            adjacency[right].push((left, weight));
-        }
-    }
+    let mut unused_build_stats = VisibilityGraphBuildStats::default();
+    let adjacency =
+        build_visibility_adjacency(grid, &nodes, segment_legal, &mut unused_build_stats);
 
-    let start_index = nodes
-        .iter()
-        .position(|point| points_equal(*point, request.start))
-        .expect("start node should exist");
-    let goal_index = nodes
-        .iter()
-        .position(|point| points_equal(*point, request.goal))
-        .expect("goal node should exist");
+    let start_index = node_index(&nodes, request.start).expect("start node should exist");
+    let goal_index = node_index(&nodes, request.goal).expect("goal node should exist");
 
-    let mut diagnostics = AnyAngleOracleDiagnostics::default();
-    let search = run_dijkstra(
-        &nodes,
-        &adjacency,
-        start_index,
-        goal_index,
-        &mut diagnostics,
-    );
+    let mut search_stats = DijkstraSearchStats::default();
+    let search = run_dijkstra(&adjacency, start_index, goal_index, &mut search_stats);
 
-    let Some((_, predecessors)) = search else {
+    let Some(predecessors) = search else {
         return Ok(SearchOutcome::no_path(AnyAngleSearchStats {
-            visited_nodes: diagnostics.settled_nodes,
+            visited_nodes: search_stats.settled_nodes,
         }));
     };
 
@@ -294,19 +270,19 @@ fn run_vertex_graph_oracle(
     elide_collinear(grid, &mut path_points);
     let Ok(path) = build_path(grid, path_points) else {
         return Ok(SearchOutcome::no_path(AnyAngleSearchStats {
-            visited_nodes: diagnostics.settled_nodes,
+            visited_nodes: search_stats.settled_nodes,
         }));
     };
     if !path_endpoints_match_request(&path, request) {
         return Ok(SearchOutcome::no_path(AnyAngleSearchStats {
-            visited_nodes: diagnostics.settled_nodes,
+            visited_nodes: search_stats.settled_nodes,
         }));
     }
 
     Ok(SearchOutcome::found(
         path,
         AnyAngleSearchStats {
-            visited_nodes: diagnostics.settled_nodes,
+            visited_nodes: search_stats.settled_nodes,
         },
     ))
 }
@@ -326,177 +302,6 @@ fn validated_sampling_any_angle_path(
 
 fn elide_collinear_sampling_points(grid: &Grid, points: &mut Vec<Point2>) {
     elide_collinear_with_predicate(grid, points, sampling_segment_is_legal);
-}
-
-fn elide_collinear_with_predicate(
-    grid: &Grid,
-    points: &mut Vec<Point2>,
-    segment_legal: fn(&Grid, Point2, Point2) -> bool,
-) {
-    if points.len() < 3 {
-        return;
-    }
-    let mut simplified = Vec::with_capacity(points.len());
-    simplified.push(points[0]);
-    for index in 1..points.len() - 1 {
-        let prev = simplified[simplified.len() - 1];
-        let current = points[index];
-        let next = points[index + 1];
-        if !are_collinear(prev, current, next) {
-            simplified.push(current);
-        }
-    }
-    simplified.push(*points.last().expect("non-empty path"));
-    if simplified
-        .windows(2)
-        .all(|pair| segment_legal(grid, pair[0], pair[1]))
-    {
-        *points = simplified;
-    }
-}
-
-fn run_dijkstra(
-    nodes: &[Point2],
-    adjacency: &[Vec<(usize, f64)>],
-    start_index: usize,
-    goal_index: usize,
-    diagnostics: &mut AnyAngleOracleDiagnostics,
-) -> Option<(f64, Vec<Option<usize>>)> {
-    let node_count = nodes.len();
-    let mut dist = vec![f64::INFINITY; node_count];
-    let mut predecessors = vec![None; node_count];
-    let mut settled = vec![false; node_count];
-    dist[start_index] = 0.0;
-
-    let mut frontier = BinaryHeap::new();
-    frontier.push(QueueEntry {
-        node: start_index,
-        cost: 0.0,
-    });
-    diagnostics.pushes += 1;
-    diagnostics.frontier_peak = diagnostics.frontier_peak.max(frontier.len());
-
-    while let Some(current) = frontier.pop() {
-        if settled[current.node] {
-            diagnostics.stale_pops += 1;
-            continue;
-        }
-        if current.cost > dist[current.node] + 1e-15 {
-            diagnostics.stale_pops += 1;
-            continue;
-        }
-
-        settled[current.node] = true;
-        diagnostics.settled_nodes += 1;
-        if current.node == goal_index {
-            return Some((dist[goal_index], predecessors));
-        }
-
-        for &(neighbor, weight) in &adjacency[current.node] {
-            if settled[neighbor] {
-                continue;
-            }
-            let candidate = dist[current.node] + weight;
-            let better = candidate < dist[neighbor]
-                || (approximately_equal(candidate, dist[neighbor])
-                    && better_predecessor(current.node, predecessors[neighbor]));
-            if better {
-                dist[neighbor] = candidate;
-                predecessors[neighbor] = Some(current.node);
-                diagnostics.relaxations += 1;
-                frontier.push(QueueEntry {
-                    node: neighbor,
-                    cost: candidate,
-                });
-                diagnostics.pushes += 1;
-                diagnostics.frontier_peak = diagnostics.frontier_peak.max(frontier.len());
-            }
-        }
-    }
-
-    None
-}
-
-fn better_predecessor(candidate: usize, current: Option<usize>) -> bool {
-    match current {
-        None => true,
-        Some(existing) => candidate < existing,
-    }
-}
-
-fn reconstruct_path(
-    nodes: &[Point2],
-    predecessors: &[Option<usize>],
-    goal_index: usize,
-) -> Vec<Point2> {
-    let mut path = vec![nodes[goal_index]];
-    let mut current = goal_index;
-    while let Some(previous) = predecessors[current] {
-        path.push(nodes[previous]);
-        if previous == current {
-            break;
-        }
-        current = previous;
-    }
-    path.reverse();
-    path
-}
-
-fn elide_collinear_points(grid: &Grid, points: &mut Vec<Point2>) {
-    elide_collinear_with_predicate(grid, points, segment_is_legal);
-}
-
-fn are_collinear(a: Point2, b: Point2, c: Point2) -> bool {
-    let abx = b.x - a.x;
-    let aby = b.y - a.y;
-    let bcx = c.x - b.x;
-    let bcy = c.y - b.y;
-    (abx * bcy - aby * bcx).abs() <= 1e-12
-}
-
-fn dedup_points(points: &mut Vec<Point2>) {
-    points.sort_by(|left, right| {
-        left.x
-            .partial_cmp(&right.x)
-            .unwrap_or(Ordering::Equal)
-            .then_with(|| left.y.partial_cmp(&right.y).unwrap_or(Ordering::Equal))
-    });
-    points.dedup_by(|left, right| points_equal(*left, *right));
-}
-
-fn points_equal(left: Point2, right: Point2) -> bool {
-    approximately_equal(left.x, right.x) && approximately_equal(left.y, right.y)
-}
-
-fn path_endpoints_match_request(
-    path: &crate::any_angle::AnyAnglePath,
-    request: AnyAngleSearchRequest,
-) -> bool {
-    path.points().first() == Some(&request.start) && path.points().last() == Some(&request.goal)
-}
-
-#[derive(Debug, PartialEq)]
-struct QueueEntry {
-    node: usize,
-    cost: f64,
-}
-
-impl Eq for QueueEntry {}
-
-impl Ord for QueueEntry {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .cost
-            .partial_cmp(&self.cost)
-            .unwrap_or(Ordering::Equal)
-            .then_with(|| self.node.cmp(&other.node))
-    }
-}
-
-impl PartialOrd for QueueEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
 }
 
 #[cfg(test)]

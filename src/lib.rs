@@ -64,6 +64,7 @@ pub mod path;
 pub mod point;
 pub mod polyanya;
 pub mod polygonal;
+pub mod prepared_any_angle;
 pub mod preprocessed_grid;
 pub mod public_surface_audit;
 pub mod release_readiness;
@@ -152,6 +153,13 @@ pub use polygonal::{
     NoPathProof, Point2, Polygon, PolygonEndpoint, PolygonScene, PolygonScenePack,
     PolygonScenePackKind, PolygonSearchRequest, PolygonValidationError, SeparationAxis,
     WorldBounds, load_polygon_scene_pack, load_polygon_scene_stress_pack,
+};
+pub use prepared_any_angle::{
+    PREPARED_ANY_ANGLE_CSR_U32_INDEX_LIMIT, PREPARED_ANY_ANGLE_DEFAULT_BENCHMARK_NODE_BUDGET,
+    PREPARED_ANY_ANGLE_DIRECTED_EDGE_BUDGET, PREPARED_ANY_ANGLE_NODE_BUDGET,
+    PREPARED_ANY_ANGLE_RETAINED_BYTES_BUDGET, PreparedAnyAngleBenchmarkAdmission,
+    PreparedAnyAngleBuildDiagnostics, PreparedAnyAngleGrid, PreparedAnyAngleGridBuildError,
+    PreparedAnyAngleGridBuilder, PreparedAnyAngleQueryDiagnostics,
 };
 pub use preprocessed_grid::{
     PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,

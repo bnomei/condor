@@ -28,6 +28,7 @@
 //! Any-angle and navmesh lanes use Euclidean segment length.
 
 pub(crate) mod any_angle_visibility_graph;
+pub(crate) mod any_angle_visibility_graph_kernel;
 pub mod anya;
 pub mod astar;
 pub mod bfs;

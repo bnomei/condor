@@ -10,6 +10,7 @@ type NavmeshOutcome = SearchOutcome<NavmeshPath, NavmeshSearchStats>;
 
 pub mod anya_oracle_parity;
 pub mod navmesh_exact_oracle;
+pub mod prepared_oracle_parity;
 pub mod story_gate;
 
 const POLYGON_EPSILON: f64 = 1e-9;

@@ -36,3 +36,48 @@ every edit.
   root. Stress evidence is opt-in: `just test-story-stress`.
 - `cargo nextest` does not run doctests. `just test-full` and `just ci` retain
   `cargo test --doc` as the full CI/final-validation tier.
+
+## Background-agent validation protocol
+
+Before running validation, identify the one existing integration-test target
+that owns the change. Do not add a new test target when an existing domain
+target applies; any-angle work belongs in `any_angle`.
+
+For a normal edit loop, run only the narrowest checked-in recipe:
+
+1. `just format-check`
+2. `just test-fast <owning-target>`, except a focused any-angle module uses
+   `just test-any-angle-case <module-or-test-substring>`
+3. `just clippy-target <owning-target>`
+
+If that target contains capture or stress tests and no narrow checked-in recipe
+exists, stop and report the missing validation recipe. Do not replace it with a
+broad raw Cargo or nextest command. For a focused any-angle module, use
+`just test-any-angle-case <module-or-test-substring>` rather than
+`just test-fast any_angle`; the latter is final-suite validation for that
+domain. Prepared-graph V2 slices and dense graph-growth evidence are opt-in
+through the `test-any-angle-prepared-*` recipes.
+
+Do not run any of the following unless the task prompt explicitly requires it:
+
+- `just test-full` or `just ci`;
+- a whole domain target other than the declared owning target;
+- `cargo test` or `cargo nextest run` without a target and filter;
+- benchmark-capture integration tests;
+- Criterion measurement commands or plain `cargo bench`.
+
+Exact oracle tests are opt-in evidence, not normal validation. Run exactly one
+named test through `just test-oracle <test-name>` only when the task explicitly
+requires exact differential evidence.
+
+Cargo uses the shared repository `target/` directory. Before starting a Cargo
+or nextest command, check whether another task is already compiling or testing.
+If Cargo reports a build-directory lock, do not start another Cargo command,
+retry in a loop, or use a different target directory: report that the lane is
+busy and wait for direction.
+
+A completion report must list every command actually run, its exit result, and
+the target name. “Done” is invalid until the changes are present in this
+checkout and either committed or explicitly reported as uncommitted. At the
+final handoff boundary, retain the Rust Hygiene requirements above; do not run
+the full Clippy gate repeatedly during the edit loop.

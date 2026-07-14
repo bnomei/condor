@@ -29,6 +29,28 @@ test-grid:
 test-any-angle:
     just test-fast any_angle
 
+# Scoped any-angle edit-loop lane. `filter` is a libtest substring, e.g.
+# `prepared_any_angle_v0::correctness_pack_prepared_matches_oracle`. This still
+# builds the shared any-angle binary when sources changed, but runs no unrelated
+# capture, story, or stress tests.
+test-any-angle-case filter:
+    scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --test any_angle -- "{{filter}}"
+
+# Explicit opt-in lanes for prepared-graph tests that intentionally construct
+# dense all-vertex visibility graphs or cover a V2 scenario slice.
+test-any-angle-prepared-v2 test:
+    scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run --test any_angle --run-ignored only -- "{{test}}"
+
+test-any-angle-prepared-growth:
+    just test-any-angle-prepared-v2 prepared_any_angle_v0::graph_size_smoke_reports_dense_growth
+
+test-any-angle-prepared-v2-parity:
+    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_direct_los_prepared_matches_oracle
+    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_density_prepared_matches_oracle
+    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_corridor_slalom_prepared_matches_oracle
+    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_direct_los_prepared_matches_sampling_oracle
+    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_corner_stress_prepared_matches_oracle
+
 test-grid-preprocessing:
     just test-fast grid_preprocessing
 
@@ -99,6 +121,9 @@ bench-any-angle packs="any-angle" *criterion_args:
 
 bench-any-angle-v2 *criterion_args:
     CARGO_BUILD_JOBS=2 cargo bench --bench any_angle_v2 {{criterion_args}}
+
+bench-any-angle-prepared-v2 *criterion_args:
+    CARGO_BUILD_JOBS=2 cargo bench --bench any_angle_prepared_v2 {{criterion_args}}
 
 # CI-equivalent quality gate. Avoid this in the normal edit loop.
 ci: format-check clippy-full test-full bench-compile

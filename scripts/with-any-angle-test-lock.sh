@@ -4,6 +4,7 @@
 set -eu
 
 lock_dir="${CONDOR_ANY_ANGLE_TEST_LOCK_DIR:-target/.condor-any-angle-test.lock}"
+wait_for_lock="${CONDOR_ANY_ANGLE_TEST_LOCK_WAIT:-0}"
 mkdir -p "$(dirname "$lock_dir")"
 
 while ! mkdir "$lock_dir" 2>/dev/null; do
@@ -18,6 +19,15 @@ while ! mkdir "$lock_dir" 2>/dev/null; do
         rm -f "$lock_dir/pid"
         rmdir "$lock_dir" 2>/dev/null || true
         continue
+    fi
+
+    if [ "$wait_for_lock" != "1" ]; then
+        if [ -n "$owner" ]; then
+            printf '%s\n' "any-angle test lane is busy (lock owner pid $owner); not waiting. Set CONDOR_ANY_ANGLE_TEST_LOCK_WAIT=1 to wait explicitly." >&2
+        else
+            printf '%s\n' "any-angle test lane is busy (lock $lock_dir); not waiting. Set CONDOR_ANY_ANGLE_TEST_LOCK_WAIT=1 to wait explicitly." >&2
+        fi
+        exit 1
     fi
 
     sleep 1

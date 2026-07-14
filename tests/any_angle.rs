@@ -18,5 +18,7 @@ mod any_angle_exact_oracle_v0;
 mod anya_v0;
 #[path = "lazy_theta_star_v0.rs"]
 mod lazy_theta_star_v0;
+#[path = "prepared_any_angle_v0.rs"]
+mod prepared_any_angle_v0;
 #[path = "story_any_angle_lab_v0.rs"]
 mod story_any_angle_lab_v0;

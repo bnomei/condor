@@ -106,3 +106,7 @@ harness = false
 [[bench]]
 name = "any_angle_v2"
 harness = false
+
+[[bench]]
+name = "any_angle_prepared_v2"
+harness = false

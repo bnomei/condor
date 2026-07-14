@@ -532,6 +532,11 @@ to a forwarding wrapper.
 
 ## Candidate 2: prepared obstacle-corner visibility graph
 
+**Status: implemented (repeated-query specialist).** This surface is additive;
+it does **not** replace one-shot `Anya`, `ThetaStar`, or
+`AnyAngleVisibilityGraphOracle` routing and must not be selected implicitly by
+default dispatch.
+
 ### Hypothesis
 
 Many applications ask many paths on one static grid. The current stateless
@@ -539,77 +544,145 @@ trait rebuilds all scratch and repeats all LOS work for each query. A prepared
 graph can extract the obstacle-union boundary once, precompute corner-to-corner
 visibility, and answer each query by overlaying start/goal edges.
 
+### Exactness basis
+
+Exactness inherits Candidate 0's frozen v0 semantics:
+
+- preprocess retains [`retained_visibility_vertices`](crate::any_angle_geometry::retained_visibility_vertices)
+  (all in-bounds grid vertices today, not corner-only reduction);
+- static edges use the independent `segment_is_legal` predicate;
+- each query validates endpoints with the same v0 contract, tests direct
+  start–goal visibility, overlays query-local endpoint edges, runs deterministic
+  Dijkstra, reconstructs, elides collinear points, and validates the path;
+- no fallback to Anya, Theta*, or a different legality predicate.
+
+Parity is enforced against `AnyAngleVisibilityGraphOracle` on the correctness
+pack, v2 corpus slices, mixed/repeated batches, and an optional exhaustive 3×3
+differential (`tests/prepared_any_angle_v0.rs`, grouped under `tests/any_angle.rs`).
+Prepared-path segment checks also validate the independent sampling predicate,
+with focused regressions against `AnyAngleSamplingReferenceOracle`.
+
+### Public API
+
+- [`PreparedAnyAngleGridBuilder`](crate::PreparedAnyAngleGridBuilder) /
+  [`PreparedAnyAngleGrid`](crate::PreparedAnyAngleGrid) in
+  [`src/prepared_any_angle.rs`](../src/prepared_any_angle.rs)
+- [`PreparedAnyAngleGridBuildError`](crate::PreparedAnyAngleGridBuildError) when
+  conservative preflight limits are exceeded (node count, possible directed-edge
+  count, retained-byte budget, CSR `u32` index capacity)
+- Queries reuse [`AnyAngleSearchRequest`](crate::AnyAngleSearchRequest) and
+  [`AnyAngleSearchResult`](crate::AnyAngleSearchResult)
+- Build diagnostics: `prepared_nodes`, `directed_edges`, `retained_bytes`,
+  `visibility_checks`, `accepted_undirected_edges`, `boundary_edges`
+- Query diagnostics: `endpoint_visibility_tests`, `endpoint_accepted_edges`,
+  direct-LOS flags, `settled_nodes`, `pushes`, `stale_pops`, `path_point_count`
+- `AnyAngleSearchStats.visited_nodes` reports **visibility-graph settled nodes**
+  for this lane; do not compare that counter to Theta*/Anya `visited_nodes`
+  as equivalent work.
+
 ### Algorithm
 
 Preprocess:
 
-1. Build Candidate 0's relevant corner set and exact legal visibility graph.
-2. Store edges in compact CSR form with Euclidean weights.
-3. Optionally compute connected components for immediate no-path rejection.
-4. Optionally build spatial bins of boundary runs/corners to accelerate start
-   and goal visibility overlays.
+1. Clone the grid into an owned immutable snapshot.
+2. Build Candidate 0's retained vertex set and exact legal visibility graph.
+3. Store edges in CSR form with Euclidean weights.
 
 Query:
 
-1. Validate endpoints and component possibility.
-2. Find all prepared corners visible from start and goal; test direct LOS.
-3. Run A* on the prepared graph plus the two temporary endpoint nodes.
-4. Reconstruct and independently validate the path.
+1. Validate endpoints with the frozen v0 contract.
+2. Return immediately on start equals goal or direct legal start–goal visibility.
+3. Overlay query-local edges from supplemental endpoints to visible prepared
+   nodes (prepared endpoints reuse CSR edges). The retained node slice and CSR
+   remain immutable: reconstruction resolves prepared indices against that slice
+   and retains at most the zero-to-two supplemental endpoint points. Query work
+   still allocates Dijkstra state, an O(V) query-local overlay index table, and
+   sparse overlay edge lists.
+4. Run deterministic Dijkstra directly on the prepared CSR plus the sparse
+   overlay edges (the query-local overlay table does not mutate the prepared
+   map).
+5. Reconstruct and independently validate the path.
 
-### Correctness posture
+Not yet implemented: connected-component precheck, spatial bins for overlay
+pruning.
 
-It inherits Candidate 0's exact graph proof. Spatial bins may only prune a
-visibility test when their conservative bounds prove irrelevance. Any
-uncertain candidate remains tested. A connected-component negative is safe
-only when components are built under exactly the same boundary/pinch policy.
+### Preprocess admission policy
 
-### Implementation shape
+Preflight rejects unsupported graphs **before** all-pairs visibility enumeration:
 
-- Add an additive public surface in `src/any_angle.rs`:
-  `PreparedAnyAngleGridBuilder` and `PreparedAnyAngleGrid`, or keep the first
-  prototype private until the API naming fits `PreparedHierarchicalGrid` and
-  `PreparedNavmesh` conventions.
-- Put storage/search in `src/prepared_any_angle.rs`.
-- Reuse `AnyAngleSearchRequest` and `AnyAngleSearchResult` for queries.
-- Add `tests/prepared_any_angle_v0.rs` for one-preprocess/many-query parity,
-  invalid endpoints, no-path components, and workspace reuse.
-- Add explicit preprocess and warm-query benchmark IDs to
-  `benches/baseline.rs`; never compare a warm query against a one-shot time
-  without also reporting amortization.
+| Limit | Constant | Admits | Rejects |
+| --- | --- | --- | --- |
+| Node count | [`PREPARED_ANY_ANGLE_NODE_BUDGET`](crate::PREPARED_ANY_ANGLE_NODE_BUDGET) = 10,000 | open 64×64 (4,225 nodes) and smaller v2 scenarios | open 128×128 (16,641) and open 256×256 (66,049) |
+| Directed-edge upper bound | [`PREPARED_ANY_ANGLE_DIRECTED_EDGE_BUDGET`](crate::PREPARED_ANY_ANGLE_DIRECTED_EDGE_BUDGET) = 32M (`n·(n−1)`) | open 64×64 (~17.8M) | open 128×128 (~277M) |
+| Retained bytes | [`PREPARED_ANY_ANGLE_RETAINED_BYTES_BUDGET`](crate::PREPARED_ANY_ANGLE_RETAINED_BYTES_BUDGET) = 256MB | open 64×64 (~214MB CSR upper bound) | open 128×128 (~3.1GB) |
+| CSR `u32` capacity | [`PREPARED_ANY_ANGLE_CSR_U32_INDEX_LIMIT`](crate::PREPARED_ANY_ANGLE_CSR_U32_INDEX_LIMIT) | indices below `u32::MAX` | open 256×256 neighbor indices (~4.36B) |
+
+Unsupported scenarios return typed [`PreparedAnyAngleGridBuildError`](crate::PreparedAnyAngleGridBuildError)
+variants instead of attempting quadratic work or overflowing CSR storage.
+
+Safe-to-build is not the same as default-measurable. The default Criterion lane
+also applies [`PREPARED_ANY_ANGLE_DEFAULT_BENCHMARK_NODE_BUDGET`](crate::PREPARED_ANY_ANGLE_DEFAULT_BENCHMARK_NODE_BUDGET)
+= 2,000 retained nodes. In particular, open 64×64 is safe only as explicit
+heavy evidence; it is deferred from default repeated-preprocess measurements.
+
+### Benchmark lane
+
+Focused v2 measurements live in `benches/any_angle_prepared_v2.rs`. This lane
+measures **only default-measurable scenarios**; it is not whole-v2 evidence.
+Safe-but-heavy scenarios (including open 64×64) are reported as
+`deferred-heavy` and excluded from default preprocess/query/batch timings.
+Unsupported scenarios (open 128×128, open 256×256, and any future graph
+exceeding the preflight limits) are also reported and excluded.
+
+```sh
+just bench-any-angle-prepared-v2 -- --sample-size 30 --warm-up-time 1 --measurement-time 3
+```
+
+Criterion IDs:
+
+- `prepared-any-angle-grid-preprocess/{admitted-v2-scenario}`
+- `prepared-any-angle-grid-repeated-query/{admitted-v2-scenario}` — CSR search
+  over immutable retained topology plus query-local Dijkstra/overlay scratch;
+  repeated identical in-bounds requests
+- `prepared-any-angle-grid-batch-32/{admitted-v2-scenario}` — 32 validated
+  identical requests per iteration
+
+Deferred-heavy and unsupported scenarios are emitted as an explicit admission
+report to stderr rather than Criterion measurements. Measure a deferred-heavy
+scenario only through a separately scoped evidence run; do not fold it into a
+default-lane comparison.
+
+Report **`build + Q·query`** amortization on admitted scenarios; a repeated-query
+win alone is not sufficient evidence.
 
 ### Instrumentation
 
-- preprocess time and peak/resident bytes;
-- corners, directed edges, component count, and CSR bytes;
-- endpoint-overlay visibility tests and accepted edges;
-- query settled nodes, pushes, stale pops, and path points;
-- break-even query count versus one-shot interval Anya;
-- p50/p95/p99 query latency across a deterministic query batch.
+- preprocess: `PreparedAnyAngleBuildDiagnostics` (`retained_bytes`, node/edge counts)
+- query: `PreparedAnyAngleQueryDiagnostics` (overlay tests/edges, Dijkstra counters)
+- performance gates below remain **open** until captures justify promotion
 
 ### Risks and failure regimes
 
-- Quadratic edges on high-corner grids can dominate memory and build time.
-- A static prepared type needs explicit invalidation; it should own or clone
-  immutable topology, not borrow a mutating `Grid` ambiguously.
-- Open maps have no obstacle corners; direct visibility must make them nearly
-  free rather than creating a degenerate graph special case.
+- **Dense graph blow-up:** all-grid-vertex retention yields `Θ(V²)` visibility
+  tests and edges for `V = (width+1)(height+1)`; checkerboard and high-density
+  maps dominate `retained_bytes` and preprocess time.
+- A static prepared type owns a cloned `Grid`; rebuild when topology changes.
+- Open maps still pay full vertex retention until corner-only optimality is proven.
 - One-shot users should not pay preprocessing through hidden dispatch.
 
-### Keep/revert thresholds
+### Keep/revert thresholds (not yet evaluated)
 
-Keep the prepared surface if:
+Promotion still requires measured evidence:
 
-- exact parity holds on the complete oracle matrix;
-- warm-query geometric mean is at least 2x faster than one-shot Candidate 1
-  on batches of 64 or more queries;
-- total time breaks even by 32 queries on sparse/medium-corner maps or by 128
-  queries on dense-corner maps;
-- resident storage remains below 64 bytes per walkable cell and below 24 bytes
-  per directed visibility edge;
-- p99 is no more than 2.5x p50 on a fixed query batch.
+- exact parity on the complete oracle matrix (correctness pack + v2 slices);
+- warm-query geometric mean at least 2× one-shot Candidate 1 on batches ≥ 64;
+- break-even by 32 queries (sparse/medium) or 128 queries (dense corners);
+- resident storage below 64 bytes per walkable cell and 24 bytes per directed edge;
+- p99 no more than 2.5× p50 on a fixed query batch.
 
-If graph density violates the memory gate, keep a sparse-corner admission
-policy and fall back explicitly to one-shot interval Anya.
+If graph density violates the memory gate, a sparse-corner admission policy with
+**explicit** fallback to one-shot solvers remains future work; the current
+implementation does not auto-dispatch.
 
 ## Candidate 3: exact interval kernel engineering
 
