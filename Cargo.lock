@@ -384,6 +384,7 @@ name = "condor-geometry"
 version = "0.1.0"
 dependencies = [
  "condor-core",
+ "condor-pathfinding",
 ]
 
 [[package]]

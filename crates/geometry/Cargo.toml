@@ -8,3 +8,4 @@ name = "condor_geometry"
 
 [dependencies]
 condor-core = { path = "../core" }
+condor = { path = "../..", package = "condor-pathfinding" }
