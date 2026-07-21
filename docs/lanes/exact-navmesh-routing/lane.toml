@@ -1,0 +1,31 @@
+lane = "exact-navmesh-routing"
+status = "active"
+canonical_surface = "TRAStarBuilder"
+integration_surface = "PreparedNavmeshBuilder"
+
+[[candidates]]
+id = "C000-navmesh-oracle-pack"
+state = "gate_passed"
+summary = "Independent discriminator corpus and oracle foundation."
+
+[[candidates]]
+id = "C001-portal-corner-graph"
+state = "proposed"
+summary = "Prepared exact portal-corner visibility graph with overlay query."
+
+[[candidates]]
+id = "C002-portal-interval-search"
+state = "proposed"
+summary = "Rooted portal-interval exact search candidate."
+
+[[gates]]
+id = "correctness/oracle-differential-zero"
+required = true
+
+[[gates]]
+id = "contract/navmesh-path-walkable-parity"
+required = true
+
+[[gates]]
+id = "performance/repeated-query-break-even-declared"
+required = true
