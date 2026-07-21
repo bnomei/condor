@@ -1,8 +1,6 @@
 use std::process::Command;
 
-use condor::condor_lab::{
-    CondorLabApp, CondorLabModel, handle_tui_key, render_summary, render_tui,
-};
+use condor_lab::{CondorLabApp, CondorLabModel, handle_tui_key, render_summary, render_tui};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{Terminal, backend::TestBackend};
 
@@ -47,7 +45,8 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert!(sections[3].rows().iter().any(|row| {
         row.title() == "condor-lab-readiness-browser"
             && row.metadata().iter().any(|(label, value)| {
-                *label == "capture_target" && value == "cargo run --bin condor-lab -- --summary"
+                *label == "capture_target"
+                    && value == "cargo run -p condor-lab --bin condor-lab -- --summary"
             })
     }));
 

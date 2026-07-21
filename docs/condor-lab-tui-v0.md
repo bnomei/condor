@@ -9,19 +9,19 @@ surfaces.
 Run the full-screen TUI:
 
 ```sh
-cargo run --bin condor-lab
+cargo run -p condor-lab --bin condor-lab
 ```
 
 Run the deterministic summary mode:
 
 ```sh
-cargo run --bin condor-lab -- --summary
+cargo run -p condor-lab --bin condor-lab -- --summary
 ```
 
 Run help:
 
 ```sh
-cargo run --bin condor-lab -- --help
+cargo run -p condor-lab --bin condor-lab -- --help
 ```
 
 The full-screen UI is keyboard-driven and read-only. Use `j`/`k` or arrow keys

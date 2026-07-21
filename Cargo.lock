@@ -364,6 +364,7 @@ dependencies = [
 name = "condor-bench"
 version = "0.1.0"
 dependencies = [
+ "condor-harness",
  "condor-pathfinding",
  "criterion",
  "serde",
@@ -375,9 +376,17 @@ name = "condor-experiments"
 version = "0.1.0"
 
 [[package]]
+name = "condor-harness"
+version = "0.1.0"
+dependencies = [
+ "condor-pathfinding",
+]
+
+[[package]]
 name = "condor-lab"
 version = "0.1.0"
 dependencies = [
+ "condor-bench",
  "condor-pathfinding",
  "crossterm",
  "ratatui",

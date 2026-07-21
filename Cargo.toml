@@ -15,13 +15,21 @@ categories = ["algorithms", "game-development", "science"]
 exclude = ["artifacts/**", "loops/**", "specs/**", "target/**"]
 autobenches = false
 
+[workspace]
+resolver = "3"
+members = [
+    "dev/condor-bench",
+    "dev/condor-harness",
+    "experiments/condor-experiments",
+    "tools/condor-lab",
+]
+
 [lib]
 name = "condor"
 bench = false
 
 [features]
 default = []
-experimental-lane-stubs = []
 
 [[test]]
 name = "grid_core"
@@ -64,53 +72,9 @@ name = "mapf"
 path = "tests/mapf.rs"
 
 [dependencies]
-crossterm = "0.29.0"
 glam = "0.30.8"
 polyanya = { version = "0.16.1", default-features = false }
-ratatui = { version = "0.30.2", default-features = false, features = [
-    "crossterm",
-    "underline-color",
-] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0.18"
 toml = "0.8.23"
-
-[dev-dependencies]
-criterion = "0.8.2"
-
-[[bench]]
-name = "grid_core"
-harness = false
-
-[[bench]]
-name = "grid_lab"
-harness = false
-
-[[bench]]
-name = "continuous_core"
-harness = false
-
-[[bench]]
-name = "continuous_stress"
-harness = false
-
-[[bench]]
-name = "navmesh_direct"
-harness = false
-
-[[bench]]
-name = "navmesh_prepared"
-harness = false
-
-[[bench]]
-name = "any_angle"
-harness = false
-
-[[bench]]
-name = "any_angle_v2"
-harness = false
-
-[[bench]]
-name = "any_angle_prepared_v2"
-harness = false
