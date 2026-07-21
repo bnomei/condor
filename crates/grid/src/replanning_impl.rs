@@ -398,21 +398,25 @@ impl InterpolatedPath {
         Self::from_points(points, cost)
     }
 
+    /// Ordered continuous vertices from start through the path end (inclusive).
     #[must_use]
     pub fn points(&self) -> &[Point2] {
         &self.points
     }
 
+    /// First path vertex (request start for well-formed outcomes).
     #[must_use]
     pub fn start(&self) -> Point2 {
         self.points[0]
     }
 
+    /// Last path vertex (goal, partial target, or fallback endpoint).
     #[must_use]
     pub fn goal(&self) -> Point2 {
         self.points[self.points.len() - 1]
     }
 
+    /// Accumulated interpolated traversal cost under the active cost model.
     #[must_use]
     pub const fn cost(&self) -> f64 {
         self.cost

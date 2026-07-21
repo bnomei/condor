@@ -58,6 +58,7 @@ pub struct AnyAngleBenchmarkScenario {
 }
 
 impl AnyAngleBenchmarkScenario {
+    /// Criterion-style id joining `algorithm` with this scenario's benchmark path.
     #[must_use]
     pub fn benchmark_id(&self, algorithm: &str) -> String {
         format!("{algorithm}/{}", self.benchmark_path)
@@ -872,11 +873,13 @@ impl AnyAnglePath {
         Ok(Self { points, cost })
     }
 
+    /// Ordered continuous vertices from start through goal (inclusive).
     #[must_use]
     pub fn points(&self) -> &[Point2] {
         &self.points
     }
 
+    /// Vertex count (always ≥ 1 for constructed paths).
     #[must_use]
     pub fn len(&self) -> usize {
         self.points.len()
@@ -963,11 +966,13 @@ pub(crate) const fn not_found(visited_nodes: usize) -> AnyAngleSearchResult {
 }
 
 impl SearchOutcome<AnyAnglePath, AnyAngleSearchStats> {
+    /// Algorithm-defined visit count from either found or no-path stats.
     #[must_use]
     pub const fn visited_nodes(&self) -> usize {
         self.stats().visited_nodes
     }
 
+    /// Path cost when found; `None` for no-path outcomes.
     #[must_use]
     pub fn cost(&self) -> Option<f64> {
         self.path().map(AnyAnglePath::cost)
