@@ -73,6 +73,7 @@ name = "mapf"
 path = "tests/mapf.rs"
 
 [dependencies]
+condor-core = { path = "crates/core" }
 glam = "0.30.8"
 polyanya = { version = "0.16.1", default-features = false }
 serde = { version = "1.0", features = ["derive"] }

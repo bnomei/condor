@@ -74,33 +74,7 @@ impl PolygonScenePackKind {
 }
 
 /// Continuous 2D point in polygon-scene coordinates (not grid cells).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Point2 {
-    pub x: f64,
-    pub y: f64,
-}
-
-impl Point2 {
-    /// Constructs a scene-space point. No bounds or NaN checks.
-    #[must_use]
-    pub const fn new(x: f64, y: f64) -> Self {
-        Self { x, y }
-    }
-
-    /// Euclidean distance to `other` (path cost for a single free-space segment).
-    #[must_use]
-    pub fn distance_to(self, other: Self) -> f64 {
-        let dx = self.x - other.x;
-        let dy = self.y - other.y;
-        (dx * dx + dy * dy).sqrt()
-    }
-}
-
-impl From<(f64, f64)> for Point2 {
-    fn from((x, y): (f64, f64)) -> Self {
-        Self::new(x, y)
-    }
-}
+pub use condor_core::Point2;
 
 /// Axis-aligned rectangular world extent that bounds a [`PolygonScene`].
 ///
