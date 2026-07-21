@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 /// Co-located implementation stub for exact navmesh portal-corner graph work.
 pub struct TRAStarPortalCornerGraphStub;
 

@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 /// Co-located implementation stub for bounded A* candidate work.
 pub struct AStarBoundedStub;
 

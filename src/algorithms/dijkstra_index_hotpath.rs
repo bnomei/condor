@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 /// Co-located implementation stub for weighted-grid index-hotpath work.
 pub struct DijkstraIndexHotpathStub;
 

@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 /// Co-located implementation stub for polygonal indexed lazy visibility search.
 pub struct VisibilityGraphLazyIndexedStub;
 

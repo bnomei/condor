@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 /// Co-located implementation stub for interpolated incremental stencil repair.
 pub struct FieldDStarIncrementalStencilStub;
 

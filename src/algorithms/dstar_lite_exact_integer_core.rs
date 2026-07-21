@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 /// Co-located implementation stub for dynamic replanning exact integer core work.
 pub struct DStarLiteExactIntegerCoreStub;
 

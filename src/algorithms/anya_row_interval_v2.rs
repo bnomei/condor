@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 /// Co-located implementation stub for any-angle successor-complete interval search.
 pub struct AnyaRowIntervalV2Stub;
 

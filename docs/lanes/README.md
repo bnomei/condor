@@ -25,6 +25,6 @@ This directory is the canonical planning surface for solver lanes.
 To make next implementation steps explicit, rough co-located source stubs live
 in:
 
-- `src/algorithms/experiments/README.md`
+- `docs/lanes/implementation-stub-map.md`
 
 This maps each lane/candidate to the next file to flesh out.

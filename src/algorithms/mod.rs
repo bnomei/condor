@@ -48,3 +48,22 @@ pub mod subgoal_graph;
 pub mod ta_star;
 pub mod theta_star;
 pub mod tra_star;
+
+// Lane implementation stubs are co-located with production algorithms and kept
+// off by default behind a single compile-time toggle.
+#[cfg(feature = "experimental-lane-stubs")]
+pub mod anya_row_interval_v2;
+#[cfg(feature = "experimental-lane-stubs")]
+pub mod astar_bounded;
+#[cfg(feature = "experimental-lane-stubs")]
+pub mod continuous_map_prepared_geometry_kernel;
+#[cfg(feature = "experimental-lane-stubs")]
+pub mod dijkstra_index_hotpath;
+#[cfg(feature = "experimental-lane-stubs")]
+pub mod dstar_lite_exact_integer_core;
+#[cfg(feature = "experimental-lane-stubs")]
+pub mod field_d_star_incremental_stencil;
+#[cfg(feature = "experimental-lane-stubs")]
+pub mod tra_star_portal_corner_graph;
+#[cfg(feature = "experimental-lane-stubs")]
+pub mod visibility_graph_lazy_indexed;

@@ -19,6 +19,10 @@ autobenches = false
 name = "condor"
 bench = false
 
+[features]
+default = []
+experimental-lane-stubs = []
+
 [[test]]
 name = "grid_core"
 path = "tests/grid_core.rs"
