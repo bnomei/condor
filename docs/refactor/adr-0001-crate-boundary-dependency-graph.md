@@ -15,10 +15,10 @@ Adopt a non-virtual workspace with one published facade, four published implemen
 ### Published crates
 
 1. `condor-pathfinding` (facade)
-2. `condor-pathfinding-core`
-3. `condor-pathfinding-grid`
-4. `condor-pathfinding-geometry`
-5. `condor-pathfinding-navmesh`
+2. `condor-core`
+3. `condor-grid`
+4. `condor-geometry`
+5. `condor-navmesh`
 
 ### Private workspace members (directory -> Cargo package)
 
@@ -33,43 +33,43 @@ Adopt a non-virtual workspace with one published facade, four published implemen
 
 ```text
 condor-pathfinding (facade)
-  -> condor-pathfinding-core
-  -> condor-pathfinding-grid
-  -> condor-pathfinding-geometry
-  -> condor-pathfinding-navmesh
+  -> condor-core
+  -> condor-grid
+  -> condor-geometry
+  -> condor-navmesh
 
-condor-pathfinding-grid
-  -> condor-pathfinding-core
+condor-grid
+  -> condor-core
 
-condor-pathfinding-geometry
-  -> condor-pathfinding-core
+condor-geometry
+  -> condor-core
 
-condor-pathfinding-navmesh
-  -> condor-pathfinding-core
-  -> condor-pathfinding-geometry
+condor-navmesh
+  -> condor-core
+  -> condor-geometry
 
 condor-harness
-  -> condor-pathfinding-core
-  -> condor-pathfinding-grid
-  -> condor-pathfinding-geometry
-  -> condor-pathfinding-navmesh
+  -> condor-core
+  -> condor-grid
+  -> condor-geometry
+  -> condor-navmesh
 
 condor-bench
   -> condor-harness
-  -> condor-pathfinding-core
-  -> condor-pathfinding-grid
-  -> condor-pathfinding-geometry
-  -> condor-pathfinding-navmesh
+  -> condor-core
+  -> condor-grid
+  -> condor-geometry
+  -> condor-navmesh
 
 condor-lab
   -> condor-bench
   -> condor-pathfinding (optional for curated runtime invocation)
 
 condor-experiments
-  -> condor-pathfinding-core
-  -> condor-pathfinding-grid
-  -> condor-pathfinding-geometry
-  -> condor-pathfinding-navmesh
+  -> condor-core
+  -> condor-grid
+  -> condor-geometry
+  -> condor-navmesh
 ```
 
 ## Prohibited edges

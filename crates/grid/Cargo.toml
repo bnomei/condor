@@ -27,7 +27,7 @@ name = "mapf"
 path = "../../tests/mapf.rs"
 
 [dependencies]
-condor = { path = "../..", package = "condor-pathfinding" }
+condor = { version = "0.3.0", path = "../..", package = "condor-pathfinding" }
 
 [dev-dependencies]
 serde = { version = "1.0", features = ["derive"] }

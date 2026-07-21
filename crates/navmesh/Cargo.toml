@@ -11,7 +11,7 @@ name = "navmesh"
 path = "../../tests/navmesh.rs"
 
 [dependencies]
-condor = { path = "../..", package = "condor-pathfinding" }
+condor = { version = "0.3.0", path = "../..", package = "condor-pathfinding" }
 
 [dev-dependencies]
 polyanya = { version = "0.16.1", default-features = false }

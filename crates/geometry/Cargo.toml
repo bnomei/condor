@@ -11,8 +11,8 @@ name = "continuous"
 path = "../../tests/continuous.rs"
 
 [dependencies]
-condor-core = { path = "../core" }
-condor = { path = "../..", package = "condor-pathfinding" }
+condor-core = { version = "0.1.0", path = "../core" }
+condor = { version = "0.3.0", path = "../..", package = "condor-pathfinding" }
 
 [dev-dependencies]
 serde = { version = "1.0", features = ["derive"] }
