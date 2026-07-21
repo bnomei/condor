@@ -372,6 +372,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "condor-core"
+version = "0.1.0"
+
+[[package]]
 name = "condor-experiments"
 version = "0.1.0"
 
