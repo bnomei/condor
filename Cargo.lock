@@ -417,6 +417,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "condor-navmesh"
+version = "0.1.0"
+dependencies = [
+ "condor-pathfinding",
+ "polyanya",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "condor-pathfinding"
 version = "0.3.0"
 dependencies = [

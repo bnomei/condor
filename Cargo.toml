@@ -21,6 +21,7 @@ members = [
     "crates/core",
     "crates/geometry",
     "crates/grid",
+    "crates/navmesh",
     "dev/condor-bench",
     "dev/condor-harness",
     "experiments/condor-experiments",
@@ -33,10 +34,6 @@ bench = false
 
 [features]
 default = []
-
-[[test]]
-name = "navmesh"
-path = "tests/navmesh.rs"
 
 [[test]]
 name = "benchmark_metadata"
