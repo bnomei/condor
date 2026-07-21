@@ -1,3 +1,5 @@
+//! Demo: print the full endorsed solver catalog with status and surfaces.
+
 use condor::SolverPortfolio;
 
 fn main() {

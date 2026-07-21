@@ -1,3 +1,5 @@
+//! Capture the endorsed solver-portfolio catalog as a versioned report artifact.
+
 use std::{
     env,
     error::Error,

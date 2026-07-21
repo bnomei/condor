@@ -1,3 +1,5 @@
+//! Summarize curated benchmark portfolio coverage from capture artifacts.
+
 use std::{
     collections::BTreeMap,
     env,

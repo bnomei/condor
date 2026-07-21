@@ -1,3 +1,5 @@
+//! Print Jump Point Search paths on the rooms story map for manual inspection.
+
 use std::{
     env,
     error::Error,

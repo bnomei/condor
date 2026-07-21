@@ -1,8 +1,14 @@
+//! Shared JSON benchmark-report loaders and comparators for example binaries.
+//!
+//! Used by compare/summarize examples to validate capture artifacts against each
+//! other without pulling report parsing into the published runtime crates.
+
 use std::{collections::BTreeSet, error::Error, fs, path::Path};
 
 use condor::any_angle_benchmark_report::AnyAngleV2ScenarioMetadata;
 use serde::Deserialize;
 
+/// Deserialized Criterion/capture benchmark report artifact.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct BenchmarkReport {
@@ -23,6 +29,7 @@ pub struct BenchmarkReport {
     pub scenarios: Vec<ScenarioReport>,
 }
 
+/// Optional capture-host environment metadata embedded in a report.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct CaptureEnvironment {
@@ -39,6 +46,7 @@ pub struct CaptureEnvironment {
     pub corpus_version: String,
 }
 
+/// Per-scenario row inside a [`BenchmarkReport`].
 #[allow(dead_code)]
 #[derive(Debug, Clone, Deserialize)]
 pub struct ScenarioReport {
@@ -74,12 +82,14 @@ const fn default_timing_measured() -> bool {
     true
 }
 
+/// Criterion slope point estimate in nanoseconds for one scenario timing sample.
 #[derive(Debug, Clone, Deserialize)]
 pub struct TimingNs {
     pub slope_point_estimate: f64,
 }
 
 impl ScenarioReport {
+    /// Criterion slope estimate in ns; panics if timing was not measured.
     #[must_use]
     pub fn slope_point_estimate_ns(&self) -> f64 {
         self.timing_ns
@@ -89,6 +99,7 @@ impl ScenarioReport {
     }
 }
 
+/// Loads and deserializes a JSON benchmark report from disk.
 pub fn load_report(path: &Path) -> Result<BenchmarkReport, Box<dyn Error>> {
     let raw = fs::read_to_string(path).map_err(|error| {
         format!(
@@ -105,6 +116,7 @@ pub fn load_report(path: &Path) -> Result<BenchmarkReport, Box<dyn Error>> {
     })
 }
 
+/// Ensures two reports share pack/scenario shape and consistent path results.
 pub fn validate_comparable_reports(
     left: &BenchmarkReport,
     right: &BenchmarkReport,
@@ -115,6 +127,7 @@ pub fn validate_comparable_reports(
     Ok(())
 }
 
+/// Ensures a multi-algorithm portfolio share one pack and pairwise-comparable rows.
 pub fn validate_portfolio(reports: &[BenchmarkReport]) -> Result<(), Box<dyn Error>> {
     if reports.len() < 2 {
         return Err("expected at least two benchmark reports".into());
@@ -260,6 +273,7 @@ fn validate_result_consistency(
     Ok(())
 }
 
+/// Compares optional path costs with a fixed 1e-9 absolute tolerance.
 pub fn same_path_cost(left: Option<f64>, right: Option<f64>) -> bool {
     match (left, right) {
         (None, None) => true,

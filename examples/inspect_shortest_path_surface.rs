@@ -1,3 +1,5 @@
+//! Inspect continuous shortest-path map queries on a fixed polygonal source.
+
 use std::{
     collections::VecDeque,
     env,

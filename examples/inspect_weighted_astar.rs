@@ -1,3 +1,5 @@
+//! Print weighted A* behavior on a non-uniform traversal-cost grid.
+
 use std::{
     env,
     error::Error,

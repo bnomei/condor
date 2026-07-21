@@ -1,3 +1,5 @@
+//! Capture dynamic-grid replanning (LPA*/D* Lite) evidence vs restart baselines.
+
 use std::{
     error::Error,
     fs,

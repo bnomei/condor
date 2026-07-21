@@ -1,3 +1,5 @@
+//! Capture Criterion estimates into the shared benchmark report artifact format.
+
 use std::{
     env,
     error::Error,

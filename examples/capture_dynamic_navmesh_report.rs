@@ -1,3 +1,5 @@
+//! Capture dynamic navmesh update-trace and query-expectation evidence.
+
 use std::{
     error::Error,
     fs,

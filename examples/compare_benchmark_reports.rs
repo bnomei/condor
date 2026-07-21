@@ -1,3 +1,5 @@
+//! Diff two Criterion/capture benchmark reports for regression triage.
+
 use std::{
     collections::BTreeMap,
     env,

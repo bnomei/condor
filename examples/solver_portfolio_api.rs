@@ -1,3 +1,5 @@
+//! Demo: recommend solvers via [`condor::SolverPortfolio`] for each use case.
+
 use condor::{SolverPortfolio, SolverUseCase};
 
 fn main() {

@@ -1,3 +1,5 @@
+//! Print A* paths and costs on the rooms story map for manual inspection.
+
 use std::{
     env,
     error::Error,

@@ -1,3 +1,5 @@
+//! Capture multi-agent pathfinding (MAPF) starter-planner fixture evidence.
+
 use std::error::Error;
 
 use condor::{

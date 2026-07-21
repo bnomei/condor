@@ -1,3 +1,5 @@
+//! Capture single-query preprocessed-grid evidence (HPA*, subgoal, JPS+).
+
 use std::{
     error::Error,
     fs,

@@ -1,3 +1,5 @@
+//! Capture hierarchical grid preprocess/query evidence on story maps.
+
 use std::{
     error::Error,
     fs,

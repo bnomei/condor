@@ -1,3 +1,5 @@
+//! End-to-end quickstart across grid, polygonal, and navmesh surfaces.
+
 use std::error::Error;
 
 use condor::navmesh::load_navmesh_fixture_pack;

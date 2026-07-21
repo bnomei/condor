@@ -1,3 +1,5 @@
+//! Compare candidate-lane benchmark reports against a baseline capture set.
+
 use std::{
     collections::BTreeMap,
     env,

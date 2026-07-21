@@ -1,3 +1,5 @@
+//! Demo: integration guide walkthrough of portfolio recommendations.
+
 use condor::SolverPortfolio;
 
 fn main() {
