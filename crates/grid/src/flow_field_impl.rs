@@ -28,7 +28,7 @@ use crate::{
     search::{GridSearchError, SearchResult},
 };
 
-const FLOW_FIELD_PACK: &str = include_str!("../fixtures/flow_field_story_pack_v0.toml");
+const FLOW_FIELD_PACK: &str = include_str!("../../../fixtures/flow_field_story_pack_v0.toml");
 
 /// Cardinal direction stored in a flow field cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

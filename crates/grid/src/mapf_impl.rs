@@ -23,7 +23,7 @@ use serde::Deserialize;
 
 use crate::{ArtifactDataError, ArtifactLoadError, Cell, Grid, Point};
 
-const MAPF_MANIFEST: &str = include_str!("../fixtures/mapf_fixture_pack_v0.toml");
+const MAPF_MANIFEST: &str = include_str!("../../../fixtures/mapf_fixture_pack_v0.toml");
 
 /// One MAPF agent with a static start and goal.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -7,6 +7,7 @@
 //! corner-visibility oracle (`src/algorithms/any_angle_visibility_graph.rs`),
 //! not by production [`has_line_of_sight`] alone. See `docs/any-angle-geometry-v0.md`.
 
+#[path = "../../../src/any_angle/baseline_harness.rs"]
 mod baseline_harness;
 
 use serde::Deserialize;
@@ -71,7 +72,7 @@ impl AnyAngleBenchmarkScenario {
 /// scenario cannot be materialized.
 pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
     load_any_angle_benchmark_pack_from_str(include_str!(
-        "../fixtures/any_angle_benchmark_pack_v0.toml"
+        "../../../fixtures/any_angle_benchmark_pack_v0.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }
@@ -84,7 +85,7 @@ pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, Artifact
 /// scenario cannot be materialized.
 pub fn load_any_angle_benchmark_pack_v1() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
     load_any_angle_benchmark_pack_from_str(include_str!(
-        "../fixtures/any_angle_benchmark_pack_v1.toml"
+        "../../../fixtures/any_angle_benchmark_pack_v1.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }
@@ -97,7 +98,7 @@ pub fn load_any_angle_benchmark_pack_v1() -> Result<AnyAngleBenchmarkPack, Artif
 /// scenario cannot be materialized.
 pub fn load_any_angle_baseline_corpus_v2() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
     load_any_angle_benchmark_pack_from_str(include_str!(
-        "../fixtures/any_angle_baseline_corpus_v2.toml"
+        "../../../fixtures/any_angle_baseline_corpus_v2.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }
@@ -233,7 +234,7 @@ pub enum AnyAngleOracleLevel {
 /// fails independent validation.
 pub fn load_any_angle_correctness_pack() -> Result<AnyAngleCorrectnessPack, ArtifactLoadError> {
     load_any_angle_correctness_pack_from_str(include_str!(
-        "../fixtures/any_angle_correctness_pack_v0.toml"
+        "../../../fixtures/any_angle_correctness_pack_v0.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }

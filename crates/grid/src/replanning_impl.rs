@@ -87,7 +87,7 @@ pub trait GridReplanner {
 /// unsupported format version.
 pub fn load_replan_trace_pack() -> Result<UpdateTrace, ArtifactLoadError> {
     const ARTIFACT: &str = "replan trace pack";
-    let manifest = include_str!("../fixtures/replan_trace_pack_v0.toml");
+    let manifest = include_str!("../../../fixtures/replan_trace_pack_v0.toml");
     let pack: UpdateTrace =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
@@ -106,7 +106,7 @@ pub fn load_replan_trace_pack() -> Result<UpdateTrace, ArtifactLoadError> {
 /// unsupported, or the story corpus is incomplete.
 pub fn load_replan_story_pack() -> Result<StoryReplanPack, ArtifactLoadError> {
     const ARTIFACT: &str = "replan story pack";
-    let manifest = include_str!("../fixtures/replan_story_pack_v0.toml");
+    let manifest = include_str!("../../../fixtures/replan_story_pack_v0.toml");
     let pack: StoryReplanPack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
@@ -787,7 +787,7 @@ pub fn interpolated_segment_cost(
 pub fn load_interpolated_replan_trace_pack()
 -> Result<InterpolatedUpdateTracePack, ArtifactLoadError> {
     const ARTIFACT: &str = "interpolated replan trace pack";
-    let manifest = include_str!("../fixtures/interpolated_replan_trace_pack_v0.toml");
+    let manifest = include_str!("../../../fixtures/interpolated_replan_trace_pack_v0.toml");
     let pack: InterpolatedUpdateTracePack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
@@ -807,7 +807,8 @@ pub fn load_interpolated_replan_trace_pack()
 pub fn load_interpolated_moving_goal_replan_trace_pack()
 -> Result<InterpolatedMovingGoalTracePack, ArtifactLoadError> {
     const ARTIFACT: &str = "interpolated moving-goal replan trace pack";
-    let manifest = include_str!("../fixtures/interpolated_moving_goal_replan_trace_pack_v0.toml");
+    let manifest =
+        include_str!("../../../fixtures/interpolated_moving_goal_replan_trace_pack_v0.toml");
     let pack: InterpolatedMovingGoalTracePack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
@@ -827,7 +828,8 @@ pub fn load_interpolated_moving_goal_replan_trace_pack()
 pub fn load_interpolated_partial_path_replan_trace_pack()
 -> Result<InterpolatedPartialPathTracePack, ArtifactLoadError> {
     const ARTIFACT: &str = "interpolated partial-path replan trace pack";
-    let manifest = include_str!("../fixtures/interpolated_partial_path_replan_trace_pack_v0.toml");
+    let manifest =
+        include_str!("../../../fixtures/interpolated_partial_path_replan_trace_pack_v0.toml");
     let pack: InterpolatedPartialPathTracePack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
@@ -847,7 +849,8 @@ pub fn load_interpolated_partial_path_replan_trace_pack()
 pub fn load_interpolated_fallback_replan_trace_pack()
 -> Result<InterpolatedFallbackTracePack, ArtifactLoadError> {
     const ARTIFACT: &str = "interpolated fallback replan trace pack";
-    let manifest = include_str!("../fixtures/interpolated_fallback_replan_trace_pack_v0.toml");
+    let manifest =
+        include_str!("../../../fixtures/interpolated_fallback_replan_trace_pack_v0.toml");
     let pack: InterpolatedFallbackTracePack =
         toml::from_str(manifest).map_err(|error| ArtifactLoadError::replanning(error.into()))?;
     if pack.format_version != 1 {
