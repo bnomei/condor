@@ -19,3 +19,12 @@ This directory is the canonical planning surface for solver lanes.
   promotion logs.
 - Solved/frozen lanes keep the historical minimum (`README.md` + `lane.md` plus
   retained failed-attempt records where relevant).
+
+## Paired implementation stubs
+
+To make next implementation steps explicit, rough co-located source stubs live
+in:
+
+- `src/algorithms/experiments/README.md`
+
+This maps each lane/candidate to the next file to flesh out.
