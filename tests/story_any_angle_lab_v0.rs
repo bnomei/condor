@@ -6,7 +6,7 @@ mod support;
 use condor::any_angle::load_any_angle_benchmark_pack;
 use condor::{AStar, AnyAnglePathfinder, Anya, Pathfinder, Point, SearchRequest, ThetaStar};
 use serde::Deserialize;
-use std::fs;
+use std::{fs, path::PathBuf};
 use support::story_gate::{MIN_RELATIVE, assert_fraction_gate};
 
 #[derive(Debug, Deserialize)]
@@ -15,16 +15,30 @@ struct AnyAngleReport {
     scenarios: Vec<serde_json::Value>,
 }
 
-fn assert_report_matches_fixture(report_path: &str, pack_id: &str, scenario_count: usize) {
-    let raw = fs::read_to_string(report_path)
-        .unwrap_or_else(|e| panic!("seeded any-angle report missing at {report_path}: {e}"));
+fn assert_report_matches_fixture(
+    report_path: &std::path::Path,
+    pack_id: &str,
+    scenario_count: usize,
+) {
+    let raw = fs::read_to_string(report_path).unwrap_or_else(|e| {
+        panic!(
+            "seeded any-angle report missing at {}: {e}",
+            report_path.display()
+        )
+    });
     let report: AnyAngleReport = serde_json::from_str(&raw)
-        .unwrap_or_else(|e| panic!("parse any-angle report {report_path}: {e}"));
-    assert_eq!(report.pack_id, pack_id, "pack_id mismatch in {report_path}");
+        .unwrap_or_else(|e| panic!("parse any-angle report {}: {e}", report_path.display()));
+    assert_eq!(
+        report.pack_id,
+        pack_id,
+        "pack_id mismatch in {}",
+        report_path.display()
+    );
     assert_eq!(
         report.scenarios.len(),
         scenario_count,
-        "{report_path} scenario count must match fixture (re-run seed_any_angle_lab_reports)"
+        "{} scenario count must match fixture (re-run seed_any_angle_lab_reports)",
+        report_path.display()
     );
 }
 
@@ -48,12 +62,14 @@ fn any_angle_pack_includes_story_lab_families() {
 
     // Public timing artifacts must cover the full fixture (not a lagging toy slice).
     assert_report_matches_fixture(
-        "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
+        &repository_root()
+            .join("artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json"),
         &pack.pack_id,
         pack.scenarios.len(),
     );
     assert_report_matches_fixture(
-        "artifacts/benchmark-reports/theta-star-any-angle-benchmark-pack-v0-alpha.json",
+        &repository_root()
+            .join("artifacts/benchmark-reports/theta-star-any-angle-benchmark-pack-v0-alpha.json"),
         &pack.pack_id,
         pack.scenarios.len(),
     );
@@ -178,4 +194,17 @@ fn any_angle_walls_structure_and_relative_shorter_than_hops() {
         },
         "Anya path cost ≥15% shorter than hop-count on ≥50% of wall queries",
     );
+}
+
+fn repository_root() -> PathBuf {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    if manifest_dir.join("artifacts").exists() {
+        manifest_dir
+    } else {
+        manifest_dir
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace crates should be nested two levels below repository root")
+            .to_path_buf()
+    }
 }

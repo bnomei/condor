@@ -65,8 +65,7 @@ fn replan_story_costs_match_and_offpath_local_wins_half() {
 
 #[test]
 fn checked_in_replan_story_artifact_exists() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("artifacts/benchmark-reports/replan-story-pack-v0.json");
+    let path = repository_root().join("artifacts/benchmark-reports/replan-story-pack-v0.json");
     assert!(
         path.exists(),
         "run: cargo run --example capture_replan_story_report"
@@ -79,4 +78,17 @@ fn temp(label: &str) -> PathBuf {
         .unwrap()
         .as_nanos();
     std::env::temp_dir().join(format!("condor-{label}-{n}.json"))
+}
+
+fn repository_root() -> PathBuf {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    if manifest_dir.join("artifacts").exists() {
+        manifest_dir
+    } else {
+        manifest_dir
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace crates should be nested two levels below repository root")
+            .to_path_buf()
+    }
 }

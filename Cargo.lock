@@ -390,6 +390,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "condor-grid"
+version = "0.1.0"
+dependencies = [
+ "condor-pathfinding",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
 name = "condor-harness"
 version = "0.1.0"
 dependencies = [

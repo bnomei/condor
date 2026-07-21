@@ -20,6 +20,7 @@ resolver = "3"
 members = [
     "crates/core",
     "crates/geometry",
+    "crates/grid",
     "dev/condor-bench",
     "dev/condor-harness",
     "experiments/condor-experiments",
@@ -34,24 +35,8 @@ bench = false
 default = []
 
 [[test]]
-name = "grid_core"
-path = "tests/grid_core.rs"
-
-[[test]]
-name = "any_angle"
-path = "tests/any_angle.rs"
-
-[[test]]
-name = "grid_preprocessing"
-path = "tests/grid_preprocessing.rs"
-
-[[test]]
 name = "navmesh"
 path = "tests/navmesh.rs"
-
-[[test]]
-name = "replanning"
-path = "tests/replanning.rs"
 
 [[test]]
 name = "benchmark_metadata"
@@ -64,10 +49,6 @@ path = "tests/product_surface.rs"
 [[test]]
 name = "story"
 path = "tests/story.rs"
-
-[[test]]
-name = "mapf"
-path = "tests/mapf.rs"
 
 [dependencies]
 condor-core = { path = "crates/core" }

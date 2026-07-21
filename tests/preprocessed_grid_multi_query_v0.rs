@@ -69,7 +69,7 @@ fn story_prep_multi_query_capture_covers_six_maps_and_pass_through_costs() {
 
 #[test]
 fn checked_in_story_prep_multi_query_artifact_exists_and_lists_warehouse() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let path = repository_root()
         .join("artifacts/benchmark-reports/static-prepared-grid-story-multi-query-v0.json");
     let raw = fs::read_to_string(&path).expect("checked-in multi-query prep report");
     let report: Value = serde_json::from_str(&raw).expect("parse");
@@ -126,7 +126,7 @@ fn story_prep_multi_query_stress_open_field_and_warehouse_scale_capture() {
         }
     }
 
-    let checked = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    let checked = repository_root()
         .join("artifacts/benchmark-reports/static-prepared-grid-story-multi-query-stress-v0.json");
     assert!(
         checked.exists(),
@@ -167,4 +167,17 @@ fn temp_output_path() -> PathBuf {
         .expect("clock")
         .as_nanos();
     std::env::temp_dir().join(format!("prep-multi-query-{unique}.json"))
+}
+
+fn repository_root() -> PathBuf {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    if manifest_dir.join("artifacts").exists() {
+        manifest_dir
+    } else {
+        manifest_dir
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace crates should be nested two levels below repository root")
+            .to_path_buf()
+    }
 }
