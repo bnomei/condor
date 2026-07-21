@@ -58,7 +58,8 @@ Exit criteria:
 
 Keep the raw row-interval prototype internal or inspect-only. Candidate labels
 (0 through 6), bidirectional interval ideas, bounded beam ideas, and kernel
-ablations belong in `docs/sol/`, not in user-facing solver selection docs.
+ablations belong in lane research specs under `docs/lanes/` and promotion policy
+under `docs/promotion/`, not in user-facing solver selection docs.
 
 `Anya` must remain honestly described as compatibility/supervisor-certified
 until a replacement passes the exactness gates. Do not rename an experiment to
@@ -81,7 +82,7 @@ tests, benchmarks, and captures have separate responsibilities:
 | Exact-oracle differential tests | Validity, reachability, and optimal-cost authority | Routine benchmark timing |
 | Criterion benches | Reproducible performance measurements | Correctness certification |
 | Capture JSON | Provenance and recorded evidence | Inventing missing timing or environment data |
-| `docs/sol/` | Research decisions, rejected attempts, future candidates | Public solver-selection reference |
+| `docs/lanes/` + `docs/promotion/` | Research decisions, rejected attempts, future candidates | Public solver-selection reference |
 
 Capture reports must retain solver-specific counters, explicit timing phases,
 and provenance. Do not compare `visited_nodes` across solver families without
@@ -107,8 +108,8 @@ If resumed, it is a fresh correctness project:
    obstacle-boundary interval splitting;
 2. pass the complete exact-oracle differential suite before timing it;
 3. add interval diagnostics and measured ablations only after exactness;
-4. promote it only after it meets the keep/revert thresholds in
-   [`docs/sol/any-angle-grid.md`](sol/any-angle-grid.md).
+4. promote it only after it meets the keep/revert thresholds in the any-angle
+   lane spec at [`docs/lanes/any-angle-grid/lane.md`](lanes/any-angle-grid/lane.md).
 
 Local clipping, rounding, or termination patches to the deferred prototype are
 not a promotion path.

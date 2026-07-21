@@ -51,3 +51,7 @@ Pair the stability matrix with the benchmark scorecard so you know both whether
 an entrypoint is stable and whether it already publishes benchmark or capture
 proof. Watch-only rows stay explicitly noted, and supporting rows point to the
 consumer discovery and catalog surfaces that contextualize the evidence.
+
+Use [`docs/lanes/README.md`](docs/lanes/README.md) for lane-level canonical vs
+candidate status and [`docs/promotion/README.md`](docs/promotion/README.md) for
+shared promotion lifecycle and gate policy.

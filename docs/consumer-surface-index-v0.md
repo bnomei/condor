@@ -51,3 +51,7 @@ cargo run --example capture_consumer_surface_index -- /tmp/consumer-surface-inde
 - `solver-portfolio-catalog-export-v0`
 - `interpolated-replanning-capture-catalog-v0`
 - `benchmark-progress-tracker-v0`
+
+Lane migration and candidate lifecycle documentation is tracked under
+[`docs/lanes/README.md`](docs/lanes/README.md) with shared governance in
+[`docs/promotion/README.md`](docs/promotion/README.md).

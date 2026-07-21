@@ -33,6 +33,10 @@ This packet turns the audited public surface catalog into one curated entrypoint
 - [`docs/consumer-surface-index-v0.md`](docs/consumer-surface-index-v0.md) describes the discovery catalog that indexes the recommendation, guide, catalog, and export surfaces.
 - [`docs/interpolated-replanning-capture-catalog-v0.md`](docs/interpolated-replanning-capture-catalog-v0.md) and `examples/capture_interpolated_replanning_capture_catalog.rs` are the supporting stability surface for interpolated trace packs.
 - [`docs/public-surface-audit-v0.md`](docs/public-surface-audit-v0.md) holds the canonical audit ledger that this packet curates.
+- [`docs/lanes/README.md`](docs/lanes/README.md) is the canonical lane-by-lane
+  spec index for canonical and candidate lifecycle tracking.
+- [`docs/promotion/README.md`](docs/promotion/README.md) defines shared
+  lifecycle, gate, and migration policy across lanes.
 
 ## Non-goals
 - This packet does not add a universal cross-model solver trait or runtime dispatch layer; the curated map preserves the split public API and lets callers wire model-specific exports explicitly.

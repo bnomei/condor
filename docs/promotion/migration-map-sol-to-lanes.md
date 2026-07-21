@@ -4,6 +4,9 @@ This file maps retired `docs/sol/*` sources into the new lane/promotion system.
 
 ## Mapping
 
+- `docs/sol/README.md`
+  - `docs/lanes/README.md`
+  - `docs/promotion/README.md`
 - `docs/sol/static-unweighted-grid.md`
   - `docs/lanes/static-unweighted-grid/lane.md`
 - `docs/sol/weighted-grid.md`

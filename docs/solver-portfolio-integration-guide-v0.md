@@ -34,3 +34,7 @@ This guide intentionally does not:
 - add a universal cross-model solver trait
 - change any solver implementation
 - hide the split public API shape that Condor already exposes
+
+Lane-level candidate and promotion details live in
+[`docs/lanes/README.md`](docs/lanes/README.md), with shared lifecycle/gate
+policy in [`docs/promotion/README.md`](docs/promotion/README.md).

@@ -51,3 +51,7 @@ cargo run --example quickstart_suite
 
 Read the quickstart output first, then follow the catalog, capture, and stability
 packets in the public-readiness chain for deeper next steps.
+
+For candidate or promotion-lifecycle detail, use the lane specs in
+[`docs/lanes/README.md`](docs/lanes/README.md) and shared policy in
+[`docs/promotion/README.md`](docs/promotion/README.md).
