@@ -1412,7 +1412,7 @@ The landed index currently covers:
 - `solver-portfolio-catalog-export-v0`
 - `interpolated-replanning-capture-catalog-v0`
 
-Implementation and validation are grounded in `src/consumer_surface_index.rs`, `examples/capture_consumer_surface_index.rs`, `tests/consumer_surface_index_v0.rs`, `docs/consumer-surface-index-v0.md`, and the canonical artifact `artifacts/catalogs/consumer-surface-index-v0.json`.
+Implementation and validation are grounded in `dev/condor-bench/src/consumer_surface_index.rs`, `dev/condor-bench/examples/capture_consumer_surface_index.rs`, `dev/condor-bench/tests/consumer_surface_index_v0.rs`, `docs/consumer-surface-index-v0.md`, and the canonical artifact `artifacts/catalogs/consumer-surface-index-v0.json`.
 
 ## 2026-03-16: `grand-plan-integration/C032` rerank
 
@@ -1502,7 +1502,7 @@ It establishes one canonical audit baseline over the current external-facing:
 Implementation and validation are grounded in:
 
 - `src/public_surface_audit.rs`
-- `examples/capture_public_surface_audit.rs`
+- `dev/condor-bench/examples/capture_public_surface_audit.rs`
 - `tests/public_surface_audit_v0.rs`
 - `docs/public-surface-audit-v0.md`
 - `artifacts/catalogs/public-surface-audit-v0.json`
@@ -1546,7 +1546,7 @@ Next exact move from the `public-readiness` chain:
 It exposes the public coverage map:
 
 - `docs/benchmark-scorecard-v0.md` narrates the coverage table, the interpretation rules for `covered`, `capture-only`, and `gap`, and the lack of benchmark ranking semantics.
-- `examples/capture_benchmark_scorecard.rs` writes the same list to `artifacts/catalogs/benchmark-scorecard-v0.json` for tooling and transparency.
+- `dev/condor-bench/examples/capture_benchmark_scorecard.rs` writes the same list to `artifacts/catalogs/benchmark-scorecard-v0.json` for tooling and transparency.
 - `tests/benchmark_scorecard_v0.rs` proves the row set, navmesh artifact, and explicit gap notes remain stable.
 
 Next exact move from the `public-readiness` chain:
@@ -1560,7 +1560,7 @@ Next exact move from the `public-readiness` chain:
 It makes the readiness story explicit:
 
 -- `docs/stability-matrix-v0.md` captures the stable, watch-only, and supporting classes and guides how to interpret the evidence.
--- `examples/capture_stability_matrix.rs` emits `artifacts/catalogs/stability-matrix-v0.json` with the same matrix for tooling.
+- `dev/condor-bench/examples/capture_stability_matrix.rs` emits `artifacts/catalogs/stability-matrix-v0.json` with the same matrix for tooling.
 -- `tests/stability_matrix_v0.rs` proves the classifications stay stable and watch-only rows document notes.
 
 ## 2026-03-17 control-plane delta (release readiness landing)

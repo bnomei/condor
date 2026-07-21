@@ -64,7 +64,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         status: ReleaseGateStatus::Complete,
         doc_path: "docs/public-surface-audit-v0.md",
         artifact_path: Some("artifacts/catalogs/public-surface-audit-v0.json"),
-        validation: "cargo run --example capture_public_surface_audit",
+        validation: "cargo run -p condor-bench --example capture_public_surface_audit",
         note: Some("Inventory proof of every external-facing crate, doc, and artifact."),
     },
     ReleaseReadinessGate {
@@ -72,7 +72,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         status: ReleaseGateStatus::Complete,
         doc_path: "docs/public-api-curation-v0.md",
         artifact_path: None,
-        validation: "just test-product-surface",
+        validation: "just test-condor-bench-product-surface",
         note: Some(
             "Curated entrypoint map plus README guidance keeps the split API shape explicit.",
         ),
@@ -92,7 +92,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         status: ReleaseGateStatus::Complete,
         doc_path: "docs/benchmark-scorecard-v0.md",
         artifact_path: Some("artifacts/catalogs/benchmark-scorecard-v0.json"),
-        validation: "cargo run --example capture_benchmark_scorecard",
+        validation: "cargo run -p condor-bench --example capture_benchmark_scorecard",
         note: Some("Scorecard tracks covered surfaces, capture-only lanes, and explicit gaps."),
     },
     ReleaseReadinessGate {
@@ -100,7 +100,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         status: ReleaseGateStatus::Complete,
         doc_path: "docs/stability-matrix-v0.md",
         artifact_path: Some("artifacts/catalogs/stability-matrix-v0.json"),
-        validation: "cargo run --example capture_stability_matrix",
+        validation: "cargo run -p condor-bench --example capture_stability_matrix",
         note: Some("Readable readiness matrix that keeps watch-only lanes transparent."),
     },
     ReleaseReadinessGate {

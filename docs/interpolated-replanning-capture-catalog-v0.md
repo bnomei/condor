@@ -1,6 +1,6 @@
 # Interpolated Replanning Capture Catalog v0
 
-`condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog` is
+`condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog` is
 the canonical catalog for the landed interpolated replanning capture/report
 matrix.
 
@@ -11,7 +11,7 @@ surfaces at both the foundation and direct `FieldDStar` stages.
 
 Use:
 
-- `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog()`
+- `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog()`
 
 Each row exposes:
 
@@ -25,7 +25,7 @@ Each row exposes:
 ## Canonical export
 
 ```sh
-cargo run --example capture_interpolated_replanning_capture_catalog
+cargo run -p condor-bench --example capture_interpolated_replanning_capture_catalog
 ```
 
 Default output path:
@@ -37,7 +37,7 @@ artifacts/replanning/interpolated-replanning-capture-catalog-v0.json
 Optional override:
 
 ```sh
-cargo run --example capture_interpolated_replanning_capture_catalog -- /tmp/replanning-catalog.json
+cargo run -p condor-bench --example capture_interpolated_replanning_capture_catalog -- /tmp/replanning-catalog.json
 ```
 
 ## Relation to `capture_replan_report`

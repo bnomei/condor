@@ -153,17 +153,17 @@
   {
     "surface": "Consumer surface index discovery",
     "stability_class": "Supporting",
-    "entrypoint": "condor::consumer_surface_index::ConsumerSurfaceIndex::catalog",
+    "entrypoint": "condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog",
     "evidence": [
       "docs/consumer-surface-index-v0.md",
-      "examples/capture_consumer_surface_index.rs"
+      "dev/condor-bench/examples/capture_consumer_surface_index.rs"
     ],
     "note": null
   },
   {
     "surface": "Interpolated replanning capture catalog",
     "stability_class": "Supporting",
-    "entrypoint": "condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
+    "entrypoint": "condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
     "evidence": [
       "artifacts/replanning/interpolated-replanning-capture-catalog-v0.json",
       "docs/interpolated-replanning-capture-catalog-v0.md"
@@ -173,10 +173,10 @@
   {
     "surface": "Benchmark progress tracker",
     "stability_class": "Supporting",
-    "entrypoint": "condor::benchmark_progress_tracker::BenchmarkProgressTracker::rows",
+    "entrypoint": "condor_bench::benchmark_progress_tracker::BenchmarkProgressTracker::rows",
     "evidence": [
       "artifacts/catalogs/benchmark-progress-tracker-v0.json",
-      "cargo run --example capture_benchmark_progress_tracker"
+      "cargo run -p condor-bench --example capture_benchmark_progress_tracker"
     ],
     "note": "Static/export-first progress catalog; consumers can use the Rust API or regenerated JSON without a hosted service."
   }

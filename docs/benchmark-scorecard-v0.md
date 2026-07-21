@@ -52,7 +52,7 @@ cargo run --example capture_benchmark_report -- story-weighted-lab dijkstra
 ## Exporting the scorecard
 
 ```
-cargo run --example capture_benchmark_scorecard
+cargo run -p condor-bench --example capture_benchmark_scorecard
 ```
 
 This example writes the same table to

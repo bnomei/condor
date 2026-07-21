@@ -31,14 +31,14 @@ transparency without claiming a primary default.
 | MAPF foundation and starter baseline | supporting | `condor::mapf` | MAPF doc + capture target |
 | Repeated polygonal queries (ContinuousShortestPathMap) | supporting | `ContinuousShortestPathMap` | repeated-query capture artifact + catalog doc |
 | Solver portfolio catalog | supporting | `SolverPortfolio::catalog` | catalog artifact |
-| Consumer surface index | supporting | `condor::consumer_surface_index::ConsumerSurfaceIndex::catalog` | discovery doc + example |
-| Interpolated replanning capture catalog | supporting | `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` | capture catalog artifact |
-| Benchmark progress tracker | supporting | `condor::benchmark_progress_tracker::BenchmarkProgressTracker::rows` | tracker artifact + capture command |
+| Consumer surface index | supporting | `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` | discovery doc + example |
+| Interpolated replanning capture catalog | supporting | `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` | capture catalog artifact |
+| Benchmark progress tracker | supporting | `condor_bench::benchmark_progress_tracker::BenchmarkProgressTracker::rows` | tracker artifact + capture command |
 
 ## Export
 
 ```
-cargo run --example capture_stability_matrix
+cargo run -p condor-bench --example capture_stability_matrix
 ```
 
 That command writes the same table to

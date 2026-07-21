@@ -274,7 +274,7 @@ Current interpolated artifact coverage is now:
 For a public transparency surface over all of those artifacts (plus the ones
 listed for the solver portfolio catalog and interpolated capture catalog), see
 [`docs/benchmark-scorecard-v0.md`](docs/benchmark-scorecard-v0.md). Run
-`cargo run --example capture_benchmark_scorecard` to write the same table to
+`cargo run -p condor-bench --example capture_benchmark_scorecard` to write the same table to
 `artifacts/catalogs/benchmark-scorecard-v0.json`.
 
 ## 9. Spec Candidates

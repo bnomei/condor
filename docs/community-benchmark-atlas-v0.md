@@ -1,6 +1,6 @@
 # Community Benchmark Atlas v0
 
-`condor::community_benchmark_atlas::CommunityBenchmarkAtlas` is the canonical
+`condor_bench::community_benchmark_atlas::CommunityBenchmarkAtlas` is the canonical
 Condor-owned atlas surface for the first benchmark families derived from
 community suites such as Moving AI and Iron Harvest.
 
@@ -13,8 +13,8 @@ or scenario files.
 
 Use:
 
-- `condor::community_benchmark_atlas::CommunityBenchmarkAtlas::families()`
-- `condor::community_benchmark_atlas::CommunityBenchmarkAtlas::scenario_index()`
+- `condor_bench::community_benchmark_atlas::CommunityBenchmarkAtlas::families()`
+- `condor_bench::community_benchmark_atlas::CommunityBenchmarkAtlas::scenario_index()`
 
 Each family row exposes:
 
@@ -53,7 +53,7 @@ Each scenario row exposes:
 ## Canonical export
 
 ```sh
-cargo run --example capture_community_benchmark_atlas
+cargo run -p condor-bench --example capture_community_benchmark_atlas
 ```
 
 Default output path:
@@ -65,7 +65,7 @@ artifacts/catalogs/community-benchmark-atlas-v0.json
 Optional override:
 
 ```sh
-cargo run --example capture_community_benchmark_atlas -- /tmp/community-benchmark-atlas.json
+cargo run -p condor-bench --example capture_community_benchmark_atlas -- /tmp/community-benchmark-atlas.json
 ```
 
 ## Benchmark and regression use

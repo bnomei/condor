@@ -1,6 +1,6 @@
 # Benchmark Progress Tracker v0
 
-`condor::benchmark_progress_tracker::BenchmarkProgressTracker` is a static
+`condor_bench::benchmark_progress_tracker::BenchmarkProgressTracker` is a static
 export-first catalog over Condor's current benchmark progress. It groups the
 scorecard surfaces by domain and family, keeps stable row ids, labels each row
 as `covered`, `capture-only`, or `gap`, and points to the evidence behind that
@@ -34,7 +34,7 @@ official upstream benchmark parity.
 ## Canonical export and schema
 
 ```sh
-cargo run --example capture_benchmark_progress_tracker
+cargo run -p condor-bench --example capture_benchmark_progress_tracker
 ```
 
 Default output path:
@@ -48,7 +48,7 @@ The generated JSON is a versioned object with this stable top-level shape:
 ```text
 {
   "schema_version": "benchmark-progress-tracker-v0",
-  "generated_by": "condor::benchmark_progress_tracker::BenchmarkProgressTracker::export",
+  "generated_by": "condor_bench::benchmark_progress_tracker::BenchmarkProgressTracker::export",
   "rows": [
     {
       "row_id": "...",
@@ -82,7 +82,7 @@ artifacts/catalogs/benchmark-progress-tracker-v0.schema.json
 Optional override:
 
 ```sh
-cargo run --example capture_benchmark_progress_tracker -- /tmp/benchmark-progress-tracker.json
+cargo run -p condor-bench --example capture_benchmark_progress_tracker -- /tmp/benchmark-progress-tracker.json
 ```
 
 The crate excludes `artifacts/**` from package publishing through
@@ -97,7 +97,7 @@ Tools can discover the tracker through the same static readiness surfaces used
 for the rest of Condor's public catalogs:
 
 - `ConsumerSurfaceIndex::catalog()` includes `benchmark-progress-tracker-v0`
-  with the `cargo run --example capture_benchmark_progress_tracker` command and
+  with the `cargo run -p condor-bench --example capture_benchmark_progress_tracker` command and
   `artifacts/catalogs/benchmark-progress-tracker-v0.json` artifact path.
 - `StabilityMatrix::rows()` marks the tracker as a supporting surface and
   points at the same export command and artifact path.

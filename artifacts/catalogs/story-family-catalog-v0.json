@@ -1,6 +1,6 @@
 {
   "schema_version": "story-family-catalog-v0",
-  "generated_by": "condor::story_family_catalog::StoryFamilyCatalog::export",
+  "generated_by": "condor_bench::story_family_catalog::StoryFamilyCatalog::export",
   "rows": [
     {
       "story_id": "grid-story-open-field-stress",

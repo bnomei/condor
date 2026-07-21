@@ -7,11 +7,11 @@ table below.
 
 | Gate | Status | Evidence |
 | --- | --- | --- |
-| Public surface audit | complete | `docs/public-surface-audit-v0.md` + `cargo run --example capture_public_surface_audit` |
-| Public API curation | complete | `docs/public-api-curation-v0.md` + `just test-product-surface` |
+| Public surface audit | complete | `docs/public-surface-audit-v0.md` + `cargo run -p condor-bench --example capture_public_surface_audit` |
+| Public API curation | complete | `docs/public-api-curation-v0.md` + `just test-condor-bench-product-surface` |
 | Quickstart suite | complete | `docs/quickstart-suite-v0.md` + `cargo run --example quickstart_suite` |
-| Benchmark scorecard | complete | `docs/benchmark-scorecard-v0.md` + `cargo run --example capture_benchmark_scorecard` |
-| Stability matrix | complete | `docs/stability-matrix-v0.md` + `cargo run --example capture_stability_matrix` |
+| Benchmark scorecard | complete | `docs/benchmark-scorecard-v0.md` + `cargo run -p condor-bench --example capture_benchmark_scorecard` |
+| Stability matrix | complete | `docs/stability-matrix-v0.md` + `cargo run -p condor-bench --example capture_stability_matrix` |
 | Release readiness checklist | manual-checklist | this doc + `cargo run -p condor-bench --example capture_release_readiness` |
 
 ## Manual pre-release checklist

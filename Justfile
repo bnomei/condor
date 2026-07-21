@@ -79,11 +79,20 @@ test-story-stress:
 test-mapf:
     just test-fast mapf
 
+test-condor-lab:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-lab --test condor_lab_tui_v0
+
+test-condor-bench-benchmark-metadata:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test benchmark_metadata
+
+test-condor-bench-product-surface:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test product_surface
+
 # Final non-ignored test tier. Doctests remain a separate Cargo command because
 # cargo-nextest does not support them on stable Rust.
 test-full:
-    scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --profile ci --all-targets --all-features
-    cargo test --doc --all-features
+    scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --profile ci --workspace --all-targets --all-features
+    cargo test --workspace --doc --all-features
 
 # Exact oracle differential evidence: one ignored test at a time, with no
 # competing test processes. Example:
@@ -99,44 +108,44 @@ test-navmesh-oracle test:
 # Benchmark evidence is deliberately explicit and lane-scoped. Pass Criterion
 # arguments after `--`, for example: `just bench-any-angle-v2 -- --sample-size 30`.
 bench-grid-core packs="uniform" *criterion_args:
-    CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench --bench grid_core {{criterion_args}}
+    CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench grid_core {{criterion_args}}
 
 bench-grid-lab packs="story-grid" *criterion_args:
-    CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench --bench grid_lab {{criterion_args}}
+    CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench grid_lab {{criterion_args}}
 
 bench-continuous-core *criterion_args:
-    CARGO_BUILD_JOBS=2 cargo bench --bench continuous_core {{criterion_args}}
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench continuous_core {{criterion_args}}
 
 bench-continuous-stress *criterion_args:
-    CARGO_BUILD_JOBS=2 cargo bench --bench continuous_stress {{criterion_args}}
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench continuous_stress {{criterion_args}}
 
 bench-navmesh-direct *criterion_args:
-    CARGO_BUILD_JOBS=2 cargo bench --bench navmesh_direct {{criterion_args}}
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench navmesh_direct {{criterion_args}}
 
 bench-navmesh-prepared *criterion_args:
-    CARGO_BUILD_JOBS=2 cargo bench --bench navmesh_prepared {{criterion_args}}
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench navmesh_prepared {{criterion_args}}
 
 bench-any-angle packs="any-angle" *criterion_args:
-    CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench --bench any_angle {{criterion_args}}
+    CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench any_angle {{criterion_args}}
 
 bench-any-angle-v2 *criterion_args:
-    CARGO_BUILD_JOBS=2 cargo bench --bench any_angle_v2 {{criterion_args}}
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench any_angle_v2 {{criterion_args}}
 
 bench-any-angle-prepared-v2 *criterion_args:
-    CARGO_BUILD_JOBS=2 cargo bench --bench any_angle_prepared_v2 {{criterion_args}}
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench any_angle_prepared_v2 {{criterion_args}}
 
 # CI-equivalent quality gate. Avoid this in the normal edit loop.
 ci: format-check clippy-full test-full bench-compile
 
 clippy-full:
-    CARGO_BUILD_JOBS=2 cargo clippy --all-targets --all-features -- -D warnings
+    CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets --all-features -- -D warnings
 
 # Compile one benchmark binary without collecting Criterion measurements.
 bench-compile-one bench:
-    CARGO_BUILD_JOBS=2 cargo bench --all-features --no-run --bench "{{bench}}"
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --all-features --no-run --bench "{{bench}}"
 
 # CI/full-boundary compilation of every isolated benchmark binary.
 bench-compile-all:
-    CARGO_BUILD_JOBS=2 cargo bench --all-features --no-run
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --all-features --no-run
 
 bench-compile: bench-compile-all

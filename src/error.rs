@@ -338,18 +338,6 @@ impl ArtifactLoadError {
         ))
     }
 
-    pub(crate) fn invalid_benchmark(
-        artifact: impl Into<String>,
-        field: impl Into<String>,
-        value: impl ToString,
-    ) -> Self {
-        Self::benchmark(ArtifactDataError::invalid_reference(
-            artifact,
-            field,
-            ArtifactContractLocation::NONE,
-            value,
-        ))
-    }
     pub(crate) const fn atlas(source: ArtifactDataError) -> Self {
         Self::Atlas { source }
     }

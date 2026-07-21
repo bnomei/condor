@@ -1,6 +1,6 @@
 # Consumer Surface Index v0
 
-`condor::consumer_surface_index::ConsumerSurfaceIndex` is the canonical
+`condor_bench::consumer_surface_index::ConsumerSurfaceIndex` is the canonical
 discovery surface for Condor's current user-facing ecosystem packet set.
 
 It indexes the landed solver-portfolio, replanning catalog, and benchmark
@@ -12,7 +12,7 @@ reconstructing that map by hand.
 
 Use:
 
-- `condor::consumer_surface_index::ConsumerSurfaceIndex::catalog()`
+- `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog()`
 
 Each row exposes:
 
@@ -28,7 +28,7 @@ Each row exposes:
 ## Canonical export
 
 ```sh
-cargo run --example capture_consumer_surface_index
+cargo run -p condor-bench --example capture_consumer_surface_index
 ```
 
 Default output path:
@@ -40,7 +40,7 @@ artifacts/catalogs/consumer-surface-index-v0.json
 Optional override:
 
 ```sh
-cargo run --example capture_consumer_surface_index -- /tmp/consumer-surface-index.json
+cargo run -p condor-bench --example capture_consumer_surface_index -- /tmp/consumer-surface-index.json
 ```
 
 ## Current packet coverage

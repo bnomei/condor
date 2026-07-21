@@ -32,7 +32,7 @@ Discrimination helper: `tests/support/story_gate.rs` (`MIN_FRACTION = 0.5`,
 ```sh
 just test-story
 cargo run --example capture_benchmark_report -- story-grid-lab astar
-cargo run --example capture_story_family_catalog
+cargo run -p condor-bench --example capture_story_family_catalog
 ```
 
 ## Provenance

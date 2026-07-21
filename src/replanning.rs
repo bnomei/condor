@@ -34,7 +34,7 @@
 //! - Interpolated fixed-goal / moving-goal / partial / fallback loaders below
 //!
 //! Capture surface inventory lives in
-//! [`crate::replanning_capture_catalog`].
+//! [`condor_bench::replanning_capture_catalog`].
 
 use crate::{
     ArtifactLoadError,

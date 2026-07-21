@@ -10,7 +10,10 @@ fn release_readiness_snapshot_has_all_gates() {
     assert_eq!(gates[0].doc_path, "docs/public-surface-audit-v0.md");
 
     assert_eq!(gates[1].gate, "Public API curation");
-    assert_eq!(gates[1].validation, "just test-product-surface");
+    assert_eq!(
+        gates[1].validation,
+        "just test-condor-bench-product-surface"
+    );
 
     assert_eq!(gates[2].gate, "Quickstart suite");
     assert_eq!(gates[2].validation, "cargo run --example quickstart_suite");

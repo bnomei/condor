@@ -6,9 +6,9 @@
 //! returns a static row; solvers are still invoked through their own traits
 //! (`Pathfinder`, `GridReplanner`, `InterpolatedGridReplanner`, etc.).
 //!
-//! Related productization surfaces: [`crate::stability_matrix`] (stable vs
-//! watch-only), [`crate::benchmark_scorecard`] (coverage), and
-//! [`crate::consumer_surface_index`] (discovery packets).
+//! Related productization surfaces: [`condor_bench::stability_matrix`] (stable
+//! vs watch-only), [`condor_bench::benchmark_scorecard`] (coverage), and
+//! [`condor_bench::consumer_surface_index`] (discovery packets).
 //!
 //! # Examples
 //!

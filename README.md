@@ -268,9 +268,9 @@ preferred external entrypoints for the stated problem models:
 
 ### Supporting recommendation, discovery, and capture surfaces
 - `docs/solver-portfolio-integration-guide-v0.md` shows how to bridge the recommendations into the curated entrypoints.
-- `condor::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendation, guide, catalog, and export packets.
-- `condor::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
-- `condor::public_surface_audit::PublicSurfaceAudit::catalog` publishes the audit baseline that anchors this curation.
+- `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendation, guide, catalog, and export packets.
+- `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
+- `condor_bench::public_surface_audit::PublicSurfaceAudit::catalog` publishes the audit baseline that anchors this curation.
 
 ## Best Current Picks
 
@@ -331,7 +331,7 @@ benchmarks, scorecards, and stability docs.
 
 For transparency about the current benchmark/report coverage, read
 [`docs/benchmark-scorecard-v0.md`](docs/benchmark-scorecard-v0.md) and run
-[`cargo run --example capture_benchmark_scorecard`](examples/capture_benchmark_scorecard.rs)
+[`cargo run -p condor-bench --example capture_benchmark_scorecard`](dev/condor-bench/examples/capture_benchmark_scorecard.rs)
 to emit `artifacts/catalogs/benchmark-scorecard-v0.json`.
 
 ### Story packs (S0–S3 lab corpus)
@@ -350,7 +350,7 @@ Program overview: [`docs/synthetic-story-corpus-waves-v0.md`](docs/synthetic-sto
 
 ```sh
 just test-story
-cargo run --example capture_story_family_catalog
+cargo run -p condor-bench --example capture_story_family_catalog
 cargo run --example seed_story_lab_reports
 cargo run --example capture_benchmark_report -- story-grid-lab astar
 cargo run --example capture_benchmark_report -- story-weighted-lab dijkstra
@@ -363,7 +363,7 @@ For a grouped progress view with stable row ids, evidence kinds, explicit gap
 rows, and community-atlas provenance pointers, read
 [`docs/benchmark-progress-tracker-v0.md`](docs/benchmark-progress-tracker-v0.md)
 and run
-[`cargo run --example capture_benchmark_progress_tracker`](examples/capture_benchmark_progress_tracker.rs)
+[`cargo run -p condor-bench --example capture_benchmark_progress_tracker`](dev/condor-bench/examples/capture_benchmark_progress_tracker.rs)
 to emit `artifacts/catalogs/benchmark-progress-tracker-v0.json`. The tracker
 artifact is a versioned JSON object with rows sorted by stable `row_id`,
 structured `evidence` pointers, and a companion schema at
@@ -393,7 +393,7 @@ cargo run --example capture_mapf_report
 
 For explicit readiness guidance, read
 [`docs/stability-matrix-v0.md`](docs/stability-matrix-v0.md) and run
-[`cargo run --example capture_stability_matrix`](examples/capture_stability_matrix.rs)
+[`cargo run -p condor-bench --example capture_stability_matrix`](dev/condor-bench/examples/capture_stability_matrix.rs)
 to export `artifacts/catalogs/stability-matrix-v0.json`. The matrix clarifies
 which surfaces are stable defaults, which remain watch-only, and which serve
 as supporting discovery assets.
@@ -456,13 +456,13 @@ upstream suites.
 
 Use:
 
-- `condor::community_benchmark_atlas::CommunityBenchmarkAtlas::families()`
-- `condor::community_benchmark_atlas::CommunityBenchmarkAtlas::scenario_index()`
+- `condor_bench::community_benchmark_atlas::CommunityBenchmarkAtlas::families()`
+- `condor_bench::community_benchmark_atlas::CommunityBenchmarkAtlas::scenario_index()`
 
 The canonical machine-readable export is described in
 [`docs/community-benchmark-atlas-v0.md`](docs/community-benchmark-atlas-v0.md)
 and can be regenerated with
-[`examples/capture_community_benchmark_atlas.rs`](examples/capture_community_benchmark_atlas.rs).
+[`dev/condor-bench/examples/capture_community_benchmark_atlas.rs`](dev/condor-bench/examples/capture_community_benchmark_atlas.rs).
 
 ## Condor Lab TUI
 
@@ -511,8 +511,8 @@ graphical playback. See
 - `cargo run --example capture_benchmark_report -- community-derived astar`
 - `cargo run --example capture_benchmark_report -- atlas astar`
 - `cargo run --example capture_continuous_shortest_path_map_report`
-- `cargo run --example capture_benchmark_progress_tracker`
-- `cargo run --example capture_community_benchmark_atlas`
+- `cargo run -p condor-bench --example capture_benchmark_progress_tracker`
+- `cargo run -p condor-bench --example capture_community_benchmark_atlas`
 - `cargo run --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`
 - `cargo run --example capture_benchmark_report -- navmesh polyanya`
 - `cargo run --example capture_dynamic_navmesh_report`

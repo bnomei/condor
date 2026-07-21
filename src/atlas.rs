@@ -4,7 +4,7 @@
 //! or when tools need a single map/scenario pair via [`load_atlas_request`].
 //! Relative paths resolve under `CARGO_MANIFEST_DIR`; absolute paths are used as
 //! given. This is **not** the community-derived atlas
-//! ([`crate::community_benchmark_atlas`]), which only cites upstream suites.
+//! ([`condor_bench::community_benchmark_atlas`]), which only cites upstream suites.
 //!
 //! # Untrusted input bounds
 //!

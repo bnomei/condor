@@ -1,0 +1,8 @@
+[package]
+name = "condor-harness"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+condor = { path = "../..", package = "condor-pathfinding" }

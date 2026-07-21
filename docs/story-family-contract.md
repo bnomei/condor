@@ -5,7 +5,7 @@ strength or weakness must fill this contract. Orphan scenarios without a story
 row are allowed only as `legacy-seed` until upgraded.
 
 See also: `docs/synthetic-story-corpus-waves-v0.md`,
-`docs/generator-inventory-v0.md`, `condor::story_family_catalog`.
+`docs/generator-inventory-v0.md`, `condor_bench::story_family_catalog`.
 
 ## Schema
 

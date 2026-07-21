@@ -1,6 +1,6 @@
 {
   "schema_version": "benchmark-progress-tracker-v0",
-  "generated_by": "condor::benchmark_progress_tracker::BenchmarkProgressTracker::export",
+  "generated_by": "condor_bench::benchmark_progress_tracker::BenchmarkProgressTracker::export",
   "rows": [
     {
       "row_id": "atlas-ih-raster-choke",
@@ -50,7 +50,7 @@
       "evidence": {
         "artifact_path": null,
         "doc_path": "docs/condor-lab-tui-v0.md",
-        "capture_target": "cargo run --bin condor-lab -- --summary",
+        "capture_target": "cargo run -p condor-lab --bin condor-lab -- --summary",
         "atlas_family_id": null,
         "atlas_source_name": null,
         "atlas_provenance": null

@@ -140,6 +140,26 @@
     "artifact_path": null
   },
   {
+    "surface_name": "JpsPlusBuilder",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "docs/jps-plus-v0.md",
+    "example_command": "cargo run --example capture_jps_plus_report",
+    "artifact_path": "artifacts/benchmark-reports/jps-plus-story-v0.json"
+  },
+  {
+    "surface_name": "FlowFieldBuilder",
+    "category": "direct-solver-entrypoint",
+    "role": "supporting",
+    "domain": "grid",
+    "source_path": "src/lib.rs",
+    "primary_doc_path": "docs/flow-field-foundation-v0.md",
+    "example_command": "cargo run --example capture_flow_field_report",
+    "artifact_path": "artifacts/benchmark-reports/flow-field-story-v0.json"
+  },
+  {
     "surface_name": "RectangularSymmetryReduction",
     "category": "direct-solver-entrypoint",
     "role": "supporting",
@@ -290,23 +310,23 @@
     "artifact_path": null
   },
   {
-    "surface_name": "ConsumerSurfaceIndex::catalog",
+    "surface_name": "condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog",
     "category": "discovery",
     "role": "supporting",
     "domain": "consumer-discovery",
-    "source_path": "src/consumer_surface_index.rs",
+    "source_path": "dev/condor-bench/src/consumer_surface_index.rs",
     "primary_doc_path": "docs/consumer-surface-index-v0.md",
-    "example_command": "cargo run --example capture_consumer_surface_index",
+    "example_command": "cargo run -p condor-bench --example capture_consumer_surface_index",
     "artifact_path": "artifacts/catalogs/consumer-surface-index-v0.json"
   },
   {
-    "surface_name": "InterpolatedReplanningCaptureCatalog::catalog",
+    "surface_name": "condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
     "category": "capture-report",
     "role": "supporting",
     "domain": "interpolated-replanning",
-    "source_path": "src/replanning_capture_catalog.rs",
+    "source_path": "dev/condor-bench/src/replanning_capture_catalog.rs",
     "primary_doc_path": "docs/interpolated-replanning-capture-catalog-v0.md",
-    "example_command": "cargo run --example capture_interpolated_replanning_capture_catalog",
+    "example_command": "cargo run -p condor-bench --example capture_interpolated_replanning_capture_catalog",
     "artifact_path": "artifacts/replanning/interpolated-replanning-capture-catalog-v0.json"
   }
 ]
