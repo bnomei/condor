@@ -118,7 +118,7 @@ fn continuous_shortest_path_map_capture_report_matches_checked_in_artifact_after
 
     let generated_raw =
         fs::read_to_string(&output_path).expect("generated report should be readable");
-    let checked_in_raw = fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+    let checked_in_raw = fs::read_to_string(repository_root().join(
         "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
     ))
     .expect("checked-in continuous shortest-path map report should be readable");
@@ -176,7 +176,7 @@ fn continuous_shortest_path_map_stress_repeated_query_capture_has_multi_goal_gro
     );
 
     // Checked-in stress artifact should stay in sync when normalized.
-    let checked_in_path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+    let checked_in_path = repository_root().join(
         "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json",
     );
     if checked_in_path.exists() {
@@ -220,4 +220,17 @@ fn temp_output_path(prefix: &str) -> PathBuf {
         .as_nanos();
 
     std::env::temp_dir().join(format!("{prefix}-{unique}.json"))
+}
+
+fn repository_root() -> PathBuf {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    if manifest_dir.join("artifacts").exists() {
+        manifest_dir
+    } else {
+        manifest_dir
+            .parent()
+            .and_then(std::path::Path::parent)
+            .expect("workspace crates should be nested two levels below repository root")
+            .to_path_buf()
+    }
 }

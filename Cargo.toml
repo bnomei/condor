@@ -46,10 +46,6 @@ name = "grid_preprocessing"
 path = "tests/grid_preprocessing.rs"
 
 [[test]]
-name = "continuous"
-path = "tests/continuous.rs"
-
-[[test]]
 name = "navmesh"
 path = "tests/navmesh.rs"
 

@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[path = "../examples/compare_benchmark_reports.rs"]
 #[allow(dead_code)]
@@ -8,14 +8,16 @@ use compare_benchmark_reports::benchmark_report_support::{load_report, validate_
 
 #[test]
 fn continuous_cross_algorithm_portfolio_validates_and_renders() {
-    let visibility_graph = load_report(Path::new(
-        "artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
-    ))
-    .expect("visibility-graph report should load");
-    let topological_fracture_search = load_report(Path::new(
-        "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-pack-v0-alpha.json",
-    ))
-    .expect("topological-fracture-search report should load");
+    let artifacts_root = repository_root().join("artifacts/benchmark-reports");
+    let visibility_graph_path =
+        artifacts_root.join("visibility-graph-polygon-scene-pack-v0-alpha.json");
+    let topological_fracture_search_path =
+        artifacts_root.join("topological-fracture-search-polygon-scene-pack-v0-alpha.json");
+
+    let visibility_graph =
+        load_report(&visibility_graph_path).expect("visibility-graph report should load");
+    let topological_fracture_search = load_report(&topological_fracture_search_path)
+        .expect("topological-fracture-search report should load");
 
     validate_portfolio(&[
         visibility_graph.clone(),
@@ -34,4 +36,17 @@ fn continuous_cross_algorithm_portfolio_validates_and_renders() {
     assert!(markdown.contains("Right: `topological-fracture-search`"));
     assert!(markdown.contains("`visibility-graph` faster on `6` scenarios"));
     assert!(markdown.contains("path-result consistency confirmed on `6/6` scenarios"));
+}
+
+fn repository_root() -> PathBuf {
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    if manifest_dir.join("artifacts").exists() {
+        manifest_dir
+    } else {
+        manifest_dir
+            .parent()
+            .and_then(Path::parent)
+            .expect("workspace crates should be nested two levels below repository root")
+            .to_path_buf()
+    }
 }
