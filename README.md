@@ -400,7 +400,7 @@ as supporting discovery assets.
 
 Before declaring a release, read
 [`docs/release-readiness-v0.md`](docs/release-readiness-v0.md) and run
-[`cargo run --example capture_release_readiness`](examples/capture_release_readiness.rs)
+[`cargo run -p condor-bench --example capture_release_readiness`](dev/condor-bench/examples/capture_release_readiness.rs)
 to regenerate `artifacts/catalogs/release-readiness-v0.json`. That doc and
 artifact keep the manual pre-release checklist explicit without claiming the
 crate is already published.
@@ -473,19 +473,19 @@ stability rows, and community atlas families and scenarios.
 Run the full-screen TUI:
 
 ```sh
-cargo run --bin condor-lab
+cargo run -p condor-lab --bin condor-lab
 ```
 
 Run the deterministic noninteractive summary:
 
 ```sh
-cargo run --bin condor-lab -- --summary
+cargo run -p condor-lab --bin condor-lab -- --summary
 ```
 
 Run help:
 
 ```sh
-cargo run --bin condor-lab -- --help
+cargo run -p condor-lab --bin condor-lab -- --help
 ```
 
 The TUI exposes section-specific details, including available documentation
@@ -517,8 +517,8 @@ graphical playback. See
 - `cargo run --example capture_benchmark_report -- navmesh polyanya`
 - `cargo run --example capture_dynamic_navmesh_report`
 - `cargo run --example capture_preprocessed_grid_report`
-- `cargo run --bin condor-lab`
-- `cargo run --bin condor-lab -- --summary`
+- `cargo run -p condor-lab --bin condor-lab`
+- `cargo run -p condor-lab --bin condor-lab -- --summary`
 
 ## Roadmap
 

@@ -1,0 +1,50 @@
+[package]
+name = "condor-bench"
+version = "0.1.0"
+edition = "2024"
+publish = false
+autobenches = false
+
+[dependencies]
+condor = { path = "../..", package = "condor-pathfinding" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[dev-dependencies]
+criterion = "0.8.2"
+
+[[bench]]
+name = "grid_core"
+harness = false
+
+[[bench]]
+name = "grid_lab"
+harness = false
+
+[[bench]]
+name = "continuous_core"
+harness = false
+
+[[bench]]
+name = "continuous_stress"
+harness = false
+
+[[bench]]
+name = "navmesh_direct"
+harness = false
+
+[[bench]]
+name = "navmesh_prepared"
+harness = false
+
+[[bench]]
+name = "any_angle"
+harness = false
+
+[[bench]]
+name = "any_angle_v2"
+harness = false
+
+[[bench]]
+name = "any_angle_prepared_v2"
+harness = false

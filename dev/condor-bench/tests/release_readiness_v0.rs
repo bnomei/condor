@@ -1,4 +1,4 @@
-use condor::release_readiness::{ReleaseGateStatus, ReleaseReadiness};
+use condor_bench::release_readiness::{ReleaseGateStatus, ReleaseReadiness};
 
 #[test]
 fn release_readiness_snapshot_has_all_gates() {

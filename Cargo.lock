@@ -361,14 +361,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "condor-bench"
+version = "0.1.0"
+dependencies = [
+ "condor-pathfinding",
+ "criterion",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "condor-experiments"
+version = "0.1.0"
+
+[[package]]
+name = "condor-lab"
+version = "0.1.0"
+dependencies = [
+ "condor-pathfinding",
+ "crossterm",
+ "ratatui",
+]
+
+[[package]]
 name = "condor-pathfinding"
 version = "0.3.0"
 dependencies = [
- "criterion",
- "crossterm",
  "glam",
  "polyanya",
- "ratatui",
  "serde",
  "serde_json",
  "thiserror 2.0.18",

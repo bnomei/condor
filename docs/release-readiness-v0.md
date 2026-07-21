@@ -12,7 +12,7 @@ table below.
 | Quickstart suite | complete | `docs/quickstart-suite-v0.md` + `cargo run --example quickstart_suite` |
 | Benchmark scorecard | complete | `docs/benchmark-scorecard-v0.md` + `cargo run --example capture_benchmark_scorecard` |
 | Stability matrix | complete | `docs/stability-matrix-v0.md` + `cargo run --example capture_stability_matrix` |
-| Release readiness checklist | manual-checklist | this doc + `cargo run --example capture_release_readiness` |
+| Release readiness checklist | manual-checklist | this doc + `cargo run -p condor-bench --example capture_release_readiness` |
 
 ## Manual pre-release checklist
 

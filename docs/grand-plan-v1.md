@@ -1570,8 +1570,8 @@ It makes the readiness story explicit:
 Implementation and validation are grounded in:
 
 -- `docs/release-readiness-v0.md` describing the release gate table and manual pre-release checklist.
--- `examples/capture_release_readiness.rs` emitting `artifacts/catalogs/release-readiness-v0.json` per the public-readiness snapshot.
--- `tests/release_readiness_v0.rs` proving the gate count, doc references, artifact routing, and manual-checklist status remain stable.
+- `dev/condor-bench/examples/capture_release_readiness.rs` emitting `artifacts/catalogs/release-readiness-v0.json` per the public-readiness snapshot.
+- `dev/condor-bench/tests/release_readiness_v0.rs` proving the gate count, doc references, artifact routing, and manual-checklist status remain stable.
 
 The `public-readiness` chain is complete; wait for the next loop rerank or research-driven packet before opening another bounded branch.
 

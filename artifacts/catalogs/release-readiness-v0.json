@@ -12,7 +12,7 @@
     "status": "Complete",
     "doc_path": "docs/public-api-curation-v0.md",
     "artifact_path": null,
-    "validation": "cargo test --test public_api_curation_v0",
+    "validation": "just test-product-surface",
     "note": "Curated entrypoint map plus README guidance keeps the split API shape explicit."
   },
   {
@@ -44,7 +44,7 @@
     "status": "ManualChecklist",
     "doc_path": "docs/release-readiness-v0.md",
     "artifact_path": "artifacts/catalogs/release-readiness-v0.json",
-    "validation": "cargo run --example capture_release_readiness",
+    "validation": "cargo run -p condor-bench --example capture_release_readiness",
     "note": "Manual pre-release checklist describes the steps before declaring a release."
   }
 ]

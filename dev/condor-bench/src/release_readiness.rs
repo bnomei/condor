@@ -11,7 +11,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::release_readiness::{ReleaseGateStatus, ReleaseReadiness};
+//! use condor_bench::release_readiness::{ReleaseGateStatus, ReleaseReadiness};
 //!
 //! let gates = ReleaseReadiness::gates();
 //! assert!(gates
@@ -108,7 +108,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         status: ReleaseGateStatus::ManualChecklist,
         doc_path: "docs/release-readiness-v0.md",
         artifact_path: Some("artifacts/catalogs/release-readiness-v0.json"),
-        validation: "cargo run --example capture_release_readiness",
+        validation: "cargo run -p condor-bench --example capture_release_readiness",
         note: Some("Manual pre-release checklist describes the steps before declaring a release."),
     },
 ];
@@ -118,7 +118,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
 /// # Examples
 ///
 /// ```
-/// use condor::release_readiness::ReleaseReadiness;
+/// use condor_bench::release_readiness::ReleaseReadiness;
 ///
 /// let checklist_gate = ReleaseReadiness::gates()
 ///     .iter()
