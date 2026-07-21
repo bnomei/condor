@@ -189,6 +189,7 @@ impl AnyAngleVisibilityGraphOracle {
 pub struct AnyAngleSamplingReferenceOracle;
 
 impl AnyAngleSamplingReferenceOracle {
+    /// Runs one sampling-predicate oracle search (independent of corner-only VG).
     pub fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
         run_vertex_graph_oracle(
             grid,

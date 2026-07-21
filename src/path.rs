@@ -39,11 +39,13 @@ impl Path {
         Ok(Self { steps, cost })
     }
 
+    /// Ordered cell sequence from start through goal (inclusive).
     #[must_use]
     pub fn steps(&self) -> &[Point] {
         &self.steps
     }
 
+    /// Number of cell steps (always ≥ 1 for constructed paths).
     #[must_use]
     pub fn len(&self) -> usize {
         self.steps.len()

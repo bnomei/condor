@@ -136,11 +136,13 @@ pub(crate) fn validate_request(grid: &Grid, request: SearchRequest) -> Result<()
 }
 
 impl SearchOutcome<Path, SearchStats> {
+    /// Algorithm-defined visit count from either found or no-path stats.
     #[must_use]
     pub const fn visited_nodes(&self) -> usize {
         self.stats().visited_nodes
     }
 
+    /// Path cost when found; `None` for no-path outcomes.
     #[must_use]
     pub fn cost(&self) -> Option<usize> {
         self.path().map(Path::cost)

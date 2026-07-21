@@ -207,6 +207,7 @@ impl Polygon {
         Self { vertices }
     }
 
+    /// Obstacle ring vertices in declaration order (not rewound by constructors).
     #[must_use]
     pub fn vertices(&self) -> &[Point2] {
         &self.vertices

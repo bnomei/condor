@@ -59,6 +59,7 @@ pub struct QuadrantOccupancy {
 }
 
 impl QuadrantOccupancy {
+    /// Number of blocked cells among the four incident quadrants (0..=4).
     #[must_use]
     pub const fn blocked_count(self) -> u8 {
         (self.northwest as u8)
@@ -67,6 +68,7 @@ impl QuadrantOccupancy {
             + (self.southeast as u8)
     }
 
+    /// True for diagonal pinch masks that forbid treating the vertex as free.
     #[must_use]
     pub const fn has_forbidden_pinch_mask(self) -> bool {
         (self.northwest && self.southeast) || (self.northeast && self.southwest)

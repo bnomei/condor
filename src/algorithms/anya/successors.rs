@@ -41,6 +41,10 @@ pub(crate) struct GoalConnection {
     pub via: Option<Point2>,
 }
 
+/// Mutable workspace shared while expanding one interval state.
+///
+/// Owns the open-list side effects of expansion: arena allocation, dominance map
+/// updates, diagnostics, incumbent goal connection, and pending heap pushes.
 pub struct SuccessorContext<'a> {
     pub grid: &'a Grid,
     pub runs: &'a RowRunIndex,
@@ -53,6 +57,9 @@ pub struct SuccessorContext<'a> {
     pub pending_heap: &'a mut Vec<HeapEntry>,
 }
 
+/// Expands one interval: goal probes, adjacent-row projections, and turn roots.
+///
+/// Side effects land in `ctx` (diagnostics, heap, dominance map, goal incumbent).
 pub fn expand_state(ctx: &mut SuccessorContext<'_>, state_id: StateId, state: IntervalState) {
     ctx.diagnostics.expanded += 1;
     try_goal_on_interval(ctx, state_id, &state);
@@ -299,6 +306,9 @@ fn intersect_spans(a0: f64, a1: f64, b0: f64, b1: f64) -> Option<IntervalSpan> {
     Some(IntervalSpan { left, right })
 }
 
+/// Inserts a candidate interval if it improves the dominance map, then heaps it.
+///
+/// Dominated or non-finite candidates update diagnostics only and are discarded.
 pub fn push_interval(ctx: &mut SuccessorContext<'_>, _predecessor: StateId, state: IntervalState) {
     ctx.diagnostics.generated += 1;
     if !state.root_g.is_finite() || state.right + 1e-12 < state.left {
@@ -348,6 +358,7 @@ pub fn push_interval(ctx: &mut SuccessorContext<'_>, _predecessor: StateId, stat
         .push(heap_entry_for(state_id, &state, key_f));
 }
 
+/// Root flat interval covering the open run that contains the start vertex.
 pub fn initial_state(start: Point2, run: RowRun) -> IntervalState {
     IntervalState {
         row: start.y.round() as i32,

@@ -23,6 +23,10 @@ pub(crate) struct IntervalState {
     pub generation: u32,
 }
 
+/// Open-set entry for interval Anya: f-key plus deterministic tie-break coordinates.
+///
+/// Ordered so a max-heap pops the lowest key first; integer fields freeze float
+/// interval geometry for stable comparisons across rebuilds.
 #[derive(Debug, Clone, Copy)]
 pub struct HeapEntry {
     pub state_id: StateId,
@@ -71,6 +75,7 @@ pub struct StateArena {
 }
 
 impl StateArena {
+    /// Allocates a state and records its generation for later stale-pop checks.
     pub fn push(&mut self, state: IntervalState) -> StateId {
         let id = StateId(self.states.len() as u32);
         self.states.push(state);
@@ -78,20 +83,32 @@ impl StateArena {
         id
     }
 
+    /// Returns the state stored at `id`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `id` was not produced by this arena.
     pub fn get(&self, id: StateId) -> &IntervalState {
         &self.states[id.0 as usize]
     }
 
+    /// Generation stamp stored when `id` was allocated (stale-pop filter input).
+    ///
+    /// # Panics
+    ///
+    /// Panics if `id` was not produced by this arena.
     pub fn generation(&self, id: StateId) -> u32 {
         self.generations[id.0 as usize]
     }
 
+    /// Approximate retained bytes for diagnostics (arena vectors only).
     pub fn bytes(&self) -> usize {
         self.states.len() * std::mem::size_of::<IntervalState>()
             + self.generations.len() * std::mem::size_of::<u32>()
     }
 }
 
+/// Builds a heap entry from interval geometry with integerized coordinates.
 pub fn heap_entry_for(state_id: StateId, state: &IntervalState, key: f64) -> HeapEntry {
     HeapEntry {
         state_id,

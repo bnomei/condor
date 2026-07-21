@@ -263,11 +263,13 @@ fn ray_intersect_row(origin: Point2, through: Point2, row_y: f64) -> Option<f64>
     Some(origin.x + t * (through.x - origin.x))
 }
 
+/// Whether the open segment from `start` to `end` is legal under Anya sampling LOS.
 #[must_use]
 pub fn segment_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     sampling_segment_is_legal(grid, start, end)
 }
 
+/// Whether every consecutive polyline segment is legal under Anya sampling LOS.
 #[must_use]
 pub fn validate_path(grid: &Grid, points: &[Point2]) -> bool {
     validate_sampling_path(grid, points)

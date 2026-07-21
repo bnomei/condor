@@ -173,11 +173,13 @@ pub struct CaptureEnvironment {
     pub corpus_version: String,
 }
 
+/// Whether `pack_id` is the canonical any-angle v2 baseline corpus pack.
 #[must_use]
 pub fn is_v2_baseline_pack(pack_id: &str) -> bool {
     pack_id == ANY_ANGLE_V2_BASELINE_PACK_ID
 }
 
+/// Derives cheap topology counters from grid geometry without running search.
 #[must_use]
 pub fn topology_counters_for_grid(grid: &Grid) -> AnyAngleV2TopologyCounters {
     AnyAngleV2TopologyCounters {
@@ -186,6 +188,7 @@ pub fn topology_counters_for_grid(grid: &Grid) -> AnyAngleV2TopologyCounters {
     }
 }
 
+/// Serializes a continuous endpoint into capture-report coordinates.
 #[must_use]
 pub fn point_report(point: Point2) -> AnyAngleV2PointReport {
     AnyAngleV2PointReport {
@@ -194,6 +197,9 @@ pub fn point_report(point: Point2) -> AnyAngleV2PointReport {
     }
 }
 
+/// Corpus-declared reachability expectation for known no-path slices.
+///
+/// Returns `None` when the slice does not encode a fixed oracle expectation.
 #[must_use]
 pub fn reachability_expectation_for_slice(
     slice: &str,
@@ -207,6 +213,7 @@ pub fn reachability_expectation_for_slice(
     None
 }
 
+/// Tags a reachability expectation as derived from a live oracle run.
 #[must_use]
 pub fn reachability_expectation_from_oracle(
     oracle_found: bool,
@@ -217,6 +224,10 @@ pub fn reachability_expectation_from_oracle(
     }
 }
 
+/// Builds versioned scenario metadata for an any-angle v2 capture record.
+///
+/// Fills topology counters from the scenario grid. When `reachability_expectation`
+/// is `None`, falls back to [`reachability_expectation_for_slice`] for known slices.
 #[must_use]
 pub fn build_scenario_metadata(
     scenario: &AnyAngleBenchmarkScenario,
@@ -250,6 +261,7 @@ pub fn build_scenario_metadata(
     }
 }
 
+/// Fixed Anya diagnostics block stating oracle-supervised public search semantics.
 #[must_use]
 pub fn anya_solver_diagnostics() -> AnyAngleV2SolverDiagnostics {
     AnyAngleV2SolverDiagnostics::Anya(AnyAngleV2AnyaSolverDiagnostics {
@@ -258,6 +270,7 @@ pub fn anya_solver_diagnostics() -> AnyAngleV2SolverDiagnostics {
     })
 }
 
+/// Human-readable meaning of `visited_nodes` for a named algorithm key.
 #[must_use]
 pub fn visited_nodes_label_for_algorithm(algorithm: &str) -> &'static str {
     match algorithm {
@@ -269,6 +282,7 @@ pub fn visited_nodes_label_for_algorithm(algorithm: &str) -> &'static str {
     }
 }
 
+/// Role label for ranking and report presentation (`oracle`, supervised, or standalone).
 #[must_use]
 pub fn solver_role_for_algorithm(algorithm: &str) -> &'static str {
     match algorithm {
@@ -278,6 +292,7 @@ pub fn solver_role_for_algorithm(algorithm: &str) -> &'static str {
     }
 }
 
+/// Optional capture disclaimer for algorithms with non-obvious ranking semantics.
 #[must_use]
 pub fn algorithm_disclaimer_for_algorithm(algorithm: &str) -> Option<&'static str> {
     match algorithm {

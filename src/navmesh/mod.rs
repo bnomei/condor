@@ -136,11 +136,13 @@ impl NavmeshCell {
         }
     }
 
+    /// Stable string identity for this cell within a mesh.
     #[must_use]
     pub fn cell_id(&self) -> &str {
         &self.cell_id
     }
 
+    /// Convex polygon ring in world coordinates (CCW or CW; validation checks area).
     #[must_use]
     pub fn vertices(&self) -> &[Point2] {
         &self.vertices
@@ -246,11 +248,13 @@ impl Navmesh {
         Self { cells, portals }
     }
 
+    /// Convex cells that define walkable free space.
     #[must_use]
     pub fn cells(&self) -> &[NavmeshCell] {
         &self.cells
     }
 
+    /// Shared boundary portals linking adjacent cells.
     #[must_use]
     pub fn portals(&self) -> &[NavmeshPortal] {
         &self.portals
@@ -575,6 +579,7 @@ pub struct NavmeshQuery {
 }
 
 impl NavmeshQuery {
+    /// Pairs start and goal world points; cell membership is resolved at query time.
     #[must_use]
     pub const fn new(start: Point2, goal: Point2) -> Self {
         Self { start, goal }
@@ -691,11 +696,13 @@ impl DynamicNavmeshPortalKey {
         }
     }
 
+    /// Canonical left cell id for this undirected portal key.
     #[must_use]
     pub fn left_cell_id(&self) -> &str {
         &self.left_cell_id
     }
 
+    /// Canonical right cell id for this undirected portal key.
     #[must_use]
     pub fn right_cell_id(&self) -> &str {
         &self.right_cell_id
@@ -1097,6 +1104,7 @@ pub struct DynamicNavmeshQueryExpectation {
 }
 
 impl DynamicNavmeshQueryExpectation {
+    /// Expectation: start is outside every enabled cell.
     #[must_use]
     pub fn invalid_start() -> Self {
         Self {
@@ -1106,6 +1114,7 @@ impl DynamicNavmeshQueryExpectation {
         }
     }
 
+    /// Expectation: goal is outside every enabled cell (start was valid).
     #[must_use]
     pub fn invalid_goal() -> Self {
         Self {
@@ -1115,6 +1124,7 @@ impl DynamicNavmeshQueryExpectation {
         }
     }
 
+    /// Expectation: portal graph connects the given cell ids.
     #[must_use]
     pub fn connected(start_cell_id: impl Into<String>, goal_cell_id: impl Into<String>) -> Self {
         Self {
@@ -1124,6 +1134,7 @@ impl DynamicNavmeshQueryExpectation {
         }
     }
 
+    /// Expectation: both endpoints locate, but no portal path joins their cells.
     #[must_use]
     pub fn no_path(start_cell_id: impl Into<String>, goal_cell_id: impl Into<String>) -> Self {
         Self {

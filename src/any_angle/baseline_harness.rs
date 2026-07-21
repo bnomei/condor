@@ -38,6 +38,7 @@ pub enum BaselineSolverId {
 }
 
 impl BaselineSolverId {
+    /// Report key for this baseline solver (`theta-star`, `anya-certified`, …).
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -48,6 +49,7 @@ impl BaselineSolverId {
         }
     }
 
+    /// Exactness role: standalone candidate, oracle-supervised, or pure oracle.
     #[must_use]
     pub const fn role(self) -> BaselineSolverRole {
         match self {
@@ -57,6 +59,7 @@ impl BaselineSolverId {
         }
     }
 
+    /// Meaning of `visited_nodes` for this solver in baseline reports.
     #[must_use]
     pub const fn visited_nodes_label(self) -> &'static str {
         match self {
@@ -66,6 +69,7 @@ impl BaselineSolverId {
         }
     }
 
+    /// Presentation label for [`Self::role`] in capture tables.
     #[must_use]
     pub const fn solver_role_label(self) -> &'static str {
         match self.role() {
@@ -87,6 +91,7 @@ pub enum BaselineCorpusId {
 }
 
 impl BaselineCorpusId {
+    /// Stable corpus id string used in harness output and report joins.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -135,6 +140,7 @@ pub struct BaselineExactnessSummary {
 }
 
 impl BaselineExactnessSummary {
+    /// Folds one oracle comparison into the aggregate exactness counters.
     pub fn absorb(&mut self, record: &OracleComparisonRecord) {
         self.queries_evaluated += 1;
         if record.reachability_match {

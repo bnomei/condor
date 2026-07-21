@@ -403,26 +403,31 @@ impl Grid {
         }
     }
 
+    /// Column count (cells along x).
     #[must_use]
     pub const fn width(&self) -> usize {
         self.width
     }
 
+    /// Row count (cells along y).
     #[must_use]
     pub const fn height(&self) -> usize {
         self.height
     }
 
+    /// Total cells (`width * height`).
     #[must_use]
     pub fn cell_count(&self) -> usize {
         self.cells.len()
     }
 
+    /// Whether `point` lies inside the grid bounds (walkability is separate).
     #[must_use]
     pub fn contains(&self, point: Point) -> bool {
         self.index_of(point).is_some()
     }
 
+    /// Cell state at `point`, or `None` when out of bounds.
     #[must_use]
     pub fn cell(&self, point: Point) -> Option<Cell> {
         self.index_of(point).map(|index| self.cells[index])

@@ -19,11 +19,13 @@ pub(crate) struct VisibilityGraphCsr {
 }
 
 impl VisibilityGraphCsr {
+    /// Number of directed adjacency entries in CSR storage.
     #[must_use]
     pub fn directed_edge_count(&self) -> usize {
         self.neighbors.len()
     }
 
+    /// Approximate retained heap bytes for offsets, neighbors, and weights.
     #[must_use]
     pub fn retained_bytes(&self) -> usize {
         self.offsets.len() * size_of::<u32>()
@@ -31,6 +33,11 @@ impl VisibilityGraphCsr {
             + self.weights.len() * size_of::<f64>()
     }
 
+    /// Directed neighbors of `node` as `(neighbor_index, edge_weight)` pairs.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `node` is outside `0..node_count` for this CSR.
     pub fn neighbors_of(&self, node: usize) -> impl Iterator<Item = (usize, f64)> + '_ {
         let start = self.offsets[node] as usize;
         let end = self.offsets[node + 1] as usize;

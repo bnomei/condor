@@ -22,6 +22,7 @@ pub struct RowRunIndex {
 }
 
 impl RowRunIndex {
+    /// Indexes maximal open runs on every horizontal vertex row `0..=height`.
     #[must_use]
     pub fn build(grid: &Grid) -> Self {
         let width = grid.width();
@@ -37,6 +38,7 @@ impl RowRunIndex {
         }
     }
 
+    /// Open runs on vertex row `row`, or empty when out of range.
     #[must_use]
     pub fn runs_on_row(&self, row: i32) -> &[RowRun] {
         if row < 0 || row as usize >= self.runs_by_row.len() {
@@ -45,6 +47,7 @@ impl RowRunIndex {
         &self.runs_by_row[row as usize]
     }
 
+    /// Maximal open run containing `point` on its rounded vertex row, if any.
     #[must_use]
     pub fn run_containing(&self, point: Point2) -> Option<RowRun> {
         let row = point.y.round() as i32;
@@ -55,11 +58,13 @@ impl RowRunIndex {
             .find(|run| x + 1e-12 >= run.left && x <= run.right + 1e-12)
     }
 
+    /// Grid height in cells (run rows are `height + 1` vertex lines).
     #[must_use]
     pub const fn height(&self) -> usize {
         self.height
     }
 
+    /// Approximate retained bytes for diagnostics (run storage only).
     #[must_use]
     pub fn bytes(&self) -> usize {
         self.runs_by_row.len() * std::mem::size_of::<Vec<RowRun>>()

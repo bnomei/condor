@@ -12,6 +12,7 @@ pub struct Point {
 }
 
 impl Point {
+    /// Constructs a cell address without bounds checking against a grid.
     #[must_use]
     pub const fn new(x: usize, y: usize) -> Self {
         Self { x, y }
