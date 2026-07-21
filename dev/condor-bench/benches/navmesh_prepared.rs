@@ -1,3 +1,5 @@
+//! Criterion lane: prepared navmesh / TRA* query surfaces.
+
 use std::hint::black_box;
 
 use condor::{

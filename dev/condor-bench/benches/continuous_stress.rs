@@ -1,3 +1,5 @@
+//! Criterion lane: continuous polygonal stress packs (opt-in heavy corpus).
+
 use std::hint::black_box;
 
 use condor::{

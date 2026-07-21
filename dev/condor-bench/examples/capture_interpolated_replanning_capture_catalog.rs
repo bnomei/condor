@@ -1,3 +1,5 @@
+//! Emit the interpolated replanning capture/report catalog as JSON.
+
 use std::{
     env,
     error::Error,
@@ -28,6 +30,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Writes the interpolated replanning capture catalog JSON to `output_path`.
 pub fn capture_catalog(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let rows = InterpolatedReplanningCaptureCatalog::catalog()
         .iter()

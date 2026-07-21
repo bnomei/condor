@@ -1,3 +1,5 @@
+//! Emit the public consumer surface discovery index as JSON.
+
 use std::{
     env,
     error::Error,
@@ -30,6 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Writes the consumer surface index catalog JSON to `output_path`.
 pub fn capture_index(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let rows = ConsumerSurfaceIndex::catalog()
         .iter()

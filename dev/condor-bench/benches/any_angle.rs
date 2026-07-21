@@ -1,3 +1,5 @@
+//! Criterion lane: online any-angle solvers (Theta*, Lazy Theta*, Anya).
+
 use std::hint::black_box;
 
 use condor::{

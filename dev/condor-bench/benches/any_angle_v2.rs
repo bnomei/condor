@@ -1,3 +1,5 @@
+//! Criterion lane: any-angle v2 baseline corpus timing phases.
+
 use std::hint::black_box;
 
 use condor::{

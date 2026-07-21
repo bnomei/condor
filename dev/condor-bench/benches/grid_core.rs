@@ -1,3 +1,5 @@
+//! Criterion lane: static grid Pathfinder suite and hierarchical preprocess.
+
 use std::hint::black_box;
 
 use condor::{

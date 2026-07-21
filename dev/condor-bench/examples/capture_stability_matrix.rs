@@ -1,3 +1,5 @@
+//! Emit the external stability classification matrix as JSON.
+
 use std::{error::Error, fs, path::Path};
 
 use condor_bench::stability_matrix::StabilityMatrix;

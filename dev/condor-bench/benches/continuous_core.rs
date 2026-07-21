@@ -1,3 +1,5 @@
+//! Criterion lane: exact polygonal core solvers (visibility graph, TFS).
+
 use std::hint::black_box;
 
 use condor::{

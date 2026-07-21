@@ -1,3 +1,5 @@
+//! Criterion lane: prepared any-angle v2 build-once / warm-query surface.
+
 use std::hint::black_box;
 
 use condor::{

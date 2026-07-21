@@ -1,3 +1,5 @@
+//! Emit the external-facing public surface audit inventory as JSON.
+
 use std::{
     env,
     error::Error,
@@ -30,6 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Writes the public surface audit inventory JSON to `output_path`.
 pub fn capture_audit(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let rows = PublicSurfaceAudit::catalog()
         .iter()

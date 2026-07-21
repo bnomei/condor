@@ -1,3 +1,5 @@
+//! Emit the pre-release readiness summary over landed readiness packets as JSON.
+
 use std::fs::File;
 use std::path::Path;
 

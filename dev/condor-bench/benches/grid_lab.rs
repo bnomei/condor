@@ -1,3 +1,5 @@
+//! Criterion lane: grid lab packs for exploratory / non-core scenarios.
+
 use std::hint::black_box;
 
 use condor::{

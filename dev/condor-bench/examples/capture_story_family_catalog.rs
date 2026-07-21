@@ -1,3 +1,5 @@
+//! Emit the pathfinding story-family catalog (corpus wave S0) as JSON.
+
 use std::{error::Error, fs, path::Path};
 
 use condor_bench::story_family_catalog::StoryFamilyCatalog;

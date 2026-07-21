@@ -1,3 +1,5 @@
+//! Emit the curated benchmark progress tracker catalog as JSON.
+
 use std::{
     env,
     error::Error,

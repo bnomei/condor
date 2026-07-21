@@ -1,3 +1,5 @@
+//! Emit the public benchmark/capture coverage scorecard as JSON.
+
 use std::{error::Error, fs, path::Path};
 
 use condor_bench::benchmark_scorecard::BenchmarkScorecard;

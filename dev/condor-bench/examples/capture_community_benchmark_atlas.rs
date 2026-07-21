@@ -1,3 +1,5 @@
+//! Emit the community-derived benchmark family atlas as JSON.
+
 use std::{
     env,
     error::Error,
@@ -64,6 +66,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Writes the community benchmark atlas catalog JSON to `output_path`.
 pub fn capture_atlas(output_path: &Path) -> Result<(), Box<dyn Error>> {
     let families = CommunityBenchmarkAtlas::families()
         .iter()
