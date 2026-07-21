@@ -8,7 +8,7 @@ This file freezes the migration contract and tracks milestone progress across th
 - Edition: `2024`
 - Resolver mode today: non-virtual workspace (`resolver = "3"`) with root package plus domain/private members (`crates/core`, `crates/geometry`, `crates/grid`, `crates/navmesh`, `dev/*`, `tools/condor-lab`, `experiments/condor-experiments`)
 - Public root modules in `src/lib.rs`: 35 (`condor_lab` moved to tooling member)
-- Explicit integration-test target ownership: root `condor-pathfinding` => `benchmark_metadata`, `product_surface`, `story`; `condor-grid` => `grid_core`, `any_angle`, `grid_preprocessing`, `replanning`, `mapf`; `condor-geometry` => `continuous`; `condor-navmesh` => `navmesh`
+- Explicit integration-test target ownership: root `condor-pathfinding` => `benchmark_metadata`, `product_surface`, `story`; `condor-pathfinding-grid` => `grid_core`, `any_angle`, `grid_preprocessing`, `replanning`, `mapf`; `condor-pathfinding-geometry` => `continuous`; `condor-pathfinding-navmesh` => `navmesh`
 - Experimental stubs now live in private workspace crate `experiments/condor-experiments`
 
 ## Future package set (0.4.0 target)
@@ -16,10 +16,10 @@ This file freezes the migration contract and tracks milestone progress across th
 Published:
 
 1. `condor-pathfinding` (facade; library `condor`)
-2. `condor-core`
-3. `condor-grid`
-4. `condor-geometry`
-5. `condor-navmesh`
+2. `condor-pathfinding-core`
+3. `condor-pathfinding-grid`
+4. `condor-pathfinding-geometry`
+5. `condor-pathfinding-navmesh`
 
 Private workspace members (`publish = false`):
 

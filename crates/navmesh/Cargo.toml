@@ -1,7 +1,10 @@
 [package]
-name = "condor-navmesh"
-version = "0.1.0"
-edition = "2024"
+name = "condor-pathfinding-navmesh"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 
 [lib]
 name = "condor_navmesh"
@@ -10,10 +13,13 @@ name = "condor_navmesh"
 name = "navmesh"
 path = "../../tests/navmesh.rs"
 
+[features]
+polyanya = ["dep:polyanya"]
+
 [dependencies]
-condor = { version = "0.3.0", path = "../..", package = "condor-pathfinding" }
+polyanya = { version = "0.16.1", default-features = false, optional = true }
 
 [dev-dependencies]
-polyanya = { version = "0.16.1", default-features = false }
+condor = { version = "0.4.0", path = "../..", package = "condor-pathfinding" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

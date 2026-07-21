@@ -1,8 +1,11 @@
 [package]
 name = "condor-harness"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 publish = false
 
 [dependencies]
-condor = { path = "../..", package = "condor-pathfinding" }
+condor = { version = "0.4.0", path = "../..", package = "condor-pathfinding" }

@@ -1,27 +1,7 @@
-#![forbid(unsafe_code)]
+//! Navmesh-domain crate extracted from the monolithic runtime crate.
+//!
+//! This crate is a transitional scaffold. Implementations currently live in the
+//! root facade and are included via path references; this crate owns the physical
+//! module files and will eventually own the implementations directly.
 
-pub use condor::{
-    ChannelSearch, DynamicNavmeshPortalKey, DynamicNavmeshQueryExpectation,
-    DynamicNavmeshQueryOutcomeKind, DynamicNavmeshState, DynamicNavmeshUpdate,
-    DynamicNavmeshUpdateStep, DynamicNavmeshUpdateTrace, DynamicNavmeshUpdateTracePack,
-    DynamicPreparedNavmeshQuery, DynamicPreparedNavmeshQueryMetadata,
-    DynamicPreparedNavmeshQueryResult, DynamicPreparedNavmeshRebuildStatus, Navmesh, NavmeshCell,
-    NavmeshPath, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, NavmeshQueryResult,
-    NavmeshSearchError, NavmeshSearchResult, NavmeshSearchStats, Point2, Polyanya, PreparedNavmesh,
-    PreparedNavmeshBuildError, PreparedNavmeshBuilder, PreparedTRAStar,
-    PreparedTRAStarPortalTransitionCache, PreparedTRAStarWaypointDatabaseAdaptiveLru,
-    PreparedTRAStarWaypointDatabaseCostAwareEviction,
-    PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold,
-    PreparedTRAStarWaypointDatabaseFixedDemotionRule,
-    PreparedTRAStarWaypointDatabaseFixedPromotionRule, PreparedTRAStarWaypointDatabaseLazyQuery,
-    PreparedTRAStarWaypointDatabasePolicyProfile, PreparedTRAStarWaypointDatabaseStatic,
-    PreparedTRAStarWaypointDatabaseTwoTierLru, StaticPreparedNavmesh, StaticPreparedNavmeshBuilder,
-    TAStar, TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
-    TRAStarWaypointDatabaseAdaptiveLruBuilder, TRAStarWaypointDatabaseCostAwareEvictionBuilder,
-    TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
-    TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
-    TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
-    TRAStarWaypointDatabasePolicyProfile, TRAStarWaypointDatabasePolicyProfileBuilder,
-    TRAStarWaypointDatabaseStaticBuilder, TRAStarWaypointDatabaseTwoTierLruBuilder,
-    load_dynamic_navmesh_update_trace_pack,
-};
+#![forbid(unsafe_code)]

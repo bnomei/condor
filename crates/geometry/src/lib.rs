@@ -1,16 +1,7 @@
 //! Geometry-domain crate extracted from the monolithic runtime crate.
 //!
-//! This crate starts as a boundary scaffold before moving polygonal and
-//! visibility/continuous implementations.
+//! This crate is a transitional scaffold. Implementations currently live in the
+//! root facade and are included via path references; this crate owns the physical
+//! module files and will eventually own the implementations directly.
 
 #![forbid(unsafe_code)]
-
-pub use condor::{
-    ContinuousShortestPathMap, NoPathProof, Point2, Polygon, PolygonEndpoint, PolygonPath,
-    PolygonPathBuildError, PolygonPathfinder, PolygonScene, PolygonScenePack, PolygonScenePackKind,
-    PolygonSearchError, PolygonSearchRequest, PolygonSearchResult, PolygonSearchStats,
-    PolygonShortestPathMap, PolygonShortestPathMapBuildError, PolygonShortestPathMapBuilder,
-    PolygonValidationError, PreparedContinuousShortestPathMap, SeparationAxis, TfsDiagnostics,
-    TfsInspection, TopologicalFractureSearch, VisibilityGraph, WorldBounds,
-    load_polygon_scene_pack, load_polygon_scene_stress_pack,
-};

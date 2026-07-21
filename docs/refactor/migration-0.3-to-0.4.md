@@ -5,14 +5,14 @@ This guide tracks the migration boundary that landed so far while preserving the
 ## What changed
 
 - New workspace domain crates:
-  - `crates/core` (`condor-core`)
-  - `crates/geometry` (`condor-geometry`)
-  - `crates/grid` (`condor-grid`)
-  - `crates/navmesh` (`condor-navmesh`)
+  - `crates/core` (`condor-pathfinding-core`)
+  - `crates/geometry` (`condor-pathfinding-geometry`)
+  - `crates/grid` (`condor-pathfinding-grid`)
+  - `crates/navmesh` (`condor-pathfinding-navmesh`)
 - Root integration-target ownership was narrowed:
-  - `condor-grid` now owns: `grid_core`, `grid_preprocessing`, `any_angle`, `replanning`, `mapf`
-  - `condor-geometry` now owns: `continuous`
-  - `condor-navmesh` now owns: `navmesh`
+  - `condor-pathfinding-grid` now owns: `grid_core`, `grid_preprocessing`, `any_angle`, `replanning`, `mapf`
+  - `condor-pathfinding-geometry` now owns: `continuous`
+  - `condor-pathfinding-navmesh` now owns: `navmesh`
   - root `condor-pathfinding` keeps: `benchmark_metadata`, `product_surface`, `story`
 - Core geometry and grid implementation files were relocated under domain crates and wired back through root `#[path = ...]` compatibility modules.
 
