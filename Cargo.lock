@@ -380,6 +380,13 @@ name = "condor-experiments"
 version = "0.1.0"
 
 [[package]]
+name = "condor-geometry"
+version = "0.1.0"
+dependencies = [
+ "condor-core",
+]
+
+[[package]]
 name = "condor-harness"
 version = "0.1.0"
 dependencies = [

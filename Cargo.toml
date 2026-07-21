@@ -19,6 +19,7 @@ autobenches = false
 resolver = "3"
 members = [
     "crates/core",
+    "crates/geometry",
     "dev/condor-bench",
     "dev/condor-harness",
     "experiments/condor-experiments",

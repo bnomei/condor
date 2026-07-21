@@ -1,0 +1,10 @@
+[package]
+name = "condor-geometry"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "condor_geometry"
+
+[dependencies]
+condor-core = { path = "../core" }
