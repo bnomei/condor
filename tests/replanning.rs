@@ -16,8 +16,6 @@ mod field_d_star_partial_path_v0;
 mod field_d_star_v0;
 #[path = "interpolated_replanning_foundation_v0.rs"]
 mod interpolated_replanning_foundation_v0;
-#[path = "interpolated_replanning_shared_result_surface_v0.rs"]
-mod interpolated_replanning_shared_result_surface_v0;
 #[path = "moving_goal_replanning_foundation_v0.rs"]
 mod moving_goal_replanning_foundation_v0;
 #[path = "partial_path_replanning_foundation_v0.rs"]

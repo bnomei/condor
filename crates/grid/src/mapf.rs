@@ -845,3 +845,107 @@ impl<'de> Deserialize<'de> for MapfObjective {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starter_planner_reports_explicit_bounded_failure() {
+        let problem = MapfProblem {
+            problem_id: "starter-bounded-failure".to_string(),
+            grid: Grid::new(3, 1).expect("grid dimensions are valid"),
+            agents: vec![MapfAgent::new("alpha", Point::new(0, 0), Point::new(2, 0))],
+            objective: MapfObjective::SumOfCosts,
+        };
+
+        let result = MapfStarterPlanner::new(1).plan(&problem);
+        assert!(!result.is_solved());
+        assert!(result.solved_plan().is_none());
+        assert!(
+            result
+                .partial_plan()
+                .expect("failed result carries partial plan")
+                .agent_paths
+                .is_empty()
+        );
+        match result.outcome {
+            MapfStarterPlannerOutcome::Failed {
+                reason:
+                    MapfStarterPlannerFailure::NoPathWithinHorizon {
+                        agent_id,
+                        max_timesteps,
+                    },
+                partial_plan,
+            } => {
+                assert_eq!(agent_id, "alpha");
+                assert_eq!(max_timesteps, 1);
+                assert!(partial_plan.agent_paths.is_empty());
+            }
+            other => panic!("expected bounded no-path failure, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn starter_planner_reports_invalid_start_for_blocked_start_cell() {
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        grid.set_cell(Point::new(0, 0), Cell::Blocked)
+            .expect("grid edit should succeed");
+        let problem = MapfProblem {
+            problem_id: "starter-invalid-start".to_string(),
+            grid,
+            agents: vec![MapfAgent::new("alpha", Point::new(0, 0), Point::new(2, 0))],
+            objective: MapfObjective::SumOfCosts,
+        };
+
+        match MapfStarterPlanner::new(64).plan(&problem).outcome {
+            MapfStarterPlannerOutcome::Failed {
+                reason: MapfStarterPlannerFailure::InvalidStart { agent_id, point },
+                ..
+            } => {
+                assert_eq!(agent_id, "alpha");
+                assert_eq!(point, Point::new(0, 0));
+            }
+            other => panic!("expected invalid-start failure, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn starter_planner_reports_invalid_goal_for_blocked_goal_cell() {
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        grid.set_cell(Point::new(2, 0), Cell::Blocked)
+            .expect("grid edit should succeed");
+        let problem = MapfProblem {
+            problem_id: "starter-invalid-goal".to_string(),
+            grid,
+            agents: vec![MapfAgent::new("alpha", Point::new(0, 0), Point::new(2, 0))],
+            objective: MapfObjective::SumOfCosts,
+        };
+
+        match MapfStarterPlanner::new(64).plan(&problem).outcome {
+            MapfStarterPlannerOutcome::Failed {
+                reason: MapfStarterPlannerFailure::InvalidGoal { agent_id, point },
+                ..
+            } => {
+                assert_eq!(agent_id, "alpha");
+                assert_eq!(point, Point::new(2, 0));
+            }
+            other => panic!("expected invalid-goal failure, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn starter_planner_saturates_unbounded_horizon() {
+        let planner = MapfStarterPlanner::new(usize::MAX);
+        assert_eq!(planner.max_timesteps(), MapfStarterPlanner::MAX_TIMESTEPS);
+
+        let problem = MapfProblem {
+            problem_id: "starter-unbounded-horizon".to_string(),
+            grid: Grid::new(5, 5).expect("grid dimensions are valid"),
+            agents: vec![MapfAgent::new("alpha", Point::new(0, 0), Point::new(4, 4))],
+            objective: MapfObjective::SumOfCosts,
+        };
+
+        assert!(planner.plan(&problem).is_solved());
+    }
+}

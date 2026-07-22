@@ -339,5 +339,42 @@ mod tests {
             plus.as_ref().expect("valid search request").cost(),
             jps.as_ref().expect("valid search request").cost()
         );
+        assert_eq!(prepared.metadata().builder_name, "jps-plus");
+        assert_eq!(PreparedJpsPlus::builder().name(), "jps-plus");
+    }
+
+    #[test]
+    fn jps_plus_matches_astar_and_online_jps_on_weighted_corridor() {
+        use crate::Cell;
+
+        let mut grid = Grid::new(8, 3).expect("grid dimensions are valid");
+        for x in 0..8 {
+            grid.set_cell(Point::new(x, 0), Cell::Blocked)
+                .expect("top corridor wall should be valid");
+            grid.set_cell(Point::new(x, 2), Cell::Blocked)
+                .expect("bottom corridor wall should be valid");
+        }
+        grid.set_traversal_cost(Point::new(3, 1), 5)
+            .expect("weighted corridor cost should be valid");
+
+        let prepared = JpsPlusBuilder::new()
+            .preprocess(&grid)
+            .expect("weighted grid should preprocess");
+        let request = SearchRequest::new(Point::new(0, 1), Point::new(7, 1));
+        let plus = prepared.search(request).expect("valid search request");
+        let astar = AStar.search(&grid, request).expect("valid search request");
+        let jps = JumpPointSearch
+            .search(&grid, request)
+            .expect("valid search request");
+
+        assert!(plus.is_found());
+        assert_eq!(
+            plus.path().map(|path| path.cost()),
+            astar.path().map(|path| path.cost())
+        );
+        assert_eq!(
+            plus.path().map(|path| path.cost()),
+            jps.path().map(|path| path.cost())
+        );
     }
 }

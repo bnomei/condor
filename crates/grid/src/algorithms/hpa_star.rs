@@ -542,3 +542,140 @@ impl PartialOrd for AbstractHeapEntry {
         Some(self.cmp(other))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{AStar, Cell, Pathfinder, PreparedGridSearch, PreprocessedGridBuilder};
+
+    #[test]
+    fn neutral_adapter_preprocesses_through_the_preprocessed_contract() {
+        let mut grid = Grid::new(6, 4).expect("grid dimensions are valid");
+        grid.set_cell(Point::new(1, 1), Cell::Blocked)
+            .expect("point is in bounds");
+        grid.set_cell(Point::new(4, 2), Cell::Blocked)
+            .expect("point is in bounds");
+
+        let builder = HPAStarBuilder::new(3).expect("cluster size is positive");
+        let prepared = <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(&builder, &grid)
+            .expect("HPA* should preprocess through neutral contract");
+
+        assert_eq!(
+            <HPAStarBuilder as PreprocessedGridBuilder>::name(&builder),
+            "hpa-star"
+        );
+        assert_eq!(PreparedGridSearch::name(&prepared), "hpa-star");
+        let metadata = *prepared.metadata();
+        assert_eq!(metadata.builder_name, "hpa-star");
+        assert_eq!(metadata.query_algorithm, "hpa-star");
+        assert_eq!(metadata.width, 6);
+        assert_eq!(metadata.height, 4);
+        assert_eq!(metadata.cell_count, 24);
+        assert_eq!(metadata.walkable_cell_count, 22);
+        assert_eq!(metadata.blocked_cell_count, 2);
+        assert_eq!(metadata.movement_model, "4-way");
+        assert_eq!(metadata.cost_model, "uniform");
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(5, 3));
+        let result = PreparedGridSearch::search(&prepared, request).expect("valid request");
+        assert!(result.is_found());
+        assert_eq!(*prepared.metadata(), metadata);
+        assert!(result.stats().visited_nodes > 0);
+        let path = result.path().expect("path should exist");
+        assert_eq!(path.start(), request.start);
+        assert_eq!(path.goal(), request.goal);
+        assert!(prepared.grid().path_is_walkable(path.steps()));
+    }
+
+    #[test]
+    fn neutral_adapter_matches_the_hierarchical_entrypoint() {
+        let grid = Grid::new(7, 3).expect("grid dimensions are valid");
+        let request = SearchRequest::new(Point::new(0, 1), Point::new(6, 1));
+        let builder = HPAStarBuilder::new(2).expect("cluster size is positive");
+
+        let neutral = <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(&builder, &grid)
+            .expect("HPA* should preprocess through neutral contract");
+        let hierarchical = <HPAStarBuilder as HierarchicalGridBuilder>::preprocess(&builder, &grid)
+            .expect("HPA* should preprocess through hierarchical contract");
+
+        assert_eq!(
+            PreparedGridSearch::search(&neutral, request),
+            PreparedHierarchicalGrid::search(&hierarchical, request)
+        );
+    }
+
+    #[test]
+    fn neutral_adapter_rejects_weighted_grids_before_reporting_unit_cost_paths() {
+        let mut grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        grid.set_traversal_cost(Point::new(1, 0), 5)
+            .expect("walkable weighted cell should accept positive cost");
+        let builder = HPAStarBuilder::new(1).expect("cluster size is positive");
+
+        let neutral_error =
+            match <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(&builder, &grid) {
+                Ok(_) => panic!("neutral HPA* adapter should reject weighted grids"),
+                Err(error) => error,
+            };
+        assert_eq!(
+            neutral_error,
+            PreprocessedGridBuildError::Hierarchical(HierarchicalGridBuildError::NonUniformCost {
+                point: Point::new(1, 0),
+                cost: 5,
+            })
+        );
+
+        let hierarchical_error =
+            match <HPAStarBuilder as HierarchicalGridBuilder>::preprocess(&builder, &grid) {
+                Ok(_) => panic!("hierarchical HPA* builder should reject weighted grids"),
+                Err(error) => error,
+            };
+        assert_eq!(
+            hierarchical_error,
+            HierarchicalGridBuildError::NonUniformCost {
+                point: Point::new(1, 0),
+                cost: 5,
+            }
+        );
+    }
+
+    #[test]
+    fn neutral_adapter_returns_normal_not_found_result() {
+        let mut grid = Grid::new(5, 1).expect("grid dimensions are valid");
+        grid.set_cell(Point::new(2, 0), Cell::Blocked)
+            .expect("point is in bounds");
+
+        let builder = HPAStarBuilder::new(2).expect("cluster size is positive");
+        let prepared = <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(&builder, &grid)
+            .expect("HPA* should preprocess through neutral contract");
+        let result = PreparedGridSearch::search(
+            &prepared,
+            SearchRequest::new(Point::new(0, 0), Point::new(4, 0)),
+        )
+        .expect("valid request");
+
+        assert!(!result.is_found());
+        assert!(result.path().is_none());
+        assert_eq!(result.path().map(|path| path.cost()), None);
+    }
+
+    #[test]
+    fn neutral_adapter_preserves_the_online_pathfinder_surface() {
+        let grid = Grid::new(3, 1).expect("grid dimensions are valid");
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let online = AStar.search(&grid, request).expect("valid request");
+        let prepared = <HPAStarBuilder as PreprocessedGridBuilder>::preprocess(
+            &HPAStarBuilder::new(1).expect("cluster size is positive"),
+            &grid,
+        )
+        .expect("HPA* should preprocess through neutral contract");
+        let prepared_result =
+            PreparedGridSearch::search(&prepared, request).expect("valid request");
+
+        assert!(online.is_found());
+        assert!(prepared_result.is_found());
+        assert_eq!(
+            online.path().map(|path| path.cost()),
+            prepared_result.path().map(|path| path.cost())
+        );
+    }
+}

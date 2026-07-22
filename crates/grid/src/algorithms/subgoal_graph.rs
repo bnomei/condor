@@ -453,4 +453,34 @@ mod tests {
             exact.as_ref().expect("valid search request").cost()
         );
     }
+
+    #[test]
+    fn subgoal_graph_rejects_weighted_grids() {
+        let mut grid = Grid::new(4, 3).expect("grid dimensions are valid");
+        grid.set_traversal_cost(Point::new(1, 1), 3)
+            .expect("cost should be valid");
+
+        let error = SubgoalGraphBuilder
+            .preprocess(&grid)
+            .expect_err("weighted grid should fail");
+        assert!(error.to_string().contains("uniform"));
+    }
+
+    #[test]
+    fn subgoal_graph_queries_an_immutable_snapshot() {
+        let mut grid = Grid::new(5, 1).expect("grid dimensions are valid");
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 0));
+        let prepared = SubgoalGraphBuilder
+            .preprocess(&grid)
+            .expect("preprocess should succeed");
+        grid.set_cell(Point::new(2, 0), Cell::Blocked)
+            .expect("cell should be in bounds");
+
+        let prepared_result = prepared.search(request).expect("valid search request");
+        let changed = AStar.search(&grid, request).expect("valid search request");
+
+        assert!(prepared_result.is_found());
+        assert_eq!(prepared_result.path().map(|path| path.cost()), Some(4));
+        assert!(!changed.is_found());
+    }
 }

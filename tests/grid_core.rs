@@ -6,10 +6,6 @@
 mod correctness_fixture_pack_v0;
 #[path = "flow_field_foundation_v0.rs"]
 mod flow_field_foundation_v0;
-#[path = "grid_construction_v0.rs"]
-mod grid_construction_v0;
-#[path = "grid_reachability_v0.rs"]
-mod grid_reachability_v0;
 #[path = "jps_plus_v0.rs"]
 mod jps_plus_v0;
 #[path = "subgoal_graph_foundation_v0.rs"]

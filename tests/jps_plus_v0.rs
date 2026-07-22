@@ -5,9 +5,8 @@
 mod capture_jps_plus_report;
 
 use condor::{
-    AStar, JpsPlusBuilder, JumpPointSearch, Pathfinder, PreparedGridSearch, PreparedJpsPlus,
-    PreprocessedGridBuilder, SearchRequest, benchmark_scenario_pack::load_story_grid_lab_pack,
-    point::Point,
+    AStar, JpsPlusBuilder, JumpPointSearch, Pathfinder, PreparedGridSearch,
+    PreprocessedGridBuilder, benchmark_scenario_pack::load_story_grid_lab_pack,
 };
 use serde_json::Value;
 use std::{
@@ -77,49 +76,6 @@ fn jps_plus_capture_report_costs_match() {
 fn checked_in_jps_plus_artifact_exists() {
     let path = repository_root().join("artifacts/benchmark-reports/jps-plus-story-v0.json");
     assert!(path.exists(), "run capture_jps_plus_report");
-}
-
-#[test]
-fn jps_plus_open_field_unit() {
-    let grid = condor::Grid::new(16, 16).unwrap();
-    let p = JpsPlusBuilder::new().preprocess(&grid).unwrap();
-    let r = p
-        .search(SearchRequest::new(Point::new(1, 1), Point::new(14, 14)))
-        .expect("request should be valid");
-    assert!(r.is_found());
-    assert_eq!(p.metadata().builder_name, "jps-plus");
-    assert_eq!(PreparedJpsPlus::builder().name(), "jps-plus");
-}
-
-#[test]
-fn jps_plus_matches_astar_on_weighted_corridor() {
-    use condor::{Cell, Grid};
-    let mut grid = Grid::new(8, 3).unwrap();
-    for x in 0..8 {
-        let _ = grid.set_cell(Point::new(x, 0), Cell::Blocked);
-        let _ = grid.set_cell(Point::new(x, 2), Cell::Blocked);
-    }
-    assert_eq!(grid.set_traversal_cost(Point::new(3, 1), 5), Ok(()));
-    let prepared = JpsPlusBuilder::new().preprocess(&grid).unwrap();
-    let request = SearchRequest::new(Point::new(0, 1), Point::new(7, 1));
-    let plus = prepared
-        .search(request)
-        .expect("test request should be valid");
-    let astar = AStar
-        .search(&grid, request)
-        .expect("test request should be valid");
-    let jps = JumpPointSearch
-        .search(&grid, request)
-        .expect("test request should be valid");
-    assert!(plus.is_found());
-    assert_eq!(
-        plus.path().map(|path| path.cost()),
-        astar.path().map(|path| path.cost())
-    );
-    assert_eq!(
-        plus.path().map(|path| path.cost()),
-        jps.path().map(|path| path.cost())
-    );
 }
 
 fn temp(label: &str) -> PathBuf {

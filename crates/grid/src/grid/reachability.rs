@@ -99,7 +99,10 @@ impl GridReachabilityIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Cell;
+    use crate::{
+        AStar, Bfs, BidirectionalBfs, Cell, Dijkstra, JumpPointSearch, Pathfinder,
+        RectangularSymmetryReduction, SearchRequest,
+    };
 
     #[test]
     fn open_field_has_one_component() {
@@ -138,5 +141,59 @@ mod tests {
         let index = GridReachabilityIndex::from_grid(&grid);
         assert_eq!(index.component_id(Point::new(4, 0)), None);
         assert_eq!(index.component_id(Point::new(0, 4)), None);
+    }
+
+    #[test]
+    fn pathfinders_short_circuit_on_disconnected_islands() {
+        let mut grid = Grid::new(10, 10).expect("grid dimensions are valid");
+        for y in 0..10 {
+            grid.set_cell(Point::new(5, y), Cell::Blocked)
+                .expect("wall cell should be valid");
+        }
+        grid.index_reachability();
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(9, 9));
+        let algorithms: Vec<Box<dyn Pathfinder>> = vec![
+            Box::new(Bfs),
+            Box::new(AStar),
+            Box::new(BidirectionalBfs),
+            Box::new(Dijkstra),
+            Box::new(JumpPointSearch),
+            Box::new(RectangularSymmetryReduction),
+        ];
+
+        for algorithm in algorithms {
+            let result = algorithm
+                .search(&grid, request)
+                .expect("test request should be valid");
+            assert!(
+                !result.is_found(),
+                "Algorithm {} should not find a path",
+                algorithm.name()
+            );
+            assert_eq!(
+                result.stats().visited_nodes,
+                0,
+                "Algorithm {} should have 0 visited nodes due to short-circuit",
+                algorithm.name()
+            );
+        }
+    }
+
+    #[test]
+    fn pathfinders_work_normally_when_no_index_present() {
+        let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
+        for x in 0..3 {
+            grid.set_cell(Point::new(x, 1), Cell::Blocked)
+                .expect("wall cell should be valid");
+        }
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
+        let result = AStar
+            .search(&grid, request)
+            .expect("test request should be valid");
+
+        assert!(!result.is_found());
+        assert!(result.stats().visited_nodes > 0);
     }
 }
