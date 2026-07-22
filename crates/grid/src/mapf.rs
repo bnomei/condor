@@ -1,7 +1,6 @@
 //! Multi-agent pathfinding runtime: problem model, planner, and validation.
 //!
-//! Fixture provenance and embedded pack materialization remain in the facade
-//! adapter during the transitional corpus migration.
+//! Fixture provenance and embedded pack materialization live in the harness.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 

@@ -1,6 +1,6 @@
 //! Fixture-free direct grid-owner smoke and weighted-cost contract checks.
 
-use condor::{AStar, Grid, Pathfinder, Point, SearchRequest};
+use condor_grid::{AStar, Grid, Pathfinder, Point, SearchRequest};
 
 #[path = "grid_core/weighted_costs.rs"]
 mod weighted_costs;

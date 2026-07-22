@@ -36,6 +36,7 @@ pub use any_angle::{
     AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,
     AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, has_line_of_sight,
 };
+pub use condor_core::Point2;
 pub use flow_field::{FlowDirection, FlowFieldBuildError, FlowFieldBuilder, PreparedFlowField};
 pub use grid::{Cell, Grid, GridBuildError, GridBuilder, GridEditError, GridStorage};
 pub use hierarchical::{

@@ -15,16 +15,19 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{FieldDStar, Grid, InterpolatedGridReplanner, replanning::InterpolatedSearchRequest};
+//! use condor_grid::{
+//!     algorithms::field_d_star::FieldDStar, Grid, InterpolatedGridReplanner,
+//!     InterpolatedSearchRequest, InterpolatedSearchResult, Point2,
+//! };
 //!
 //! let mut replanner = FieldDStar::new();
 //! let grid = Grid::new(3, 3).expect("grid dimensions are valid");
 //! let request = InterpolatedSearchRequest::new(
-//!     condor::polygonal::Point2::new(0.5, 0.5),
-//!     condor::polygonal::Point2::new(2.5, 2.5),
+//!     Point2::new(0.5, 0.5),
+//!     Point2::new(2.5, 2.5),
 //! );
 //! let result = replanner.initialize(&grid, request).expect("request is valid");
-//! assert!(result.expected_kind() != condor::replanning::InterpolatedExpectedKind::InvalidStart);
+//! assert!(result.expected_kind() != condor_grid::InterpolatedExpectedKind::InvalidStart);
 //! ```
 use crate::{
     grid::{Cell, Grid, GridEditError},

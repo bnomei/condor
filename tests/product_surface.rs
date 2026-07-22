@@ -156,6 +156,57 @@ fn grid_facade_reexports_are_owner_types_and_macro() {
 }
 
 #[test]
+fn runtime_grid_facade_paths_are_owner_types() {
+    use std::any::TypeId;
+
+    let any_angle_request: condor_grid::any_angle::AnyAngleSearchRequest =
+        condor::any_angle::AnyAngleSearchRequest::new(
+            condor_grid::Point2::new(0.0, 0.0),
+            condor_grid::Point2::new(1.0, 1.0),
+        );
+    let replanning_request: condor_grid::replanning::InterpolatedSearchRequest =
+        condor::replanning::InterpolatedSearchRequest::new(
+            condor_grid::Point2::new(0.5, 0.5),
+            condor_grid::Point2::new(1.5, 1.5),
+        );
+    let flow_field_builder: condor_grid::flow_field::FlowFieldBuilder =
+        condor::flow_field::FlowFieldBuilder::new();
+    let mapf_objective: condor_grid::mapf::MapfObjective = condor::mapf::MapfObjective::Makespan;
+
+    assert_eq!(
+        TypeId::of::<condor::AnyAnglePath>(),
+        TypeId::of::<condor_grid::AnyAnglePath>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::algorithms::d_star_lite::DStarLite>(),
+        TypeId::of::<condor_grid::algorithms::d_star_lite::DStarLite>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::DStarLite>(),
+        TypeId::of::<condor_grid::algorithms::d_star_lite::DStarLite>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::FieldDStar>(),
+        TypeId::of::<condor_grid::algorithms::field_d_star::FieldDStar>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::FlowFieldBuilder>(),
+        TypeId::of::<condor_grid::flow_field::FlowFieldBuilder>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::MapfProblem>(),
+        TypeId::of::<condor_grid::MapfProblem>(),
+    );
+
+    let _ = (
+        any_angle_request,
+        replanning_request,
+        flow_field_builder,
+        mapf_objective,
+    );
+}
+
+#[test]
 fn static_grid_facade_compatibility_paths_are_owner_types() {
     use std::any::TypeId;
 

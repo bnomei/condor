@@ -19,8 +19,8 @@ packages never depend back on the root `condor-pathfinding` package.
   while its candidates are moved into their production-family modules.
 
 The transitional graph guard records the exact facade edges that remain while
-the other domain slices are extracted. Geometry has no facade dependency after
-its direct-ownership cutover.
+the remaining domain slices are extracted. Geometry and grid have no facade
+dependency after their direct-ownership cutovers.
 
 These rules apply equally to normal, development, build, and target-specific
 dependencies. External registry dependencies are outside this local layering
@@ -28,10 +28,8 @@ contract.
 
 ## Prohibited dependencies
 
-- No domain crate may depend on the root facade, including in
-  `dev-dependencies`.
-- No harness, benchmark, Lab, experiment, or other private workspace member may
-  depend on the root facade.
+- No package may depend on the root facade outside the exact deferred edges
+  accepted by `just architecture-check-transitional`.
 - No local package may add a dependency that points upward or sideways outside
   the allowed list above.
 - New workspace packages require an explicit role in this document and in the

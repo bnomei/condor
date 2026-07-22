@@ -1,7 +1,7 @@
 //! Incremental grid replanning runtime contracts.
 //!
-//! Fixture packs and corpus materialization remain in the facade adapter; this
-//! owner module contains only runtime types, algorithms, and helpers.
+//! Fixture packs and corpus materialization live in the harness; this owner
+//! module contains only runtime types, algorithms, and helpers.
 
 use condor_core::Point2;
 use serde::{Deserialize, Serialize};

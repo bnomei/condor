@@ -1,6 +1,6 @@
 //! Fixture-free direct D* Lite integration smoke.
 
-use condor::{DStarLite, Grid, GridReplanner, Point, SearchRequest};
+use condor_grid::{Grid, GridReplanner, Point, SearchRequest, algorithms::d_star_lite::DStarLite};
 
 #[test]
 fn d_star_lite_initializes_and_replans_an_open_grid() {

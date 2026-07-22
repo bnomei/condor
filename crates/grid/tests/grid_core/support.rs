@@ -1,4 +1,4 @@
-use condor::{Grid, Path, Point, SearchOutcome, SearchStats};
+use condor_grid::{Grid, Path, Point, SearchOutcome, SearchStats};
 
 type GridOutcome = SearchOutcome<Path, SearchStats>;
 

@@ -35,6 +35,5 @@ serde = { version = "1.0", features = ["derive"] }
 thiserror = "2.0.18"
 
 [dev-dependencies]
-condor = { version = "0.4.0", path = "../..", package = "condor-pathfinding" }
 serde_json = "1.0"
 toml = "0.8.23"

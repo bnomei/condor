@@ -1,6 +1,8 @@
 //! Fixture-free owner smoke for the mature any-angle runtime surface.
 
-use condor::{AnyAnglePathfinder, AnyAngleSearchRequest, Grid, LazyThetaStar, Point2, ThetaStar};
+use condor_grid::{
+    AnyAnglePathfinder, AnyAngleSearchRequest, Grid, LazyThetaStar, Point2, ThetaStar,
+};
 
 #[test]
 fn mature_any_angle_solvers_agree_on_an_open_grid() {

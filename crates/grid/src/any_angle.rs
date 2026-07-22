@@ -1,6 +1,7 @@
 //! Runtime any-angle grid types and line-of-sight checks.
 //!
-//! Corpus parsing, fixtures, and baseline orchestration remain in the root facade.
+//! Corpus parsing, fixtures, and baseline orchestration live in the harness;
+//! benchmark capture and reports live in the bench package.
 
 pub(crate) mod geometry;
 

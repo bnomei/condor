@@ -1,4 +1,4 @@
-use condor::{AStar, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
+use condor_grid::{AStar, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 
 #[path = "support.rs"]
 mod support;

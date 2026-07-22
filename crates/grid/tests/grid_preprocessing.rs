@@ -1,6 +1,6 @@
 //! Fixture-free direct prepared-grid integration smoke.
 
-use condor::{
+use condor_grid::{
     Grid, Point, PreparedGridSearch, PreprocessedGridBuilder, SearchRequest, StaticPreparedGrid,
 };
 

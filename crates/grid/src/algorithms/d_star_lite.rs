@@ -13,7 +13,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{DStarLite, Grid, Point, SearchRequest, GridReplanner};
+//! use condor_grid::{algorithms::d_star_lite::DStarLite, Grid, GridReplanner, Point, SearchRequest};
 //!
 //! let mut replanner = DStarLite::default();
 //! let grid = Grid::new(3, 3).expect("grid dimensions are valid");

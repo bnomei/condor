@@ -1,7 +1,7 @@
 //! Same-goal flow / integration field runtime.
 //!
-//! Story-pack materialization remains in the facade adapter during the
-//! extraction; this module owns only the runtime builder and prepared field.
+//! Story-pack materialization lives in the harness; this module owns only the
+//! runtime builder and prepared field.
 
 use std::collections::VecDeque;
 

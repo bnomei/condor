@@ -61,8 +61,14 @@ check-root-lib-all-features:
 test-grid-lib filter="":
     if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features; fi
 
+test-grid-docs:
+    CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --doc --all-features
+
 clippy-grid-lib:
     CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-grid --lib --all-features -- -D warnings
+
+package-grid:
+    CARGO_BUILD_JOBS=2 cargo package -p condor-pathfinding-grid --allow-dirty
 
 test-navmesh-lib filter="":
     if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-navmesh --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-navmesh --lib --all-features; fi

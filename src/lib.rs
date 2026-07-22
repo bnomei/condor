@@ -45,6 +45,7 @@ pub mod algorithms;
 pub mod any_angle;
 pub use condor_geometry::continuous;
 pub mod error;
+pub use condor_grid::flow_field;
 pub use condor_grid::grid;
 pub use condor_grid::hierarchical;
 pub mod mapf;

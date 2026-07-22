@@ -8,7 +8,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{Dijkstra, Grid, Pathfinder, Point, SearchRequest};
+//! use condor_grid::{Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 //!
 //! let grid = Grid::new(5, 1).expect("grid dimensions are valid");
 //! let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 0));

@@ -9,7 +9,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{AStar, Grid, Pathfinder, Point, SearchRequest, Cell};
+//! use condor_grid::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};
 //!
 //! let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
 //! grid.set_cell(Point::new(1, 1), Cell::Blocked)

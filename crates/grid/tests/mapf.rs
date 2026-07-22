@@ -1,6 +1,6 @@
 //! Fixture-free direct MAPF starter-planner smoke.
 
-use condor::{Grid, MapfAgent, MapfObjective, MapfProblem, MapfStarterPlanner, Point};
+use condor_grid::{Grid, MapfAgent, MapfObjective, MapfProblem, MapfStarterPlanner, Point};
 
 #[test]
 fn starter_planner_builds_a_bounded_single_agent_plan() {
