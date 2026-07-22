@@ -366,6 +366,8 @@ version = "0.4.0"
 dependencies = [
  "condor-harness",
  "condor-pathfinding",
+ "condor-pathfinding-core",
+ "condor-pathfinding-geometry",
  "criterion",
  "serde",
  "serde_json",
@@ -380,6 +382,8 @@ name = "condor-harness"
 version = "0.4.0"
 dependencies = [
  "condor-pathfinding",
+ "condor-pathfinding-core",
+ "condor-pathfinding-geometry",
 ]
 
 [[package]]
