@@ -31,7 +31,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("catalogs")
         .join("benchmark-progress-tracker-v0.json")
 }

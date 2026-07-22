@@ -6,7 +6,7 @@ use condor_bench::stability_matrix::StabilityMatrix;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(StabilityMatrix::rows())?;
-    let path = Path::new("artifacts/catalogs/stability-matrix-v0.json");
+    let path = Path::new("target/condor/catalogs/stability-matrix-v0.json");
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }

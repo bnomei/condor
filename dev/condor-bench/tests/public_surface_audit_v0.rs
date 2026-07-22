@@ -156,6 +156,6 @@ fn public_surface_audit_export_shape_remains_parseable() {
     assert_eq!(discovery.category, "discovery");
     assert_eq!(
         discovery.artifact_path.as_deref(),
-        Some("artifacts/catalogs/consumer-surface-index-v0.json")
+        Some("target/condor/catalogs/consumer-surface-index-v0.json")
     );
 }

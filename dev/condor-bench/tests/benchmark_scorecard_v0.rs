@@ -40,7 +40,7 @@ fn benchmark_scorecard_rows_are_stable() {
     assert_eq!(
         repeated_row.artifact_path,
         Some(
-            "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
+            "target/condor/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
         )
     );
     assert_eq!(
@@ -61,7 +61,7 @@ fn benchmark_scorecard_rows_are_stable() {
         .expect("navmesh row missing");
     assert_eq!(
         navmesh_row.artifact_path,
-        Some("artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json")
+        Some("target/condor/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json")
     );
     let dynamic_navmesh_row = rows
         .iter()
@@ -88,7 +88,7 @@ fn benchmark_scorecard_rows_are_stable() {
     assert_eq!(
         community_row.artifact_path,
         Some(
-            "artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json"
+            "target/condor/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json"
         )
     );
     let prepared_baseline_row = rows
@@ -110,7 +110,7 @@ fn benchmark_scorecard_rows_are_stable() {
         .expect("prepared HPA* consumer row missing");
     assert_eq!(
         hpa_consumer_row.artifact_path,
-        Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json")
+        Some("target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json")
     );
     assert!(
         hpa_consumer_row

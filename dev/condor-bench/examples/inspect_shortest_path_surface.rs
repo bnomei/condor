@@ -12,7 +12,7 @@ use condor_grid::{Bfs, Grid, JumpPointSearch, Pathfinder, Point};
 use condor_harness::benchmark_scenario_pack;
 
 const DEFAULT_SCENARIO_ID: &str = "corpus-rooms-84x60";
-const DEFAULT_OUTPUT_DIR: &str = "loops/pathfinding-algorithm-bakeoff/artifacts";
+const DEFAULT_OUTPUT_DIR: &str = "target/condor";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let pack = benchmark_scenario_pack::load_scenario_pack()?;

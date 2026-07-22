@@ -353,7 +353,7 @@ fn capture_interpolated_report(kind: InterpolatedCaptureTarget) -> Result<(), Bo
         traces: trace_reports,
     };
 
-    let output_path = Path::new("artifacts")
+    let output_path = Path::new("target").join("condor")
         .join("benchmark-reports")
         .join(format!("{}-{pack_id}.json", kind.output_stem()));
 
@@ -469,7 +469,7 @@ fn capture_interpolated_moving_goal_report(
         traces: trace_reports,
     };
 
-    let output_path = Path::new("artifacts")
+    let output_path = Path::new("target").join("condor")
         .join("benchmark-reports")
         .join(format!("{}-{pack_id}.json", kind.output_stem()));
 
@@ -606,7 +606,7 @@ fn capture_interpolated_partial_path_report(
         traces: trace_reports,
     };
 
-    let output_path = Path::new("artifacts")
+    let output_path = Path::new("target").join("condor")
         .join("benchmark-reports")
         .join(format!("{}-{pack_id}.json", kind.output_stem()));
 
@@ -747,7 +747,7 @@ fn capture_interpolated_fallback_report(
         traces: trace_reports,
     };
 
-    let output_path = Path::new("artifacts")
+    let output_path = Path::new("target").join("condor")
         .join("benchmark-reports")
         .join(format!("{}-{pack_id}.json", kind.output_stem()));
 
@@ -872,7 +872,7 @@ fn capture_target_from_args() -> CaptureTarget {
 }
 
 fn output_path(algorithm_name: &str, pack_id: &str) -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("benchmark-reports")
         .join(format!("{}-{pack_id}.json", algorithm_name))
 }

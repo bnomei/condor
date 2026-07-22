@@ -54,7 +54,7 @@ pub fn capture_catalog(output_path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("replanning")
         .join("interpolated-replanning-capture-catalog-v0.json")
 }

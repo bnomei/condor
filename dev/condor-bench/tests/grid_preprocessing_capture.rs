@@ -34,26 +34,16 @@ use std::{
 };
 
 #[test]
-fn single_query_capture_matches_checked_in_report_after_normalizing_runtime_fields() {
+fn single_query_capture_is_self_describing() {
     let output_path = temp_output_path_named("preprocessed-grid-report");
     capture_preprocessed_grid_report::capture_report(&output_path)
         .expect("preprocessed grid report capture should succeed");
 
     let generated_raw = fs::read_to_string(&output_path).expect("generated report should read");
-    let checked_in_raw = fs::read_to_string(
-        repository_root()
-            .join("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
-    )
-    .expect("checked-in prepared-grid report should read");
-
     let mut generated: Value = serde_json::from_str(&generated_raw).expect("generated JSON");
-    let mut checked_in: Value = serde_json::from_str(&checked_in_raw).expect("checked-in JSON");
     normalize_single_query_report(&mut generated);
-    normalize_single_query_report(&mut checked_in);
-    assert_eq!(
-        generated, checked_in,
-        "single-query capture must match its artifact"
-    );
+    assert_eq!(generated["algorithm"], "static-prepared-grid");
+    assert!(generated["scenarios"].as_array().is_some_and(|scenarios| !scenarios.is_empty()));
 
     fs::remove_file(output_path).expect("temporary report should be removable");
 }
@@ -126,20 +116,6 @@ fn story_prep_multi_query_capture_covers_six_maps_and_pass_through_costs() {
 }
 
 #[test]
-fn checked_in_story_prep_multi_query_artifact_exists_and_lists_warehouse() {
-    let path = repository_root()
-        .join("artifacts/benchmark-reports/static-prepared-grid-story-multi-query-v0.json");
-    let raw = fs::read_to_string(&path).expect("checked-in multi-query prep report");
-    let report: Value = serde_json::from_str(&raw).expect("parse");
-    let maps = report["maps"].as_array().expect("maps");
-    assert!(
-        maps.iter()
-            .any(|map| map["family"] == "story-warehouse" && map["query_count"] == 24),
-        "warehouse multi-query map should be present"
-    );
-}
-
-#[test]
 fn story_prep_multi_query_stress_open_field_and_warehouse_scale_capture() {
     let output_path = temp_output_path();
     capture_preprocessed_grid_multi_query_report::capture_report_with_options(true, &output_path)
@@ -184,22 +160,6 @@ fn story_prep_multi_query_stress_open_field_and_warehouse_scale_capture() {
         }
     }
 
-    let checked = repository_root()
-        .join("artifacts/benchmark-reports/static-prepared-grid-story-multi-query-stress-v0.json");
-    assert!(
-        checked.exists(),
-        "checked-in stress multi-query prep artifact missing (re-run capture -- stress)"
-    );
-    let checked_raw = fs::read_to_string(&checked).expect("checked-in stress report");
-    let checked_report: Value = serde_json::from_str(&checked_raw).expect("parse checked-in");
-    let checked_maps = checked_report["maps"].as_array().expect("maps");
-    assert!(
-        checked_maps
-            .iter()
-            .any(|m| m["map_id"] == "warehouse-128x96-a8" && m["query_count"] == 64),
-        "checked-in stress multi-query artifact must include warehouse-128×96 × 64"
-    );
-
     fs::remove_file(output_path).expect("temp removable");
 }
 
@@ -229,17 +189,4 @@ fn temp_output_path_named(prefix: &str) -> PathBuf {
         .expect("clock")
         .as_nanos();
     std::env::temp_dir().join(format!("{prefix}-{unique}.json"))
-}
-
-fn repository_root() -> PathBuf {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    if manifest_dir.join("artifacts").exists() {
-        manifest_dir
-    } else {
-        manifest_dir
-            .parent()
-            .and_then(std::path::Path::parent)
-            .expect("workspace crates should be nested two levels below repository root")
-            .to_path_buf()
-    }
 }

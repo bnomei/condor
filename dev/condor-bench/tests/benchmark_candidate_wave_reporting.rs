@@ -11,11 +11,11 @@ use compare_candidate_benchmark_reports::benchmark_report_support::{
 #[test]
 fn comparable_validation_supports_same_algorithm_candidate_waves() {
     let baseline = load_report(&workspace_path(
-        "artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json",
+        "target/condor/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json",
     ))
     .expect("baseline report should load");
     let candidate = load_report(&workspace_path(
-        "artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-c039.json",
+        "target/condor/benchmark-reports/astar-weighted-benchmark-pack-v0-c039.json",
     ))
     .expect("candidate report should load");
 
@@ -34,11 +34,11 @@ fn comparable_validation_supports_same_algorithm_candidate_waves() {
 #[test]
 fn candidate_wave_render_includes_labels_and_algorithm_identity() {
     let baseline = load_report(&workspace_path(
-        "artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json",
+        "target/condor/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json",
     ))
     .expect("baseline report should load");
     let candidate = load_report(&workspace_path(
-        "artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-c039.json",
+        "target/condor/benchmark-reports/astar-weighted-benchmark-pack-v0-c039.json",
     ))
     .expect("candidate report should load");
 
@@ -61,11 +61,11 @@ fn candidate_wave_render_includes_labels_and_algorithm_identity() {
 #[test]
 fn candidate_wave_rejects_mismatched_algorithm_identity() {
     let baseline = load_report(&workspace_path(
-        "artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json",
+        "target/condor/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json",
     ))
     .expect("baseline report should load");
     let candidate = load_report(&workspace_path(
-        "artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
+        "target/condor/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
     ))
     .expect("different algorithm report should load");
 

@@ -18,5 +18,7 @@ mod community_benchmark_atlas_v0;
 mod interpolated_replanning_capture_catalog_v0;
 #[path = "story_family_catalog_v0.rs"]
 mod story_family_catalog_v0;
+#[path = "solver_portfolio_catalog_export_v0.rs"]
+mod solver_portfolio_catalog_export_v0;
 #[path = "weighted_benchmark_capture.rs"]
 mod weighted_benchmark_capture;

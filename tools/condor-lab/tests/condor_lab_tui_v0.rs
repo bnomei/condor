@@ -63,6 +63,14 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
 }
 
 #[test]
+fn lab_model_builds_without_generated_evidence() {
+    let model = CondorLabModel::from_catalogs()
+        .expect("Lab should use runtime catalogs rather than generated evidence files");
+
+    assert!(!model.is_empty());
+}
+
+#[test]
 fn condor_lab_app_navigation_is_pure_and_clamped() {
     let model = CondorLabModel::from_catalogs().expect("lab model should build");
     let mut app = CondorLabApp::new(model);
@@ -119,7 +127,7 @@ fn condor_lab_summary_is_deterministic_and_read_only() {
     assert!(first.contains("status: capture-only"));
     assert!(first.contains("status: covered"));
     assert!(first.contains("provenance:"));
-    assert!(first.contains("artifact: artifacts/"));
+    assert!(first.contains("artifact: target/condor/"));
     assert!(first.contains("command: cargo run --example"));
 }
 

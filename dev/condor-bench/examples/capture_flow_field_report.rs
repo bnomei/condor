@@ -132,7 +132,7 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("benchmark-reports")
         .join("flow-field-story-v0.json")
 }

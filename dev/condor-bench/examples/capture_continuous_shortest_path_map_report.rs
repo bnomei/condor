@@ -2,9 +2,9 @@
 //!
 //! Usage:
 //! ```sh
-//! cargo run --example capture_continuous_shortest_path_map_report
-//! cargo run --example capture_continuous_shortest_path_map_report -- stress
-//! cargo run --example capture_continuous_shortest_path_map_report -- stress path.json
+//! cargo run -p condor-bench --example capture_continuous_shortest_path_map_report
+//! cargo run -p condor-bench --example capture_continuous_shortest_path_map_report -- stress
+//! cargo run -p condor-bench --example capture_continuous_shortest_path_map_report -- stress path.json
 //! ```
 
 use std::{
@@ -15,13 +15,17 @@ use std::{
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
-use condor::{
-    ContinuousShortestPathMap, Point2, PolygonPathfinder, PolygonSearchRequest,
-    PolygonSearchResult, PolygonShortestPathMap, PolygonShortestPathMapBuilder, VisibilityGraph,
-    polygonal::{
-        PolygonSceneFixture, PolygonSceneOracle, PolygonScenePack, load_polygon_scene_pack,
-        load_polygon_scene_stress_pack,
+use condor_geometry::{
+    continuous::{PolygonPathfinder, PolygonSearchResult},
+    polygonal::{Point2, PolygonSearchRequest},
+    shortest_path_map::{
+        ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuilder,
     },
+    visibility_graph::VisibilityGraph,
+};
+use condor_harness::polygonal::{
+    PolygonSceneFixture, PolygonSceneOracle, PolygonScenePack, load_polygon_scene_pack,
+    load_polygon_scene_stress_pack,
 };
 use serde::Serialize;
 
@@ -415,5 +419,8 @@ fn default_output_path(selection: PackSelection) -> PathBuf {
             "continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json"
         }
     };
-    Path::new("artifacts").join("benchmark-reports").join(name)
+    Path::new("target")
+        .join("condor")
+        .join("benchmark-reports")
+        .join(name)
 }

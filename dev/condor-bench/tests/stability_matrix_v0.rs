@@ -73,7 +73,7 @@ fn stability_matrix_values_stable() {
     assert_eq!(repeated_polygon.stability_class, StabilityClass::Supporting);
     assert_eq!(repeated_polygon.entrypoint, "ContinuousShortestPathMap");
     assert!(repeated_polygon.evidence.contains(
-        &"artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
+        &"target/condor/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
     ));
     let repeated_note = repeated_polygon
         .note
@@ -95,7 +95,7 @@ fn stability_matrix_values_stable() {
     assert!(
         benchmark_tracker
             .evidence
-            .contains(&"artifacts/catalogs/benchmark-progress-tracker-v0.json")
+            .contains(&"target/condor/catalogs/benchmark-progress-tracker-v0.json")
     );
     assert!(
         benchmark_tracker

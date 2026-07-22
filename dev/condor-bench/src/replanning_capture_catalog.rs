@@ -129,7 +129,7 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
         stage: InterpolatedReplanningCaptureStage::Foundation,
         capture_target: "interpolated-foundation",
         pack_id: "interpolated-replan-trace-pack-v0-alpha",
-        artifact_path: "artifacts/benchmark-reports/interpolated-replanning-foundation-interpolated-replan-trace-pack-v0-alpha.json",
+        artifact_path: "target/condor/benchmark-reports/interpolated-replanning-foundation-interpolated-replan-trace-pack-v0-alpha.json",
         rationale: "Canonical fixed-goal foundation capture on the landed interpolated replanning lane.",
     },
     InterpolatedReplanningCaptureSurface {
@@ -137,7 +137,7 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
         stage: InterpolatedReplanningCaptureStage::FieldDStar,
         capture_target: "field-d-star",
         pack_id: "interpolated-replan-trace-pack-v0-alpha",
-        artifact_path: "artifacts/benchmark-reports/field-d-star-interpolated-replan-trace-pack-v0-alpha.json",
+        artifact_path: "target/condor/benchmark-reports/field-d-star-interpolated-replan-trace-pack-v0-alpha.json",
         rationale: "Canonical direct FieldDStar fixed-goal capture on the landed interpolated replanning lane.",
     },
     InterpolatedReplanningCaptureSurface {
@@ -145,7 +145,7 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
         stage: InterpolatedReplanningCaptureStage::Foundation,
         capture_target: "moving-goal-foundation",
         pack_id: "interpolated-moving-goal-replan-trace-pack-v0-alpha",
-        artifact_path: "artifacts/benchmark-reports/moving-goal-foundation-interpolated-moving-goal-replan-trace-pack-v0-alpha.json",
+        artifact_path: "target/condor/benchmark-reports/moving-goal-foundation-interpolated-moving-goal-replan-trace-pack-v0-alpha.json",
         rationale: "Canonical mutable-goal foundation capture on the landed interpolated replanning lane.",
     },
     InterpolatedReplanningCaptureSurface {
@@ -153,7 +153,7 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
         stage: InterpolatedReplanningCaptureStage::FieldDStar,
         capture_target: "field-d-star-moving-goal",
         pack_id: "interpolated-moving-goal-replan-trace-pack-v0-alpha",
-        artifact_path: "artifacts/benchmark-reports/field-d-star-moving-goal-interpolated-moving-goal-replan-trace-pack-v0-alpha.json",
+        artifact_path: "target/condor/benchmark-reports/field-d-star-moving-goal-interpolated-moving-goal-replan-trace-pack-v0-alpha.json",
         rationale: "Canonical moving-goal FieldDStar capture on the landed interpolated replanning lane.",
     },
     InterpolatedReplanningCaptureSurface {
@@ -161,7 +161,7 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
         stage: InterpolatedReplanningCaptureStage::Foundation,
         capture_target: "partial-path-foundation",
         pack_id: "interpolated-partial-path-replan-trace-pack-v0-alpha",
-        artifact_path: "artifacts/benchmark-reports/partial-path-foundation-interpolated-partial-path-replan-trace-pack-v0-alpha.json",
+        artifact_path: "target/condor/benchmark-reports/partial-path-foundation-interpolated-partial-path-replan-trace-pack-v0-alpha.json",
         rationale: "Canonical partial-path foundation capture on the landed interpolated replanning lane.",
     },
     InterpolatedReplanningCaptureSurface {
@@ -169,7 +169,7 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
         stage: InterpolatedReplanningCaptureStage::FieldDStar,
         capture_target: "field-d-star-partial-path",
         pack_id: "interpolated-partial-path-replan-trace-pack-v0-alpha",
-        artifact_path: "artifacts/benchmark-reports/field-d-star-partial-path-interpolated-partial-path-replan-trace-pack-v0-alpha.json",
+        artifact_path: "target/condor/benchmark-reports/field-d-star-partial-path-interpolated-partial-path-replan-trace-pack-v0-alpha.json",
         rationale: "Canonical partial-path FieldDStar capture on the landed interpolated replanning lane.",
     },
     InterpolatedReplanningCaptureSurface {
@@ -177,7 +177,7 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
         stage: InterpolatedReplanningCaptureStage::Foundation,
         capture_target: "fallback-foundation",
         pack_id: "interpolated-fallback-replan-trace-pack-v0-alpha",
-        artifact_path: "artifacts/benchmark-reports/fallback-foundation-interpolated-fallback-replan-trace-pack-v0-alpha.json",
+        artifact_path: "target/condor/benchmark-reports/fallback-foundation-interpolated-fallback-replan-trace-pack-v0-alpha.json",
         rationale: "Canonical fallback foundation capture on the landed interpolated replanning lane.",
     },
     InterpolatedReplanningCaptureSurface {
@@ -185,7 +185,7 @@ const INTERPOLATED_REPLANNING_CAPTURE_CATALOG: [InterpolatedReplanningCaptureSur
         stage: InterpolatedReplanningCaptureStage::FieldDStar,
         capture_target: "field-d-star-fallback",
         pack_id: "interpolated-fallback-replan-trace-pack-v0-alpha",
-        artifact_path: "artifacts/benchmark-reports/field-d-star-fallback-interpolated-fallback-replan-trace-pack-v0-alpha.json",
+        artifact_path: "target/condor/benchmark-reports/field-d-star-fallback-interpolated-fallback-replan-trace-pack-v0-alpha.json",
         rationale: "Canonical fallback FieldDStar capture on the landed interpolated replanning lane.",
     },
 ];

@@ -125,7 +125,7 @@ pub fn capture_atlas(output_path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("catalogs")
         .join("community-benchmark-atlas-v0.json")
 }

@@ -92,7 +92,7 @@ fn benchmark_progress_tracker_keeps_repeated_query_capture_and_atlas_provenance_
     assert_eq!(
         repeated_capture.artifact_path,
         Some(
-            "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
+            "target/condor/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
         )
     );
     assert_eq!(
@@ -220,7 +220,7 @@ fn capture_benchmark_progress_tracker_writes_canonical_json() {
     assert_eq!(
         repeated_row.evidence.artifact_path.as_deref(),
         Some(
-            "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
+            "target/condor/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json"
         )
     );
     assert_eq!(

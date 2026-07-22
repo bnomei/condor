@@ -142,6 +142,16 @@ test-mapf:
 test-condor-lab:
     CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-lab --test condor_lab_tui_v0
 
+# Generated evidence is deliberately local and ignored. This smoke writes one
+# catalog under target/condor without collecting Criterion measurements.
+smoke-evidence-output:
+    CARGO_BUILD_JOBS=2 cargo run -p condor-bench --example capture_benchmark_scorecard
+
+# Lab builds its snapshot from runtime registries, so a clean clone has no
+# prerequisite generated evidence directory.
+test-condor-lab-empty-evidence:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-lab --test condor_lab_tui_v0 lab_model_builds_without_generated_evidence
+
 test-condor-bench-benchmark-metadata:
     CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test benchmark_metadata
 

@@ -174,7 +174,7 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn default_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("benchmark-reports")
         .join("replan-story-pack-v0.json")
 }

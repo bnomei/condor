@@ -119,7 +119,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         traces,
     };
 
-    let output_path = PathBuf::from("artifacts")
+    let output_path = PathBuf::from("target")
+        .join("condor")
         .join("benchmark-reports")
         .join(format!(
             "dynamic-navmesh-update-foundation-{}.json",

@@ -330,7 +330,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "docs/jps-plus-v0.md",
         example_command: Some("cargo run --example capture_jps_plus_report"),
-        artifact_path: Some("artifacts/benchmark-reports/jps-plus-story-v0.json"),
+        artifact_path: Some("target/condor/benchmark-reports/jps-plus-story-v0.json"),
     },
     PublicSurfaceAuditRow {
         surface_name: "FlowFieldBuilder",
@@ -340,7 +340,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "docs/flow-field-foundation-v0.md",
         example_command: Some("cargo run --example capture_flow_field_report"),
-        artifact_path: Some("artifacts/benchmark-reports/flow-field-story-v0.json"),
+        artifact_path: Some("target/condor/benchmark-reports/flow-field-story-v0.json"),
     },
     PublicSurfaceAuditRow {
         surface_name: "RectangularSymmetryReduction",
@@ -480,7 +480,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/solver_portfolio.rs",
         primary_doc_path: "docs/solver-portfolio-integration-guide-v0.md",
         example_command: Some("cargo run --example solver_portfolio_catalog"),
-        artifact_path: Some("artifacts/solver-portfolios/solver-portfolio-catalog-v0.json"),
+        artifact_path: Some("target/condor/solver-portfolios/solver-portfolio-catalog-v0.json"),
     },
     PublicSurfaceAuditRow {
         surface_name: "Solver portfolio integration guide",
@@ -500,7 +500,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "dev/condor-bench/src/consumer_surface_index.rs",
         primary_doc_path: "docs/consumer-surface-index-v0.md",
         example_command: Some("cargo run -p condor-bench --example capture_consumer_surface_index"),
-        artifact_path: Some("artifacts/catalogs/consumer-surface-index-v0.json"),
+        artifact_path: Some("target/condor/catalogs/consumer-surface-index-v0.json"),
     },
     PublicSurfaceAuditRow {
         surface_name: "condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
@@ -512,7 +512,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         example_command: Some(
             "cargo run -p condor-bench --example capture_interpolated_replanning_capture_catalog",
         ),
-        artifact_path: Some("artifacts/replanning/interpolated-replanning-capture-catalog-v0.json"),
+        artifact_path: Some("target/condor/replanning/interpolated-replanning-capture-catalog-v0.json"),
     },
 ];
 

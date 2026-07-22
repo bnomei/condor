@@ -24,6 +24,8 @@ fn capture_solver_portfolio_catalog_writes_canonical_json() {
         .args([
             "run",
             "--quiet",
+            "-p",
+            "condor-bench",
             "--example",
             "capture_solver_portfolio_catalog",
             "--",

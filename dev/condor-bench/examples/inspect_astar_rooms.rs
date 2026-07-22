@@ -15,7 +15,7 @@ use condor_harness::{
 };
 
 const DEFAULT_SCENARIO_ID: &str = "corpus-rooms-84x60";
-const DEFAULT_OUTPUT_DIR: &str = "loops/pathfinding-algorithm-bakeoff/artifacts";
+const DEFAULT_OUTPUT_DIR: &str = "target/condor";
 
 #[derive(Clone, Copy)]
 enum ScenarioPackSelection {

@@ -12,11 +12,11 @@ use condor_bench::benchmark_report_support::load_report;
 use condor_harness::benchmark_scenario_pack;
 
 const DEFAULT_SCENARIO_ID: &str = "weighted-warehouse-lanes-24x18";
-const DEFAULT_OUTPUT_DIR: &str = "loops/pathfinding-algorithm-bakeoff/artifacts";
+const DEFAULT_OUTPUT_DIR: &str = "target/condor";
 const ASTAR_REPORT_PATH: &str =
-    "artifacts/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json";
+    "target/condor/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json";
 const DIJKSTRA_REPORT_PATH: &str =
-    "artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json";
+    "target/condor/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let pack = benchmark_scenario_pack::load_weighted_scenario_pack()?;

@@ -65,7 +65,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Static grid search (AStar/Bfs)",
         coverage_status: CoverageStatus::Covered,
-        artifact_path: Some("artifacts/benchmark-reports/astar-scenario-pack-v0-alpha.json"),
+        artifact_path: Some("target/condor/benchmark-reports/astar-scenario-pack-v0-alpha.json"),
         capture_target: None,
         gap_note: None,
         rationale: "Uniform grid scenario pack keeps AStar/BFS on record for static pathfinding.",
@@ -73,7 +73,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Story grid lab pack (AStar multi-query families)",
         coverage_status: CoverageStatus::Covered,
-        artifact_path: Some("artifacts/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json"),
+        artifact_path: Some("target/condor/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json"),
         capture_target: None,
         gap_note: None,
         rationale: "Wall-clock Criterion on story-grid-lab-pack-v0-alpha (152 scenarios: 120 lab + 32 stress open-field-128). Expansion gates remain CI; recapture with CONDOR_STORY_STRESS=1 CONDOR_BENCH_PACKS=story-grid.",
@@ -82,7 +82,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Story weighted lab pack (Dijkstra multi-query)",
         coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
-            "artifacts/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json",
+            "target/condor/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json",
         ),
         capture_target: None,
         gap_note: None,
@@ -92,7 +92,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Weighted grid search (Dijkstra)",
         coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
-            "artifacts/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
+            "target/condor/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
         ),
         capture_target: None,
         gap_note: None,
@@ -102,7 +102,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Community-derived grid stress pack (AStar)",
         coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
-            "artifacts/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json",
+            "target/condor/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json",
         ),
         capture_target: None,
         gap_note: None,
@@ -112,7 +112,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Any-angle grid paths (Anya)",
         coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
-            "artifacts/benchmark-reports/anya-any-angle-hand-authored-benchmark.json",
+            "target/condor/benchmark-reports/anya-any-angle-hand-authored-benchmark.json",
         ),
         capture_target: None,
         gap_note: None,
@@ -122,7 +122,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Exact polygonal scenes (VisibilityGraph)",
         coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
-            "artifacts/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
+            "target/condor/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
         ),
         capture_target: None,
         gap_note: None,
@@ -132,7 +132,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Continuous stress pack (VisibilityGraph)",
         coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
-            "artifacts/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
+            "target/condor/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
         ),
         capture_target: None,
         gap_note: None,
@@ -142,7 +142,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Continuous stress pack (TopologicalFractureSearch)",
         coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
-            "artifacts/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
+            "target/condor/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
         ),
         capture_target: None,
         gap_note: None,
@@ -152,11 +152,11 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Repeated polygonal fixed-source queries",
         coverage_status: CoverageStatus::CaptureOnly,
         artifact_path: Some(
-            "artifacts/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
+            "target/condor/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
         ),
         capture_target: Some("capture_continuous_shortest_path_map_report"),
         gap_note: Some(
-            "Starter pack capture is primary; stress multi-goal artifact also published at continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json (cargo run --example capture_continuous_shortest_path_map_report -- stress). Criterion-backed SPM coverage remains deferred.",
+            "Starter pack capture is primary; stress multi-goal artifact also published at continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json (cargo run -p condor-bench --example capture_continuous_shortest_path_map_report -- stress). Criterion-backed SPM coverage remains deferred.",
         ),
         rationale: "ContinuousShortestPathMap has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse on starter pack and stress repeated-query-static (4 goals, shared source).",
     },
@@ -164,7 +164,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Exact navmesh routing (TRAStarBuilder/TA*)",
         coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
-            "artifacts/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json",
+            "target/condor/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json",
         ),
         capture_target: None,
         gap_note: None,
@@ -181,7 +181,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Dynamic grid replanning (D* Lite capture)",
         coverage_status: CoverageStatus::CaptureOnly,
-        artifact_path: Some("artifacts/benchmark-reports/replan-story-pack-v0.json"),
+        artifact_path: Some("target/condor/benchmark-reports/replan-story-pack-v0.json"),
         capture_target: Some("capture_replan_story_report"),
         gap_note: Some(
             "replan-story-pack-v0: cost match always; off-path local-block expansion win ≥50%; on-path open-field may expand more than A*; CaptureOnly.",
@@ -199,7 +199,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Prepared static grid baseline (StaticPreparedGrid)",
         coverage_status: CoverageStatus::CaptureOnly,
-        artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        artifact_path: Some("target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json"),
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: Some(
             "Multi-query amortization: static-prepared-grid-story-multi-query-v0.json (lab) and static-prepared-grid-story-multi-query-stress-v0.json (open-field-128 × 32 + warehouse-128×96 × 64).",
@@ -209,7 +209,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Prepared grid subgoal-graph foundation (SubgoalGraphBuilder)",
         coverage_status: CoverageStatus::CaptureOnly,
-        artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        artifact_path: Some("target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json"),
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: Some(
             "Correctness-first foundation; A*-matched costs on story multi-query maps, but lab + S4 stress/scale totals do not justify an acceleration claim (see multi-query lab/stress artifacts).",
@@ -219,7 +219,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Prepared grid HPA* consumer (HPAStarBuilder)",
         coverage_status: CoverageStatus::CaptureOnly,
-        artifact_path: Some("artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        artifact_path: Some("target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json"),
         capture_target: Some("capture_preprocessed_grid_report"),
         gap_note: Some(
             "Story multi-query amortization (lab + open-field-128×32 + warehouse-128×96×64); A*-matched costs with full-run entrances (cluster_size=8). Still no acceleration claim.",
@@ -229,7 +229,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Flow field same-goal crowd baseline (FlowFieldBuilder)",
         coverage_status: CoverageStatus::CaptureOnly,
-        artifact_path: Some("artifacts/benchmark-reports/flow-field-story-v0.json"),
+        artifact_path: Some("target/condor/benchmark-reports/flow-field-story-v0.json"),
         capture_target: Some("capture_flow_field_report"),
         gap_note: Some(
             "Build once per goal + N field samples vs N×A*; thesis multi-agent open/warehouse/rooms; anti-thesis N=1. Not MAPF; no automatic acceleration claim.",
@@ -239,7 +239,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Prepared JPS+ cardinal jumps (JpsPlusBuilder)",
         coverage_status: CoverageStatus::CaptureOnly,
-        artifact_path: Some("artifacts/benchmark-reports/jps-plus-story-v0.json"),
+        artifact_path: Some("target/condor/benchmark-reports/jps-plus-story-v0.json"),
         capture_target: Some("capture_jps_plus_report"),
         gap_note: Some(
             "Cost-matched vs A* and online JPS on open/warehouse/maze story groups; 4-way open fields often short jumps — no automatic speed claim.",
@@ -257,7 +257,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Solver portfolio catalog",
         coverage_status: CoverageStatus::Covered,
-        artifact_path: Some("artifacts/solver-portfolios/solver-portfolio-catalog-v0.json"),
+        artifact_path: Some("target/condor/solver-portfolios/solver-portfolio-catalog-v0.json"),
         capture_target: None,
         gap_note: None,
         rationale: "The solver catalog artifact enumerates the current recommendation matrix that the scorecard references.",
@@ -265,7 +265,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Interpolated replanning capture catalog",
         coverage_status: CoverageStatus::Covered,
-        artifact_path: Some("artifacts/replanning/interpolated-replanning-capture-catalog-v0.json"),
+        artifact_path: Some("target/condor/replanning/interpolated-replanning-capture-catalog-v0.json"),
         capture_target: None,
         gap_note: None,
         rationale: "The capture catalog artifact keeps the trace pack matrix explicitly recorded.",

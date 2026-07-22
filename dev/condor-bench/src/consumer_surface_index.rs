@@ -167,8 +167,8 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         kind: ConsumerSurfaceKind::CatalogExport,
         doc_path: "docs/solver-portfolio-catalog-export-v0.md",
         rust_entrypoint: None,
-        example_command: Some("cargo run --example capture_solver_portfolio_catalog"),
-        artifact_path: Some("artifacts/solver-portfolios/solver-portfolio-catalog-v0.json"),
+        example_command: Some("cargo run -p condor-bench --example capture_solver_portfolio_catalog"),
+        artifact_path: Some("target/condor/solver-portfolios/solver-portfolio-catalog-v0.json"),
         rationale: "Canonical machine-readable export surface for the landed solver portfolio catalog.",
     },
     ConsumerSurfaceEntry {
@@ -182,7 +182,7 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         example_command: Some(
             "cargo run -p condor-bench --example capture_interpolated_replanning_capture_catalog",
         ),
-        artifact_path: Some("artifacts/replanning/interpolated-replanning-capture-catalog-v0.json"),
+        artifact_path: Some("target/condor/replanning/interpolated-replanning-capture-catalog-v0.json"),
         rationale: "Stable capture/report catalog over the landed fixed-goal, moving-goal, partial-path, and fallback interpolated replanning surfaces.",
     },
     ConsumerSurfaceEntry {
@@ -196,7 +196,7 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         example_command: Some(
             "cargo run -p condor-bench --example capture_benchmark_progress_tracker",
         ),
-        artifact_path: Some("artifacts/catalogs/benchmark-progress-tracker-v0.json"),
+        artifact_path: Some("target/condor/catalogs/benchmark-progress-tracker-v0.json"),
         rationale: "Static export-first benchmark progress tracker with stable row ids, status labels, and evidence pointers.",
     },
 ];

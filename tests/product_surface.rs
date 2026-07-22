@@ -8,8 +8,6 @@ mod public_invalid_input_boundaries_v0;
 mod quickstart_suite_v0;
 #[path = "solver_portfolio_api_v0.rs"]
 mod solver_portfolio_api_v0;
-#[path = "solver_portfolio_catalog_export_v0.rs"]
-mod solver_portfolio_catalog_export_v0;
 #[path = "solver_portfolio_catalog_v0.rs"]
 mod solver_portfolio_catalog_v0;
 

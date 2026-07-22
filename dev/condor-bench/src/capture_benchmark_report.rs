@@ -1054,7 +1054,8 @@ impl AlgorithmKind {
 
     #[must_use]
     pub fn default_output_path(self, pack_id: &str) -> PathBuf {
-        Path::new("artifacts")
+        Path::new("target")
+            .join("condor")
             .join("benchmark-reports")
             .join(format!("{}-{pack_id}.json", self.name()))
     }

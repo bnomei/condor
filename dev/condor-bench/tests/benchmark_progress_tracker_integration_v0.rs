@@ -67,7 +67,7 @@ fn public_readiness_surfaces_expose_tracker_export() {
     );
     assert_eq!(
         tracker_surface.artifact_path(),
-        Some("artifacts/catalogs/benchmark-progress-tracker-v0.json")
+        Some("target/condor/catalogs/benchmark-progress-tracker-v0.json")
     );
 
     let tracker_stability = StabilityMatrix::rows()
@@ -87,6 +87,6 @@ fn public_readiness_surfaces_expose_tracker_export() {
     assert!(
         tracker_stability
             .evidence
-            .contains(&"artifacts/catalogs/benchmark-progress-tracker-v0.json")
+            .contains(&"target/condor/catalogs/benchmark-progress-tracker-v0.json")
     );
 }

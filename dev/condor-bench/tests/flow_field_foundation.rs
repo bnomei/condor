@@ -62,32 +62,10 @@ fn flow_field_capture_writes_amortization_rows() {
     fs::remove_file(path).ok();
 }
 
-#[test]
-fn checked_in_flow_field_artifact_exists() {
-    let path = repository_root().join("artifacts/benchmark-reports/flow-field-story-v0.json");
-    assert!(
-        path.exists(),
-        "run: cargo run --example capture_flow_field_report"
-    );
-}
-
 fn temp_path(label: &str) -> PathBuf {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
     std::env::temp_dir().join(format!("condor-{label}-{nanos}.json"))
-}
-
-fn repository_root() -> PathBuf {
-    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    if manifest_dir.join("artifacts").exists() {
-        manifest_dir
-    } else {
-        manifest_dir
-            .parent()
-            .and_then(std::path::Path::parent)
-            .expect("workspace crates should be nested two levels below repository root")
-            .to_path_buf()
-    }
 }

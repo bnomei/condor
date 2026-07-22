@@ -6,7 +6,7 @@ use std::path::Path;
 use condor_bench::release_readiness::ReleaseReadiness;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let path = Path::new("artifacts/catalogs/release-readiness-v0.json");
+    let path = Path::new("target/condor/catalogs/release-readiness-v0.json");
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }

@@ -82,7 +82,7 @@ fn run() -> Result<(), String> {
     }
     println!();
 
-    let capture_dir = Path::new("artifacts/benchmark-reports");
+    let capture_dir = Path::new("target/condor/benchmark-reports");
     let required_captures = [
         ("theta-star", BaselineSolverId::ThetaStar),
         ("lazy-theta-star", BaselineSolverId::LazyThetaStar),

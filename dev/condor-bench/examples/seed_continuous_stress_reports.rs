@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    let out_dir = Path::new("artifacts/benchmark-reports");
+    let out_dir = Path::new("target/condor/benchmark-reports");
     fs::create_dir_all(out_dir)?;
     let vg_out = out_dir.join("visibility-graph-polygon-scene-stress-pack-v0-alpha.json");
     let tfs_out =

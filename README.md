@@ -130,7 +130,7 @@ assert_eq!(prepared.metadata().builder_name, "static-prepared-grid");
 ```
 
 Run `cargo run -p condor-bench --example capture_preprocessed_grid_report` to emit
-`artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json`. The
+`target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json`. The
 report labels the pass-through baseline and HPA* consumer lanes separately.
 
 For weighted grids, use the same API and set traversal costs on open cells:
@@ -367,7 +367,7 @@ benchmarks, scorecards, and stability docs.
 For transparency about the current benchmark/report coverage, read
 [`docs/benchmark-scorecard-v0.md`](docs/benchmark-scorecard-v0.md) and run
 [`cargo run -p condor-bench --example capture_benchmark_scorecard`](dev/condor-bench/examples/capture_benchmark_scorecard.rs)
-to emit `artifacts/catalogs/benchmark-scorecard-v0.json`.
+to emit `target/condor/catalogs/benchmark-scorecard-v0.json`.
 
 ### Story packs (S0–S3 lab corpus)
 
@@ -399,12 +399,11 @@ rows, and community-atlas provenance pointers, read
 [`docs/benchmark-progress-tracker-v0.md`](docs/benchmark-progress-tracker-v0.md)
 and run
 [`cargo run -p condor-bench --example capture_benchmark_progress_tracker`](dev/condor-bench/examples/capture_benchmark_progress_tracker.rs)
-to emit `artifacts/catalogs/benchmark-progress-tracker-v0.json`. The tracker
+to emit `target/condor/catalogs/benchmark-progress-tracker-v0.json`. The tracker
 artifact is a versioned JSON object with rows sorted by stable `row_id`,
 structured `evidence` pointers, and a companion schema at
-`artifacts/catalogs/benchmark-progress-tracker-v0.schema.json`. As with the
-other checked-in `artifacts/**` outputs, these files are repository and release
-evidence; `Cargo.toml` excludes them from crate package contents.
+`target/condor/catalogs/benchmark-progress-tracker-v0.schema.json`. These generated
+outputs are local developer evidence and are not part of crate package contents.
 
 MAPF foundation fixtures
 ------------------------
@@ -429,14 +428,14 @@ cargo run -p condor-bench --example capture_mapf_report
 For explicit readiness guidance, read
 [`docs/stability-matrix-v0.md`](docs/stability-matrix-v0.md) and run
 [`cargo run -p condor-bench --example capture_stability_matrix`](dev/condor-bench/examples/capture_stability_matrix.rs)
-to export `artifacts/catalogs/stability-matrix-v0.json`. The matrix clarifies
+to export `target/condor/catalogs/stability-matrix-v0.json`. The matrix clarifies
 which surfaces are stable defaults, which remain watch-only, and which serve
 as supporting discovery assets.
 
 Before declaring a release, read
 [`docs/release-readiness-v0.md`](docs/release-readiness-v0.md) and run
 [`cargo run -p condor-bench --example capture_release_readiness`](dev/condor-bench/examples/capture_release_readiness.rs)
-to regenerate `artifacts/catalogs/release-readiness-v0.json`. That doc and
+to regenerate `target/condor/catalogs/release-readiness-v0.json`. That doc and
 artifact keep the manual pre-release checklist explicit without claiming the
 crate is already published.
 
@@ -477,7 +476,7 @@ currently supports:
 - `any-angle`
 
 Repeated fixed-source polygonal query evidence is captured separately through
-[`examples/capture_continuous_shortest_path_map_report.rs`](examples/capture_continuous_shortest_path_map_report.rs).
+[`dev/condor-bench/examples/capture_continuous_shortest_path_map_report.rs`](dev/condor-bench/examples/capture_continuous_shortest_path_map_report.rs).
 That report records `ContinuousShortestPathMap` preprocessing and repeated query
 results against the polygon scene pack without claiming Criterion-backed
 benchmark coverage for that lane yet.
@@ -545,7 +544,7 @@ graphical playback. See
 - `cargo run -p condor-bench --example capture_benchmark_report -- uniform bfs`
 - `cargo run -p condor-bench --example capture_benchmark_report -- community-derived astar`
 - `cargo run -p condor-bench --example capture_benchmark_report -- atlas astar`
-- `cargo run --example capture_continuous_shortest_path_map_report`
+- `cargo run -p condor-bench --example capture_continuous_shortest_path_map_report`
 - `cargo run -p condor-bench --example capture_benchmark_progress_tracker`
 - `cargo run -p condor-bench --example capture_community_benchmark_atlas`
 - `cargo run -p condor-bench --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`

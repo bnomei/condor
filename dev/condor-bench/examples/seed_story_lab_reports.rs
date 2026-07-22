@@ -37,7 +37,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         )?;
     }
 
-    let out_dir = Path::new("artifacts/benchmark-reports");
+    let out_dir = Path::new("target/condor/benchmark-reports");
     fs::create_dir_all(out_dir)?;
     let grid_out = out_dir.join("astar-story-grid-lab-pack-v0-alpha.json");
     let weighted_out = out_dir.join("dijkstra-story-weighted-lab-pack-v0-alpha.json");

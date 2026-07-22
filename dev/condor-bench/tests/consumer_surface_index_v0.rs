@@ -67,7 +67,7 @@ fn consumer_surface_index_covers_current_packet_set() {
                         "cargo run -p condor-bench --example capture_benchmark_progress_tracker",
                     )
                 && row.artifact_path()
-                    == Some("artifacts/catalogs/benchmark-progress-tracker-v0.json")
+                    == Some("target/condor/catalogs/benchmark-progress-tracker-v0.json")
         }),
         "index should include the benchmark progress tracker export"
     );
@@ -123,7 +123,7 @@ fn capture_consumer_surface_index_writes_json() {
     );
     assert_eq!(
         replanning.artifact_path.as_deref(),
-        Some("artifacts/replanning/interpolated-replanning-capture-catalog-v0.json")
+        Some("target/condor/replanning/interpolated-replanning-capture-catalog-v0.json")
     );
     assert!(
         replanning.example_command.as_deref().is_some_and(
@@ -143,7 +143,7 @@ fn capture_consumer_surface_index_writes_json() {
     );
     assert_eq!(
         benchmark_tracker.artifact_path.as_deref(),
-        Some("artifacts/catalogs/benchmark-progress-tracker-v0.json")
+        Some("target/condor/catalogs/benchmark-progress-tracker-v0.json")
     );
 
     fs::remove_file(output_path).expect("temporary export should be removable");

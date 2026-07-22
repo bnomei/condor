@@ -58,7 +58,7 @@ pub fn capture_audit(output_path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("catalogs")
         .join("public-surface-audit-v0.json")
 }

@@ -29,7 +29,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    let out_dir = Path::new("artifacts/benchmark-reports");
+    let out_dir = Path::new("target/condor/benchmark-reports");
     fs::create_dir_all(out_dir)?;
     let anya_out = out_dir.join("anya-any-angle-hand-authored-benchmark.json");
     let theta_out = out_dir.join("theta-star-any-angle-hand-authored-benchmark.json");

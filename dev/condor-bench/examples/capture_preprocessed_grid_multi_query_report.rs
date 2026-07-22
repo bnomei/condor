@@ -277,13 +277,13 @@ fn capture_lane(
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("benchmark-reports")
         .join("static-prepared-grid-story-multi-query-v0.json")
 }
 
 fn default_stress_output_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("benchmark-reports")
         .join("static-prepared-grid-story-multi-query-stress-v0.json")
 }

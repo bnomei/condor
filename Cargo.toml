@@ -97,13 +97,5 @@ toml = { version = "0.8.23", optional = true }
 condor-pathfinding-core = { workspace = true }
 
 [[example]]
-name = "capture_continuous_shortest_path_map_report"
-required-features = ["polygonal"]
-
-[[example]]
-name = "capture_solver_portfolio_catalog"
-required-features = ["polygonal"]
-
-[[example]]
 name = "quickstart_suite"
 required-features = ["full"]

@@ -126,7 +126,7 @@ fn parse_output_path() -> PathBuf {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("benchmark-reports")
         .join("prepared-any-angle-grid-any-angle-baseline-corpus-v2-alpha.json")
 }

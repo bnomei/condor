@@ -182,7 +182,7 @@ fn hierarchical_scenarios(pack: &BenchmarkScenarioPack) -> Vec<&BenchmarkScenari
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("artifacts")
+    Path::new("target").join("condor")
         .join("benchmark-reports")
         .join("hpa-star-moving-ai-atlas-v0-alpha.json")
 }
