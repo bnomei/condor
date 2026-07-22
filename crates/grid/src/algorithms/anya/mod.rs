@@ -8,6 +8,11 @@
 
 mod diagnostics;
 mod geometry;
+#[allow(
+    dead_code,
+    reason = "private, not-ready candidate retained beside the ordinary Anya family; it may be discarded after evaluation"
+)]
+mod row_interval;
 mod runs;
 mod state;
 mod successors;
@@ -21,13 +26,13 @@ pub use geometry::IntervalKind;
 use crate::{
     Grid,
     algorithms::any_angle_visibility_graph::AnyAngleVisibilityGraphOracle,
+    any_angle::geometry::{approximately_equal, recompute_path_cost},
     any_angle::{
         AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, found,
         not_found,
     },
-    any_angle_geometry::{approximately_equal, recompute_path_cost},
-    polygonal::Point2,
 };
+use condor_core::Point2;
 
 use diagnostics::AnyaDiagnostics as Diagnostics;
 use geometry::{parse_request, segment_legal, validate_path};
@@ -368,21 +373,18 @@ mod tests {
     fn forbidden_pinch_matches_oracle_cost() {
         use crate::{
             algorithms::any_angle_visibility_graph::AnyAngleVisibilityGraphOracle,
-            any_angle::load_any_angle_correctness_pack, any_angle_geometry::approximately_equal,
+            any_angle::geometry::approximately_equal,
         };
 
-        let pack = load_any_angle_correctness_pack().expect("pack");
-        let scenario = pack
-            .scenarios
-            .iter()
-            .find(|s| s.scenario_id == "aa-forbidden-pinch")
-            .expect("pinch scenario");
+        let mut grid = Grid::new(4, 4).expect("grid");
+        for point in [Point::new(1, 1), Point::new(2, 2)] {
+            grid.set_cell(point, Cell::Blocked).expect("block");
+        }
+        let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(3.0, 3.0));
         let oracle = AnyAngleVisibilityGraphOracle
-            .search(&scenario.grid, scenario.request)
+            .search(&grid, request)
             .expect("valid");
-        let result = Anya
-            .search(&scenario.grid, scenario.request)
-            .expect("valid");
+        let result = Anya.search(&grid, request).expect("valid");
 
         assert!(result.is_found());
         let oracle_cost = oracle.path().expect("oracle").cost();

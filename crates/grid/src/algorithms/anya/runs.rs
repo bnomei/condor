@@ -2,9 +2,9 @@
 
 use crate::{
     Grid,
-    any_angle_geometry::{is_endpoint_valid, sampling_segment_is_legal},
-    polygonal::Point2,
+    any_angle::geometry::{is_endpoint_valid, sampling_segment_is_legal},
 };
+use condor_core::Point2;
 
 /// One maximal open interval on a horizontal grid row.
 #[derive(Debug, Clone, Copy, PartialEq)]

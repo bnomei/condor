@@ -42,10 +42,8 @@
 //! ```
 
 pub mod algorithms;
-#[path = "../crates/grid/src/any_angle_impl.rs"]
 pub mod any_angle;
 pub mod any_angle_benchmark_report;
-pub(crate) mod any_angle_geometry;
 pub mod atlas;
 pub mod benchmark_capture;
 pub mod benchmark_scenario_pack;
@@ -63,8 +61,7 @@ pub use condor_grid::path;
 pub use condor_grid::point;
 pub mod polyanya;
 pub mod polygonal;
-#[path = "../crates/grid/src/prepared_any_angle_impl.rs"]
-pub mod prepared_any_angle;
+pub use condor_grid::prepared_any_angle;
 pub use condor_grid::preprocessed_grid;
 #[path = "../crates/grid/src/replanning_impl.rs"]
 pub mod replanning;

@@ -1,7 +1,7 @@
 //! Build-once / query-many exact any-angle visibility graph for static grids.
 //!
 //! [`PreparedAnyAngleGridBuilder`] preprocesses the oracle-equivalent static graph
-//! over [`retained_visibility_vertices`](crate::any_angle_geometry::retained_visibility_vertices).
+//! over [`retained_visibility_vertices`](crate::any_angle::geometry::retained_visibility_vertices).
 //! Each query overlays start/goal visibility edges locally without mutating the
 //! prepared CSR snapshot.
 
@@ -12,16 +12,16 @@ use crate::{
         build_visibility_csr, elide_collinear_points, node_index, path_endpoints_match_request,
         run_dijkstra_csr_with_overlay,
     },
-    any_angle::{
-        AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
-    },
-    any_angle_geometry::{
+    any_angle::geometry::{
         approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
         retained_visibility_vertices, segment_is_legal, validated_any_angle_path,
     },
-    polygonal::Point2,
+    any_angle::{
+        AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
+    },
     search::SearchOutcome,
 };
+use condor_core::Point2;
 
 /// Maximum prepared visibility nodes supported by the v0 repeated-query lane.
 ///

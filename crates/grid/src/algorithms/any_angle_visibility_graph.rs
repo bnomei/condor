@@ -11,17 +11,17 @@ use crate::{
         elide_collinear_points, elide_collinear_with_predicate, node_index,
         path_endpoints_match_request, reconstruct_path, run_dijkstra,
     },
-    any_angle::{
-        AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
-    },
-    any_angle_geometry::{
+    any_angle::geometry::{
         approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
         retained_visibility_vertices, sampling_segment_is_legal, segment_is_legal,
         validated_any_angle_path,
     },
-    polygonal::Point2,
+    any_angle::{
+        AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
+    },
     search::SearchOutcome,
 };
+use condor_core::Point2;
 
 /// Instrumentation counters for oracle build and query phases.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -295,7 +295,7 @@ fn validated_sampling_any_angle_path(
     if points.is_empty() {
         return Err(());
     }
-    if !crate::any_angle_geometry::validate_sampling_path(grid, &points) {
+    if !crate::any_angle::geometry::validate_sampling_path(grid, &points) {
         return Err(());
     }
     crate::any_angle::AnyAnglePath::from_points(points).map_err(|_| ())

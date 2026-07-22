@@ -11,13 +11,13 @@ use std::collections::BinaryHeap;
 
 use crate::{
     Grid, Point,
+    any_angle::geometry::canonicalize_grid_vertex,
     any_angle::{
         AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult,
         has_line_of_sight,
     },
-    any_angle_geometry::canonicalize_grid_vertex,
-    polygonal::Point2,
 };
+use condor_core::Point2;
 
 /// Any-angle pathfinder using Theta* vertex expansion and LOS parent shortcuts.
 #[derive(Debug, Clone, Copy, Default)]

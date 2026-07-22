@@ -4,28 +4,24 @@
 //! edge costs between mutually visible points.
 //!
 //! Exact-cost correctness for the frozen v0 domain is judged by the independent
-//! corner-visibility oracle (`src/algorithms/any_angle_visibility_graph.rs`),
+//! corner-visibility oracle (`crates/grid/src/algorithms/any_angle_visibility_graph.rs`),
 //! not by production [`has_line_of_sight`] alone. See `docs/any-angle-geometry-v0.md`.
 
-#[path = "../../../src/any_angle/baseline_harness.rs"]
 mod baseline_harness;
-
-use serde::Deserialize;
-use std::{error::Error, fmt};
 
 use crate::{
     ArtifactContractLocation,
-    algorithms::any_angle_visibility_graph::AnyAngleVisibilityGraphOracle,
-    algorithms::theta_star::ThetaStar,
-    any_angle_geometry::{
-        approximately_equal, recompute_path_cost, sampling_segment_is_legal, validate_path,
-    },
     error::{ArtifactDataError, ArtifactLoadError},
     grid::Grid,
     point::Point,
     polygonal::Point2,
-    search::{SearchOutcome, SearchPathCost, SearchVisitStats},
 };
+use condor_grid::any_angle::exact_oracle_v0::{
+    AnyAngleVisibilityGraphOracle, approximately_equal, recompute_path_cost, validate_path,
+};
+use serde::Deserialize;
+
+use crate::algorithms::theta_star::ThetaStar;
 
 /// Embedded any-angle benchmark pack with prebuilt grids and requests.
 #[derive(Debug, Clone, PartialEq)]
@@ -73,7 +69,7 @@ impl AnyAngleBenchmarkScenario {
 /// scenario cannot be materialized.
 pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
     load_any_angle_benchmark_pack_from_str(include_str!(
-        "../../../fixtures/any_angle_benchmark_pack_v0.toml"
+        "../fixtures/any_angle_benchmark_pack_v0.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }
@@ -86,7 +82,7 @@ pub fn load_any_angle_benchmark_pack() -> Result<AnyAngleBenchmarkPack, Artifact
 /// scenario cannot be materialized.
 pub fn load_any_angle_benchmark_pack_v1() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
     load_any_angle_benchmark_pack_from_str(include_str!(
-        "../../../fixtures/any_angle_benchmark_pack_v1.toml"
+        "../fixtures/any_angle_benchmark_pack_v1.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }
@@ -99,7 +95,7 @@ pub fn load_any_angle_benchmark_pack_v1() -> Result<AnyAngleBenchmarkPack, Artif
 /// scenario cannot be materialized.
 pub fn load_any_angle_baseline_corpus_v2() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError> {
     load_any_angle_benchmark_pack_from_str(include_str!(
-        "../../../fixtures/any_angle_baseline_corpus_v2.toml"
+        "../fixtures/any_angle_baseline_corpus_v2.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }
@@ -235,7 +231,7 @@ pub enum AnyAngleOracleLevel {
 /// fails independent validation.
 pub fn load_any_angle_correctness_pack() -> Result<AnyAngleCorrectnessPack, ArtifactLoadError> {
     load_any_angle_correctness_pack_from_str(include_str!(
-        "../../../fixtures/any_angle_correctness_pack_v0.toml"
+        "../fixtures/any_angle_correctness_pack_v0.toml"
     ))
     .map_err(ArtifactLoadError::any_angle)
 }
@@ -810,199 +806,10 @@ fn apply_any_angle_benchmark_generator(
     }
 }
 
-/// Start and goal endpoints for an any-angle grid search.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct AnyAngleSearchRequest {
-    pub start: Point2,
-    pub goal: Point2,
-}
-
-impl AnyAngleSearchRequest {
-    /// Pairs continuous start and goal; validity is checked at search time, not here.
-    #[must_use]
-    pub fn new(start: Point2, goal: Point2) -> Self {
-        Self { start, goal }
-    }
-}
-
-/// Non-empty polyline in grid coordinates with Euclidean traversal cost.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AnyAnglePath {
-    points: Vec<Point2>,
-    cost: f64,
-}
-
-/// Error returned when any-angle path construction violates invariants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
-pub enum AnyAnglePathBuildError {
-    /// `from_points*` require at least one vertex.
-    #[error("any-angle paths must contain at least one point")]
-    Empty,
-}
-
-impl AnyAnglePath {
-    /// Builds a path and sets cost to the sum of consecutive Euclidean segments.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`AnyAnglePathBuildError::Empty`] when `points` is empty.
-    pub fn from_points(points: Vec<Point2>) -> Result<Self, AnyAnglePathBuildError> {
-        if points.is_empty() {
-            return Err(AnyAnglePathBuildError::Empty);
-        }
-        let cost = points
-            .windows(2)
-            .map(|pair| pair[0].distance_to(pair[1]))
-            .sum();
-        Ok(Self { points, cost })
-    }
-
-    /// Builds a path with an explicit cost (callers must ensure consistency with geometry).
-    ///
-    /// # Errors
-    ///
-    /// Returns [`AnyAnglePathBuildError::Empty`] when `points` is empty.
-    pub fn from_points_with_cost(
-        points: Vec<Point2>,
-        cost: f64,
-    ) -> Result<Self, AnyAnglePathBuildError> {
-        if points.is_empty() {
-            return Err(AnyAnglePathBuildError::Empty);
-        }
-        Ok(Self { points, cost })
-    }
-
-    /// Ordered continuous vertices from start through goal (inclusive).
-    #[must_use]
-    pub fn points(&self) -> &[Point2] {
-        &self.points
-    }
-
-    /// Vertex count (always ≥ 1 for constructed paths).
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.points.len()
-    }
-
-    /// Always `false` for successfully constructed paths (`from_points*` reject empty).
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.points.is_empty()
-    }
-
-    /// First vertex.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the path is empty (cannot occur for values built via `from_points*`).
-    #[must_use]
-    pub fn start(&self) -> Point2 {
-        self.points[0]
-    }
-
-    /// Last vertex.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the path is empty (cannot occur for values built via `from_points*`).
-    #[must_use]
-    pub fn goal(&self) -> Point2 {
-        self.points[self.points.len() - 1]
-    }
-
-    /// Euclidean polyline length, or the explicit value from `from_points_with_cost`.
-    #[must_use]
-    pub const fn cost(&self) -> f64 {
-        self.cost
-    }
-}
-
-/// Counters produced by an any-angle search.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct AnyAngleSearchStats {
-    pub visited_nodes: usize,
-}
-
-/// Invalid any-angle search request (endpoints rejected before search).
-///
-/// Unreachable but valid endpoints produce
-/// [`SearchOutcome::NoPath`], not these variants.
-#[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum AnyAngleSearchError {
-    /// Start is not a valid free-space position on the grid.
-    InvalidStart { point: Point2 },
-    /// Goal is not a valid free-space position on the grid.
-    InvalidGoal { point: Point2 },
-}
-
-impl fmt::Display for AnyAngleSearchError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidStart { point } => write!(formatter, "invalid any-angle start: {point:?}"),
-            Self::InvalidGoal { point } => write!(formatter, "invalid any-angle goal: {point:?}"),
-        }
-    }
-}
-
-impl Error for AnyAngleSearchError {}
-
-/// Validated result of an any-angle search.
-pub type AnyAngleSearchResult =
-    Result<SearchOutcome<AnyAnglePath, AnyAngleSearchStats>, AnyAngleSearchError>;
-
-pub(crate) const fn found(path: AnyAnglePath, visited_nodes: usize) -> AnyAngleSearchResult {
-    Ok(SearchOutcome::found(
-        path,
-        AnyAngleSearchStats { visited_nodes },
-    ))
-}
-
-pub(crate) const fn not_found(visited_nodes: usize) -> AnyAngleSearchResult {
-    Ok(SearchOutcome::no_path(AnyAngleSearchStats {
-        visited_nodes,
-    }))
-}
-
-impl SearchPathCost for AnyAnglePath {
-    type Cost = f64;
-
-    fn path_cost(&self) -> Self::Cost {
-        self.cost()
-    }
-}
-
-impl SearchVisitStats for AnyAngleSearchStats {
-    fn visited_nodes(&self) -> usize {
-        self.visited_nodes
-    }
-}
-
-/// Any-angle grid pathfinding algorithm entrypoint.
-///
-/// Search uses continuous coordinates on a blocked [`Grid`] with Euclidean edge
-/// costs between mutually visible points ([`has_line_of_sight`]).
-pub trait AnyAnglePathfinder {
-    /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
-    fn name(&self) -> &'static str;
-
-    /// Runs one any-angle search on `grid` for `request`.
-    ///
-    /// Returns `Err` for invalid endpoints, `Ok(NoPath)` when no route exists,
-    /// and `Ok(Found)` with a non-empty polyline when a route is found.
-    fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult;
-}
-
-/// Returns whether `start` and `end` are mutually visible on `grid`.
-///
-/// Coordinates are canonicalized to grid vertices. The check uses the v0
-/// no-corner-cut geometry contract through an implementation independent from
-/// the oracle's clipping predicate.
-#[must_use]
-pub fn has_line_of_sight(grid: &Grid, start: Point2, end: Point2) -> bool {
-    sampling_segment_is_legal(grid, start, end)
-}
+pub use condor_grid::any_angle::{
+    AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,
+    AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, has_line_of_sight,
+};
 
 pub use baseline_harness::{
     BaselineCorpusId, BaselineExactnessSummary, BaselineHarnessReport, BaselineSolverId,
@@ -1015,10 +822,8 @@ pub use baseline_harness::{
 /// Hidden exports for correctness tests and offline oracle capture.
 #[doc(hidden)]
 pub mod exact_oracle_v0 {
-    pub use crate::algorithms::any_angle_visibility_graph::{
+    pub use condor_grid::any_angle::exact_oracle_v0::{
         AnyAngleOracleDiagnostics, AnyAngleSamplingReferenceOracle, AnyAngleVisibilityGraphOracle,
-    };
-    pub use crate::any_angle_geometry::{
         approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
         recompute_path_cost, sampling_segment_is_legal, segment_is_legal, validate_path,
         validate_sampling_path,

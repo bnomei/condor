@@ -11,13 +11,13 @@ use std::collections::BinaryHeap;
 
 use crate::{
     Grid, Point,
+    any_angle::geometry::canonicalize_grid_vertex,
     any_angle::{
         AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult,
         has_line_of_sight,
     },
-    any_angle_geometry::canonicalize_grid_vertex,
-    polygonal::Point2,
 };
+use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 

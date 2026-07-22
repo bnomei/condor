@@ -3,7 +3,8 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 
-use crate::{Grid, polygonal::Point2};
+use crate::Grid;
+use condor_core::Point2;
 
 use super::{
     diagnostics::AnyaDiagnostics,

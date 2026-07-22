@@ -2,7 +2,7 @@
 
 use std::cmp::Ordering;
 
-use crate::polygonal::Point2;
+use condor_core::Point2;
 
 use super::geometry::{IntervalKind, compare_f64_total};
 

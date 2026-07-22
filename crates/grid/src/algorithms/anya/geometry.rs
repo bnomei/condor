@@ -4,12 +4,12 @@ use std::cmp::Ordering;
 
 use crate::{
     Grid,
-    any_angle_geometry::{
+    any_angle::geometry::{
         approximately_equal, canonicalize_grid_vertex, is_endpoint_valid, retain_as_corner,
         sampling_segment_is_legal, validate_sampling_path,
     },
-    polygonal::Point2,
 };
+use condor_core::Point2;
 
 /// Whether an interval state projects a flat span or a root cone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -308,7 +308,8 @@ pub fn is_turn_candidate(grid: &Grid, vx: i32, vy: i32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Grid, grid::Cell, point::Point, polygonal::Point2};
+    use crate::{Grid, grid::Cell, point::Point};
+    use condor_core::Point2;
 
     #[test]
     fn project_cone_from_root_on_row_reaches_adjacent_rows() {

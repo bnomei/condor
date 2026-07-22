@@ -8,8 +8,8 @@ use std::cmp::Ordering;
 use crate::{
     Grid, Point,
     any_angle::{AnyAnglePath, AnyAnglePathBuildError},
-    polygonal::Point2,
 };
+use condor_core::Point2;
 
 /// Scale-aware floating equality for derived geometry values.
 #[must_use]
@@ -873,7 +873,7 @@ mod tests {
 #[cfg(test)]
 mod approx_tests {
     use super::*;
-    use crate::polygonal::Point2;
+    use condor_core::Point2;
 
     #[test]
     fn eight_and_nine_are_distinct() {

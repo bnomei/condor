@@ -1,13 +1,11 @@
 //! Oracle-grounded exactness harness for any-angle baseline comparisons.
 
 use crate::{
-    AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, Grid, LazyThetaStar, Point,
-    ThetaStar,
-    algorithms::{any_angle_visibility_graph::AnyAngleVisibilityGraphOracle, anya::Anya},
-    any_angle_geometry::{approximately_equal, segment_is_legal},
-    grid::Cell,
-    polygonal::Point2,
-    search::SearchOutcome,
+    AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, Anya, Grid, LazyThetaStar,
+    Point, ThetaStar, grid::Cell, polygonal::Point2, search::SearchOutcome,
+};
+use condor_grid::any_angle::exact_oracle_v0::{
+    AnyAngleVisibilityGraphOracle, approximately_equal, segment_is_legal,
 };
 
 use super::{

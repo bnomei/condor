@@ -6,9 +6,9 @@ use std::collections::BinaryHeap;
 use crate::{
     Grid,
     any_angle::AnyAngleSearchRequest,
-    any_angle_geometry::{approximately_equal, segment_is_legal},
-    polygonal::Point2,
+    any_angle::geometry::{approximately_equal, segment_is_legal},
 };
+use condor_core::Point2;
 
 /// Compact CSR adjacency for a static visibility graph.
 #[derive(Debug, Clone, PartialEq)]

@@ -2,11 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    any_angle::AnyAngleBenchmarkScenario,
-    any_angle_geometry::{extract_boundary_edges, retained_visibility_vertices},
-    grid::Grid,
-    polygonal::Point2,
+use crate::{any_angle::AnyAngleBenchmarkScenario, grid::Grid, polygonal::Point2};
+use condor_grid::any_angle::exact_oracle_v0::{
+    extract_boundary_edges, retained_visibility_vertices,
 };
 
 /// Explicit scenario-metadata contract version for any-angle v2 captures.

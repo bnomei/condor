@@ -27,18 +27,14 @@
 //! JPS and RSR sum `traversal_cost` along cardinal segments but prune with Manhattan geometry.
 //! Any-angle and navmesh lanes use Euclidean segment length.
 
-pub(crate) mod any_angle_visibility_graph;
-pub(crate) mod any_angle_visibility_graph_kernel;
-pub mod anya;
 pub mod channel_search;
 pub mod d_star_lite;
 pub mod field_d_star;
-pub mod lazy_theta_star;
 pub mod lifelong_planning_astar;
 pub mod ta_star;
-pub mod theta_star;
 pub mod tra_star;
 
+pub use condor_grid::algorithms::anya;
 pub use condor_grid::algorithms::astar;
 pub use condor_grid::algorithms::bfs;
 pub use condor_grid::algorithms::bidirectional_bfs;
@@ -47,5 +43,7 @@ pub use condor_grid::algorithms::hpa_star as hpastar;
 pub use condor_grid::algorithms::jps_cardinal;
 pub use condor_grid::algorithms::jps_plus;
 pub use condor_grid::algorithms::jump_point_search;
+pub use condor_grid::algorithms::lazy_theta_star;
 pub use condor_grid::algorithms::rectangular_symmetry_reduction;
 pub use condor_grid::algorithms::subgoal_graph;
+pub use condor_grid::algorithms::theta_star;
