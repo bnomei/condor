@@ -55,7 +55,7 @@ pub mod error;
 pub mod flow_field;
 pub use condor_grid::grid;
 pub mod grid_generators;
-pub mod hierarchical;
+pub use condor_grid::hierarchical;
 #[path = "../crates/grid/src/mapf_impl.rs"]
 pub mod mapf;
 pub mod navmesh;
@@ -65,8 +65,7 @@ pub mod polyanya;
 pub mod polygonal;
 #[path = "../crates/grid/src/prepared_any_angle_impl.rs"]
 pub mod prepared_any_angle;
-#[path = "../crates/grid/src/preprocessed_grid_impl.rs"]
-pub mod preprocessed_grid;
+pub use condor_grid::preprocessed_grid;
 #[path = "../crates/grid/src/replanning_impl.rs"]
 pub mod replanning;
 pub use condor_geometry::shortest_path_map;

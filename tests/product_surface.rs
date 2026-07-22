@@ -154,3 +154,108 @@ fn grid_facade_reexports_are_owner_types_and_macro() {
         top_level_outcome,
     );
 }
+
+#[test]
+fn static_grid_facade_compatibility_paths_are_owner_types() {
+    use std::any::TypeId;
+
+    let _: condor_grid::algorithms::astar::AStar = condor::algorithms::astar::AStar;
+    let _: condor_grid::algorithms::bfs::Bfs = condor::algorithms::bfs::Bfs;
+    let _: condor_grid::algorithms::bidirectional_bfs::BidirectionalBfs =
+        condor::algorithms::bidirectional_bfs::BidirectionalBfs;
+    let _: condor_grid::algorithms::dijkstra::Dijkstra = condor::algorithms::dijkstra::Dijkstra;
+    let _: condor_grid::algorithms::hpa_star::HPAStarBuilder =
+        condor::algorithms::hpastar::HPAStarBuilder::default();
+    let _: condor_grid::algorithms::jps_plus::JpsPlusBuilder =
+        condor::algorithms::jps_plus::JpsPlusBuilder;
+    let _: condor_grid::algorithms::jump_point_search::JumpPointSearch =
+        condor::algorithms::jump_point_search::JumpPointSearch;
+    let _: condor_grid::algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction =
+        condor::algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction;
+    let _: condor_grid::algorithms::subgoal_graph::SubgoalGraphBuilder =
+        condor::algorithms::subgoal_graph::SubgoalGraphBuilder;
+
+    assert_eq!(
+        TypeId::of::<condor::AStar>(),
+        TypeId::of::<condor_grid::AStar>()
+    );
+    assert_eq!(
+        TypeId::of::<condor::Bfs>(),
+        TypeId::of::<condor_grid::Bfs>()
+    );
+    assert_eq!(
+        TypeId::of::<condor::BidirectionalBfs>(),
+        TypeId::of::<condor_grid::BidirectionalBfs>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::Dijkstra>(),
+        TypeId::of::<condor_grid::Dijkstra>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::HPAStarBuilder>(),
+        TypeId::of::<condor_grid::HPAStarBuilder>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::PreparedHPAStar>(),
+        TypeId::of::<condor_grid::PreparedHPAStar>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::JpsPlusBuilder>(),
+        TypeId::of::<condor_grid::JpsPlusBuilder>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::PreparedJpsPlus>(),
+        TypeId::of::<condor_grid::PreparedJpsPlus>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::JumpPointSearch>(),
+        TypeId::of::<condor_grid::JumpPointSearch>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::RectangularSymmetryReduction>(),
+        TypeId::of::<condor_grid::RectangularSymmetryReduction>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::PreparedSubgoalGraph>(),
+        TypeId::of::<condor_grid::PreparedSubgoalGraph>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::SubgoalGraphBuilder>(),
+        TypeId::of::<condor_grid::SubgoalGraphBuilder>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::HierarchicalGridBuildError>(),
+        TypeId::of::<condor_grid::HierarchicalGridBuildError>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::PreprocessedGridBuildError>(),
+        TypeId::of::<condor_grid::PreprocessedGridBuildError>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::PreprocessedGridMetadata>(),
+        TypeId::of::<condor_grid::PreprocessedGridMetadata>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::StaticPreparedGrid>(),
+        TypeId::of::<condor_grid::StaticPreparedGrid>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::StaticPreparedGridBuilder>(),
+        TypeId::of::<condor_grid::StaticPreparedGridBuilder>(),
+    );
+
+    fn assert_hierarchical_builder<T: condor_grid::HierarchicalGridBuilder>() {}
+    fn assert_prepared_hierarchical<T: condor_grid::PreparedHierarchicalGrid>() {}
+    fn assert_preprocessed_builder<T: condor_grid::PreprocessedGridBuilder>() {}
+    fn assert_prepared_grid<T: condor_grid::PreparedGridSearch>() {}
+
+    assert_hierarchical_builder::<condor::HPAStarBuilder>();
+    assert_prepared_hierarchical::<condor::PreparedHPAStar>();
+    assert_preprocessed_builder::<condor::HPAStarBuilder>();
+    assert_preprocessed_builder::<condor::JpsPlusBuilder>();
+    assert_preprocessed_builder::<condor::StaticPreparedGridBuilder>();
+    assert_prepared_grid::<condor::PreparedHPAStar>();
+    assert_prepared_grid::<condor::PreparedJpsPlus>();
+    assert_prepared_grid::<condor::PreparedSubgoalGraph>();
+    assert_prepared_grid::<condor::StaticPreparedGrid>();
+}
