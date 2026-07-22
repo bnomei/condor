@@ -1,7 +1,13 @@
-//! Geometry-domain crate extracted from the monolithic runtime crate.
+//! Geometry-domain runtime types and algorithms.
 //!
-//! This crate is a transitional scaffold. Implementations currently live in the
-//! root facade and are included via path references; this crate owns the physical
-//! module files and will eventually own the implementations directly.
+//! Polygon-scene substrate lives here; the facade continues to own the
+//! transitional fixture-pack adapter while that surface is extracted.
 
 #![forbid(unsafe_code)]
+
+pub mod polygonal;
+
+pub use polygonal::{
+    Point2, Polygon, PolygonEndpoint, PolygonScene, PolygonSearchRequest, PolygonValidationError,
+    WorldBounds,
+};
