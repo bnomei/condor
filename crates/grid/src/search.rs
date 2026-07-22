@@ -1,4 +1,4 @@
-//! Shared request, result, and [`Pathfinder`] trait for discrete grid search.
+//! Grid-owned request, result, and [`Pathfinder`] trait for discrete search.
 //!
 //! This module is the contract boundary for online grid algorithms: callers supply
 //! a [`SearchRequest`], algorithms return [`SearchResult`] (validation errors vs
@@ -65,15 +65,18 @@ impl Error for GridSearchError {}
 /// Grid search return type: validation error, or found/no-path with stats.
 pub type SearchResult = Result<SearchOutcome<Path, SearchStats>, GridSearchError>;
 
-pub(crate) const fn found(path: Path, visited_nodes: usize) -> SearchResult {
+#[doc(hidden)]
+pub const fn found(path: Path, visited_nodes: usize) -> SearchResult {
     Ok(SearchOutcome::found(path, SearchStats { visited_nodes }))
 }
 
-pub(crate) const fn not_found(visited_nodes: usize) -> SearchResult {
+#[doc(hidden)]
+pub const fn not_found(visited_nodes: usize) -> SearchResult {
     Ok(SearchOutcome::no_path(SearchStats { visited_nodes }))
 }
 
-pub(crate) fn validate_request(grid: &Grid, request: SearchRequest) -> Result<(), GridSearchError> {
+#[doc(hidden)]
+pub fn validate_request(grid: &Grid, request: SearchRequest) -> Result<(), GridSearchError> {
     if !grid.is_walkable(request.start) {
         return Err(GridSearchError::InvalidStart {
             point: request.start,

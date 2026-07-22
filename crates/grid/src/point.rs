@@ -1,6 +1,6 @@
 //! Integer cell coordinates for discrete grid pathfinding.
 //!
-//! Continuous and polygonal lanes use [`crate::polygonal::Point2`] instead.
+//! Continuous and polygonal lanes use [`condor_core::Point2`] instead.
 //! Origin is top-left / lower-left depending only on map loaders; solvers treat
 //! `x`/`y` as zero-based indices into [`crate::Grid`] storage.
 

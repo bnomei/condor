@@ -1,4 +1,4 @@
-//! Rectangular grid for discrete 4-connected pathfinding.
+//! Grid-owned rectangular map for discrete 4-connected pathfinding.
 //!
 //! [`Grid`] is the shared map model for online [`crate::Pathfinder`] algorithms:
 //! walkability ([`Cell`]), per-cell [`Grid::traversal_cost`] (positive on open
@@ -560,7 +560,8 @@ impl Grid {
     }
 
     #[must_use]
-    pub(crate) fn index_of(&self, point: Point) -> Option<usize> {
+    #[doc(hidden)]
+    pub fn index_of(&self, point: Point) -> Option<usize> {
         if point.x >= self.width || point.y >= self.height {
             return None;
         }
@@ -569,7 +570,8 @@ impl Grid {
     }
 
     #[must_use]
-    pub(crate) fn point_from_index(&self, index: usize) -> Point {
+    #[doc(hidden)]
+    pub fn point_from_index(&self, index: usize) -> Point {
         let x = index % self.width;
         let y = index / self.width;
         Point::new(x, y)

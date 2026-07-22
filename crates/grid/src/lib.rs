@@ -1,7 +1,19 @@
-//! Grid-domain crate extracted from the monolithic runtime crate.
+//! Grid-domain substrate for discrete pathfinding.
 //!
-//! This crate is a transitional scaffold. Implementations currently live in the
-//! root facade and are included via path references; this crate owns the physical
-//! module files and will eventually own the implementations directly.
+//! The public facade re-exports these types for compatibility while this crate
+//! owns their implementation.
 
 #![forbid(unsafe_code)]
+
+pub mod grid;
+pub mod path;
+pub mod point;
+pub mod search;
+
+pub use grid::{Cell, Grid, GridBuildError, GridBuilder, GridEditError, GridStorage};
+pub use path::{Path, PathBuildError};
+pub use point::Point;
+pub use search::{
+    GridSearchError, Pathfinder, SearchOutcome, SearchPathCost, SearchRequest, SearchResult,
+    SearchStats, SearchVisitStats,
+};

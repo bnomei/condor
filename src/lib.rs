@@ -53,14 +53,14 @@ pub use condor_geometry::continuous;
 pub mod error;
 #[path = "../crates/grid/src/flow_field_impl.rs"]
 pub mod flow_field;
-pub mod grid;
+pub use condor_grid::grid;
 pub mod grid_generators;
 pub mod hierarchical;
 #[path = "../crates/grid/src/mapf_impl.rs"]
 pub mod mapf;
 pub mod navmesh;
-pub mod path;
-pub mod point;
+pub use condor_grid::path;
+pub use condor_grid::point;
 pub mod polyanya;
 pub mod polygonal;
 #[path = "../crates/grid/src/prepared_any_angle_impl.rs"]
@@ -69,8 +69,8 @@ pub mod prepared_any_angle;
 pub mod preprocessed_grid;
 #[path = "../crates/grid/src/replanning_impl.rs"]
 pub mod replanning;
-pub mod search;
 pub use condor_geometry::shortest_path_map;
+pub use condor_grid::search;
 pub mod solver_portfolio;
 pub use condor_geometry::topological_fracture_search;
 pub use condor_geometry::visibility_graph;

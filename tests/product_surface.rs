@@ -116,3 +116,41 @@ fn geometry_facade_reexports_are_owner_types() {
         top_level_visibility_graph,
     );
 }
+
+#[test]
+fn grid_facade_reexports_are_owner_types_and_macro() {
+    let module_point: condor_grid::point::Point = condor::point::Point::new(1, 2);
+    let top_level_point: condor_grid::Point = condor::Point::new(3, 4);
+
+    let module_path: condor_grid::path::Path =
+        condor::path::Path::from_steps(vec![module_point]).expect("non-empty grid path");
+    let top_level_path: condor_grid::Path =
+        condor::Path::from_steps(vec![top_level_point]).expect("non-empty grid path");
+
+    let module_grid: condor_grid::grid::Grid =
+        condor::grid::Grid::new(2, 2).expect("grid dimensions are valid");
+    let top_level_grid: condor_grid::Grid =
+        condor::Grid::new(2, 2).expect("grid dimensions are valid");
+    let macro_grid: condor_grid::Grid = condor::grid!["..", ".#"].expect("rows are valid");
+
+    let module_request: condor_grid::search::SearchRequest =
+        condor::search::SearchRequest::new(module_point, top_level_point);
+    let top_level_request: condor_grid::SearchRequest =
+        condor::SearchRequest::new(top_level_point, module_point);
+    let module_outcome: condor_grid::search::SearchOutcome<
+        condor_grid::Path,
+        condor_grid::SearchStats,
+    > = condor::search::SearchOutcome::found(module_path, condor::SearchStats { visited_nodes: 1 });
+    let top_level_outcome: condor_grid::SearchOutcome<condor_grid::Path, condor_grid::SearchStats> =
+        condor::SearchOutcome::found(top_level_path, condor::SearchStats { visited_nodes: 2 });
+
+    let _ = (
+        module_grid,
+        top_level_grid,
+        macro_grid,
+        module_request,
+        top_level_request,
+        module_outcome,
+        top_level_outcome,
+    );
+}

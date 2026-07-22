@@ -1,4 +1,4 @@
-//! Connected-component index for walkable cells on a [`Grid`].
+//! Grid-owned connected-component index for walkable cells on a [`Grid`].
 //!
 //! Built once via flood fill so callers can reject unreachable start/goal pairs
 //! before running a full pathfinder. Uses the same 4-connected neighbor model as

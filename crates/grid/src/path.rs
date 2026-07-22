@@ -1,4 +1,4 @@
-//! Validated discrete grid path: ordered cell steps plus traversal cost.
+//! Grid-owned validated discrete path: ordered cell steps plus traversal cost.
 //!
 //! Paths are non-empty by construction. Cost may be hop-based (`from_steps`) or
 //! algorithm-supplied (`from_steps_with_cost`) so weighted solvers can report
