@@ -5,8 +5,8 @@ use std::hint::black_box;
 use condor::{
     AnyAngleSearchRequest, PreparedAnyAngleBenchmarkAdmission, PreparedAnyAngleGrid,
     PreparedAnyAngleGridBuilder,
-    any_angle::{AnyAngleBenchmarkScenario, load_any_angle_baseline_corpus_v2},
 };
+use condor_harness::any_angle::{AnyAngleBenchmarkScenario, load_any_angle_baseline_corpus_v2};
 use criterion::{Criterion, criterion_group, criterion_main};
 
 const BATCH_QUERY_COUNT: usize = 32;

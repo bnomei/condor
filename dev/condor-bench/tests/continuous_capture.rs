@@ -7,20 +7,15 @@ use std::{
 
 use condor::polygonal::load_polygon_scene_pack;
 use condor::{PolygonPathfinder, VisibilityGraph};
-
-// Root reporting sources remain canonical temporarily; T008 owns their atomic move.
-#[path = "../../../examples/capture_benchmark_report.rs"]
-#[allow(dead_code)]
-mod capture_benchmark_report;
-
-#[path = "../../../examples/support/benchmark_report_support.rs"]
-#[allow(dead_code)]
-mod benchmark_report_support;
+use condor_bench::{benchmark_report_support, capture_benchmark_report};
 
 static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
 
 #[path = "continuous_capture/shortest_path_map.rs"]
 mod shortest_path_map;
+
+#[path = "continuous_capture/navmesh.rs"]
+mod navmesh;
 
 #[test]
 fn capture_selection_supports_continuous_algorithms() {

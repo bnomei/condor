@@ -8,12 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-// The root example remains the temporary canonical home until T008 moves this
-// support atomically with its remaining root consumers.
-#[path = "../../../examples/support/benchmark_report_support.rs"]
-mod benchmark_report_support;
-
-use benchmark_report_support::{BenchmarkReport, load_report, validate_portfolio};
+use condor_bench::benchmark_report_support::{BenchmarkReport, load_report, validate_portfolio};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let (output_path, report_paths) = paths_from_args()?;

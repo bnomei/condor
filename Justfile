@@ -115,7 +115,7 @@ test-replanning:
     just test-fast replanning
 
 test-benchmark-metadata:
-    just test-fast benchmark_metadata
+    just test-condor-bench-benchmark-metadata
 
 test-product-surface:
     just test-fast product_surface
@@ -135,6 +135,9 @@ test-condor-lab:
 
 test-condor-bench-benchmark-metadata:
     CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test benchmark_metadata
+
+clippy-condor-bench-benchmark-metadata:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-bench --test benchmark_metadata --all-features -- -D warnings
 
 test-condor-bench-product-surface:
     CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test product_surface
@@ -160,6 +163,12 @@ test-any-angle-oracles:
 
 clippy-any-angle-oracles:
     CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test any_angle_oracles --all-features -- -D warnings
+
+test-endpoint-contracts:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-harness --test endpoint_contracts
+
+clippy-endpoint-contracts:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test endpoint_contracts --all-features -- -D warnings
 
 test-replanning-conformance:
     CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-harness --test replanning_conformance

@@ -29,7 +29,7 @@ use std::io;
 
 /// Canonical manifest path for the first derived community benchmark pack.
 pub const COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH: &str =
-    "fixtures/community_benchmark_derived_scenario_pack_v0.toml";
+    "fixtures/grid/community-derived-benchmark.toml";
 
 /// How directly a Condor family is tied to the cited community source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -310,9 +310,9 @@ impl CommunityBenchmarkAtlas {
     ///
     /// # Errors
     ///
-    /// Returns [`condor::ArtifactLoadError`] when the embedded pack is malformed
+    /// Returns [`condor_harness::CorpusError`] when the embedded pack is malformed
     /// or a scenario cannot be materialized.
-    pub fn load_pack() -> Result<BenchmarkScenarioPack, condor::ArtifactLoadError> {
+    pub fn load_pack() -> Result<BenchmarkScenarioPack, condor_harness::CorpusError> {
         load_community_benchmark_derived_scenario_pack()
     }
 

@@ -1,0 +1,273 @@
+pack_id = "any-angle-promotion-corpus"
+format_version = 1
+
+[[scenarios]]
+scenario_id = "aa-v2-open-32"
+family = "aa-open"
+slice = "v2-scale"
+benchmark_reason = "Open 32x32 scale ladder diagonal"
+width = 32
+height = 32
+start = [0.0, 0.0]
+goal = [31.0, 31.0]
+
+[[scenarios]]
+scenario_id = "aa-v2-open-64"
+family = "aa-open"
+slice = "v2-scale"
+benchmark_reason = "Open 64x64 scale ladder diagonal"
+width = 64
+height = 64
+start = [0.0, 0.0]
+goal = [63.0, 63.0]
+
+[[scenarios]]
+scenario_id = "aa-v2-open-128"
+family = "aa-open"
+slice = "v2-scale"
+benchmark_reason = "Open 128x128 scale ladder diagonal"
+width = 128
+height = 128
+start = [0.0, 0.0]
+goal = [127.0, 127.0]
+
+[[scenarios]]
+scenario_id = "aa-v2-open-256"
+family = "aa-open"
+slice = "v2-scale"
+benchmark_reason = "Open 256x256 scale ladder diagonal"
+width = 256
+height = 256
+start = [0.0, 0.0]
+goal = [255.0, 255.0]
+
+[[scenarios]]
+scenario_id = "aa-v2-density-0"
+family = "aa-open"
+slice = "v2-density"
+benchmark_reason = "Zero-density open field baseline"
+width = 32
+height = 32
+start = [0.0, 16.0]
+goal = [31.0, 16.0]
+
+[[scenarios]]
+scenario_id = "aa-v2-density-1"
+family = "aa-fragmented"
+slice = "v2-density"
+benchmark_reason = "1% salt-and-pepper density"
+width = 32
+height = 32
+start = [0.0, 0.0]
+goal = [31.0, 31.0]
+
+[scenarios.generator]
+kind = "salt_and_pepper"
+version = 1
+seed = 101
+density_percent = 1
+
+[[scenarios]]
+scenario_id = "aa-v2-density-5"
+family = "aa-fragmented"
+slice = "v2-density"
+benchmark_reason = "5% salt-and-pepper density"
+width = 32
+height = 32
+start = [0.0, 0.0]
+goal = [31.0, 31.0]
+
+[scenarios.generator]
+kind = "salt_and_pepper"
+version = 1
+seed = 102
+density_percent = 5
+
+[[scenarios]]
+scenario_id = "aa-v2-density-15"
+family = "aa-fragmented"
+slice = "v2-density"
+benchmark_reason = "15% salt-and-pepper density"
+width = 32
+height = 32
+start = [0.0, 16.0]
+goal = [31.0, 16.0]
+
+[scenarios.generator]
+kind = "salt_and_pepper"
+version = 1
+seed = 103
+density_percent = 15
+
+[[scenarios]]
+scenario_id = "aa-v2-density-30"
+family = "aa-fragmented"
+slice = "v2-density"
+benchmark_reason = "30% salt-and-pepper density"
+width = 32
+height = 32
+start = [2.0, 2.0]
+goal = [29.0, 29.0]
+
+[scenarios.generator]
+kind = "salt_and_pepper"
+version = 1
+seed = 104
+density_percent = 30
+
+[[scenarios]]
+scenario_id = "aa-v2-density-45"
+family = "aa-fragmented"
+slice = "v2-density"
+benchmark_reason = "45% salt-and-pepper density"
+width = 32
+height = 32
+start = [4.0, 4.0]
+goal = [27.0, 27.0]
+
+[scenarios.generator]
+kind = "salt_and_pepper"
+version = 1
+seed = 105
+density_percent = 45
+
+[[scenarios]]
+scenario_id = "aa-v2-wall-end-gap-64"
+family = "aa-wall"
+slice = "v2-topology"
+benchmark_reason = "Horizontal wall with end gap"
+width = 64
+height = 64
+start = [0.0, 0.0]
+goal = [63.0, 63.0]
+
+[scenarios.generator]
+kind = "horizontal_wall"
+version = 1
+seed = 201
+wall_row = 32
+wall_start_x = 0
+wall_end_x = 55
+
+[[scenarios]]
+scenario_id = "aa-v2-gates-64"
+family = "aa-gates"
+slice = "v2-topology"
+benchmark_reason = "Alternating gate wall family"
+width = 64
+height = 64
+start = [2.0, 2.0]
+goal = [61.0, 61.0]
+
+[scenarios.generator]
+kind = "alternating_gates"
+version = 1
+seed = 202
+wall_row = 32
+gate_spacing = 8
+gate_width = 2
+
+[[scenarios]]
+scenario_id = "aa-v2-staircase-48"
+family = "aa-staircase"
+slice = "v2-topology"
+benchmark_reason = "Diagonal ribbon staircase obstruction"
+width = 48
+height = 48
+start = [0.0, 0.0]
+goal = [47.0, 47.0]
+
+[scenarios.generator]
+kind = "staircase_ribbon"
+version = 1
+seed = 203
+ribbon_start_x = 4
+ribbon_start_y = 4
+ribbon_step_x = 4
+ribbon_step_y = 3
+ribbon_thickness = 1
+ribbon_length = 12
+
+[[scenarios]]
+scenario_id = "aa-v2-checkerboard-32"
+family = "aa-checkerboard"
+slice = "v2-topology"
+benchmark_reason = "Checkerboard corner-complexity stress"
+width = 32
+height = 32
+start = [0.0, 0.0]
+goal = [31.0, 31.0]
+
+[scenarios.generator]
+kind = "checkerboard"
+version = 1
+seed = 204
+
+[[scenarios]]
+scenario_id = "aa-v2-corridor-slalom-48"
+family = "aa-corridor"
+slice = "v2-topology"
+benchmark_reason = "Rooms and corridors slalom topology"
+width = 48
+height = 48
+start = [2.0, 2.0]
+goal = [45.0, 45.0]
+
+[scenarios.generator]
+kind = "rooms_and_corridors"
+version = 1
+seed = 205
+partition_spacing = 8
+gap_width = 2
+
+[[scenarios]]
+scenario_id = "aa-v2-direct-los-axis-64"
+family = "aa-direct-los"
+slice = "v2-direct-los"
+benchmark_reason = "Direct axis line-of-sight on open field"
+width = 64
+height = 64
+start = [0.0, 32.0]
+goal = [63.0, 32.0]
+
+[[scenarios]]
+scenario_id = "aa-v2-direct-los-diagonal-64"
+family = "aa-direct-los"
+slice = "v2-direct-los"
+benchmark_reason = "Direct diagonal line-of-sight on open field"
+width = 64
+height = 64
+start = [0.0, 0.0]
+goal = [63.0, 63.0]
+
+[[scenarios]]
+scenario_id = "aa-v2-direct-los-short-32"
+family = "aa-direct-los"
+slice = "v2-direct-los"
+benchmark_reason = "Short-span direct visibility"
+width = 32
+height = 32
+start = [4.0, 4.0]
+goal = [12.0, 12.0]
+
+[[scenarios]]
+scenario_id = "aa-v2-no-path-staircase-6"
+family = "aa-staircase"
+slice = "v2-no-path"
+benchmark_reason = "Oracle-reachable concave staircase where production Theta* reports no-path"
+width = 6
+height = 4
+start = [0.0, 3.0]
+goal = [5.0, 0.0]
+blocked_cells = [[1, 0], [2, 0], [2, 1], [3, 1], [4, 1], [4, 2], [5, 2], [5, 3]]
+
+[[scenarios]]
+scenario_id = "aa-v2-no-path-boundary-gap-5"
+family = "aa-disconnected"
+slice = "v2-no-path"
+benchmark_reason = "Oracle-reachable boundary gap where production Theta* reports no-path"
+width = 5
+height = 5
+start = [0.0, 0.0]
+goal = [4.0, 4.0]
+blocked_cells = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [3, 0], [3, 1], [3, 2], [3, 3], [3, 4], [4, 0], [4, 1], [4, 2], [4, 3]]

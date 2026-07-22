@@ -7,16 +7,12 @@
 
 use std::{env, error::Error, fs, path::Path};
 
-use condor::any_angle::load_any_angle_benchmark_pack;
-
-// The root example remains the temporary canonical home until T008 moves this
-// capture path atomically with its remaining root consumers.
-#[path = "../../../examples/capture_benchmark_report.rs"]
-#[allow(dead_code)]
-mod capture_benchmark_report;
+use condor_bench::{
+    any_angle_packs::load_any_angle_hand_authored_benchmark, capture_benchmark_report,
+};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let pack = load_any_angle_benchmark_pack()?;
+    let pack = load_any_angle_hand_authored_benchmark()?;
     let criterion_root = env::temp_dir().join("condor-seed-any-angle-lab-criterion");
     if criterion_root.exists() {
         fs::remove_dir_all(&criterion_root)?;
@@ -35,8 +31,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let out_dir = Path::new("artifacts/benchmark-reports");
     fs::create_dir_all(out_dir)?;
-    let anya_out = out_dir.join("anya-any-angle-benchmark-pack-v0-alpha.json");
-    let theta_out = out_dir.join("theta-star-any-angle-benchmark-pack-v0-alpha.json");
+    let anya_out = out_dir.join("anya-any-angle-hand-authored-benchmark.json");
+    let theta_out = out_dir.join("theta-star-any-angle-hand-authored-benchmark.json");
     let note_out = out_dir.join("any-angle-lab-seed-note-v0.md");
 
     capture_benchmark_report::capture_report(
@@ -58,7 +54,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "# Any-angle lab seed note\n\n\
 Pack: `{}` ({} scenarios)\n\
 Seed command: `cargo run --example seed_any_angle_lab_reports`\n\
-Manifest: `fixtures/any_angle_benchmark_pack_v0.toml`\n\n\
+Manifest: `fixtures/any-angle/hand-authored-benchmark.toml`\n\n\
 **Honesty:** timing slopes in the sibling JSON reports are synthetic placeholders.\n\
 Path costs and scenario identity come from live Anya/Theta* solvers.\n\
 Scorecard status remains **capture-only** until wall-clock\n\

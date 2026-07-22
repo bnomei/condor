@@ -8,13 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-// The root example remains the temporary canonical home until T008 moves this
-// support atomically with its remaining root consumers.
-#[path = "../../../examples/support/benchmark_report_support.rs"]
-#[allow(dead_code)]
-pub mod benchmark_report_support;
-
-use benchmark_report_support::{
+use condor_bench::benchmark_report_support::{
     BenchmarkReport, load_report, same_path_cost, validate_comparable_reports,
 };
 

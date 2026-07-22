@@ -1,5 +1,10 @@
 use condor_grid::{Grid, MapfAgent, MapfObjective, MapfProblem, MapfStarterPlanner, Point};
 
+#[path = "mapf_conformance/foundation.rs"]
+mod foundation;
+#[path = "mapf_conformance/starter_planner.rs"]
+mod starter_planner;
+
 #[test]
 fn starter_planner_builds_a_bounded_single_agent_plan() {
     let problem = MapfProblem {

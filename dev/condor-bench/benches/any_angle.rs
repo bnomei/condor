@@ -2,16 +2,15 @@
 
 use std::hint::black_box;
 
-use condor::{
-    AnyAnglePathfinder, Anya, LazyThetaStar, ThetaStar,
-    any_angle::{
-        AnyAngleBenchmarkScenario, load_any_angle_benchmark_pack, load_any_angle_benchmark_pack_v1,
-    },
+use condor::{AnyAnglePathfinder, Anya, LazyThetaStar, ThetaStar};
+use condor_bench::any_angle_packs::{
+    load_any_angle_generated_benchmark, load_any_angle_hand_authored_benchmark,
 };
+use condor_harness::any_angle::AnyAngleBenchmarkScenario;
 use criterion::{Criterion, criterion_group, criterion_main};
 
 fn any_angle(c: &mut Criterion) {
-    let pack = load_any_angle_benchmark_pack().expect("any-angle pack");
+    let pack = load_any_angle_hand_authored_benchmark().expect("any-angle pack");
     benchmark(c, &pack.scenarios, ThetaStar);
     benchmark(c, &pack.scenarios, LazyThetaStar);
     benchmark(c, &pack.scenarios, Anya);
@@ -20,7 +19,7 @@ fn any_angle(c: &mut Criterion) {
             .map(str::trim)
             .any(|value| value == "any-angle-v1" || value == "all")
     }) {
-        let pack = load_any_angle_benchmark_pack_v1().expect("any-angle v1 pack");
+        let pack = load_any_angle_generated_benchmark().expect("any-angle v1 pack");
         benchmark(c, &pack.scenarios, Anya);
     }
 }

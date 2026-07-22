@@ -372,6 +372,8 @@ dependencies = [
  "criterion",
  "serde",
  "serde_json",
+ "thiserror 2.0.18",
+ "toml",
 ]
 
 [[package]]
@@ -386,6 +388,9 @@ dependencies = [
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
  "condor-pathfinding-grid",
+ "serde",
+ "thiserror 2.0.18",
+ "toml",
 ]
 
 [[package]]

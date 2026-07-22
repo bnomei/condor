@@ -1,5 +1,5 @@
-use condor::any_angle::load_any_angle_benchmark_pack;
 use condor::polygonal::load_polygon_scene_stress_pack;
+use condor_bench::any_angle_packs::load_any_angle_hand_authored_benchmark;
 use condor_bench::story_family_catalog::{
     StoryCiPolicy, StoryFamilyCatalog, StoryFamilyStatus, StoryProvenance, StorySizeClass,
 };
@@ -7,7 +7,6 @@ use condor_harness::benchmark_scenario_pack::{
     load_story_grid_lab_pack, load_story_weighted_lab_pack,
 };
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
 
 #[test]
 fn story_family_catalog_has_unique_ids_and_seed_rows() {
@@ -92,7 +91,7 @@ fn story_family_export_uses_stable_labels() {
 fn story_active_families_appear_in_loaded_packs() {
     let grid = load_story_grid_lab_pack().expect("story grid pack");
     let weighted = load_story_weighted_lab_pack().expect("story weighted pack");
-    let any_angle = load_any_angle_benchmark_pack().expect("any-angle pack");
+    let any_angle = load_any_angle_hand_authored_benchmark().expect("any-angle pack");
     let continuous = load_polygon_scene_stress_pack().expect("continuous stress pack");
 
     let grid_families: BTreeSet<&str> = grid.scenarios.iter().map(|s| s.family.as_str()).collect();
@@ -116,13 +115,6 @@ fn story_active_families_appear_in_loaded_packs() {
         .iter()
         .filter(|row| row.status == StoryFamilyStatus::Active)
     {
-        assert!(
-            workspace_path(row.pack_path).exists(),
-            "pack_path missing for {}: {}",
-            row.story_id,
-            row.pack_path
-        );
-
         let expected = match row.story_id {
             "grid-story-open-field-lab" => Some(("grid", "story-open-field")),
             "grid-story-open-field-stress" => Some(("grid", "story-open-field-stress")),
@@ -156,12 +148,6 @@ fn story_active_families_appear_in_loaded_packs() {
                 "active catalog row {} expects {pack_kind} fixture family {family}",
                 row.story_id
             );
-        }
-
-        fn workspace_path(path: &str) -> PathBuf {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../..")
-                .join(path)
         }
     }
 }

@@ -9,8 +9,11 @@ publish = false
 
 [dependencies]
 condor = { version = "0.4.0", path = "../..", package = "condor-pathfinding" }
+condor-pathfinding-grid = { workspace = true }
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0.18"
+toml = "0.8.23"
 
 [dev-dependencies]
 condor-pathfinding-core = { workspace = true }
 condor-pathfinding-geometry = { workspace = true }
-condor-pathfinding-grid = { workspace = true }

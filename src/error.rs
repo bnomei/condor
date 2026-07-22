@@ -210,13 +210,6 @@ impl ArtifactDataError {
         }))
     }
 
-    pub(crate) fn empty_collection(artifact: impl Into<String>, field: impl Into<String>) -> Self {
-        Self::Contract(Box::new(ArtifactContractError::EmptyCollection {
-            artifact: artifact.into(),
-            field: field.into(),
-        }))
-    }
-
     pub(crate) fn out_of_bounds(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -325,62 +318,12 @@ pub enum ArtifactLoadError {
 }
 
 impl ArtifactLoadError {
-    pub(crate) fn invalid_replanning(
-        artifact: impl Into<String>,
-        field: impl Into<String>,
-        value: impl ToString,
-    ) -> Self {
-        Self::replanning(ArtifactDataError::inconsistent_data(
-            artifact,
-            field,
-            ArtifactContractLocation::NONE,
-            value,
-        ))
-    }
-
-    pub(crate) const fn atlas(source: ArtifactDataError) -> Self {
-        Self::Atlas { source }
-    }
-
-    pub(crate) const fn benchmark(source: ArtifactDataError) -> Self {
-        Self::Benchmark { source }
-    }
-
     pub(crate) const fn polygon(source: ArtifactDataError) -> Self {
         Self::Polygon { source }
     }
 
     pub(crate) const fn navmesh(source: ArtifactDataError) -> Self {
         Self::Navmesh { source }
-    }
-
-    pub(crate) const fn flow_field(source: ArtifactDataError) -> Self {
-        Self::FlowField { source }
-    }
-
-    pub(crate) const fn mapf(source: ArtifactDataError) -> Self {
-        Self::Mapf { source }
-    }
-
-    pub(crate) const fn replanning(source: ArtifactDataError) -> Self {
-        Self::Replanning { source }
-    }
-
-    pub(crate) const fn any_angle(source: ArtifactDataError) -> Self {
-        Self::AnyAngle { source }
-    }
-
-    pub(crate) fn into_data(self) -> ArtifactDataError {
-        match self {
-            Self::Atlas { source }
-            | Self::Benchmark { source }
-            | Self::Polygon { source }
-            | Self::Navmesh { source }
-            | Self::FlowField { source }
-            | Self::Mapf { source }
-            | Self::Replanning { source }
-            | Self::AnyAngle { source } => source,
-        }
     }
 }
 
@@ -395,7 +338,9 @@ mod tests {
     #[test]
     fn benchmark_toml_error_preserves_concrete_source_chain() {
         let parse_error = toml::from_str::<u32>("not = [valid").unwrap_err();
-        let error = ArtifactLoadError::benchmark(parse_error.into());
+        let error = ArtifactLoadError::Benchmark {
+            source: parse_error.into(),
+        };
 
         assert!(matches!(
             &error,

@@ -8,18 +8,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 
-use condor::any_angle::{
+use condor_bench::benchmark_report_support;
+use condor_harness::any_angle::{
     BaselineCorpusId, BaselineSolverId, evaluate_promotion_corpora,
     load_any_angle_baseline_corpus_v2,
 };
 
-// The root example remains the temporary canonical home until T008 moves this
-// support atomically with its remaining root consumers.
-#[path = "../../../examples/support/benchmark_report_support.rs"]
-#[allow(dead_code)]
-mod benchmark_report_support;
-
-const V2_PACK_ID: &str = "any-angle-baseline-corpus-v2-alpha";
+const V2_PACK_ID: &str = "any-angle-promotion-corpus";
 
 fn main() -> ExitCode {
     match run() {

@@ -283,7 +283,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
         artifact_path: Some(
-            "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
+            "artifacts/benchmark-reports/anya-any-angle-hand-authored-benchmark.json",
         ),
         doc_path: Some("docs/story-weighted-any-angle-lab-v0.md"),
         capture_target: Some("capture_benchmark_report any-angle anya"),

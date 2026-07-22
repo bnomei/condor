@@ -8,13 +8,10 @@
 
 use std::{env, error::Error, fs, path::Path};
 
-use condor::benchmark_scenario_pack::{load_story_grid_lab_pack, load_story_weighted_lab_pack};
-
-// The root example remains the temporary canonical home until T008 moves this
-// capture path atomically with its remaining root consumers.
-#[path = "../../../examples/capture_benchmark_report.rs"]
-#[allow(dead_code)]
-mod capture_benchmark_report;
+use condor_bench::capture_benchmark_report;
+use condor_harness::benchmark_scenario_pack::{
+    load_story_grid_lab_pack, load_story_weighted_lab_pack,
+};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let grid = load_story_grid_lab_pack()?;
@@ -67,7 +64,7 @@ Packs:\n\
 - `{}` ({})\n\
 - `{}` ({})\n\n\
 Seed command: `cargo run --example seed_story_lab_reports`\n\
-Manifests: `fixtures/story_grid_lab_pack_v0.toml`, `fixtures/story_weighted_lab_pack_v0.toml`\n\n\
+Manifests: `fixtures/grid/story/grid-lab.toml`, `fixtures/grid/story/weighted-lab.toml`\n\n\
 **Honesty:** timing slopes in the sibling JSON reports are synthetic placeholders for harness wiring.\n\
 Path costs, visited nodes, and scenario identity come from live solvers and are suitable for correctness / expansion portfolio checks.\n\
 Do **not** use seeded slopes for keep/revert latency claims until replaced by wall-clock\n\

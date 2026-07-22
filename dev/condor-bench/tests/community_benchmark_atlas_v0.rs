@@ -110,7 +110,7 @@ fn capture_community_benchmark_atlas_writes_canonical_json() {
     assert_eq!(export.packet_id, "community-benchmark-atlas-v0");
     assert_eq!(
         export.manifest_path,
-        "fixtures/community_benchmark_derived_scenario_pack_v0.toml"
+        "fixtures/grid/community-derived-benchmark.toml"
     );
     assert_eq!(export.families.len(), 2);
     assert_eq!(export.scenarios.len(), 4);

@@ -2,10 +2,8 @@
 
 use std::hint::black_box;
 
-use condor::{
-    AnyAnglePathfinder, Anya, LazyThetaStar, ThetaStar,
-    any_angle::{AnyAngleBenchmarkScenario, load_any_angle_baseline_corpus_v2},
-};
+use condor::{AnyAnglePathfinder, Anya, LazyThetaStar, ThetaStar};
+use condor_harness::any_angle::{AnyAngleBenchmarkScenario, load_any_angle_baseline_corpus_v2};
 use criterion::{Criterion, criterion_group, criterion_main};
 
 fn any_angle_v2(c: &mut Criterion) {

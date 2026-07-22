@@ -86,7 +86,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "Anya",
         evidence: &[
             "SolverPortfolio UseNow pick",
-            "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
+            "artifacts/benchmark-reports/anya-any-angle-hand-authored-benchmark.json",
         ],
         note: None,
     },

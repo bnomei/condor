@@ -1,5 +1,9 @@
 use condor_grid::{FlowDirection, FlowFieldBuilder, Grid, Point};
 
+#[path = "flow_field_foundation.rs"]
+#[allow(dead_code)]
+mod flow_field_foundation;
+
 #[test]
 fn prepared_flow_field_answers_a_direct_query() {
     let grid = Grid::new(3, 1).expect("small grid is valid");

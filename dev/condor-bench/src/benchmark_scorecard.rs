@@ -112,7 +112,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         surface: "Any-angle grid paths (Anya)",
         coverage_status: CoverageStatus::Covered,
         artifact_path: Some(
-            "artifacts/benchmark-reports/anya-any-angle-benchmark-pack-v0-alpha.json",
+            "artifacts/benchmark-reports/anya-any-angle-hand-authored-benchmark.json",
         ),
         capture_target: None,
         gap_note: None,
