@@ -49,8 +49,7 @@ pub(crate) mod any_angle_geometry;
 pub mod atlas;
 pub mod benchmark_capture;
 pub mod benchmark_scenario_pack;
-#[path = "../crates/geometry/src/continuous.rs"]
-pub mod continuous;
+pub use condor_geometry::continuous;
 pub mod error;
 #[path = "../crates/grid/src/flow_field_impl.rs"]
 pub mod flow_field;
@@ -71,13 +70,10 @@ pub mod preprocessed_grid;
 #[path = "../crates/grid/src/replanning_impl.rs"]
 pub mod replanning;
 pub mod search;
-#[path = "../crates/geometry/src/shortest_path_map.rs"]
-pub mod shortest_path_map;
+pub use condor_geometry::shortest_path_map;
 pub mod solver_portfolio;
-#[path = "../crates/geometry/src/topological_fracture_search.rs"]
-pub mod topological_fracture_search;
-#[path = "../crates/geometry/src/visibility_graph.rs"]
-pub mod visibility_graph;
+pub use condor_geometry::topological_fracture_search;
+pub use condor_geometry::visibility_graph;
 
 pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};
 pub use algorithms::astar::AStar;

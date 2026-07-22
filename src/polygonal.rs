@@ -26,9 +26,8 @@ use serde::Deserialize;
 
 use crate::{ArtifactDataError, ArtifactLoadError};
 
-const MANIFEST: &str = include_str!("../dev/condor-harness/fixtures/geometry/polygon-scenes.toml");
-const STRESS_MANIFEST: &str =
-    include_str!("../dev/condor-harness/fixtures/geometry/polygon-stress.toml");
+const MANIFEST: &str = include_str!("polygonal/packs/starter.toml");
+const STRESS_MANIFEST: &str = include_str!("polygonal/packs/stress.toml");
 const EPSILON: f64 = 1e-9;
 
 /// Which embedded polygon scene pack a multi-pack loader should open.
@@ -50,7 +49,7 @@ impl PolygonScenePackKind {
         }
     }
 
-    /// Repository-relative path of the embedded fixture manifest.
+    /// Stable logical/report manifest identity for the embedded fixture.
     #[must_use]
     pub const fn manifest_path(self) -> &'static str {
         match self {

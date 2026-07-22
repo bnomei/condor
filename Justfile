@@ -52,6 +52,12 @@ test-geometry-lib filter="":
 clippy-geometry-lib:
     CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-geometry --lib --all-features -- -D warnings
 
+test-geometry-docs:
+    CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-geometry --doc --all-features
+
+check-root-lib-all-features:
+    CARGO_BUILD_JOBS=2 cargo check -p condor-pathfinding --lib --all-features
+
 test-grid-lib filter="":
     if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features; fi
 

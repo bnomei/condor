@@ -18,6 +18,10 @@ packages never depend back on the root `condor-pathfinding` package.
 - The temporary `condor-experiments` package may depend only on domain crates
   while its candidates are moved into their production-family modules.
 
+The transitional graph guard records the exact facade edges that remain while
+the other domain slices are extracted. Geometry has no facade dependency after
+its direct-ownership cutover.
+
 These rules apply equally to normal, development, build, and target-specific
 dependencies. External registry dependencies are outside this local layering
 contract.

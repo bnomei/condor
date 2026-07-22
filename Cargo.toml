@@ -12,7 +12,26 @@ homepage = "https://github.com/bnomei/condor"
 documentation = "https://docs.rs/condor-pathfinding"
 keywords = ["pathfinding", "navmesh", "polygonal", "replanning", "astar"]
 categories = ["algorithms", "game-development", "science"]
-exclude = ["artifacts/**", "loops/**", "specs/**", "target/**"]
+include = [
+    "/.config/**",
+    "/.github/**",
+    "/.gitignore",
+    "/AGENTS.md",
+    "/ARCHITECTURE.md",
+    "/Cargo.lock",
+    "/Cargo.toml",
+    "/Justfile",
+    "/LICENSE",
+    "/README.md",
+    "/docs/**",
+    "!/docs/.DS_Store",
+    "/examples/**",
+    "/fixtures/**",
+    "/rust-toolchain.toml",
+    "/scripts/**",
+    "/src/**",
+    "/tests/**",
+]
 autobenches = false
 
 [workspace]

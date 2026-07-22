@@ -78,3 +78,41 @@ fn polygonal_point2_reexport_is_the_core_type() {
 
     assert_eq!(core_point, condor::Point2::new(1.0, 2.0));
 }
+
+#[test]
+fn geometry_facade_reexports_are_owner_types() {
+    let module_polygon_path: condor_geometry::continuous::PolygonPath =
+        condor::continuous::PolygonPath::from_points(vec![condor_geometry::Point2::new(1.0, 2.0)])
+            .expect("one point is a valid polygon path");
+    let top_level_polygon_path: condor_geometry::continuous::PolygonPath =
+        condor::PolygonPath::from_points(vec![condor_geometry::Point2::new(3.0, 4.0)])
+            .expect("one point is a valid polygon path");
+
+    let module_shortest_path_map: condor_geometry::shortest_path_map::ContinuousShortestPathMap =
+        condor::shortest_path_map::ContinuousShortestPathMap;
+    let top_level_shortest_path_map: condor_geometry::shortest_path_map::ContinuousShortestPathMap =
+        condor::ContinuousShortestPathMap;
+
+    let module_topological_fracture_search:
+        condor_geometry::topological_fracture_search::TopologicalFractureSearch =
+        condor::topological_fracture_search::TopologicalFractureSearch;
+    let top_level_topological_fracture_search:
+        condor_geometry::topological_fracture_search::TopologicalFractureSearch =
+        condor::TopologicalFractureSearch;
+
+    let module_visibility_graph: condor_geometry::visibility_graph::VisibilityGraph =
+        condor::visibility_graph::VisibilityGraph;
+    let top_level_visibility_graph: condor_geometry::visibility_graph::VisibilityGraph =
+        condor::VisibilityGraph;
+
+    let _ = (
+        module_polygon_path,
+        top_level_polygon_path,
+        module_shortest_path_map,
+        top_level_shortest_path_map,
+        module_topological_fracture_search,
+        top_level_topological_fracture_search,
+        module_visibility_graph,
+        top_level_visibility_graph,
+    );
+}

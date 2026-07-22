@@ -1,6 +1,6 @@
 //! Exact polygonal pathfinder using a visibility graph over scene vertices.
 //!
-//! [`VisibilityGraph`] is the online [`crate::PolygonPathfinder`] baseline for
+//! [`VisibilityGraph`] is the online [`crate::continuous::PolygonPathfinder`] baseline for
 //! continuous free-space search. Each query:
 //!
 //! 1. rejects non-walkable endpoints with typed errors;
@@ -17,7 +17,11 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{VisibilityGraph, PolygonPathfinder, PolygonScene, Point2, PolygonSearchRequest, WorldBounds};
+//! use condor_geometry::{
+//!     continuous::PolygonPathfinder,
+//!     polygonal::{Point2, PolygonScene, PolygonSearchRequest, WorldBounds},
+//!     visibility_graph::VisibilityGraph,
+//! };
 //!
 //! let scene = PolygonScene {
 //!     world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(3.0, 3.0)),
