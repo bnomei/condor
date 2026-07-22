@@ -27,6 +27,14 @@ test-group = 'oracle-exact'
 threads-required = 'num-test-threads'
 run-extra-args = ['--test-threads=1']
 
+# Direct owner smoke for mature any-angle solvers. This is exact-oracle
+# scheduling without importing the fixture-backed root corpus.
+[[profile.default.overrides]]
+filter = 'binary(=any_angle_oracles)'
+test-group = 'oracle-exact'
+threads-required = 'num-test-threads'
+run-extra-args = ['--test-threads=1']
+
 [[profile.default.overrides]]
 filter = 'test(/^(benchmark_progress_tracker_integration_v0|community_benchmark_atlas_v0|consumer_surface_index_v0|interpolated_replanning_capture_catalog_v0|solver_portfolio_catalog_export_v0)::/)'
 test-group = 'nested-cargo'
@@ -43,6 +51,33 @@ threads-required = 'num-test-threads'
 # binary. Keep it serialized with other capture evidence.
 [[profile.default.overrides]]
 filter = 'binary(=continuous_capture)'
+test-group = 'artifact-capture'
+threads-required = 'num-test-threads'
+
+# Fixture-free direct owner capture smokes. Corpus-backed capture stays on its
+# existing selectors until the evidence migration moves it atomically.
+[[profile.default.overrides]]
+filter = 'binary(=flow_field_capture)'
+test-group = 'artifact-capture'
+threads-required = 'num-test-threads'
+
+[[profile.default.overrides]]
+filter = 'binary(=jps_plus_capture)'
+test-group = 'artifact-capture'
+threads-required = 'num-test-threads'
+
+[[profile.default.overrides]]
+filter = 'binary(=grid_preprocessing_capture)'
+test-group = 'artifact-capture'
+threads-required = 'num-test-threads'
+
+[[profile.default.overrides]]
+filter = 'binary(=any_angle_capture)'
+test-group = 'artifact-capture'
+threads-required = 'num-test-threads'
+
+[[profile.default.overrides]]
+filter = 'binary(=replanning_capture)'
 test-group = 'artifact-capture'
 threads-required = 'num-test-threads'
 

@@ -368,6 +368,7 @@ dependencies = [
  "condor-pathfinding",
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
+ "condor-pathfinding-grid",
  "criterion",
  "serde",
  "serde_json",
@@ -384,6 +385,7 @@ dependencies = [
  "condor-pathfinding",
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
+ "condor-pathfinding-grid",
 ]
 
 [[package]]

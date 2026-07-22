@@ -147,6 +147,62 @@ test-geometry-conformance:
 clippy-geometry-conformance:
     CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test geometry_conformance --all-features -- -D warnings
 
+# Fixture-free direct grid-owner smokes. These establish narrow evidence routes
+# before the existing root corpus moves to the harness and bench packages.
+test-grid-conformance:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-harness --test grid_conformance
+
+clippy-grid-conformance:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test grid_conformance --all-features -- -D warnings
+
+test-any-angle-oracles:
+    scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-harness --test any_angle_oracles
+
+clippy-any-angle-oracles:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test any_angle_oracles --all-features -- -D warnings
+
+test-replanning-conformance:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-harness --test replanning_conformance
+
+clippy-replanning-conformance:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test replanning_conformance --all-features -- -D warnings
+
+test-mapf-conformance:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-harness --test mapf_conformance
+
+clippy-mapf-conformance:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test mapf_conformance --all-features -- -D warnings
+
+test-flow-field-capture:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test flow_field_capture
+
+clippy-flow-field-capture:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-bench --test flow_field_capture --all-features -- -D warnings
+
+test-jps-plus-capture:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test jps_plus_capture
+
+clippy-jps-plus-capture:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-bench --test jps_plus_capture --all-features -- -D warnings
+
+test-grid-preprocessing-capture:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test grid_preprocessing_capture
+
+clippy-grid-preprocessing-capture:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-bench --test grid_preprocessing_capture --all-features -- -D warnings
+
+test-any-angle-capture:
+    scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test any_angle_capture
+
+clippy-any-angle-capture:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-bench --test any_angle_capture --all-features -- -D warnings
+
+test-replanning-capture:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test replanning_capture
+
+clippy-replanning-capture:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-bench --test replanning_capture --all-features -- -D warnings
+
 test-continuous-capture:
     scripts/with-continuous-capture-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test continuous_capture
 

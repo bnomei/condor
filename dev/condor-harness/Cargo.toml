@@ -13,3 +13,4 @@ condor = { version = "0.4.0", path = "../..", package = "condor-pathfinding" }
 [dev-dependencies]
 condor-pathfinding-core = { workspace = true }
 condor-pathfinding-geometry = { workspace = true }
+condor-pathfinding-grid = { workspace = true }
