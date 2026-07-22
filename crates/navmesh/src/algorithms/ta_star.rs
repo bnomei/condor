@@ -6,9 +6,10 @@
 //! Cost model: Euclidean segment length; baseline midpoints are kept unless refinement is
 //! cheaper and walkable.
 
+use crate::navmesh::points_equal;
 use crate::{
     Navmesh, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, Point2,
-    PolygonPath, navmesh::adapter::points_equal,
+    PolygonPath,
 };
 
 use super::channel_search::{portal_midpoint, search_cell_corridor};

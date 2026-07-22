@@ -12,10 +12,8 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::{
-    Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2,
-    navmesh::{NavmeshValidationError, corridor::NavmeshCorridor},
-};
+use crate::navmesh::{NavmeshValidationError, corridor::NavmeshCorridor};
+use crate::{Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2};
 
 /// Preprocesses a validated static navmesh into an immutable prepared map.
 ///

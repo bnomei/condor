@@ -9,9 +9,10 @@
 
 use std::collections::VecDeque;
 
+use crate::navmesh::points_equal;
 use crate::{
     Navmesh, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, Point2,
-    PolygonPath, navmesh::adapter::points_equal,
+    PolygonPath,
 };
 
 /// Navmesh pathfinder using cell-corridor BFS and midpoint funnel seeding.

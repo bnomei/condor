@@ -11,9 +11,14 @@ publish = false
 name = "story"
 path = "tests/story.rs"
 
+[[test]]
+name = "navmesh_conformance"
+path = "tests/navmesh_conformance.rs"
+
 [dependencies]
 condor = { version = "0.4.0", path = "../..", package = "condor-pathfinding" }
 condor-pathfinding-grid = { workspace = true }
+condor-pathfinding-navmesh = { workspace = true }
 serde = { version = "1.0", features = ["derive"] }
 thiserror = "2.0.18"
 toml = "0.8.23"
@@ -21,3 +26,4 @@ toml = "0.8.23"
 [dev-dependencies]
 condor-pathfinding-core = { workspace = true }
 condor-pathfinding-geometry = { workspace = true }
+polyanya = { version = "0.16.1", default-features = false }

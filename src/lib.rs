@@ -52,6 +52,7 @@ pub mod mapf;
 pub mod navmesh;
 pub use condor_grid::path;
 pub use condor_grid::point;
+#[cfg(feature = "polyanya")]
 pub mod polyanya;
 pub mod polygonal;
 pub use condor_grid::prepared_any_angle;
@@ -117,17 +118,17 @@ pub use hierarchical::{
     HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid,
 };
 pub use navmesh::{
-    DynamicNavmeshPortalKey, DynamicNavmeshQueryExpectation, DynamicNavmeshQueryOutcomeKind,
-    DynamicNavmeshState, DynamicNavmeshUpdate, DynamicNavmeshUpdateStep, DynamicNavmeshUpdateTrace,
-    DynamicNavmeshUpdateTracePack, DynamicPreparedNavmeshQuery,
-    DynamicPreparedNavmeshQueryMetadata, DynamicPreparedNavmeshQueryResult,
-    DynamicPreparedNavmeshRebuildStatus, Navmesh, NavmeshCell, NavmeshPath, NavmeshPathfinder,
-    NavmeshPortal, NavmeshQuery, NavmeshQueryResult, NavmeshSearchError, NavmeshSearchResult,
-    NavmeshSearchStats, PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder,
-    StaticPreparedNavmesh, StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
+    DynamicNavmeshPortalKey, DynamicNavmeshState, DynamicNavmeshUpdate,
+    DynamicPreparedNavmeshQuery, DynamicPreparedNavmeshQueryMetadata,
+    DynamicPreparedNavmeshQueryResult, DynamicPreparedNavmeshRebuildStatus, Navmesh, NavmeshCell,
+    NavmeshPath, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, NavmeshQueryResult,
+    NavmeshSearchError, NavmeshSearchResult, NavmeshSearchStats, PreparedNavmesh,
+    PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
+    StaticPreparedNavmeshBuilder,
 };
 pub use path::{Path, PathBuildError};
 pub use point::Point;
+#[cfg(feature = "polyanya")]
 pub use polyanya::Polyanya;
 pub use polygonal::{
     NoPathProof, Point2, Polygon, PolygonEndpoint, PolygonScene, PolygonScenePack,

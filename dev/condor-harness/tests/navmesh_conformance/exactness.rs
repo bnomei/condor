@@ -1,16 +1,15 @@
-#[path = "support/mod.rs"]
-mod support;
-
-use condor::navmesh::{
-    NavmeshDiscriminatorOracle, NavmeshQueryResult, load_navmesh_exact_discriminator_pack,
-};
-use condor::{
-    NavmeshPathfinder, NavmeshSearchError, Polyanya, PreparedNavmeshBuilder, TRAStarBuilder,
-};
-use support::navmesh_exact_oracle::{
+use crate::support::navmesh_exact_oracle::{
     MAX_CORRIDOR_ORACLE_CELLS, NavmeshCornerVisibilityOracle, NavmeshOracleOutcome,
     NavmeshOrderedPortalFunnelOracle, cost_equal, generate_convex_ladder, generate_traffic_trace,
     oracle_segment_is_walkable, segment_predicates_agree,
+};
+use condor::navmesh::NavmeshQueryResult;
+use condor::{
+    NavmeshPathfinder, NavmeshSearchError, Polyanya, PreparedNavmeshBuilder, TRAStarBuilder,
+};
+use condor_harness::navmesh::{
+    NavmeshDiscriminatorFixture, NavmeshDiscriminatorOracle, NavmeshExactDiscriminatorPack,
+    load_navmesh_exact_discriminator_pack,
 };
 
 fn require_navmesh_oracle_scale_opt_in() {
@@ -21,9 +20,9 @@ fn require_navmesh_oracle_scale_opt_in() {
 }
 
 fn fixture<'a>(
-    pack: &'a condor::navmesh::NavmeshExactDiscriminatorPack,
+    pack: &'a NavmeshExactDiscriminatorPack,
     fixture_id: &str,
-) -> &'a condor::navmesh::NavmeshDiscriminatorFixture {
+) -> &'a NavmeshDiscriminatorFixture {
     pack.fixtures
         .iter()
         .find(|fixture| fixture.fixture_id == fixture_id)
@@ -517,7 +516,7 @@ fn mutation_non_portal_boundary_crossing_rejected() {
 }
 
 fn corner_nodes_for_fixture(
-    fixture: &condor::navmesh::NavmeshDiscriminatorFixture,
+    fixture: &NavmeshDiscriminatorFixture,
 ) -> Vec<condor::polygonal::Point2> {
     let mut nodes = vec![fixture.query.start, fixture.query.goal];
     for cell in fixture.navmesh.cells() {

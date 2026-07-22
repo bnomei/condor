@@ -11,7 +11,7 @@
 //! # Examples
 //!
 //! ```
-//! use condor::{
+//! use condor_navmesh::{
 //!     Navmesh, NavmeshCell, Point2, PreparedNavmesh, PreparedNavmeshBuilder, TRAStarBuilder,
 //! };
 //!
@@ -32,10 +32,11 @@
 //! ```
 use std::collections::{BTreeMap, VecDeque};
 
+use crate::navmesh::points_equal;
 use crate::{
     Navmesh, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, Point2, PolygonPath,
     PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
-    StaticPreparedNavmeshBuilder, navmesh::adapter::points_equal,
+    StaticPreparedNavmeshBuilder,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -2300,60 +2301,4 @@ fn path_cost(points: &[Point2]) -> f64 {
 
 fn segment_cost(a: Point2, b: Point2) -> f64 {
     ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{
-        PreparedTRAStarWaypointDatabaseFixedDemotionRule,
-        PreparedTRAStarWaypointDatabaseFixedPromotionRule, TRAStarBuilder,
-    };
-    use crate::{PreparedNavmeshBuilder, navmesh::load_navmesh_fixture_pack};
-
-    #[test]
-    fn fixed_demotion_rule_evicts_oldest_protected_entry_under_pressure() {
-        let pack = load_navmesh_fixture_pack().expect("navmesh fixture pack should load");
-        let wide_fixture = pack
-            .fixtures
-            .iter()
-            .find(|fixture| fixture.fixture_id == "starter-l-bend-corner")
-            .expect("fixture pack should include the wider l-bend fixture");
-
-        let prepared = TRAStarBuilder
-            .preprocess(&wide_fixture.navmesh)
-            .expect("baseline tra-star should preprocess");
-        let fixed_promotion = PreparedTRAStarWaypointDatabaseFixedPromotionRule::from_prepared(
-            prepared.clone(),
-            2,
-            2.5,
-            2,
-        );
-        let fixed_demotion =
-            PreparedTRAStarWaypointDatabaseFixedDemotionRule::from_prepared(prepared, 2, 2.5, 2);
-
-        for _ in 0..3 {
-            assert!(
-                fixed_promotion
-                    .search(wide_fixture.query)
-                    .as_ref()
-                    .expect("valid search request")
-                    .is_found()
-            );
-            assert!(
-                fixed_demotion
-                    .search(wide_fixture.query)
-                    .as_ref()
-                    .expect("valid search request")
-                    .is_found()
-            );
-        }
-
-        assert_eq!(fixed_promotion.retained_waypoint_count(), 2);
-        assert_eq!(fixed_promotion.retained_probation_count(), 1);
-        assert_eq!(fixed_promotion.retained_protected_count(), 1);
-
-        assert_eq!(fixed_demotion.retained_waypoint_count(), 1);
-        assert_eq!(fixed_demotion.retained_probation_count(), 0);
-        assert_eq!(fixed_demotion.retained_protected_count(), 1);
-    }
 }

@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use condor::{
-    ChannelSearch, NavmeshPathfinder, PreparedNavmeshBuilder, TAStar, TRAStarBuilder,
+use condor::{ChannelSearch, NavmeshPathfinder, PreparedNavmeshBuilder, TAStar, TRAStarBuilder};
+use condor_bench::{
+    benchmark_report_support, capture_benchmark_report,
     navmesh::{NavmeshBenchmarkScenario, load_navmesh_benchmark_pack},
 };
-use condor_bench::{benchmark_report_support, capture_benchmark_report};
 
 const EPSILON: f64 = 1e-9;
 
@@ -179,10 +179,7 @@ fn assert_navmesh_capture(
     let report = benchmark_report_support::load_report(&output_path).expect("report should parse");
     assert_eq!(report.algorithm, algorithm_name);
     assert_eq!(report.pack_id, "navmesh-benchmark-pack-v0-alpha");
-    assert_eq!(
-        report.manifest_path,
-        "fixtures/navmesh_benchmark_pack_v0.toml"
-    );
+    assert_eq!(report.manifest_path, "fixtures/navmesh/benchmark.toml");
     assert_eq!(report.scenarios.len(), pack.scenarios.len());
 
     for scenario in &report.scenarios {

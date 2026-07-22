@@ -369,6 +369,7 @@ dependencies = [
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
  "condor-pathfinding-grid",
+ "condor-pathfinding-navmesh",
  "criterion",
  "serde",
  "serde_json",
@@ -388,6 +389,8 @@ dependencies = [
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
  "condor-pathfinding-grid",
+ "condor-pathfinding-navmesh",
+ "polyanya",
  "serde",
  "thiserror 2.0.18",
  "toml",
@@ -412,7 +415,6 @@ dependencies = [
  "condor-pathfinding-grid",
  "condor-pathfinding-navmesh",
  "glam",
- "polyanya",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
@@ -448,10 +450,14 @@ dependencies = [
 name = "condor-pathfinding-navmesh"
 version = "0.4.0"
 dependencies = [
- "condor-pathfinding",
+ "condor-pathfinding-core",
+ "condor-pathfinding-geometry",
+ "glam",
  "polyanya",
  "serde",
  "serde_json",
+ "thiserror 2.0.18",
+ "toml",
 ]
 
 [[package]]

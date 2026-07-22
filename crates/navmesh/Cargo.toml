@@ -11,15 +11,19 @@ name = "condor_navmesh"
 
 [[test]]
 name = "navmesh"
-path = "../../tests/navmesh.rs"
+path = "tests/navmesh.rs"
 
 [features]
 polyanya = ["dep:polyanya"]
 
 [dependencies]
+condor-pathfinding-core = { workspace = true }
+condor-pathfinding-geometry = { workspace = true }
+glam = "0.30.8"
 polyanya = { version = "0.16.1", default-features = false, optional = true }
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0.18"
+toml = "0.8.23"
 
 [dev-dependencies]
-condor = { version = "0.4.0", path = "../..", package = "condor-pathfinding" }
-serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

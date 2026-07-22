@@ -19,5 +19,6 @@ pub mod grid {
     pub mod generators;
 }
 pub mod mapf;
+pub mod navmesh;
 pub mod replanning;
 pub mod story_gate;

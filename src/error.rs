@@ -210,20 +210,6 @@ impl ArtifactDataError {
         }))
     }
 
-    pub(crate) fn out_of_bounds(
-        artifact: impl Into<String>,
-        field: impl Into<String>,
-        location: ArtifactContractLocation,
-        value: impl ToString,
-    ) -> Self {
-        Self::Contract(Box::new(ArtifactContractError::OutOfBounds {
-            artifact: artifact.into(),
-            field: field.into(),
-            location,
-            value: value.to_string(),
-        }))
-    }
-
     pub(crate) fn invalid_reference(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -320,10 +306,6 @@ pub enum ArtifactLoadError {
 impl ArtifactLoadError {
     pub(crate) const fn polygon(source: ArtifactDataError) -> Self {
         Self::Polygon { source }
-    }
-
-    pub(crate) const fn navmesh(source: ArtifactDataError) -> Self {
-        Self::Navmesh { source }
     }
 }
 

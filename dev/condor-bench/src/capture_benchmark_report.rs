@@ -43,10 +43,11 @@ use condor_harness::{
         load_community_benchmark_derived_scenario_pack, load_scenario_pack,
         load_story_grid_lab_pack, load_story_weighted_lab_pack, load_weighted_scenario_pack,
     },
-    navmesh::{NavmeshBenchmarkPack, load_navmesh_benchmark_pack},
     polygonal::{PolygonScenePack, load_polygon_scene_pack, load_polygon_scene_stress_pack},
 };
 use serde::{Deserialize, Serialize};
+
+use crate::navmesh::{NavmeshBenchmarkPack, load_navmesh_benchmark_pack};
 
 const BENCHMARK_COMMAND: &str = "cargo bench --bench baseline";
 const UNIFORM_MANIFEST_PATH: &str = "fixtures/grid/baseline-benchmark.toml";
@@ -57,7 +58,7 @@ const STORY_WEIGHTED_LAB_MANIFEST_PATH: &str = "fixtures/grid/story/weighted-lab
 const CONTINUOUS_MANIFEST_PATH: &str = "fixtures/polygon_scene_pack_v0.toml";
 const CONTINUOUS_STRESS_MANIFEST_PATH: &str = "fixtures/polygon_scene_stress_pack_v0.toml";
 const ATLAS_MANIFEST_PATH: &str = "fixtures/grid/moving-ai-atlas.toml";
-const NAVMESH_MANIFEST_PATH: &str = "fixtures/navmesh_benchmark_pack_v0.toml";
+const NAVMESH_MANIFEST_PATH: &str = "fixtures/navmesh/benchmark.toml";
 const ANY_ANGLE_MANIFEST_PATH: &str = "fixtures/any-angle/hand-authored-benchmark.toml";
 const ANY_ANGLE_V1_MANIFEST_PATH: &str = "fixtures/any-angle/generated-benchmark.toml";
 const ANY_ANGLE_BASELINE_V2_MANIFEST_PATH: &str = "fixtures/any-angle/promotion-corpus.toml";

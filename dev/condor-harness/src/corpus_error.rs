@@ -6,6 +6,7 @@ use std::{
 };
 
 use condor::{FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError};
+use condor_navmesh::{DynamicNavmeshError, NavmeshValidationError, PreparedNavmeshBuildError};
 
 /// Context-rich failure while parsing or materializing an owned corpus.
 ///
@@ -39,6 +40,13 @@ enum CorpusErrorKind {
         location: condor::ArtifactContractLocation,
         value: String,
     },
+    #[error("{artifact} has invalid reference for '{field}' at {location:?}: {value}")]
+    InvalidReference {
+        artifact: String,
+        field: String,
+        location: condor::ArtifactContractLocation,
+        value: String,
+    },
     #[error("{artifact} has inconsistent '{field}' at {location:?}: {value}")]
     InconsistentData {
         artifact: String,
@@ -64,6 +72,12 @@ enum CorpusErrorKind {
     GridSearch(GridSearchError),
     #[error("invalid flow-field corpus: {0}")]
     FlowField(FlowFieldBuildError),
+    #[error("invalid navmesh corpus: {0}")]
+    NavmeshValidation(NavmeshValidationError),
+    #[error("invalid dynamic navmesh corpus: {0}")]
+    DynamicNavmesh(DynamicNavmeshError),
+    #[error("invalid prepared navmesh corpus: {0}")]
+    PreparedNavmesh(PreparedNavmeshBuildError),
 }
 
 impl CorpusError {
@@ -134,6 +148,19 @@ impl CorpusError {
             value: value.to_string(),
         })
     }
+    pub fn invalid_reference(
+        artifact: impl Into<String>,
+        field: impl Into<String>,
+        location: condor::ArtifactContractLocation,
+        value: impl ToString,
+    ) -> Self {
+        Self::contract(CorpusErrorKind::InvalidReference {
+            artifact: artifact.into(),
+            field: field.into(),
+            location,
+            value: value.to_string(),
+        })
+    }
     pub const fn atlas(source: Self) -> Self {
         source
     }
@@ -188,3 +215,6 @@ corpus_from!(GridBuildError, GridBuild);
 corpus_from!(GridEditError, GridEdit);
 corpus_from!(GridSearchError, GridSearch);
 corpus_from!(FlowFieldBuildError, FlowField);
+corpus_from!(NavmeshValidationError, NavmeshValidation);
+corpus_from!(DynamicNavmeshError, DynamicNavmesh);
+corpus_from!(PreparedNavmeshBuildError, PreparedNavmesh);

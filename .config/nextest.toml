@@ -14,7 +14,7 @@ artifact-capture = { max-threads = 1 }
 continuous-stress = { max-threads = 2 }
 
 [[profile.default.overrides]]
-filter = 'test(/^navmesh_exact_discriminator_v1::/)'
+filter = 'binary(=navmesh_conformance) & test(/^exactness::/)'
 test-group = 'oracle-exact'
 threads-required = 'num-test-threads'
 run-extra-args = ['--test-threads=1']

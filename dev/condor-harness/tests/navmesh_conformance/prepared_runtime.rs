@@ -1,25 +1,10 @@
 use std::collections::VecDeque;
 
-use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 use condor::{
-    Navmesh, NavmeshCell, NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh,
-    PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder,
+    NavmeshQuery, NavmeshQueryResult, Point2, PreparedNavmesh, PreparedNavmeshBuilder,
+    StaticPreparedNavmeshBuilder,
 };
-
-#[test]
-fn prepared_navmesh_builder_rejects_invalid_navmesh() {
-    let error = StaticPreparedNavmeshBuilder
-        .preprocess(&Navmesh::new(
-            vec![NavmeshCell::new(
-                "degenerate",
-                vec![Point2::new(0.0, 0.0), Point2::new(1.0, 0.0)],
-            )],
-            Vec::new(),
-        ))
-        .expect_err("preparing an invalid navmesh should fail");
-
-    assert!(error.to_string().contains("at least three vertices"));
-}
+use condor_harness::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 
 #[test]
 fn prepared_navmesh_matches_raw_locator_and_query_semantics() {

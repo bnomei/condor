@@ -2,10 +2,8 @@
 
 use std::hint::black_box;
 
-use condor::{
-    ChannelSearch, NavmeshPathfinder, Polyanya, TAStar,
-    navmesh::{NavmeshBenchmarkScenario, load_navmesh_benchmark_pack},
-};
+use condor::{ChannelSearch, NavmeshPathfinder, Polyanya, TAStar};
+use condor_bench::navmesh::{NavmeshBenchmarkScenario, load_navmesh_benchmark_pack};
 use criterion::{Criterion, criterion_group, criterion_main};
 
 fn navmesh_direct(c: &mut Criterion) {

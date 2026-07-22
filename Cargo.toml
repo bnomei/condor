@@ -71,7 +71,7 @@ full = ["grid", "polygonal", "navmesh", "polyanya"]
 grid = ["dep:condor-pathfinding-grid"]
 polygonal = ["dep:condor-pathfinding-geometry"]
 navmesh = ["polygonal", "dep:condor-pathfinding-navmesh"]
-polyanya = ["navmesh", "dep:polyanya", "condor-pathfinding-navmesh/polyanya"]
+polyanya = ["navmesh", "condor-pathfinding-navmesh/polyanya"]
 
 [[test]]
 name = "product_surface"
@@ -83,7 +83,6 @@ condor-pathfinding-geometry = { workspace = true, optional = true }
 condor-pathfinding-grid = { workspace = true, optional = true }
 condor-pathfinding-navmesh = { workspace = true, optional = true }
 glam = "0.30.8"
-polyanya = { version = "0.16.1", default-features = false, optional = true }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0.18"

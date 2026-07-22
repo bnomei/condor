@@ -1,11 +1,11 @@
 use std::error::Error;
 
-use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 use condor::{
-    AStar, Cell, ContinuousShortestPathMap, Grid, Pathfinder, Point, Point2, Polygon,
-    PolygonPathfinder, PolygonScene, PolygonSearchRequest, PolygonShortestPathMap,
-    PolygonShortestPathMapBuilder, PreparedNavmeshBuilder, SearchRequest, SolverPortfolio,
-    SolverUseCase, TRAStarBuilder, VisibilityGraph,
+    AStar, Cell, ContinuousShortestPathMap, Grid, Navmesh, NavmeshCell, NavmeshPortal,
+    NavmeshQuery, Pathfinder, Point, Point2, Polygon, PolygonPathfinder, PolygonScene,
+    PolygonSearchRequest, PolygonShortestPathMap, PolygonShortestPathMapBuilder,
+    PreparedNavmeshBuilder, SearchRequest, SolverPortfolio, SolverUseCase, TRAStarBuilder,
+    VisibilityGraph,
 };
 
 #[test]
@@ -36,16 +36,46 @@ fn quickstart_suite_v0_smoke() -> Result<(), Box<dyn Error>> {
     let map_result = map.query(Point2::new(4.5, 2.5))?;
     assert!(map_result.is_found());
 
-    let pack = load_navmesh_fixture_pack()?;
-    let fixture = &pack.fixtures[0];
-    let prepared = TRAStarBuilder.preprocess(&fixture.navmesh)?;
-    let navmesh_result = prepared.search(fixture.query)?;
-    assert_eq!(
-        navmesh_result.is_found(),
-        matches!(fixture.oracle, NavmeshFixtureOracle::ExactPath { .. })
-    );
+    let (navmesh, query) = quickstart_navmesh();
+    let prepared = TRAStarBuilder.preprocess(&navmesh)?;
+    assert!(prepared.search(query)?.is_found());
 
     Ok(())
+}
+
+fn quickstart_navmesh() -> (Navmesh, NavmeshQuery) {
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new(
+                "left",
+                vec![
+                    Point2::new(0.0, 0.0),
+                    Point2::new(2.0, 0.0),
+                    Point2::new(2.0, 2.0),
+                    Point2::new(0.0, 2.0),
+                ],
+            ),
+            NavmeshCell::new(
+                "right",
+                vec![
+                    Point2::new(2.0, 0.0),
+                    Point2::new(4.0, 0.0),
+                    Point2::new(4.0, 2.0),
+                    Point2::new(2.0, 2.0),
+                ],
+            ),
+        ],
+        vec![NavmeshPortal {
+            left_cell: 0,
+            right_cell: 1,
+            start: Point2::new(2.0, 0.0),
+            end: Point2::new(2.0, 2.0),
+        }],
+    );
+    (
+        navmesh,
+        NavmeshQuery::new(Point2::new(0.5, 1.0), Point2::new(3.5, 1.0)),
+    )
 }
 
 fn build_polygon_scene() -> PolygonScene {

@@ -10,6 +10,7 @@ pub mod capture_benchmark_report;
 pub mod community_benchmark_atlas;
 pub mod consumer_surface_index;
 pub mod grid_preprocessing_pack;
+pub mod navmesh;
 pub mod public_surface_audit;
 pub mod release_readiness;
 pub mod replanning_capture_catalog;

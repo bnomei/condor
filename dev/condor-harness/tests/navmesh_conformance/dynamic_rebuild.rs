@@ -1,7 +1,9 @@
 use condor::{
-    DynamicNavmeshQueryExpectation, DynamicNavmeshUpdate, DynamicPreparedNavmeshQuery,
-    DynamicPreparedNavmeshRebuildStatus, NavmeshQueryResult, PreparedNavmesh,
-    PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder, load_dynamic_navmesh_update_trace_pack,
+    DynamicNavmeshUpdate, DynamicPreparedNavmeshQuery, DynamicPreparedNavmeshRebuildStatus,
+    NavmeshQueryResult, PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder,
+};
+use condor_harness::navmesh::{
+    DynamicNavmeshQueryExpectation, load_dynamic_navmesh_update_trace_pack,
 };
 
 #[test]

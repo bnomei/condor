@@ -1,16 +1,13 @@
-#[path = "support/mod.rs"]
-mod support;
-
-use condor::navmesh::{
-    NavmeshFixture, NavmeshFixtureOracle, NavmeshFixturePack, load_navmesh_fixture_pack,
+use crate::support::{
+    assert_navmesh_exact_path_cost, assert_navmesh_path_valid, assert_navmesh_search_exact_cost,
+    assert_navmesh_search_no_path, expect_found_navmesh_path,
 };
 use condor::{
     NavmeshPathfinder, NavmeshQuery, NavmeshSearchResult, NavmeshSearchStats, PolygonPath,
     SearchOutcome,
 };
-use support::{
-    assert_navmesh_exact_path_cost, assert_navmesh_path_valid, assert_navmesh_search_exact_cost,
-    assert_navmesh_search_no_path, expect_found_navmesh_path,
+use condor_harness::navmesh::{
+    NavmeshFixture, NavmeshFixtureOracle, NavmeshFixturePack, load_navmesh_fixture_pack,
 };
 
 fn fixture<'a>(pack: &'a NavmeshFixturePack, fixture_id: &str) -> &'a NavmeshFixture {

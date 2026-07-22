@@ -53,7 +53,6 @@ class Edge:
 
 EXPECTED_TRANSITIONAL_VIOLATIONS = frozenset(
     {
-        Edge(NAVMESH, "dev", ROOT_PACKAGE),
         Edge(HARNESS, "normal", ROOT_PACKAGE),
         Edge(BENCH, "normal", ROOT_PACKAGE),
         Edge(LAB, "normal", ROOT_PACKAGE),

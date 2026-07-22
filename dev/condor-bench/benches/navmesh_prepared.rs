@@ -16,8 +16,8 @@ use condor::{
     TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
     TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
     TRAStarWaypointDatabaseTwoTierLruBuilder,
-    navmesh::{NavmeshBenchmarkScenario, load_navmesh_benchmark_pack},
 };
+use condor_bench::navmesh::{NavmeshBenchmarkScenario, load_navmesh_benchmark_pack};
 use criterion::{Criterion, criterion_group, criterion_main};
 
 fn navmesh_prepared(c: &mut Criterion) {

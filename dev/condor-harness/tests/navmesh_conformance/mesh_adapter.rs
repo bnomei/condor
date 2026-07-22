@@ -1,8 +1,8 @@
-use condor::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 use condor::{
     Point2,
     navmesh::adapter::{PolyanyaMeshAdapter, points_equal, to_external_vec2},
 };
+use condor_harness::navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack};
 
 #[test]
 fn adapter_preserves_portal_subsegment_endpoints_as_mesh_vertices() {
@@ -131,48 +131,4 @@ fn adapter_refuses_illegal_boundary_transitions() {
             .any(|p| points_equal(*p, Point2::new(4.0, 4.0))),
         "path should NOT go through illegal corner (4.0, 4.0)"
     );
-}
-
-#[test]
-fn adapter_reports_degenerate_cell_when_f32_quantization_collapses_triangles() {
-    use condor::navmesh::adapter::PolyanyaMeshAdapterError;
-    use condor::{Navmesh, NavmeshCell};
-
-    let base = 1.0e6;
-    let side = 0.01;
-    let navmesh = Navmesh::new(
-        vec![NavmeshCell::new(
-            "far-tiny",
-            vec![
-                Point2::new(base, base),
-                Point2::new(base + side, base),
-                Point2::new(base + side, base + side),
-                Point2::new(base, base + side),
-            ],
-        )],
-        Vec::new(),
-    );
-    navmesh.validate().expect("f64 cell geometry is valid");
-
-    match PolyanyaMeshAdapter::from_navmesh(&navmesh) {
-        Err(PolyanyaMeshAdapterError::DegenerateCell { cell_index }) => {
-            assert_eq!(cell_index, 0);
-        }
-        Ok(_) => panic!("adapter must not silently drop an f32-collapsed cell"),
-        Err(other) => panic!("expected DegenerateCell, got {other:?}"),
-    }
-}
-
-#[test]
-fn adapter_external_mesh_error_preserves_polyanya_source() {
-    use condor::navmesh::adapter::PolyanyaMeshAdapterError;
-    use std::error::Error as _;
-
-    let error = PolyanyaMeshAdapterError::from(polyanya::MeshError::EmptyMesh);
-    let source = error
-        .source()
-        .expect("external mesh error keeps its source");
-
-    assert_eq!(source.to_string(), "The mesh is empty");
-    assert_eq!(error.to_string(), source.to_string());
 }

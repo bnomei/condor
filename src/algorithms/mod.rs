@@ -27,9 +27,9 @@
 //! JPS and RSR sum `traversal_cost` along cardinal segments but prune with Manhattan geometry.
 //! Any-angle and navmesh lanes use Euclidean segment length.
 
-pub mod channel_search;
-pub mod ta_star;
-pub mod tra_star;
+pub use condor_navmesh::algorithms::channel_search;
+pub use condor_navmesh::algorithms::ta_star;
+pub use condor_navmesh::algorithms::tra_star;
 
 pub use condor_grid::algorithms::anya;
 pub use condor_grid::algorithms::astar;
