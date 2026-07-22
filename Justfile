@@ -19,6 +19,39 @@ clippy-fast:
 clippy-target target:
     if [ "{{target}}" = "continuous" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-geometry --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "grid_core" ] || [ "{{target}}" = "grid_preprocessing" ] || [ "{{target}}" = "any_angle" ] || [ "{{target}}" = "replanning" ] || [ "{{target}}" = "mapf" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-grid --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "navmesh" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-navmesh --test "{{target}}" --all-features -- -D warnings; else CARGO_BUILD_JOBS=2 cargo clippy --lib --test "{{target}}" --all-features -- -D warnings; fi
 
+# Package-graph guards. The transitional audit encodes the exact facade
+# back-edges that remain while code is extracted; the final audit rejects all
+# prohibited local edges.
+architecture-check-package package:
+    UV_CACHE_DIR=target/condor/uv-cache uv run --no-project python scripts/architecture-check.py package "{{package}}"
+
+architecture-check-transitional:
+    UV_CACHE_DIR=target/condor/uv-cache uv run --no-project python scripts/architecture-check.py transitional
+
+architecture-check:
+    UV_CACHE_DIR=target/condor/uv-cache uv run --no-project python scripts/architecture-check.py final
+
+# Package-local library lanes used while implementation moves out of the
+# facade. An optional libtest substring keeps each recipe useful for focused
+# edit loops without broadening to integration targets.
+test-geometry-lib filter="":
+    if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-geometry --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-geometry --lib --all-features; fi
+
+clippy-geometry-lib:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-geometry --lib --all-features -- -D warnings
+
+test-grid-lib filter="":
+    if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features; fi
+
+clippy-grid-lib:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-grid --lib --all-features -- -D warnings
+
+test-navmesh-lib filter="":
+    if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-navmesh --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-navmesh --lib --all-features; fi
+
+clippy-navmesh-lib:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-navmesh --lib --all-features -- -D warnings
+
 # Normal agent edit-loop check: name the one affected integration test target.
 test-fast target:
     if [ "{{target}}" = "any_angle" ]; then scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-grid --test "{{target}}"; elif [ "{{target}}" = "continuous" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-geometry --test "{{target}}"; elif [ "{{target}}" = "grid_core" ] || [ "{{target}}" = "grid_preprocessing" ] || [ "{{target}}" = "replanning" ] || [ "{{target}}" = "mapf" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-grid --test "{{target}}"; elif [ "{{target}}" = "navmesh" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-navmesh --test "{{target}}"; else CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --test "{{target}}"; fi
