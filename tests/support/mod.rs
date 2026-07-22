@@ -1,102 +1,14 @@
 use condor::{
-    Grid, Navmesh, NavmeshPath, NavmeshQuery, NavmeshSearchStats, NoPathProof, Path, Point, Point2,
-    PolygonPath, PolygonScene, PolygonSearchRequest, PolygonSearchStats, SearchOutcome,
-    SearchStats, SeparationAxis,
+    Navmesh, NavmeshPath, NavmeshQuery, NavmeshSearchStats, NoPathProof, Point2, PolygonPath,
+    PolygonScene, PolygonSearchRequest, PolygonSearchStats, SearchOutcome, SeparationAxis,
 };
 
-type GridOutcome = SearchOutcome<Path, SearchStats>;
 type PolygonOutcome = SearchOutcome<PolygonPath, PolygonSearchStats>;
 type NavmeshOutcome = SearchOutcome<NavmeshPath, NavmeshSearchStats>;
 
 pub mod navmesh_exact_oracle;
-pub mod story_gate;
 
 const POLYGON_EPSILON: f64 = 1e-9;
-
-#[allow(dead_code)]
-pub fn expect_found_path<'a>(outcome: &'a GridOutcome, algorithm: &str, fixture: &str) -> &'a Path {
-    assert!(
-        outcome.is_found(),
-        "{algorithm} should find the {fixture} fixture"
-    );
-
-    outcome
-        .path()
-        .unwrap_or_else(|| panic!("{algorithm} should return a path for the {fixture} fixture"))
-}
-
-#[allow(dead_code)]
-pub fn assert_exact_path_cost(
-    result: &GridOutcome,
-    expected_cost: usize,
-    algorithm: &str,
-    fixture: &str,
-) {
-    assert_eq!(
-        result.cost(),
-        Some(expected_cost),
-        "{algorithm} should preserve exact cost for the {fixture} fixture"
-    );
-}
-
-#[allow(dead_code)]
-pub fn assert_no_path(outcome: &GridOutcome, algorithm: &str, fixture: &str) {
-    assert!(
-        !outcome.is_found(),
-        "{algorithm} should report no path for the {fixture} fixture"
-    );
-    assert!(
-        outcome.path().is_none(),
-        "{algorithm} should not return a bogus path for the {fixture} fixture"
-    );
-    assert_eq!(
-        outcome.cost(),
-        None,
-        "{algorithm} should not report a path cost for the {fixture} fixture"
-    );
-}
-
-#[allow(dead_code)]
-pub fn assert_path_valid(
-    grid: &Grid,
-    path: &[Point],
-    start: Point,
-    goal: Point,
-    algorithm: &str,
-    fixture: &str,
-) {
-    assert_eq!(
-        path.first(),
-        Some(&start),
-        "{algorithm} path for the {fixture} fixture should start at the request start"
-    );
-    assert_eq!(
-        path.last(),
-        Some(&goal),
-        "{algorithm} path for the {fixture} fixture should end at the request goal"
-    );
-
-    for step in path {
-        assert!(
-            grid.contains(*step),
-            "{algorithm} returned an out-of-bounds step for the {fixture} fixture"
-        );
-        assert!(
-            grid.is_walkable(*step),
-            "{algorithm} returned a blocked step for the {fixture} fixture"
-        );
-    }
-
-    for pair in path.windows(2) {
-        let dx = pair[0].x.abs_diff(pair[1].x);
-        let dy = pair[0].y.abs_diff(pair[1].y);
-        assert_eq!(
-            dx + dy,
-            1,
-            "{algorithm} path for the {fixture} fixture must move one cardinal cell"
-        );
-    }
-}
 
 #[allow(dead_code)]
 pub fn assert_polygon_scene_valid(

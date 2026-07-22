@@ -1,4 +1,4 @@
-use condor::{
+use condor_harness::{
     PolygonPathfinder, TopologicalFractureSearch, VisibilityGraph, load_polygon_scene_stress_pack,
     polygonal::PolygonSceneOracle,
 };

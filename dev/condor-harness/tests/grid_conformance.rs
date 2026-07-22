@@ -1,4 +1,4 @@
-use condor_grid::{AStar, Grid, Pathfinder, Point, SearchRequest};
+use condor_grid::Point;
 use condor_harness::{
     atlas::{AtlasMap, load_atlas_request},
     benchmark_scenario_pack::ScenarioPackKind,
@@ -6,6 +6,8 @@ use condor_harness::{
 
 #[path = "grid_conformance/community_derived_scenario_pack.rs"]
 mod community_derived_scenario_pack;
+#[path = "grid_conformance/correctness_cases.rs"]
+mod correctness_cases;
 #[path = "grid_conformance/preprocessed_grid_foundation.rs"]
 mod preprocessed_grid_foundation;
 #[path = "grid_conformance/preprocessed_grid_hpastar.rs"]
@@ -20,20 +22,6 @@ mod uniform_scenario_pack;
 mod weighted_correctness;
 #[path = "grid_conformance/weighted_scenario_pack.rs"]
 mod weighted_scenario_pack;
-
-#[test]
-fn astar_returns_a_direct_grid_result() {
-    let grid = Grid::new(3, 3).expect("small grid is valid");
-    let result = AStar
-        .search(
-            &grid,
-            SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
-        )
-        .expect("open endpoints are valid");
-
-    assert!(result.is_found());
-    assert_eq!(result.path().map(|path| path.cost()), Some(4));
-}
 
 #[test]
 fn atlas_resolves_only_the_four_frozen_logical_assets() {

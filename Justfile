@@ -23,7 +23,7 @@ clippy-fast:
     CARGO_BUILD_JOBS=2 cargo clippy --lib --all-features -- -D warnings
 
 clippy-target target:
-    if [ "{{target}}" = "continuous" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-geometry --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "grid_core" ] || [ "{{target}}" = "grid_preprocessing" ] || [ "{{target}}" = "any_angle" ] || [ "{{target}}" = "replanning" ] || [ "{{target}}" = "mapf" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-grid --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "navmesh" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-navmesh --test "{{target}}" --all-features -- -D warnings; else CARGO_BUILD_JOBS=2 cargo clippy --lib --test "{{target}}" --all-features -- -D warnings; fi
+    if [ "{{target}}" = "continuous" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-geometry --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "grid_core" ] || [ "{{target}}" = "grid_preprocessing" ] || [ "{{target}}" = "any_angle" ] || [ "{{target}}" = "replanning" ] || [ "{{target}}" = "mapf" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-grid --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "navmesh" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-navmesh --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "benchmark_metadata" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-bench --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "story" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test "{{target}}" --all-features -- -D warnings; else CARGO_BUILD_JOBS=2 cargo clippy --lib --test "{{target}}" --all-features -- -D warnings; fi
 
 # Package-graph guards. The transitional audit encodes the exact facade
 # back-edges that remain while code is extracted; the final audit rejects all
@@ -72,7 +72,7 @@ clippy-navmesh-lib:
 
 # Normal agent edit-loop check: name the one affected integration test target.
 test-fast target:
-    if [ "{{target}}" = "any_angle" ]; then scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-grid --test "{{target}}"; elif [ "{{target}}" = "continuous" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-geometry --test "{{target}}"; elif [ "{{target}}" = "grid_core" ] || [ "{{target}}" = "grid_preprocessing" ] || [ "{{target}}" = "replanning" ] || [ "{{target}}" = "mapf" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-grid --test "{{target}}"; elif [ "{{target}}" = "navmesh" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-navmesh --test "{{target}}"; else CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --test "{{target}}"; fi
+    if [ "{{target}}" = "any_angle" ]; then scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-grid --test "{{target}}"; elif [ "{{target}}" = "continuous" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-geometry --test "{{target}}"; elif [ "{{target}}" = "grid_core" ] || [ "{{target}}" = "grid_preprocessing" ] || [ "{{target}}" = "replanning" ] || [ "{{target}}" = "mapf" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-grid --test "{{target}}"; elif [ "{{target}}" = "navmesh" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-navmesh --test "{{target}}"; elif [ "{{target}}" = "benchmark_metadata" ]; then CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test "{{target}}"; elif [ "{{target}}" = "story" ]; then scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-harness --test "{{target}}"; else CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --test "{{target}}"; fi
 
 test-grid:
     just test-fast grid_core
@@ -80,27 +80,25 @@ test-grid:
 test-any-angle:
     just test-fast any_angle
 
-# Scoped any-angle edit-loop lane. `filter` is a libtest substring, e.g.
-# `prepared_any_angle_v0::correctness_pack_prepared_matches_oracle`. This still
-# builds the shared any-angle binary when sources changed, but runs no unrelated
-# capture, story, or stress tests.
+# Scoped any-angle runtime edit-loop lane. This builds the normal grid-owner
+# binary and excludes corpus, capture, story, and stress routes.
 test-any-angle-case filter:
     scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding-grid --test any_angle -- "{{filter}}"
 
 # Explicit opt-in lanes for prepared-graph tests that intentionally construct
 # dense all-vertex visibility graphs or cover a V2 scenario slice.
 test-any-angle-prepared-v2 test:
-    scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-pathfinding-grid --test any_angle --run-ignored only -- "{{test}}"
+    scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-harness --test any_angle_oracles --run-ignored only -- "{{test}}"
 
 test-any-angle-prepared-growth:
-    just test-any-angle-prepared-v2 prepared_any_angle_v0::graph_size_smoke_reports_dense_growth
+    just test-any-angle-prepared-v2 prepared_parity::graph_size_smoke_reports_dense_growth
 
 test-any-angle-prepared-v2-parity:
-    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_direct_los_prepared_matches_oracle
-    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_density_prepared_matches_oracle
-    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_corridor_slalom_prepared_matches_oracle
-    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_direct_los_prepared_matches_sampling_oracle
-    just test-any-angle-prepared-v2 prepared_any_angle_v0::v2_corner_stress_prepared_matches_oracle
+    just test-any-angle-prepared-v2 prepared_parity::v2_direct_los_prepared_matches_oracle
+    just test-any-angle-prepared-v2 prepared_parity::v2_density_prepared_matches_oracle
+    just test-any-angle-prepared-v2 prepared_parity::v2_corridor_slalom_prepared_matches_oracle
+    just test-any-angle-prepared-v2 prepared_parity::v2_direct_los_prepared_matches_sampling_oracle
+    just test-any-angle-prepared-v2 prepared_parity::v2_corner_stress_prepared_matches_oracle
 
 test-grid-preprocessing:
     just test-fast grid_preprocessing
@@ -125,7 +123,7 @@ test-story:
 
 # Explicit opt-in stress evidence. This remains excluded from normal test runs.
 test-story-stress:
-    CONDOR_STORY_STRESS=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run --test story --run-ignored only story_stress_open_field_128_astar_vs_bfs
+    CONDOR_STORY_STRESS=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-harness --test story --run-ignored only story_stress_open_field_128_astar_vs_bfs
 
 test-mapf:
     just test-fast mapf
@@ -234,7 +232,7 @@ test-full:
 # competing test processes. Example:
 # just test-oracle exhaustive_3x3_anya_matches_oracle
 test-oracle test:
-    scripts/with-any-angle-test-lock.sh env CONDOR_ORACLE_EXHAUSTIVE=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-pathfinding-grid --test any_angle --run-ignored only "{{test}}"
+    scripts/with-any-angle-test-lock.sh env CONDOR_ORACLE_EXHAUSTIVE=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-harness --test any_angle_oracles --run-ignored only "{{test}}"
 
 # Navmesh exactness oracle scale/traffic evidence: one ignored test at a time.
 # Example: just test-navmesh-oracle generated_ladder_matches_oracle

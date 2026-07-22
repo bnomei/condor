@@ -14,14 +14,6 @@ artifact-capture = { max-threads = 1 }
 continuous-stress = { max-threads = 2 }
 
 [[profile.default.overrides]]
-filter = 'test(/^any_angle_exact_oracle_v0::/)'
-test-group = 'oracle-exact'
-# Reserve every runner slot while one oracle test is active, so ordinary tests
-# cannot add memory pressure beside it.
-threads-required = 'num-test-threads'
-run-extra-args = ['--test-threads=1']
-
-[[profile.default.overrides]]
 filter = 'test(/^navmesh_exact_discriminator_v1::/)'
 test-group = 'oracle-exact'
 threads-required = 'num-test-threads'
@@ -35,16 +27,18 @@ test-group = 'oracle-exact'
 threads-required = 'num-test-threads'
 run-extra-args = ['--test-threads=1']
 
+# The any-angle story corpus shares the exact-oracle solver path. Serialize the
+# complete story binary conservatively so its route retains the same protection
+# even as individual story cases are renamed or reorganized.
+[[profile.default.overrides]]
+filter = 'binary(=story)'
+test-group = 'oracle-exact'
+threads-required = 'num-test-threads'
+run-extra-args = ['--test-threads=1']
+
 [[profile.default.overrides]]
 filter = 'test(/^(benchmark_progress_tracker_integration_v0|community_benchmark_atlas_v0|consumer_surface_index_v0|interpolated_replanning_capture_catalog_v0|solver_portfolio_catalog_export_v0)::/)'
 test-group = 'nested-cargo'
-threads-required = 'num-test-threads'
-
-[[profile.default.overrides]]
-filter = 'test(/^(any_angle_benchmark_capture|community_derived_benchmark_capture_v0|hierarchical_benchmark_capture_v0|weighted_benchmark_capture_v0|benchmark_candidate_wave_reporting_v0)::/)'
-test-group = 'artifact-capture'
-# Reserve all runner slots while a capture test is active, so it cannot contend
-# with ordinary tests in the same nextest invocation.
 threads-required = 'num-test-threads'
 
 # The fixture-backed continuous capture corpus is owned by this benchmark
@@ -54,8 +48,8 @@ filter = 'binary(=continuous_capture)'
 test-group = 'artifact-capture'
 threads-required = 'num-test-threads'
 
-# Fixture-free direct owner capture smokes. Corpus-backed capture stays on its
-# existing selectors until the evidence migration moves it atomically.
+# Owner capture binaries are serialized here; their Just recipes provide the
+# matching cross-invocation locks where a lane needs one.
 [[profile.default.overrides]]
 filter = 'binary(=flow_field_capture)'
 test-group = 'artifact-capture'

@@ -11,8 +11,6 @@ mod exact_oracle;
 mod prepared_oracle_parity;
 #[path = "any_angle_oracles/prepared_parity.rs"]
 mod prepared_parity;
-#[path = "any_angle_oracles/story_any_angle_lab.rs"]
-mod story_any_angle_lab;
 
 #[test]
 fn mature_any_angle_solvers_agree_on_an_open_grid() {

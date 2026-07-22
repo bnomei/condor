@@ -1,6 +1,6 @@
 use condor::{AStar, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 
-#[path = "support/mod.rs"]
+#[path = "support.rs"]
 mod support;
 use support::{assert_exact_path_cost, assert_no_path, assert_path_valid, expect_found_path};
 

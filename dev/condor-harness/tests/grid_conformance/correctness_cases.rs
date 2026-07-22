@@ -1,11 +1,10 @@
-#[path = "support/mod.rs"]
-mod support;
-
-use condor::{
-    AStar, Bfs, BidirectionalBfs, Cell, Dijkstra, Grid, JumpPointSearch, Pathfinder, Point,
-    RectangularSymmetryReduction, SearchRequest,
+use crate::support::{
+    assert_exact_path_cost, assert_no_path, assert_path_valid, expect_found_path,
 };
-use support::{assert_exact_path_cost, assert_no_path, assert_path_valid, expect_found_path};
+use condor_grid::{
+    AStar, Bfs, BidirectionalBfs, Cell, Dijkstra, Grid, JumpPointSearch, Path, Pathfinder, Point,
+    RectangularSymmetryReduction, SearchOutcome, SearchRequest, SearchStats,
+};
 
 fn point(x: usize, y: usize) -> Point {
     Point::new(x, y)
@@ -46,7 +45,7 @@ fn run_pathfinder(
     grid: &Grid,
     start: Point,
     goal: Point,
-) -> condor::SearchOutcome<condor::Path, condor::SearchStats> {
+) -> SearchOutcome<Path, SearchStats> {
     pathfinder
         .search(grid, SearchRequest::new(start, goal))
         .expect("fixture request should be valid")

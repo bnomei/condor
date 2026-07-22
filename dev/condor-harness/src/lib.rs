@@ -20,3 +20,4 @@ pub mod grid {
 }
 pub mod mapf;
 pub mod replanning;
+pub mod story_gate;

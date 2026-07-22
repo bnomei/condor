@@ -77,10 +77,6 @@ polyanya = ["navmesh", "dep:polyanya", "condor-pathfinding-navmesh/polyanya"]
 name = "product_surface"
 path = "tests/product_surface.rs"
 
-[[test]]
-name = "story"
-path = "tests/story.rs"
-
 [dependencies]
 condor-pathfinding-core = { workspace = true }
 condor-pathfinding-geometry = { workspace = true, optional = true }

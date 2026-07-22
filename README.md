@@ -124,7 +124,7 @@ assert!(result.is_found());
 assert_eq!(prepared.metadata().builder_name, "static-prepared-grid");
 ```
 
-Run `cargo run --example capture_preprocessed_grid_report` to emit
+Run `cargo run -p condor-bench --example capture_preprocessed_grid_report` to emit
 `artifacts/benchmark-reports/static-prepared-grid-foundation-v0.json`. The
 report labels the pass-through baseline and HPA* consumer lanes separately.
 
@@ -351,9 +351,9 @@ Program overview: [`docs/synthetic-story-corpus-waves-v0.md`](docs/synthetic-sto
 ```sh
 just test-story
 cargo run -p condor-bench --example capture_story_family_catalog
-cargo run --example seed_story_lab_reports
-cargo run --example capture_benchmark_report -- story-grid-lab astar
-cargo run --example capture_benchmark_report -- story-weighted-lab dijkstra
+cargo run -p condor-bench --example seed_story_lab_reports
+cargo run -p condor-bench --example capture_benchmark_report -- story-grid-lab astar
+cargo run -p condor-bench --example capture_benchmark_report -- story-weighted-lab dijkstra
 ```
 
 Seeded story reports use synthetic Criterion slopes for harness wiring; path
@@ -383,12 +383,12 @@ optimal, benchmark-comparable MAPF solving, CBS/ICBS/ECBS, lifelong assignment,
 or local avoidance. See
 [`docs/mapf-foundation-v0.md`](docs/mapf-foundation-v0.md), the Condor-owned
 fixtures in
-[`fixtures/mapf_fixture_pack_v0.toml`](fixtures/mapf_fixture_pack_v0.toml), and
+[`dev/condor-harness/fixtures/grid/mapf-conformance.toml`](dev/condor-harness/fixtures/grid/mapf-conformance.toml), and
 the JSON capture example, which labels validation-only and planner-owned rows
 separately:
 
 ```sh
-cargo run --example capture_mapf_report
+cargo run -p condor-bench --example capture_mapf_report
 ```
 
 For explicit readiness guidance, read
@@ -430,7 +430,7 @@ For compile-only coverage, use `just bench-compile-one <lane>`; the full suite i
 reserved for CI with `just bench-compile-all`.
 
 The report capture tool at
-[`examples/capture_benchmark_report.rs`](examples/capture_benchmark_report.rs)
+[`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
 currently supports:
 
 - `uniform`
@@ -507,16 +507,16 @@ graphical playback. See
 - `cargo audit --deny warnings`
 - Filtered benchmark evidence: `just bench-any-angle-v2 -- <Criterion args>`
 - Compile one benchmark lane only: `just bench-compile-one any_angle_v2`
-- `cargo run --example capture_benchmark_report -- uniform bfs`
-- `cargo run --example capture_benchmark_report -- community-derived astar`
-- `cargo run --example capture_benchmark_report -- atlas astar`
+- `cargo run -p condor-bench --example capture_benchmark_report -- uniform bfs`
+- `cargo run -p condor-bench --example capture_benchmark_report -- community-derived astar`
+- `cargo run -p condor-bench --example capture_benchmark_report -- atlas astar`
 - `cargo run --example capture_continuous_shortest_path_map_report`
 - `cargo run -p condor-bench --example capture_benchmark_progress_tracker`
 - `cargo run -p condor-bench --example capture_community_benchmark_atlas`
-- `cargo run --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`
-- `cargo run --example capture_benchmark_report -- navmesh polyanya`
+- `cargo run -p condor-bench --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`
+- `cargo run -p condor-bench --example capture_benchmark_report -- navmesh polyanya`
 - `cargo run --example capture_dynamic_navmesh_report`
-- `cargo run --example capture_preprocessed_grid_report`
+- `cargo run -p condor-bench --example capture_preprocessed_grid_report`
 - `cargo run -p condor-lab --bin condor-lab`
 - `cargo run -p condor-lab --bin condor-lab -- --summary`
 

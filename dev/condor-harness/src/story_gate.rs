@@ -93,9 +93,9 @@ pub fn median_f64(values: &[f64]) -> f64 {
 
 /// Count blocked (non-walkable) cells in a rectangular grid slice.
 #[must_use]
-pub fn count_blocked(grid: &condor::Grid, width: usize, height: usize) -> usize {
+pub fn count_blocked(grid: &condor_grid::Grid, width: usize, height: usize) -> usize {
     (0..height)
         .flat_map(|y| (0..width).map(move |x| (x, y)))
-        .filter(|&(x, y)| !grid.is_walkable(condor::Point::new(x, y)))
+        .filter(|&(x, y)| !grid.is_walkable(condor_grid::Point::new(x, y)))
         .count()
 }
