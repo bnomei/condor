@@ -1,5 +1,3 @@
 //! Private workspace crate for candidate lane implementation stubs.
 
-pub mod dstar_lite_exact_integer_core;
-pub mod field_d_star_incremental_stencil;
 pub mod tra_star_portal_corner_graph;

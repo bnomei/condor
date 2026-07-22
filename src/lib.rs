@@ -49,12 +49,10 @@ pub mod benchmark_capture;
 pub mod benchmark_scenario_pack;
 pub use condor_geometry::continuous;
 pub mod error;
-#[path = "../crates/grid/src/flow_field_impl.rs"]
 pub mod flow_field;
 pub use condor_grid::grid;
 pub mod grid_generators;
 pub use condor_grid::hierarchical;
-#[path = "../crates/grid/src/mapf_impl.rs"]
 pub mod mapf;
 pub mod navmesh;
 pub use condor_grid::path;
@@ -63,7 +61,6 @@ pub mod polyanya;
 pub mod polygonal;
 pub use condor_grid::prepared_any_angle;
 pub use condor_grid::preprocessed_grid;
-#[path = "../crates/grid/src/replanning_impl.rs"]
 pub mod replanning;
 pub use condor_geometry::shortest_path_map;
 pub use condor_grid::search;

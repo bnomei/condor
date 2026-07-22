@@ -7,12 +7,15 @@
 
 pub mod algorithms;
 pub mod any_angle;
+pub mod flow_field;
 pub mod grid;
 pub mod hierarchical;
+pub mod mapf;
 pub mod path;
 pub mod point;
 pub mod prepared_any_angle;
 pub mod preprocessed_grid;
+pub mod replanning;
 pub mod search;
 
 pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};
@@ -33,9 +36,15 @@ pub use any_angle::{
     AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,
     AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, has_line_of_sight,
 };
+pub use flow_field::{FlowDirection, FlowFieldBuildError, FlowFieldBuilder, PreparedFlowField};
 pub use grid::{Cell, Grid, GridBuildError, GridBuilder, GridEditError, GridStorage};
 pub use hierarchical::{
     HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid,
+};
+pub use mapf::{
+    MapfAgent, MapfAgentPath, MapfConflict, MapfObjective, MapfPlan, MapfPlanMetrics, MapfProblem,
+    MapfStarterPlanner, MapfStarterPlannerFailure, MapfStarterPlannerOutcome,
+    MapfStarterPlannerResult, MapfValidationReport,
 };
 pub use path::{Path, PathBuildError};
 pub use point::Point;
@@ -49,6 +58,16 @@ pub use prepared_any_angle::{
 pub use preprocessed_grid::{
     PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
     PreprocessedGridMetadata, StaticPreparedGrid, StaticPreparedGridBuilder,
+};
+pub use replanning::{
+    GridReplanner, InterpolatedExpectedKind, InterpolatedGridReplanner,
+    InterpolatedMovingGoalReplanner, InterpolatedPath, InterpolatedPathBuildError,
+    InterpolatedPathOutcome, InterpolatedPathOutcomeKind, InterpolatedPathOutcomeRef,
+    InterpolatedQueryResult, InterpolatedSearchError, InterpolatedSearchOutcome,
+    InterpolatedSearchRequest, InterpolatedSearchResult, InterpolatedSearchStats,
+    InterpolatedTraversalCostModel, best_fallback_interpolated_path,
+    best_partial_interpolated_path, interpolated_path_cost, interpolated_segment_cost,
+    query_interpolated_grid,
 };
 pub use search::{
     GridSearchError, Pathfinder, SearchOutcome, SearchPathCost, SearchRequest, SearchResult,

@@ -29,7 +29,6 @@
 use crate::{
     grid::{Cell, Grid, GridEditError},
     point::Point,
-    polygonal::Point2,
     replanning::{
         InterpolatedGridReplanner, InterpolatedMovingGoalReplanner, InterpolatedPath,
         InterpolatedQueryResult, InterpolatedSearchRequest, InterpolatedSearchResult,
@@ -37,6 +36,7 @@ use crate::{
         best_partial_interpolated_path, interpolated_segment_cost, query_interpolated_grid,
     },
 };
+use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 
