@@ -10,11 +10,14 @@
 //! `ArtifactDataError::Contract` / [`ArtifactContractError::kind`] for stable
 //! machine-readable categories without string-parsing display text.
 
+#[cfg(feature = "grid")]
+use crate::{FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError};
+#[cfg(feature = "navmesh")]
 use crate::{
-    FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError, PreparedNavmeshBuildError,
+    PreparedNavmeshBuildError,
     navmesh::{DynamicNavmeshError, NavmeshValidationError},
-    polygonal::PolygonValidationError,
 };
+use crate::polygonal::PolygonValidationError;
 
 /// Concrete parser, I/O, validation, or materialization failure behind a loader.
 ///
@@ -36,20 +39,27 @@ pub enum ArtifactDataError {
     Toml(#[from] toml::de::Error),
     #[error("invalid JSON: {0}")]
     Json(#[from] serde_json::Error),
+    #[cfg(feature = "grid")]
     #[error("grid construction failed: {0}")]
     GridBuild(#[from] GridBuildError),
+    #[cfg(feature = "grid")]
     #[error("grid edit failed: {0}")]
     GridEdit(#[from] GridEditError),
+    #[cfg(feature = "grid")]
     #[error("grid search failed: {0}")]
     GridSearch(#[from] GridSearchError),
     #[error("polygon validation failed: {0}")]
     PolygonValidation(#[from] PolygonValidationError),
+    #[cfg(feature = "navmesh")]
     #[error("navmesh validation failed: {0}")]
     NavmeshValidation(#[from] NavmeshValidationError),
+    #[cfg(feature = "navmesh")]
     #[error("dynamic navmesh validation failed: {0}")]
     DynamicNavmesh(#[from] DynamicNavmeshError),
+    #[cfg(feature = "navmesh")]
     #[error("prepared navmesh construction failed: {0}")]
     PreparedNavmesh(#[from] PreparedNavmeshBuildError),
+    #[cfg(feature = "grid")]
     #[error("flow-field construction failed: {0}")]
     FlowField(#[from] FlowFieldBuildError),
     #[error(transparent)]

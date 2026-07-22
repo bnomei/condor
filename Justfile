@@ -58,6 +58,11 @@ test-geometry-docs:
 check-root-lib-all-features:
     CARGO_BUILD_JOBS=2 cargo check -p condor-pathfinding --lib --all-features
 
+# Verify the published facade archive against versioned domain dependencies.
+# Never bypass Cargo's archive compilation with `--no-verify`.
+package-root:
+    CARGO_BUILD_JOBS=2 cargo package -p condor-pathfinding --allow-dirty
+
 test-grid-lib filter="":
     if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features; fi
 

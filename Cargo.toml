@@ -69,21 +69,41 @@ default = ["full"]
 full = ["grid", "polygonal", "navmesh", "polyanya"]
 
 grid = ["dep:condor-pathfinding-grid"]
-polygonal = ["dep:condor-pathfinding-geometry"]
+polygonal = [
+    "dep:condor-pathfinding-geometry",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:thiserror",
+    "dep:toml",
+]
 navmesh = ["polygonal", "dep:condor-pathfinding-navmesh"]
 polyanya = ["navmesh", "condor-pathfinding-navmesh/polyanya"]
 
 [[test]]
 name = "product_surface"
 path = "tests/product_surface.rs"
+required-features = ["full"]
 
 [dependencies]
-condor-pathfinding-core = { workspace = true }
 condor-pathfinding-geometry = { workspace = true, optional = true }
 condor-pathfinding-grid = { workspace = true, optional = true }
 condor-pathfinding-navmesh = { workspace = true, optional = true }
-glam = "0.30.8"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-thiserror = "2.0.18"
-toml = "0.8.23"
+serde = { version = "1.0", features = ["derive"], optional = true }
+serde_json = { version = "1.0", optional = true }
+thiserror = { version = "2.0.18", optional = true }
+toml = { version = "0.8.23", optional = true }
+
+[dev-dependencies]
+condor-pathfinding-core = { workspace = true }
+
+[[example]]
+name = "capture_continuous_shortest_path_map_report"
+required-features = ["polygonal"]
+
+[[example]]
+name = "capture_solver_portfolio_catalog"
+required-features = ["polygonal"]
+
+[[example]]
+name = "quickstart_suite"
+required-features = ["full"]

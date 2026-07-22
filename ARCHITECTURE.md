@@ -4,6 +4,13 @@ Condor is a layered workspace with one public compatibility facade. Local
 dependencies point down the graph; implementation crates and private developer
 packages never depend back on the root `condor-pathfinding` package.
 
+The root package owns the curated public names, the embedded public polygon
+packs, and the solver-portfolio catalog. Domain runtime implementations live in
+their owner crates and are re-exported behind the matching root feature; the
+facade contains no `#[path]` inclusion of workspace package sources. Its package
+archive therefore selects versioned domain dependencies instead of embedding
+nested workspace packages.
+
 ## Allowed local dependencies
 
 - `condor-pathfinding` (facade) may depend on `core`, `geometry`, `grid`, and

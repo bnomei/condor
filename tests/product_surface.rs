@@ -310,3 +310,44 @@ fn static_grid_facade_compatibility_paths_are_owner_types() {
     assert_prepared_grid::<condor::PreparedSubgoalGraph>();
     assert_prepared_grid::<condor::StaticPreparedGrid>();
 }
+
+#[test]
+fn navmesh_facade_reexports_are_owner_types() {
+    use std::any::TypeId;
+
+    assert_eq!(
+        TypeId::of::<condor::navmesh::Navmesh>(),
+        TypeId::of::<condor_navmesh::navmesh::Navmesh>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::Navmesh>(),
+        TypeId::of::<condor_navmesh::Navmesh>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::algorithms::channel_search::ChannelSearch>(),
+        TypeId::of::<condor_navmesh::algorithms::channel_search::ChannelSearch>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::ChannelSearch>(),
+        TypeId::of::<condor_navmesh::ChannelSearch>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::TAStar>(),
+        TypeId::of::<condor_navmesh::TAStar>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::TRAStarBuilder>(),
+        TypeId::of::<condor_navmesh::TRAStarBuilder>(),
+    );
+    assert_eq!(
+        TypeId::of::<condor::Polyanya>(),
+        TypeId::of::<condor_navmesh::Polyanya>(),
+    );
+
+    fn assert_navmesh_pathfinder<T: condor_navmesh::NavmeshPathfinder>() {}
+    fn assert_prepared_builder<T: condor_navmesh::PreparedNavmeshBuilder>() {}
+
+    assert_navmesh_pathfinder::<condor::ChannelSearch>();
+    assert_navmesh_pathfinder::<condor::TAStar>();
+    assert_prepared_builder::<condor::TRAStarBuilder>();
+}

@@ -27,23 +27,42 @@
 //! JPS and RSR sum `traversal_cost` along cardinal segments but prune with Manhattan geometry.
 //! Any-angle and navmesh lanes use Euclidean segment length.
 
+#[cfg(feature = "navmesh")]
 pub use condor_navmesh::algorithms::channel_search;
+#[cfg(feature = "navmesh")]
 pub use condor_navmesh::algorithms::ta_star;
+#[cfg(feature = "navmesh")]
 pub use condor_navmesh::algorithms::tra_star;
 
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::anya;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::astar;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::bfs;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::bidirectional_bfs;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::d_star_lite;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::dijkstra;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::field_d_star;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::hpa_star as hpastar;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::jps_cardinal;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::jps_plus;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::jump_point_search;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::lazy_theta_star;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::lifelong_planning_astar;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::rectangular_symmetry_reduction;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::subgoal_graph;
+#[cfg(feature = "grid")]
 pub use condor_grid::algorithms::theta_star;

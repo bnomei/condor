@@ -10,7 +10,7 @@
 
 Condor is a Rust pathfinding library for comparing multiple algorithm families
 across grid maps, weighted grids, exact polygonal scenes, and deterministic
-navmesh fixtures.
+navmeshes.
 
 It currently exposes public APIs for:
 
@@ -19,6 +19,11 @@ It currently exposes public APIs for:
 - exact polygonal search through the `PolygonPathfinder` trait
 - exact navmesh search through the `NavmeshPathfinder` trait
 - repeated-query polygonal preprocessing through `ContinuousShortestPathMap`
+
+The published `condor-pathfinding` package is the curated consumer facade. Its
+`condor` crate preserves the documented imports below while the `core`,
+`geometry`, `grid`, and `navmesh` workspace crates own the implementations.
+Root examples intentionally use the facade exactly as downstream callers do.
 
 ## Current Algorithms
 
@@ -193,22 +198,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ```rust
 use condor::{
-    PreparedNavmeshBuilder, TRAStarBuilder,
-    navmesh::{NavmeshFixtureOracle, load_navmesh_fixture_pack},
+    Navmesh, NavmeshCell, NavmeshPortal, NavmeshQuery, PreparedNavmeshBuilder, Point2,
+    TRAStarBuilder,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let pack = load_navmesh_fixture_pack()?;
-    let fixture = &pack.fixtures[0];
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new("left", vec![
+                Point2::new(0.0, 0.0), Point2::new(2.0, 0.0),
+                Point2::new(2.0, 2.0), Point2::new(0.0, 2.0),
+            ]),
+            NavmeshCell::new("right", vec![
+                Point2::new(2.0, 0.0), Point2::new(4.0, 0.0),
+                Point2::new(4.0, 2.0), Point2::new(2.0, 2.0),
+            ]),
+        ],
+        vec![NavmeshPortal {
+            left_cell: 0, right_cell: 1,
+            start: Point2::new(2.0, 0.0), end: Point2::new(2.0, 2.0),
+        }],
+    );
+    navmesh.validate()?;
+    let query = NavmeshQuery::new(Point2::new(0.5, 1.0), Point2::new(3.5, 1.0));
 
-    let prepared = TRAStarBuilder.preprocess(&fixture.navmesh)?;
-    let result = prepared.search(fixture.query)?;
+    let prepared = TRAStarBuilder.preprocess(&navmesh)?;
+    let result = prepared.search(query)?;
 
-    match &fixture.oracle {
-        NavmeshFixtureOracle::ExactPath { .. } => assert!(result.is_found()),
-        NavmeshFixtureOracle::NoPath => assert!(!result.is_found()),
-    }
-
+    assert!(result.is_found());
     println!("navmesh cost: {:?}", result.cost());
     Ok(())
 }
@@ -222,33 +239,51 @@ before issuing a prepared query.
 
 ```rust
 use condor::{
-    DynamicNavmeshUpdate, PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder,
-    navmesh::load_dynamic_navmesh_update_trace_pack,
+    DynamicNavmeshState, DynamicNavmeshUpdate, DynamicPreparedNavmeshQuery, Navmesh,
+    NavmeshCell, NavmeshPortal, NavmeshQuery, Point2, StaticPreparedNavmeshBuilder,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let pack = load_dynamic_navmesh_update_trace_pack()?;
-    let trace = &pack.traces[0];
-    let mut state = trace.initial_state()?;
+    let navmesh = Navmesh::new(
+        vec![
+            NavmeshCell::new("left", vec![
+                Point2::new(0.0, 0.0), Point2::new(2.0, 0.0),
+                Point2::new(2.0, 2.0), Point2::new(0.0, 2.0),
+            ]),
+            NavmeshCell::new("right", vec![
+                Point2::new(2.0, 0.0), Point2::new(4.0, 0.0),
+                Point2::new(4.0, 2.0), Point2::new(2.0, 2.0),
+            ]),
+        ],
+        vec![NavmeshPortal {
+            left_cell: 0, right_cell: 1,
+            start: Point2::new(2.0, 0.0), end: Point2::new(2.0, 2.0),
+        }],
+    );
+    let mut state = DynamicNavmeshState::new(navmesh)?;
 
-    state.apply_update(&DynamicNavmeshUpdate::set_portal_enabled("left", "right", false))?;
-    assert!(state.prepared_stale());
+    let result = DynamicPreparedNavmeshQuery::run(
+        &mut state,
+        [DynamicNavmeshUpdate::set_portal_enabled("left", "right", false)],
+        NavmeshQuery::new(Point2::new(0.5, 1.0), Point2::new(3.5, 1.0)),
+        &StaticPreparedNavmeshBuilder,
+    )?;
 
-    let snapshot = state.materialize()?;
-    let prepared = StaticPreparedNavmeshBuilder.preprocess(&snapshot)?;
-
-    assert_eq!(snapshot.query(trace.query), prepared.query(trace.query));
+    assert!(result.metadata.prepared_stale_after_updates);
+    assert!(!state.prepared_stale());
     Ok(())
 }
 ```
 
 See
-[`docs/dynamic-navmesh-update-foundation-v0.md`](docs/dynamic-navmesh-update-foundation-v0.md)
-and run `cargo run --example capture_dynamic_navmesh_report` for per-step
-update, prepared invalidation, raw query outcome, rebuild status, and
-rebuilt-prepared evidence. This lane is rebuild-only for bounded cell and portal
-availability updates; it does not claim incremental prepared repair, tactical
-routing, local steering, or mesh generation.
+[`docs/dynamic-navmesh-update-foundation-v0.md`](docs/dynamic-navmesh-update-foundation-v0.md).
+The checked-in corpus and per-step capture route are developer tools: use
+`condor_harness::navmesh` for fixture-backed conformance and
+`cargo run -p condor-bench --example capture_dynamic_navmesh_report` for
+update, invalidation, raw-query, rebuild-status, and rebuilt-prepared evidence.
+This lane is rebuild-only for bounded cell and portal availability updates; it
+does not claim incremental prepared repair, tactical routing, local steering,
+or mesh generation.
 
 ## Public API Entry Points
 
@@ -515,7 +550,7 @@ graphical playback. See
 - `cargo run -p condor-bench --example capture_community_benchmark_atlas`
 - `cargo run -p condor-bench --example inspect_astar_rooms -- community-derived mai-rts-frontier-96x64`
 - `cargo run -p condor-bench --example capture_benchmark_report -- navmesh polyanya`
-- `cargo run --example capture_dynamic_navmesh_report`
+- `cargo run -p condor-bench --example capture_dynamic_navmesh_report`
 - `cargo run -p condor-bench --example capture_preprocessed_grid_report`
 - `cargo run -p condor-lab --bin condor-lab`
 - `cargo run -p condor-lab --bin condor-lab -- --summary`
