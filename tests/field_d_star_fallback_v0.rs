@@ -1,8 +1,9 @@
 use condor::{
     Cell, FieldDStar, Grid, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedPathOutcome, InterpolatedSearchError,
-    InterpolatedSearchResult, InterpolatedTraversalCostModel, Point, Point2, SearchOutcome,
-    interpolated_path_cost, replanning::load_interpolated_fallback_replan_trace_pack,
+    InterpolatedSearchOutcome, InterpolatedSearchResult, InterpolatedTraversalCostModel, Point,
+    Point2, SearchOutcome, interpolated_path_cost,
+    replanning::load_interpolated_fallback_replan_trace_pack,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -69,7 +70,7 @@ fn field_d_star_keeps_fallback_partial_path_and_invalid_goal_distinct() {
         .initialize(&fallback_grid, fallback_request)
         .expect("test request should be valid");
     assert!(matches!(
-        initial,
+        initial.as_search_outcome(),
         SearchOutcome::Found {
             path: InterpolatedPathOutcome::Found(_),
             ..
@@ -83,7 +84,7 @@ fn field_d_star_keeps_fallback_partial_path_and_invalid_goal_distinct() {
     replanner.update_cell(barrier, Cell::Blocked);
     let fallback = replanner.replan().expect("test request should be valid");
     assert!(matches!(
-        fallback,
+        fallback.as_search_outcome(),
         SearchOutcome::Found {
             path: InterpolatedPathOutcome::Fallback(_),
             ..
@@ -103,7 +104,7 @@ fn field_d_star_keeps_fallback_partial_path_and_invalid_goal_distinct() {
     replanner.update_cell(partial_barrier, Cell::Blocked);
     let partial = replanner.replan().expect("test request should be valid");
     assert!(matches!(
-        partial,
+        partial.as_search_outcome(),
         SearchOutcome::Found {
             path: InterpolatedPathOutcome::PartialPath(_),
             ..
@@ -133,7 +134,7 @@ fn field_d_star_finds_path_for_off_center_endpoints_around_blocked_center() {
 
     assert!(
         matches!(
-            result,
+            result.as_search_outcome(),
             SearchOutcome::Found {
                 path: InterpolatedPathOutcome::Found(_),
                 ..
@@ -151,6 +152,7 @@ fn assert_step_result(
     witness_points: &[Point2],
     result: InterpolatedSearchResult,
 ) {
+    let result = result.map(InterpolatedSearchOutcome::into_search_outcome);
     match (expected_kind, result) {
         (
             InterpolatedExpectedKind::Found,

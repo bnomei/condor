@@ -24,7 +24,7 @@ use crate::{
     grid::Grid,
     point::Point,
     polygonal::Point2,
-    search::SearchOutcome,
+    search::{SearchOutcome, SearchPathCost, SearchVisitStats},
 };
 
 /// Embedded any-angle benchmark pack with prebuilt grids and requests.
@@ -965,17 +965,17 @@ pub(crate) const fn not_found(visited_nodes: usize) -> AnyAngleSearchResult {
     }))
 }
 
-impl SearchOutcome<AnyAnglePath, AnyAngleSearchStats> {
-    /// Algorithm-defined visit count from either found or no-path stats.
-    #[must_use]
-    pub const fn visited_nodes(&self) -> usize {
-        self.stats().visited_nodes
-    }
+impl SearchPathCost for AnyAnglePath {
+    type Cost = f64;
 
-    /// Path cost when found; `None` for no-path outcomes.
-    #[must_use]
-    pub fn cost(&self) -> Option<f64> {
-        self.path().map(AnyAnglePath::cost)
+    fn path_cost(&self) -> Self::Cost {
+        self.cost()
+    }
+}
+
+impl SearchVisitStats for AnyAngleSearchStats {
+    fn visited_nodes(&self) -> usize {
+        self.visited_nodes
     }
 }
 

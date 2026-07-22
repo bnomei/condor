@@ -2,10 +2,10 @@ use condor::replanning::load_interpolated_fallback_replan_trace_pack;
 use condor::{
     Cell, Grid, GridEditError, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedPath, InterpolatedPathOutcome,
-    InterpolatedSearchError, InterpolatedSearchRequest, InterpolatedSearchResult,
-    InterpolatedSearchStats, InterpolatedTraversalCostModel, Point, Point2, SearchOutcome,
-    best_fallback_interpolated_path, best_partial_interpolated_path, interpolated_path_cost,
-    query_interpolated_grid,
+    InterpolatedSearchError, InterpolatedSearchOutcome, InterpolatedSearchRequest,
+    InterpolatedSearchResult, InterpolatedSearchStats, InterpolatedTraversalCostModel, Point,
+    Point2, SearchOutcome, best_fallback_interpolated_path, best_partial_interpolated_path,
+    interpolated_path_cost, query_interpolated_grid,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -44,7 +44,7 @@ impl FoundationFallbackReplanner {
                     self.cost_model,
                 )
                 .expect("connected fallback foundation steps should build a direct path");
-                Ok(SearchOutcome::found(
+                Ok(InterpolatedSearchOutcome::found(
                     InterpolatedPathOutcome::Found(path),
                     InterpolatedSearchStats { visited_nodes: 0 },
                 ))
@@ -52,20 +52,20 @@ impl FoundationFallbackReplanner {
             condor::InterpolatedQueryResult::NoPath { .. } => {
                 if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)?
                 {
-                    return Ok(SearchOutcome::found(
+                    return Ok(InterpolatedSearchOutcome::found(
                         InterpolatedPathOutcome::Fallback(path),
                         InterpolatedSearchStats { visited_nodes: 0 },
                     ));
                 }
 
                 match best_partial_interpolated_path(grid, request, self.cost_model)? {
-                    Some(path) => Ok(SearchOutcome::found(
+                    Some(path) => Ok(InterpolatedSearchOutcome::found(
                         InterpolatedPathOutcome::PartialPath(path),
                         InterpolatedSearchStats { visited_nodes: 0 },
                     )),
-                    None => Ok(SearchOutcome::no_path(InterpolatedSearchStats {
-                        visited_nodes: 0,
-                    })),
+                    None => Ok(InterpolatedSearchOutcome::no_path(
+                        InterpolatedSearchStats { visited_nodes: 0 },
+                    )),
                 }
             }
         }
@@ -182,7 +182,7 @@ fn fallback_foundation_keeps_partial_path_and_invalid_goal_distinct() {
         .initialize(&grid, request)
         .expect("test request should be valid");
     assert!(matches!(
-        initial,
+        initial.as_search_outcome(),
         SearchOutcome::Found {
             path: InterpolatedPathOutcome::Found(_),
             ..
@@ -195,7 +195,7 @@ fn fallback_foundation_keeps_partial_path_and_invalid_goal_distinct() {
 
     let partial = replanner.replan().expect("test request should be valid");
     assert!(matches!(
-        partial,
+        partial.as_search_outcome(),
         SearchOutcome::Found {
             path: InterpolatedPathOutcome::PartialPath(_),
             ..
@@ -218,6 +218,7 @@ fn assert_step_result(
     witness_points: &[Point2],
     result: InterpolatedSearchResult,
 ) {
+    let result = result.map(InterpolatedSearchOutcome::into_search_outcome);
     match (expected_kind, result) {
         (
             InterpolatedExpectedKind::Found,

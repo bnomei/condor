@@ -44,8 +44,10 @@ pub use prepared::{
 };
 
 use crate::{
-    ArtifactDataError, ArtifactLoadError, continuous::PolygonPath, polygonal::Point2,
-    search::SearchOutcome,
+    ArtifactDataError, ArtifactLoadError,
+    continuous::PolygonPath,
+    polygonal::Point2,
+    search::{SearchOutcome, SearchVisitStats},
 };
 
 /// Static navmesh cell or portal validation failure.
@@ -653,17 +655,9 @@ pub(crate) const fn search_not_found(visited_nodes: usize) -> NavmeshSearchResul
     Ok(SearchOutcome::no_path(NavmeshSearchStats { visited_nodes }))
 }
 
-impl SearchOutcome<NavmeshPath, NavmeshSearchStats> {
-    /// Nodes visited by the pathfinder (algorithm-defined expansion count).
-    #[must_use]
-    pub const fn visited_nodes(&self) -> usize {
-        self.stats().visited_nodes
-    }
-
-    /// Euclidean polyline cost when a path was found.
-    #[must_use]
-    pub fn cost(&self) -> Option<f64> {
-        self.path().map(PolygonPath::cost)
+impl SearchVisitStats for NavmeshSearchStats {
+    fn visited_nodes(&self) -> usize {
+        self.visited_nodes
     }
 }
 

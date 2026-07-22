@@ -1,8 +1,9 @@
 use condor::{
     Cell, FieldDStar, Grid, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedPathOutcome, InterpolatedSearchError,
-    InterpolatedSearchResult, InterpolatedTraversalCostModel, Point, Point2, SearchOutcome,
-    interpolated_path_cost, replanning::load_interpolated_moving_goal_replan_trace_pack,
+    InterpolatedSearchOutcome, InterpolatedSearchResult, InterpolatedTraversalCostModel, Point,
+    Point2, SearchOutcome, interpolated_path_cost,
+    replanning::load_interpolated_moving_goal_replan_trace_pack,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -70,7 +71,7 @@ fn field_d_star_fixed_goal_lane_uses_start_only_fallback() {
         .initialize(&grid, request)
         .expect("test request should be valid");
     assert!(matches!(
-        initial,
+        initial.as_search_outcome(),
         SearchOutcome::Found {
             path: InterpolatedPathOutcome::Found(_),
             ..
@@ -82,7 +83,10 @@ fn field_d_star_fixed_goal_lane_uses_start_only_fallback() {
         .expect("barrier point should be valid");
     replanner.update_cell(barrier, Cell::Blocked);
 
-    let repaired = replanner.replan().expect("test request should be valid");
+    let repaired = replanner
+        .replan()
+        .expect("test request should be valid")
+        .into_search_outcome();
     let SearchOutcome::Found {
         path: InterpolatedPathOutcome::Fallback(path),
         stats,
@@ -105,6 +109,7 @@ fn assert_step_result(
     witness_points: &[Point2],
     result: InterpolatedSearchResult,
 ) {
+    let result = result.map(InterpolatedSearchOutcome::into_search_outcome);
     match (expected_kind, result) {
         (
             InterpolatedExpectedKind::Found,

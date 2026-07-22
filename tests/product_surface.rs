@@ -12,3 +12,69 @@ mod solver_portfolio_api_v0;
 mod solver_portfolio_catalog_export_v0;
 #[path = "solver_portfolio_catalog_v0.rs"]
 mod solver_portfolio_catalog_v0;
+
+fn expect_valid<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
+    result.expect("test outcome should be valid")
+}
+
+#[test]
+fn search_outcome_methods_cover_all_public_result_families() {
+    use condor::{
+        AnyAnglePath, AnyAngleSearchResult, AnyAngleSearchStats, NavmeshPath, NavmeshSearchResult,
+        NavmeshSearchStats, Path, Point, Point2, PolygonPath, PolygonSearchResult,
+        PolygonSearchStats, SearchOutcome, SearchResult, SearchStats,
+    };
+
+    let grid: SearchResult = Ok(SearchOutcome::found(
+        Path::from_steps(vec![Point::new(0, 0), Point::new(1, 0)]).expect("non-empty grid path"),
+        SearchStats { visited_nodes: 2 },
+    ));
+    let grid = expect_valid(grid);
+    let grid_cost: Option<usize> = grid.cost();
+    let grid_visits: usize = grid.visited_nodes();
+    assert_eq!(grid_cost, Some(1));
+    assert_eq!(grid_visits, 2);
+
+    let any_angle: AnyAngleSearchResult = Ok(SearchOutcome::found(
+        AnyAnglePath::from_points(vec![Point2::new(0.0, 0.0), Point2::new(3.0, 4.0)])
+            .expect("non-empty any-angle path"),
+        AnyAngleSearchStats { visited_nodes: 3 },
+    ));
+    let any_angle = expect_valid(any_angle);
+    let any_angle_cost: Option<f64> = any_angle.cost();
+    let any_angle_visits: usize = any_angle.visited_nodes();
+    assert_eq!(any_angle_cost, Some(5.0));
+    assert_eq!(any_angle_visits, 3);
+
+    let polygonal: PolygonSearchResult = Ok(SearchOutcome::found(
+        PolygonPath::from_points(vec![Point2::new(0.0, 0.0), Point2::new(0.0, 2.0)])
+            .expect("non-empty polygonal path"),
+        PolygonSearchStats { visited_nodes: 4 },
+    ));
+    let polygonal = expect_valid(polygonal);
+    let polygonal_cost: Option<f64> = polygonal.cost();
+    let polygonal_visits: usize = polygonal.visited_nodes();
+    assert_eq!(polygonal_cost, Some(2.0));
+    assert_eq!(polygonal_visits, 4);
+
+    let navmesh_path: NavmeshPath =
+        PolygonPath::from_points(vec![Point2::new(0.0, 0.0), Point2::new(1.0, 0.0)])
+            .expect("non-empty navmesh path");
+    let navmesh: NavmeshSearchResult = Ok(SearchOutcome::found(
+        navmesh_path,
+        NavmeshSearchStats { visited_nodes: 5 },
+    ));
+    let navmesh = expect_valid(navmesh);
+    let navmesh_cost: Option<f64> = navmesh.cost();
+    let navmesh_visits: usize = navmesh.visited_nodes();
+    assert_eq!(navmesh_cost, Some(1.0));
+    assert_eq!(navmesh_visits, 5);
+}
+
+#[test]
+fn polygonal_point2_reexport_is_the_core_type() {
+    let facade_point = condor::polygonal::Point2::new(1.0, 2.0);
+    let core_point: condor_core::Point2 = facade_point;
+
+    assert_eq!(core_point, condor::Point2::new(1.0, 2.0));
+}

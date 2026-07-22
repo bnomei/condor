@@ -1,9 +1,9 @@
 use condor::{
     Cell, FieldDStar, Grid, InterpolatedGridReplanner, InterpolatedMovingGoalReplanner,
     InterpolatedPath, InterpolatedPathBuildError, InterpolatedPathOutcome,
-    InterpolatedPathOutcomeKind, InterpolatedSearchError, InterpolatedSearchRequest,
-    InterpolatedSearchStats, InterpolatedTraversalCostModel, Point, Point2, SearchOutcome,
-    best_partial_interpolated_path, interpolated_path_cost,
+    InterpolatedPathOutcomeKind, InterpolatedSearchError, InterpolatedSearchOutcome,
+    InterpolatedSearchRequest, InterpolatedSearchStats, InterpolatedTraversalCostModel, Point,
+    Point2, SearchOutcome, best_partial_interpolated_path, interpolated_path_cost,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -89,38 +89,50 @@ fn shared_result_surface_classifies_all_interpolated_outcomes() {
     )
     .expect("test path should build");
 
-    for (result, expected_kind, expected_outcome_kind) in [
+    for (result, expected_kind, expected_outcome_kind, expected_visits) in [
         (
-            SearchOutcome::found(
+            InterpolatedSearchOutcome::found(
                 InterpolatedPathOutcome::Found(path.clone()),
                 InterpolatedSearchStats { visited_nodes: 3 },
             ),
             condor::InterpolatedExpectedKind::Found,
             Some(InterpolatedPathOutcomeKind::Found),
+            3,
         ),
         (
-            SearchOutcome::found(
+            InterpolatedSearchOutcome::found(
                 InterpolatedPathOutcome::PartialPath(path.clone()),
                 InterpolatedSearchStats { visited_nodes: 5 },
             ),
             condor::InterpolatedExpectedKind::PartialPath,
             Some(InterpolatedPathOutcomeKind::PartialPath),
+            5,
         ),
         (
-            SearchOutcome::found(
+            InterpolatedSearchOutcome::found(
                 InterpolatedPathOutcome::Fallback(path.clone()),
                 InterpolatedSearchStats { visited_nodes: 7 },
             ),
             condor::InterpolatedExpectedKind::Fallback,
             Some(InterpolatedPathOutcomeKind::Fallback),
+            7,
         ),
         (
-            SearchOutcome::no_path(InterpolatedSearchStats { visited_nodes: 11 }),
+            InterpolatedSearchOutcome::no_path(InterpolatedSearchStats { visited_nodes: 11 }),
             condor::InterpolatedExpectedKind::NoPath,
             None,
+            11,
         ),
     ] {
+        assert_eq!(result.is_found(), expected_outcome_kind.is_some());
+        assert_eq!(result.path().is_some(), expected_outcome_kind.is_some());
+        assert_eq!(result.stats().visited_nodes, expected_visits);
         assert_eq!(result.expected_kind(), expected_kind);
+        assert_eq!(
+            result.cost(),
+            expected_outcome_kind.map(|_| path.cost()),
+            "the wrapper must delegate path cost for every path-bearing quality kind and return None for NoPath",
+        );
         let outcome = result.path_outcome();
         assert_eq!(outcome.map(|outcome| outcome.kind()), expected_outcome_kind);
 
@@ -134,6 +146,14 @@ fn shared_result_surface_classifies_all_interpolated_outcomes() {
                 .expect("path-bearing outcome should derive a cost");
             assert!((derived_cost - path.cost()).abs() <= EPSILON);
         }
+
+        let shared: SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats> =
+            result.clone().into();
+        let wrapped = InterpolatedSearchOutcome::from(shared.clone());
+        assert_eq!(wrapped.as_search_outcome(), &shared);
+        let round_trip: SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats> =
+            wrapped.into();
+        assert_eq!(round_trip, shared);
     }
 
     let invalid_start = InterpolatedSearchError::InvalidStart {

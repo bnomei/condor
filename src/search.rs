@@ -10,6 +10,8 @@ use std::{error::Error, fmt};
 
 use crate::{grid::Grid, path::Path, point::Point};
 
+pub use condor_core::{SearchOutcome, SearchPathCost, SearchVisitStats};
+
 /// Start and goal cell endpoints for a single grid search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchRequest {
@@ -29,56 +31,6 @@ impl SearchRequest {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SearchStats {
     pub visited_nodes: usize,
-}
-
-/// Successful search computation, separate from request validation failures.
-///
-/// `Found` and `NoPath` both carry stats so callers can compare effort even when
-/// no route exists. Input validation uses [`GridSearchError`] instead.
-#[non_exhaustive]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SearchOutcome<P, S> {
-    Found { path: P, stats: S },
-    NoPath { stats: S },
-}
-
-impl<P, S> SearchOutcome<P, S> {
-    /// Successful route with work stats (not a validation error).
-    #[must_use]
-    pub const fn found(path: P, stats: S) -> Self {
-        Self::Found { path, stats }
-    }
-
-    /// Exhaustive search found no route; still carries work stats for comparison.
-    ///
-    /// Distinct from request validation: invalid endpoints are outer `Err`, not `NoPath`.
-    #[must_use]
-    pub const fn no_path(stats: S) -> Self {
-        Self::NoPath { stats }
-    }
-
-    /// Whether this outcome is [`Self::Found`] (validation failures are outer `Err`).
-    #[must_use]
-    pub const fn is_found(&self) -> bool {
-        matches!(self, Self::Found { .. })
-    }
-
-    /// Path when found; `None` for [`Self::NoPath`].
-    #[must_use]
-    pub const fn path(&self) -> Option<&P> {
-        match self {
-            Self::Found { path, .. } => Some(path),
-            Self::NoPath { .. } => None,
-        }
-    }
-
-    /// Work stats from either branch (`Found` and `NoPath` both always carry stats).
-    #[must_use]
-    pub const fn stats(&self) -> &S {
-        match self {
-            Self::Found { stats, .. } | Self::NoPath { stats } => stats,
-        }
-    }
 }
 
 /// Failure to execute a grid search request (request validation or hard stop).
@@ -135,17 +87,17 @@ pub(crate) fn validate_request(grid: &Grid, request: SearchRequest) -> Result<()
     Ok(())
 }
 
-impl SearchOutcome<Path, SearchStats> {
-    /// Algorithm-defined visit count from either found or no-path stats.
-    #[must_use]
-    pub const fn visited_nodes(&self) -> usize {
-        self.stats().visited_nodes
-    }
+impl SearchPathCost for Path {
+    type Cost = usize;
 
-    /// Path cost when found; `None` for no-path outcomes.
-    #[must_use]
-    pub fn cost(&self) -> Option<usize> {
-        self.path().map(Path::cost)
+    fn path_cost(&self) -> Self::Cost {
+        self.cost()
+    }
+}
+
+impl SearchVisitStats for SearchStats {
+    fn visited_nodes(&self) -> usize {
+        self.visited_nodes
     }
 }
 

@@ -13,6 +13,9 @@ format-check:
 check:
     CARGO_BUILD_JOBS=2 cargo check --all-features
 
+check-example example:
+    CARGO_BUILD_JOBS=2 cargo check --example "{{example}}" --all-features
+
 clippy-fast:
     CARGO_BUILD_JOBS=2 cargo clippy --lib --all-features -- -D warnings
 
@@ -34,6 +37,12 @@ architecture-check:
 # Package-local library lanes used while implementation moves out of the
 # facade. An optional libtest substring keeps each recipe useful for focused
 # edit loops without broadening to integration targets.
+test-core-lib filter="":
+    if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-core --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-core --lib --all-features; fi
+
+clippy-core-lib:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-core --lib --all-features -- -D warnings
+
 test-geometry-lib filter="":
     if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-geometry --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-geometry --lib --all-features; fi
 

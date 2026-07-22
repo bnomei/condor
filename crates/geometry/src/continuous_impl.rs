@@ -6,7 +6,7 @@
 
 use crate::{
     polygonal::{Point2, PolygonScene, PolygonSearchRequest},
-    search::SearchOutcome,
+    search::{SearchOutcome, SearchPathCost, SearchVisitStats},
 };
 use std::{error::Error, fmt};
 
@@ -145,17 +145,17 @@ pub(crate) const fn not_found(visited_nodes: usize) -> PolygonSearchResult {
     Ok(SearchOutcome::no_path(PolygonSearchStats { visited_nodes }))
 }
 
-impl SearchOutcome<PolygonPath, PolygonSearchStats> {
-    /// Algorithm-defined visit count from either found or no-path stats.
-    #[must_use]
-    pub const fn visited_nodes(&self) -> usize {
-        self.stats().visited_nodes
-    }
+impl SearchPathCost for PolygonPath {
+    type Cost = f64;
 
-    /// Path cost when found; `None` for no-path outcomes.
-    #[must_use]
-    pub fn cost(&self) -> Option<f64> {
-        self.path().map(PolygonPath::cost)
+    fn path_cost(&self) -> Self::Cost {
+        self.cost()
+    }
+}
+
+impl SearchVisitStats for PolygonSearchStats {
+    fn visited_nodes(&self) -> usize {
+        self.visited_nodes
     }
 }
 

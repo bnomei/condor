@@ -1,9 +1,9 @@
 use condor::{
     Cell, Grid, GridEditError, InterpolatedExpectedKind, InterpolatedGridReplanner,
     InterpolatedMovingGoalReplanner, InterpolatedPath, InterpolatedPathOutcome,
-    InterpolatedSearchError, InterpolatedSearchRequest, InterpolatedSearchResult,
-    InterpolatedSearchStats, InterpolatedTraversalCostModel, Point, Point2, SearchOutcome,
-    interpolated_path_cost, query_interpolated_grid,
+    InterpolatedSearchError, InterpolatedSearchOutcome, InterpolatedSearchRequest,
+    InterpolatedSearchResult, InterpolatedSearchStats, InterpolatedTraversalCostModel, Point,
+    Point2, SearchOutcome, interpolated_path_cost, query_interpolated_grid,
     replanning::load_interpolated_moving_goal_replan_trace_pack,
 };
 
@@ -36,11 +36,9 @@ impl FoundationMovingGoalReplanner {
                     point: request.goal,
                 })
             }
-            condor::InterpolatedQueryResult::NoPath { .. } => {
-                Ok(SearchOutcome::no_path(InterpolatedSearchStats {
-                    visited_nodes: 0,
-                }))
-            }
+            condor::InterpolatedQueryResult::NoPath { .. } => Ok(
+                InterpolatedSearchOutcome::no_path(InterpolatedSearchStats { visited_nodes: 0 }),
+            ),
             condor::InterpolatedQueryResult::Connected { .. } => {
                 let path = InterpolatedPath::from_points_on_grid(
                     grid,
@@ -48,7 +46,7 @@ impl FoundationMovingGoalReplanner {
                     self.cost_model,
                 )
                 .expect("connected moving-goal foundation steps should build a direct path");
-                Ok(SearchOutcome::found(
+                Ok(InterpolatedSearchOutcome::found(
                     InterpolatedPathOutcome::Found(path),
                     InterpolatedSearchStats { visited_nodes: 0 },
                 ))
@@ -163,6 +161,7 @@ fn assert_step_result(
     witness_points: &[Point2],
     result: InterpolatedSearchResult,
 ) {
+    let result = result.map(InterpolatedSearchOutcome::into_search_outcome);
     match (expected_kind, result) {
         (
             InterpolatedExpectedKind::Found,

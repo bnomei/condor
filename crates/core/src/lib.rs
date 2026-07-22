@@ -4,6 +4,10 @@
 
 #![forbid(unsafe_code)]
 
+pub mod search;
+
+pub use search::{SearchOutcome, SearchPathCost, SearchVisitStats};
+
 /// Continuous 2D point in world coordinates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point2 {

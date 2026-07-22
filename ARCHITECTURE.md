@@ -8,7 +8,8 @@ packages never depend back on the root `condor-pathfinding` package.
 
 - `condor-pathfinding` (facade) may depend on `core`, `geometry`, `grid`, and
   `navmesh`.
-- `core` is the bottom layer and has no local dependencies.
+- `core` is the bottom layer and has no local dependencies. It owns neutral
+  primitives plus the generic search outcome and its cost/visit traits.
 - `geometry` and `grid` may depend on `core`.
 - `navmesh` may depend on `core` and `geometry`.
 - `condor-harness` may depend on the four domain crates.

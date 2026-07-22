@@ -9,9 +9,9 @@ use std::{
 
 use condor::{
     DStarLite, FieldDStar, Grid, InterpolatedPath, InterpolatedPathOutcome,
-    InterpolatedSearchError, InterpolatedSearchStats, LifelongPlanningAStar, Point, SearchOutcome,
-    SearchRequest, best_fallback_interpolated_path, best_partial_interpolated_path,
-    query_interpolated_grid,
+    InterpolatedSearchError, InterpolatedSearchOutcome, InterpolatedSearchStats,
+    LifelongPlanningAStar, Point, SearchRequest, best_fallback_interpolated_path,
+    best_partial_interpolated_path, query_interpolated_grid,
     replanning::{
         GridReplanner, InterpolatedExpectedKind, InterpolatedGridReplanner,
         InterpolatedMovingGoalReplanner, InterpolatedSearchResult, InterpolatedTraversalCostModel,
@@ -24,30 +24,30 @@ use condor::{
 use serde::Serialize;
 
 fn interpolated_found(path: InterpolatedPath) -> InterpolatedSearchResult {
-    Ok(SearchOutcome::found(
+    Ok(InterpolatedSearchOutcome::found(
         InterpolatedPathOutcome::Found(path),
         InterpolatedSearchStats { visited_nodes: 0 },
     ))
 }
 
 fn interpolated_partial(path: InterpolatedPath) -> InterpolatedSearchResult {
-    Ok(SearchOutcome::found(
+    Ok(InterpolatedSearchOutcome::found(
         InterpolatedPathOutcome::PartialPath(path),
         InterpolatedSearchStats { visited_nodes: 0 },
     ))
 }
 
 fn interpolated_fallback(path: InterpolatedPath) -> InterpolatedSearchResult {
-    Ok(SearchOutcome::found(
+    Ok(InterpolatedSearchOutcome::found(
         InterpolatedPathOutcome::Fallback(path),
         InterpolatedSearchStats { visited_nodes: 0 },
     ))
 }
 
 fn interpolated_no_path() -> InterpolatedSearchResult {
-    Ok(SearchOutcome::no_path(InterpolatedSearchStats {
-        visited_nodes: 0,
-    }))
+    Ok(InterpolatedSearchOutcome::no_path(
+        InterpolatedSearchStats { visited_nodes: 0 },
+    ))
 }
 
 #[derive(Debug, Serialize)]

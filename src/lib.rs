@@ -178,7 +178,8 @@ pub use replanning::{
     load_replan_story_pack, query_interpolated_grid,
 };
 pub use search::{
-    GridSearchError, Pathfinder, SearchOutcome, SearchRequest, SearchResult, SearchStats,
+    GridSearchError, Pathfinder, SearchOutcome, SearchPathCost, SearchRequest, SearchResult,
+    SearchStats, SearchVisitStats,
 };
 pub use shortest_path_map::{
     ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuildError,

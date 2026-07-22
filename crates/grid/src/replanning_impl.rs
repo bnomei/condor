@@ -490,9 +490,15 @@ impl From<InterpolatedPathBuildError> for InterpolatedSearchError {
     }
 }
 
-/// Found/no-path outcome carrying an [`InterpolatedPathOutcome`] and stats.
-pub type InterpolatedSearchOutcome =
-    SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats>;
+/// Grid-owned adapter for an interpolated found/no-path outcome.
+///
+/// The shared [`SearchOutcome`] operations remain available through [`Deref`],
+/// while this wrapper owns the interpolated lane's path-quality semantics.
+#[repr(transparent)]
+#[derive(Debug, Clone, PartialEq)]
+pub struct InterpolatedSearchOutcome(
+    SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats>,
+);
 /// Validation error or search outcome for the interpolated lane.
 pub type InterpolatedSearchResult = Result<InterpolatedSearchOutcome, InterpolatedSearchError>;
 
@@ -594,7 +600,7 @@ pub(crate) fn interpolated_found(
     path: InterpolatedPath,
     visited_nodes: usize,
 ) -> InterpolatedSearchResult {
-    Ok(SearchOutcome::found(
+    Ok(InterpolatedSearchOutcome::found(
         InterpolatedPathOutcome::Found(path),
         InterpolatedSearchStats { visited_nodes },
     ))
@@ -604,7 +610,7 @@ pub(crate) fn interpolated_partial(
     path: InterpolatedPath,
     visited_nodes: usize,
 ) -> InterpolatedSearchResult {
-    Ok(SearchOutcome::found(
+    Ok(InterpolatedSearchOutcome::found(
         InterpolatedPathOutcome::PartialPath(path),
         InterpolatedSearchStats { visited_nodes },
     ))
@@ -614,19 +620,47 @@ pub(crate) fn interpolated_fallback(
     path: InterpolatedPath,
     visited_nodes: usize,
 ) -> InterpolatedSearchResult {
-    Ok(SearchOutcome::found(
+    Ok(InterpolatedSearchOutcome::found(
         InterpolatedPathOutcome::Fallback(path),
         InterpolatedSearchStats { visited_nodes },
     ))
 }
 
 pub(crate) const fn interpolated_not_found(visited_nodes: usize) -> InterpolatedSearchResult {
-    Ok(SearchOutcome::no_path(InterpolatedSearchStats {
-        visited_nodes,
-    }))
+    Ok(InterpolatedSearchOutcome::no_path(
+        InterpolatedSearchStats { visited_nodes },
+    ))
 }
 
 impl InterpolatedSearchOutcome {
+    /// Creates a path-bearing interpolated outcome.
+    #[must_use]
+    pub const fn found(path: InterpolatedPathOutcome, stats: InterpolatedSearchStats) -> Self {
+        Self(SearchOutcome::found(path, stats))
+    }
+
+    /// Creates an interpolated outcome where no path was available.
+    #[must_use]
+    pub const fn no_path(stats: InterpolatedSearchStats) -> Self {
+        Self(SearchOutcome::no_path(stats))
+    }
+
+    /// Borrows the underlying shared search outcome.
+    #[must_use]
+    pub const fn as_search_outcome(
+        &self,
+    ) -> &SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats> {
+        &self.0
+    }
+
+    /// Consumes this adapter and returns the underlying shared search outcome.
+    #[must_use]
+    pub fn into_search_outcome(
+        self,
+    ) -> SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats> {
+        self.0
+    }
+
     /// Returns the path cost when a path outcome is present.
     #[must_use]
     pub fn cost(&self) -> Option<f64> {
@@ -639,27 +673,48 @@ impl InterpolatedSearchOutcome {
     /// preserve found / partial / fallback quality.
     #[must_use]
     pub fn expected_kind(&self) -> InterpolatedExpectedKind {
-        match self {
-            Self::Found { path, .. } => match path {
+        match self.path() {
+            Some(path) => match path {
                 InterpolatedPathOutcome::Found(_) => InterpolatedExpectedKind::Found,
                 InterpolatedPathOutcome::PartialPath(_) => InterpolatedExpectedKind::PartialPath,
                 InterpolatedPathOutcome::Fallback(_) => InterpolatedExpectedKind::Fallback,
             },
-            Self::NoPath { .. } => InterpolatedExpectedKind::NoPath,
+            None => InterpolatedExpectedKind::NoPath,
         }
     }
 
     /// Borrows the path outcome when the search found a path of any quality.
     #[must_use]
     pub fn path_outcome(&self) -> Option<InterpolatedPathOutcomeRef<'_>> {
-        match self {
-            Self::Found { path, stats } => Some(InterpolatedPathOutcomeRef {
-                kind: path.kind(),
-                path: path.path(),
-                stats,
-            }),
-            Self::NoPath { .. } => None,
-        }
+        self.path().map(|path| InterpolatedPathOutcomeRef {
+            kind: path.kind(),
+            path: path.path(),
+            stats: self.stats(),
+        })
+    }
+}
+
+impl std::ops::Deref for InterpolatedSearchOutcome {
+    type Target = SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats>;
+
+    fn deref(&self) -> &Self::Target {
+        self.as_search_outcome()
+    }
+}
+
+impl From<SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats>>
+    for InterpolatedSearchOutcome
+{
+    fn from(outcome: SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats>) -> Self {
+        Self(outcome)
+    }
+}
+
+impl From<InterpolatedSearchOutcome>
+    for SearchOutcome<InterpolatedPathOutcome, InterpolatedSearchStats>
+{
+    fn from(outcome: InterpolatedSearchOutcome) -> Self {
+        outcome.into_search_outcome()
     }
 }
 
