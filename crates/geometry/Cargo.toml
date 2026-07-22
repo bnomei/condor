@@ -11,7 +11,7 @@ name = "condor_geometry"
 
 [[test]]
 name = "continuous"
-path = "../../tests/continuous.rs"
+path = "tests/continuous.rs"
 
 [dependencies]
 condor-pathfinding-core = { workspace = true }

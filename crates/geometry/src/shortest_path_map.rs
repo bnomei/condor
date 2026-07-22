@@ -306,7 +306,11 @@ impl PartialOrd for HeapEntry {
 #[cfg(test)]
 mod tests {
     use super::{ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuilder};
-    use crate::polygonal::{Point2, Polygon, PolygonScene, WorldBounds};
+    use crate::{
+        continuous::PolygonPathfinder,
+        polygonal::{Point2, Polygon, PolygonScene, PolygonSearchRequest, WorldBounds},
+        visibility_graph::VisibilityGraph,
+    };
 
     #[test]
     fn build_error_wraps_scene_validation_failures() {
@@ -374,6 +378,55 @@ mod tests {
                 .points(),
             &[Point2::new(1.0, 1.0), Point2::new(7.0, 4.0)]
         );
+    }
+
+    #[test]
+    fn continuous_shortest_path_map_reuses_preprocessed_source_for_multiple_goals() {
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(12.0, 12.0)),
+            obstacles: vec![Polygon::new(vec![
+                Point2::new(4.0, 4.0),
+                Point2::new(6.0, 4.0),
+                Point2::new(6.0, 8.0),
+                Point2::new(4.0, 8.0),
+            ])],
+        };
+        let source = Point2::new(1.0, 1.0);
+        let map = ContinuousShortestPathMap
+            .preprocess(&scene, source)
+            .expect("reusable shortest-path map should preprocess");
+        let baseline = VisibilityGraph;
+
+        for (goal, fixture_name) in [
+            (Point2::new(10.0, 5.0), "multi-goal-bottom-detour"),
+            (Point2::new(10.0, 10.0), "multi-goal-top-detour"),
+        ] {
+            let request = PolygonSearchRequest::new(source, goal);
+            let result = map.query(goal).expect("test request should be valid");
+            let baseline_result = baseline
+                .search(&scene, request)
+                .expect("test request should be valid");
+            let path = result.path().expect("prepared map path should be found");
+            let baseline_path = baseline_result
+                .path()
+                .expect("baseline path should be found");
+
+            assert_eq!(path.points().first(), Some(&source), "{fixture_name}");
+            assert_eq!(path.points().last(), Some(&goal), "{fixture_name}");
+            assert!(
+                path.points()
+                    .windows(2)
+                    .all(|pair| scene.segment_is_walkable(pair[0], pair[1])),
+                "prepared map path should remain walkable for {fixture_name}"
+            );
+            assert!(
+                (path.cost() - baseline_path.cost()).abs() <= 1e-9,
+                "{} should match {} cost for the {} fixture",
+                map.name(),
+                baseline.name(),
+                fixture_name
+            );
+        }
     }
 
     #[test]

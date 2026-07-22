@@ -33,21 +33,20 @@ test-group = 'nested-cargo'
 threads-required = 'num-test-threads'
 
 [[profile.default.overrides]]
-filter = 'test(/^(any_angle_benchmark_capture|community_derived_benchmark_capture_v0|continuous_benchmark_capture_v0|hierarchical_benchmark_capture_v0|weighted_benchmark_capture_v0|benchmark_candidate_wave_reporting_v0)::/)'
+filter = 'test(/^(any_angle_benchmark_capture|community_derived_benchmark_capture_v0|hierarchical_benchmark_capture_v0|weighted_benchmark_capture_v0|benchmark_candidate_wave_reporting_v0)::/)'
 test-group = 'artifact-capture'
 # Reserve all runner slots while a capture test is active, so it cannot contend
 # with ordinary tests in the same nextest invocation.
 threads-required = 'num-test-threads'
 
-# T012 adds this fixture-free owner smoke binary before the legacy root
-# aggregator is decomposed. Keep the binary serialized with other capture
-# evidence; function-level legacy filters remain until T013 moves them.
+# The fixture-backed continuous capture corpus is owned by this benchmark
+# binary. Keep it serialized with other capture evidence.
 [[profile.default.overrides]]
 filter = 'binary(=continuous_capture)'
 test-group = 'artifact-capture'
 threads-required = 'num-test-threads'
 
 [[profile.default.overrides]]
-filter = 'test(/^(polygon_scene_stress_pack_v0|story_continuous_depth_v0)::/)'
+filter = 'test(/^polygon_stress::/)'
 test-group = 'continuous-stress'
 threads-required = 2

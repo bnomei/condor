@@ -1,30 +1,14 @@
-//! Fixture-free direct geometry contract smoke test.
+//! Polygon-scene conformance corpus owned by the shared harness.
 
-use condor_core::SearchOutcome;
-use condor_geometry::{
-    Point2, PolygonScene, PolygonSearchRequest, WorldBounds, continuous::PolygonPathfinder,
-    visibility_graph::VisibilityGraph,
-};
-
-#[test]
-fn visibility_graph_exposes_the_shared_found_outcome_without_the_facade() {
-    let scene = PolygonScene {
-        world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(3.0, 3.0)),
-        obstacles: Vec::new(),
-    };
-    let request = PolygonSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(2.5, 2.5));
-
-    let outcome = VisibilityGraph
-        .search(&scene, request)
-        .expect("direct geometry request is valid");
-
-    assert!(matches!(outcome, SearchOutcome::Found { .. }));
-    assert_eq!(
-        outcome.path().expect("fixture-free path").start(),
-        request.start
-    );
-    assert_eq!(
-        outcome.path().expect("fixture-free path").goal(),
-        request.goal
-    );
-}
+#[path = "geometry_conformance/polygon_scenes.rs"]
+mod polygon_scenes;
+#[path = "geometry_conformance/polygon_stress.rs"]
+mod polygon_stress;
+#[path = "geometry_conformance/shortest_path_map.rs"]
+mod shortest_path_map;
+#[path = "geometry_conformance/support.rs"]
+mod support;
+#[path = "geometry_conformance/topological_fracture.rs"]
+mod topological_fracture;
+#[path = "geometry_conformance/visibility_graph.rs"]
+mod visibility_graph;

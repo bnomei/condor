@@ -26,8 +26,9 @@ use serde::Deserialize;
 
 use crate::{ArtifactDataError, ArtifactLoadError};
 
-const MANIFEST: &str = include_str!("../fixtures/polygon_scene_pack_v0.toml");
-const STRESS_MANIFEST: &str = include_str!("../fixtures/polygon_scene_stress_pack_v0.toml");
+const MANIFEST: &str = include_str!("../dev/condor-harness/fixtures/geometry/polygon-scenes.toml");
+const STRESS_MANIFEST: &str =
+    include_str!("../dev/condor-harness/fixtures/geometry/polygon-stress.toml");
 const EPSILON: f64 = 1e-9;
 
 /// Which embedded polygon scene pack a multi-pack loader should open.
