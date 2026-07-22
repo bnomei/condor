@@ -32,7 +32,7 @@ pub trait PolygonShortestPathMap {
     /// Shortest free-space path from [`Self::source`] to `goal`.
     ///
     /// Invalid goals (non-traversable free space, including sealed boundary)
-    /// return [`PolygonSearchError::InvalidGoal`](crate::PolygonSearchError::InvalidGoal).
+    /// return [`PolygonSearchError::InvalidGoal`](crate::continuous::PolygonSearchError::InvalidGoal).
     /// Reachable goals return a Euclidean polyline; unreachable valid goals
     /// return no-path (`NoPath` outcome), not a validation error.
     fn query(&self, goal: Point2) -> PolygonSearchResult;
@@ -143,7 +143,7 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         }
 
         if self.scene.validate_goal(goal).is_err() {
-            return Err(crate::PolygonSearchError::InvalidGoal { point: goal });
+            return Err(crate::continuous::PolygonSearchError::InvalidGoal { point: goal });
         }
 
         let mut visited_nodes = 0usize;
@@ -327,7 +327,7 @@ mod tests {
 
         assert_eq!(
             error,
-            crate::PolygonShortestPathMapBuildError::InvalidScene {
+            crate::shortest_path_map::PolygonShortestPathMapBuildError::InvalidScene {
                 source: crate::polygonal::PolygonValidationError::EndpointNotTraversable {
                     endpoint: crate::polygonal::PolygonEndpoint::Source,
                     point: Point2::new(5.0, 0.0),

@@ -43,7 +43,7 @@ const EPSILON: f64 = 1e-9;
 /// (same contract as topological fracture search).
 ///
 /// Invalid start/goal (non-walkable by [`PolygonScene::is_walkable`]) return
-/// [`PolygonSearchError`](crate::PolygonSearchError). `start == goal` yields a
+/// [`PolygonSearchError`](crate::continuous::PolygonSearchError). `start == goal` yields a
 /// one-point zero-cost path. Static geometry failures or sealed endpoints that
 /// pass the looser walkability check still produce no-path rather than panic.
 #[derive(Debug, Clone, Copy, Default)]
@@ -59,12 +59,12 @@ impl PolygonPathfinder for VisibilityGraph {
     /// See the type-level contract for cost, exactness, and endpoint errors.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult {
         if !scene.is_walkable(request.start) {
-            return Err(crate::PolygonSearchError::InvalidStart {
+            return Err(crate::continuous::PolygonSearchError::InvalidStart {
                 point: request.start,
             });
         }
         if !scene.is_walkable(request.goal) {
-            return Err(crate::PolygonSearchError::InvalidGoal {
+            return Err(crate::continuous::PolygonSearchError::InvalidGoal {
                 point: request.goal,
             });
         }

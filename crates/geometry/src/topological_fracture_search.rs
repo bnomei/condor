@@ -78,7 +78,7 @@ impl TopologicalFractureSearch {
     pub fn inspect(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> TfsInspection {
         if !scene.is_walkable(request.start) {
             return TfsInspection {
-                result: Err(crate::PolygonSearchError::InvalidStart {
+                result: Err(crate::continuous::PolygonSearchError::InvalidStart {
                     point: request.start,
                 }),
                 diagnostics: TfsDiagnostics::default(),
@@ -86,7 +86,7 @@ impl TopologicalFractureSearch {
         }
         if !scene.is_walkable(request.goal) {
             return TfsInspection {
-                result: Err(crate::PolygonSearchError::InvalidGoal {
+                result: Err(crate::continuous::PolygonSearchError::InvalidGoal {
                     point: request.goal,
                 }),
                 diagnostics: TfsDiagnostics::default(),
@@ -110,12 +110,12 @@ impl PolygonPathfinder for TopologicalFractureSearch {
     /// Prefer [`Self::inspect`] when expansion counters are needed for keep/revert.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult {
         if !scene.is_walkable(request.start) {
-            return Err(crate::PolygonSearchError::InvalidStart {
+            return Err(crate::continuous::PolygonSearchError::InvalidStart {
                 point: request.start,
             });
         }
         if !scene.is_walkable(request.goal) {
-            return Err(crate::PolygonSearchError::InvalidGoal {
+            return Err(crate::continuous::PolygonSearchError::InvalidGoal {
                 point: request.goal,
             });
         }

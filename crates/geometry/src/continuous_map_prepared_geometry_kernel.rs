@@ -1,17 +1,15 @@
 //! Candidate stub for prepared geometry kernels on repeated polygonal fixed-source maps.
 //!
-//! Co-located with lane docs under `docs/lanes/repeated-polygonal-fixed-source/`.
-//! Not a shipped solver.
+//! This remains private until it is implemented and promoted through the
+//! ordinary geometry-family validation route.
 
 /// Implementation stub for repeated polygonal prepared geometry work.
 pub struct ContinuousMapPreparedGeometryKernelStub;
 
 impl ContinuousMapPreparedGeometryKernelStub {
-    /// Stable candidate id in the repeated polygonal fixed-source lane catalog.
+    /// Stable candidate id for the repeated polygonal fixed-source family.
     pub const CANDIDATE_ID: &str = "repeated-polygonal-fixed-source/prepared-geometry-kernel";
-    /// Path to the owning lane specification.
-    pub const LANE_SPEC: &str = "docs/lanes/repeated-polygonal-fixed-source/lane.md";
-    /// Next implementation step declared by the lane plan.
+    /// Next implementation step before this candidate can be promoted.
     pub const NEXT_STEP: &str =
         "Build prepared scene geometry kernel with direct source-goal incumbent path.";
 }

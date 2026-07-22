@@ -4,10 +4,8 @@
 //! this lane: free-space geometry in a [`PolygonScene`](crate::PolygonScene), Euclidean polyline cost,
 //! and the same found/no-path outcome shape as grid search via [`SearchOutcome`].
 
-use crate::{
-    polygonal::{Point2, PolygonScene, PolygonSearchRequest},
-    search::{SearchOutcome, SearchPathCost, SearchVisitStats},
-};
+use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
+use condor_core::{SearchOutcome, SearchPathCost, SearchVisitStats};
 use std::{error::Error, fmt};
 
 /// Polygon path construction failed (empty polyline or invariant violation).
