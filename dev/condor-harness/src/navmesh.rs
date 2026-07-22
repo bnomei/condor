@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use condor::Point2;
+use condor_core::Point2;
 use condor_navmesh::{
     DynamicNavmeshError, DynamicNavmeshPortalKey, DynamicNavmeshState, DynamicNavmeshUpdate,
     Navmesh, NavmeshCell, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, PreparedNavmesh,
@@ -14,7 +14,7 @@ use condor_navmesh::{
 };
 use serde::Deserialize;
 
-use crate::CorpusError;
+use crate::{ArtifactContractLocation, CorpusError};
 
 const EPSILON: f64 = 1e-9;
 const STARTER_MANIFEST: &str = include_str!("../fixtures/navmesh/starter-conformance.toml");
@@ -639,7 +639,7 @@ fn parse_discriminator_oracle_level(
         other => Err(CorpusError::invalid_value(
             fixture_id,
             "oracle_level",
-            condor::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             other,
         )),
     }
@@ -684,7 +684,7 @@ fn build_discriminator_oracle(
             return Err(CorpusError::inconsistent_data(
                 fixture_id,
                 "documented_tra_star_cost/expected_cost",
-                condor::ArtifactContractLocation::NONE,
+                ArtifactContractLocation::NONE,
                 "tra-star evidence must document a strictly larger frozen cost",
             ));
         }
@@ -706,7 +706,7 @@ fn build_discriminator_oracle(
                     return Err(CorpusError::inconsistent_data(
                         fixture_id,
                         "oracle_kind/query_result",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         "no-path",
                     ));
                 }
@@ -714,7 +714,7 @@ fn build_discriminator_oracle(
                     return Err(CorpusError::out_of_bounds(
                         fixture_id,
                         "start",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         format!("{:?}", query.start),
                     ));
                 }
@@ -722,7 +722,7 @@ fn build_discriminator_oracle(
                     return Err(CorpusError::out_of_bounds(
                         fixture_id,
                         "goal",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         format!("{:?}", query.goal),
                     ));
                 }
@@ -733,7 +733,7 @@ fn build_discriminator_oracle(
                 return Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/oracle_level",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "exact-path-cost requires exact-path oracle level",
                 ));
             }
@@ -757,7 +757,7 @@ fn build_discriminator_oracle(
                     return Err(CorpusError::inconsistent_data(
                         fixture_id,
                         "oracle_kind/query_result",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         "no-path",
                     ));
                 }
@@ -765,7 +765,7 @@ fn build_discriminator_oracle(
                     return Err(CorpusError::out_of_bounds(
                         fixture_id,
                         "start",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         format!("{:?}", query.start),
                     ));
                 }
@@ -773,7 +773,7 @@ fn build_discriminator_oracle(
                     return Err(CorpusError::out_of_bounds(
                         fixture_id,
                         "goal",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         format!("{:?}", query.goal),
                     ));
                 }
@@ -788,7 +788,7 @@ fn build_discriminator_oracle(
                 return Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/oracle_level",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "exact-cost requires exact-path or exact-cost oracle level",
                 ));
             }
@@ -810,7 +810,7 @@ fn build_discriminator_oracle(
                 return Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/expected_cost/witness_path",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "no-path",
                 ));
             }
@@ -818,7 +818,7 @@ fn build_discriminator_oracle(
                 return Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/oracle_level",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "no-path requires reachability oracle level",
                 ));
             }
@@ -828,19 +828,19 @@ fn build_discriminator_oracle(
                 NavmeshQueryResult::Connected { .. } => Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/query_result",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "connected",
                 )),
                 NavmeshQueryResult::InvalidStart => Err(CorpusError::out_of_bounds(
                     fixture_id,
                     "start",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     format!("{:?}", query.start),
                 )),
                 NavmeshQueryResult::InvalidGoal => Err(CorpusError::out_of_bounds(
                     fixture_id,
                     "goal",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     format!("{:?}", query.goal),
                 )),
             }
@@ -850,7 +850,7 @@ fn build_discriminator_oracle(
                 return Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/expected_cost/witness_path",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "invalid-start",
                 ));
             }
@@ -858,7 +858,7 @@ fn build_discriminator_oracle(
                 return Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/oracle_level",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "invalid-start requires reachability oracle level",
                 ));
             }
@@ -868,14 +868,14 @@ fn build_discriminator_oracle(
                 NavmeshQueryResult::InvalidGoal => Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/query_result",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "invalid-goal",
                 )),
                 NavmeshQueryResult::Connected { .. } | NavmeshQueryResult::NoPath { .. } => {
                     Err(CorpusError::inconsistent_data(
                         fixture_id,
                         "oracle_kind/query_result",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         "connected-or-no-path",
                     ))
                 }
@@ -886,7 +886,7 @@ fn build_discriminator_oracle(
                 return Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/expected_cost/witness_path",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "invalid-goal",
                 ));
             }
@@ -894,7 +894,7 @@ fn build_discriminator_oracle(
                 return Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/oracle_level",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "invalid-goal requires reachability oracle level",
                 ));
             }
@@ -904,14 +904,14 @@ fn build_discriminator_oracle(
                 NavmeshQueryResult::InvalidStart => Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/query_result",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "invalid-start",
                 )),
                 NavmeshQueryResult::Connected { .. } | NavmeshQueryResult::NoPath { .. } => {
                     Err(CorpusError::inconsistent_data(
                         fixture_id,
                         "oracle_kind/query_result",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         "connected-or-no-path",
                     ))
                 }
@@ -920,7 +920,7 @@ fn build_discriminator_oracle(
         other => Err(CorpusError::invalid_value(
             fixture_id,
             "oracle_kind",
-            condor::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             other,
         )),
     }
@@ -941,7 +941,7 @@ fn build_benchmark_scenario(
         return Err(CorpusError::inconsistent_data(
             spec.scenario_id.clone(),
             "start/goal",
-            condor::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             "disconnected",
         ));
     }
@@ -1068,7 +1068,7 @@ fn build_dynamic_expected_result(
         other => Err(CorpusError::invalid_value(
             "dynamic navmesh expectation",
             "kind",
-            condor::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             other,
         )),
     }
@@ -1084,7 +1084,7 @@ fn validate_dynamic_update_trace(trace: &DynamicNavmeshUpdateTrace) -> Result<()
             return Err(CorpusError::inconsistent_data(
                 trace.trace_id.clone(),
                 "expected_raw_result",
-                condor::ArtifactContractLocation::NONE,
+                ArtifactContractLocation::NONE,
                 format!("{}:{raw:?}", step.step_id),
             ));
         }
@@ -1097,7 +1097,7 @@ fn validate_dynamic_update_trace(trace: &DynamicNavmeshUpdateTrace) -> Result<()
             return Err(CorpusError::inconsistent_data(
                 trace.trace_id.clone(),
                 "expected_rebuilt_prepared_result",
-                condor::ArtifactContractLocation::NONE,
+                ArtifactContractLocation::NONE,
                 format!("{}:{rebuilt:?}", step.step_id),
             ));
         }
@@ -1142,7 +1142,7 @@ fn build_navmesh_and_query(
                 CorpusError::invalid_reference(
                     id,
                     "portals.left",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     &portal.left,
                 )
             })?;
@@ -1150,7 +1150,7 @@ fn build_navmesh_and_query(
                 CorpusError::invalid_reference(
                     id,
                     "portals.right",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     &portal.right,
                 )
             })?;
@@ -1199,7 +1199,7 @@ fn build_oracle(
                     return Err(CorpusError::inconsistent_data(
                         fixture_id,
                         "oracle_kind/query_result",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         "no-path",
                     ));
                 }
@@ -1207,7 +1207,7 @@ fn build_oracle(
                     return Err(CorpusError::out_of_bounds(
                         fixture_id,
                         "start",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         format!("{:?}", query.start),
                     ));
                 }
@@ -1215,7 +1215,7 @@ fn build_oracle(
                     return Err(CorpusError::out_of_bounds(
                         fixture_id,
                         "goal",
-                        condor::ArtifactContractLocation::NONE,
+                        ArtifactContractLocation::NONE,
                         format!("{:?}", query.goal),
                     ));
                 }
@@ -1232,7 +1232,7 @@ fn build_oracle(
                 return Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/expected_cost/witness_path",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "no-path",
                 ));
             }
@@ -1242,19 +1242,19 @@ fn build_oracle(
                 NavmeshQueryResult::Connected { .. } => Err(CorpusError::inconsistent_data(
                     fixture_id,
                     "oracle_kind/query_result",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     "connected",
                 )),
                 NavmeshQueryResult::InvalidStart => Err(CorpusError::out_of_bounds(
                     fixture_id,
                     "start",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     format!("{:?}", query.start),
                 )),
                 NavmeshQueryResult::InvalidGoal => Err(CorpusError::out_of_bounds(
                     fixture_id,
                     "goal",
-                    condor::ArtifactContractLocation::NONE,
+                    ArtifactContractLocation::NONE,
                     format!("{:?}", query.goal),
                 )),
             }
@@ -1262,7 +1262,7 @@ fn build_oracle(
         other => Err(CorpusError::invalid_value(
             fixture_id,
             "oracle_kind",
-            condor::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             other,
         )),
     }
@@ -1279,7 +1279,7 @@ fn validate_exact_path_oracle(
         return Err(CorpusError::invalid_value(
             fixture_id,
             "witness_path",
-            condor::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             witness_path.len(),
         ));
     }
@@ -1288,7 +1288,7 @@ fn validate_exact_path_oracle(
         return Err(CorpusError::inconsistent_data(
             fixture_id,
             "witness_path/start",
-            condor::ArtifactContractLocation::index(0),
+            ArtifactContractLocation::index(0),
             format!("{:?}", witness_path.first()),
         ));
     }
@@ -1297,7 +1297,7 @@ fn validate_exact_path_oracle(
         return Err(CorpusError::inconsistent_data(
             fixture_id,
             "witness_path/goal",
-            condor::ArtifactContractLocation::index(witness_path.len() - 1),
+            ArtifactContractLocation::index(witness_path.len() - 1),
             format!("{:?}", witness_path.last()),
         ));
     }
@@ -1306,7 +1306,7 @@ fn validate_exact_path_oracle(
         return Err(CorpusError::inconsistent_data(
             fixture_id,
             "witness_path",
-            condor::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             "outside-coverage",
         ));
     }
@@ -1316,7 +1316,7 @@ fn validate_exact_path_oracle(
         return Err(CorpusError::inconsistent_data(
             fixture_id,
             "witness_path/expected_cost",
-            condor::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             actual_cost,
         ));
     }

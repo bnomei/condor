@@ -4,9 +4,8 @@ pub use condor_grid::mapf::*;
 
 use serde::Deserialize;
 
-use crate::{
-    Cell, CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError, Grid, Point,
-};
+use crate::{CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError};
+use condor_grid::{Cell, Grid, Point};
 
 const MAPF_MANIFEST: &str = include_str!("../fixtures/grid/mapf-conformance.toml");
 

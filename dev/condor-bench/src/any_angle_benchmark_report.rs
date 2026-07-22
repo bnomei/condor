@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use condor::{grid::Grid, polygonal::Point2};
+use condor_core::Point2;
+use condor_grid::Grid;
 use condor_grid::any_angle::exact_oracle_v0::{
     extract_boundary_edges, retained_visibility_vertices,
 };
@@ -308,7 +309,7 @@ pub fn algorithm_disclaimer_for_algorithm(algorithm: &str) -> Option<&'static st
 #[cfg(test)]
 mod tests {
     use super::*;
-    use condor::{AnyAngleSearchRequest, grid::Grid};
+    use condor_grid::{AnyAngleSearchRequest, Grid};
     use condor_harness::any_angle::AnyAngleBenchmarkScenario;
 
     fn sample_scenario() -> AnyAngleBenchmarkScenario {

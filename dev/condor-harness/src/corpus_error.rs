@@ -5,8 +5,33 @@ use std::{
     string::FromUtf8Error,
 };
 
-use condor::{FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError};
+use condor_grid::{FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError};
+use condor_geometry::PolygonValidationError;
 use condor_navmesh::{DynamicNavmeshError, NavmeshValidationError, PreparedNavmeshBuildError};
+
+/// Optional position of a corpus-contract violation within an embedded fixture.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ArtifactContractLocation {
+    pub index: Option<usize>,
+    pub row: Option<usize>,
+    pub column: Option<usize>,
+}
+
+impl ArtifactContractLocation {
+    pub const NONE: Self = Self { index: None, row: None, column: None };
+
+    pub const fn index(index: usize) -> Self {
+        Self { index: Some(index), row: None, column: None }
+    }
+
+    pub const fn row(row: usize) -> Self {
+        Self { index: None, row: Some(row), column: None }
+    }
+
+    pub const fn row_column(row: usize, column: usize) -> Self {
+        Self { index: None, row: Some(row), column: Some(column) }
+    }
+}
 
 /// Context-rich failure while parsing or materializing an owned corpus.
 ///
@@ -30,28 +55,28 @@ enum CorpusErrorKind {
     OutOfBounds {
         artifact: String,
         field: String,
-        location: condor::ArtifactContractLocation,
+        location: ArtifactContractLocation,
         value: String,
     },
     #[error("{artifact} has invalid value for '{field}' at {location:?}: {value}")]
     InvalidValue {
         artifact: String,
         field: String,
-        location: condor::ArtifactContractLocation,
+        location: ArtifactContractLocation,
         value: String,
     },
     #[error("{artifact} has invalid reference for '{field}' at {location:?}: {value}")]
     InvalidReference {
         artifact: String,
         field: String,
-        location: condor::ArtifactContractLocation,
+        location: ArtifactContractLocation,
         value: String,
     },
     #[error("{artifact} has inconsistent '{field}' at {location:?}: {value}")]
     InconsistentData {
         artifact: String,
         field: String,
-        location: condor::ArtifactContractLocation,
+        location: ArtifactContractLocation,
         value: String,
     },
     #[error("failed to parse corpus TOML: {0}")]
@@ -72,6 +97,8 @@ enum CorpusErrorKind {
     GridSearch(GridSearchError),
     #[error("invalid flow-field corpus: {0}")]
     FlowField(FlowFieldBuildError),
+    #[error("invalid polygon corpus: {0}")]
+    PolygonValidation(PolygonValidationError),
     #[error("invalid navmesh corpus: {0}")]
     NavmeshValidation(NavmeshValidationError),
     #[error("invalid dynamic navmesh corpus: {0}")]
@@ -112,7 +139,7 @@ impl CorpusError {
     pub fn out_of_bounds(
         artifact: impl Into<String>,
         field: impl Into<String>,
-        location: condor::ArtifactContractLocation,
+        location: ArtifactContractLocation,
         value: impl ToString,
     ) -> Self {
         Self::contract(CorpusErrorKind::OutOfBounds {
@@ -125,7 +152,7 @@ impl CorpusError {
     pub fn inconsistent_data(
         artifact: impl Into<String>,
         field: impl Into<String>,
-        location: condor::ArtifactContractLocation,
+        location: ArtifactContractLocation,
         value: impl ToString,
     ) -> Self {
         Self::contract(CorpusErrorKind::InconsistentData {
@@ -138,7 +165,7 @@ impl CorpusError {
     pub fn invalid_value(
         artifact: impl Into<String>,
         field: impl Into<String>,
-        location: condor::ArtifactContractLocation,
+        location: ArtifactContractLocation,
         value: impl ToString,
     ) -> Self {
         Self::contract(CorpusErrorKind::InvalidValue {
@@ -151,7 +178,7 @@ impl CorpusError {
     pub fn invalid_reference(
         artifact: impl Into<String>,
         field: impl Into<String>,
-        location: condor::ArtifactContractLocation,
+        location: ArtifactContractLocation,
         value: impl ToString,
     ) -> Self {
         Self::contract(CorpusErrorKind::InvalidReference {
@@ -168,6 +195,9 @@ impl CorpusError {
         source
     }
     pub const fn flow_field(source: Self) -> Self {
+        source
+    }
+    pub const fn polygon(source: Self) -> Self {
         source
     }
     pub const fn any_angle(source: Self) -> Self {
@@ -187,7 +217,7 @@ impl CorpusError {
         Self::inconsistent_data(
             artifact,
             field,
-            condor::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             value,
         )
     }
@@ -215,6 +245,7 @@ corpus_from!(GridBuildError, GridBuild);
 corpus_from!(GridEditError, GridEdit);
 corpus_from!(GridSearchError, GridSearch);
 corpus_from!(FlowFieldBuildError, FlowField);
+corpus_from!(PolygonValidationError, PolygonValidation);
 corpus_from!(NavmeshValidationError, NavmeshValidation);
 corpus_from!(DynamicNavmeshError, DynamicNavmesh);
 corpus_from!(PreparedNavmeshBuildError, PreparedNavmesh);

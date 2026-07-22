@@ -3,13 +3,8 @@
 
 #![forbid(unsafe_code)]
 
-// Corpus code keeps the established public error and grid vocabulary while the
-// facade sheds its loader modules.  This is an implementation convenience in
-// a private workspace crate, not a facade re-export: callers import harness
-// corpus APIs from their owning modules below.
-pub use condor::*;
 pub mod corpus_error;
-pub use corpus_error::CorpusError;
+pub use corpus_error::{ArtifactContractLocation, CorpusError};
 
 pub mod any_angle;
 pub mod atlas;
@@ -20,5 +15,6 @@ pub mod grid {
 }
 pub mod mapf;
 pub mod navmesh;
+pub mod polygonal;
 pub mod replanning;
 pub mod story_gate;

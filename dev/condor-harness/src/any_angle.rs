@@ -9,16 +9,15 @@
 
 mod baseline_harness;
 
-use crate::{
-    ArtifactContractLocation, Cell, CorpusError as ArtifactDataError,
-    CorpusError as ArtifactLoadError, Grid, Point, polygonal::Point2,
-};
+use crate::{ArtifactContractLocation, CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError};
+use condor_core::Point2;
+use condor_grid::{Cell, Grid, Point};
 use condor_grid::any_angle::exact_oracle_v0::{
     AnyAngleVisibilityGraphOracle, approximately_equal, recompute_path_cost, validate_path,
 };
 use serde::Deserialize;
 
-use crate::algorithms::theta_star::ThetaStar;
+use condor_grid::ThetaStar;
 
 /// Embedded any-angle benchmark pack with prebuilt grids and requests.
 #[derive(Debug, Clone, PartialEq)]

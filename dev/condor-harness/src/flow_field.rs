@@ -4,7 +4,8 @@ pub use condor_grid::flow_field::*;
 
 use serde::Deserialize;
 
-use crate::{CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError, Grid, Point};
+use crate::{CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError};
+use condor_grid::{Grid, Point};
 
 const FLOW_FIELD_PACK: &str = include_str!("../fixtures/grid/flow-field-story.toml");
 

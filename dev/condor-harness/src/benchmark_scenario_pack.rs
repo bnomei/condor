@@ -22,10 +22,8 @@
 //! [`crate::atlas::load_atlas_request`] and therefore reads `.map`/`.scen` from
 //! disk. Reachability is verified with Bfs (uniform) or Dijkstra (weighted).
 
-use crate::{
-    Bfs, Cell, CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError, Dijkstra, Grid,
-    Pathfinder, Point, SearchRequest,
-};
+use crate::{CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError};
+use condor_grid::{Bfs, Cell, Dijkstra, Grid, Pathfinder, Point, SearchRequest};
 use serde::Deserialize;
 
 const MANIFEST: &str = include_str!("../fixtures/grid/baseline-benchmark.toml");

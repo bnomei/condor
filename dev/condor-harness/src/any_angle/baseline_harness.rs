@@ -1,8 +1,9 @@
 //! Oracle-grounded exactness harness for any-angle baseline comparisons.
 
-use crate::{
+use condor_core::{Point2, SearchOutcome};
+use condor_grid::{
     AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, Anya, Cell, Grid,
-    LazyThetaStar, Point, ThetaStar, polygonal::Point2, search::SearchOutcome,
+    LazyThetaStar, Point, ThetaStar,
 };
 use condor_grid::any_angle::exact_oracle_v0::{
     AnyAngleVisibilityGraphOracle, approximately_equal, segment_is_legal,
@@ -192,7 +193,7 @@ pub fn compare_solver_vs_oracle(
 fn oracle_outcome(
     grid: &Grid,
     request: AnyAngleSearchRequest,
-) -> SearchOutcome<crate::AnyAnglePath, crate::AnyAngleSearchStats> {
+) -> SearchOutcome<condor_grid::AnyAnglePath, condor_grid::AnyAngleSearchStats> {
     AnyAngleVisibilityGraphOracle
         .search(grid, request)
         .expect("oracle request should be valid")
@@ -204,7 +205,7 @@ fn compare_solver_against_oracle(
     grid: &Grid,
     request: AnyAngleSearchRequest,
     solver: BaselineSolverId,
-    oracle: &SearchOutcome<crate::AnyAnglePath, crate::AnyAngleSearchStats>,
+    oracle: &SearchOutcome<condor_grid::AnyAnglePath, condor_grid::AnyAngleSearchStats>,
 ) -> OracleComparisonRecord {
     let solver_result = run_solver(grid, request, solver);
     build_record(corpus, scenario_label, solver, oracle, &solver_result, grid)
@@ -229,7 +230,7 @@ fn build_record(
     corpus: BaselineCorpusId,
     scenario_label: &str,
     solver: BaselineSolverId,
-    oracle: &SearchOutcome<crate::AnyAnglePath, crate::AnyAngleSearchStats>,
+    oracle: &SearchOutcome<condor_grid::AnyAnglePath, condor_grid::AnyAngleSearchStats>,
     solver_result: &AnyAngleSearchResult,
     grid: &Grid,
 ) -> OracleComparisonRecord {

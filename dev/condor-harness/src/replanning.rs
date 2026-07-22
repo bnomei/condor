@@ -4,10 +4,9 @@ pub use condor_grid::replanning::*;
 
 use serde::Deserialize;
 
-use crate::{
-    Cell, CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError, Grid, Point, Point2,
-    SearchRequest,
-};
+use crate::{CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError};
+use condor_core::Point2;
+use condor_grid::{Cell, Grid, Point, SearchRequest};
 
 pub fn load_replan_trace_pack() -> Result<UpdateTrace, ArtifactLoadError> {
     const ARTIFACT: &str = "replan trace pack";

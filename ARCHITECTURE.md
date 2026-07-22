@@ -28,6 +28,13 @@ contract.
 
 ## Prohibited dependencies
 
+- The harness and bench retain only dev-dependencies on the root facade for
+  black-box test and conformance consumers. Those dev targets still exercise
+  the facade across multiple algorithm families; the exception is package-edge
+  scoped, not polygon-only. Their normal and build dependency edges point
+  directly to owner crates.
+- `condor-lab` remains one explicitly recorded normal facade edge until T008
+  moves that consumer; it is not a permission for any other facade edge.
 - No package may depend on the root facade outside the exact deferred edges
   accepted by `just architecture-check-transitional`.
 - No local package may add a dependency that points upward or sideways outside
@@ -36,7 +43,9 @@ contract.
   checked graph guard.
 
 `just architecture-check-package <package>` checks one migrated owner.
-`just architecture-check-transitional` accepts only the explicitly frozen
-facade back-edges that remain during extraction. `just architecture-check`
-enforces the final graph and intentionally fails until all deferred back-edges
-are removed.
+`just architecture-check-transitional` and `just architecture-check` both
+enforce the exact current-phase facade-edge set: harness and bench dev edges,
+plus the Lab normal edge retained until T008. They also verify that the
+harness-owned polygon-pack copies remain byte-identical to the root public
+packs. T008 removes the Lab allowance; the final no-facade-back-edge graph is
+then made the required set.

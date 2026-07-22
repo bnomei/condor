@@ -13,7 +13,8 @@
 //! - rooms and corridors — vertical partitions with alternating door gaps
 //! - any-angle topology families — horizontal walls, alternating gates, staircase ribbons
 
-use crate::{Cell, CorpusError as ArtifactDataError, Grid, Point};
+use crate::{ArtifactContractLocation, CorpusError as ArtifactDataError};
+use condor_grid::{Cell, Grid, Point};
 
 /// Deterministic xorshift64* step for seeded any-angle topology generators.
 #[must_use]
@@ -36,7 +37,7 @@ pub fn apply_horizontal_wall(
         return Err(ArtifactDataError::invalid_value(
             "horizontal-wall generator",
             "start_x/end_x",
-            crate::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             format!("{start_x}/{end_x}"),
         ));
     }
@@ -44,7 +45,7 @@ pub fn apply_horizontal_wall(
         return Err(ArtifactDataError::invalid_value(
             "horizontal-wall generator",
             "row",
-            crate::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             row,
         ));
     }
@@ -65,7 +66,7 @@ pub fn apply_alternating_gates(
         return Err(ArtifactDataError::invalid_value(
             "alternating-gates generator",
             "gate_spacing/gate_width",
-            crate::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             format!("{gate_spacing}/{gate_width}"),
         ));
     }
@@ -99,7 +100,7 @@ pub fn apply_staircase_ribbon(
         return Err(ArtifactDataError::invalid_value(
             "staircase-ribbon generator",
             "step/thickness/length",
-            crate::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             format!("{step_x}/{step_y}/{thickness}/{length}"),
         ));
     }
@@ -150,7 +151,7 @@ pub fn apply_salt_and_pepper(
         return Err(ArtifactDataError::invalid_value(
             "salt-and-pepper generator",
             "density_percent",
-            crate::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             density_percent,
         ));
     }
@@ -178,7 +179,7 @@ pub fn apply_warehouse_aisles(
         return Err(ArtifactDataError::invalid_value(
             "warehouse aisle generator",
             "aisle_spacing/cross_aisle_spacing",
-            crate::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             format!("{aisle_spacing}/{cross_aisle_spacing}"),
         ));
     }
@@ -205,7 +206,7 @@ pub fn apply_rooms_and_corridors(
         return Err(ArtifactDataError::invalid_value(
             "rooms-and-corridors generator",
             "partition_spacing",
-            crate::ArtifactContractLocation::NONE,
+            ArtifactContractLocation::NONE,
             partition_spacing,
         ));
     }

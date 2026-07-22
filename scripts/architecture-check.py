@@ -51,12 +51,26 @@ class Edge:
         return f"{self.source} --{self.kind}--> {self.target}"
 
 
-EXPECTED_TRANSITIONAL_VIOLATIONS = frozenset(
+# This is the complete, kind-sensitive exception set for the current migration
+# phase. T008 must remove the LAB edge; no normal or build facade edge from the
+# harness or bench is permitted at any point.
+EXPECTED_CURRENT_VIOLATIONS = frozenset(
     {
-        Edge(HARNESS, "normal", ROOT_PACKAGE),
-        Edge(BENCH, "normal", ROOT_PACKAGE),
+        Edge(HARNESS, "dev", ROOT_PACKAGE),
+        Edge(BENCH, "dev", ROOT_PACKAGE),
         Edge(LAB, "normal", ROOT_PACKAGE),
     }
+)
+
+POLYGON_PACK_PAIRS = (
+    (
+        ROOT / "src/polygonal/packs/starter.toml",
+        ROOT / "dev/condor-harness/fixtures/polygonal/starter.toml",
+    ),
+    (
+        ROOT / "src/polygonal/packs/stress.toml",
+        ROOT / "dev/condor-harness/fixtures/polygonal/stress.toml",
+    ),
 )
 
 
@@ -193,50 +207,53 @@ def check_package(package: str, packages: set[str], violations: set[Edge]) -> in
     return 0
 
 
-def check_transitional(unknown: list[str], violations: set[Edge]) -> int:
+def check_expected_violations(
+    label: str, unknown: list[str], violations: set[Edge]
+) -> int:
     if unknown:
         print(
-            "architecture-check-transitional: packages without declared roles: "
-            + ", ".join(unknown),
+            f"{label}: packages without declared roles: " + ", ".join(unknown),
             file=sys.stderr,
         )
         return 1
 
-    unexpected = violations - EXPECTED_TRANSITIONAL_VIOLATIONS
-    missing = EXPECTED_TRANSITIONAL_VIOLATIONS - violations
+    unexpected = violations - EXPECTED_CURRENT_VIOLATIONS
+    missing = EXPECTED_CURRENT_VIOLATIONS - violations
     if unexpected or missing:
         print_edges(
-            "architecture-check-transitional: unexpected prohibited dependencies:",
+            f"{label}: unexpected prohibited dependencies:",
             unexpected,
         )
         print_edges(
-            "architecture-check-transitional: expected deferred dependencies not found:",
+            f"{label}: expected deferred dependencies not found:",
             missing,
         )
         return 1
 
     print(
-        "architecture-check-transitional: exact deferred facade-edge set confirmed "
+        f"{label}: exact current-phase facade-edge set confirmed "
         f"({len(violations)} edges)"
     )
     return 0
 
 
-def check_final(unknown: list[str], violations: set[Edge]) -> int:
-    failed = False
-    if unknown:
+def check_polygon_pack_parity(label: str) -> int:
+    mismatches = [
+        (root_pack, harness_pack)
+        for root_pack, harness_pack in POLYGON_PACK_PAIRS
+        if not root_pack.is_file()
+        or not harness_pack.is_file()
+        or root_pack.read_bytes() != harness_pack.read_bytes()
+    ]
+    if mismatches:
         print(
-            "architecture-check: packages without declared roles: " + ", ".join(unknown),
+            f"{label}: harness polygon-pack copies differ from root public packs:",
             file=sys.stderr,
         )
-        failed = True
-    if violations:
-        print_edges("architecture-check: prohibited local workspace dependencies:", violations)
-        failed = True
-    if failed:
+        for root_pack, harness_pack in mismatches:
+            print(f"  - {root_pack.relative_to(ROOT)} != {harness_pack.relative_to(ROOT)}", file=sys.stderr)
         return 1
 
-    print("architecture-check: workspace package graph conforms")
     return 0
 
 
@@ -261,9 +278,16 @@ def main() -> int:
 
     if args.mode == "package":
         return check_package(args.name, packages, violations)
-    if args.mode == "transitional":
-        return check_transitional(unknown, violations)
-    return check_final(unknown, violations)
+    label = (
+        "architecture-check-transitional"
+        if args.mode == "transitional"
+        else "architecture-check"
+    )
+    if check_expected_violations(label, unknown, violations):
+        return 1
+    if check_polygon_pack_parity(label):
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

@@ -20,10 +20,8 @@
 
 use std::io::{BufRead, Cursor};
 
-use crate::{
-    Cell, CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError, Grid, Point,
-    SearchRequest,
-};
+use crate::{CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError};
+use condor_grid::{Cell, Grid, Point, SearchRequest};
 
 const MAX_ATLAS_HEADER_LINE_BYTES: usize = 1 << 10;
 

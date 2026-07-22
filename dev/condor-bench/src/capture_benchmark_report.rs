@@ -20,19 +20,27 @@ use crate::{
     any_angle_packs::{load_any_angle_generated_benchmark, load_any_angle_hand_authored_benchmark},
     benchmark_capture::{capture_environment, resolve_estimate_coverage},
 };
-use condor::{
-    AStar, AnyAnglePathfinder, Anya, Bfs, BidirectionalBfs, ChannelSearch, Dijkstra,
-    JumpPointSearch, LazyThetaStar, NavmeshPathfinder, Pathfinder, Polyanya, PolygonPathfinder,
-    PolygonSearchRequest, PolygonSearchResult, PreparedNavmeshBuilder,
-    RectangularSymmetryReduction, SearchRequest, SearchResult, TAStar, TRAStarBuilder,
+use condor_grid::{
+    AStar, AnyAnglePathfinder, Anya, Bfs, BidirectionalBfs, Dijkstra,
+    JumpPointSearch, LazyThetaStar, Pathfinder, RectangularSymmetryReduction, SearchRequest,
+    SearchResult, ThetaStar,
+};
+use condor_geometry::{
+    continuous::{PolygonPathfinder, PolygonSearchResult},
+    polygonal::{PolygonScene, PolygonSearchRequest},
+    topological_fracture_search::TopologicalFractureSearch,
+    visibility_graph::VisibilityGraph,
+};
+use condor_navmesh::{
+    ChannelSearch, Navmesh, NavmeshPathfinder, NavmeshQuery, NavmeshSearchResult, Polyanya,
+    PreparedNavmeshBuilder, TAStar, TRAStarBuilder,
     TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
     TRAStarWaypointDatabaseCostAwareEvictionBuilder,
     TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
     TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
     TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
     TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
-    TRAStarWaypointDatabaseTwoTierLruBuilder, ThetaStar, TopologicalFractureSearch,
-    VisibilityGraph,
+    TRAStarWaypointDatabaseTwoTierLruBuilder,
 };
 use condor_harness::{
     any_angle::{
@@ -733,7 +741,7 @@ pub fn capture_any_angle_oracle_v2_report(
     manifest_path: &str,
     output_path: &Path,
 ) -> Result<(), Box<dyn Error>> {
-    use condor::any_angle::exact_oracle_v0::AnyAngleVisibilityGraphOracle;
+    use condor_grid::any_angle::exact_oracle_v0::AnyAngleVisibilityGraphOracle;
 
     if pack.format_version != 1 {
         return Err(format!(
@@ -1101,7 +1109,7 @@ impl AlgorithmKind {
         }
     }
 
-    fn search(self, grid: &condor::Grid, request: SearchRequest) -> SearchResult {
+    fn search(self, grid: &condor_grid::Grid, request: SearchRequest) -> SearchResult {
         match self {
             Self::Bfs => Bfs.search(grid, request),
             Self::AStar => AStar.search(grid, request),
@@ -1117,7 +1125,7 @@ impl AlgorithmKind {
 
     fn search_polygon(
         self,
-        scene: &condor::PolygonScene,
+        scene: &PolygonScene,
         request: PolygonSearchRequest,
     ) -> PolygonSearchResult {
         match self {
@@ -1129,9 +1137,9 @@ impl AlgorithmKind {
 
     fn search_navmesh(
         self,
-        navmesh: &condor::Navmesh,
-        query: condor::NavmeshQuery,
-    ) -> condor::NavmeshSearchResult {
+        navmesh: &Navmesh,
+        query: NavmeshQuery,
+    ) -> NavmeshSearchResult {
         match self {
             Self::Polyanya => Polyanya.search(navmesh, query),
             Self::ChannelSearch => ChannelSearch.search(navmesh, query),
@@ -1216,9 +1224,9 @@ impl AlgorithmKind {
 
     fn search_any_angle(
         self,
-        grid: &condor::Grid,
-        request: condor::AnyAngleSearchRequest,
-    ) -> condor::AnyAngleSearchResult {
+        grid: &condor_grid::Grid,
+        request: condor_grid::AnyAngleSearchRequest,
+    ) -> condor_grid::AnyAngleSearchResult {
         match self {
             Self::ThetaStar => ThetaStar.search(grid, request),
             Self::LazyThetaStar => LazyThetaStar.search(grid, request),

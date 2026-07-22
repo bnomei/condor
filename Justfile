@@ -25,9 +25,9 @@ clippy-fast:
 clippy-target target:
     if [ "{{target}}" = "continuous" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-geometry --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "grid_core" ] || [ "{{target}}" = "grid_preprocessing" ] || [ "{{target}}" = "any_angle" ] || [ "{{target}}" = "replanning" ] || [ "{{target}}" = "mapf" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-grid --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "navmesh" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-pathfinding-navmesh --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "benchmark_metadata" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-bench --test "{{target}}" --all-features -- -D warnings; elif [ "{{target}}" = "story" ]; then CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test "{{target}}" --all-features -- -D warnings; else CARGO_BUILD_JOBS=2 cargo clippy --lib --test "{{target}}" --all-features -- -D warnings; fi
 
-# Package-graph guards. The transitional audit encodes the exact facade
-# back-edges that remain while code is extracted; the final audit rejects all
-# prohibited local edges.
+# Package-graph guards. Both workspace audits enforce the exact current-phase
+# facade back-edges; T008 removes the last Lab allowance before the final
+# no-back-edge graph becomes required.
 architecture-check-package package:
     UV_CACHE_DIR=target/condor/uv-cache uv run --no-project python scripts/architecture-check.py package "{{package}}"
 
