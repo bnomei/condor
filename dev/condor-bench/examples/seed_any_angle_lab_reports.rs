@@ -9,7 +9,9 @@ use std::{env, error::Error, fs, path::Path};
 
 use condor::any_angle::load_any_angle_benchmark_pack;
 
-#[path = "capture_benchmark_report.rs"]
+// The root example remains the temporary canonical home until T008 moves this
+// capture path atomically with its remaining root consumers.
+#[path = "../../../examples/capture_benchmark_report.rs"]
 #[allow(dead_code)]
 mod capture_benchmark_report;
 

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-#[path = "../examples/compare_candidate_benchmark_reports.rs"]
+#[path = "../dev/condor-bench/examples/compare_candidate_benchmark_reports.rs"]
 #[allow(dead_code)]
 mod compare_candidate_benchmark_reports;
 

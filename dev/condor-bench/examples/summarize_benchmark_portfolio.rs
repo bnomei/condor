@@ -8,7 +8,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[path = "support/benchmark_report_support.rs"]
+// The root example remains the temporary canonical home until T008 moves this
+// support atomically with its remaining root consumers.
+#[path = "../../../examples/support/benchmark_report_support.rs"]
 mod benchmark_report_support;
 
 use benchmark_report_support::{BenchmarkReport, load_report, validate_portfolio};

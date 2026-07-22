@@ -16,6 +16,9 @@ check:
 check-example example:
     CARGO_BUILD_JOBS=2 cargo check --example "{{example}}" --all-features
 
+check-condor-bench-examples:
+    CARGO_BUILD_JOBS=2 cargo check -p condor-bench --examples --all-features
+
 clippy-fast:
     CARGO_BUILD_JOBS=2 cargo clippy --lib --all-features -- -D warnings
 

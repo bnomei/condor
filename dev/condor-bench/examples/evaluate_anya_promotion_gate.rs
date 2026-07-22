@@ -13,7 +13,9 @@ use condor::any_angle::{
     load_any_angle_baseline_corpus_v2,
 };
 
-#[path = "support/benchmark_report_support.rs"]
+// The root example remains the temporary canonical home until T008 moves this
+// support atomically with its remaining root consumers.
+#[path = "../../../examples/support/benchmark_report_support.rs"]
 #[allow(dead_code)]
 mod benchmark_report_support;
 
