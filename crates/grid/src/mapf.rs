@@ -1,16 +1,11 @@
-//! Multi-agent pathfinding (MAPF) starter: problem model, planner, and validation.
+//! Collision-aware multi-agent pathfinding model, validator, and starter planner.
 //!
-//! **What this module is**
-//!
-//! - [`MapfProblem`] / [`MapfPlan`] — static 4-connected grid + agents and time-indexed paths
-//! - [`MapfValidationReport`] / [`MapfConflict`] — vertex, edge-swap, and structural checks
-//! - [`MapfStarterPlanner`] — fixed-order reservation-table baseline for fixture evidence
-//!
-//! **What this module is not**
-//!
-//! No optimality claim, no competitive MAPF standing, and no agent–agent cooperation beyond
-//! sequential reservation. For same-goal multi-agent *amortization* without collision
-//! resolution, see [`crate::flow_field`]. Fixture provenance lives in the harness.
+//! [`MapfProblem`] combines a static 4-connected grid with time-indexed agent paths;
+//! [`MapfProblem::validate_plan`] reports structural, vertex, and edge-swap conflicts.
+//! [`MapfStarterPlanner`] plans agents in fixed order with reservations and returns a
+//! solved or partial failed outcome, not an optimality guarantee. Prefer
+//! [`crate::flow_field`] when agents merely share a goal and do not need collision
+//! resolution. The harness owns corpus and conformance evidence for this lane.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 

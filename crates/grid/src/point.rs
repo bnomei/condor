@@ -1,8 +1,8 @@
-//! Integer cell coordinates for discrete grid pathfinding.
+//! Integer coordinates for discrete grid cells.
 //!
-//! Continuous and polygonal lanes use [`condor_core::Point2`] instead.
-//! Origin is top-left / lower-left depending only on map loaders; solvers treat
-//! `x`/`y` as zero-based indices into [`crate::Grid`] storage.
+//! [`Point`] is a zero-based `x`/`y` address whose bounds are defined by a concrete
+//! [`crate::Grid`]; loaders choose the visual origin, not solvers. Prefer
+//! [`condor_core::Point2`] for any-angle or continuous coordinates.
 
 /// A single grid cell address (`x` column, `y` row), zero-based.
 ///

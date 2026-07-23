@@ -1,7 +1,9 @@
-//! Optional Polyanya-backed [`NavmeshPathfinder`](crate::NavmeshPathfinder) (`feature = "polyanya"`).
+//! Optional Polyanya-backed [`NavmeshPathfinder`] (`feature = "polyanya"`).
 //!
-//! **Surface**: static one-shot over a validated [`Navmesh`]—same
-//! [`NavmeshPathfinder`](crate::NavmeshPathfinder) contract as channel search /
+//! # Surface
+//!
+//! Static one-shot over a validated [`Navmesh`]—same
+//! [`NavmeshPathfinder`] contract as channel search /
 //! TA*. Not a prepared preprocess/query builder (use TRA* for multi-query
 //! prepared routing) and not a dynamic availability consumer.
 //!
@@ -9,10 +11,10 @@
 //! runs the library path query, maps the triangle corridor back to Condor cells,
 //! then string-pulls for a walkable free-space polyline.
 //!
-//! Pipeline:
+//! # Pipeline
 //!
 //! 1. Connectivity precheck via [`Navmesh::query`]
-//! 2. [`PolyanyaMeshAdapter`](crate::navmesh::adapter::PolyanyaMeshAdapter) conversion + bake
+//! 2. [`PolyanyaMeshAdapter`] conversion + bake
 //! 3. External path → cell corridor
 //! 4. [`pull_string`](crate::navmesh::funnel::pull_string) funnel
 //! 5. Final [`Navmesh::path_is_walkable`] check
@@ -25,7 +27,7 @@ use crate::{
     PolygonPath,
 };
 
-/// [`NavmeshPathfinder`](crate::NavmeshPathfinder) that routes through Polyanya then Condor string-pulling.
+/// [`NavmeshPathfinder`] that routes through Polyanya then Condor string-pulling.
 ///
 /// **Role**: exact-style continuous path on a static navmesh cell graph.
 /// **Cost**: Euclidean polyline length after funneling.

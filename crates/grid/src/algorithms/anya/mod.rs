@@ -1,14 +1,14 @@
-//! Any-angle [`AnyAnglePathfinder`](crate::AnyAnglePathfinder): Anya-family entrypoint.
+//! Any-angle [`AnyAnglePathfinder`]: Anya-family entrypoint.
 //!
-//! Public [`Anya::search`] currently returns the exact corner-visibility-graph
-//! supervisor result (same Euclidean optimality authority as the prepared any-angle
-//! lane). The row-interval candidate under this module is retained for
-//! [`Anya::inspect`] diagnostics only; its successor kernel is not yet complete.
+//! [`Anya::search`] currently delegates to the exact corner-visibility-graph
+//! authority shared with the prepared any-angle lane. The row-interval candidate
+//! remains private and powers [`Anya::inspect`] diagnostics only; its successor
+//! kernel is not yet complete.
 //!
-//! Cost model: Euclidean polyline length between grid-aligned vertices under the
-//! v0 no-corner-cut LOS contract. Prefer Anya when the portfolio calls for the
-//! any-angle grid entrypoint; prefer online Theta* / Lazy Theta* when interval
-//! machinery is not needed, and prepared any-angle for multi-query amortization.
+//! Cost is Euclidean polyline length between grid-aligned vertices under the
+//! no-corner-cut LOS contract. Prefer Anya for the curated any-angle entrypoint,
+//! Theta* / Lazy Theta* for their direct online variants, and prepared any-angle
+//! for repeated-query amortization.
 
 mod diagnostics;
 mod geometry;
@@ -44,7 +44,7 @@ use runs::RowRunIndex;
 use state::{HeapEntry, IntervalState, StateArena, StateId};
 use successors::{GoalConnection, SuccessorContext, expand_state, initial_state, push_interval};
 
-/// Any-angle pathfinder implementing [`AnyAnglePathfinder`](crate::AnyAnglePathfinder).
+/// Any-angle pathfinder implementing [`AnyAnglePathfinder`].
 ///
 /// Public searches are oracle-supervised (exact corner visibility graph). Use
 /// [`Self::inspect`] for experimental interval-candidate diagnostics; do not treat

@@ -1,6 +1,6 @@
 //! Dynamic and interpolated grid replanning contracts re-exported from the grid owner crate.
 //!
-//! # Ownership
+//! # Facade role
 //!
 //! - **Owner:** `condor-pathfinding-grid` (`condor_grid::replanning`).
 //! - **This module:** feature-gated (`grid`) thin facade for traits and shared

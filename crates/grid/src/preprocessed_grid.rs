@@ -1,16 +1,11 @@
-//! Neutral static-grid preprocess/query contracts (prepared grid lane).
+//! Algorithm-neutral build-once/query-many contracts for static grid search.
 //!
-//! Build-once / query-many for static grids: a [`PreprocessedGridBuilder`]
-//! snapshots geometry (and optional indices) into a [`PreparedGridSearch`] map;
-//! callers issue many [`SearchRequest`]s without re-binding a mutable [`Grid`].
-//!
-//! Starter: [`StaticPreparedGridBuilder`] is a pass-through baseline (clone +
-//! online A*). Heavier prepared algorithms (JPS+, subgoal graph, HPA* via the
-//! hierarchical bridge) implement the same traits with real preprocess work.
-//! Cost models follow the concrete algorithm named in metadata.
-//!
-//! Lifecycle: `preprocess` → many `search` calls → rebuild only when the static
-//! grid changes.
+//! A [`PreprocessedGridBuilder`] snapshots a [`Grid`] into a [`PreparedGridSearch`];
+//! repeated [`SearchRequest`]s use the usual invalid/found/no-path [`SearchResult`]
+//! without re-binding mutable map state. Rebuild after any map edit. The
+//! [`StaticPreparedGridBuilder`] is the pass-through A* baseline; JPS+, subgoal, and
+//! hierarchical implementations supply their own cost-model constraints. Prefer an
+//! online [`crate::Pathfinder`] for a one-shot or changing grid.
 
 use crate::{
     AStar, Grid, HierarchicalGridBuildError, Pathfinder, Point,

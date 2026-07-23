@@ -1,6 +1,6 @@
 //! Navmesh runtime types re-exported from the navmesh owner crate.
 //!
-//! # Ownership
+//! # Facade role
 //!
 //! - **Owner:** `condor-pathfinding-navmesh` (`condor_navmesh::navmesh`).
 //! - **This module:** feature-gated (`navmesh`) thin compatibility facade for

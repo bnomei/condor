@@ -1,14 +1,10 @@
-//! Preprocessed-grid [`PreparedGridSearch`](crate::PreparedGridSearch): JPS+ (4-way).
+//! Prepared-grid [`PreparedGridSearch`]: cardinal JPS+.
 //!
-//! Lifecycle: [`JpsPlusBuilder`] preprocess builds a durable jump table;
-//! [`PreparedJpsPlus`] answers many queries without rescanning.
-//! Preprocess stores, for every walkable cell and cardinal direction, the next primary jump stop
-//! (branch / elbow / dead-end). Queries table-lookup jumps and still stop early when the goal
-//! lies on the jump ray.
-//!
-//! Cost model: jump edges sum per-cell [`traversal_cost`](crate::Grid::traversal_cost)
-//! along the cardinal segment (matches online [`JumpPointSearch`](crate::JumpPointSearch) / A* on
-//! Condor 4-way packs); Manhattan heuristic.
+//! [`JpsPlusBuilder`] builds a durable per-direction jump table; [`PreparedJpsPlus`]
+//! answers repeated requests with the standard invalid/found/no-path outcome without
+//! rescanning rays. Jump-edge cost sums per-cell [`traversal_cost`](crate::Grid::traversal_cost)
+//! with a Manhattan heuristic. Prefer it for a static repeated-query map; use
+//! [`super::jump_point_search::JumpPointSearch`] for one-shot or changing maps.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -25,7 +21,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// [`PreprocessedGridBuilder`](crate::PreprocessedGridBuilder) for cardinal JPS+.
+/// [`PreprocessedGridBuilder`] for cardinal JPS+.
 ///
 /// Builds a durable jump table so queries avoid rescanning rays. Weighted cost model
 /// matches online [`super::jump_point_search::JumpPointSearch`]. Prefer for multi-query
@@ -70,7 +66,7 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
     }
 }
 
-/// Prepared map implementing [`PreparedGridSearch`](crate::PreparedGridSearch) for JPS+.
+/// Prepared map implementing [`PreparedGridSearch`] for JPS+.
 ///
 /// Immutable after preprocess. Path costs match online
 /// [`JumpPointSearch`](crate::JumpPointSearch) on 4-way weighted packs.

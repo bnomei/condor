@@ -1,11 +1,10 @@
-//! Static-grid [`Pathfinder`](crate::Pathfinder): Rectangular Symmetry Reduction (RSR).
+//! Static-grid [`Pathfinder`]: Rectangular Symmetry Reduction (RSR).
 //!
-//! Per-search room decomposition (no durable preprocess). Searches perimeter and macro edges
-//! only, then materializes straight cardinal segments into a concrete path.
-//!
-//! Cost model: abstract macro-edge geometry uses Manhattan distances; reported path cost
-//! recomputes per-cell [`traversal_cost`](crate::Grid::traversal_cost) over the final steps
-//! (matches Dijkstra on tested weighted corridors).
+//! Each search builds a transient room decomposition, searches perimeter and macro
+//! edges, and materializes a concrete path with the standard invalid/found/no-path
+//! outcome. Its final cost recomputes per-cell [`traversal_cost`](crate::Grid::traversal_cost)
+//! over path steps. Prefer [`super::astar::AStar`] as the general default; use RSR
+//! only when the grid’s rectangular free space is the relevant structure.
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
@@ -17,7 +16,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`](crate::Pathfinder): Rectangular Symmetry Reduction (RSR).
+/// Online [`Pathfinder`]: Rectangular Symmetry Reduction (RSR).
 ///
 /// Per-search room decomposition (no durable preprocess); searches perimeter/macro
 /// edges then materializes cardinal segments. Final path cost recomputes `traversal_cost`

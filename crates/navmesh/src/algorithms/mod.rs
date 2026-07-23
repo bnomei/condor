@@ -1,6 +1,6 @@
 //! Online and prepared navmesh solvers owned by this crate.
 //!
-//! # Families
+//! # Choose a family
 //!
 //! - **Static pathfinders** ([`NavmeshPathfinder`](crate::NavmeshPathfinder)) —
 //!   one validated [`Navmesh`](crate::Navmesh) per call, no preprocess, no shared

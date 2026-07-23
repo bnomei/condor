@@ -1,10 +1,9 @@
-//! Static-grid [`Pathfinder`](crate::Pathfinder): unweighted 4-connected BFS.
+//! Static-grid [`Pathfinder`]: unweighted 4-connected BFS.
 //!
-//! No preprocess; each search is independent.
-//!
-//! Cost model: unit hop count per cardinal edge;
-//! [`Grid::traversal_cost`] is ignored. Optimal when hop count
-//! equals path cost.
+//! Each search is independent and returns the standard invalid/found/no-path outcome.
+//! Cost is one hop per cardinal edge; [`Grid::traversal_cost`](crate::Grid::traversal_cost)
+//! is ignored, so BFS is optimal only when hop count is the intended metric. Prefer
+//! [`super::astar::AStar`] or [`super::dijkstra::Dijkstra`] when cell costs vary.
 
 use std::collections::VecDeque;
 
@@ -14,7 +13,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`](crate::Pathfinder): unweighted 4-connected BFS.
+/// Online [`Pathfinder`]: unweighted 4-connected BFS.
 ///
 /// Cost model: unit hop count; ignores `traversal_cost`. Optimal when hop cost is the
 /// metric. Prefer for unweighted connectivity; use A*/Dijkstra when cell costs vary.

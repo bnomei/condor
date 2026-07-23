@@ -1,14 +1,11 @@
-//! Grid-owned rectangular map for discrete 4-connected pathfinding.
+//! Rectangular 4-connected map substrate shared by all discrete grid lanes.
 //!
-//! [`Grid`] is the shared map model for online [`crate::Pathfinder`] algorithms:
-//! walkability ([`Cell`]), per-cell [`Grid::traversal_cost`] (positive on open
-//! cells; default 1), and optional [`reachability::GridReachabilityIndex`] for
-//! cheap same-component checks before search. Edits that change walkability
-//! invalidate a cached reachability index; rebuild with
-//! [`Grid::index_reachability`].
-//!
-//! Prefer [`GridBuilder`] / [`Grid::builder`] for bulk blocked cells and costs,
-//! or [`Grid::try_from_rows`] / the [`grid!`](crate::grid!) macro for textual fixtures.
+//! [`Grid`] owns walkability ([`Cell`]), positive per-cell
+//! [`Grid::traversal_cost`], and an optional [`reachability::GridReachabilityIndex`]
+//! for early same-component checks. Walkability edits invalidate that index; rebuild
+//! it with [`Grid::index_reachability`]. Prefer [`GridBuilder`] / [`Grid::builder`]
+//! for bulk construction, or [`Grid::try_from_rows`] / [`grid!`](crate::grid!) for
+//! small textual fixtures.
 
 use std::{error::Error, fmt};
 

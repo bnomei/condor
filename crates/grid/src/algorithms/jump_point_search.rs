@@ -1,10 +1,10 @@
-//! Static-grid [`Pathfinder`](crate::Pathfinder): cardinal Jump Point Search (online).
+//! Static-grid [`Pathfinder`]: online cardinal Jump Point Search.
 //!
-//! No preprocess; each search scans jump rays at query time. Open rooms classify interior cells
-//! as branches, so pruning is limited there. Weighted edges match Dijkstra on cardinal-only grids.
-//!
-//! Cost model: jump edges sum per-cell [`traversal_cost`](crate::Grid::traversal_cost) along the
-//! scanned segment; Manhattan distance heuristic.
+//! Each search scans its jump rays at query time and returns the standard
+//! invalid/found/no-path outcome. Jump-edge cost sums per-cell
+//! [`traversal_cost`](crate::Grid::traversal_cost) and uses a Manhattan heuristic.
+//! Prefer [`super::astar::AStar`] as the general weighted default, or
+//! [`super::jps_plus::JpsPlusBuilder`] when a static map justifies preprocessing.
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
@@ -18,7 +18,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online cardinal [`Pathfinder`](crate::Pathfinder): Jump Point Search (4-way).
+/// Online cardinal [`Pathfinder`]: Jump Point Search (4-way).
 ///
 /// Scans jump rays at query time; weighted jump edges sum `traversal_cost` along the
 /// ray. Prefer on corridor-heavy maps; open rooms limit pruning. Prefer JPS+ when many

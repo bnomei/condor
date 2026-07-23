@@ -1,6 +1,6 @@
 //! Algorithm taxonomy re-exported from owner crates, grouped by search contract.
 //!
-//! # Ownership
+//! # Facade role
 //!
 //! Implementations live in owner crates (`condor-pathfinding-grid`,
 //! `condor-pathfinding-navmesh`). This module is a **documentation and path
@@ -8,7 +8,7 @@
 //! solver bodies. Prefer crate-root imports for application code; use this
 //! module when browsing rustdoc by lane.
 //!
-//! # Lanes
+//! # Choose a lane
 //!
 //! - **Static grid** ([`crate::Pathfinder`]): [`astar`],
 //!   [`dijkstra`], [`bfs`],
@@ -28,7 +28,7 @@
 //! - **Interpolated replanning** ([`crate::InterpolatedGridReplanner`]):
 //!   [`field_d_star`]
 //!
-//! # Cost-model split
+//! # Cost model
 //!
 //! Per-cell `traversal_cost` applies to grid [`crate::Pathfinder`] solvers except
 //! [`bfs`] and [`bidirectional_bfs`], which count

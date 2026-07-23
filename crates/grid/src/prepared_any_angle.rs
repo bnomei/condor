@@ -1,12 +1,11 @@
-//! Prepared any-angle lane: build-once / query-many exact visibility graph.
+//! Prepared exact any-angle search for many queries over one static grid.
 //!
-//! [`PreparedAnyAngleGridBuilder`] preprocesses the oracle-equivalent static graph
-//! over [`retained_visibility_vertices`](crate::any_angle::geometry::retained_visibility_vertices)
-//! into CSR form. Each query overlays start/goal visibility edges locally without
-//! mutating the prepared snapshot. Cost model: Euclidean edge length under the same
-//! authority LOS as the one-shot corner oracle. Prefer this over online Theta*/Anya
-//! when many exact queries share a static map; reject oversized maps via the
-//! published node / edge / byte budgets.
+//! [`PreparedAnyAngleGridBuilder`] snapshots retained visibility vertices and their
+//! Euclidean LOS edges into CSR form. Each [`PreparedAnyAngleGrid::search`] overlays
+//! endpoints without mutating that snapshot and preserves the any-angle invalid/
+//! found/no-path contract. Prefer this lane over [`crate::ThetaStar`] or
+//! [`crate::Anya`] only when its explicit node, edge, and retained-byte budgets admit
+//! a repeated-query workload.
 
 use crate::{
     Grid,

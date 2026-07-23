@@ -2,10 +2,9 @@
 //!
 //! # Surface (prepared, not static pathfinder)
 //!
-//! TRA* is **not** a [`NavmeshPathfinder`](crate::NavmeshPathfinder). Every public
-//! entry is a [`PreparedNavmeshBuilder`](crate::PreparedNavmeshBuilder) that
-//! clones a validated static [`Navmesh`](crate::Navmesh), indexes adjacency (via
-//! [`StaticPreparedNavmesh`](crate::StaticPreparedNavmesh)), and returns an
+//! TRA* is **not** a [`crate::NavmeshPathfinder`]. Every public entry is a
+//! [`PreparedNavmeshBuilder`] that clones a validated static [`Navmesh`], indexes
+//! adjacency (via [`StaticPreparedNavmesh`]), and returns an
 //! immutable map with a local `search` method. Use this lane when many queries
 //! share one mesh; use channel search / TA* / Polyanya for independent one-shots.
 //!
@@ -18,7 +17,7 @@
 //!
 //! # Builder lifecycle
 //!
-//! 1. Hold a validated static [`Navmesh`](crate::Navmesh) (or materialization).
+//! 1. Hold a validated static [`Navmesh`] (or materialization).
 //! 2. Call `Builder::preprocess` → `Prepared*` map (or `Prepared*::builder()`).
 //! 3. Call `prepared.search(query)` repeatedly until the underlying mesh changes.
 //! 4. On mesh or availability change, drop the map and preprocess again.
@@ -28,7 +27,7 @@
 //! All variants run the same geometric pipeline: connectivity precheck → prepared
 //! neighbor BFS corridor → portal chain → midpoint **seed policy** → funnel
 //! string-pull → walkability. Cost is Euclidean segment length over the funnelled
-//! [`PolygonPath`](crate::PolygonPath) (no per-cell weights). Seed policy is the
+//! [`PolygonPath`] (no per-cell weights). Seed policy is the
 //! only intentional difference between variants.
 //!
 //! # Waypoint-database policy ladder

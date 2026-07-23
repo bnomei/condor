@@ -9,6 +9,8 @@
 //! ([`PolygonValidationError`](crate::polygonal::PolygonValidationError)) is a
 //! separate static/prep surface—not returned from `search` directly.
 //!
+//! # Prepared alternative
+//!
 //! Source-rooted repeated queries use prepared maps in
 //! [`crate::shortest_path_map`], not this trait.
 

@@ -1,9 +1,9 @@
-//! Static-grid [`Pathfinder`](crate::Pathfinder): uniform-priority Dijkstra.
+//! Static-grid [`Pathfinder`]: weighted 4-connected Dijkstra.
 //!
-//! No preprocess; each search is independent. Weighted baseline for A* and JPS comparisons.
-//!
-//! Cost model: sums per-cell [`traversal_cost`](crate::Grid::traversal_cost)
-//! on 4-connected edges; no heuristic.
+//! Each search is independent and returns the standard invalid/found/no-path outcome.
+//! Cost sums per-cell [`traversal_cost`](crate::Grid::traversal_cost) with no heuristic,
+//! making this the weighted correctness baseline. Prefer [`super::astar::AStar`] for
+//! the normal one-shot weighted entrypoint.
 //!
 //! # Examples
 //!
@@ -24,7 +24,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Weighted-grid [`Pathfinder`](crate::Pathfinder): uniform-priority Dijkstra.
+/// Weighted-grid [`Pathfinder`]: uniform-priority Dijkstra.
 ///
 /// Cost model: sums per-cell `traversal_cost` on 4-connected edges; no heuristic.
 /// Prefer as the exact weighted baseline against A*/JPS; A* is usually faster with

@@ -1,13 +1,13 @@
-//! Static, preprocessed, any-angle, and replanning grid algorithm implementations.
+//! Grid algorithm owner tree: static, prepared, any-angle, and replanning lanes.
 //!
-//! Ordinary owner tree for mature solvers and private not-ready candidates.
-//! Candidates stay unreexported until a separate promotion decision; they use the
-//! same library and integration validation routes as their mature family peers
-//! (no experiment crate, feature, or harness route).
+//! Public modules implement the contracts selected at the crate root. Private,
+//! not-ready candidates stay beside their mature family, are never re-exported, and
+//! use that family’s ordinary validation route rather than an experiment feature or
+//! harness lane.
 //!
 //! Family map:
 //!
-//! - **Online [`Pathfinder`](crate::Pathfinder):** A*, BFS, bidirectional BFS, Dijkstra,
+//! - **Online [`crate::Pathfinder`]:** A*, BFS, bidirectional BFS, Dijkstra,
 //!   cardinal JPS, RSR
 //! - **Prepared / hierarchical:** JPS+, HPA*, subgoal graph
 //! - **Any-angle lane:** Theta*, Lazy Theta*, Anya (+ private visibility-graph oracles)

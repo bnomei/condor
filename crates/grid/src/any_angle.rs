@@ -1,11 +1,11 @@
-//! Any-angle grid lane contracts: request/result types, pathfinder trait, LOS.
+//! Any-angle grid search contracts for continuous endpoints on a blocked [`Grid`].
 //!
-//! Continuous start/goal on a blocked [`Grid`] with Euclidean edge costs between
-//! mutually visible vertices. Online solvers ([`crate::ThetaStar`],
-//! [`crate::LazyThetaStar`], [`crate::Anya`]) implement [`AnyAnglePathfinder`];
-//! multi-query amortization uses [`crate::PreparedAnyAngleGrid`]. Geometry helpers
-//! and the exact oracle live under [`geometry`] and crate-private algorithm modules.
-//! Fixtures and capture live in the harness / bench packages.
+//! [`AnyAnglePathfinder`] implementations run one Euclidean search between mutually
+//! visible grid vertices. Invalid endpoints return [`AnyAngleSearchError`]; valid
+//! but disconnected endpoints return [`SearchOutcome::NoPath`]. Use [`crate::ThetaStar`],
+//! [`crate::LazyThetaStar`], or the curated [`crate::Anya`] entrypoint for one query;
+//! use [`crate::PreparedAnyAngleGrid`] when many exact queries share one static map.
+//! Geometry helpers and exact-oracle internals stay private to this owner crate.
 
 pub(crate) mod geometry;
 

@@ -1,16 +1,13 @@
-//! Interpolated-grid [`InterpolatedGridReplanner`](crate::InterpolatedGridReplanner)
-//! surface (Field D* product name; portfolio watch-only).
+//! Interpolated-grid [`InterpolatedGridReplanner`]:
+//! Field D* surface.
 //!
-//! Lifecycle: [`InterpolatedGridReplanner::initialize`] owns a
-//! grid copy and fractional request;
-//! [`InterpolatedGridReplanner::update_cell`] /
-//! [`InterpolatedGridReplanner::update_cost`] mutate the owned
-//! grid; [`InterpolatedGridReplanner::replan`] re-solves. Also
-//! implements [`InterpolatedMovingGoalReplanner`](crate::InterpolatedMovingGoalReplanner).
-//!
-//! Cost model: [`InterpolatedTraversalCostModel::CellLengthWeightedV0`](crate::InterpolatedTraversalCostModel::CellLengthWeightedV0)
-//! on cell-center Dijkstra with Euclidean segment lengths between fractional endpoints.
-//! Returns fallback or partial paths when start–goal connectivity is lost.
+//! It owns a grid snapshot and fractional request after `initialize`; updates mutate
+//! that state and `replan` solves again. Cost uses
+//! [`InterpolatedTraversalCostModel::CellLengthWeightedV0`]
+//! over cell-center Dijkstra and Euclidean endpoint segments. Outcomes can be found,
+//! fallback, or partial when connectivity is lost. Prefer
+//! [`crate::algorithms::d_star_lite::DStarLite`] for changing integer-cell maps;
+//! this lane is for fractional requests.
 //!
 //! # Examples
 //!
@@ -43,12 +40,12 @@ use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 
-/// Interpolated [`InterpolatedGridReplanner`](crate::InterpolatedGridReplanner) (Field D* name).
+/// Interpolated [`InterpolatedGridReplanner`] (Field D* name).
 ///
 /// Fractional start/goal; cost model
-/// [`InterpolatedTraversalCostModel::CellLengthWeightedV0`](crate::InterpolatedTraversalCostModel::CellLengthWeightedV0)
+/// [`InterpolatedTraversalCostModel::CellLengthWeightedV0`]
 /// via cell-center Dijkstra with continuous segment costs. Also implements
-/// [`InterpolatedMovingGoalReplanner`](crate::InterpolatedMovingGoalReplanner).
+/// [`InterpolatedMovingGoalReplanner`].
 /// Returns partial/fallback paths when discrete connectivity is lost. Prefer for
 /// continuous endpoints on a discrete weighted grid; not exact Field D* literature form.
 pub struct FieldDStar {

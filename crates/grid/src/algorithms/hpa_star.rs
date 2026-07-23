@@ -1,12 +1,11 @@
-//! Preprocessed hierarchical grid: HPA* with cluster abstraction and intra-cluster BFS.
+//! Prepared hierarchical grid: HPA* cluster abstraction with local BFS refinement.
 //!
-//! Lifecycle: [`HPAStarBuilder`] preprocess builds a durable abstract graph; queries attach
-//! start/goal with temporary edges and stitch concrete paths from abstract hops. Implements both
-//! [`HierarchicalGridBuilder`] and
-//! [`PreprocessedGridBuilder`].
-//!
-//! Cost model: uniform traversal cost 1 only—preprocess rejects any cell with
-//! `traversal_cost != 1`. Abstract edge weights are hop counts from intra-cluster search.
+//! [`HPAStarBuilder`] builds a durable abstract graph; each query adds temporary
+//! endpoints, refines abstract hops, and returns the standard invalid/found/no-path
+//! outcome. It implements both [`HierarchicalGridBuilder`] and
+//! [`PreprocessedGridBuilder`]. Costs are unit hop
+//! counts and preprocessing rejects non-uniform grids. Prefer [`super::jps_plus::JpsPlusBuilder`]
+//! for prepared cardinal search without hierarchical abstraction.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap, VecDeque};
@@ -23,8 +22,8 @@ use crate::{
 
 /// Hierarchical / preprocessed builder for HPA* on uniform-cost grids.
 ///
-/// Implements [`HierarchicalGridBuilder`](crate::HierarchicalGridBuilder) and
-/// [`PreprocessedGridBuilder`](crate::PreprocessedGridBuilder). Preprocess rejects
+/// Implements [`HierarchicalGridBuilder`] and [`PreprocessedGridBuilder`].
+/// Preprocess rejects
 /// non-unit `traversal_cost`. Prefer for multi-query uniform maps with natural
 /// cluster structure; not a weighted-grid solver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

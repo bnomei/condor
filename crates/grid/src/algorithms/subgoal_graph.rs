@@ -1,11 +1,10 @@
-//! Preprocessed-grid foundation: sparse subgoal graph over free-space corners.
+//! Prepared-grid sparse subgoal graph over free-space corners.
 //!
-//! Lifecycle: [`SubgoalGraphBuilder`] preprocess selects corner subgoals on a uniform-cost
-//! grid; [`PreparedSubgoalGraph`] runs abstract A* with lazy BFS edge costs (per-query cache).
-//! Falls back to online [`AStar`] when the subgoal set is empty, larger than 64, or abstract
-//! search fails. Correctness-first: no large-map acceleration claim.
-//!
-//! Cost model: uniform hop count only—preprocess rejects `traversal_cost != 1`.
+//! [`SubgoalGraphBuilder`] selects subgoals on a uniform-cost grid; each
+//! [`PreparedSubgoalGraph`] query runs abstract A* with lazy BFS edge costs and
+//! returns the standard invalid/found/no-path outcome. Empty, oversized, or failed
+//! abstractions fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
+//! one-shot route, or [`super::jps_plus::JpsPlusBuilder`] for a durable jump-table lane.
 
 use std::{
     cmp::Ordering,
@@ -21,7 +20,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// [`PreprocessedGridBuilder`](crate::PreprocessedGridBuilder) for sparse corner subgoal graphs.
+/// [`PreprocessedGridBuilder`] for sparse corner subgoal graphs.
 ///
 /// Uniform hop cost only (`traversal_cost == 1`). Correctness-first foundation with
 /// online A* fallback when the subgoal set is empty, large, or abstract search fails.
@@ -55,7 +54,7 @@ impl PreprocessedGridBuilder for SubgoalGraphBuilder {
     }
 }
 
-/// Prepared subgoal graph implementing [`PreparedGridSearch`](crate::PreparedGridSearch).
+/// Prepared subgoal graph implementing [`PreparedGridSearch`].
 ///
 /// Sparse corner-subgoal abstract search with online A* fallback; correctness-first,
 /// not a performance claim for huge maps. Uniform hop cost only.

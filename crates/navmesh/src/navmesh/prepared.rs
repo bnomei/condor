@@ -16,7 +16,7 @@
 //! [`crate::DynamicNavmeshState::materialize`] snapshot (see
 //! [`crate::DynamicPreparedNavmeshQuery`]).
 //!
-//! # What preparation buys
+//! # Query contract
 //!
 //! Locate/query defaults still delegate to the owned mesh. The value of
 //! preparation is indexed neighbor and portal access for corridor search and

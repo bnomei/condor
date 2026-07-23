@@ -1,13 +1,12 @@
 //! Dynamic-grid [`GridReplanner`]: Lifelong Planning A* (LPA*).
 //!
-//! Lifecycle: [`GridReplanner::initialize`] owns a grid copy and
-//! request, [`GridReplanner::update_cell`] /
-//! [`GridReplanner::update_cost`] mark affected vertices, and
-//! [`GridReplanner::replan`] resumes the priority queue.
-//! Backing implementation for [`DStarLite`](crate::DStarLite).
-//!
-//! Cost model: per-cell [`traversal_cost`](crate::Grid::traversal_cost) on 4-connected
-//! edges; keys use Manhattan heuristic plus one-step lookahead.
+//! It owns a grid snapshot and request after `initialize`, marks changes through
+//! `update_cell` / `update_cost`, then resumes its priority queue at `replan`. Results
+//! use the standard discrete invalid/found/no-path contract with per-cell
+//! [`traversal_cost`](crate::Grid::traversal_cost), Manhattan keys, and one-step
+//! lookahead. Prefer the product-facing
+//! [`crate::algorithms::d_star_lite::DStarLite`] entrypoint unless direct LPA*
+//! identity is required.
 //!
 //! Implementation notes: the open set is a **lazy** binary heap (stale keys skipped on pop).
 //! Consistent vertices (`g == rhs`) must not re-enter the underconsistent branch. Incomplete
@@ -25,7 +24,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Incremental LPA* [`GridReplanner`](crate::GridReplanner) for dynamic weighted grids.
+/// Incremental LPA* [`GridReplanner`] for dynamic weighted grids.
 ///
 /// Owns a grid copy and request; updates mark vertices, `replan` resumes the lazy
 /// heap. Backing engine for [`super::d_star_lite::DStarLite`]. Incomplete compute

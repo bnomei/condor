@@ -1,18 +1,18 @@
-//! Root-owned structured load errors for manifests, fixtures, story packs, and related artifacts.
+//! Root-owned structured errors for embedded polygon-pack loading.
 //!
-//! # Ownership
+//! # Facade role
 //!
 //! This module is **root-owned** on the public facade (not a re-export from an
-//! owner crate). Domain build errors it wraps (`GridBuildError`,
-//! `PolygonValidationError`, `NavmeshValidationError`, …) remain owned by their
-//! domain crates; this layer only unifies loader boundaries for facade-facing
-//! artifact APIs such as polygon scene packs.
+//! owner crate). [`crate::polygonal`] uses it to preserve typed parser,
+//! validation, and oracle failures while loading embedded public polygon packs.
+//! Domain build errors it wraps (`GridBuildError`, `PolygonValidationError`,
+//! `NavmeshValidationError`, …) remain owned by their domain crates.
 //!
-//! # Layers
+//! # Error layers
 //!
-//! Loading surfaces errors at two layers:
-//! - [`ArtifactLoadError`] is the **public load boundary**: which artifact family failed
-//!   (atlas, benchmark, navmesh, …) while preserving the concrete source chain.
+//! Pack loading surfaces errors at two layers:
+//! - [`ArtifactLoadError`] is the **public load boundary**: which embedded pack
+//!   family failed while preserving the concrete source chain.
 //! - [`ArtifactDataError`] is the **data/contract failure**: I/O, parse, domain build,
 //!   or a typed [`ArtifactContractError`] when a decoded payload violates its schema.
 //!
@@ -20,8 +20,8 @@
 //! `ArtifactDataError::Contract` / [`ArtifactContractError::kind`] for stable
 //! machine-readable categories without string-parsing display text.
 //!
-//! Gated by the `polygonal` feature (and whatever domain features the nested
-//! source variants require).
+//! The public loader is gated by `polygonal`; nested source variants also follow
+//! their domain feature requirements.
 
 use crate::polygonal::PolygonValidationError;
 #[cfg(feature = "grid")]

@@ -1,5 +1,7 @@
 //! Exact polygonal pathfinder using topological fracture search (TFS).
 //!
+//! # Surface
+//!
 //! Online [`crate::continuous::PolygonPathfinder`] alternative to the visibility
 //! graph: no all-pairs edge materialization. Expands a best-first frontier of
 //! **taut** free-space polylines:
@@ -9,6 +11,8 @@
 //!    that segment around the obstacle boundary by splicing vertex chains.
 //! 3. Deduplicate taut path keys, expand cheapest incomplete path first, and
 //!    stop when a fully walkable taut path is dequeued.
+//!
+//! # Cost and behavior
 //!
 //! **Cost model**: Euclidean length of the taut polyline. **Exactness**: same
 //! free-space contract as [`crate::visibility_graph::VisibilityGraph`]. Often

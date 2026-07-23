@@ -1,5 +1,7 @@
 //! Exact polygonal pathfinder using a visibility graph over scene vertices.
 //!
+//! # Surface
+//!
 //! Online [`crate::continuous::PolygonPathfinder`] baseline for continuous free
 //! space: no prepared surface—the graph is rebuilt every query. Each search:
 //!
@@ -8,6 +10,8 @@
 //! 3. inserts undirected edges for every pair that passes
 //!    [`PolygonScene::segment_is_walkable`] with Euclidean edge cost;
 //! 4. runs Dijkstra from start to goal.
+//!
+//! # Cost and behavior
 //!
 //! Optimal under Condor's `f64` / epsilon walkability predicates (same cost
 //! contract as TFS). Prefer TFS on sparse pillar forests; denser vertex sets

@@ -1,6 +1,6 @@
 //! Multi-agent pathfinding (MAPF) runtime re-exported from the grid owner crate.
 //!
-//! # Ownership
+//! # Facade role
 //!
 //! - **Owner:** `condor-pathfinding-grid` (`condor_grid::mapf`).
 //! - **This module:** feature-gated (`grid`) thin facade. Types and planners are

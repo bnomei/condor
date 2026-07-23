@@ -1,14 +1,10 @@
-//! Dynamic-grid [`GridReplanner`](crate::GridReplanner) entrypoint (D* Lite surface).
+//! Dynamic-grid [`GridReplanner`] entrypoint: D* Lite surface.
 //!
-//! Lifecycle: [`GridReplanner::initialize`] seeds LPA* state, then
-//! [`GridReplanner::update_cell`] /
-//! [`GridReplanner::update_cost`] invalidate vertices and
-//! [`GridReplanner::replan`] repairs incrementally.
-//! Product name matches D* Lite; implementation reuses
-//! [`LifelongPlanningAStar`] (`g`/`rhs` + priority queue).
-//!
-//! Cost model: per-cell [`traversal_cost`](crate::Grid::traversal_cost) on 4-connected
-//! edges with Manhattan heuristic keys.
+//! [`GridReplanner::initialize`] seeds reusable LPA* state; cell/cost updates take
+//! effect on the next [`GridReplanner::replan`]. It returns the standard discrete
+//! invalid/found/no-path outcome with per-cell [`traversal_cost`](crate::Grid::traversal_cost)
+//! and Manhattan keys. Prefer this public entrypoint for changing integer-cell maps;
+//! use [`super::field_d_star::FieldDStar`] only for fractional interpolated requests.
 //!
 //! # Examples
 //!
@@ -29,7 +25,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Curated dynamic-grid [`GridReplanner`](crate::GridReplanner) (D* Lite product name).
+/// Curated dynamic-grid [`GridReplanner`] (D* Lite product name).
 ///
 /// Implementation reuses [`super::lifelong_planning_astar::LifelongPlanningAStar`]
 /// (`g`/`rhs` + priority queue). Cost model: per-cell `traversal_cost` on 4-connected

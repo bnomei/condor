@@ -1,6 +1,6 @@
 //! Root-owned recommendation catalog for Condor's endorsed public solver entrypoints.
 //!
-//! # Ownership
+//! # Facade role
 //!
 //! **Root-owned** on the public facade: no owner-crate dependency. Productization
 //! metadata and capture reports live in the developer bench package; this module

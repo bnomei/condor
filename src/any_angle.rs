@@ -1,6 +1,6 @@
 //! Any-angle grid search contracts re-exported from the grid owner crate.
 //!
-//! # Ownership
+//! # Facade role
 //!
 //! - **Owner:** `condor-pathfinding-grid` (`condor_grid::any_angle`).
 //! - **This module:** feature-gated (`grid`) compatibility facade. It re-exports

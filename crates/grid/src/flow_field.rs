@@ -1,20 +1,11 @@
-//! Same-goal flow / integration field for multi-agent amortization.
+//! Same-goal flow field for amortizing many independent 4-connected paths.
 //!
-//! **Not MAPF.** Agents share one goal and sample the prepared field independently;
-//! there is no agent–agent collision resolution. For collision-aware multi-agent
-//! plans, see [`crate::mapf`].
-//!
-//! Lifecycle:
-//!
-//! 1. [`FlowFieldBuilder::preprocess`] builds a reverse-BFS integration field
-//!    (uniform `traversal_cost` 1 only) and a cardinal direction field for one
-//!    walkable goal.
-//! 2. Many agents call [`PreparedFlowField::sample_path`] from independent starts.
-//!
-//! Under the v0 **uniform 4-connected unit-cost** model, greedy sample-path length
-//! equals distance-to-goal (matches A\* hop cost). The product claim is multi-agent
-//! **amortization** of one preprocess over N samples, not cooperation.
-//! Story-pack materialization lives in the harness.
+//! [`FlowFieldBuilder::preprocess`] builds a reverse-BFS integration and direction
+//! field for one walkable goal on a uniform-cost grid; [`PreparedFlowField::sample_path`]
+//! then returns the standard found/no-path [`SearchResult`] for each start. Its unit
+//! hop cost matches BFS distance. This is not collision-aware MAPF: use [`crate::mapf`]
+//! when agents must reserve time and avoid one another. The harness owns corpus and
+//! conformance evidence for this lane.
 
 use std::collections::VecDeque;
 

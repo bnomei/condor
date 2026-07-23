@@ -6,7 +6,14 @@
 //! geometry epsilon. **Free space** is the closed world rectangle minus strict
 //! obstacle interiors; points on sealed world-boundary edges (obstacle edges
 //! collinear with the world frame) are non-traversable for endpoints and
-//! segments. Fixture packs and oracles remain in the facade.
+//! segments. Embedded public packs and oracle adapters remain in the facade.
+//!
+//! # Contract
+//!
+//! Build a [`PolygonScene`] from a validated [`WorldBounds`] and disjoint
+//! [`Polygon`] obstacles, then use its walkability predicates as the shared
+//! legality rule for online solvers and prepared maps. This module owns runtime
+//! geometry only; embedded public packs are a facade concern.
 
 const EPSILON: f64 = 1e-9;
 

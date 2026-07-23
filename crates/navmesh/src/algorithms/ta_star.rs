@@ -1,8 +1,12 @@
-//! Static [`NavmeshPathfinder`](crate::NavmeshPathfinder): TA* with local portal refinement.
+//! Static [`NavmeshPathfinder`]: TA* with local portal refinement.
 //!
-//! **Surface**: one-shot over a validated static [`Navmesh`](crate::Navmesh), same
+//! # Surface
+//!
+//! One-shot over a validated static [`Navmesh`], same
 //! lifecycle as [`ChannelSearch`](super::channel_search::ChannelSearch)—no preprocess
 //! and no dynamic overlay. Prepared multi-query routing is TRA*, not TA*.
+//!
+//! # Cost and behavior
 //!
 //! **Pipeline**: connectivity precheck → shared cell-corridor BFS → midpoint funnel
 //! baseline → local passes that may snap each portal seed to a portal endpoint when

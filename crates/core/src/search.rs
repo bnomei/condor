@@ -5,6 +5,13 @@
 //! outer `Result::Err` defined by each owner crate. Domain path and stats types
 //! implement [`SearchPathCost`] and [`SearchVisitStats`] so callers can read
 //! cost and visit effort without downcasting.
+//!
+//! # Contract
+//!
+//! Owners return `Result<SearchOutcome<Path, Stats>, Error>`: `Err` means the
+//! request was invalid or could not start, while [`SearchOutcome::Found`] and
+//! [`SearchOutcome::NoPath`] are completed searches. Cost units and visit counts
+//! remain lane-specific, so compare them within one solver family only.
 
 /// Successful search computation, separate from request validation failures.
 ///

@@ -1,8 +1,9 @@
-//! Grid-owned connected-component index for walkable cells on a [`Grid`].
+//! Optional connected-component index for walkable cells on a [`Grid`].
 //!
-//! Built once via flood fill so callers can reject unreachable start/goal pairs
-//! before running a full pathfinder. Uses the same 4-connected neighbor model as
-//! online grid search.
+//! [`Grid::index_reachability`] builds it with the same 4-connected neighborhood as
+//! online search, letting solvers reject a valid but disconnected pair before their
+//! own work begins. It is an optimization only: rebuild it after a walkability edit,
+//! or omit it when queries are too sparse to justify preprocessing.
 
 use std::collections::VecDeque;
 

@@ -1,10 +1,10 @@
-//! Any-angle [`AnyAnglePathfinder`](crate::AnyAnglePathfinder): Theta* on grid corner vertices.
+//! Any-angle [`AnyAnglePathfinder`]: online Theta*.
 //!
-//! No preprocess; each search is independent. Start and goal must be grid-aligned vertices.
-//! Neighbor moves obey no-corner-cut cell legality; parent shortcuts require
-//! [`has_line_of_sight`].
-//!
-//! Cost model: Euclidean segment length between vertex [`Point2`] coordinates.
+//! Each grid-aligned-vertex query is independent; no-corner-cut neighbor moves and
+//! parent shortcuts use [`has_line_of_sight`]. Euclidean
+//! segment length is the path cost, with the usual invalid/found/no-path any-angle
+//! outcome. Prefer [`crate::PreparedAnyAngleGrid`] for repeated exact static queries,
+//! or [`super::anya::Anya`] for the curated any-angle entrypoint.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -19,7 +19,7 @@ use crate::{
 };
 use condor_core::Point2;
 
-/// Online [`AnyAnglePathfinder`](crate::AnyAnglePathfinder) using Theta* vertex expansion.
+/// Online [`AnyAnglePathfinder`] using Theta* vertex expansion.
 ///
 /// Parent shortcuts require line-of-sight; cost is Euclidean segment length. Prefer
 /// when any-angle polylines are needed without preprocess; prefer prepared any-angle

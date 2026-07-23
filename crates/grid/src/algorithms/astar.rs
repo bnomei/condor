@@ -1,10 +1,10 @@
-//! Static-grid [`Pathfinder`](crate::Pathfinder) A* over the shared search contract.
+//! Static-grid [`Pathfinder`]: weighted 4-connected A*.
 //!
-//! Curated portfolio / README entrypoint for weighted 4-connected grids. No preprocess; each
-//! [`search`](Pathfinder::search) is independent.
-//!
-//! Cost model: sums per-cell [`traversal_cost`](crate::Grid::traversal_cost) on 4-connected
-//! edges; Manhattan distance heuristic.
+//! Each search is independent and uses the standard invalid/found/no-path contract.
+//! Cost sums per-cell [`traversal_cost`](crate::Grid::traversal_cost) with a Manhattan
+//! heuristic. Prefer this curated default for one static weighted query; use
+//! [`crate::PreparedGridSearch`] for repeated static queries or [`super::dijkstra::Dijkstra`]
+//! as the no-heuristic weighted baseline.
 //!
 //! # Examples
 //!
@@ -30,7 +30,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Weighted static-grid [`Pathfinder`](crate::Pathfinder): A* with Manhattan heuristic.
+/// Weighted static-grid [`Pathfinder`]: A* with Manhattan heuristic.
 ///
 /// Cost model: sums per-cell `traversal_cost` on 4-connected edges. Prefer as the
 /// default online weighted baseline; use BFS family for pure hop count, JPS/JPS+ for

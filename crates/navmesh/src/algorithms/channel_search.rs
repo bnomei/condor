@@ -1,9 +1,13 @@
-//! Static [`NavmeshPathfinder`](crate::NavmeshPathfinder): cell-corridor BFS + funnel string-pull.
+//! Static [`NavmeshPathfinder`]: cell-corridor BFS + funnel string-pull.
 //!
-//! **Surface**: one-shot over a validated static [`Navmesh`](crate::Navmesh). No
+//! # Surface
+//!
+//! One-shot over a validated static [`Navmesh`]. No
 //! preprocess, no cross-query cache. For multi-query prepared routing use TRA*
 //! builders in [`super::tra_star`]. For availability overlays, materialize a
 //! static snapshot first—this solver never reads [`DynamicNavmeshState`](crate::DynamicNavmeshState).
+//!
+//! # Cost and behavior
 //!
 //! **Pipeline**: connectivity precheck → BFS cell corridor → portal chain →
 //! midpoint seeds → [`pull_string`](crate::navmesh::funnel::pull_string) → walkability check.

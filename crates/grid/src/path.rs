@@ -1,8 +1,9 @@
-//! Grid-owned validated discrete path: ordered cell steps plus traversal cost.
+//! Validated discrete path value: ordered cells plus an algorithm-reported cost.
 //!
-//! Paths are non-empty by construction. Cost may be hop-based (`from_steps`) or
-//! algorithm-supplied (`from_steps_with_cost`) so weighted solvers can report
-//! true traversal cost rather than step count.
+//! [`Path`] is non-empty by construction. [`Path::from_steps`] records hop count;
+//! [`Path::from_steps_with_cost`] lets weighted algorithms preserve true traversal
+//! cost. It is the path payload in [`crate::SearchOutcome`], not a map-validating
+//! route checker.
 
 use crate::point::Point;
 

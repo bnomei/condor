@@ -1,4 +1,4 @@
-//! Incremental grid replanning runtime contracts and free helpers.
+//! Incremental grid replanning contracts for changing maps and costs.
 //!
 //! Two lanes share the initialize / update / replan lifecycle:
 //!
@@ -7,10 +7,11 @@
 //! | Discrete | [`GridReplanner`] | integer [`Point`] cells | [`crate::algorithms::d_star_lite::DStarLite`], LPA* |
 //! | Interpolated | [`InterpolatedGridReplanner`] | fractional [`Point2`] | [`crate::algorithms::field_d_star::FieldDStar`] |
 //!
-//! Discrete outcomes use [`SearchResult`] (Found / NoPath). Interpolated outcomes
-//! may also surface partial or fallback paths via [`InterpolatedPathOutcome`].
-//! Fixture packs and corpus materialization live in the harness; this owner
-//! module owns only runtime types, traits, and helpers.
+//! Discrete replanning returns the standard invalid/found/no-path [`SearchResult`];
+//! interpolated replanning can also return partial or fallback
+//! [`InterpolatedPathOutcome`]s. Prefer ordinary [`crate::Pathfinder`] search when
+//! the grid is static, or [`crate::preprocessed_grid`] when it is static and queried
+//! repeatedly.
 
 use condor_core::Point2;
 use serde::{Deserialize, Serialize};
@@ -296,7 +297,8 @@ impl From<InterpolatedPathBuildError> for InterpolatedSearchError {
 
 /// Grid-owned adapter for an interpolated found/no-path outcome.
 ///
-/// The shared [`SearchOutcome`] operations remain available through [`Deref`],
+/// The shared [`SearchOutcome`] operations remain available through
+/// [`std::ops::Deref`],
 /// while this wrapper owns the interpolated lane's path-quality semantics.
 #[repr(transparent)]
 #[derive(Debug, Clone, PartialEq)]

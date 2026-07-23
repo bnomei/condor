@@ -1,10 +1,10 @@
-//! Any-angle [`AnyAnglePathfinder`](crate::AnyAnglePathfinder): Lazy Theta* with deferred LOS.
+//! Any-angle [`AnyAnglePathfinder`]: online Lazy Theta*.
 //!
-//! No preprocess; each search is independent. Shares Theta* vertex grid and no-corner-cut
-//! neighbor rules. Parent chains are repaired at expansion time when a popped vertex lacks LOS
-//! to its parent.
-//!
-//! Cost model: Euclidean segment length between vertex coordinates.
+//! Each grid-aligned-vertex query is independent. It shares Theta*'s no-corner-cut
+//! vertex model but defers line-of-sight repair until expansion. Path cost is Euclidean
+//! segment length and outcomes follow the any-angle invalid/found/no-path contract.
+//! Prefer [`super::theta_star::ThetaStar`] for immediate LOS checks, or
+//! [`crate::PreparedAnyAngleGrid`] for repeated exact static queries.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -21,7 +21,7 @@ use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 
-/// Online [`AnyAnglePathfinder`](crate::AnyAnglePathfinder) with deferred LOS (Lazy Theta*).
+/// Online [`AnyAnglePathfinder`] with deferred LOS (Lazy Theta*).
 ///
 /// Same vertex grid and Euclidean cost model as [`super::theta_star::ThetaStar`]; parent
 /// chains are repaired at expansion when a popped vertex lacks LOS to its parent.

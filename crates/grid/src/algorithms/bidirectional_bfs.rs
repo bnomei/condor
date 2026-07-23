@@ -1,10 +1,10 @@
-//! Static-grid [`Pathfinder`](crate::Pathfinder): bidirectional BFS meeting in the middle.
+//! Static-grid [`Pathfinder`]: bidirectional unweighted BFS.
 //!
-//! No preprocess; each search is independent. Alternates frontier expansion from start and goal
-//! until the frontiers meet.
-//!
-//! Cost model: unit hop count per cardinal edge;
-//! [`Grid::traversal_cost`] is ignored.
+//! Each search alternates independent start and goal frontiers until they meet, then
+//! returns the usual invalid/found/no-path outcome. Cost is unit hop count and
+//! [`Grid::traversal_cost`](crate::Grid::traversal_cost) is ignored. Prefer
+//! [`super::bfs::Bfs`] for the simpler one-frontier unweighted baseline, or
+//! [`super::astar::AStar`] when cell costs vary.
 
 use std::collections::VecDeque;
 
@@ -14,7 +14,7 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`](crate::Pathfinder): bidirectional BFS meeting in the middle.
+/// Online [`Pathfinder`]: bidirectional BFS meeting in the middle.
 ///
 /// Cost model: unit hop count; ignores `traversal_cost`. Prefer over one-sided BFS on
 /// large uniform open fields; same metric as BFS when both terminate correctly.

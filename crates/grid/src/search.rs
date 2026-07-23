@@ -1,10 +1,10 @@
-//! Grid-owned request, result, and [`Pathfinder`] trait for discrete search.
+//! Online 4-connected grid-search request, result, and [`Pathfinder`] contract.
 //!
-//! This module is the contract boundary for online grid algorithms: callers supply
-//! a [`SearchRequest`], algorithms return [`SearchResult`] (validation errors vs
-//! found/no-path outcomes with [`SearchStats`]). Other problem models use parallel
-//! traits (`PolygonPathfinder`, `NavmeshPathfinder`, prepared builders) rather than
-//! this trait.
+//! A caller supplies a [`SearchRequest`]; a solver returns [`GridSearchError`] for
+//! invalid endpoints or [`SearchOutcome::Found`] / [`SearchOutcome::NoPath`] with
+//! [`SearchStats`] for a valid query. Costs and visit counts are algorithm-specific.
+//! Prefer [`crate::preprocessed_grid`] for a static build-once/query-many workflow,
+//! or [`crate::replanning`] when the grid changes between queries.
 
 use std::{error::Error, fmt};
 

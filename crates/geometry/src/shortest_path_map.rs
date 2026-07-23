@@ -1,7 +1,10 @@
 //! Source-rooted shortest-path maps for repeated polygonal goal queries.
 //!
-//! Prepared surface for continuous free space with a **fixed source** (not the
-//! online pair-search [`crate::continuous::PolygonPathfinder`] trait):
+//! # Lifecycle
+//!
+//! This is the prepared surface for continuous free space with a **fixed
+//! source** (not the online pair-search [`crate::continuous::PolygonPathfinder`]
+//! trait):
 //!
 //! 1. [`PolygonShortestPathMapBuilder::preprocess`] validates the source via
 //!    [`PolygonScene::validate_source`](crate::polygonal::PolygonScene::validate_source)
