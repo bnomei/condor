@@ -30,8 +30,8 @@ target. Focused any-angle work uses `just test-any-angle-case <filter>`.
 
 ## Related
 
-`Cargo.toml`, `src/lib.rs`, the explicit `tests/*.rs` aggregators, and root
-`ARCHITECTURE.md`.
+`Cargo.toml`, `src/lib.rs`, the explicit `tests/*.rs` aggregators, and
+`CONTRIBUTING.md`.
 
 ## Escalate when
 

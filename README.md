@@ -92,6 +92,18 @@ Omit the feature settings when you want the default complete public surface.
 Application code should depend on `condor`, not directly on implementation
 crates such as `condor-pathfinding-grid`.
 
+### How the workspace is organized
+
+`condor` is the public facade. Grid, continuous geometry, and navmesh runtime
+implementations live in their owner crates behind that facade; their types are
+re-exported without becoming separate consumer APIs. Private support packages
+own correctness corpora (`condor-harness`), benchmark/capture evidence
+(`condor-bench`), and the read-only developer catalog (`condor-lab`).
+
+This keeps application imports stable while keeping fixtures and generated
+evidence out of the published API. Contributor ownership, package-edge rules,
+and validation routes are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ### Grid Example
 
 ```rust

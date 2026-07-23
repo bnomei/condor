@@ -8,6 +8,9 @@
 //! public facade (`condor-pathfinding`) mirrors for compatibility.
 //!
 //! **Not** polygonal / navmesh routing — those live in sibling domain crates.
+//! This owner crate depends on neutral core contracts, never on the public
+//! facade; corpus conformance and capture evidence live in private developer
+//! packages.
 
 #![forbid(unsafe_code)]
 

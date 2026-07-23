@@ -1,9 +1,9 @@
 # Contributing
 
-Condor keeps durable contributor guidance in this file, the root README,
-`ARCHITECTURE.md`, the `Justfile`, and the owning source. The ignored `docs/`
-directory is a local notebook for design exploration and is not required by a
-clean clone, package, build, test, example, catalog, or release workflow.
+Condor keeps durable contributor guidance in this file, the root README, the
+`Justfile`, and the owning source. The ignored `docs/` directory is a local
+notebook for design exploration and is not required by a clean clone, package,
+build, test, example, catalog, or release workflow.
 
 ## Working boundaries
 
@@ -36,6 +36,39 @@ and exercise them through that family's ordinary source validation route. Use
 harness conformance only when the mature family already needs corpus-backed
 evidence; do not add an experiment workspace package, lane manifest, fixture,
 or parallel test route.
+
+## Local dependency contract
+
+`Cargo.toml` manifests are the source of truth for package edges. The checked
+architecture guard enforces this allowed local dependency graph; external
+registry dependencies are outside this rule.
+
+| Package | May depend on workspace packages |
+| --- | --- |
+| `condor-pathfinding` facade | core, geometry, grid, navmesh |
+| core | none |
+| geometry and grid | core |
+| navmesh | core, geometry |
+| `condor-harness` | core, geometry, grid, navmesh |
+| `condor-bench` | harness, core, geometry, grid, navmesh |
+| `condor-lab` | bench only |
+
+The rule applies to normal, build, development, and target-specific edges. The
+only checked development exceptions are the harness and bench black-box
+consumer tests that depend on the root facade; their normal and build edges
+must still point directly at owner crates. Lab's normal dependency on bench is
+required so it can render the read-only developer catalog without reaching the
+facade or a domain crate.
+
+Do not add an upward or sideways edge to make a change compile. A new workspace
+package needs an explicit role in `scripts/architecture-check.py` before it is
+added to the workspace. The root package contains a facade, not path-included
+owner sources; its published archive resolves versioned domain dependencies.
+
+Use `just architecture-check-package <package>` while migrating one owner, and
+`just architecture-check` at a repository validation boundary. The latter also
+checks that the harness copies of the root public polygon packs remain
+byte-identical.
 
 ## Validation
 

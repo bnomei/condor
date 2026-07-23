@@ -169,8 +169,9 @@ the full Clippy gate repeatedly during the edit loop.
 
 ## Related
 
-`ARCHITECTURE.md` defines dependency edges, `Cargo.toml` package/features, and
-`Justfile` supported validation; source, fixtures, and tests define behavior.
+`CONTRIBUTING.md` defines contributor-facing ownership and dependency rules;
+`Cargo.toml` defines package/features, `Justfile` supported validation, and
+source, fixtures, and tests define behavior.
 
 ## Escalate when
 

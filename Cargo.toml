@@ -17,7 +17,6 @@ include = [
     "/.github/**",
     "/.gitignore",
     "/AGENTS.md",
-    "/ARCHITECTURE.md",
     "/CONTRIBUTING.md",
     "/Cargo.lock",
     "/Cargo.toml",

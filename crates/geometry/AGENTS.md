@@ -30,7 +30,7 @@ explicit owner target; use harness/bench routes only for corpus or evidence work
 
 ## Related
 
-`Cargo.toml`, `src/lib.rs`, `tests/continuous.rs`, and root `ARCHITECTURE.md`.
+`Cargo.toml`, `src/lib.rs`, `tests/continuous.rs`, and `CONTRIBUTING.md`.
 
 ## Escalate when
 

@@ -29,8 +29,8 @@ conformance/oracles; bench owns capture and report evidence.
 
 ## Related
 
-`Cargo.toml`, `src/lib.rs`, `tests/navmesh.rs`, `dev/condor-harness`, and root
-`ARCHITECTURE.md`.
+`Cargo.toml`, `src/lib.rs`, `tests/navmesh.rs`, `dev/condor-harness`, and
+`CONTRIBUTING.md`.
 
 ## Escalate when
 

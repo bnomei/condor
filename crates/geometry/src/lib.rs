@@ -8,6 +8,10 @@
 //! feature and still owns fixture packs / pack adapters; do not depend on this
 //! crate for grid, any-angle, or navmesh surfaces.
 //!
+//! This owner crate depends on neutral core contracts, never on the public
+//! facade. Corpus conformance belongs to the private harness package and
+//! benchmark/capture evidence to the private bench package.
+//!
 //! Private not-ready candidates remain module-private and unreexported until
 //! implemented and promoted through the ordinary geometry-family validation route.
 

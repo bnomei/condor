@@ -33,7 +33,7 @@ Use `just check-root-lib-all-features`; use `just test-product-surface` and
 ## Related
 
 `Cargo.toml`, `src/lib.rs`, `examples/`, `tests/product_surface.rs`,
-`README.md`, and root `ARCHITECTURE.md`.
+`README.md`, and `CONTRIBUTING.md`.
 
 ## Escalate when
 

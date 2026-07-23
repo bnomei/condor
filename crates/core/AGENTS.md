@@ -26,8 +26,8 @@ Use `just test-core-lib` and `just clippy-core-lib` for core changes.
 
 ## Related
 
-`Cargo.toml`, `src/lib.rs`, `src/search.rs`, and root `ARCHITECTURE.md` define
-this bottom-layer boundary.
+`Cargo.toml`, `src/lib.rs`, `src/search.rs`, and `CONTRIBUTING.md` define this
+bottom-layer boundary.
 
 ## Escalate when
 

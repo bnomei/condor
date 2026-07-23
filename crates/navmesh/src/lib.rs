@@ -14,6 +14,10 @@
 //! the published product surface use the facade alias. Do not treat the facade
 //! as a second implementation home.
 //!
+//! The implementation layer depends on core and geometry, never on grid or the
+//! public facade. Corpus conformance and capture evidence remain in private
+//! developer packages.
+//!
 //! Continuous polygonal scene primitives ([`PolygonScene`], [`PolygonPath`], …)
 //! are owned by the geometry crate and re-exported here so navmesh pathfinders
 //! share one continuous polyline / substrate vocabulary without a second path
