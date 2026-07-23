@@ -47,6 +47,34 @@
 //! validation / adapter failures are `Err`; found vs no-path are both `Ok` with
 //! stats. Mesh construction failures use [`NavmeshValidationError`]; dynamic
 //! overlay failures use [`DynamicNavmeshError`].
+//!
+//! # Example: prepare once
+//!
+//! A prepared map is the right starting point when many queries share one
+//! validated mesh. It is an immutable snapshot: rebuild it after changing mesh
+//! geometry or dynamic availability.
+//!
+//! ```
+//! use condor_navmesh::{
+//!     Navmesh, NavmeshCell, Point2, PreparedNavmesh, PreparedNavmeshBuilder, TRAStarBuilder,
+//! };
+//!
+//! let navmesh = Navmesh::new(
+//!     vec![NavmeshCell::new(
+//!         "cell-0",
+//!         vec![
+//!             Point2::new(0.0, 0.0),
+//!             Point2::new(2.0, 0.0),
+//!             Point2::new(0.0, 2.0),
+//!         ],
+//!     )],
+//!     vec![],
+//! );
+//! let prepared = TRAStarBuilder
+//!     .preprocess(&navmesh)
+//!     .expect("the single convex cell is valid");
+//! assert_eq!(prepared.name(), "tra-star");
+//! ```
 
 #![forbid(unsafe_code)]
 

@@ -14,6 +14,31 @@
 //!
 //! Private not-ready candidates remain module-private and unreexported until
 //! implemented and promoted through the ordinary geometry-family validation route.
+//!
+//! # Choose a continuous surface
+//!
+//! Use [`visibility_graph::VisibilityGraph`] or
+//! [`topological_fracture_search::TopologicalFractureSearch`] for one exact
+//! query in a polygon scene. For many goals from a fixed source, build a
+//! [`shortest_path_map`] instead of rebuilding an online solver each time.
+//!
+//! # Example
+//!
+//! ```
+//! use condor_geometry::{
+//!     continuous::PolygonPathfinder,
+//!     polygonal::{Point2, PolygonScene, PolygonSearchRequest, WorldBounds},
+//!     visibility_graph::VisibilityGraph,
+//! };
+//!
+//! let scene = PolygonScene {
+//!     world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(3.0, 3.0)),
+//!     obstacles: Vec::new(),
+//! };
+//! let request = PolygonSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(2.5, 2.5));
+//! let result = VisibilityGraph.search(&scene, request).expect("request is valid");
+//! assert!(result.is_found());
+//! ```
 
 #![forbid(unsafe_code)]
 

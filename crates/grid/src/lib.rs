@@ -11,6 +11,31 @@
 //! This owner crate depends on neutral core contracts, never on the public
 //! facade; corpus conformance and capture evidence live in private developer
 //! packages.
+//!
+//! # Choose a grid surface
+//!
+//! | Need | Start with |
+//! | --- | --- |
+//! | One static 4-connected query | [`AStar`] via [`Pathfinder`] |
+//! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
+//! | Many queries over one static grid | [`PreprocessedGridBuilder`] or a domain-specific prepared builder |
+//! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
+//! | Multiple agents | [`MapfStarterPlanner`] |
+//!
+//! # Example
+//!
+//! ```
+//! use condor_grid::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};
+//!
+//! let mut grid = Grid::new(3, 3).expect("grid dimensions are valid");
+//! grid.set_cell(Point::new(1, 1), Cell::Blocked)
+//!     .expect("point is in bounds");
+//! let result = AStar.search(
+//!     &grid,
+//!     SearchRequest::new(Point::new(0, 0), Point::new(2, 2)),
+//! ).expect("request is valid");
+//! assert!(result.is_found());
+//! ```
 
 #![forbid(unsafe_code)]
 

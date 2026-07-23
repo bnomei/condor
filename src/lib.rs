@@ -17,6 +17,19 @@
 //! that model. Project support catalogs, capture reports, and readiness
 //! checklists live outside this curated import surface.
 //!
+//! # Problem models
+//!
+//! | Model | Build and query with | How it relates to the other lanes |
+//! | --- | --- | --- |
+//! | Discrete grid | [`Grid`], [`SearchRequest`], [`Pathfinder`] | Cell-based static, any-angle, prepared, replanning, and MAPF work |
+//! | Continuous free space | [`PolygonScene`], [`PolygonSearchRequest`], [`PolygonPathfinder`] | Uses world-coordinate [`Point2`] values and Euclidean polyline paths |
+//! | Navmesh | [`Navmesh`], [`NavmeshPathfinder`], [`PreparedNavmeshBuilder`] | Reuses the continuous `Point2` / polygon-path vocabulary over convex cells and portals |
+//! | Shared outcome | [`SearchOutcome`] | Each lane distinguishes invalid requests (`Err`) from computed found/no-path outcomes with stats |
+//!
+//! The grid and continuous/navmesh lanes deliberately use their own request and
+//! path types. Choose the model that matches the caller's world representation;
+//! [`SolverPortfolio`] maps that choice to the endorsed public entrypoint.
+//!
 //! # Features
 //!
 //! | Feature | Surface |
