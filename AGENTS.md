@@ -18,6 +18,36 @@
   `src/lib.rs`, and caller examples aligned with the actual manifest features
   and public imports.
 
+## Ownership routing
+
+Read the nearest collocated `AGENTS.md` before changing a package or its
+source. Those guides add local constraints; this root guide remains the shared
+validation and public-contract policy.
+
+| Change surface | Owner and local guide |
+| --- | --- |
+| Curated public imports, public compatibility, caller API | `src/AGENTS.md` |
+| Consumer examples | `examples/AGENTS.md` |
+| Root consumer-contract tests | `tests/AGENTS.md` |
+| Neutral primitives | `crates/core/AGENTS.md` |
+| Polygonal/continuous runtime | `crates/geometry/AGENTS.md` |
+| Grid, any-angle, preprocessing, replanning, MAPF runtime | `crates/grid/AGENTS.md` |
+| Navmesh runtime and optional Polyanya | `crates/navmesh/AGENTS.md` |
+| Shared corpora, conformance, and opt-in oracles | `dev/condor-harness/AGENTS.md` |
+| Benchmarks, captures, reports, catalogs, local output | `dev/condor-bench/AGENTS.md` |
+| Read-only developer catalog UI | `tools/condor-lab/AGENTS.md` |
+
+- `docs/` is ignored local ideation space. Do not stage it or make compiled
+  source, catalogs, or tests depend on a `docs/...` path.
+- Generated evidence belongs below ignored `target/condor/`; do not recreate a
+  tracked `artifacts/` tree or treat generated output as a test input.
+- Root fixture ownership is retired. Runtime crates must not embed or path-load
+  repository corpus files; harness owns conformance corpora and bench owns
+  benchmark-only packs.
+- The architecture guard is a contract, not a compatibility escape hatch. Do
+  not add upward facade dependencies or broaden an allowed edge to make a
+  change compile.
+
 ## Rust Hygiene
 
 Before handing work back, agents must run these commands from the repository root:
@@ -49,9 +79,10 @@ every edit.
   `just bench-compile-all` builds every benchmark binary.
 - Test targets are intentionally grouped by work domain: `grid_core`,
   `any_angle`, `grid_preprocessing`, `continuous`, `navmesh`, `replanning`,
-  `benchmark_metadata`, `product_surface`, `story`, and `mapf`. Keep new tests
-  in the narrowest matching target rather than adding another auto-discovered
-  root. Stress evidence is opt-in: `just test-story-stress`.
+  `benchmark_metadata`, `product_surface`, `story`, `mapf`, and the explicit
+  `navmesh_oracles` route. Keep new tests in the narrowest matching owner
+  target rather than adding an auto-discovered root. Stress evidence is opt-in:
+  `just test-story-stress`.
 - `cargo nextest` does not run doctests. `just test-full` and `just ci` retain
   `cargo test --doc` as the full CI/final-validation tier.
 
