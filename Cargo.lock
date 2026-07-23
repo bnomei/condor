@@ -397,7 +397,6 @@ name = "condor-lab"
 version = "0.4.0"
 dependencies = [
  "condor-bench",
- "condor-pathfinding",
  "crossterm",
  "ratatui",
 ]
