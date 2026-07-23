@@ -26,6 +26,13 @@
 //! unit hops. [`hpastar`] rejects non-uniform weights at preprocess.
 //! JPS and RSR sum `traversal_cost` along cardinal segments but prune with Manhattan geometry.
 //! Any-angle and navmesh lanes use Euclidean segment length.
+//!
+//! ## Consumer imports
+//!
+//! This module is a taxonomy for generated API documentation. Application code
+//! should normally import endorsed algorithms from the crate root, for example
+//! `use condor::{AStar, Grid, Pathfinder};`, rather than depending on this
+//! module's internal grouping.
 
 #[cfg(feature = "navmesh")]
 pub use condor_navmesh::algorithms::channel_search;

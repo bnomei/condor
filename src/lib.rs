@@ -12,6 +12,22 @@
 //! Project support catalogs, capture reports, and readiness checklists live in
 //! their modules rather than the crate-root import surface.
 //!
+//! # Add Condor to an application
+//!
+//! The Cargo package is `condor-pathfinding`; the Rust library is named
+//! `condor`. Give the dependency that library name so application code can use
+//! `condor::{AStar, Grid, ...}` directly:
+//!
+//! ```toml
+//! [dependencies]
+//! condor = { package = "condor-pathfinding", version = "0.4.0", default-features = false, features = ["grid"] }
+//! ```
+//!
+//! Omit the feature settings when you want Condor's complete curated surface;
+//! `full` is the default. Depend on the root `condor` library for application
+//! code rather than importing an implementation crate such as
+//! `condor-pathfinding-grid` directly.
+//!
 //! # Examples
 //!
 //! Choose an endorsed surface for a problem model:
@@ -24,7 +40,7 @@
 //! assert_eq!(recommendation.integration_surface(), "PreparedNavmeshBuilder");
 //! ```
 //!
-//! Run a basic grid search:
+//! Run a grid-only A* search:
 //!
 //! ```
 //! use condor::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};
