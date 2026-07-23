@@ -18,7 +18,7 @@ struct ConsumerSurfaceIndexRow {
     doc_path: &'static str,
     rust_entrypoint: Option<&'static str>,
     example_command: Option<&'static str>,
-    artifact_path: Option<&'static str>,
+    evidence_id: Option<&'static str>,
     rationale: &'static str,
 }
 
@@ -44,7 +44,7 @@ pub fn capture_index(output_path: &Path) -> Result<(), Box<dyn Error>> {
             doc_path: entry.doc_path(),
             rust_entrypoint: entry.rust_entrypoint(),
             example_command: entry.example_command(),
-            artifact_path: entry.artifact_path(),
+            evidence_id: entry.evidence_id(),
             rationale: entry.rationale(),
         })
         .collect::<Vec<_>>();
@@ -58,8 +58,5 @@ pub fn capture_index(output_path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("target")
-        .join("condor")
-        .join("catalogs")
-        .join("consumer-surface-index-v0.json")
+    condor_bench::output::catalog_output_path("consumer-surface-index-v0")
 }

@@ -8,15 +8,13 @@ use std::{
 };
 
 use condor::{AStar, Dijkstra, Grid, Pathfinder, Point, SearchResult};
-use condor_bench::benchmark_report_support::load_report;
+use condor_bench::{
+    benchmark_report_support::load_report,
+    output::{report_output_path, supporting_output_path},
+};
 use condor_harness::benchmark_scenario_pack;
 
 const DEFAULT_SCENARIO_ID: &str = "weighted-warehouse-lanes-24x18";
-const DEFAULT_OUTPUT_DIR: &str = "target/condor";
-const ASTAR_REPORT_PATH: &str =
-    "target/condor/benchmark-reports/astar-weighted-benchmark-pack-v0-alpha.json";
-const DIJKSTRA_REPORT_PATH: &str =
-    "target/condor/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let pack = benchmark_scenario_pack::load_weighted_scenario_pack()?;
@@ -38,8 +36,14 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let astar_inspection = AStar.inspect(&scenario.grid, scenario.request);
     let dijkstra_result = Dijkstra.search(&scenario.grid, scenario.request);
-    let astar_timing = load_scenario_timing(ASTAR_REPORT_PATH, &scenario.scenario_id)?;
-    let dijkstra_timing = load_scenario_timing(DIJKSTRA_REPORT_PATH, &scenario.scenario_id)?;
+    let astar_timing = load_scenario_timing(
+        &report_output_path("astar-weighted-benchmark-pack-v0-alpha"),
+        &scenario.scenario_id,
+    )?;
+    let dijkstra_timing = load_scenario_timing(
+        &report_output_path("dijkstra-weighted-benchmark-pack-v0-alpha"),
+        &scenario.scenario_id,
+    )?;
     let grid_stats = analyze_grid(&scenario.grid);
     let markdown = render_report(ReportContext {
         pack_id: &pack.pack_id,
@@ -76,7 +80,7 @@ fn scenario_and_output_path_from_args() -> (String, PathBuf) {
 }
 
 fn default_output_path(scenario_id: &str) -> PathBuf {
-    Path::new(DEFAULT_OUTPUT_DIR).join(format!(
+    supporting_output_path("inspections", format!(
         "weighted-astar-{}-diagnostics.md",
         scenario_id.replace('/', "-")
     ))
@@ -88,8 +92,8 @@ struct ScenarioTiming {
     visited_nodes: usize,
 }
 
-fn load_scenario_timing(path: &str, scenario_id: &str) -> Result<ScenarioTiming, Box<dyn Error>> {
-    let report = load_report(Path::new(path))?;
+fn load_scenario_timing(path: &Path, scenario_id: &str) -> Result<ScenarioTiming, Box<dyn Error>> {
+    let report = load_report(path)?;
     let scenario = report
         .scenarios
         .iter()

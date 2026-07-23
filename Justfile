@@ -98,18 +98,18 @@ test-any-angle-case filter:
 
 # Explicit opt-in lanes for prepared-graph tests that intentionally construct
 # dense all-vertex visibility graphs or cover a V2 scenario slice.
-test-any-angle-prepared-v2 test:
+test-prepared-any-angle-promotion test:
     scripts/with-any-angle-test-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-harness --test any_angle_oracles --run-ignored only -- "{{test}}"
 
 test-any-angle-prepared-growth:
-    just test-any-angle-prepared-v2 prepared_parity::graph_size_smoke_reports_dense_growth
+    just test-prepared-any-angle-promotion prepared_parity::graph_size_smoke_reports_dense_growth
 
-test-any-angle-prepared-v2-parity:
-    just test-any-angle-prepared-v2 prepared_parity::v2_direct_los_prepared_matches_oracle
-    just test-any-angle-prepared-v2 prepared_parity::v2_density_prepared_matches_oracle
-    just test-any-angle-prepared-v2 prepared_parity::v2_corridor_slalom_prepared_matches_oracle
-    just test-any-angle-prepared-v2 prepared_parity::v2_direct_los_prepared_matches_sampling_oracle
-    just test-any-angle-prepared-v2 prepared_parity::v2_corner_stress_prepared_matches_oracle
+test-prepared-any-angle-promotion-parity:
+    just test-prepared-any-angle-promotion prepared_parity::v2_direct_los_prepared_matches_oracle
+    just test-prepared-any-angle-promotion prepared_parity::v2_density_prepared_matches_oracle
+    just test-prepared-any-angle-promotion prepared_parity::v2_corridor_slalom_prepared_matches_oracle
+    just test-prepared-any-angle-promotion prepared_parity::v2_direct_los_prepared_matches_sampling_oracle
+    just test-prepared-any-angle-promotion prepared_parity::v2_corner_stress_prepared_matches_oracle
 
 test-grid-preprocessing:
     just test-fast grid_preprocessing
@@ -140,7 +140,7 @@ test-mapf:
     just test-fast mapf
 
 test-condor-lab:
-    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-lab --test condor_lab_tui_v0
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-lab --test condor_lab_tui
 
 # Generated evidence is deliberately local and ignored. This smoke writes one
 # catalog under target/condor without collecting Criterion measurements.
@@ -150,7 +150,7 @@ smoke-evidence-output:
 # Lab builds its snapshot from runtime registries, so a clean clone has no
 # prerequisite generated evidence directory.
 test-condor-lab-empty-evidence:
-    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-lab --test condor_lab_tui_v0 lab_model_builds_without_generated_evidence
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-lab --test condor_lab_tui lab_model_builds_without_generated_evidence
 
 test-condor-bench-benchmark-metadata:
     CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test benchmark_metadata
@@ -209,6 +209,13 @@ test-navmesh-conformance:
 clippy-navmesh-conformance:
     CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test navmesh_conformance --all-features -- -D warnings
 
+# Fixture-backed exact discriminator/oracle cases have their own serial target.
+test-navmesh-oracles:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-harness --test navmesh_oracles
+
+clippy-navmesh-oracles:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-harness --test navmesh_oracles --all-features -- -D warnings
+
 test-flow-field-capture:
     CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-bench --test flow_field_capture
 
@@ -266,10 +273,10 @@ test-oracle test:
 # Navmesh exactness oracle scale/traffic evidence: one ignored test at a time.
 # Example: just test-navmesh-oracle generated_ladder_matches_oracle
 test-navmesh-oracle test:
-    CONDOR_NAVMESH_ORACLE_SCALE=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-harness --test navmesh_conformance --run-ignored only "{{test}}"
+    CONDOR_NAVMESH_ORACLE_SCALE=1 CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=1 cargo nextest run -p condor-harness --test navmesh_oracles --run-ignored only "{{test}}"
 
 # Benchmark evidence is deliberately explicit and lane-scoped. Pass Criterion
-# arguments after `--`, for example: `just bench-any-angle-v2 -- --sample-size 30`.
+# arguments after `--`, for example: `just bench-any-angle-promotion -- --sample-size 30`.
 bench-grid-core packs="uniform" *criterion_args:
     CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench grid_core {{criterion_args}}
 
@@ -291,11 +298,11 @@ bench-navmesh-prepared *criterion_args:
 bench-any-angle packs="any-angle" *criterion_args:
     CONDOR_BENCH_PACKS={{packs}} CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench any_angle {{criterion_args}}
 
-bench-any-angle-v2 *criterion_args:
-    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench any_angle_v2 {{criterion_args}}
+bench-any-angle-promotion *criterion_args:
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench any_angle_promotion {{criterion_args}}
 
-bench-any-angle-prepared-v2 *criterion_args:
-    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench any_angle_prepared_v2 {{criterion_args}}
+bench-prepared-any-angle-promotion *criterion_args:
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench prepared_any_angle_promotion {{criterion_args}}
 
 # CI-equivalent quality gate. Avoid this in the normal edit loop.
 ci: format-check clippy-full test-full bench-compile

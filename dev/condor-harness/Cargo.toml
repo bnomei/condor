@@ -15,6 +15,10 @@ path = "tests/story.rs"
 name = "navmesh_conformance"
 path = "tests/navmesh_conformance.rs"
 
+[[test]]
+name = "navmesh_oracles"
+path = "tests/navmesh_oracles.rs"
+
 [dependencies]
 condor-pathfinding-core = { workspace = true }
 condor-pathfinding-geometry = { workspace = true }

@@ -1,12 +1,12 @@
 //! Emit the public benchmark/capture coverage scorecard as JSON.
 
-use std::{error::Error, fs, path::Path};
+use std::{error::Error, fs};
 
-use condor_bench::benchmark_scorecard::BenchmarkScorecard;
+use condor_bench::{benchmark_scorecard::BenchmarkScorecard, output::catalog_output_path};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(BenchmarkScorecard::rows())?;
-    let path = Path::new("target/condor/catalogs/benchmark-scorecard-v0.json");
+    let path = catalog_output_path("benchmark-scorecard-v0");
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }

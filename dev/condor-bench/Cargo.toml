@@ -52,9 +52,9 @@ name = "any_angle"
 harness = false
 
 [[bench]]
-name = "any_angle_v2"
+name = "any_angle_promotion"
 harness = false
 
 [[bench]]
-name = "any_angle_prepared_v2"
+name = "prepared_any_angle_promotion"
 harness = false

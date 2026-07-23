@@ -7,7 +7,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use condor_bench::grid_preprocessing_pack::load_prep_grid_scale_pack;
+use condor_bench::{
+    grid_preprocessing_pack::load_prep_grid_scale_pack,
+    output::supporting_output_path,
+};
 use condor_grid::{AStar, Bfs, Pathfinder, Point};
 use condor_harness::{
     CorpusError,
@@ -15,7 +18,6 @@ use condor_harness::{
 };
 
 const DEFAULT_SCENARIO_ID: &str = "corpus-rooms-84x60";
-const DEFAULT_OUTPUT_DIR: &str = "target/condor";
 
 #[derive(Clone, Copy)]
 enum ScenarioPackSelection {
@@ -128,7 +130,7 @@ fn scenario_and_output_path_from_args() -> (ScenarioPackSelection, String, PathB
 }
 
 fn default_output_path(pack_kind: ScenarioPackSelection, scenario_id: &str) -> PathBuf {
-    Path::new(DEFAULT_OUTPUT_DIR).join(format!(
+    supporting_output_path("inspections", format!(
         "astar-{}-{}-diagnostics.md",
         pack_slug(pack_kind),
         scenario_id.replace('/', "-")

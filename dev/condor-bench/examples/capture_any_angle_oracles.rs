@@ -9,16 +9,18 @@ use std::fs;
 use std::path::PathBuf;
 
 use condor::{AnyAngleSearchRequest, Grid, Point, grid::Cell, polygonal::Point2};
+use condor_grid::any_angle::exact_oracle_v0::{
+    AnyAngleVisibilityGraphOracle, approximately_equal,
+};
 use condor_harness::any_angle::{
-    AnyAngleOracleLevel,
-    exact_oracle_v0::{AnyAngleVisibilityGraphOracle, approximately_equal},
-    validate_any_angle_correctness_pack_manifest, validate_any_angle_correctness_pack_witnesses,
+    AnyAngleOracleLevel, validate_any_angle_correctness_pack_manifest,
+    validate_any_angle_correctness_pack_witnesses,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let write_mode = env::args().any(|arg| arg == "--write");
     let manifest_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../condor-harness/fixtures/any_angle_correctness_pack_v0.toml");
+        .join("../condor-harness/fixtures/any-angle/correctness-corpus.toml");
     let raw = fs::read_to_string(&manifest_path)?;
     validate_any_angle_correctness_pack_witnesses(&raw)?;
     let pack = load_capture_pack(&raw)?;

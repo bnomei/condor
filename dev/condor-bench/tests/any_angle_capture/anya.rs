@@ -207,7 +207,7 @@ fn assert_fully_blocked_matches_oracle<P: AnyAnglePathfinder + Copy>(
     algorithm_name: &str,
     algorithm: P,
 ) {
-    use condor::any_angle::exact_oracle_v0::AnyAngleVisibilityGraphOracle;
+    use condor_grid::any_angle::exact_oracle_v0::AnyAngleVisibilityGraphOracle;
 
     let mut grid = Grid::new(2, 2).expect("grid dimensions are valid");
     for x in 0..2 {

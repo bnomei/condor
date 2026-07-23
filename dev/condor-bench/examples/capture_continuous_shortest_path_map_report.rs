@@ -419,8 +419,5 @@ fn default_output_path(selection: PackSelection) -> PathBuf {
             "continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json"
         }
     };
-    Path::new("target")
-        .join("condor")
-        .join("benchmark-reports")
-        .join(name)
+    condor_bench::output::report_output_path(name)
 }

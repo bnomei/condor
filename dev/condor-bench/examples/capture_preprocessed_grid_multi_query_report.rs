@@ -277,13 +277,9 @@ fn capture_lane(
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join("static-prepared-grid-story-multi-query-v0.json")
+    condor_bench::output::report_output_path("static-prepared-grid-story-multi-query-v0")
 }
 
 fn default_stress_output_path() -> PathBuf {
-    Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join("static-prepared-grid-story-multi-query-stress-v0.json")
+    condor_bench::output::report_output_path("static-prepared-grid-story-multi-query-stress-v0")
 }

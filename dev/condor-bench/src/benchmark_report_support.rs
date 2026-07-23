@@ -5,7 +5,7 @@
 
 use std::{collections::BTreeSet, error::Error, fs, path::Path};
 
-use crate::any_angle_benchmark_report::AnyAngleV2ScenarioMetadata;
+use crate::any_angle_report::AnyAngleV2ScenarioMetadata;
 use serde::Deserialize;
 
 /// Deserialized Criterion/capture benchmark report artifact.

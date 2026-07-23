@@ -56,6 +56,14 @@ EXPECTED_CURRENT_VIOLATIONS = frozenset(
     }
 )
 
+# Lab consumes its complete read-only catalog through bench's normal developer
+# API; it never takes an upward dependency on the public facade.
+REQUIRED_LOCAL_EDGES = frozenset(
+    {
+        Edge(LAB, "normal", BENCH),
+    }
+)
+
 POLYGON_PACK_PAIRS = (
     (
         ROOT / "src/polygonal/packs/starter.toml",
@@ -231,6 +239,14 @@ def check_expected_violations(
     return 0
 
 
+def check_required_edges(label: str, edges: set[Edge]) -> int:
+    missing = REQUIRED_LOCAL_EDGES - edges
+    if missing:
+        print_edges(f"{label}: required local dependencies not found:", missing)
+        return 1
+    return 0
+
+
 def check_polygon_pack_parity(label: str) -> int:
     mismatches = [
         (root_pack, harness_pack)
@@ -278,6 +294,8 @@ def main() -> int:
         else "architecture-check"
     )
     if check_expected_violations(label, unknown, violations):
+        return 1
+    if check_required_edges(label, edges):
         return 1
     if check_polygon_pack_parity(label):
         return 1

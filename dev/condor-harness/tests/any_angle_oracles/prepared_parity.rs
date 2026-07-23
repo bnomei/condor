@@ -94,7 +94,7 @@ fn correctness_pack_prepared_matches_oracle() {
 }
 
 #[test]
-#[ignore = "resource-intensive V2 slice; run `just test-any-angle-prepared-v2 prepared_parity::v2_direct_los_prepared_matches_oracle`"]
+#[ignore = "resource-intensive promotion slice; run `just test-prepared-any-angle-promotion prepared_parity::v2_direct_los_prepared_matches_oracle`"]
 fn v2_direct_los_prepared_matches_oracle() {
     let pack = load_any_angle_baseline_corpus_v2().expect("v2 corpus should load");
     for scenario in pack
@@ -113,7 +113,7 @@ fn v2_direct_los_prepared_matches_oracle() {
 }
 
 #[test]
-#[ignore = "resource-intensive V2 slice; run `just test-any-angle-prepared-v2 prepared_parity::v2_density_prepared_matches_oracle`"]
+#[ignore = "resource-intensive promotion slice; run `just test-prepared-any-angle-promotion prepared_parity::v2_density_prepared_matches_oracle`"]
 fn v2_density_prepared_matches_oracle() {
     let pack = load_any_angle_baseline_corpus_v2().expect("v2 corpus should load");
     for scenario in pack
@@ -132,7 +132,7 @@ fn v2_density_prepared_matches_oracle() {
 }
 
 #[test]
-#[ignore = "resource-intensive V2 slice; run `just test-any-angle-prepared-v2 prepared_parity::v2_corridor_slalom_prepared_matches_oracle`"]
+#[ignore = "resource-intensive promotion slice; run `just test-prepared-any-angle-promotion prepared_parity::v2_corridor_slalom_prepared_matches_oracle`"]
 fn v2_corridor_slalom_prepared_matches_oracle() {
     let pack = load_any_angle_baseline_corpus_v2().expect("v2 corpus should load");
     for scenario in pack.scenarios.iter().filter(|scenario| {
@@ -181,7 +181,7 @@ fn correctness_pack_prepared_matches_sampling_oracle() {
 }
 
 #[test]
-#[ignore = "resource-intensive V2 slice; run `just test-any-angle-prepared-v2 prepared_parity::v2_direct_los_prepared_matches_sampling_oracle`"]
+#[ignore = "resource-intensive promotion slice; run `just test-prepared-any-angle-promotion prepared_parity::v2_direct_los_prepared_matches_sampling_oracle`"]
 fn v2_direct_los_prepared_matches_sampling_oracle() {
     let pack = load_any_angle_baseline_corpus_v2().expect("v2 corpus should load");
     for scenario in pack
@@ -200,7 +200,7 @@ fn v2_direct_los_prepared_matches_sampling_oracle() {
 }
 
 #[test]
-#[ignore = "resource-intensive V2 slice; run `just test-any-angle-prepared-v2 prepared_parity::v2_corner_stress_prepared_matches_oracle`"]
+#[ignore = "resource-intensive promotion slice; run `just test-prepared-any-angle-promotion prepared_parity::v2_corner_stress_prepared_matches_oracle`"]
 fn v2_corner_stress_prepared_matches_oracle() {
     let pack = load_any_angle_baseline_corpus_v2().expect("v2 corpus should load");
     for scenario in pack.scenarios.iter().filter(|scenario| {

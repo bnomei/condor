@@ -4,24 +4,20 @@ use condor_harness::{
     benchmark_scenario_pack::ScenarioPackKind,
 };
 
-#[path = "grid_conformance/community_derived_scenario_pack.rs"]
-mod community_derived_scenario_pack;
+#[path = "grid_conformance/community_cases.rs"]
+mod community_cases;
 #[path = "grid_conformance/correctness_cases.rs"]
 mod correctness_cases;
-#[path = "grid_conformance/preprocessed_grid_foundation.rs"]
-mod preprocessed_grid_foundation;
 #[path = "grid_conformance/preprocessed_grid_hpastar.rs"]
 mod preprocessed_grid_hpastar;
-#[path = "grid_conformance/subgoal_graph_foundation.rs"]
-mod subgoal_graph_foundation;
 #[path = "grid_conformance/support.rs"]
 mod support;
-#[path = "grid_conformance/uniform_scenario_pack.rs"]
-mod uniform_scenario_pack;
-#[path = "grid_conformance/weighted_correctness.rs"]
-mod weighted_correctness;
-#[path = "grid_conformance/weighted_scenario_pack.rs"]
-mod weighted_scenario_pack;
+#[path = "grid_conformance/uniform_cases.rs"]
+mod uniform_cases;
+#[path = "grid_conformance/weighted_cases.rs"]
+mod weighted_cases;
+#[path = "grid_conformance/weighted_scenarios.rs"]
+mod weighted_scenarios;
 
 #[test]
 fn atlas_resolves_only_the_four_frozen_logical_assets() {

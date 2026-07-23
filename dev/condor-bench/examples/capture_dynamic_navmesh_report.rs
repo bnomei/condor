@@ -3,7 +3,6 @@
 use std::{
     error::Error,
     fs,
-    path::PathBuf,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -14,6 +13,7 @@ use condor::{
 use condor_harness::navmesh::{
     DynamicNavmeshQueryExpectation, load_dynamic_navmesh_update_trace_pack,
 };
+use condor_bench::output::report_output_path;
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -119,13 +119,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         traces,
     };
 
-    let output_path = PathBuf::from("target")
-        .join("condor")
-        .join("benchmark-reports")
-        .join(format!(
-            "dynamic-navmesh-update-foundation-{}.json",
-            pack.pack_id
-        ));
+    let output_path = report_output_path(&format!(
+        "dynamic-navmesh-update-foundation-{}",
+        pack.pack_id
+    ));
 
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;

@@ -180,7 +180,5 @@ pub fn capture_report(output_path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn default_path() -> PathBuf {
-    Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join("jps-plus-story-v0.json")
+    condor_bench::output::report_output_path("jps-plus-story-v0")
 }

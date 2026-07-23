@@ -66,7 +66,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "AStar",
         evidence: &[
             "SolverPortfolio UseNow pick",
-            "target/condor/benchmark-reports/astar-scenario-pack-v0-alpha.json",
+            "benchmark-report:astar-scenario-pack-v0-alpha",
         ],
         note: None,
     },
@@ -76,7 +76,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "Dijkstra",
         evidence: &[
             "SolverPortfolio UseNow pick",
-            "target/condor/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
+            "benchmark-report:dijkstra-weighted-benchmark-pack-v0-alpha",
         ],
         note: None,
     },
@@ -86,7 +86,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "Anya",
         evidence: &[
             "SolverPortfolio UseNow pick",
-            "target/condor/benchmark-reports/anya-any-angle-hand-authored-benchmark.json",
+            "benchmark-report:anya-any-angle-hand-authored-benchmark",
         ],
         note: None,
     },
@@ -96,7 +96,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "VisibilityGraph",
         evidence: &[
             "SolverPortfolio UseNow pick",
-            "target/condor/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
+            "benchmark-report:visibility-graph-polygon-scene-pack-v0-alpha",
         ],
         note: None,
     },
@@ -106,8 +106,8 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "load_polygon_scene_stress_pack",
         evidence: &[
             "README.md",
-            "target/condor/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
-            "target/condor/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
+            "benchmark-report:visibility-graph-polygon-scene-stress-pack-v0-alpha",
+            "benchmark-report:topological-fracture-search-polygon-scene-stress-pack-v0-alpha",
         ],
         note: Some(
             "Discriminating continuous stress pack is published; algorithm standings may still shift as TFS engineering proceeds.",
@@ -120,7 +120,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         evidence: &[
             "SolverPortfolio UseNow pick",
             "README.md",
-            "target/condor/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
+            "benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha",
         ],
         note: Some(
             "Capture evidence exists for fixed-source repeated polygonal queries; this remains supporting because the lane is not yet a Criterion-backed canonical benchmark pack.",
@@ -132,7 +132,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "TRAStarBuilder",
         evidence: &[
             "SolverPortfolio UseNow pick",
-            "target/condor/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json",
+            "benchmark-report:ta-star-navmesh-benchmark-pack-v0-alpha",
         ],
         note: None,
     },
@@ -171,7 +171,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "StaticPreparedGrid",
         evidence: &[
             "README.md",
-            "target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json",
+            "benchmark-report:static-prepared-grid-foundation-v0",
         ],
         note: Some(
             "This is a pass-through contract proof with separated build metadata, not an acceleration claim.",
@@ -183,7 +183,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "SubgoalGraphBuilder",
         evidence: &[
             "README.md",
-            "target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json",
+            "benchmark-report:static-prepared-grid-foundation-v0",
         ],
         note: Some(
             "Correctness-first subgoal foundation only; no large-map acceleration claim until atlas evidence.",
@@ -195,7 +195,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "HPAStarBuilder",
         evidence: &[
             "README.md",
-            "target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json",
+            "benchmark-report:static-prepared-grid-foundation-v0",
         ],
         note: Some(
             "HPA* is the first concrete prepared-grid consumer; broader prepared-grid acceleration families remain outside this foundation.",
@@ -217,7 +217,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         surface: "Solver portfolio catalog",
         stability_class: StabilityClass::Supporting,
         entrypoint: "SolverPortfolio::catalog",
-        evidence: &["target/condor/solver-portfolios/solver-portfolio-catalog-v0.json"],
+        evidence: &["solver-portfolio-catalog:solver-portfolio-catalog-v0"],
         note: None,
     },
     StabilityMatrixRow {
@@ -235,7 +235,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         stability_class: StabilityClass::Supporting,
         entrypoint: "condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
         evidence: &[
-            "target/condor/replanning/interpolated-replanning-capture-catalog-v0.json",
+            "replanning-catalog:interpolated-replanning-capture-catalog-v0",
             "README.md",
         ],
         note: None,
@@ -245,7 +245,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         stability_class: StabilityClass::Supporting,
         entrypoint: "condor_bench::benchmark_progress_tracker::BenchmarkProgressTracker::rows",
         evidence: &[
-            "target/condor/catalogs/benchmark-progress-tracker-v0.json",
+            "catalog:benchmark-progress-tracker-v0",
             "cargo run -p condor-bench --example capture_benchmark_progress_tracker",
         ],
         note: Some(

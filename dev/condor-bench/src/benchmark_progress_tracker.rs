@@ -78,8 +78,8 @@ pub struct BenchmarkProgressRow {
     pub status: BenchmarkProgressStatus,
     /// Primary evidence class.
     pub evidence_kind: BenchmarkProgressEvidenceKind,
-    /// Canonical benchmark or catalog artifact path, if one exists.
-    pub artifact_path: Option<&'static str>,
+    /// Canonical benchmark or catalog evidence identifier, if one exists.
+    pub evidence_id: Option<&'static str>,
     /// Canonical documentation path, if one exists.
     pub doc_path: Option<&'static str>,
     /// Capture target or example command, when applicable.
@@ -137,8 +137,8 @@ pub struct BenchmarkProgressExportRow {
 /// Structured evidence pointers for a tracker export row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct BenchmarkProgressEvidencePointers {
-    /// Canonical benchmark or catalog artifact path, if one exists.
-    pub artifact_path: Option<&'static str>,
+    /// Canonical benchmark or catalog evidence identifier, if one exists.
+    pub evidence_id: Option<&'static str>,
     /// Canonical documentation path, if one exists.
     pub doc_path: Option<&'static str>,
     /// Capture target or example command, when applicable.
@@ -161,7 +161,7 @@ impl From<&BenchmarkProgressRow> for BenchmarkProgressExportRow {
             status: row.status.label(),
             evidence_kind: row.evidence_kind.label(),
             evidence: BenchmarkProgressEvidencePointers {
-                artifact_path: row.artifact_path,
+                evidence_id: row.evidence_id,
                 doc_path: row.doc_path,
                 capture_target: row.capture_target,
                 atlas_family_id: row.atlas_family_id,
@@ -183,7 +183,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Static grid search (AStar/Bfs)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some("target/condor/benchmark-reports/astar-scenario-pack-v0-alpha.json"),
+        evidence_id: Some("benchmark-report:astar-scenario-pack-v0-alpha"),
         doc_path: Some("README.md"),
         capture_target: None,
         atlas_family_id: None,
@@ -200,7 +200,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Story grid lab pack (AStar multi-query families)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some("target/condor/benchmark-reports/astar-story-grid-lab-pack-v0-alpha.json"),
+        evidence_id: Some("benchmark-report:astar-story-grid-lab-pack-v0-alpha"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_benchmark_report story-grid-lab astar"),
         atlas_family_id: None,
@@ -210,7 +210,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
             "Wall-clock Criterion published for 152 multi-query story-grid scenarios (120 lab + 32 stress).",
         ),
         gap_note: None,
-        rationale: "StoryFamilyCatalog active grid-story-* rows; candid A*/BFS/RSR gates in tests/story_grid_lab_pack_v0.rs.",
+        rationale: "StoryFamilyCatalog active grid-story-* rows; candidate A*/BFS/RSR gates in dev/condor-harness/tests/story/grid_lab.rs.",
     },
     BenchmarkProgressRow {
         row_id: "grid-story-weighted-lab-dijkstra",
@@ -219,8 +219,8 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Story weighted lab pack (Dijkstra multi-query)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some(
-            "target/condor/benchmark-reports/dijkstra-story-weighted-lab-pack-v0-alpha.json",
+        evidence_id: Some(
+            "benchmark-report:dijkstra-story-weighted-lab-pack-v0-alpha",
         ),
         doc_path: Some("README.md"),
         capture_target: Some("capture_benchmark_report story-weighted-lab dijkstra"),
@@ -231,7 +231,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
             "Wall-clock Criterion published for 32 multi-query weighted story scenarios.",
         ),
         gap_note: None,
-        rationale: "StoryFamilyCatalog active weighted story rows; see tests/story_weighted_lab_pack_v0.rs.",
+        rationale: "StoryFamilyCatalog active weighted story rows; see dev/condor-harness/tests/story/weighted_lab.rs.",
     },
     BenchmarkProgressRow {
         row_id: "grid-weighted-dijkstra",
@@ -240,8 +240,8 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Weighted grid search (Dijkstra)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some(
-            "target/condor/benchmark-reports/dijkstra-weighted-benchmark-pack-v0-alpha.json",
+        evidence_id: Some(
+            "benchmark-report:dijkstra-weighted-benchmark-pack-v0-alpha",
         ),
         doc_path: Some("README.md"),
         capture_target: None,
@@ -259,8 +259,8 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Community-derived grid stress pack (AStar)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::AtlasProvenance,
-        artifact_path: Some(
-            "target/condor/benchmark-reports/astar-community-benchmark-derived-scenario-pack-v0-alpha.json",
+        evidence_id: Some(
+            "benchmark-report:astar-community-benchmark-derived-scenario-pack-v0-alpha",
         ),
         doc_path: Some("README.md"),
         capture_target: None,
@@ -282,8 +282,8 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Any-angle grid paths (Anya)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some(
-            "target/condor/benchmark-reports/anya-any-angle-hand-authored-benchmark.json",
+        evidence_id: Some(
+            "benchmark-report:anya-any-angle-hand-authored-benchmark",
         ),
         doc_path: Some("README.md"),
         capture_target: Some("capture_benchmark_report any-angle anya"),
@@ -303,8 +303,8 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Exact polygonal scenes (VisibilityGraph)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some(
-            "target/condor/benchmark-reports/visibility-graph-polygon-scene-pack-v0-alpha.json",
+        evidence_id: Some(
+            "benchmark-report:visibility-graph-polygon-scene-pack-v0-alpha",
         ),
         doc_path: Some("README.md"),
         capture_target: None,
@@ -322,8 +322,8 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Continuous stress pack (VisibilityGraph)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some(
-            "target/condor/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
+        evidence_id: Some(
+            "benchmark-report:visibility-graph-polygon-scene-stress-pack-v0-alpha",
         ),
         doc_path: Some("README.md"),
         capture_target: Some("capture_benchmark_report continuous-stress visibility-graph"),
@@ -343,8 +343,8 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Continuous stress pack (TopologicalFractureSearch)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some(
-            "target/condor/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
+        evidence_id: Some(
+            "benchmark-report:topological-fracture-search-polygon-scene-stress-pack-v0-alpha",
         ),
         doc_path: Some("README.md"),
         capture_target: Some(
@@ -354,7 +354,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         atlas_source_name: None,
         atlas_provenance: None,
         standing_summary: Some(
-            "Wall-clock Criterion published; path costs match VG. Family latency portfolio drives keep/revert (see tfs-engineering-baseline-keep-v0).",
+            "Wall-clock Criterion published; path costs match VG. Family latency portfolio drives keep/revert.",
         ),
         gap_note: None,
         rationale: "TFS stress path-cost + wall-clock evidence for original-algo keep/revert claims (G-CONT-ORIG).",
@@ -366,8 +366,8 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Repeated polygonal fixed-source queries",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: Some(
-            "target/condor/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
+        evidence_id: Some(
+            "benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha",
         ),
         doc_path: Some("README.md"),
         capture_target: Some("capture_continuous_shortest_path_map_report"),
@@ -389,8 +389,8 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Exact navmesh routing (TRAStarBuilder/TA*)",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some(
-            "target/condor/benchmark-reports/ta-star-navmesh-benchmark-pack-v0-alpha.json",
+        evidence_id: Some(
+            "benchmark-report:ta-star-navmesh-benchmark-pack-v0-alpha",
         ),
         doc_path: Some("README.md"),
         capture_target: None,
@@ -408,7 +408,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Dynamic navmesh availability foundation",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: None,
+        evidence_id: None,
         doc_path: Some("README.md"),
         capture_target: Some("capture_dynamic_navmesh_report"),
         atlas_family_id: None,
@@ -425,7 +425,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Dynamic grid replanning (D* Lite capture)",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: Some("target/condor/benchmark-reports/replan-story-pack-v0.json"),
+        evidence_id: Some("benchmark-report:replan-story-pack-v0"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_replan_story_report"),
         atlas_family_id: None,
@@ -446,7 +446,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Interpolated dynamic replanning (FieldDStar capture)",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: None,
+        evidence_id: None,
         doc_path: Some("README.md"),
         capture_target: Some("field-d-star"),
         atlas_family_id: None,
@@ -463,7 +463,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Prepared static grid baseline (StaticPreparedGrid)",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: Some("target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        evidence_id: Some("benchmark-report:static-prepared-grid-foundation-v0"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_preprocessed_grid_report"),
         atlas_family_id: None,
@@ -484,7 +484,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Prepared grid subgoal-graph foundation (SubgoalGraphBuilder)",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: Some("target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        evidence_id: Some("benchmark-report:static-prepared-grid-foundation-v0"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_preprocessed_grid_report"),
         atlas_family_id: None,
@@ -505,7 +505,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Prepared grid HPA* consumer (HPAStarBuilder)",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: Some("target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json"),
+        evidence_id: Some("benchmark-report:static-prepared-grid-foundation-v0"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_preprocessed_grid_report"),
         atlas_family_id: None,
@@ -526,7 +526,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Flow field same-goal crowd baseline (FlowFieldBuilder)",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: Some("target/condor/benchmark-reports/flow-field-story-v0.json"),
+        evidence_id: Some("benchmark-report:flow-field-story-v0"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_flow_field_report"),
         atlas_family_id: None,
@@ -547,7 +547,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Prepared JPS+ cardinal jumps (JpsPlusBuilder)",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: Some("target/condor/benchmark-reports/jps-plus-story-v0.json"),
+        evidence_id: Some("benchmark-report:jps-plus-story-v0"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_jps_plus_report"),
         atlas_family_id: None,
@@ -568,7 +568,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "MAPF foundation and starter baseline",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: None,
+        evidence_id: None,
         doc_path: Some("README.md"),
         capture_target: Some("capture_mapf_report"),
         atlas_family_id: None,
@@ -587,7 +587,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Solver portfolio catalog",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some("target/condor/solver-portfolios/solver-portfolio-catalog-v0.json"),
+        evidence_id: Some("solver-portfolio-catalog:solver-portfolio-catalog-v0"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_solver_portfolio_catalog"),
         atlas_family_id: None,
@@ -604,9 +604,9 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Interpolated replanning capture catalog",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::Artifact,
-        artifact_path: Some("target/condor/replanning/interpolated-replanning-capture-catalog-v0.json"),
+        evidence_id: Some("replanning-catalog:interpolated-replanning-capture-catalog-v0"),
         doc_path: Some("README.md"),
-        capture_target: Some("capture_interpolated_replanning_capture_catalog"),
+        capture_target: Some("capture_interpolated_replanning_catalog"),
         atlas_family_id: None,
         atlas_source_name: None,
         atlas_provenance: None,
@@ -621,7 +621,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Condor Lab readiness browser",
         status: BenchmarkProgressStatus::CaptureOnly,
         evidence_kind: BenchmarkProgressEvidenceKind::Capture,
-        artifact_path: None,
+        evidence_id: None,
         doc_path: Some("README.md"),
         capture_target: Some("cargo run -p condor-lab --bin condor-lab -- --summary"),
         atlas_family_id: None,
@@ -640,7 +640,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Moving AI RTS Frontier derived family",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::AtlasProvenance,
-        artifact_path: Some("target/condor/catalogs/community-benchmark-atlas-v0.json"),
+        evidence_id: Some("catalog:community-benchmark-atlas-v0"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_community_benchmark_atlas"),
         atlas_family_id: Some("mai-rts-frontier"),
@@ -659,7 +659,7 @@ const BENCHMARK_PROGRESS_ROWS: [BenchmarkProgressRow; 25] = [
         tracked_surface: "Iron Harvest Raster Choke inspired family",
         status: BenchmarkProgressStatus::Covered,
         evidence_kind: BenchmarkProgressEvidenceKind::AtlasProvenance,
-        artifact_path: Some("target/condor/catalogs/community-benchmark-atlas-v0.json"),
+        evidence_id: Some("catalog:community-benchmark-atlas-v0"),
         doc_path: Some("README.md"),
         capture_target: Some("capture_community_benchmark_atlas"),
         atlas_family_id: Some("ih-raster-choke"),

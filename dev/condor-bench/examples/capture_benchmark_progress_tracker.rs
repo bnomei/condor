@@ -4,7 +4,7 @@ use std::{
     env,
     error::Error,
     fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
 
 use condor_bench::benchmark_progress_tracker::BenchmarkProgressTracker;
@@ -31,7 +31,5 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("target").join("condor")
-        .join("catalogs")
-        .join("benchmark-progress-tracker-v0.json")
+    condor_bench::output::catalog_output_path("benchmark-progress-tracker-v0")
 }

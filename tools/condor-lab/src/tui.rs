@@ -259,7 +259,7 @@ fn compact_metadata(row: &CondorLabRow) -> String {
     let mut selected = Vec::new();
     for priority in [
         "status",
-        "artifact",
+        "evidence",
         "command",
         "capture_target",
         "doc",

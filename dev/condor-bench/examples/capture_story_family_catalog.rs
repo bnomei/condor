@@ -1,12 +1,12 @@
 //! Emit the pathfinding story-family catalog (corpus wave S0) as JSON.
 
-use std::{error::Error, fs, path::Path};
+use std::{error::Error, fs};
 
-use condor_bench::story_family_catalog::StoryFamilyCatalog;
+use condor_bench::{output::catalog_output_path, story_family_catalog::StoryFamilyCatalog};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let json = serde_json::to_string_pretty(&StoryFamilyCatalog::export())?;
-    let path = Path::new("target/condor/catalogs/story-family-catalog-v0.json");
+    let path = catalog_output_path("story-family-catalog-v0");
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }

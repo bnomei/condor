@@ -19,7 +19,7 @@ struct PublicSurfaceAuditExportRow {
     source_path: &'static str,
     primary_doc_path: &'static str,
     example_command: Option<&'static str>,
-    artifact_path: Option<&'static str>,
+    evidence_id: Option<&'static str>,
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -45,7 +45,7 @@ pub fn capture_audit(output_path: &Path) -> Result<(), Box<dyn Error>> {
             source_path: row.source_path(),
             primary_doc_path: row.primary_doc_path(),
             example_command: row.example_command(),
-            artifact_path: row.artifact_path(),
+            evidence_id: row.evidence_id(),
         })
         .collect::<Vec<_>>();
 
@@ -58,7 +58,5 @@ pub fn capture_audit(output_path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("target").join("condor")
-        .join("catalogs")
-        .join("public-surface-audit-v0.json")
+    condor_bench::output::catalog_output_path("public-surface-audit-v0")
 }

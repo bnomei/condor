@@ -9,7 +9,7 @@ use std::{
 };
 
 use crate::{
-    any_angle_benchmark_report::{
+    any_angle_report::{
         ANY_ANGLE_V2_REPORT_FORMAT_VERSION, ANY_ANGLE_V2_SCENARIO_METADATA_VERSION,
         AnyAngleV2EvidenceRole, AnyAngleV2OracleSolverDiagnostics, AnyAngleV2QueryMode,
         AnyAngleV2SolverDiagnostics, AnyAngleV2TimingPhase, CaptureEnvironment,
@@ -18,7 +18,7 @@ use crate::{
         visited_nodes_label_for_algorithm,
     },
     any_angle_packs::{load_any_angle_generated_benchmark, load_any_angle_hand_authored_benchmark},
-    benchmark_capture::{capture_environment, resolve_estimate_coverage},
+    capture::{capture_environment, resolve_estimate_coverage},
 };
 use condor_grid::{
     AStar, AnyAnglePathfinder, Anya, Bfs, BidirectionalBfs, Dijkstra,
@@ -55,7 +55,10 @@ use condor_harness::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::navmesh::{NavmeshBenchmarkPack, load_navmesh_benchmark_pack};
+use crate::{
+    navmesh::{NavmeshBenchmarkPack, load_navmesh_benchmark_pack},
+    output::report_output_path,
+};
 
 const BENCHMARK_COMMAND: &str = "cargo bench --bench baseline";
 const UNIFORM_MANIFEST_PATH: &str = "fixtures/grid/baseline-benchmark.toml";
@@ -140,7 +143,7 @@ struct ScenarioReport {
     cost_model: String,
     benchmark_reason: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    scenario_metadata: Option<crate::any_angle_benchmark_report::AnyAngleV2ScenarioMetadata>,
+    scenario_metadata: Option<crate::any_angle_report::AnyAngleV2ScenarioMetadata>,
     result_found: bool,
     path_cost: Option<f64>,
     visited_nodes: usize,
@@ -315,9 +318,9 @@ fn parse_pack_kind(value: &str) -> Option<PackKind> {
         }
         "atlas" | "moving-ai-atlas-v0-alpha" => Some(PackKind::Atlas),
         "navmesh" | "navmesh-benchmark-pack-v0-alpha" => Some(PackKind::Navmesh),
-        "any-angle" | "any-angle-benchmark-pack-v0-alpha" => Some(PackKind::AnyAngle),
-        "any-angle-v1" | "any-angle-benchmark-pack-v1-alpha" => Some(PackKind::AnyAngleV1),
-        "any-angle-v2" | "any-angle-baseline-corpus-v2-alpha" => Some(PackKind::AnyAngleBaselineV2),
+        "any-angle" => Some(PackKind::AnyAngle),
+        "any-angle-v1" => Some(PackKind::AnyAngleV1),
+        "any-angle-v2" => Some(PackKind::AnyAngleBaselineV2),
         _ => None,
     }
 }
@@ -698,7 +701,7 @@ fn capture_navmesh_report_for_pack(
 
 fn benchmark_command_for_pack_kind(pack_kind: PackKind) -> &'static str {
     match pack_kind {
-        PackKind::AnyAngleBaselineV2 => "cargo bench --bench any_angle_v2",
+        PackKind::AnyAngleBaselineV2 => "cargo bench --bench any_angle_promotion",
         PackKind::AnyAngle | PackKind::AnyAngleV1 => "cargo bench --bench any_angle",
         _ => BENCHMARK_COMMAND,
     }
@@ -1054,10 +1057,7 @@ impl AlgorithmKind {
 
     #[must_use]
     pub fn default_output_path(self, pack_id: &str) -> PathBuf {
-        Path::new("target")
-            .join("condor")
-            .join("benchmark-reports")
-            .join(format!("{}-{pack_id}.json", self.name()))
+        report_output_path(&format!("{}-{pack_id}", self.name()))
     }
 
     #[must_use]

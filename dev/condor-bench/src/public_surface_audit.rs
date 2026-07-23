@@ -4,7 +4,7 @@
 //! capture surface Condor currently exposes, tagged by category, role, and
 //! domain. This is the uncurated inventory that feeds API curation, the
 //! benchmark scorecard, and the stability matrix — not a recommendation of
-//! what consumers should call first (see [`crate::solver_portfolio`]).
+//! what consumers should call first (see [`condor::solver_portfolio`]).
 //!
 //! Static catalog only. Capture example regenerates the JSON artifact listed
 //! on export-bearing rows.
@@ -128,7 +128,7 @@ pub struct PublicSurfaceAuditRow {
     source_path: &'static str,
     primary_doc_path: &'static str,
     example_command: Option<&'static str>,
-    artifact_path: Option<&'static str>,
+    evidence_id: Option<&'static str>,
 }
 
 impl PublicSurfaceAuditRow {
@@ -174,10 +174,10 @@ impl PublicSurfaceAuditRow {
         self.example_command
     }
 
-    /// Returns the artifact path associated with the surface, if present.
+    /// Returns the evidence identifier associated with the surface, if present.
     #[must_use]
-    pub const fn artifact_path(self) -> Option<&'static str> {
-        self.artifact_path
+    pub const fn evidence_id(self) -> Option<&'static str> {
+        self.evidence_id
     }
 }
 
@@ -190,7 +190,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "AnyAnglePathfinder",
@@ -200,7 +200,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "src/lib.rs",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "PolygonPathfinder",
@@ -210,7 +210,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "NavmeshPathfinder",
@@ -220,7 +220,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "ContinuousShortestPathMap",
@@ -230,7 +230,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "GridReplanner",
@@ -240,7 +240,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "src/lib.rs",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "InterpolatedGridReplanner",
@@ -250,7 +250,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "src/lib.rs",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "InterpolatedMovingGoalReplanner",
@@ -260,7 +260,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "src/lib.rs",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "PreparedNavmeshBuilder",
@@ -270,7 +270,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "Bfs",
@@ -280,7 +280,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "AStar",
@@ -290,7 +290,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "BidirectionalBfs",
@@ -300,7 +300,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "Dijkstra",
@@ -310,7 +310,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "JumpPointSearch",
@@ -320,7 +320,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "JpsPlusBuilder",
@@ -330,7 +330,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: Some("cargo run --example capture_jps_plus_report"),
-        artifact_path: Some("target/condor/benchmark-reports/jps-plus-story-v0.json"),
+        evidence_id: Some("benchmark-report:jps-plus-story-v0"),
     },
     PublicSurfaceAuditRow {
         surface_name: "FlowFieldBuilder",
@@ -340,7 +340,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: Some("cargo run --example capture_flow_field_report"),
-        artifact_path: Some("target/condor/benchmark-reports/flow-field-story-v0.json"),
+        evidence_id: Some("benchmark-report:flow-field-story-v0"),
     },
     PublicSurfaceAuditRow {
         surface_name: "RectangularSymmetryReduction",
@@ -350,7 +350,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "ThetaStar",
@@ -360,7 +360,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "src/lib.rs",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "LazyThetaStar",
@@ -370,7 +370,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "src/lib.rs",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "Anya",
@@ -380,7 +380,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "LifelongPlanningAStar",
@@ -390,7 +390,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "src/lib.rs",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "DStarLite",
@@ -400,7 +400,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "FieldDStar",
@@ -410,7 +410,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "VisibilityGraph",
@@ -420,7 +420,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "TopologicalFractureSearch",
@@ -430,7 +430,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "Polyanya",
@@ -440,7 +440,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "TRAStarBuilder",
@@ -450,7 +450,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "TRAStarWaypointDatabasePolicyProfileBuilder",
@@ -460,7 +460,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "src/lib.rs",
         primary_doc_path: "src/lib.rs",
         example_command: None,
-        artifact_path: None,
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "SolverPortfolio::recommend",
@@ -469,8 +469,8 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         domain: PublicSurfaceDomain::SolverPortfolio,
         source_path: "src/solver_portfolio.rs",
         primary_doc_path: "README.md",
-        example_command: Some("cargo run --example solver_portfolio_api"),
-        artifact_path: None,
+        example_command: Some("cargo run --example solver_selection"),
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "SolverPortfolio::catalog",
@@ -479,18 +479,18 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         domain: PublicSurfaceDomain::SolverPortfolio,
         source_path: "src/solver_portfolio.rs",
         primary_doc_path: "README.md",
-        example_command: Some("cargo run --example solver_portfolio_catalog"),
-        artifact_path: Some("target/condor/solver-portfolios/solver-portfolio-catalog-v0.json"),
+        example_command: Some("cargo run -p condor-bench --example inspect_solver_portfolio_catalog"),
+        evidence_id: Some("solver-portfolio-catalog:solver-portfolio-catalog-v0"),
     },
     PublicSurfaceAuditRow {
-        surface_name: "Solver portfolio integration guide",
+        surface_name: "Solver selection guide",
         category: PublicSurfaceCategory::QuickReference,
         role: PublicSurfaceRole::Supporting,
         domain: PublicSurfaceDomain::SolverPortfolio,
-        source_path: "examples/solver_portfolio_integration_guide.rs",
+        source_path: "examples/solver_selection.rs",
         primary_doc_path: "README.md",
-        example_command: Some("cargo run --example solver_portfolio_integration_guide"),
-        artifact_path: None,
+        example_command: Some("cargo run --example solver_selection"),
+        evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog",
@@ -500,7 +500,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "dev/condor-bench/src/consumer_surface_index.rs",
         primary_doc_path: "README.md",
         example_command: Some("cargo run -p condor-bench --example capture_consumer_surface_index"),
-        artifact_path: Some("target/condor/catalogs/consumer-surface-index-v0.json"),
+        evidence_id: Some("catalog:consumer-surface-index-v0"),
     },
     PublicSurfaceAuditRow {
         surface_name: "condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
@@ -510,9 +510,9 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         source_path: "dev/condor-bench/src/replanning_capture_catalog.rs",
         primary_doc_path: "README.md",
         example_command: Some(
-            "cargo run -p condor-bench --example capture_interpolated_replanning_capture_catalog",
+            "cargo run -p condor-bench --example capture_interpolated_replanning_catalog",
         ),
-        artifact_path: Some("target/condor/replanning/interpolated-replanning-capture-catalog-v0.json"),
+        evidence_id: Some("replanning-catalog:interpolated-replanning-capture-catalog-v0"),
     },
 ];
 

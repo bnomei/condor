@@ -16,12 +16,14 @@ nested workspace packages.
 - `condor-pathfinding` (facade) may depend on `core`, `geometry`, `grid`, and
   `navmesh`.
 - `core` is the bottom layer and has no local dependencies. It owns neutral
-  primitives plus the generic search outcome and its cost/visit traits.
+  primitives and the generic search outcome with its cost/visit traits.
 - `geometry` and `grid` may depend on `core`.
 - `navmesh` may depend on `core` and `geometry`.
 - `condor-harness` may depend on the four domain crates.
 - `condor-bench` may depend on the harness and domain crates.
-- `condor-lab` may depend on `condor-bench`.
+- `condor-lab` depends on `condor-bench` for its read-only developer catalog
+  projection; it has no direct facade, domain, or core dependency. The facade
+  remains the owner of the public solver-portfolio contract.
 
 Private algorithm candidates live beside mature algorithms in the owning
 domain crate. They remain private and unreexported until an explicit promotion
@@ -43,8 +45,8 @@ contract.
   the facade across multiple algorithm families; the exception is package-edge
   scoped, not polygon-only. Their normal and build dependency edges point
   directly to owner crates.
-- No package may depend on the root facade outside the exact deferred edges
-  accepted by `just architecture-check-transitional`.
+- No package may depend on the root facade outside the exact deferred
+  harness/bench development edges accepted by `just architecture-check-transitional`.
 - No local package may add a dependency that points upward or sideways outside
   the allowed list above.
 - New workspace packages require an explicit role in this document and in the

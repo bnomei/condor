@@ -6,9 +6,8 @@
 //! returns a static row; solvers are still invoked through their own traits
 //! (`Pathfinder`, `GridReplanner`, `InterpolatedGridReplanner`, etc.).
 //!
-//! Related productization surfaces: [`condor_bench::stability_matrix`] (stable
-//! vs watch-only), [`condor_bench::benchmark_scorecard`] (coverage), and
-//! [`condor_bench::consumer_surface_index`] (discovery packets).
+//! Productization metadata is maintained by the developer bench package; this
+//! crate owns only the stable, dependency-free recommendation catalog.
 //!
 //! # Examples
 //!
@@ -81,21 +80,21 @@ impl SolverRecommendationStatus {
 /// Named public surface recommended for a given [`SolverUseCase`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SolverSurface {
-    /// Grid search via [`crate::AStar`].
+/// Grid search via the public `AStar` surface.
     AStar,
-    /// Weighted grid search via [`crate::Dijkstra`].
+/// Weighted grid search via the public `Dijkstra` surface.
     Dijkstra,
-    /// Dynamic grid replanning via [`crate::DStarLite`].
+/// Dynamic grid replanning via the public `DStarLite` surface.
     DStarLite,
-    /// Any-angle grid search via [`crate::Anya`].
+/// Any-angle grid search via the public `Anya` surface.
     Anya,
-    /// Exact polygonal search via [`crate::VisibilityGraph`].
+/// Exact polygonal search via the public `VisibilityGraph` surface.
     VisibilityGraph,
-    /// Repeated polygonal queries via [`crate::ContinuousShortestPathMap`].
+/// Repeated polygonal queries via the public `ContinuousShortestPathMap` surface.
     ContinuousShortestPathMap,
-    /// Exact navmesh routing via [`crate::TRAStarBuilder`].
+/// Exact navmesh routing via the public `TRAStarBuilder` surface.
     TRAStarBuilder,
-    /// Interpolated dynamic replanning via [`crate::FieldDStar`].
+/// Interpolated dynamic replanning via the public `FieldDStar` surface.
     FieldDStar,
 }
 

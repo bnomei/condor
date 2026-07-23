@@ -6,7 +6,10 @@
 use std::{env, error::Error, fs, path::Path};
 
 use condor::polygonal::load_polygon_scene_stress_pack;
-use condor_bench::capture_benchmark_report;
+use condor_bench::{
+    capture_benchmark_report,
+    output::{report_output_path, supporting_output_path},
+};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let pack = load_polygon_scene_stress_pack()?;
@@ -29,12 +32,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    let out_dir = Path::new("target/condor/benchmark-reports");
-    fs::create_dir_all(out_dir)?;
-    let vg_out = out_dir.join("visibility-graph-polygon-scene-stress-pack-v0-alpha.json");
-    let tfs_out =
-        out_dir.join("topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json");
-    let cmp_out = out_dir.join(
+    let vg_out = report_output_path("visibility-graph-polygon-scene-stress-pack-v0-alpha");
+    let tfs_out = report_output_path("topological-fracture-search-polygon-scene-stress-pack-v0-alpha");
+    let cmp_out = supporting_output_path(
+        "notes",
         "visibility-graph-vs-topological-fracture-search-polygon-scene-stress-pack-v0-alpha.md",
     );
 
@@ -53,6 +54,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // Pairwise markdown via existing compare example logic is optional;
     // write a short standing note instead of pulling that module.
+    if let Some(parent) = cmp_out.parent() {
+        fs::create_dir_all(parent)?;
+    }
     fs::write(
         &cmp_out,
         format!(

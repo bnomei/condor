@@ -4,11 +4,14 @@ User-facing example programs demonstrating CONDOR pathfinding capabilities.
 
 ## Examples in This Directory
 
-Each example is a complete, runnable demonstration of CONDOR features:
+Each example is a complete, caller-owned demonstration of one public surface:
 
-- **quickstart_suite.rs** — Quick start guide demonstrating basic API usage
-- **inspect_*.rs** — Introspection examples showing how to analyze pathfinding internals
-- **solver_portfolio_*.rs** — Portfolio examples demonstrating multi-solver selection strategies
+- **grid_pathfinding.rs** and **weighted_grid_pathfinding.rs** — basic grid search
+- **preprocessed_grid.rs** — build-once/query-many static grid workflow
+- **any_angle_pathfinding.rs** — any-angle grid search
+- **polygonal_pathfinding.rs** and **fixed_source_polygonal.rs** — exact and repeated polygonal queries
+- **navmesh_pathfinding.rs** and **dynamic_navmesh_updates.rs** — prepared and availability-updated navmeshes
+- **solver_selection.rs** — choose a current public entrypoint
 
 ## Developer Tools
 

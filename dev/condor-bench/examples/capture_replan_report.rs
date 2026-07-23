@@ -353,9 +353,7 @@ fn capture_interpolated_report(kind: InterpolatedCaptureTarget) -> Result<(), Bo
         traces: trace_reports,
     };
 
-    let output_path = Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join(format!("{}-{pack_id}.json", kind.output_stem()));
+    let output_path = condor_bench::output::report_output_path(&format!("{}-{pack_id}", kind.output_stem()));
 
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -469,9 +467,7 @@ fn capture_interpolated_moving_goal_report(
         traces: trace_reports,
     };
 
-    let output_path = Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join(format!("{}-{pack_id}.json", kind.output_stem()));
+    let output_path = condor_bench::output::report_output_path(&format!("{}-{pack_id}", kind.output_stem()));
 
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -606,9 +602,7 @@ fn capture_interpolated_partial_path_report(
         traces: trace_reports,
     };
 
-    let output_path = Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join(format!("{}-{pack_id}.json", kind.output_stem()));
+    let output_path = condor_bench::output::report_output_path(&format!("{}-{pack_id}", kind.output_stem()));
 
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -747,9 +741,7 @@ fn capture_interpolated_fallback_report(
         traces: trace_reports,
     };
 
-    let output_path = Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join(format!("{}-{pack_id}.json", kind.output_stem()));
+    let output_path = condor_bench::output::report_output_path(&format!("{}-{pack_id}", kind.output_stem()));
 
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent)?;
@@ -872,9 +864,7 @@ fn capture_target_from_args() -> CaptureTarget {
 }
 
 fn output_path(algorithm_name: &str, pack_id: &str) -> PathBuf {
-    Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join(format!("{}-{pack_id}.json", algorithm_name))
+    condor_bench::output::report_output_path(&format!("{}-{pack_id}", algorithm_name))
 }
 
 fn usage() -> &'static str {

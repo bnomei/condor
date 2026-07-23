@@ -229,7 +229,5 @@ fn stats_report(stats: &SearchStats, path_cost: Option<usize>) -> SearchStatsRep
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join("static-prepared-grid-foundation-v0.json")
+    condor_bench::output::report_output_path("static-prepared-grid-foundation-v0")
 }

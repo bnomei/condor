@@ -3,10 +3,10 @@
 //! Enumerates higher-level **consumer surfaces** (recommendation APIs, guides,
 //! catalogs, catalog exports) layered on top of solver entrypoints. Each row
 //! is a landed productization packet with doc path, optional Rust entrypoint,
-//! example command, and artifact path.
+//! example command, and logical evidence identifier.
 //!
 //! Distinct from [`crate::public_surface_audit`] (raw inventory of every public
-//! type) and [`crate::solver_portfolio`] (which solver to pick). Condor Lab
+//! type) and [`condor::solver_portfolio`] (which solver to pick). Condor Lab
 //! browses this index under the `consumer-surfaces` section.
 //!
 //! # Examples
@@ -55,7 +55,7 @@ pub enum ConsumerSurfaceKind {
 }
 
 impl ConsumerSurfaceKind {
-    /// Returns the stable artifact label for this kind.
+    /// Returns the stable evidence label for this kind.
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
@@ -76,7 +76,7 @@ pub struct ConsumerSurfaceEntry {
     doc_path: &'static str,
     rust_entrypoint: Option<&'static str>,
     example_command: Option<&'static str>,
-    artifact_path: Option<&'static str>,
+    evidence_id: Option<&'static str>,
     rationale: &'static str,
 }
 
@@ -117,10 +117,10 @@ impl ConsumerSurfaceEntry {
         self.example_command
     }
 
-    /// Returns the machine-readable artifact path, if present.
+    /// Returns the logical generated-evidence identifier, if present.
     #[must_use]
-    pub const fn artifact_path(self) -> Option<&'static str> {
-        self.artifact_path
+    pub const fn evidence_id(self) -> Option<&'static str> {
+        self.evidence_id
     }
 
     /// Returns the short public rationale for why this surface exists.
@@ -137,8 +137,8 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         kind: ConsumerSurfaceKind::RecommendationApi,
         doc_path: "README.md",
         rust_entrypoint: Some("SolverPortfolio::recommend"),
-        example_command: Some("cargo run --example solver_portfolio_api"),
-        artifact_path: None,
+        example_command: Some("cargo run --example solver_selection"),
+        evidence_id: None,
         rationale: "Thin recommendation facade over the repo's current best-current picks.",
     },
     ConsumerSurfaceEntry {
@@ -147,8 +147,8 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         kind: ConsumerSurfaceKind::IntegrationGuide,
         doc_path: "README.md",
         rust_entrypoint: None,
-        example_command: Some("cargo run --example solver_portfolio_integration_guide"),
-        artifact_path: None,
+        example_command: Some("cargo run --example solver_selection"),
+        evidence_id: None,
         rationale: "Canonical guide for applying solver portfolio recommendations to Condor's split public APIs.",
     },
     ConsumerSurfaceEntry {
@@ -157,8 +157,8 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         kind: ConsumerSurfaceKind::Catalog,
         doc_path: "README.md",
         rust_entrypoint: Some("SolverPortfolio::catalog"),
-        example_command: Some("cargo run --example solver_portfolio_catalog"),
-        artifact_path: None,
+        example_command: Some("cargo run -p condor-bench --example inspect_solver_portfolio_catalog"),
+        evidence_id: None,
         rationale: "Reusable shared catalog surface for the landed SolverPortfolio recommendation matrix.",
     },
     ConsumerSurfaceEntry {
@@ -168,7 +168,7 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         doc_path: "README.md",
         rust_entrypoint: None,
         example_command: Some("cargo run -p condor-bench --example capture_solver_portfolio_catalog"),
-        artifact_path: Some("target/condor/solver-portfolios/solver-portfolio-catalog-v0.json"),
+        evidence_id: Some("solver-portfolio-catalog:solver-portfolio-catalog-v0"),
         rationale: "Canonical machine-readable export surface for the landed solver portfolio catalog.",
     },
     ConsumerSurfaceEntry {
@@ -180,9 +180,9 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
             "condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
         ),
         example_command: Some(
-            "cargo run -p condor-bench --example capture_interpolated_replanning_capture_catalog",
+            "cargo run -p condor-bench --example capture_interpolated_replanning_catalog",
         ),
-        artifact_path: Some("target/condor/replanning/interpolated-replanning-capture-catalog-v0.json"),
+        evidence_id: Some("replanning-catalog:interpolated-replanning-capture-catalog-v0"),
         rationale: "Stable capture/report catalog over the landed fixed-goal, moving-goal, partial-path, and fallback interpolated replanning surfaces.",
     },
     ConsumerSurfaceEntry {
@@ -196,7 +196,7 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         example_command: Some(
             "cargo run -p condor-bench --example capture_benchmark_progress_tracker",
         ),
-        artifact_path: Some("target/condor/catalogs/benchmark-progress-tracker-v0.json"),
+        evidence_id: Some("catalog:benchmark-progress-tracker-v0"),
         rationale: "Static export-first benchmark progress tracker with stable row ids, status labels, and evidence pointers.",
     },
 ];

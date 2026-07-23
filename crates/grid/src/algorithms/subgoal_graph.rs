@@ -483,4 +483,28 @@ mod tests {
         assert_eq!(prepared_result.path().map(|path| path.cost()), Some(4));
         assert!(!changed.is_found());
     }
+
+    #[test]
+    fn subgoal_graph_matches_astar_on_a_uniform_obstacle_course() {
+        let mut grid = Grid::new(7, 5).expect("grid dimensions are valid");
+        for y in 0..5 {
+            if y != 2 {
+                grid.set_cell(Point::new(3, y), Cell::Blocked)
+                    .expect("fixture point is in bounds");
+            }
+        }
+        let request = SearchRequest::new(Point::new(0, 2), Point::new(6, 2));
+
+        let prepared = SubgoalGraphBuilder
+            .preprocess(&grid)
+            .expect("subgoal preprocessing succeeds");
+        let prepared_result = prepared.search(request).expect("request is valid");
+        let exact = AStar.search(&grid, request).expect("request is valid");
+
+        assert_eq!(prepared_result.cost(), exact.cost());
+        assert_eq!(prepared_result.is_found(), exact.is_found());
+        assert!(prepared_result
+            .path()
+            .is_some_and(|path| prepared.grid().path_is_walkable(path.steps())));
+    }
 }

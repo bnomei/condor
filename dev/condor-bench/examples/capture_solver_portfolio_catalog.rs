@@ -53,8 +53,5 @@ pub fn capture_catalog(output_path: &Path) -> Result<(), Box<dyn Error>> {
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("target")
-        .join("condor")
-        .join("solver-portfolios")
-        .join("solver-portfolio-catalog-v0.json")
+    condor_bench::output::catalog_output_path("solver-portfolio-catalog-v0")
 }

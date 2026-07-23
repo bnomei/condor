@@ -8,11 +8,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use condor_bench::output::supporting_output_path;
 use condor_grid::{Bfs, Grid, JumpPointSearch, Pathfinder, Point};
 use condor_harness::benchmark_scenario_pack;
 
 const DEFAULT_SCENARIO_ID: &str = "corpus-rooms-84x60";
-const DEFAULT_OUTPUT_DIR: &str = "target/condor";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let pack = benchmark_scenario_pack::load_scenario_pack()?;
@@ -80,7 +80,7 @@ fn scenario_and_output_path_from_args() -> (String, PathBuf) {
 }
 
 fn default_output_path(scenario_id: &str) -> PathBuf {
-    Path::new(DEFAULT_OUTPUT_DIR).join(format!(
+    supporting_output_path("inspections", format!(
         "shortest-path-surface-{}.md",
         scenario_id.replace('/', "-")
     ))

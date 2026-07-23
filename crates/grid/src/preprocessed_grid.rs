@@ -251,4 +251,25 @@ mod tests {
         assert_eq!(prepared_result.cost(), Some(4));
         assert!(!changed_online_result.is_found());
     }
+
+    #[test]
+    fn static_prepared_grid_matches_astar_on_a_uniform_obstacle_course() {
+        let mut grid = Grid::new(5, 3).expect("grid dimensions are valid");
+        grid.set_cell(Point::new(2, 0), Cell::Blocked)
+            .expect("fixture point is in bounds");
+        grid.set_cell(Point::new(2, 2), Cell::Blocked)
+            .expect("fixture point is in bounds");
+        let request = SearchRequest::new(Point::new(0, 1), Point::new(4, 1));
+
+        let prepared = StaticPreparedGrid::builder()
+            .preprocess(&grid)
+            .expect("static grid should preprocess");
+        let prepared_result = prepared.search(request).expect("request is valid");
+        let astar_result = AStar.search(&grid, request).expect("request is valid");
+
+        assert_eq!(prepared_result, astar_result);
+        assert!(prepared_result
+            .path()
+            .is_some_and(|path| prepared.grid().path_is_walkable(path.steps())));
+    }
 }

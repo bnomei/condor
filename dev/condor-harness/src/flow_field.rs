@@ -76,7 +76,7 @@ fn default_thesis_true() -> bool {
     true
 }
 
-/// Loads `fixtures/flow_field_story_pack_v0.toml`.
+/// Loads `fixtures/grid/flow-field-story.toml`.
 ///
 /// # Errors
 ///

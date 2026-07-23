@@ -10,7 +10,7 @@ use std::{
 use condor::{
     AStar, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, PreparedHierarchicalGrid,
 };
-use condor_bench::benchmark_capture::resolve_estimate_coverage;
+use condor_bench::capture::resolve_estimate_coverage;
 use condor_harness::benchmark_scenario_pack::{
     BenchmarkScenario, BenchmarkScenarioPack, ScenarioPackKind,
 };
@@ -182,9 +182,7 @@ fn hierarchical_scenarios(pack: &BenchmarkScenarioPack) -> Vec<&BenchmarkScenari
 }
 
 fn default_output_path() -> PathBuf {
-    Path::new("target").join("condor")
-        .join("benchmark-reports")
-        .join("hpa-star-moving-ai-atlas-v0-alpha.json")
+    condor_bench::output::report_output_path("hpa-star-moving-ai-atlas-v0-alpha")
 }
 
 fn criterion_root() -> PathBuf {

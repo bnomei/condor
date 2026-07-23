@@ -9,12 +9,12 @@
 //!
 //! | [`ScenarioPackKind`] | Fixture |
 //! |----------------------|---------|
-//! | `Uniform` | `benchmark_scenario_pack_v0.toml` |
-//! | `Weighted` | `weighted_benchmark_scenario_pack_v0.toml` |
-//! | `Atlas` | `atlas_scenario_pack_v0.toml` |
-//! | `CommunityDerived` | `community_benchmark_derived_scenario_pack_v0.toml` |
-//! | `StoryGridLab` | `story_grid_lab_pack_v0.toml` |
-//! | `StoryWeightedLab` | `story_weighted_lab_pack_v0.toml` |
+//! | `Uniform` | `fixtures/grid/baseline-benchmark.toml` |
+//! | `Weighted` | `fixtures/grid/weighted-conformance.toml` |
+//! | `Atlas` | `fixtures/grid/moving-ai-atlas.toml` |
+//! | `CommunityDerived` | `fixtures/grid/community-derived-benchmark.toml` |
+//! | `StoryGridLab` | `fixtures/grid/story/grid-lab.toml` |
+//! | `StoryWeightedLab` | `fixtures/grid/story/weighted-lab.toml` |
 //!
 //! # Filesystem boundary
 //!

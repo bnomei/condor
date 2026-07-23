@@ -14,7 +14,7 @@ artifact-capture = { max-threads = 1 }
 continuous-stress = { max-threads = 2 }
 
 [[profile.default.overrides]]
-filter = 'binary(=navmesh_conformance) & test(/^exactness::/)'
+filter = 'binary(=navmesh_oracles)'
 test-group = 'oracle-exact'
 threads-required = 'num-test-threads'
 run-extra-args = ['--test-threads=1']
@@ -37,7 +37,7 @@ threads-required = 'num-test-threads'
 run-extra-args = ['--test-threads=1']
 
 [[profile.default.overrides]]
-filter = 'test(/^(benchmark_progress_tracker_integration_v0|community_benchmark_atlas_v0|consumer_surface_index_v0|interpolated_replanning_capture_catalog_v0|solver_portfolio_catalog_export_v0)::/)'
+filter = 'test(/^(progress_tracker_integration|community_atlas|consumer_surface_index|replanning_capture_catalog|solver_portfolio_catalog_export)::/)'
 test-group = 'nested-cargo'
 threads-required = 'num-test-threads'
 

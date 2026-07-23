@@ -25,7 +25,6 @@ include = [
     "/LICENSE",
     "/README.md",
     "/examples/**",
-    "/fixtures/**",
     "/rust-toolchain.toml",
     "/scripts/**",
     "/src/**",
@@ -95,5 +94,37 @@ toml = { version = "0.8.23", optional = true }
 condor-pathfinding-core = { workspace = true }
 
 [[example]]
-name = "quickstart_suite"
+name = "grid_pathfinding"
+required-features = ["full"]
+
+[[example]]
+name = "weighted_grid_pathfinding"
+required-features = ["full"]
+
+[[example]]
+name = "preprocessed_grid"
+required-features = ["full"]
+
+[[example]]
+name = "any_angle_pathfinding"
+required-features = ["full"]
+
+[[example]]
+name = "polygonal_pathfinding"
+required-features = ["full"]
+
+[[example]]
+name = "fixed_source_polygonal"
+required-features = ["full"]
+
+[[example]]
+name = "navmesh_pathfinding"
+required-features = ["full"]
+
+[[example]]
+name = "dynamic_navmesh_updates"
+required-features = ["full"]
+
+[[example]]
+name = "solver_selection"
 required-features = ["full"]

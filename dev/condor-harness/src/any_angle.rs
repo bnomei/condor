@@ -789,14 +789,3 @@ pub use baseline_harness::{
     evaluate_standalone_promotion_corpora, evaluate_standalone_promotion_smoke,
     production_baseline_solvers,
 };
-
-/// Hidden exports for correctness tests and offline oracle capture.
-#[doc(hidden)]
-pub mod exact_oracle_v0 {
-    pub use condor_grid::any_angle::exact_oracle_v0::{
-        AnyAngleOracleDiagnostics, AnyAngleSamplingReferenceOracle, AnyAngleVisibilityGraphOracle,
-        approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
-        recompute_path_cost, sampling_segment_is_legal, segment_is_legal, validate_path,
-        validate_sampling_path,
-    };
-}

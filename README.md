@@ -130,7 +130,7 @@ assert_eq!(prepared.metadata().builder_name, "static-prepared-grid");
 ```
 
 Run `cargo run -p condor-bench --example capture_preprocessed_grid_report` to emit
-`target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json`. The
+`target/condor/reports/static-prepared-grid-foundation-v0.json`. The
 report labels the pass-through baseline and HPA* consumer lanes separately.
 
 For weighted grids, use the same API and set traversal costs on open cells:
@@ -299,7 +299,7 @@ preferred external entrypoints for their stated problem models:
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces
-- [`examples/solver_portfolio_integration_guide.rs`](examples/solver_portfolio_integration_guide.rs) shows how to bridge recommendations into the curated entrypoints.
+- [`examples/solver_selection.rs`](examples/solver_selection.rs) shows how to choose a curated entrypoint.
 - `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendation, guide, catalog, and export packets.
 - `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
 - `condor_bench::public_surface_audit::PublicSurfaceAudit::catalog` publishes the audit baseline that anchors this curation.
@@ -338,18 +338,16 @@ assert_eq!(
 ```
 
 The canonical recommendation-to-usage bridge is the runnable example
-[`examples/solver_portfolio_integration_guide.rs`](examples/solver_portfolio_integration_guide.rs).
+[`examples/solver_selection.rs`](examples/solver_selection.rs).
 The developer-side `ConsumerSurfaceIndex` and
 `InterpolatedReplanningCaptureCatalog` types provide discovery over the current
 solver-portfolio, fixed-goal, moving-goal, partial-path, and fallback capture
 surfaces.
 
-For a guided onboarding path that follows the curated entrypoint map,
-run
-[`cargo run --example quickstart_suite`](examples/quickstart_suite.rs). This
-quickstart touches the solver portfolio, grid search, polygonal query, repeated
-polygon map, and navmesh usage in the curated order before you move on to
-benchmarks, scorecards, and stability docs.
+The nine focused caller-owned examples live under
+[`examples/`](examples/README.md): grid and weighted search, preprocessed and
+any-angle grids, polygonal and fixed-source polygonal queries, prepared and
+dynamic navmeshes, and solver selection.
 
 For transparency about the current benchmark/report coverage, run
 [`cargo run -p condor-bench --example capture_benchmark_scorecard`](dev/condor-bench/examples/capture_benchmark_scorecard.rs)
@@ -370,7 +368,7 @@ or weak. They are lab evidence, not Moving AI publication parity.
 ```sh
 just test-story
 cargo run -p condor-bench --example capture_story_family_catalog
-cargo run -p condor-bench --example seed_story_lab_reports
+cargo run -p condor-bench --example seed_story_reports
 cargo run -p condor-bench --example capture_benchmark_report -- story-grid-lab astar
 cargo run -p condor-bench --example capture_benchmark_report -- story-weighted-lab dijkstra
 ```
@@ -384,9 +382,8 @@ rows, and community-atlas provenance pointers, run
 [`cargo run -p condor-bench --example capture_benchmark_progress_tracker`](dev/condor-bench/examples/capture_benchmark_progress_tracker.rs)
 to emit `target/condor/catalogs/benchmark-progress-tracker-v0.json`. The tracker
 artifact is a versioned JSON object with rows sorted by stable `row_id`,
-structured `evidence` pointers, and a companion schema at
-`target/condor/catalogs/benchmark-progress-tracker-v0.schema.json`. These generated
-outputs are local developer evidence and are not part of crate package contents.
+structured `evidence` pointers. These generated outputs are local developer
+evidence and are not part of crate package contents.
 
 MAPF foundation fixtures
 ------------------------
@@ -437,7 +434,7 @@ compile or execute every benchmark family. Select the narrowest owner:
 | `continuous_core` | ordinary polygonal routing | `just bench-continuous-core` |
 | `continuous_stress` | polygonal stress scenarios | `just bench-continuous-stress` |
 | `navmesh_direct` / `navmesh_prepared` | direct and prepared navmesh work | `just bench-navmesh-direct` / `just bench-navmesh-prepared` |
-| `any_angle` / `any_angle_v2` | legacy and v2 any-angle corpora | `just bench-any-angle` / `just bench-any-angle-v2` |
+| `any_angle` / `any_angle_promotion` | standard and promotion-corpus any-angle runs | `just bench-any-angle` / `just bench-any-angle-promotion` |
 
 For compile-only coverage, use `just bench-compile-one <lane>`; the full suite is
 reserved for CI with `just bench-compile-all`.
@@ -515,8 +512,8 @@ graphical playback.
 - `cargo fmt --all`
 - `cargo clippy --all-targets --all-features -- -D warnings`
 - `cargo audit --deny warnings`
-- Filtered benchmark evidence: `just bench-any-angle-v2 -- <Criterion args>`
-- Compile one benchmark lane only: `just bench-compile-one any_angle_v2`
+- Filtered benchmark evidence: `just bench-any-angle-promotion -- <Criterion args>`
+- Compile one benchmark lane only: `just bench-compile-one any_angle_promotion`
 - `cargo run -p condor-bench --example capture_benchmark_report -- uniform bfs`
 - `cargo run -p condor-bench --example capture_benchmark_report -- community-derived astar`
 - `cargo run -p condor-bench --example capture_benchmark_report -- atlas astar`

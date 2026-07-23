@@ -1,15 +1,14 @@
-// Legacy test modules intentionally retain private helper includes after being
-// grouped into one resource-bounded integration target.
+// Private modules keep the public product contract in one bounded target.
 #![allow(clippy::duplicate_mod)]
 
-#[path = "public_invalid_input_boundaries_v0.rs"]
-mod public_invalid_input_boundaries_v0;
-#[path = "quickstart_suite_v0.rs"]
-mod quickstart_suite_v0;
-#[path = "solver_portfolio_api_v0.rs"]
-mod solver_portfolio_api_v0;
-#[path = "solver_portfolio_catalog_v0.rs"]
-mod solver_portfolio_catalog_v0;
+#[path = "product_surface/invalid_input_boundaries.rs"]
+mod invalid_input_boundaries;
+#[path = "product_surface/quickstart.rs"]
+mod quickstart;
+#[path = "product_surface/solver_portfolio_api.rs"]
+mod solver_portfolio_api;
+#[path = "product_surface/solver_portfolio_catalog.rs"]
+mod solver_portfolio_catalog;
 
 fn expect_valid<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
     result.expect("test outcome should be valid")

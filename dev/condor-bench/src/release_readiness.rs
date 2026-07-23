@@ -50,8 +50,8 @@ pub struct ReleaseReadinessGate {
     pub status: ReleaseGateStatus,
     /// Canonical documentation path for this gate.
     pub doc_path: &'static str,
-    /// Canonical artifact path, if the gate exports one.
-    pub artifact_path: Option<&'static str>,
+    /// Logical generated-evidence identifier, if the gate exports one.
+    pub evidence_id: Option<&'static str>,
     /// Validation command that proves the gate exists.
     pub validation: &'static str,
     /// Optional note clarifying what the gate represents.
@@ -63,7 +63,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         gate: "Public surface audit",
         status: ReleaseGateStatus::Complete,
         doc_path: "README.md",
-        artifact_path: Some("target/condor/catalogs/public-surface-audit-v0.json"),
+        evidence_id: Some("catalog:public-surface-audit-v0"),
         validation: "cargo run -p condor-bench --example capture_public_surface_audit",
         note: Some("Inventory proof of every external-facing crate, doc, and artifact."),
     },
@@ -71,27 +71,27 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         gate: "Public API curation",
         status: ReleaseGateStatus::Complete,
         doc_path: "README.md",
-        artifact_path: None,
+        evidence_id: None,
         validation: "just test-condor-bench-product-surface",
         note: Some(
             "Curated entrypoint map plus README guidance keeps the split API shape explicit.",
         ),
     },
     ReleaseReadinessGate {
-        gate: "Quickstart suite",
+        gate: "Consumer example suite",
         status: ReleaseGateStatus::Complete,
         doc_path: "README.md",
-        artifact_path: None,
-        validation: "cargo run --example quickstart_suite",
+        evidence_id: None,
+        validation: "cargo run --example solver_selection",
         note: Some(
-            "Runnable onboarding path through solver selection, grids, polygons, repeated maps, and navmesh.",
+            "Nine focused caller-owned flows cover solver selection, grids, polygons, and navmeshes.",
         ),
     },
     ReleaseReadinessGate {
         gate: "Benchmark scorecard",
         status: ReleaseGateStatus::Complete,
         doc_path: "README.md",
-        artifact_path: Some("target/condor/catalogs/benchmark-scorecard-v0.json"),
+        evidence_id: Some("catalog:benchmark-scorecard-v0"),
         validation: "cargo run -p condor-bench --example capture_benchmark_scorecard",
         note: Some("Scorecard tracks covered surfaces, capture-only lanes, and explicit gaps."),
     },
@@ -99,7 +99,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         gate: "Stability matrix",
         status: ReleaseGateStatus::Complete,
         doc_path: "README.md",
-        artifact_path: Some("target/condor/catalogs/stability-matrix-v0.json"),
+        evidence_id: Some("catalog:stability-matrix-v0"),
         validation: "cargo run -p condor-bench --example capture_stability_matrix",
         note: Some("Readable readiness matrix that keeps watch-only lanes transparent."),
     },
@@ -107,7 +107,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
         gate: "Release readiness checklist",
         status: ReleaseGateStatus::ManualChecklist,
         doc_path: "CONTRIBUTING.md",
-        artifact_path: Some("target/condor/catalogs/release-readiness-v0.json"),
+        evidence_id: Some("catalog:release-readiness-v0"),
         validation: "cargo run -p condor-bench --example capture_release_readiness",
         note: Some("Manual pre-release checklist describes the steps before declaring a release."),
     },
@@ -125,7 +125,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
 ///     .find(|gate| gate.gate == "Release readiness checklist")
 ///     .expect("checklist gate");
 ///
-/// assert!(checklist_gate.artifact_path.is_some());
+/// assert!(checklist_gate.evidence_id.is_some());
 /// ```
 pub struct ReleaseReadiness;
 

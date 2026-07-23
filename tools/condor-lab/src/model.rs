@@ -6,13 +6,13 @@
 
 use std::error::Error;
 
-use condor::SolverPortfolio;
 use condor_bench::{
     benchmark_progress_tracker::BenchmarkProgressTracker,
     benchmark_scorecard::{BenchmarkScorecard, BenchmarkScorecardRow},
     community_benchmark_atlas::CommunityBenchmarkAtlas,
     consumer_surface_index::ConsumerSurfaceIndex,
     stability_matrix::StabilityMatrix,
+    solver_portfolio::SolverPortfolioCatalog,
 };
 
 /// Owned read-only snapshot of all Condor Lab sections and rows.
@@ -162,13 +162,13 @@ impl CondorLabDetail {
 }
 
 fn solver_pick_section() -> CondorLabSection {
-    let rows = SolverPortfolio::catalog()
+    let rows = SolverPortfolioCatalog::rows()
         .iter()
         .copied()
         .map(|recommendation| {
             let metadata = vec![
-                ("use_case", recommendation.use_case().slug().to_owned()),
-                ("status", recommendation.status().slug().to_owned()),
+                ("use_case", recommendation.use_case().to_owned()),
+                ("status", recommendation.status().to_owned()),
                 ("entrypoint", recommendation.solver().to_owned()),
                 (
                     "integration",
@@ -177,19 +177,19 @@ fn solver_pick_section() -> CondorLabSection {
                 ("next_step", recommendation.next_step().to_owned()),
             ];
             CondorLabRow::new(
-                recommendation.use_case().slug(),
+                recommendation.use_case(),
                 format!(
                     "{} via {} ({})",
                     recommendation.solver(),
                     recommendation.integration_surface(),
-                    recommendation.status().slug()
+                    recommendation.status()
                 ),
                 metadata,
                 CondorLabDetail::new(format!(
                     "Solver pick\nUse case: {}\nRecommended entrypoint: {}\nStatus: {}\nIntegration surface: {}\nRationale: {}\nNext step: {}",
-                    recommendation.use_case().slug(),
+                    recommendation.use_case(),
                     recommendation.solver(),
-                    recommendation.status().slug(),
+                    recommendation.status(),
                     recommendation.integration_surface(),
                     recommendation.rationale(),
                     recommendation.next_step()
@@ -213,7 +213,7 @@ fn consumer_surface_section() -> CondorLabSection {
             ];
             push_optional(&mut metadata, "entrypoint", entry.rust_entrypoint());
             push_optional(&mut metadata, "command", entry.example_command());
-            push_optional(&mut metadata, "artifact", entry.artifact_path());
+            push_optional(&mut metadata, "evidence", entry.evidence_id());
 
             CondorLabRow::new(
                 entry.packet_id(),
@@ -239,7 +239,7 @@ fn benchmark_coverage_section() -> CondorLabSection {
         .copied()
         .map(|row| {
             let mut metadata = vec![("status", row.coverage_status.label().to_owned())];
-            push_optional(&mut metadata, "artifact", row.artifact_path);
+            push_optional(&mut metadata, "evidence", row.evidence_id);
             push_optional(&mut metadata, "capture_target", row.capture_target);
             push_optional(&mut metadata, "gap_note", row.gap_note);
 
@@ -265,7 +265,7 @@ fn benchmark_progress_section() -> CondorLabSection {
                 ("evidence_kind", row.evidence_kind.label().to_owned()),
             ];
             push_optional(&mut metadata, "family", row.family);
-            push_optional(&mut metadata, "artifact", row.artifact_path);
+            push_optional(&mut metadata, "evidence", row.evidence_id);
             push_optional(&mut metadata, "doc", row.doc_path);
             push_optional(&mut metadata, "capture_target", row.capture_target);
             push_optional(&mut metadata, "gap_note", row.gap_note);
@@ -276,11 +276,11 @@ fn benchmark_progress_section() -> CondorLabSection {
                 format!("{} {}", row.domain, row.status.label()),
                 metadata,
                 CondorLabDetail::new(format!(
-                    "Benchmark progress\nSurface: {}\nStatus: {}\nEvidence kind: {}\nArtifact: {}\nDocumentation: {}\nCapture target: {}\nStanding: {}\nGap note: {}\nRationale: {}",
+                    "Benchmark progress\nSurface: {}\nStatus: {}\nEvidence kind: {}\nEvidence ID: {}\nDocumentation: {}\nCapture target: {}\nStanding: {}\nGap note: {}\nRationale: {}",
                     row.tracked_surface,
                     row.status.label(),
                     row.evidence_kind.label(),
-                    row.artifact_path.unwrap_or("No artifact"),
+                    row.evidence_id.unwrap_or("No generated evidence"),
                     row.doc_path.unwrap_or("No documentation path"),
                     row.capture_target.unwrap_or("No capture target"),
                     row.standing_summary.unwrap_or("No standing summary"),
@@ -433,14 +433,14 @@ fn atlas_scenario_section() -> Result<CondorLabSection, Box<dyn Error>> {
 }
 
 fn benchmark_detail(row: BenchmarkScorecardRow) -> String {
-    let artifact = row.artifact_path.unwrap_or("No benchmark artifact");
+    let evidence_id = row.evidence_id.unwrap_or("No generated evidence");
     let capture_target = row.capture_target.unwrap_or("No capture-only target");
     let gap_note = row.gap_note.unwrap_or("No coverage gap note");
 
     format!(
-        "Benchmark coverage\nStatus: {}\nArtifact: {}\nCapture target: {}\nGap note: {}\nRationale: {}",
+        "Benchmark coverage\nStatus: {}\nEvidence ID: {}\nCapture target: {}\nGap note: {}\nRationale: {}",
         row.coverage_status.label(),
-        artifact,
+        evidence_id,
         capture_target,
         gap_note,
         row.rationale
