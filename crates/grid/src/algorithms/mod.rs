@@ -31,7 +31,22 @@ pub mod subgoal_graph;
 pub mod theta_star;
 
 // Private, not-ready candidates. They intentionally compile through the
-// ordinary replanning family rather than a parallel experiment harness.
+// ordinary owning family rather than a parallel experiment harness.
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod astar_monotone_bucket;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod bidirectional_bit_parallel_wavefront;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod dstar_lite_damage_adaptive_portfolio;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
@@ -41,7 +56,32 @@ mod dstar_lite_exact_integer_core;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod field_d_star_certified_adaptive_intervals;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod field_d_star_exact_incremental_center_graph;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod field_d_star_incremental_stencil;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod fixed_goal_reverse_distance_field;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod prepared_separator_portal_hierarchy;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod weighted_bidirectional_radix_dijkstra;
 
 pub(crate) mod any_angle_visibility_graph;
 pub(crate) mod any_angle_visibility_graph_kernel;

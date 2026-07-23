@@ -30,3 +30,5 @@ pub mod tra_star;
 // and validation route, but is not yet part of the supported solver surface.
 #[allow(dead_code)]
 mod tra_star_portal_corner_graph;
+#[allow(dead_code)]
+mod tra_star_portal_interval_search;

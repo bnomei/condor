@@ -53,7 +53,15 @@ pub mod visibility_graph;
 #[allow(dead_code)]
 mod continuous_map_prepared_geometry_kernel;
 #[allow(dead_code)]
+mod continuous_map_terminal_lower_bound_hierarchy;
+#[allow(dead_code)]
+mod topological_fracture_search_incumbent_exact_proof;
+#[allow(dead_code)]
 mod visibility_graph_lazy_indexed;
+#[allow(dead_code)]
+mod visibility_graph_prepared_tangent_overlay;
+#[allow(dead_code)]
+mod visibility_graph_taut_reflex_streaming;
 
 pub use polygonal::{
     Point2, Polygon, PolygonEndpoint, PolygonScene, PolygonSearchRequest, PolygonValidationError,

@@ -37,6 +37,14 @@ harness conformance only when the mature family already needs corpus-backed
 evidence; do not add an experiment workspace package, lane manifest, fixture,
 or parallel test route.
 
+Each retained candidate records its stable ID, next implementation step, and a
+short source-local contract: the hypothesis, behavior that must not regress,
+the owning validation/evidence route, and the evidence required before a
+promotion decision. Keep rejected approaches only when they prevent a known
+wrong implementation path. A candidate whose intent no longer warrants a
+private module should be deleted rather than preserved in a separate planning
+catalog.
+
 ## Local dependency contract
 
 `Cargo.toml` manifests are the source of truth for package edges. The checked
