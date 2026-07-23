@@ -8,7 +8,8 @@
 use std::{env, error::Error, fs, path::Path};
 
 use condor_bench::{
-    any_angle_packs::load_any_angle_hand_authored_benchmark, capture_benchmark_report,
+    any_angle_packs::load_any_angle_hand_authored_benchmark,
+    capture_benchmark_report,
     output::{report_output_path, supporting_output_path},
 };
 

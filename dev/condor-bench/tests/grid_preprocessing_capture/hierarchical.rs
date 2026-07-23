@@ -5,7 +5,9 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use condor_grid::{AStar, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, PreparedHierarchicalGrid};
+use condor_grid::{
+    AStar, HPAStarBuilder, HierarchicalGridBuilder, Pathfinder, PreparedHierarchicalGrid,
+};
 use condor_harness::benchmark_scenario_pack::ScenarioPackKind;
 use serde::Deserialize;
 
@@ -47,7 +49,9 @@ fn hierarchical_capture_report_records_preprocess_query_and_suboptimality() {
     let criterion_root = fresh_temp_dir("hierarchical-capture-root");
     let output_root = fresh_temp_dir("hierarchical-capture-output");
     let output_path = output_root.join("hpa-star-moving-ai-atlas.json");
-    let pack = ScenarioPackKind::Atlas.load().expect("atlas pack should load");
+    let pack = ScenarioPackKind::Atlas
+        .load()
+        .expect("atlas pack should load");
     let scenarios = pack
         .scenarios
         .iter()
@@ -59,7 +63,8 @@ fn hierarchical_capture_report_records_preprocess_query_and_suboptimality() {
         .iter()
         .enumerate()
         .map(|(index, scenario)| {
-            let preprocess_benchmark_id = capture_hierarchical_report::preprocess_benchmark_id(scenario);
+            let preprocess_benchmark_id =
+                capture_hierarchical_report::preprocess_benchmark_id(scenario);
             let query_benchmark_id = scenario.benchmark_id("hpa-star");
             let preprocess_slope = 200_000.0 + (index as f64 * 11_000.0);
             let query_slope = 90_000.0 + (index as f64 * 7_500.0);
@@ -75,8 +80,14 @@ fn hierarchical_capture_report_records_preprocess_query_and_suboptimality() {
             let exact_result = AStar
                 .search(&scenario.grid, scenario.request)
                 .expect("test request should be valid");
-            let hpa_cost = hpa_result.path().map(|path| path.cost()).map(|cost| cost as f64);
-            let exact_cost = exact_result.path().map(|path| path.cost()).map(|cost| cost as f64);
+            let hpa_cost = hpa_result
+                .path()
+                .map(|path| path.cost())
+                .map(|cost| cost as f64);
+            let exact_cost = exact_result
+                .path()
+                .map(|path| path.cost())
+                .map(|cost| cost as f64);
             let suboptimality_factor = match (hpa_cost, exact_cost) {
                 (Some(actual), Some(exact)) if exact > 0.0 => Some(actual / exact),
                 _ => None,
@@ -114,7 +125,10 @@ fn hierarchical_capture_report_records_preprocess_query_and_suboptimality() {
             expected[&scenario.scenario_id];
         assert_eq!(scenario.movement_model, "4-way");
         assert_eq!(scenario.cost_model, "uniform");
-        assert_eq!(scenario.preprocess_timing_ns.slope_point_estimate, preprocess_slope);
+        assert_eq!(
+            scenario.preprocess_timing_ns.slope_point_estimate,
+            preprocess_slope
+        );
         assert_eq!(scenario.query_timing_ns.slope_point_estimate, query_slope);
         assert_eq!(scenario.path_cost, hpa_cost);
         assert_eq!(scenario.exact_path_cost, exact_cost);

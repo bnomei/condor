@@ -1,4 +1,4 @@
-use condor_core::Point;
+use condor_grid::Point;
 use condor_harness::benchmark_scenario_pack::ScenarioPackKind;
 
 #[test]

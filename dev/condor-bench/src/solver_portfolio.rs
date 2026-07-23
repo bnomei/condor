@@ -1,8 +1,11 @@
 //! Bench-owned presentation projection for the public solver portfolio.
 //!
-//! This deliberately mirrors the human-facing catalog fields Condor Lab needs
-//! without importing the facade or re-exporting its domain types. The facade
+//! Static rows for Condor Lab and other developer catalogs: use-case, solver, status,
+//! integration surface, rationale, next step. Deliberately mirrors human-facing fields
+//! without importing the published facade or re-exporting its domain types — the facade
 //! remains the owner of the public `SolverPortfolio` contract.
+//!
+//! Export-only / browse-only: does not run solvers or read capture artifacts.
 
 /// One read-only row rendered in developer catalog consumers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -8,8 +8,7 @@ use std::{
 };
 
 use condor_bench::{
-    grid_preprocessing_pack::load_prep_grid_scale_pack,
-    output::supporting_output_path,
+    grid_preprocessing_pack::load_prep_grid_scale_pack, output::supporting_output_path,
 };
 use condor_grid::{AStar, Bfs, Pathfinder, Point};
 use condor_harness::{
@@ -130,11 +129,14 @@ fn scenario_and_output_path_from_args() -> (ScenarioPackSelection, String, PathB
 }
 
 fn default_output_path(pack_kind: ScenarioPackSelection, scenario_id: &str) -> PathBuf {
-    supporting_output_path("inspections", format!(
-        "astar-{}-{}-diagnostics.md",
-        pack_slug(pack_kind),
-        scenario_id.replace('/', "-")
-    ))
+    supporting_output_path(
+        "inspections",
+        format!(
+            "astar-{}-{}-diagnostics.md",
+            pack_slug(pack_kind),
+            scenario_id.replace('/', "-")
+        ),
+    )
 }
 
 fn parse_pack_kind(value: &str) -> Option<ScenarioPackSelection> {

@@ -1,4 +1,12 @@
-//! Flow-field corpus adapters retained by the public facade during extraction.
+//! Flow-field story corpus adapters for multi-agent same-goal amortization evidence.
+//!
+//! Loads `fixtures/grid/flow-field-story.toml`, materializes deterministic grids via
+//! [`crate::grid::generators`], and re-exports the public flow-field runtime surface from
+//! `condor_grid`. Thesis rows encode expected amortization wins; anti-thesis rows guard
+//! against false positives.
+//!
+//! Do not place Criterion capture or scorecard rows here — story execution lives in tests /
+//! story gates; bench catalogs only cite coverage.
 
 pub use condor_grid::flow_field::*;
 
@@ -203,7 +211,7 @@ fn materialize_flow_scenario(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{AStar, GridSearchError, Pathfinder, SearchRequest};
+    use condor_grid::{AStar, GridSearchError, Pathfinder, SearchRequest};
 
     #[test]
     fn open_field_integration_is_manhattan() {

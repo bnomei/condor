@@ -10,10 +10,10 @@ use condor::{
     DynamicNavmeshUpdate, DynamicPreparedNavmeshQuery, PreparedNavmesh,
     StaticPreparedNavmeshBuilder,
 };
+use condor_bench::output::report_output_path;
 use condor_harness::navmesh::{
     DynamicNavmeshQueryExpectation, load_dynamic_navmesh_update_trace_pack,
 };
-use condor_bench::output::report_output_path;
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]

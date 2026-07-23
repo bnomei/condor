@@ -1,4 +1,15 @@
-//! Harness-owned replanning corpus adapters.
+//! Replanning corpus adapters: discrete traces, story packs, and interpolated families.
+//!
+//! Embedded TOML under `fixtures/grid/replanning/` materializes into step-ordered update
+//! traces for discrete and interpolated replanners. Story packs add thesis/anti-thesis
+//! families; interpolated packs share structure across fixed-goal, moving-goal, partial-path,
+//! and fallback variants (type aliases pin the shared shapes).
+//!
+//! # Artifact contract
+//!
+//! All packs require `format_version == 1`. Story pack enforces a minimum trace count.
+//! Loaders return [`crate::CorpusError`]; they do not execute replanners or write capture
+//! reports. Capture surface catalogization lives in `condor_bench::replanning_capture_catalog`.
 
 pub use condor_grid::replanning::*;
 
@@ -8,6 +19,11 @@ use crate::{CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError};
 use condor_core::Point2;
 use condor_grid::{Cell, Grid, Point, SearchRequest};
 
+/// Loads the discrete replan smoke pack (`discrete-traces.toml`).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the TOML is malformed or the format version is unsupported.
 pub fn load_replan_trace_pack() -> Result<UpdateTrace, ArtifactLoadError> {
     const ARTIFACT: &str = "replan trace pack";
     let manifest = include_str!("../fixtures/grid/replanning/discrete-traces.toml");
@@ -174,6 +190,10 @@ impl From<ReplanCellKind> for Cell {
     }
 }
 
+/// Loads the fixed-goal interpolated replan baseline pack (`baseline-traces.toml`).
+///
+/// # Errors
+///
 /// Returns [`ArtifactLoadError`] when the TOML is malformed or the format
 /// version is unsupported.
 pub fn load_interpolated_replan_trace_pack()

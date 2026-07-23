@@ -3,10 +3,10 @@
 
 #[path = "product_surface/consumer_surface_index.rs"]
 mod consumer_surface_index;
-#[path = "product_surface/public_api.rs"]
-mod public_api;
 #[path = "product_surface/evidence_output_round_trip.rs"]
 mod evidence_output_round_trip;
+#[path = "product_surface/public_api.rs"]
+mod public_api;
 #[path = "product_surface/public_surface_audit.rs"]
 mod public_surface_audit;
 #[path = "product_surface/release_readiness.rs"]

@@ -1,7 +1,11 @@
 //! Shared JSON benchmark-report loaders and comparators for bench tools.
 //!
-//! Used by compare/summarize examples to validate capture artifacts against each
-//! other without pulling report parsing into the published runtime crates.
+//! Read-side twin of capture writers: deserialize report artifacts from disk and validate
+//! that two reports (or a multi-algorithm portfolio) share pack/scenario shape and
+//! consistent path results. Used by compare/summarize examples — not by Criterion itself.
+//!
+//! Do not write reports from this module; keep writer ownership in
+//! [`crate::capture_benchmark_report`].
 
 use std::{collections::BTreeSet, error::Error, fs, path::Path};
 

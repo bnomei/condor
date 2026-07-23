@@ -66,8 +66,7 @@ fn consumer_surface_index_covers_current_packet_set() {
                     == Some(
                         "cargo run -p condor-bench --example capture_benchmark_progress_tracker",
                     )
-                && row.evidence_id()
-                    == Some("catalog:benchmark-progress-tracker-v0")
+                && row.evidence_id() == Some("catalog:benchmark-progress-tracker-v0")
         }),
         "index should include the benchmark progress tracker export"
     );
@@ -111,10 +110,7 @@ fn capture_consumer_surface_index_writes_json() {
         .expect("export should include replanning capture catalog packet");
     assert_eq!(replanning.domain, "replanning");
     assert_eq!(replanning.kind, "catalog-export");
-    assert_eq!(
-        replanning.doc_path,
-        "README.md"
-    );
+    assert_eq!(replanning.doc_path, "README.md");
     assert_eq!(
         replanning.rust_entrypoint.as_deref(),
         Some(
@@ -126,9 +122,10 @@ fn capture_consumer_surface_index_writes_json() {
         Some("replanning-catalog:interpolated-replanning-capture-catalog-v0")
     );
     assert!(
-        replanning.example_command.as_deref().is_some_and(
-            |command| command.contains("capture_interpolated_replanning_catalog")
-        )
+        replanning
+            .example_command
+            .as_deref()
+            .is_some_and(|command| command.contains("capture_interpolated_replanning_catalog"))
     );
 
     let benchmark_tracker = rows

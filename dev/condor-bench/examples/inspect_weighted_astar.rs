@@ -80,10 +80,13 @@ fn scenario_and_output_path_from_args() -> (String, PathBuf) {
 }
 
 fn default_output_path(scenario_id: &str) -> PathBuf {
-    supporting_output_path("inspections", format!(
-        "weighted-astar-{}-diagnostics.md",
-        scenario_id.replace('/', "-")
-    ))
+    supporting_output_path(
+        "inspections",
+        format!(
+            "weighted-astar-{}-diagnostics.md",
+            scenario_id.replace('/', "-")
+        ),
+    )
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -98,7 +101,12 @@ fn load_scenario_timing(path: &Path, scenario_id: &str) -> Result<ScenarioTiming
         .scenarios
         .iter()
         .find(|scenario| scenario.scenario_id == scenario_id)
-        .ok_or_else(|| format!("scenario '{scenario_id}' missing from report '{path}'"))?;
+        .ok_or_else(|| {
+            format!(
+                "scenario '{scenario_id}' missing from report '{}'",
+                path.display()
+            )
+        })?;
 
     Ok(ScenarioTiming {
         slope_ns: scenario.slope_point_estimate_ns(),

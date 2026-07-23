@@ -1,4 +1,11 @@
-//! Harness-owned MAPF fixture adapters.
+//! MAPF starter fixture pack for multi-agent plan validation.
+//!
+//! Loads Condor-owned `fixtures/grid/mapf-conformance.toml` into [`MapfFixturePack`]: each
+//! fixture carries a static problem, a plan under test, an expected validity bit, and
+//! provenance. Movement model is fixed to `4-way-with-wait` at the pack contract.
+//!
+//! Re-exports `condor_grid::mapf` runtime types. Does not run solvers or own community
+//! MAPF benchmark suites — only local starter conformance.
 
 pub use condor_grid::mapf::*;
 

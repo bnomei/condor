@@ -2,12 +2,14 @@
 //!
 //! Given a list of benchmark ids, maps each id to exactly one
 //! `target/criterion/<dir>/new/estimates.json` under `criterion_root`. Capture
-//! tooling uses this to assemble scorecard/progress artifacts after
-//! `cargo bench` without hard-coding Criterion's on-disk directory mangling.
+//! tooling uses this to assemble report rows after `cargo bench` without
+//! hard-coding Criterion's on-disk directory mangling.
 //!
 //! # Filesystem boundary
 //!
-//! Reads only under `criterion_root`. Does not run `cargo bench` or write files.
+//! Reads only under `criterion_root`. Does not run `cargo bench` or write report files
+//! (report assembly is [`crate::capture_benchmark_report`]). Also builds
+//! [`capture_environment`] probe metadata (git revision, toolchain hints).
 //!
 //! # Identity contract
 //!

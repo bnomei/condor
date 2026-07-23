@@ -2,7 +2,8 @@
 #[allow(dead_code)]
 mod compare_benchmark_candidates;
 
-use compare_benchmark_candidates::benchmark_report_support::{
+use compare_benchmark_candidates::render_candidate_wave;
+use condor_bench::benchmark_report_support::{
     BenchmarkReport, ScenarioReport, TimingNs, validate_comparable_reports, validate_portfolio,
 };
 
@@ -28,13 +29,8 @@ fn candidate_wave_render_includes_labels_and_algorithm_identity() {
     let baseline = report("astar", [10., 10., 10., 10., 10., 10.]);
     let candidate = report("astar", [9., 9., 9., 9., 11., 11.]);
 
-    let markdown = compare_benchmark_candidates::render_candidate_wave(
-        &baseline,
-        &candidate,
-        "alpha",
-        "c039-cost-first",
-    )
-    .expect("candidate wave markdown should render");
+    let markdown = render_candidate_wave(&baseline, &candidate, "alpha", "c039-cost-first")
+        .expect("candidate wave markdown should render");
 
     assert!(markdown.contains("# Benchmark Candidate Wave"));
     assert!(markdown.contains("Algorithm: `astar`"));

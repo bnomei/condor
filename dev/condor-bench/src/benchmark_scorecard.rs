@@ -81,9 +81,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Story weighted lab pack (Dijkstra multi-query)",
         coverage_status: CoverageStatus::Covered,
-        evidence_id: Some(
-            "benchmark-report:dijkstra-story-weighted-lab-pack-v0-alpha",
-        ),
+        evidence_id: Some("benchmark-report:dijkstra-story-weighted-lab-pack-v0-alpha"),
         capture_target: None,
         gap_note: None,
         rationale: "Wall-clock Criterion on story-weighted-lab-pack-v0-alpha (32 multi-query scenarios). Cost gates remain CI; recapture with CONDOR_BENCH_PACKS=story-weighted.",
@@ -91,9 +89,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Weighted grid search (Dijkstra)",
         coverage_status: CoverageStatus::Covered,
-        evidence_id: Some(
-            "benchmark-report:dijkstra-weighted-benchmark-pack-v0-alpha",
-        ),
+        evidence_id: Some("benchmark-report:dijkstra-weighted-benchmark-pack-v0-alpha"),
         capture_target: None,
         gap_note: None,
         rationale: "Fixed weighted benchmark pack documents the current Dijkstra coverage.",
@@ -111,9 +107,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Any-angle grid paths (Anya)",
         coverage_status: CoverageStatus::Covered,
-        evidence_id: Some(
-            "benchmark-report:anya-any-angle-hand-authored-benchmark",
-        ),
+        evidence_id: Some("benchmark-report:anya-any-angle-hand-authored-benchmark"),
         capture_target: None,
         gap_note: None,
         rationale: "Wall-clock Criterion on full any-angle pack (26 scenarios: smoke + 64x64 story open/walls). Sibling theta-star report also recaptured; LazyTheta* not scorecard-primary.",
@@ -121,9 +115,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Exact polygonal scenes (VisibilityGraph)",
         coverage_status: CoverageStatus::Covered,
-        evidence_id: Some(
-            "benchmark-report:visibility-graph-polygon-scene-pack-v0-alpha",
-        ),
+        evidence_id: Some("benchmark-report:visibility-graph-polygon-scene-pack-v0-alpha"),
         capture_target: None,
         gap_note: None,
         rationale: "VisibilityGraph polygon scene pack serves as the exact polygonal baseline.",
@@ -131,9 +123,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Continuous stress pack (VisibilityGraph)",
         coverage_status: CoverageStatus::Covered,
-        evidence_id: Some(
-            "benchmark-report:visibility-graph-polygon-scene-stress-pack-v0-alpha",
-        ),
+        evidence_id: Some("benchmark-report:visibility-graph-polygon-scene-stress-pack-v0-alpha"),
         capture_target: None,
         gap_note: None,
         rationale: "Wall-clock Criterion capture on polygon-scene-stress-pack-v0-alpha (17 scenes) with exact path-cost portfolio vs TFS; use CONDOR_BENCH_PACKS=continuous-stress for retargeted recapture.",
@@ -163,9 +153,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
     BenchmarkScorecardRow {
         surface: "Exact navmesh routing (TRAStarBuilder/TA*)",
         coverage_status: CoverageStatus::Covered,
-        evidence_id: Some(
-            "benchmark-report:ta-star-navmesh-benchmark-pack-v0-alpha",
-        ),
+        evidence_id: Some("benchmark-report:ta-star-navmesh-benchmark-pack-v0-alpha"),
         capture_target: None,
         gap_note: None,
         rationale: "Navmesh benchmark pack records the TA*/TRA* prepared intervals for practical navmesh routing.",

@@ -1,7 +1,8 @@
-use condor_harness::{
-    PolygonPathfinder, TopologicalFractureSearch, VisibilityGraph, load_polygon_scene_stress_pack,
-    polygonal::PolygonSceneOracle,
+use condor_geometry::{
+    continuous::PolygonPathfinder, topological_fracture_search::TopologicalFractureSearch,
+    visibility_graph::VisibilityGraph,
 };
+use condor_harness::polygonal::{PolygonSceneOracle, load_polygon_scene_stress_pack};
 
 #[test]
 fn continuous_stress_depth_vg_and_tfs_cost_match() {

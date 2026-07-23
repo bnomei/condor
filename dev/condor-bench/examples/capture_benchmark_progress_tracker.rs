@@ -1,11 +1,6 @@
 //! Emit the curated benchmark progress tracker catalog as JSON.
 
-use std::{
-    env,
-    error::Error,
-    fs,
-    path::PathBuf,
-};
+use std::{env, error::Error, fs, path::PathBuf};
 
 use condor_bench::benchmark_progress_tracker::BenchmarkProgressTracker;
 

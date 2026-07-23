@@ -43,7 +43,11 @@ fn single_query_capture_is_self_describing() {
     let mut generated: Value = serde_json::from_str(&generated_raw).expect("generated JSON");
     normalize_single_query_report(&mut generated);
     assert_eq!(generated["algorithm"], "static-prepared-grid");
-    assert!(generated["scenarios"].as_array().is_some_and(|scenarios| !scenarios.is_empty()));
+    assert!(
+        generated["scenarios"]
+            .as_array()
+            .is_some_and(|scenarios| !scenarios.is_empty())
+    );
 
     fs::remove_file(output_path).expect("temporary report should be removable");
 }

@@ -4,8 +4,8 @@
 #[allow(dead_code)]
 mod capture_flow_field_report;
 
-use condor_harness::flow_field::load_flow_field_story_pack;
 use condor_grid::{FlowDirection, FlowFieldBuilder, Grid, Point};
+use condor_harness::flow_field::load_flow_field_story_pack;
 use serde_json::Value;
 use std::{
     fs,

@@ -1,4 +1,17 @@
-//! Any-angle v2 baseline benchmark report metadata and capture helpers.
+//! Any-angle v2 baseline report metadata shapes and capture helpers.
+//!
+//! Shared serde contracts for scenario metadata, timing phases, evidence roles, topology
+//! counters, and solver diagnostics embedded in any-angle capture reports. Also hosts small
+//! builders (`build_scenario_metadata`, reachability tags, solver role/disclaimer tables)
+//! used by [`crate::capture_benchmark_report`].
+//!
+//! # Contract versions
+//!
+//! - [`ANY_ANGLE_V2_SCENARIO_METADATA_VERSION`] — per-scenario metadata blob.
+//! - [`ANY_ANGLE_V2_REPORT_FORMAT_VERSION`] — outer report `format_version` for v2 baseline.
+//! - [`ANY_ANGLE_V2_BASELINE_PACK_ID`] — canonical pack id gate for v2-only fields.
+//!
+//! Does not load fixtures, resolve Criterion estimates, or write files — pure metadata.
 
 use serde::{Deserialize, Serialize};
 

@@ -84,7 +84,10 @@ fn baseline_corpus_v2_smoke_capture_report_matches_pack_results_for_all_solvers(
         );
         assert_eq!(report.pack_id, "any-angle-promotion-corpus");
         assert_eq!(report.manifest_path, V2_MANIFEST_PATH);
-        assert_eq!(report.benchmark_command, "cargo bench --bench any_angle_promotion");
+        assert_eq!(
+            report.benchmark_command,
+            "cargo bench --bench any_angle_promotion"
+        );
         assert_eq!(report.scenarios.len(), pack.scenarios.len());
 
         for scenario in &report.scenarios {

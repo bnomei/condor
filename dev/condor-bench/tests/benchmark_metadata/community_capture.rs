@@ -24,10 +24,9 @@ fn capture_selection_supports_community_derived_pack_without_regressing_defaults
         capture_benchmark_report::AlgorithmKind::Bfs
     );
 
-    let community_selection = capture_benchmark_report::capture_selection_from_args(&[
-        "community-derived".to_string(),
-    ])
-    .expect("community-derived selection");
+    let community_selection =
+        capture_benchmark_report::capture_selection_from_args(&["community-derived".to_string()])
+            .expect("community-derived selection");
     assert_eq!(
         community_selection.pack_kind,
         capture_benchmark_report::PackKind::CommunityDerived

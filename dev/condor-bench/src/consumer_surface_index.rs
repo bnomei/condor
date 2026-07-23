@@ -157,7 +157,9 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         kind: ConsumerSurfaceKind::Catalog,
         doc_path: "README.md",
         rust_entrypoint: Some("SolverPortfolio::catalog"),
-        example_command: Some("cargo run -p condor-bench --example inspect_solver_portfolio_catalog"),
+        example_command: Some(
+            "cargo run -p condor-bench --example inspect_solver_portfolio_catalog",
+        ),
         evidence_id: None,
         rationale: "Reusable shared catalog surface for the landed SolverPortfolio recommendation matrix.",
     },
@@ -167,7 +169,9 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         kind: ConsumerSurfaceKind::CatalogExport,
         doc_path: "README.md",
         rust_entrypoint: None,
-        example_command: Some("cargo run -p condor-bench --example capture_solver_portfolio_catalog"),
+        example_command: Some(
+            "cargo run -p condor-bench --example capture_solver_portfolio_catalog",
+        ),
         evidence_id: Some("solver-portfolio-catalog:solver-portfolio-catalog-v0"),
         rationale: "Canonical machine-readable export surface for the landed solver portfolio catalog.",
     },

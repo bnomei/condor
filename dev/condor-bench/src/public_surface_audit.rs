@@ -479,7 +479,9 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         domain: PublicSurfaceDomain::SolverPortfolio,
         source_path: "src/solver_portfolio.rs",
         primary_doc_path: "README.md",
-        example_command: Some("cargo run -p condor-bench --example inspect_solver_portfolio_catalog"),
+        example_command: Some(
+            "cargo run -p condor-bench --example inspect_solver_portfolio_catalog",
+        ),
         evidence_id: Some("solver-portfolio-catalog:solver-portfolio-catalog-v0"),
     },
     PublicSurfaceAuditRow {

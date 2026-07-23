@@ -1,20 +1,30 @@
-//! Any-angle grid pathfinding types, line-of-sight checks, and benchmark fixtures.
+//! Any-angle corpus adapters, correctness witnesses, and oracle-grounded baseline harness.
 //!
-//! Any-angle search uses continuous coordinates on a blocked grid with Euclidean
-//! edge costs between mutually visible points.
+//! Loads embedded TOML packs into [`AnyAngleBenchmarkPack`] / [`AnyAngleCorrectnessPack`],
+//! re-exports the public any-angle runtime surface from `condor_grid`, and exposes the
+//! baseline-harness exactness evaluators used by promotion and offline gates.
 //!
-//! Exact-cost correctness for the frozen v0 domain is judged by the independent
-//! corner-visibility oracle (`crates/grid/src/algorithms/any_angle_visibility_graph.rs`),
-//! not by production [`has_line_of_sight`] alone.
+//! # Artifact contracts
+//!
+//! - Benchmark packs: `format_version == 1`, materialized grids + [`AnyAngleSearchRequest`].
+//! - Correctness pack: oracle levels ([`AnyAngleOracleLevel`]) plus optional witness paths
+//!   checked by the independent corner-visibility oracle, not production LOS alone.
+//! - Canonical v2 baseline pack id is owned by capture metadata
+//!   (`any-angle-promotion-corpus`); loaders here materialize fixtures only.
+//!
+//! Do not put Criterion estimate resolution or report JSON here — that is
+//! `condor_bench::capture` / `capture_benchmark_report`.
 
 mod baseline_harness;
 
-use crate::{ArtifactContractLocation, CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError};
+use crate::{
+    ArtifactContractLocation, CorpusError as ArtifactDataError, CorpusError as ArtifactLoadError,
+};
 use condor_core::Point2;
-use condor_grid::{Cell, Grid, Point};
 use condor_grid::any_angle::exact_oracle_v0::{
     AnyAngleVisibilityGraphOracle, approximately_equal, recompute_path_cost, validate_path,
 };
+use condor_grid::{Cell, Grid, Point};
 use serde::Deserialize;
 
 use condor_grid::ThetaStar;
@@ -70,7 +80,12 @@ pub fn load_any_angle_baseline_corpus_v2() -> Result<AnyAngleBenchmarkPack, Arti
     .map_err(ArtifactLoadError::any_angle)
 }
 
-/// Loads the hand-authored any-angle benchmark corpus.
+/// Loads the hand-authored any-angle benchmark corpus (smoke / curated layouts).
+///
+/// # Errors
+///
+/// Returns [`ArtifactLoadError`] when the embedded manifest is malformed or a
+/// scenario cannot be materialized.
 pub fn load_any_angle_hand_authored_benchmark() -> Result<AnyAngleBenchmarkPack, ArtifactLoadError>
 {
     load_any_angle_benchmark_pack_from_str(include_str!(
@@ -79,7 +94,14 @@ pub fn load_any_angle_hand_authored_benchmark() -> Result<AnyAngleBenchmarkPack,
     .map_err(ArtifactLoadError::any_angle)
 }
 
-/// Materializes a bench-owned generated corpus through the harness generator.
+/// Materializes an any-angle benchmark pack from a TOML manifest string.
+///
+/// Shared parser for embedded fixtures and for bench-owned generated corpora that
+/// pass their `include_str!` bytes through the harness generator path.
+///
+/// # Errors
+///
+/// Returns [`ArtifactDataError`] on unsupported version, bad generators, or grid build failure.
 pub fn load_any_angle_benchmark_pack_from_str(
     manifest: &str,
 ) -> Result<AnyAngleBenchmarkPack, ArtifactDataError> {

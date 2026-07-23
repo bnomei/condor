@@ -2,7 +2,9 @@
 //!
 //! A family passes when, on at least [`MIN_FRACTION`] of scenarios, its
 //! comparison pair differs by at least [`MIN_RELATIVE`] on the success metric
-//! (typically `visited_nodes`).
+//! (typically `visited_nodes`). Used by story integration tests — not by capture
+//! report writers. Thresholds are deliberate product gates; change them only with
+//! story-family catalog alignment.
 
 #![allow(dead_code)]
 

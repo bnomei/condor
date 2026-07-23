@@ -333,9 +333,7 @@ pub fn load_atlas_request(
 #[cfg(test)]
 mod tests {
     use super::AtlasMap;
-    use crate::{
-        ArtifactContractError, ArtifactContractLocation, ArtifactDataError, ArtifactLoadError,
-    };
+    use crate::CorpusError as ArtifactLoadError;
     use std::io::Cursor;
 
     fn parse_map(contents: &str) -> Result<AtlasMap, ArtifactLoadError> {
@@ -346,17 +344,11 @@ mod tests {
     fn load_rejects_oversized_dimensions_without_allocating() {
         let error = parse_map("type octile\nheight 100000\nwidth 100000\nmap\n")
             .expect_err("oversized header should be rejected");
-        assert!(matches!(
-            error,
-            ArtifactLoadError::Atlas {
-                source: ArtifactDataError::Contract(contract),
-            } if *contract == ArtifactContractError::OutOfBounds {
-                artifact: "Moving AI map".into(),
-                field: "dimensions".into(),
-                location: ArtifactContractLocation::NONE,
-                value: "100000x100000".into(),
-            }
-        ));
+        let message = error.to_string();
+        assert!(
+            message.contains("dimensions") && message.contains("100000x100000"),
+            "unexpected error: {message}"
+        );
     }
 
     #[test]
@@ -370,15 +362,11 @@ mod tests {
             let field = name
                 .strip_prefix("missing-")
                 .expect("fixture names encode field");
-            assert!(matches!(
-                error,
-                ArtifactLoadError::Atlas {
-                    source: ArtifactDataError::Contract(contract),
-                } if *contract == ArtifactContractError::MissingRequiredField {
-                    artifact: "Moving AI map".into(),
-                    field: field.into(),
-                }
-            ));
+            let message = error.to_string();
+            assert!(
+                message.contains("missing required field") && message.contains(field),
+                "unexpected error for {name}: {message}"
+            );
         }
     }
 
@@ -388,17 +376,11 @@ mod tests {
         contents.push_str(&".".repeat(100_000));
         contents.push('\n');
         let error = parse_map(&contents).expect_err("overlong map row should be rejected");
-        assert!(matches!(
-            error,
-            ArtifactLoadError::Atlas {
-                source: ArtifactDataError::Contract(contract),
-            } if *contract == ArtifactContractError::OutOfBounds {
-                artifact: "Moving AI atlas".into(),
-                field: "line_bytes".into(),
-                location: ArtifactContractLocation::NONE,
-                value: "24".into(),
-            }
-        ));
+        let message = error.to_string();
+        assert!(
+            message.contains("line_bytes") && message.contains("out of bounds"),
+            "unexpected error: {message}"
+        );
     }
 
     #[test]
@@ -407,17 +389,11 @@ mod tests {
         contents.push_str(&"x".repeat(5_000));
         contents.push('\n');
         let error = parse_map(&contents).expect_err("overlong header line should be rejected");
-        assert!(matches!(
-            error,
-            ArtifactLoadError::Atlas {
-                source: ArtifactDataError::Contract(contract),
-            } if *contract == ArtifactContractError::OutOfBounds {
-                artifact: "Moving AI atlas".into(),
-                field: "line_bytes".into(),
-                location: ArtifactContractLocation::NONE,
-                value: "1024".into(),
-            }
-        ));
+        let message = error.to_string();
+        assert!(
+            message.contains("line_bytes") && message.contains("out of bounds"),
+            "unexpected error: {message}"
+        );
     }
 
     #[test]

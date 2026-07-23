@@ -33,7 +33,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let vg_out = report_output_path("visibility-graph-polygon-scene-stress-pack-v0-alpha");
-    let tfs_out = report_output_path("topological-fracture-search-polygon-scene-stress-pack-v0-alpha");
+    let tfs_out =
+        report_output_path("topological-fracture-search-polygon-scene-stress-pack-v0-alpha");
     let cmp_out = supporting_output_path(
         "notes",
         "visibility-graph-vs-topological-fracture-search-polygon-scene-stress-pack-v0-alpha.md",

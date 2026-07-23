@@ -22,7 +22,11 @@ fn continuous_shortest_path_map_capture_report_is_self_describing() {
     normalize_continuous_shortest_path_map_report(&mut generated);
     assert_eq!(generated["algorithm"], "continuous-shortest-path-map");
     assert_eq!(generated["evidence_role"], "repeated-fixed-source-capture");
-    assert!(generated["scenes"].as_array().is_some_and(|scenes| !scenes.is_empty()));
+    assert!(
+        generated["scenes"]
+            .as_array()
+            .is_some_and(|scenes| !scenes.is_empty())
+    );
     fs::remove_file(output_path).expect("temporary report should be removable");
 }
 

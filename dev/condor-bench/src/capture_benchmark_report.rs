@@ -1,4 +1,20 @@
-//! Capture Criterion estimates into the shared benchmark report artifact format.
+//! Capture Criterion estimates into the shared benchmark-report JSON artifact format.
+//!
+//! Primary capture entry for evidence lanes: select a [`PackKind`] + [`AlgorithmKind`], resolve
+//! Criterion `new/estimates.json` paths via [`crate::capture::resolve_estimate_coverage`], re-run
+//! each scenario for path-cost / visited-node truth, and write a pretty-printed report under
+//! [`crate::output::report_output_path`] (or an explicit CLI path).
+//!
+//! # Artifact / boundary contracts
+//!
+//! - Reads Criterion under `CONDOR_CRITERION_ROOT` or `target/criterion`.
+//! - Any-angle v2 baseline packs emit format version
+//!   [`crate::any_angle_report::ANY_ANGLE_V2_REPORT_FORMAT_VERSION`] plus scenario metadata;
+//!   oracle correctness-authority capture skips timing (`capture_any_angle_oracle_v2_report`).
+//! - Pack loaders are harness/bench thin adapters; this module owns report assembly only.
+//!
+//! Do not put static scorecards, story-family catalogs, or Criterion directory mangling here —
+//! those belong in catalog modules and [`crate::capture`] respectively.
 
 use std::{
     env,
@@ -9,6 +25,7 @@ use std::{
 };
 
 use crate::{
+    any_angle_packs::{load_any_angle_generated_benchmark, load_any_angle_hand_authored_benchmark},
     any_angle_report::{
         ANY_ANGLE_V2_REPORT_FORMAT_VERSION, ANY_ANGLE_V2_SCENARIO_METADATA_VERSION,
         AnyAngleV2EvidenceRole, AnyAngleV2OracleSolverDiagnostics, AnyAngleV2QueryMode,
@@ -17,13 +34,7 @@ use crate::{
         is_v2_baseline_pack, reachability_expectation_from_oracle, solver_role_for_algorithm,
         visited_nodes_label_for_algorithm,
     },
-    any_angle_packs::{load_any_angle_generated_benchmark, load_any_angle_hand_authored_benchmark},
     capture::{capture_environment, resolve_estimate_coverage},
-};
-use condor_grid::{
-    AStar, AnyAnglePathfinder, Anya, Bfs, BidirectionalBfs, Dijkstra,
-    JumpPointSearch, LazyThetaStar, Pathfinder, RectangularSymmetryReduction, SearchRequest,
-    SearchResult, ThetaStar,
 };
 use condor_geometry::{
     continuous::{PolygonPathfinder, PolygonSearchResult},
@@ -31,16 +42,10 @@ use condor_geometry::{
     topological_fracture_search::TopologicalFractureSearch,
     visibility_graph::VisibilityGraph,
 };
-use condor_navmesh::{
-    ChannelSearch, Navmesh, NavmeshPathfinder, NavmeshQuery, NavmeshSearchResult, Polyanya,
-    PreparedNavmeshBuilder, TAStar, TRAStarBuilder,
-    TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
-    TRAStarWaypointDatabaseCostAwareEvictionBuilder,
-    TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
-    TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
-    TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
-    TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
-    TRAStarWaypointDatabaseTwoTierLruBuilder,
+use condor_grid::{
+    AStar, AnyAnglePathfinder, Anya, Bfs, BidirectionalBfs, Dijkstra, JumpPointSearch,
+    LazyThetaStar, Pathfinder, RectangularSymmetryReduction, SearchRequest, SearchResult,
+    ThetaStar,
 };
 use condor_harness::{
     any_angle::{
@@ -52,6 +57,16 @@ use condor_harness::{
         load_story_grid_lab_pack, load_story_weighted_lab_pack, load_weighted_scenario_pack,
     },
     polygonal::{PolygonScenePack, load_polygon_scene_pack, load_polygon_scene_stress_pack},
+};
+use condor_navmesh::{
+    ChannelSearch, Navmesh, NavmeshPathfinder, NavmeshQuery, NavmeshSearchResult, Polyanya,
+    PreparedNavmeshBuilder, TAStar, TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
+    TRAStarWaypointDatabaseAdaptiveLruBuilder, TRAStarWaypointDatabaseCostAwareEvictionBuilder,
+    TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
+    TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
+    TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
+    TRAStarWaypointDatabasePolicyProfileBuilder, TRAStarWaypointDatabaseStaticBuilder,
+    TRAStarWaypointDatabaseTwoTierLruBuilder,
 };
 use serde::{Deserialize, Serialize};
 
@@ -74,22 +89,38 @@ const ANY_ANGLE_MANIFEST_PATH: &str = "fixtures/any-angle/hand-authored-benchmar
 const ANY_ANGLE_V1_MANIFEST_PATH: &str = "fixtures/any-angle/generated-benchmark.toml";
 const ANY_ANGLE_BASELINE_V2_MANIFEST_PATH: &str = "fixtures/any-angle/promotion-corpus.toml";
 
+/// Which embedded / bench-owned scenario pack a capture run materializes.
+///
+/// CLI tokens map 1:1 onto these variants (`uniform`, `any-angle-baseline-v2`, …).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackKind {
+    /// Uniform-cost grid smoke pack.
     Uniform,
+    /// Weighted-cost grid pack.
     Weighted,
+    /// Condor-owned community-derived grid fixtures.
     CommunityDerived,
+    /// Multi-query grid story lab (S1).
     StoryGridLab,
+    /// Multi-query weighted story lab (S2).
     StoryWeightedLab,
+    /// Continuous polygon starter pack.
     Continuous,
+    /// Continuous polygon stress pack.
     ContinuousStress,
+    /// Moving AI atlas-backed grid pack.
     Atlas,
+    /// Navmesh capture scenarios.
     Navmesh,
+    /// Hand-authored any-angle pack.
     AnyAngle,
+    /// Generated any-angle pack (v1 corpus).
     AnyAngleV1,
+    /// Canonical any-angle v2 baseline / promotion corpus.
     AnyAngleBaselineV2,
 }
 
+/// Parsed CLI selection: pack, algorithm, and optional report path override.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptureSelection {
     pub pack_kind: PackKind,
@@ -98,6 +129,7 @@ pub struct CaptureSelection {
 }
 
 impl CaptureSelection {
+    /// Explicit path if set; otherwise [`AlgorithmKind::default_output_path`] for `pack_id`.
     #[must_use]
     pub fn resolved_output_path(&self, pack_id: &str) -> PathBuf {
         self.output_path
@@ -187,6 +219,13 @@ struct CriterionConfidenceInterval {
 }
 
 /// Runs the capture CLI used by the `capture_benchmark_report` example.
+///
+/// Parses argv, writes one report, and prints the output path on success.
+///
+/// # Errors
+///
+/// Returns when argument parsing fails, pack load fails, Criterion coverage is
+/// incomplete, or the report cannot be written.
 pub fn run_capture_cli() -> Result<(), Box<dyn Error>> {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let selection = capture_selection_from_args(&args)?;
@@ -203,6 +242,14 @@ pub fn run_capture_cli() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Parses positional capture CLI args into a [`CaptureSelection`].
+///
+/// Accepts `[]`, `[pack|algorithm|path]`, `[pack, algorithm|path]`, or
+/// `[pack, algorithm, path]`. Missing pack/algorithm default via pack id defaults.
+///
+/// # Errors
+///
+/// Returns a usage error when the token sequence is not one of the accepted shapes.
 pub fn capture_selection_from_args(args: &[String]) -> Result<CaptureSelection, Box<dyn Error>> {
     match args {
         [] => finalize_selection(None, None, None),
@@ -386,6 +433,16 @@ fn criterion_root() -> PathBuf {
         .unwrap_or_else(|| Path::new("target").join("criterion"))
 }
 
+/// Captures one pack×algorithm report by joining live search results with Criterion estimates.
+///
+/// Dispatches to grid, continuous, navmesh, or any-angle writers. Requires full
+/// estimate coverage under `criterion_root` for every scenario benchmark id
+/// (except pure correctness-authority oracle paths).
+///
+/// # Errors
+///
+/// Returns when the pack is unsupported for `algorithm`, load/materialization fails,
+/// Criterion coverage is missing/ambiguous, search fails, or write fails.
 pub fn capture_report(
     pack_kind: PackKind,
     algorithm: AlgorithmKind,
@@ -739,6 +796,14 @@ fn any_angle_solver_diagnostics(algorithm: AlgorithmKind) -> Option<AnyAngleV2So
     }
 }
 
+/// Writes an any-angle v2 **correctness-authority** report from the visibility-graph oracle.
+///
+/// No Criterion timing: `timing_measured` is false and `evidence_role` is correctness authority.
+/// Requires the canonical v2 baseline pack id.
+///
+/// # Errors
+///
+/// Returns when format/pack id checks fail, oracle search fails, or the report cannot be written.
 pub fn capture_any_angle_oracle_v2_report(
     pack: AnyAngleBenchmarkPack,
     manifest_path: &str,
@@ -835,6 +900,14 @@ pub fn capture_any_angle_oracle_v2_report(
     write_report(output_path, &report)
 }
 
+/// Captures an any-angle performance report for one algorithm over an already-loaded pack.
+///
+/// Resolves Criterion estimates, runs production any-angle search per scenario, and for the
+/// v2 baseline pack attaches scenario metadata + solver diagnostics.
+///
+/// # Errors
+///
+/// Returns on bad format version, incomplete Criterion coverage, search failure, or write failure.
 pub fn capture_any_angle_report_for_pack(
     algorithm: AlgorithmKind,
     pack: AnyAngleBenchmarkPack,
@@ -968,6 +1041,10 @@ fn write_report(path: &Path, report: &BenchmarkReport) -> Result<(), Box<dyn Err
     Ok(())
 }
 
+/// Capture-facing algorithm selector: CLI token, Criterion id prefix, and search dispatch.
+///
+/// Stable kebab-case names from [`Self::name`] must match Criterion group ids and report
+/// `algorithm` fields. Not every variant supports every [`PackKind`] — see [`Self::supports_pack`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AlgorithmKind {
     Bfs,
@@ -995,10 +1072,12 @@ pub enum AlgorithmKind {
     ThetaStar,
     LazyThetaStar,
     Anya,
+    /// Exact any-angle oracle used only as correctness-authority capture (no Criterion timing).
     VisibilityGraphOracle,
 }
 
 impl AlgorithmKind {
+    /// Stable kebab-case algorithm id used in Criterion groups and report JSON.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -1041,6 +1120,7 @@ impl AlgorithmKind {
         }
     }
 
+    /// Default algorithm when the CLI omits an explicit algorithm token for `pack_kind`.
     #[must_use]
     pub fn default_for_pack(pack_kind: PackKind) -> Self {
         match pack_kind {
@@ -1055,11 +1135,13 @@ impl AlgorithmKind {
         }
     }
 
+    /// Default report path: `{name}-{pack_id}.json` under the evidence reports root.
     #[must_use]
     pub fn default_output_path(self, pack_id: &str) -> PathBuf {
         report_output_path(&format!("{}-{pack_id}", self.name()))
     }
 
+    /// Whether this algorithm may be captured against `pack_kind`.
     #[must_use]
     pub fn supports_pack(self, pack_kind: PackKind) -> bool {
         match pack_kind {
@@ -1136,11 +1218,7 @@ impl AlgorithmKind {
         }
     }
 
-    fn search_navmesh(
-        self,
-        navmesh: &Navmesh,
-        query: NavmeshQuery,
-    ) -> NavmeshSearchResult {
+    fn search_navmesh(self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
         match self {
             Self::Polyanya => Polyanya.search(navmesh, query),
             Self::ChannelSearch => ChannelSearch.search(navmesh, query),

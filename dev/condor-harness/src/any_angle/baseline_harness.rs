@@ -1,12 +1,23 @@
 //! Oracle-grounded exactness harness for any-angle baseline comparisons.
+//!
+//! Runs production solvers ([`BaselineSolverId`]) against the independent corner-visibility
+//! oracle and folds per-query records into [`BaselineExactnessSummary`] / [`BaselineHarnessReport`].
+//! Entry points select gate scope: full corpora, correctness-only, standalone promotion smoke,
+//! or the promotion gate that also exercises oracle-supervised Anya.
+//!
+//! # Boundary
+//!
+//! Pure in-memory evaluation over packs from the parent module. Does not read Criterion
+//! artifacts, write capture reports, or own corpus TOML (loaders stay in `any_angle`).
+//! Exactness authority is always the visibility-graph oracle — never production LOS alone.
 
 use condor_core::{Point2, SearchOutcome};
+use condor_grid::any_angle::exact_oracle_v0::{
+    AnyAngleVisibilityGraphOracle, approximately_equal, segment_is_legal,
+};
 use condor_grid::{
     AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, Anya, Cell, Grid,
     LazyThetaStar, Point, ThetaStar,
-};
-use condor_grid::any_angle::exact_oracle_v0::{
-    AnyAngleVisibilityGraphOracle, approximately_equal, segment_is_legal,
 };
 
 use super::{

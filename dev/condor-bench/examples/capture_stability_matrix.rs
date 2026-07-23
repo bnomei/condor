@@ -10,7 +10,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(path, json)?;
+    fs::write(&path, json)?;
     println!("wrote stability matrix to {}", path.display());
     Ok(())
 }

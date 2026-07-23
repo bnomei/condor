@@ -1,15 +1,27 @@
 //! Error model for harness-owned fixture and corpus loading.
+//!
+//! [`CorpusError`] is the single fallible boundary for embedded TOML/binary corpora. Loaders
+//! map parse failures, format-version mismatches, and field-level contract violations into
+//! stable constructors so bench and test surfaces can report without depending on each domain's
+//! private error graph. Domain wrappers (`any_angle`, `replanning`, …) are identity renames that
+//! keep call sites readable at the domain boundary.
+//!
+//! Do not use this type for runtime search failures outside corpus materialization, and do not
+//! serialize it into capture-report JSON (reports use plain strings / structured fields instead).
 
 use std::{
     num::{ParseFloatError, ParseIntError},
     string::FromUtf8Error,
 };
 
-use condor_grid::{FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError};
 use condor_geometry::PolygonValidationError;
+use condor_grid::{FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError};
 use condor_navmesh::{DynamicNavmeshError, NavmeshValidationError, PreparedNavmeshBuildError};
 
 /// Optional position of a corpus-contract violation within an embedded fixture.
+///
+/// Prefer [`Self::NONE`] when the failure is pack-global (empty `pack_id`, bad version). Use
+/// index/row/column constructors when pointing at a list entry or grid cell in a diagnostic.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ArtifactContractLocation {
     pub index: Option<usize>,
@@ -18,18 +30,38 @@ pub struct ArtifactContractLocation {
 }
 
 impl ArtifactContractLocation {
-    pub const NONE: Self = Self { index: None, row: None, column: None };
+    /// No list/cell position (pack-level or field-level only).
+    pub const NONE: Self = Self {
+        index: None,
+        row: None,
+        column: None,
+    };
 
+    /// Positions the failure at a zero-based collection index.
     pub const fn index(index: usize) -> Self {
-        Self { index: Some(index), row: None, column: None }
+        Self {
+            index: Some(index),
+            row: None,
+            column: None,
+        }
     }
 
+    /// Positions the failure at a zero-based row (maps, grids).
     pub const fn row(row: usize) -> Self {
-        Self { index: None, row: Some(row), column: None }
+        Self {
+            index: None,
+            row: Some(row),
+            column: None,
+        }
     }
 
+    /// Positions the failure at a zero-based row and column.
     pub const fn row_column(row: usize, column: usize) -> Self {
-        Self { index: None, row: Some(row), column: Some(column) }
+        Self {
+            index: None,
+            row: Some(row),
+            column: Some(column),
+        }
     }
 }
 
@@ -112,30 +144,39 @@ impl CorpusError {
         Self(Box::new(kind))
     }
 
+    /// Fixture declared a `format_version` this loader does not understand.
     pub fn unsupported_version(artifact: impl Into<String>, value: impl ToString) -> Self {
         Self::contract(CorpusErrorKind::UnsupportedVersion {
             artifact: artifact.into(),
             value: value.to_string(),
         })
     }
+
+    /// Required TOML/JSON field absent after parse.
     pub fn missing_required_field(artifact: impl Into<String>, field: impl Into<String>) -> Self {
         Self::contract(CorpusErrorKind::MissingRequiredField {
             artifact: artifact.into(),
             field: field.into(),
         })
     }
+
+    /// Identifier field present but empty after trim.
     pub fn empty_identifier(artifact: impl Into<String>, field: impl Into<String>) -> Self {
         Self::contract(CorpusErrorKind::EmptyIdentifier {
             artifact: artifact.into(),
             field: field.into(),
         })
     }
+
+    /// Collection that must be non-empty for the pack contract.
     pub fn empty_collection(artifact: impl Into<String>, field: impl Into<String>) -> Self {
         Self::contract(CorpusErrorKind::EmptyCollection {
             artifact: artifact.into(),
             field: field.into(),
         })
     }
+
+    /// Index or coordinate outside the declared grid/mesh bounds.
     pub fn out_of_bounds(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -149,6 +190,8 @@ impl CorpusError {
             value: value.to_string(),
         })
     }
+
+    /// Cross-field inconsistency (counts, lengths, story-pack minima, …).
     pub fn inconsistent_data(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -162,6 +205,8 @@ impl CorpusError {
             value: value.to_string(),
         })
     }
+
+    /// Field present but not one of the allowed values for this contract.
     pub fn invalid_value(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -175,6 +220,8 @@ impl CorpusError {
             value: value.to_string(),
         })
     }
+
+    /// Named reference (map key, cell id, …) that does not resolve in the pack.
     pub fn invalid_reference(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -188,39 +235,52 @@ impl CorpusError {
             value: value.to_string(),
         })
     }
+
+    /// Domain tag for atlas load failures (identity wrapper for readable `?` maps).
     pub const fn atlas(source: Self) -> Self {
         source
     }
+
+    /// Domain tag for benchmark scenario-pack failures.
     pub const fn benchmark(source: Self) -> Self {
         source
     }
+
+    /// Domain tag for flow-field pack failures.
     pub const fn flow_field(source: Self) -> Self {
         source
     }
+
+    /// Domain tag for polygonal scene pack failures.
     pub const fn polygon(source: Self) -> Self {
         source
     }
+
+    /// Domain tag for any-angle pack / correctness failures.
     pub const fn any_angle(source: Self) -> Self {
         source
     }
+
+    /// Domain tag for MAPF fixture failures.
     pub const fn mapf(source: Self) -> Self {
         source
     }
+
+    /// Domain tag for replanning trace pack failures.
     pub const fn replanning(source: Self) -> Self {
         source
     }
+
+    /// Replanning pack consistency failure without a row/column locus.
     pub fn invalid_replanning(
         artifact: impl Into<String>,
         field: impl Into<String>,
         value: impl ToString,
     ) -> Self {
-        Self::inconsistent_data(
-            artifact,
-            field,
-            ArtifactContractLocation::NONE,
-            value,
-        )
+        Self::inconsistent_data(artifact, field, ArtifactContractLocation::NONE, value)
     }
+
+    /// Historical alias: returns `self` unchanged (callers that once split load vs data errors).
     pub fn into_data(self) -> Self {
         self
     }

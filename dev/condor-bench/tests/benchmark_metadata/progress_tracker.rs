@@ -91,9 +91,7 @@ fn benchmark_progress_tracker_keeps_repeated_query_capture_and_atlas_provenance_
     );
     assert_eq!(
         repeated_capture.evidence_id,
-        Some(
-            "benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha"
-        )
+        Some("benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha")
     );
     assert_eq!(
         repeated_capture.capture_target,
@@ -195,10 +193,7 @@ fn capture_benchmark_progress_tracker_writes_canonical_json() {
     assert_eq!(rows[0].row_id, "atlas-ih-raster-choke");
     assert_eq!(rows[0].status, "covered");
     assert_eq!(rows[0].evidence_kind, "atlas-provenance");
-    assert_eq!(
-        rows[0].evidence.doc_path.as_deref(),
-        Some("README.md")
-    );
+    assert_eq!(rows[0].evidence.doc_path.as_deref(), Some("README.md"));
 
     let capture_row = rows
         .iter()
@@ -219,9 +214,7 @@ fn capture_benchmark_progress_tracker_writes_canonical_json() {
     assert_eq!(repeated_row.evidence_kind, "capture");
     assert_eq!(
         repeated_row.evidence.evidence_id.as_deref(),
-        Some(
-            "benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha"
-        )
+        Some("benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha")
     );
     assert_eq!(
         repeated_row.evidence.capture_target.as_deref(),

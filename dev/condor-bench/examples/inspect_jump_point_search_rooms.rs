@@ -75,10 +75,13 @@ fn scenario_and_output_path_from_args() -> (String, PathBuf) {
 }
 
 fn default_output_path(scenario_id: &str) -> PathBuf {
-    supporting_output_path("inspections", format!(
-        "jump-point-search-{}-diagnostics.md",
-        scenario_id.replace('/', "-")
-    ))
+    supporting_output_path(
+        "inspections",
+        format!(
+            "jump-point-search-{}-diagnostics.md",
+            scenario_id.replace('/', "-")
+        ),
+    )
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

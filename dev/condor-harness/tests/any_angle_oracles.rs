@@ -3,14 +3,14 @@ use condor_grid::{AnyAnglePathfinder, AnyAngleSearchRequest, Grid, LazyThetaStar
 
 #[path = "any_angle_oracles/anya_oracle_parity.rs"]
 mod anya_oracle_parity;
-#[path = "any_angle/promotion_corpus.rs"]
-mod promotion_corpus;
 #[path = "any_angle_oracles/exact_oracle.rs"]
 mod exact_oracle;
 #[path = "any_angle_oracles/prepared_oracle_parity.rs"]
 mod prepared_oracle_parity;
 #[path = "any_angle_oracles/prepared_parity.rs"]
 mod prepared_parity;
+#[path = "any_angle/promotion_corpus.rs"]
+mod promotion_corpus;
 
 #[test]
 fn mature_any_angle_solvers_agree_on_an_open_grid() {

@@ -9,9 +9,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use condor::{AnyAngleSearchRequest, Grid, Point, grid::Cell, polygonal::Point2};
-use condor_grid::any_angle::exact_oracle_v0::{
-    AnyAngleVisibilityGraphOracle, approximately_equal,
-};
+use condor_grid::any_angle::exact_oracle_v0::{AnyAngleVisibilityGraphOracle, approximately_equal};
 use condor_harness::any_angle::{
     AnyAngleOracleLevel, validate_any_angle_correctness_pack_manifest,
     validate_any_angle_correctness_pack_witnesses,

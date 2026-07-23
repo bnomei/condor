@@ -39,9 +39,7 @@ fn benchmark_scorecard_rows_are_stable() {
     assert_eq!(repeated_row.coverage_status, CoverageStatus::CaptureOnly);
     assert_eq!(
         repeated_row.evidence_id,
-        Some(
-            "benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha"
-        )
+        Some("benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha")
     );
     assert_eq!(
         repeated_row.capture_target,
@@ -87,9 +85,7 @@ fn benchmark_scorecard_rows_are_stable() {
         .expect("community-derived row missing");
     assert_eq!(
         community_row.evidence_id,
-        Some(
-            "benchmark-report:astar-community-benchmark-derived-scenario-pack-v0-alpha"
-        )
+        Some("benchmark-report:astar-community-benchmark-derived-scenario-pack-v0-alpha")
     );
     let prepared_baseline_row = rows
         .iter()

@@ -72,9 +72,11 @@ fn stability_matrix_values_stable() {
         .expect("repeated polygonal row missing");
     assert_eq!(repeated_polygon.stability_class, StabilityClass::Supporting);
     assert_eq!(repeated_polygon.entrypoint, "ContinuousShortestPathMap");
-    assert!(repeated_polygon.evidence.contains(
-        &"benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha"
-    ));
+    assert!(
+        repeated_polygon
+            .evidence
+            .contains(&"benchmark-report:continuous-shortest-path-map-polygon-scene-pack-v0-alpha")
+    );
     let repeated_note = repeated_polygon
         .note
         .expect("repeated polygonal row should explain its limits");

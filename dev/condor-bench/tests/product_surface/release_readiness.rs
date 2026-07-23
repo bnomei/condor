@@ -19,16 +19,10 @@ fn release_readiness_snapshot_has_all_gates() {
     assert_eq!(gates[2].validation, "cargo run --example solver_selection");
 
     assert_eq!(gates[3].gate, "Benchmark scorecard");
-    assert_eq!(
-        gates[3].evidence_id,
-        Some("catalog:benchmark-scorecard-v0")
-    );
+    assert_eq!(gates[3].evidence_id, Some("catalog:benchmark-scorecard-v0"));
 
     assert_eq!(gates[4].gate, "Stability matrix");
-    assert_eq!(
-        gates[4].evidence_id,
-        Some("catalog:stability-matrix-v0")
-    );
+    assert_eq!(gates[4].evidence_id, Some("catalog:stability-matrix-v0"));
 
     let manual_gate = &gates[5];
     assert_eq!(manual_gate.gate, "Release readiness checklist");

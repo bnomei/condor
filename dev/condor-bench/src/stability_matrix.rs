@@ -140,10 +140,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         surface: "Dynamic navmesh availability foundation",
         stability_class: StabilityClass::Supporting,
         entrypoint: "DynamicNavmeshState",
-        evidence: &[
-            "README.md",
-            "capture target capture_dynamic_navmesh_report",
-        ],
+        evidence: &["README.md", "capture target capture_dynamic_navmesh_report"],
         note: Some(
             "Rebuild-only foundation for bounded cell/portal availability updates; prepared data is invalidated and rebuilt, not repaired in place.",
         ),
@@ -205,10 +202,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         surface: "MAPF foundation and starter baseline",
         stability_class: StabilityClass::Supporting,
         entrypoint: "condor::mapf",
-        evidence: &[
-            "README.md",
-            "capture target capture_mapf_report",
-        ],
+        evidence: &["README.md", "capture target capture_mapf_report"],
         note: Some(
             "Supports validation semantics and a bounded fixed-order starter baseline only; no complete, optimal, or benchmark-comparable MAPF solver is claimed.",
         ),

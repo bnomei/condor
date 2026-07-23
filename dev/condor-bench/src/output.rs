@@ -1,10 +1,16 @@
 //! Generated-evidence output-root resolution.
 //!
-//! Catalogs retain logical evidence identifiers. Capture commands resolve those
-//! identifiers at the filesystem boundary, defaulting to ignored
-//! `target/condor/{reports,catalogs}` and allowing an explicit override.
+//! Catalogs retain logical evidence identifiers (`benchmark-report:…`, catalog ids).
+//! Capture and seed commands resolve those identifiers at the filesystem boundary,
+//! defaulting to ignored `target/condor/{reports,catalogs}` and allowing
+//! [`OUTPUT_ROOT_ENV`] (`CONDOR_EVIDENCE_OUTPUT_ROOT`) as an explicit override.
+//!
+//! Not a catalog of what evidence exists — only path construction for writers.
 
-use std::{env, path::{Path, PathBuf}};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
 
 /// Environment variable for a caller-selected generated-evidence root.
 pub const OUTPUT_ROOT_ENV: &str = "CONDOR_EVIDENCE_OUTPUT_ROOT";
