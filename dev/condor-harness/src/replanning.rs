@@ -21,7 +21,7 @@ pub fn load_replan_trace_pack() -> Result<UpdateTrace, ArtifactLoadError> {
     Ok(pack)
 }
 
-/// Story-scale replan pack with thesis / anti-thesis families (`docs/abc-corpus-v0.md`).
+/// Story-scale replan pack with thesis and anti-thesis families.
 ///
 /// # Errors
 ///

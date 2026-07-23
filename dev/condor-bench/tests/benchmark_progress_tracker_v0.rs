@@ -197,7 +197,7 @@ fn capture_benchmark_progress_tracker_writes_canonical_json() {
     assert_eq!(rows[0].evidence_kind, "atlas-provenance");
     assert_eq!(
         rows[0].evidence.doc_path.as_deref(),
-        Some("docs/community-benchmark-atlas-v0.md")
+        Some("README.md")
     );
 
     let capture_row = rows

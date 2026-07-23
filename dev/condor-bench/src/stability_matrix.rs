@@ -105,7 +105,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         stability_class: StabilityClass::WatchOnly,
         entrypoint: "load_polygon_scene_stress_pack",
         evidence: &[
-            "docs/continuous-stress-pack-v0.md",
+            "README.md",
             "target/condor/benchmark-reports/visibility-graph-polygon-scene-stress-pack-v0-alpha.json",
             "target/condor/benchmark-reports/topological-fracture-search-polygon-scene-stress-pack-v0-alpha.json",
         ],
@@ -119,7 +119,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "ContinuousShortestPathMap",
         evidence: &[
             "SolverPortfolio UseNow pick",
-            "docs/consumer-surface-index-v0.md",
+            "README.md",
             "target/condor/benchmark-reports/continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
         ],
         note: Some(
@@ -141,7 +141,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         stability_class: StabilityClass::Supporting,
         entrypoint: "DynamicNavmeshState",
         evidence: &[
-            "docs/dynamic-navmesh-update-foundation-v0.md",
+            "README.md",
             "capture target capture_dynamic_navmesh_report",
         ],
         note: Some(
@@ -170,7 +170,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         stability_class: StabilityClass::Supporting,
         entrypoint: "StaticPreparedGrid",
         evidence: &[
-            "docs/preprocessed-grid-foundation-v0.md",
+            "README.md",
             "target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json",
         ],
         note: Some(
@@ -182,7 +182,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         stability_class: StabilityClass::WatchOnly,
         entrypoint: "SubgoalGraphBuilder",
         evidence: &[
-            "docs/subgoal-graph-foundation-v0.md",
+            "README.md",
             "target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json",
         ],
         note: Some(
@@ -194,7 +194,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         stability_class: StabilityClass::WatchOnly,
         entrypoint: "HPAStarBuilder",
         evidence: &[
-            "docs/preprocessed-grid-foundation-v0.md",
+            "README.md",
             "target/condor/benchmark-reports/static-prepared-grid-foundation-v0.json",
         ],
         note: Some(
@@ -206,7 +206,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         stability_class: StabilityClass::Supporting,
         entrypoint: "condor::mapf",
         evidence: &[
-            "docs/mapf-foundation-v0.md",
+            "README.md",
             "capture target capture_mapf_report",
         ],
         note: Some(
@@ -225,7 +225,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         stability_class: StabilityClass::Supporting,
         entrypoint: "condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog",
         evidence: &[
-            "docs/consumer-surface-index-v0.md",
+            "README.md",
             "dev/condor-bench/examples/capture_consumer_surface_index.rs",
         ],
         note: None,
@@ -236,7 +236,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         entrypoint: "condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
         evidence: &[
             "target/condor/replanning/interpolated-replanning-capture-catalog-v0.json",
-            "docs/interpolated-replanning-capture-catalog-v0.md",
+            "README.md",
         ],
         note: None,
     },

@@ -5,7 +5,7 @@
 //!
 //! Exact-cost correctness for the frozen v0 domain is judged by the independent
 //! corner-visibility oracle (`crates/grid/src/algorithms/any_angle_visibility_graph.rs`),
-//! not by production [`has_line_of_sight`] alone. See `docs/any-angle-geometry-v0.md`.
+//! not by production [`has_line_of_sight`] alone.
 
 mod baseline_harness;
 

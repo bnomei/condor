@@ -22,7 +22,6 @@ NAVMESH = "condor-pathfinding-navmesh"
 HARNESS = "condor-harness"
 BENCH = "condor-bench"
 LAB = "condor-lab"
-EXPERIMENTS = "condor-experiments"
 
 # Values are the local packages that the key may depend on. External crates do
 # not participate in this repository-layer audit.
@@ -35,9 +34,6 @@ ALLOWED_LOCAL_DEPENDENCIES = {
     HARNESS: frozenset({CORE, GEOMETRY, GRID, NAVMESH}),
     BENCH: frozenset({HARNESS, CORE, GEOMETRY, GRID, NAVMESH}),
     LAB: frozenset({BENCH}),
-    # This package is temporary, but any local edges it gains must point down
-    # into owner domains rather than back through the facade.
-    EXPERIMENTS: frozenset({CORE, GEOMETRY, GRID, NAVMESH}),
 }
 
 
@@ -51,14 +47,12 @@ class Edge:
         return f"{self.source} --{self.kind}--> {self.target}"
 
 
-# This is the complete, kind-sensitive exception set for the current migration
-# phase. T008 must remove the LAB edge; no normal or build facade edge from the
-# harness or bench is permitted at any point.
+# This is the complete, kind-sensitive exception set. No normal or build
+# facade edge from the harness or bench is permitted.
 EXPECTED_CURRENT_VIOLATIONS = frozenset(
     {
         Edge(HARNESS, "dev", ROOT_PACKAGE),
         Edge(BENCH, "dev", ROOT_PACKAGE),
-        Edge(LAB, "normal", ROOT_PACKAGE),
     }
 )
 
@@ -231,7 +225,7 @@ def check_expected_violations(
         return 1
 
     print(
-        f"{label}: exact current-phase facade-edge set confirmed "
+        f"{label}: exact deferred facade-edge set confirmed "
         f"({len(violations)} edges)"
     )
     return 0

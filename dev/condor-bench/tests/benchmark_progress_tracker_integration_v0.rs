@@ -13,27 +13,27 @@ fn tracker_rows_cover_current_roadmap_wave_surfaces() {
     for (row_id, doc_path, capture_target) in [
         (
             "condor-lab-readiness-browser",
-            "docs/condor-lab-tui-v0.md",
+            "README.md",
             "cargo run -p condor-lab --bin condor-lab -- --summary",
         ),
         (
             "grid-static-prepared-baseline",
-            "docs/preprocessed-grid-foundation-v0.md",
+            "README.md",
             "capture_preprocessed_grid_report",
         ),
         (
             "grid-hpa-star-consumer",
-            "docs/preprocessed-grid-foundation-v0.md",
+            "README.md",
             "capture_preprocessed_grid_report",
         ),
         (
             "mapf-foundation-starter-baseline",
-            "docs/mapf-foundation-v0.md",
+            "README.md",
             "capture_mapf_report",
         ),
         (
             "navmesh-dynamic-availability-foundation",
-            "docs/dynamic-navmesh-update-foundation-v0.md",
+            "README.md",
             "capture_dynamic_navmesh_report",
         ),
     ] {

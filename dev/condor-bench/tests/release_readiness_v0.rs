@@ -7,7 +7,7 @@ fn release_readiness_snapshot_has_all_gates() {
 
     assert_eq!(gates[0].gate, "Public surface audit");
     assert_eq!(gates[0].status, ReleaseGateStatus::Complete);
-    assert_eq!(gates[0].doc_path, "docs/public-surface-audit-v0.md");
+    assert_eq!(gates[0].doc_path, "README.md");
 
     assert_eq!(gates[1].gate, "Public API curation");
     assert_eq!(

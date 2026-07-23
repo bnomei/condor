@@ -62,7 +62,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
     ReleaseReadinessGate {
         gate: "Public surface audit",
         status: ReleaseGateStatus::Complete,
-        doc_path: "docs/public-surface-audit-v0.md",
+        doc_path: "README.md",
         artifact_path: Some("target/condor/catalogs/public-surface-audit-v0.json"),
         validation: "cargo run -p condor-bench --example capture_public_surface_audit",
         note: Some("Inventory proof of every external-facing crate, doc, and artifact."),
@@ -70,7 +70,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
     ReleaseReadinessGate {
         gate: "Public API curation",
         status: ReleaseGateStatus::Complete,
-        doc_path: "docs/public-api-curation-v0.md",
+        doc_path: "README.md",
         artifact_path: None,
         validation: "just test-condor-bench-product-surface",
         note: Some(
@@ -80,7 +80,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
     ReleaseReadinessGate {
         gate: "Quickstart suite",
         status: ReleaseGateStatus::Complete,
-        doc_path: "docs/quickstart-suite-v0.md",
+        doc_path: "README.md",
         artifact_path: None,
         validation: "cargo run --example quickstart_suite",
         note: Some(
@@ -90,7 +90,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
     ReleaseReadinessGate {
         gate: "Benchmark scorecard",
         status: ReleaseGateStatus::Complete,
-        doc_path: "docs/benchmark-scorecard-v0.md",
+        doc_path: "README.md",
         artifact_path: Some("target/condor/catalogs/benchmark-scorecard-v0.json"),
         validation: "cargo run -p condor-bench --example capture_benchmark_scorecard",
         note: Some("Scorecard tracks covered surfaces, capture-only lanes, and explicit gaps."),
@@ -98,7 +98,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
     ReleaseReadinessGate {
         gate: "Stability matrix",
         status: ReleaseGateStatus::Complete,
-        doc_path: "docs/stability-matrix-v0.md",
+        doc_path: "README.md",
         artifact_path: Some("target/condor/catalogs/stability-matrix-v0.json"),
         validation: "cargo run -p condor-bench --example capture_stability_matrix",
         note: Some("Readable readiness matrix that keeps watch-only lanes transparent."),
@@ -106,7 +106,7 @@ const RELEASE_READINESS_GATES: [ReleaseReadinessGate; 6] = [
     ReleaseReadinessGate {
         gate: "Release readiness checklist",
         status: ReleaseGateStatus::ManualChecklist,
-        doc_path: "docs/release-readiness-v0.md",
+        doc_path: "CONTRIBUTING.md",
         artifact_path: Some("target/condor/catalogs/release-readiness-v0.json"),
         validation: "cargo run -p condor-bench --example capture_release_readiness",
         note: Some("Manual pre-release checklist describes the steps before declaring a release."),

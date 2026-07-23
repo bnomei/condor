@@ -113,7 +113,7 @@ fn capture_consumer_surface_index_writes_json() {
     assert_eq!(replanning.kind, "catalog-export");
     assert_eq!(
         replanning.doc_path,
-        "docs/interpolated-replanning-capture-catalog-v0.md"
+        "README.md"
     );
     assert_eq!(
         replanning.rust_entrypoint.as_deref(),

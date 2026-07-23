@@ -378,10 +378,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "condor-experiments"
-version = "0.4.0"
-
-[[package]]
 name = "condor-harness"
 version = "0.4.0"
 dependencies = [

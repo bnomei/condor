@@ -1,8 +1,8 @@
 //! Shared discrimination helpers for story-lab multi-query families.
 //!
-//! Contract (see `docs/story-family-contract.md`):
-//! on ≥ [`MIN_FRACTION`] of scenarios, the comparison pair differs by
-//! ≥ [`MIN_RELATIVE`] on the success metric (typically `visited_nodes`).
+//! A family passes when, on at least [`MIN_FRACTION`] of scenarios, its
+//! comparison pair differs by at least [`MIN_RELATIVE`] on the success metric
+//! (typically `visited_nodes`).
 
 #![allow(dead_code)]
 

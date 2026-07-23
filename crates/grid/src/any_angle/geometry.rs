@@ -1,7 +1,8 @@
-//! Independent any-angle grid geometry for the v0 exact oracle.
+//! Independent any-angle grid geometry for the exact oracle.
 //!
-//! See `docs/any-angle-geometry-v0.md` for the frozen contract. This module does
-//! **not** call [`crate::any_angle::has_line_of_sight`] for legality decisions.
+//! This module does **not** call [`crate::any_angle::has_line_of_sight`] for
+//! legality decisions. Its retained-vertex graph is deliberately conservative:
+//! it preserves every in-bounds vertex until corner-only optimality is proven.
 
 use std::cmp::Ordering;
 
@@ -172,7 +173,7 @@ pub fn retain_as_corner(grid: &Grid, vx: i32, vy: i32) -> bool {
 ///
 /// Turning corners and boundary-edge endpoints are always retained. Every
 /// in-bounds grid vertex is also included until corner-only optimality is
-/// proven (see `docs/any-angle-geometry-v0.md` §8).
+/// proven by the owning oracle tests.
 #[must_use]
 pub fn retained_visibility_vertices(grid: &Grid) -> Vec<Point2> {
     let mut vertices = retained_turning_corners(grid);

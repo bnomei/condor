@@ -24,3 +24,7 @@ target/condor/
 
 .frigg
 .orchid
+
+# Local design notebook. Durable project guidance belongs in the root README,
+# ARCHITECTURE.md, CONTRIBUTING.md, or the owning code.
+/docs/

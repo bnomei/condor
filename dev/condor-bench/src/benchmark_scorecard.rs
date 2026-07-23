@@ -186,7 +186,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         gap_note: Some(
             "replan-story-pack-v0: cost match always; off-path local-block expansion win ≥50%; on-path open-field may expand more than A*; CaptureOnly.",
         ),
-        rationale: "D* Lite micro traces plus replan-story-pack-v0 (docs/replan-story-pack-v0.md, docs/abc-corpus-v0.md).",
+        rationale: "D* Lite micro traces plus the harness-owned replan story pack.",
     },
     BenchmarkScorecardRow {
         surface: "Interpolated dynamic replanning (FieldDStar capture)",
@@ -234,7 +234,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         gap_note: Some(
             "Build once per goal + N field samples vs N×A*; thesis multi-agent open/warehouse/rooms; anti-thesis N=1. Not MAPF; no automatic acceleration claim.",
         ),
-        rationale: "Flow-field foundation records same-goal multi-agent amortization on a discriminating story pack (docs/abc-corpus-v0.md).",
+        rationale: "Flow-field foundation records same-goal multi-agent amortization on a discriminating harness-owned story pack.",
     },
     BenchmarkScorecardRow {
         surface: "Prepared JPS+ cardinal jumps (JpsPlusBuilder)",
@@ -244,7 +244,7 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         gap_note: Some(
             "Cost-matched vs A* and online JPS on open/warehouse/maze story groups; 4-way open fields often short jumps — no automatic speed claim.",
         ),
-        rationale: "JPS+ precomputes cardinal jump stops as a PreprocessedGridBuilder consumer (docs/jps-plus-v0.md, docs/abc-corpus-v0.md).",
+        rationale: "JPS+ precomputes cardinal jump stops as a PreprocessedGridBuilder consumer over the harness-owned story pack.",
     },
     BenchmarkScorecardRow {
         surface: "MAPF foundation and starter baseline",

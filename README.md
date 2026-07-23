@@ -275,8 +275,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-See
-[`docs/dynamic-navmesh-update-foundation-v0.md`](docs/dynamic-navmesh-update-foundation-v0.md).
 The checked-in corpus and per-step capture route are developer tools: use
 `condor_harness::navmesh` for fixture-backed conformance and
 `cargo run -p condor-bench --example capture_dynamic_navmesh_report` for
@@ -287,10 +285,9 @@ or mesh generation.
 
 ## Public API Entry Points
 
-The curated entrypoint map in [`docs/public-api-curation-v0.md`](docs/public-api-curation-v0.md)
-names the literal crate-root algorithm imports that matter and the module-owned
-support surfaces that surround them. All of the following groups remain the
-preferred external entrypoints for the stated problem models:
+The following curated map names the literal crate-root algorithm imports that
+matter and the module-owned support surfaces around them. These groups are the
+preferred external entrypoints for their stated problem models:
 
 ### Primary entrypoints by problem model
 - **Grid and dynamic-grid pathfinding:** `Grid`, `Point`, `SearchRequest`, `Pathfinder`, `AStar`, `Dijkstra`, `Bfs`, `BidirectionalBfs`, `JumpPointSearch`, `RectangularSymmetryReduction`, `GridReplanner`, and `DStarLite`.
@@ -302,7 +299,7 @@ preferred external entrypoints for the stated problem models:
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces
-- `docs/solver-portfolio-integration-guide-v0.md` shows how to bridge the recommendations into the curated entrypoints.
+- [`examples/solver_portfolio_integration_guide.rs`](examples/solver_portfolio_integration_guide.rs) shows how to bridge recommendations into the curated entrypoints.
 - `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendation, guide, catalog, and export packets.
 - `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
 - `condor_bench::public_surface_audit::PublicSurfaceAudit::catalog` publishes the audit baseline that anchors this curation.
@@ -340,32 +337,21 @@ assert_eq!(
 );
 ```
 
-For the canonical recommendation-to-usage bridge, see
-[`docs/solver-portfolio-integration-guide-v0.md`](docs/solver-portfolio-integration-guide-v0.md).
-
-For the current fixed-goal / moving-goal / partial-path / fallback interpolated
-capture matrix, see
-[`docs/interpolated-replanning-capture-catalog-v0.md`](docs/interpolated-replanning-capture-catalog-v0.md).
-
-For one discovery surface over the current solver-portfolio and replanning
-consumer packets, see
-[`docs/consumer-surface-index-v0.md`](docs/consumer-surface-index-v0.md).
-and the runnable example
+The canonical recommendation-to-usage bridge is the runnable example
 [`examples/solver_portfolio_integration_guide.rs`](examples/solver_portfolio_integration_guide.rs).
-
-For a canonical audit baseline over the current external-facing crate,
-recommendation, discovery, and capture surfaces, see
-[`docs/public-surface-audit-v0.md`](docs/public-surface-audit-v0.md).
+The developer-side `ConsumerSurfaceIndex` and
+`InterpolatedReplanningCaptureCatalog` types provide discovery over the current
+solver-portfolio, fixed-goal, moving-goal, partial-path, and fallback capture
+surfaces.
 
 For a guided onboarding path that follows the curated entrypoint map,
-read [`docs/quickstart-suite-v0.md`](docs/quickstart-suite-v0.md) and run
+run
 [`cargo run --example quickstart_suite`](examples/quickstart_suite.rs). This
 quickstart touches the solver portfolio, grid search, polygonal query, repeated
 polygon map, and navmesh usage in the curated order before you move on to
 benchmarks, scorecards, and stability docs.
 
-For transparency about the current benchmark/report coverage, read
-[`docs/benchmark-scorecard-v0.md`](docs/benchmark-scorecard-v0.md) and run
+For transparency about the current benchmark/report coverage, run
 [`cargo run -p condor-bench --example capture_benchmark_scorecard`](dev/condor-bench/examples/capture_benchmark_scorecard.rs)
 to emit `target/condor/catalogs/benchmark-scorecard-v0.json`.
 
@@ -374,14 +360,12 @@ to emit `target/condor/catalogs/benchmark-scorecard-v0.json`.
 Condor-owned multi-query **story families** explain when algorithms look strong
 or weak. They are lab evidence, not Moving AI publication parity.
 
-| Wave | Pack / focus | Docs |
+| Wave | Pack / focus | Durable owner |
 | --- | --- | --- |
-| S0 | Story family contract + catalog | [`docs/story-family-contract.md`](docs/story-family-contract.md) |
-| S1 | Grid multi-query lab (120 scenarios) | [`docs/story-grid-lab-v0.md`](docs/story-grid-lab-v0.md), [`docs/story-when-which-grid-algo-v0.md`](docs/story-when-which-grid-algo-v0.md) |
-| S2 | Weighted + any-angle lab | [`docs/story-weighted-any-angle-lab-v0.md`](docs/story-weighted-any-angle-lab-v0.md) |
-| S3 | Continuous / TFS stress depth | [`docs/story-continuous-tfs-v0.md`](docs/story-continuous-tfs-v0.md) |
-
-Program overview: [`docs/synthetic-story-corpus-waves-v0.md`](docs/synthetic-story-corpus-waves-v0.md).
+| S0 | Story family contract + catalog | `condor_bench::story_family_catalog` |
+| S1 | Grid multi-query lab (120 scenarios) | `dev/condor-harness/fixtures/grid/story/` |
+| S2 | Weighted + any-angle lab | `dev/condor-harness/fixtures/grid/` |
+| S3 | Continuous / TFS stress depth | `dev/condor-harness/fixtures/polygonal/` |
 
 ```sh
 just test-story
@@ -392,12 +376,11 @@ cargo run -p condor-bench --example capture_benchmark_report -- story-weighted-l
 ```
 
 Seeded story reports use synthetic Criterion slopes for harness wiring; path
-costs and expansion stats come from live solvers. See scorecard gap notes.
+costs and expansion stats come from live solvers. `StoryFamilyCatalog` owns the
+thesis, counter-algorithm, provenance, CI policy, and fail-if fields.
 
 For a grouped progress view with stable row ids, evidence kinds, explicit gap
-rows, and community-atlas provenance pointers, read
-[`docs/benchmark-progress-tracker-v0.md`](docs/benchmark-progress-tracker-v0.md)
-and run
+rows, and community-atlas provenance pointers, run
 [`cargo run -p condor-bench --example capture_benchmark_progress_tracker`](dev/condor-bench/examples/capture_benchmark_progress_tracker.rs)
 to emit `target/condor/catalogs/benchmark-progress-tracker-v0.json`. The tracker
 artifact is a versioned JSON object with rows sorted by stable `row_id`,
@@ -414,9 +397,7 @@ cardinal movement, vertex conflicts, edge-swap conflicts, makespan, and
 sum-of-costs metrics. `MapfStarterPlanner` adds a deterministic fixed-order
 reservation-table baseline with an explicit finite horizon; it is not complete,
 optimal, benchmark-comparable MAPF solving, CBS/ICBS/ECBS, lifelong assignment,
-or local avoidance. See
-[`docs/mapf-foundation-v0.md`](docs/mapf-foundation-v0.md), the Condor-owned
-fixtures in
+or local avoidance. The Condor-owned fixtures live in
 [`dev/condor-harness/fixtures/grid/mapf-conformance.toml`](dev/condor-harness/fixtures/grid/mapf-conformance.toml), and
 the JSON capture example, which labels validation-only and planner-owned rows
 separately:
@@ -425,23 +406,21 @@ separately:
 cargo run -p condor-bench --example capture_mapf_report
 ```
 
-For explicit readiness guidance, read
-[`docs/stability-matrix-v0.md`](docs/stability-matrix-v0.md) and run
+For explicit readiness guidance, run
 [`cargo run -p condor-bench --example capture_stability_matrix`](dev/condor-bench/examples/capture_stability_matrix.rs)
 to export `target/condor/catalogs/stability-matrix-v0.json`. The matrix clarifies
 which surfaces are stable defaults, which remain watch-only, and which serve
 as supporting discovery assets.
 
-Before declaring a release, read
-[`docs/release-readiness-v0.md`](docs/release-readiness-v0.md) and run
+Before declaring a release, follow [CONTRIBUTING.md](CONTRIBUTING.md) and run
 [`cargo run -p condor-bench --example capture_release_readiness`](dev/condor-bench/examples/capture_release_readiness.rs)
 to regenerate `target/condor/catalogs/release-readiness-v0.json`. That doc and
 artifact keep the manual pre-release checklist explicit without claiming the
 crate is already published.
 
-For dependency and security update expectations, see
-[`docs/dependency-maintenance.md`](docs/dependency-maintenance.md). The
-repository keeps this gate intentionally narrow around RustSec advisories.
+Dependency and security update expectations also live in
+[CONTRIBUTING.md](CONTRIBUTING.md). The repository keeps this gate
+intentionally narrow around RustSec advisories.
 
 If you need the full current recommendation matrix for tooling, docs, or other
 consumer-facing surfaces, use `SolverPortfolio::catalog()`.
@@ -493,9 +472,7 @@ Use:
 - `condor_bench::community_benchmark_atlas::CommunityBenchmarkAtlas::families()`
 - `condor_bench::community_benchmark_atlas::CommunityBenchmarkAtlas::scenario_index()`
 
-The canonical machine-readable export is described in
-[`docs/community-benchmark-atlas-v0.md`](docs/community-benchmark-atlas-v0.md)
-and can be regenerated with
+The canonical machine-readable export can be regenerated with
 [`dev/condor-bench/examples/capture_community_benchmark_atlas.rs`](dev/condor-bench/examples/capture_community_benchmark_atlas.rs).
 
 ## Condor Lab TUI
@@ -527,8 +504,7 @@ paths, example commands, benchmark artifacts, capture targets, explicit
 `covered`, `capture-only`, `gap`, `stable`, `watch-only`, and `supporting`
 statuses, and atlas provenance notes. It does not execute benchmarks, mutate
 artifacts, download datasets, claim upstream benchmark parity, or perform
-graphical playback. See
-[`docs/condor-lab-tui-v0.md`](docs/condor-lab-tui-v0.md).
+graphical playback.
 
 ## Useful Commands
 

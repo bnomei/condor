@@ -2,8 +2,8 @@
 //!
 //! Each row is a contract: candid thesis, primary/counter algorithms, size
 //! class, query policy, CI placement, and fail-if gate. The catalog does **not**
-//! run benchmarks; packs under `fixtures/` and capture/CI tooling own execution.
-//! See `docs/story-family-contract.md`.
+//! run benchmarks; harness fixtures and capture/CI tooling own execution. The
+//! row fields below are the durable story-family contract.
 //!
 //! Related: scenario materialization in [`condor_harness::benchmark_scenario_pack`],
 //! coverage in [`crate::benchmark_scorecard`].
@@ -179,7 +179,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/story/grid-lab.toml",
         ci_policy: StoryCiPolicy::StressNightly,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-grid-lab-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-weighted-bands-lab",
@@ -194,7 +194,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/story/weighted-lab.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-weighted-any-angle-lab-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-weighted-traps-lab",
@@ -209,7 +209,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/story/weighted-lab.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-weighted-any-angle-lab-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-any-angle-open-lab",
@@ -224,7 +224,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/any-angle/hand-authored-benchmark.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-weighted-any-angle-lab-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-any-angle-walls-lab",
@@ -239,7 +239,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/any-angle/hand-authored-benchmark.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-weighted-any-angle-lab-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-comb-traps-lab",
@@ -254,7 +254,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/story/grid-lab.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-when-which-grid-algo-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-choke-lab",
@@ -269,7 +269,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/story/grid-lab.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-when-which-grid-algo-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-maze-lab",
@@ -284,7 +284,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/story/grid-lab.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-when-which-grid-algo-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-open-field-lab",
@@ -299,7 +299,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/story/grid-lab.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-grid-lab-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-rooms-doors-lab",
@@ -314,7 +314,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/story/grid-lab.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-grid-lab-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-story-warehouse-lab",
@@ -329,7 +329,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/story/grid-lab.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-grid-lab-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-synthetic-density-legacy",
@@ -344,7 +344,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/baseline-benchmark.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/map-corpus-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-synthetic-rooms-legacy",
@@ -359,7 +359,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/baseline-benchmark.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/map-corpus-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-structured-warehouse-legacy",
@@ -374,7 +374,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/baseline-benchmark.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/map-corpus-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-adversarial-comb-legacy",
@@ -389,7 +389,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/baseline-benchmark.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/map-corpus-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-synthetic-choke-legacy",
@@ -404,7 +404,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/baseline-benchmark.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/map-corpus-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-community-mai-rts-legacy",
@@ -419,7 +419,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/community-derived-benchmark.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/community-benchmark-atlas-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-community-ih-choke-legacy",
@@ -434,7 +434,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/community-derived-benchmark.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/community-benchmark-atlas-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-weighted-legacy",
@@ -449,7 +449,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/grid/weighted-conformance.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/weighted-corpus-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "grid-any-angle-legacy",
@@ -479,7 +479,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/polygon_scene_pack_v0.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Seed,
-        doc_path: Some("docs/continuous-competitor-portfolio-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "poly-macro-boulder-lab",
@@ -494,7 +494,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/polygon_scene_stress_pack_v0.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-continuous-tfs-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "poly-pillar-forest-lab",
@@ -509,7 +509,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/polygon_scene_stress_pack_v0.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-continuous-tfs-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "poly-u-trap-lab",
@@ -524,7 +524,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/polygon_scene_stress_pack_v0.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-continuous-tfs-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "poly-slalom-lab",
@@ -539,7 +539,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/polygon_scene_stress_pack_v0.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-continuous-tfs-v0.md"),
+        doc_path: Some("README.md"),
     },
     StoryFamilyRow {
         story_id: "poly-repeated-query-lab",
@@ -554,7 +554,7 @@ const STORY_FAMILY_ROWS: [StoryFamilyRow; 26] = [
         pack_path: "fixtures/polygon_scene_stress_pack_v0.toml",
         ci_policy: StoryCiPolicy::Lab,
         status: StoryFamilyStatus::Active,
-        doc_path: Some("docs/story-continuous-tfs-v0.md"),
+        doc_path: Some("README.md"),
     },
 ];
 

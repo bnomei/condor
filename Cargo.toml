@@ -18,13 +18,12 @@ include = [
     "/.gitignore",
     "/AGENTS.md",
     "/ARCHITECTURE.md",
+    "/CONTRIBUTING.md",
     "/Cargo.lock",
     "/Cargo.toml",
     "/Justfile",
     "/LICENSE",
     "/README.md",
-    "/docs/**",
-    "!/docs/.DS_Store",
     "/examples/**",
     "/fixtures/**",
     "/rust-toolchain.toml",
@@ -43,7 +42,6 @@ members = [
     "crates/navmesh",
     "dev/condor-bench",
     "dev/condor-harness",
-    "experiments/condor-experiments",
     "tools/condor-lab",
 ]
 
