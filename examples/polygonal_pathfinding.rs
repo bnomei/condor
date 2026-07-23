@@ -18,8 +18,10 @@ fn scene() -> PolygonScene {
     PolygonScene {
         world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(6.0, 6.0)),
         obstacles: vec![Polygon::new(vec![
-            Point2::new(2.0, 1.0), Point2::new(3.0, 1.0),
-            Point2::new(3.0, 3.0), Point2::new(2.0, 3.0),
+            Point2::new(2.0, 1.0),
+            Point2::new(3.0, 1.0),
+            Point2::new(3.0, 3.0),
+            Point2::new(2.0, 3.0),
         ])],
     }
 }

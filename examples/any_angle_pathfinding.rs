@@ -1,6 +1,6 @@
 //! Small caller-owned any-angle grid search.
 
-use condor::{Anya, AnyAnglePathfinder, AnyAngleSearchRequest, Grid, Point2};
+use condor::{AnyAnglePathfinder, AnyAngleSearchRequest, Anya, Grid, Point2};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let grid = Grid::new(6, 6)?;
