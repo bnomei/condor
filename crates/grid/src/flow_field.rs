@@ -1,7 +1,20 @@
-//! Same-goal flow / integration field runtime.
+//! Same-goal flow / integration field for multi-agent amortization.
 //!
-//! Story-pack materialization lives in the harness; this module owns only the
-//! runtime builder and prepared field.
+//! **Not MAPF.** Agents share one goal and sample the prepared field independently;
+//! there is no agent–agent collision resolution. For collision-aware multi-agent
+//! plans, see [`crate::mapf`].
+//!
+//! Lifecycle:
+//!
+//! 1. [`FlowFieldBuilder::preprocess`] builds a reverse-BFS integration field
+//!    (uniform `traversal_cost` 1 only) and a cardinal direction field for one
+//!    walkable goal.
+//! 2. Many agents call [`PreparedFlowField::sample_path`] from independent starts.
+//!
+//! Under the v0 **uniform 4-connected unit-cost** model, greedy sample-path length
+//! equals distance-to-goal (matches A\* hop cost). The product claim is multi-agent
+//! **amortization** of one preprocess over N samples, not cooperation.
+//! Story-pack materialization lives in the harness.
 
 use std::collections::VecDeque;
 
@@ -10,6 +23,9 @@ use crate::{
     search::{GridSearchError, SearchResult},
 };
 
+/// Cardinal step stored in a prepared flow field cell.
+///
+/// [`Self::None`] marks the goal, blocked/out-of-bounds probes, or unreachable cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FlowDirection {
     /// Unreachable or goal cell (no step).
@@ -38,7 +54,10 @@ impl FlowDirection {
     }
 }
 
-/// Builds a [`PreparedFlowField`] for one goal on a uniform-cost grid.
+/// Builds a [`PreparedFlowField`] for one goal on a uniform-cost 4-connected grid.
+///
+/// Preprocess is reverse BFS (integration + directions). Rejects non-unit
+/// `traversal_cost`. Prefer when many agents share one static goal without MAPF.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FlowFieldBuilder;
 

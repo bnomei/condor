@@ -30,13 +30,18 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Weighted static-grid A* pathfinder (Manhattan heuristic, 4-connected `traversal_cost` edges).
+/// Weighted static-grid [`Pathfinder`](crate::Pathfinder): A* with Manhattan heuristic.
+///
+/// Cost model: sums per-cell `traversal_cost` on 4-connected edges. Prefer as the
+/// default online weighted baseline; use BFS family for pure hop count, JPS/JPS+ for
+/// open-room cardinal pruning, Dijkstra when no heuristic is wanted.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AStar;
 
 /// Open-set and relaxation counters from an instrumented [`AStar::inspect`] run.
 ///
-/// Used by bakeoffs and inspection tools; fields are raw event tallies, not normalized rates.
+/// Bakeoff/inspect only; raw event tallies, not normalized rates. Not part of
+/// public [`crate::SearchStats`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct AStarDiagnostics {
     pub frontier_pushes: usize,

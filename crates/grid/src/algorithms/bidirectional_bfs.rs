@@ -14,7 +14,10 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Bidirectional BFS pathfinder; shortest hop-count paths on uniform-cost grids.
+/// Online [`Pathfinder`](crate::Pathfinder): bidirectional BFS meeting in the middle.
+///
+/// Cost model: unit hop count; ignores `traversal_cost`. Prefer over one-sided BFS on
+/// large uniform open fields; same metric as BFS when both terminate correctly.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct BidirectionalBfs;
 

@@ -1,19 +1,12 @@
-//! Build-once hierarchical grid preprocess and query contracts.
+//! Hierarchical prepared-grid contracts (cluster abstraction + local refinement).
 //!
-//! Parallel to prepared static grids ([`crate::preprocessed_grid`]) and prepared
-//! navmeshes: a builder snapshots a grid into an abstract hierarchical structure;
-//! the prepared map answers [`SearchRequest`]s without re-reading a mutable grid.
-//!
-//! Lifecycle:
-//!
-//! 1. [`HierarchicalGridBuilder::preprocess`] clones / abstracts the grid (cluster
-//!    entrances, abstract edges, … depending on the concrete builder).
-//! 2. [`PreparedHierarchicalGrid::search`] runs many point-to-point queries on
-//!    that snapshot.
+//! Parallel to [`crate::preprocessed_grid`]: a builder snapshots a grid into an
+//! abstract hierarchical structure; the prepared map answers many
+//! [`SearchRequest`]s without re-reading a mutable grid.
 //!
 //! Concrete consumer: [`crate::HPAStarBuilder`] / [`crate::PreparedHPAStar`].
-//! Uniform traversal cost is a common preprocess requirement (see
-//! [`HierarchicalGridBuildError::NonUniformCost`]).
+//! Uniform `traversal_cost` is a common preprocess requirement
+//! ([`HierarchicalGridBuildError::NonUniformCost`]).
 
 use crate::{
     grid::Grid,

@@ -1,6 +1,16 @@
-//! Multi-agent pathfinding runtime: problem model, planner, and validation.
+//! Multi-agent pathfinding (MAPF) starter: problem model, planner, and validation.
 //!
-//! Fixture provenance and embedded pack materialization live in the harness.
+//! **What this module is**
+//!
+//! - [`MapfProblem`] / [`MapfPlan`] — static 4-connected grid + agents and time-indexed paths
+//! - [`MapfValidationReport`] / [`MapfConflict`] — vertex, edge-swap, and structural checks
+//! - [`MapfStarterPlanner`] — fixed-order reservation-table baseline for fixture evidence
+//!
+//! **What this module is not**
+//!
+//! No optimality claim, no competitive MAPF standing, and no agent–agent cooperation beyond
+//! sequential reservation. For same-goal multi-agent *amortization* without collision
+//! resolution, see [`crate::flow_field`]. Fixture provenance lives in the harness.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -8,6 +18,10 @@ use serde::Deserialize;
 
 use crate::{Cell, Grid, Point};
 
+/// One MAPF agent with a static start cell and a static goal cell.
+///
+/// Plans must occupy `start` at timestep 0, reach `goal`, then wait in place through the
+/// planner horizon. Identity strings are opaque keys used in conflict reports.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MapfAgent {
     /// Stable agent identity used in plans and conflict reports.

@@ -1,9 +1,8 @@
-//! Private, not-ready bounded-escape A* candidate for the ordinary static-grid family.
+//! Private not-ready candidate: bounded-escape A* for the static-grid family.
 //!
-//! This may be discarded later. It has no separate harness route and is validated
-//! only through the normal grid family gates.
+//! May be discarded later. No separate harness route; ordinary family gates only.
 
-/// Implementation stub for bounded A* candidate work.
+/// Stub for expansion-budgeted A* with exact fallback handoff (not a public [`crate::Pathfinder`]).
 #[allow(
     dead_code,
     reason = "private candidate is intentionally retained until promotion or discard"

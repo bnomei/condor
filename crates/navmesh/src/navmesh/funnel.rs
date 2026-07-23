@@ -1,11 +1,13 @@
 //! Funnel / string-pull over a navmesh corridor to shorten a seed polyline.
 //!
-//! After cell-corridor search produces a [`NavmeshCorridor`] and seed points
-//! (often portal midpoints or solver waypoints), [`pull_string`] repeatedly drops
-//! intermediate vertices when [`Navmesh::segment_is_walkable`] still holds for the
-//! shortcut. Used by channel search, TA*, TRA*, and Polyanya after corridor assembly.
+//! # Role
 //!
-//! This is a geometric post-process, not a search: it never expands cells or portals.
+//! Shared geometric post-process for every public navmesh router. After cell
+//! search yields a [`NavmeshCorridor`] and seed points (portal midpoints, TRA*
+//! waypoint-DB seeds, or Polyanya waypoints), [`pull_string`] drops intermediate
+//! vertices while [`Navmesh::segment_is_walkable`] still holds. It never expands
+//! cells or portals and does not re-plan the corridor—only tautens the seed
+//! polyline inside the existing channel.
 
 use super::corridor::NavmeshCorridor;
 use crate::{Navmesh, Point2};

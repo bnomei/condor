@@ -1,9 +1,9 @@
-//! Private, not-ready Field D* candidate.
+//! Private not-ready candidate: incremental stencil repair for Field D*.
 //!
-//! This ordinary interpolated-replanning family module may be discarded; it has
-//! no public export or dedicated route.
+//! Lives beside the ordinary interpolated-replanning family. May be discarded after
+//! evaluation; no public export, feature, fixture, or harness route.
 
-/// Implementation stub for interpolated incremental stencil repair.
+/// Stub for incremental interpolation repair (not a public [`crate::InterpolatedGridReplanner`]).
 pub struct FieldDStarIncrementalStencilStub;
 
 impl FieldDStarIncrementalStencilStub {

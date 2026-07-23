@@ -1,4 +1,8 @@
-//! Interval state arena, heap ordering, and stale detection.
+//! Interval state arena, f-key heap ordering, and generation-based stale detection.
+//!
+//! [`StateArena`] allocates dense [`StateId`]s; [`HeapEntry`] freezes float interval
+//! geometry to integer tie-break fields so max-heap pops remain deterministic across
+//! rebuilds. Stale pops are rejected when the arena generation for an id advances.
 
 use std::cmp::Ordering;
 

@@ -1,8 +1,48 @@
-//! Navmesh-domain runtime implementation.
+//! Owner crate for Condor's **navmesh domain**: convex-cell substrate, prepared
+//! snapshots, dynamic availability, and online routing solvers.
 //!
-//! The crate owns the static and prepared mesh substrate plus channel search,
-//! TA*, TRA*, and optional Polyanya routing. The facade only re-exports these
-//! types for compatibility.
+//! # Ownership vs facade
+//!
+//! This package (`condor-pathfinding-navmesh`, lib name `condor_navmesh`) is the
+//! **implementation owner**. Runtime algorithms, mesh validation, walkability,
+//! corridor/funnel geometry helpers, TRA* prepared builders, and the optional
+//! Polyanya adapter all live here.
+//!
+//! The root facade crate (`condor` / package `condor-pathfinding`) only
+//! re-exports these types under `navmesh` / algorithm modules for consumer
+//! compatibility. Prefer importing from this crate in domain work; consumers of
+//! the published product surface use the facade alias. Do not treat the facade
+//! as a second implementation home.
+//!
+//! Continuous polygonal scene primitives ([`PolygonScene`], [`PolygonPath`], …)
+//! are owned by the geometry crate and re-exported here so navmesh pathfinders
+//! share one continuous polyline / substrate vocabulary without a second path
+//! type.
+//!
+//! # Surfaces
+//!
+//! | Surface | When to use | Entry points |
+//! | --- | --- | --- |
+//! | **Static mesh** | One-shot or caller-owned immutable geometry | [`Navmesh`], [`NavmeshPathfinder`] (`ChannelSearch`, `TAStar`, optional `Polyanya`) |
+//! | **Prepared** | Build once, many neighbor/portal lookups or TRA* queries | [`PreparedNavmeshBuilder`] → [`PreparedNavmesh`] / TRA* prepared maps |
+//! | **Dynamic availability** | Enable/disable cells or portals without carving geometry | [`DynamicNavmeshState`] → [`materialize`](DynamicNavmeshState::materialize) → rebuild prepared (e.g. [`DynamicPreparedNavmeshQuery`]) |
+//!
+//! Prepared maps are **immutable snapshots**. Availability updates never patch a
+//! prepared map in place: materialize a new static mesh and re-run preprocess.
+//!
+//! # Module map
+//!
+//! - [`navmesh`] — cells, portals, walkability, pathfinder trait, dynamic overlay, prepared adjacency
+//! - [`algorithms`] — channel search, TA* (static), TRA* prepared builders and waypoint-DB policies
+//! - [`polyanya`] (`feature = "polyanya"`) — external Polyanya-backed [`NavmeshPathfinder`]
+//!
+//! # Outcomes
+//!
+//! Connectivity uses [`NavmeshQueryResult`]. Geometric routes return
+//! [`NavmeshSearchResult`] = `Result<SearchOutcome<…>, NavmeshSearchError>`:
+//! validation / adapter failures are `Err`; found vs no-path are both `Ok` with
+//! stats. Mesh construction failures use [`NavmeshValidationError`]; dynamic
+//! overlay failures use [`DynamicNavmeshError`].
 
 #![forbid(unsafe_code)]
 

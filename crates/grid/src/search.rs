@@ -12,10 +12,14 @@ use crate::{grid::Grid, path::Path, point::Point};
 
 pub use condor_core::{SearchOutcome, SearchPathCost, SearchVisitStats};
 
-/// Start and goal cell endpoints for a single grid search.
+/// Start and goal cell endpoints for a single discrete grid search.
+///
+/// Walkability is checked at search time via [`validate_request`] / pathfinder code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchRequest {
+    /// Inclusive path start cell.
     pub start: Point,
+    /// Inclusive path goal cell.
     pub goal: Point,
 }
 
@@ -28,8 +32,12 @@ impl SearchRequest {
 }
 
 /// Work counters produced by a grid search (algorithm-defined node visits).
+///
+/// `visited_nodes` is solver-local (cell expansions, jump stops, …); do not treat
+/// it as a portable complexity metric across algorithms.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SearchStats {
+    /// Nodes the solver counts as expanded or settled (see algorithm docs).
     pub visited_nodes: usize,
 }
 
@@ -106,8 +114,10 @@ impl SearchVisitStats for SearchStats {
 
 /// Online algorithm entrypoint for static 4-connected grid search.
 ///
-/// Implementations must validate endpoints (walkable start/goal) and never panic
-/// on in-bounds grids.
+/// Implementations must validate endpoints (walkable start/goal), return
+/// [`GridSearchError`] for invalid requests, and never panic on in-bounds grids.
+/// Unreachable but valid endpoints yield [`SearchOutcome::NoPath`], not an error.
+/// Cost models and heuristics are algorithm-defined (unit hop vs `traversal_cost`).
 pub trait Pathfinder {
     /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;

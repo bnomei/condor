@@ -1,9 +1,13 @@
-//! Expansion counters for interval Anya (inspect mode only).
+//! Inspect-mode expansion counters for the row-interval Anya candidate.
+//!
+//! These tallies exist only for [`super::Anya::inspect`]. They are not part of
+//! public [`crate::AnyAngleSearchStats`] and must not be compared to Theta*
+//! vertex-pop counts.
 
-/// Solver-local diagnostics for row-interval Anya.
+/// Solver-local diagnostics for row-interval Anya (inspect path only).
 ///
-/// `visited_nodes` on [`crate::AnyAngleSearchStats`] counts non-stale popped
-/// interval states only; it is not comparable to Theta* vertex expansions.
+/// Public search does not fill these counters; interval generation, dominance,
+/// and exact-supervisor replacement fields apply only to instrumented runs.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AnyaDiagnostics {
     pub generated: usize,

@@ -21,7 +21,12 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Preprocess builder that partitions a uniform-cost grid into an HPA* abstract graph.
+/// Hierarchical / preprocessed builder for HPA* on uniform-cost grids.
+///
+/// Implements [`HierarchicalGridBuilder`](crate::HierarchicalGridBuilder) and
+/// [`PreprocessedGridBuilder`](crate::PreprocessedGridBuilder). Preprocess rejects
+/// non-unit `traversal_cost`. Prefer for multi-query uniform maps with natural
+/// cluster structure; not a weighted-grid solver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HPAStarBuilder {
     cluster_size: usize,
@@ -210,10 +215,11 @@ fn entrance_sample_indices(run: &[usize]) -> Vec<usize> {
     run.to_vec()
 }
 
-/// Prepared HPA* map: abstract entrance graph plus owned uniform-cost grid.
+/// Prepared HPA* map implementing hierarchical and preprocessed search contracts.
 ///
-/// Queries attach start/goal via temporary intra-cluster edges and expand the abstract graph
-/// without mutating the durable preprocess state.
+/// Abstract entrance graph plus owned uniform-cost grid. Queries attach start/goal via
+/// temporary intra-cluster edges without mutating durable preprocess state. Path cost is
+/// hop count under unit `traversal_cost` only.
 pub struct PreparedHPAStar {
     grid: Grid,
     cluster_size: usize,

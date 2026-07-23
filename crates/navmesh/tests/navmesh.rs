@@ -313,7 +313,12 @@ fn source_fixed_admission_distinguishes_narrow_and_wide_portals() {
         .expect("wide preprocess");
 
     for _ in 0..3 {
-        assert!(narrow.search(narrow_query).expect("narrow search").is_found());
+        assert!(
+            narrow
+                .search(narrow_query)
+                .expect("narrow search")
+                .is_found()
+        );
         assert!(wide.search(wide_query).expect("wide search").is_found());
     }
 
@@ -366,9 +371,18 @@ fn source_policy_profile_matches_fixed_demotion_retention() {
         assert!(profile.search(query).expect("profile search").is_found());
     }
 
-    assert_eq!(profile.retained_waypoint_count(), demotion.retained_waypoint_count());
-    assert_eq!(profile.retained_probation_count(), demotion.retained_probation_count());
-    assert_eq!(profile.retained_protected_count(), demotion.retained_protected_count());
+    assert_eq!(
+        profile.retained_waypoint_count(),
+        demotion.retained_waypoint_count()
+    );
+    assert_eq!(
+        profile.retained_probation_count(),
+        demotion.retained_probation_count()
+    );
+    assert_eq!(
+        profile.retained_protected_count(),
+        demotion.retained_protected_count()
+    );
 }
 
 #[test]

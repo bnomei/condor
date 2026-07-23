@@ -21,7 +21,11 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Preprocess builder that selects free-space corner subgoals for multi-query search.
+/// [`PreprocessedGridBuilder`](crate::PreprocessedGridBuilder) for sparse corner subgoal graphs.
+///
+/// Uniform hop cost only (`traversal_cost == 1`). Correctness-first foundation with
+/// online A* fallback when the subgoal set is empty, large, or abstract search fails.
+/// Prefer as a multi-query experiment baseline, not a large-map acceleration claim.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SubgoalGraphBuilder;
 
@@ -51,9 +55,10 @@ impl PreprocessedGridBuilder for SubgoalGraphBuilder {
     }
 }
 
-/// Prepared subgoal graph over a static uniform-cost grid.
+/// Prepared subgoal graph implementing [`PreparedGridSearch`](crate::PreparedGridSearch).
 ///
-/// Sparse abstract search with online A* fallback; not a performance claim for huge maps.
+/// Sparse corner-subgoal abstract search with online A* fallback; correctness-first,
+/// not a performance claim for huge maps. Uniform hop cost only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedSubgoalGraph {
     grid: Grid,
@@ -503,8 +508,10 @@ mod tests {
 
         assert_eq!(prepared_result.cost(), exact.cost());
         assert_eq!(prepared_result.is_found(), exact.is_found());
-        assert!(prepared_result
-            .path()
-            .is_some_and(|path| prepared.grid().path_is_walkable(path.steps())));
+        assert!(
+            prepared_result
+                .path()
+                .is_some_and(|path| prepared.grid().path_is_walkable(path.steps()))
+        );
     }
 }

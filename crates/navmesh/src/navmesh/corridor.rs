@@ -1,9 +1,13 @@
 //! Portal chain along a known cell sequence between start and goal.
 //!
-//! Produced after discrete cell-corridor search (BFS or pathfinder expansion).
-//! Consumed by [`super::funnel::pull_string`] to turn a cell path into a continuous
-//! polyline that respects portal crossings. This type does not search the mesh;
-//! it only records an already-chosen corridor.
+//! # Role
+//!
+//! Intermediate representation between discrete cell search and continuous
+//! funneling. Pathfinders (channel search, TA*, TRA*, Polyanya) produce a cell
+//! sequence, then materialize a [`NavmeshCorridor`] so
+//! [`super::funnel::pull_string`] can string-pull against ordered portal
+//! crossings. This type does **not** search the mesh; it only records an
+//! already-chosen corridor and resolves portals between consecutive cells.
 
 use crate::{Navmesh, NavmeshPortal, Point2};
 

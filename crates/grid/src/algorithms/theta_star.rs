@@ -19,7 +19,11 @@ use crate::{
 };
 use condor_core::Point2;
 
-/// Any-angle pathfinder using Theta* vertex expansion and LOS parent shortcuts.
+/// Online [`AnyAnglePathfinder`](crate::AnyAnglePathfinder) using Theta* vertex expansion.
+///
+/// Parent shortcuts require line-of-sight; cost is Euclidean segment length. Prefer
+/// when any-angle polylines are needed without preprocess; prefer prepared any-angle
+/// for multi-query exact amortization, Lazy Theta* when deferred LOS is acceptable.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ThetaStar;
 

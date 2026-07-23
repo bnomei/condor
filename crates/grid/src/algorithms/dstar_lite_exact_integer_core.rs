@@ -1,9 +1,9 @@
-//! Private, not-ready D* Lite candidate.
+//! Private not-ready candidate: exact-integer D* Lite core for dynamic replanning.
 //!
-//! This ordinary dynamic-replanning family module may be discarded; it has no
-//! public export or dedicated route.
+//! Lives beside the ordinary D* Lite / LPA* family. May be discarded after evaluation;
+//! no public export, feature, fixture, or harness route.
 
-/// Implementation stub for dynamic replanning exact integer core work.
+/// Stub for exact-integer cost-domain dynamic replanning (not a public [`crate::GridReplanner`]).
 pub struct DStarLiteExactIntegerCoreStub;
 
 impl DStarLiteExactIntegerCoreStub {

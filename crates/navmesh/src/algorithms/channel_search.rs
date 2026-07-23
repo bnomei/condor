@@ -1,11 +1,15 @@
-//! Navmesh [`NavmeshPathfinder`](crate::NavmeshPathfinder): cell-corridor BFS + funnel string-pull.
+//! Static [`NavmeshPathfinder`](crate::NavmeshPathfinder): cell-corridor BFS + funnel string-pull.
 //!
-//! No preprocess; each search is independent. Pipeline: BFS over navmesh cells, build a portal
-//! corridor, seed the funnel with portal midpoints, then
-//! [`pull_string`](crate::navmesh::funnel::pull_string).
+//! **Surface**: one-shot over a validated static [`Navmesh`](crate::Navmesh). No
+//! preprocess, no cross-query cache. For multi-query prepared routing use TRA*
+//! builders in [`super::tra_star`]. For availability overlays, materialize a
+//! static snapshot first—this solver never reads [`DynamicNavmeshState`](crate::DynamicNavmeshState).
 //!
-//! Cost model: returned [`PolygonPath`](crate::PolygonPath) length is Euclidean geometric (no per-cell weights);
-//! BFS `visited_nodes` count cell hops.
+//! **Pipeline**: connectivity precheck → BFS cell corridor → portal chain →
+//! midpoint seeds → [`pull_string`](crate::navmesh::funnel::pull_string) → walkability check.
+//!
+//! **Cost / stats**: returned path length is Euclidean geometric (no per-cell
+//! weights); `visited_nodes` counts BFS cell expansions.
 
 use std::collections::VecDeque;
 
@@ -15,7 +19,12 @@ use crate::{
     PolygonPath,
 };
 
-/// Navmesh pathfinder using cell-corridor BFS and midpoint funnel seeding.
+/// Stateless corridor-BFS pathfinder with portal-midpoint funnel seeding.
+///
+/// Prefer when each query is independent and preprocess cost is not amortized.
+/// Invalid endpoints map to [`NavmeshSearchError`](crate::NavmeshSearchError);
+/// disconnected cell graphs yield no-path with zero expansions when the
+/// connectivity precheck fails.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ChannelSearch;
 

@@ -1,10 +1,16 @@
-//! Navmesh [`NavmeshPathfinder`](crate::NavmeshPathfinder): TA* with local portal refinement.
+//! Static [`NavmeshPathfinder`](crate::NavmeshPathfinder): TA* with local portal refinement.
 //!
-//! No preprocess; each search is independent. Pipeline: cell-corridor BFS, funnel string-pull
-//! from portal midpoints, then local portal-endpoint refinement when it strictly lowers path cost.
+//! **Surface**: one-shot over a validated static [`Navmesh`](crate::Navmesh), same
+//! lifecycle as [`ChannelSearch`](super::channel_search::ChannelSearch)—no preprocess
+//! and no dynamic overlay. Prepared multi-query routing is TRA*, not TA*.
 //!
-//! Cost model: Euclidean segment length; baseline midpoints are kept unless refinement is
-//! cheaper and walkable.
+//! **Pipeline**: connectivity precheck → shared cell-corridor BFS → midpoint funnel
+//! baseline → local passes that may snap each portal seed to a portal endpoint when
+//! the two-segment turn cost strictly drops and both legs stay walkable → final
+//! funnel on the chosen seed.
+//!
+//! **Cost model**: Euclidean segment length. Baseline midpoints win unless refinement
+//! is cheaper (epsilon-strict) and walkable.
 
 use crate::navmesh::points_equal;
 use crate::{
@@ -16,7 +22,10 @@ use super::channel_search::{portal_midpoint, search_cell_corridor};
 
 const EPSILON: f64 = 1e-9;
 
-/// Navmesh pathfinder combining corridor BFS, funnel pull, and local TA* refinement.
+/// Stateless pathfinder: corridor BFS, funnel, then optional local portal-endpoint refinement.
+///
+/// Same static-mesh contract as channel search; refinement never expands beyond the
+/// corridor already chosen by BFS.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TAStar;
 

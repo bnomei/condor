@@ -18,11 +18,17 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online cardinal JPS pathfinder (weighted jump edges, Manhattan A* ordering).
+/// Online cardinal [`Pathfinder`](crate::Pathfinder): Jump Point Search (4-way).
+///
+/// Scans jump rays at query time; weighted jump edges sum `traversal_cost` along the
+/// ray. Prefer on corridor-heavy maps; open rooms limit pruning. Prefer JPS+ when many
+/// queries share a static grid (precomputed jump table).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct JumpPointSearch;
 
 /// Frontier and jump-scan counters from an instrumented [`JumpPointSearch::inspect`] run.
+///
+/// Bakeoff/inspect only; not part of public [`crate::SearchStats`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct JumpPointSearchDiagnostics {
     pub frontier_pushes: usize,

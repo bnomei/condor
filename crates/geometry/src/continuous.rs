@@ -1,8 +1,16 @@
 //! Continuous polygonal path types and the [`PolygonPathfinder`] search trait.
 //!
-//! Exact polygonal solvers (visibility graph, topological fracture search) share
-//! this lane: free-space geometry in a [`PolygonScene`](crate::PolygonScene), Euclidean polyline cost,
-//! and the same found/no-path outcome shape as grid search via [`SearchOutcome`].
+//! Online exact solvers in this owner crate (visibility graph, TFS) share one
+//! contract: free-space geometry in a [`PolygonScene`], Euclidean polyline
+//! cost on [`PolygonPath`], and [`SearchOutcome`] found/no-path with
+//! [`PolygonSearchStats`]. Invalid free-space endpoints are
+//! [`PolygonSearchError`] (`Err`); unreachable but valid endpoints are
+//! `Ok(NoPath)`. Scene geometry validation
+//! ([`PolygonValidationError`](crate::polygonal::PolygonValidationError)) is a
+//! separate static/prep surface—not returned from `search` directly.
+//!
+//! Source-rooted repeated queries use prepared maps in
+//! [`crate::shortest_path_map`], not this trait.
 
 use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
 use condor_core::{SearchOutcome, SearchPathCost, SearchVisitStats};
@@ -12,6 +20,7 @@ use std::{error::Error, fmt};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolygonPathBuildError {
+    /// Caller supplied an empty vertex list; paths require at least one point.
     #[error("polygon paths must contain at least one point")]
     Empty,
 }
@@ -99,21 +108,26 @@ impl PolygonPath {
 }
 
 /// Work counters for polygonal search (typically expanded graph vertices).
+///
+/// `visited_nodes` meaning is solver-specific (visibility nodes vs taut path
+/// keys); comparable within one algorithm, not across solvers.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PolygonSearchStats {
     pub visited_nodes: usize,
 }
 
-/// Request rejected before search: start or goal is not in free space.
+/// Request rejected before search: start or goal fails the free-space walkability check.
 ///
-/// Unreachable but valid free-space endpoints produce
-/// [`SearchOutcome::NoPath`], not these variants.
+/// Pathfinder-level endpoint errors only. Unreachable but walkable endpoints
+/// produce [`SearchOutcome::NoPath`], not these variants. Static scene defects
+/// use [`PolygonValidationError`](crate::polygonal::PolygonValidationError) on
+/// `validate*` / preprocess paths instead.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PolygonSearchError {
-    /// Start is outside free space for the scene.
+    /// Start fails [`PolygonScene::is_walkable`].
     InvalidStart { point: Point2 },
-    /// Goal is outside free space for the scene.
+    /// Goal fails [`PolygonScene::is_walkable`].
     InvalidGoal { point: Point2 },
 }
 
@@ -159,16 +173,21 @@ impl SearchVisitStats for PolygonSearchStats {
 
 /// Online exact pathfinder over a static polygonal obstacle scene.
 ///
-/// Implementations must reject non-free-space endpoints with [`PolygonSearchError`]
-/// and otherwise return found/no-path outcomes with Euclidean polyline cost.
+/// Pair-search surface for one start–goal query. Implementations reject
+/// endpoints that fail [`PolygonScene::is_walkable`] with [`PolygonSearchError`],
+/// and otherwise return found/no-path with Euclidean polyline cost. Endpoints
+/// that pass the looser walkability check but fail full
+/// [`PolygonScene::validate`] (for example sealed boundary) typically yield
+/// `Ok(NoPath)` rather than `Err`—match the baseline solvers when implementing.
 pub trait PolygonPathfinder {
     /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;
 
     /// Runs one search on `scene` for `request`.
     ///
-    /// Returns `Err` for endpoints not in free space, `Ok(NoPath)` when no route
-    /// exists, and `Ok(Found)` with a non-empty polyline when a route is found.
+    /// Returns `Err` for non-walkable endpoints, `Ok(NoPath)` when no free-space
+    /// route exists (including some sealed-endpoint cases after validation), and
+    /// `Ok(Found)` with a non-empty polyline when a route is found.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult;
 }
 

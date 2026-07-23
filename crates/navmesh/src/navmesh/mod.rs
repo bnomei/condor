@@ -1,8 +1,11 @@
 //! Deterministic convex-cell navmesh substrate: geometry, walkability, and availability.
 //!
-//! This module owns the **static mesh contract** that solvers and adapters consume. It does
-//! **not** run online routing itself—[`NavmeshPathfinder`] implementations (channel search,
-//! TA*, TRA*, Polyanya) and the Polyanya [`adapter`] sit on top of a validated [`Navmesh`].
+//! This module owns the **mesh contract** that solvers and adapters consume. It
+//! does **not** implement online routing algorithms—those live under
+//! [`crate::algorithms`] (and optional [`crate::polyanya`]) and call into a
+//! validated [`Navmesh`] (or a prepared/dynamic snapshot derived from it).
+//! Continuous polygonal free-space types remain in the geometry crate; this
+//! module is the navmesh-specific cell/portal graph and walkability layer on top.
 //!
 //! # Lifecycle
 //!
@@ -11,9 +14,9 @@
 //! 2. **Locate** — map continuous points into cell indices with [`Navmesh::locate_point`] /
 //!    [`Navmesh::locate_cells`] (shared by connectivity checks and pathfinders).
 //! 3. **Query connectivity or route** — [`Navmesh::query`] answers cell-graph reachability
-//!    without a geometric path; pathfinders produce polylines via corridor + funnel.
+//!    without a geometric path; [`NavmeshPathfinder`]s produce polylines via corridor + funnel.
 //! 4. **Prepared snapshots** — [`PreparedNavmeshBuilder`] clones a static mesh and indexes
-//!    adjacency for repeated neighbor/portal lookup ([`prepared`]).
+//!    adjacency for repeated neighbor/portal lookup ([`prepared`]); TRA* builders layer on this.
 //! 5. **Dynamic availability** — [`DynamicNavmeshState`] overlays cell/portal enable flags.
 //!    Each update sets [`DynamicNavmeshState::prepared_stale`]; consumers
 //!    [`DynamicNavmeshState::materialize`] a static snapshot and rebuild prepared data
@@ -21,7 +24,7 @@
 //!
 //! # Submodules
 //!
-//! - [`adapter`] — fan-triangulate cells for the external Polyanya mesh API
+//! - [`adapter`] — fan-triangulate cells for the external Polyanya mesh API (`polyanya` feature)
 //! - [`corridor`] — ordered portal chain along a known cell sequence
 //! - [`funnel`] — string-pull a seed polyline inside a corridor
 //! - [`prepared`] — build-once / query-many adjacency contracts
@@ -602,10 +605,13 @@ impl NavmeshQueryResult {
     }
 }
 
-/// Geometric navmesh route; same polyline shape as polygonal search paths.
+/// Geometric navmesh route; same continuous polyline type as polygonal search paths.
 pub type NavmeshPath = PolygonPath;
 
-/// Work counters for a navmesh route search (typically expanded cells).
+/// Work counters for a navmesh route search.
+///
+/// `visited_nodes` is algorithm-defined (typically expanded cells in corridor BFS;
+/// Polyanya reports triangle/polygon expansions from the external path).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct NavmeshSearchStats {
     pub visited_nodes: usize,
@@ -977,15 +983,27 @@ impl DynamicPreparedNavmeshRebuildStatus {
 }
 
 /// Staleness and rebuild bookkeeping from one dynamic prepared query run.
+///
+/// Captures whether prepared data was already stale, how many updates ran, and
+/// that a full rebuild from the materialized snapshot completed (V0 has no
+/// incremental patch path).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicPreparedNavmeshQueryMetadata {
+    /// [`PreparedNavmeshBuilder::name`] used for the rebuild.
     pub builder_name: &'static str,
+    /// Number of [`DynamicNavmeshUpdate`]s applied in this run.
     pub applied_update_count: usize,
+    /// [`DynamicNavmeshState::prepared_stale`] before any update in this run.
     pub prepared_stale_before_updates: bool,
+    /// Stale flag after updates (true when any update applied or already stale).
     pub prepared_stale_after_updates: bool,
+    /// Stale flag after rebuild; expected `false` on success.
     pub prepared_stale_after_rebuild: bool,
+    /// Cell count in the materialization used for rebuild.
     pub materialized_cell_count: usize,
+    /// Portal count in the materialization used for rebuild.
     pub materialized_portal_count: usize,
+    /// How prepared data was restored (V0: always full rebuild).
     pub rebuild_status: DynamicPreparedNavmeshRebuildStatus,
 }
 
@@ -1067,11 +1085,13 @@ impl DynamicPreparedNavmeshQuery {
     }
 }
 
-/// Online route search over a validated static [`Navmesh`] snapshot.
+/// Online route search over a validated **static** [`Navmesh`] snapshot.
 ///
-/// Implementations own the algorithm (corridor BFS, any-angle, Polyanya, …) but
+/// Implementations (channel search, TA*, optional Polyanya) own the algorithm but
 /// share this module's mesh, walkability, and query contracts. They do not apply
-/// dynamic availability—callers materialize a static mesh first when needed.
+/// dynamic availability—callers [`DynamicNavmeshState::materialize`] first when
+/// needed. Prepared multi-query TRA* maps implement
+/// [`PreparedNavmesh`] + a local `search` instead of this trait.
 pub trait NavmeshPathfinder {
     /// Stable algorithm name for reports and benchmark ids.
     fn name(&self) -> &'static str;
@@ -1080,7 +1100,7 @@ pub trait NavmeshPathfinder {
     ///
     /// Successful computation returns [`Ok`] with found or no-path
     /// [`SearchOutcome`]; invalid endpoints and backend prep failures return
-    /// [`NavmeshSearchError`].
+    /// [`NavmeshSearchError`]. Disconnected graphs are no-path, not `Err`.
     ///
     /// # Errors
     ///

@@ -24,7 +24,11 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Weighted-grid [`Pathfinder`](crate::Pathfinder) that expands cells in increasing path cost order.
+/// Weighted-grid [`Pathfinder`](crate::Pathfinder): uniform-priority Dijkstra.
+///
+/// Cost model: sums per-cell `traversal_cost` on 4-connected edges; no heuristic.
+/// Prefer as the exact weighted baseline against A*/JPS; A* is usually faster with
+/// admissible heuristics on the same model.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Dijkstra;
 

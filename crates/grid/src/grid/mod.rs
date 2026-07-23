@@ -25,11 +25,13 @@ pub enum Cell {
     Blocked,
 }
 
-/// Storage that could not be allocated while constructing a grid.
+/// Storage buffer that could not be allocated while constructing a grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GridStorage {
+    /// Walkability cell array.
     Cells,
+    /// Per-cell `traversal_cost` array.
     TraversalCosts,
 }
 
@@ -46,27 +48,31 @@ impl fmt::Display for GridStorage {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GridBuildError {
+    /// Width must be positive.
     ZeroWidth,
+    /// Height must be positive.
     ZeroHeight,
-    CellCountOverflow {
-        width: usize,
-        height: usize,
-    },
-    CapacityExceeded {
-        storage: GridStorage,
-    },
+    /// `width * height` overflowed `usize`.
+    CellCountOverflow { width: usize, height: usize },
+    /// Backing vector reserve failed for the named buffer.
+    CapacityExceeded { storage: GridStorage },
+    /// Textual row input was empty.
     EmptyRows,
+    /// A textual row had zero characters.
     ZeroWidthRow,
+    /// A textual row did not match the first row's width.
     RaggedRow {
         row: usize,
         expected_width: usize,
         actual_width: usize,
     },
+    /// Unsupported character in textual row input.
     InvalidRowCharacter {
         row: usize,
         column: usize,
         character: char,
     },
+    /// A queued builder edit failed validation.
     Edit(GridEditError),
 }
 
@@ -271,7 +277,11 @@ impl GridBuilder {
     }
 }
 
-/// Dense row-major grid with optional reachability indexing.
+/// Dense row-major rectangular map: walkability, `traversal_cost`, optional reachability.
+///
+/// Shared substrate for online [`crate::Pathfinder`] algorithms (4-connected). Open cells
+/// default to unit cost; blocked cells are excluded from neighbors. Cached
+/// [`reachability::GridReachabilityIndex`] is optional and cleared on walkability edits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grid {
     width: usize,

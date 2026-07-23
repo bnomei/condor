@@ -1,7 +1,16 @@
-//! Incremental grid replanning runtime contracts.
+//! Incremental grid replanning runtime contracts and free helpers.
 //!
+//! Two lanes share the initialize / update / replan lifecycle:
+//!
+//! | Lane | Trait | Coordinates | Primary solvers |
+//! |------|-------|-------------|-----------------|
+//! | Discrete | [`GridReplanner`] | integer [`Point`] cells | [`crate::algorithms::d_star_lite::DStarLite`], LPA* |
+//! | Interpolated | [`InterpolatedGridReplanner`] | fractional [`Point2`] | [`crate::algorithms::field_d_star::FieldDStar`] |
+//!
+//! Discrete outcomes use [`SearchResult`] (Found / NoPath). Interpolated outcomes
+//! may also surface partial or fallback paths via [`InterpolatedPathOutcome`].
 //! Fixture packs and corpus materialization live in the harness; this owner
-//! module contains only runtime types, algorithms, and helpers.
+//! module owns only runtime types, traits, and helpers.
 
 use condor_core::Point2;
 use serde::{Deserialize, Serialize};
@@ -15,6 +24,11 @@ use crate::{
 
 const INTERPOLATED_EPSILON: f64 = 1e-9;
 
+/// Discrete-grid replanner: initialize once, apply cell/cost deltas, then replan.
+///
+/// # Contract
+///
+/// - `initialize` must succeed before `replan`; implementations may return
 ///   [`crate::search::GridSearchError`] for invalid start/goal.
 /// - Cell and cost updates are deferred until the next `replan` call.
 /// - Outcomes are found / no-path via [`SearchResult`]; this lane does not
@@ -41,9 +55,6 @@ pub trait GridReplanner {
     fn replan(&mut self) -> SearchResult;
 }
 
-/// Loads the embedded discrete replan trace pack.
-///
-/// # Errors
 /// Cost model for continuous polylines over a discrete weighted grid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -216,7 +227,7 @@ impl InterpolatedPath {
     }
 }
 
-/// Work counters for one interpolated search or replan.
+/// Work counters for one interpolated search or replan (solver-local).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 pub struct InterpolatedSearchStats {
     /// Nodes expanded or visited during the search/replan step.
@@ -630,10 +641,6 @@ pub fn interpolated_segment_cost(
     }
 }
 
-/// Loads the embedded fixed-goal interpolated replan trace pack.
-///
-/// # Errors
-///
 /// Expected outcome kind asserted by interpolated replan fixtures and oracles.
 ///
 /// Aligns with [`InterpolatedPathOutcome`] plus `NoPath` and endpoint validation
@@ -655,6 +662,16 @@ pub enum InterpolatedExpectedKind {
     InvalidGoal,
 }
 
+/// Best partial path toward an unreachable goal: route to the closest reachable cell.
+///
+/// Returns `Ok(None)` when the pair is already connected or no reachable partial
+/// target exists (callers should run a full search instead). Invalid endpoints are
+/// returned as typed [`InterpolatedSearchError`] values.
+///
+/// # Errors
+///
+/// Returns [`InterpolatedSearchError`] when an endpoint is invalid or the selected
+/// partial route cannot be represented as a valid interpolated path.
 pub fn best_partial_interpolated_path(
     grid: &Grid,
     request: InterpolatedSearchRequest,

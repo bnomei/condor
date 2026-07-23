@@ -1,9 +1,10 @@
-//! Private, not-ready row-interval candidate for the ordinary Anya family.
+//! Private not-ready candidate: successor-complete row-interval Anya search.
 //!
-//! This candidate may be discarded after evaluation. It has no separate feature,
-//! target, fixture, or harness route; normal Anya validation covers its placement.
+//! Lives beside the ordinary Anya family. May be discarded after evaluation; no
+//! separate feature, target, fixture, or harness route. Catalog id and next step
+//! are stable identifiers for lane planning only.
 
-/// Implementation stub for any-angle successor-complete interval search.
+/// Stub for any-angle successor-complete interval search (not a public pathfinder).
 pub struct AnyaRowIntervalStub;
 
 impl AnyaRowIntervalStub {

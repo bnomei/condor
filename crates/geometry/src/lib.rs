@@ -1,7 +1,15 @@
-//! Geometry-domain runtime types and algorithms.
+//! Owner crate for the continuous polygonal free-space lane.
 //!
-//! Polygon-scene substrate lives here; the facade continues to own the
-//! transitional fixture-pack adapter while that surface is extracted.
+//! Runtime substrate ([`polygonal`]), the online [`continuous::PolygonPathfinder`]
+//! trait and path types, exact solvers ([`visibility_graph`], [`topological_fracture_search`]),
+//! and source-rooted prepared maps ([`shortest_path_map`]) live here. Free space
+//! uses Euclidean polyline cost and the shared [`condor_core::SearchOutcome`]
+//! found/no-path shape. The facade re-exports these modules under the `polygonal`
+//! feature and still owns fixture packs / pack adapters; do not depend on this
+//! crate for grid, any-angle, or navmesh surfaces.
+//!
+//! Private not-ready candidates remain module-private and unreexported until
+//! implemented and promoted through the ordinary geometry-family validation route.
 
 #![forbid(unsafe_code)]
 

@@ -1,4 +1,9 @@
 //! Flat/cone interval successors, turn roots, goal candidates, and dominance.
+//!
+//! Expansion side effects land in [`SuccessorContext`]: arena allocation, dominance
+//! map updates, diagnostics, incumbent goal connection, and pending heap pushes.
+//! Successor completeness for the interval candidate is still under evaluation
+//! (see private [`super::row_interval`] stub).
 
 use std::cell::Cell;
 use std::collections::HashMap;

@@ -1,9 +1,12 @@
-//! Build-once / query-many exact any-angle visibility graph for static grids.
+//! Prepared any-angle lane: build-once / query-many exact visibility graph.
 //!
 //! [`PreparedAnyAngleGridBuilder`] preprocesses the oracle-equivalent static graph
-//! over [`retained_visibility_vertices`](crate::any_angle::geometry::retained_visibility_vertices).
-//! Each query overlays start/goal visibility edges locally without mutating the
-//! prepared CSR snapshot.
+//! over [`retained_visibility_vertices`](crate::any_angle::geometry::retained_visibility_vertices)
+//! into CSR form. Each query overlays start/goal visibility edges locally without
+//! mutating the prepared snapshot. Cost model: Euclidean edge length under the same
+//! authority LOS as the one-shot corner oracle. Prefer this over online Theta*/Anya
+//! when many exact queries share a static map; reject oversized maps via the
+//! published node / edge / byte budgets.
 
 use crate::{
     Grid,
@@ -49,7 +52,10 @@ pub const PREPARED_ANY_ANGLE_CSR_U32_INDEX_LIMIT: u32 = u32::MAX;
 /// unreasonable amount of memory or time.
 pub const PREPARED_ANY_ANGLE_DEFAULT_BENCHMARK_NODE_BUDGET: usize = 2_000;
 
-/// Preprocesses a static grid into an exact visibility-graph snapshot.
+/// Preprocesses a static grid into an exact any-angle visibility-graph snapshot.
+///
+/// Fails closed when retained vertices or projected edges exceed the published
+/// budgets (no partial CSR is returned).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PreparedAnyAngleGridBuilder;
 
@@ -97,6 +103,9 @@ impl PreparedAnyAngleGridBuilder {
 }
 
 /// Immutable prepared visibility graph for repeated exact any-angle queries.
+///
+/// Holds a grid snapshot, retained vertices, and CSR edges from preprocess. Queries
+/// never mutate durable state; start/goal are attached via local overlay edges.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedAnyAngleGrid {
     grid: Grid,

@@ -1,8 +1,12 @@
-//! Polygon obstacle scenes and free-space predicates.
+//! Polygon obstacle scenes and free-space predicates for the polygonal lane.
 //!
-//! This module owns the runtime geometry substrate shared by continuous
-//! pathfinders and prepared maps. Fixture packs, their manifests, and their
-//! oracles remain in the facade while that pack adapter is extracted.
+//! Substrate shared by online [`crate::continuous::PolygonPathfinder`] solvers
+//! and source-rooted prepared maps: a [`WorldBounds`] rectangle, simple
+//! [`Polygon`] obstacle rings, and walkability / segment legality under a
+//! geometry epsilon. **Free space** is the closed world rectangle minus strict
+//! obstacle interiors; points on sealed world-boundary edges (obstacle edges
+//! collinear with the world frame) are non-traversable for endpoints and
+//! segments. Fixture packs and oracles remain in the facade.
 
 const EPSILON: f64 = 1e-9;
 
@@ -262,6 +266,8 @@ impl PolygonSearchRequest {
 ///
 /// Public fields are the static scene snapshot: world rectangle plus obstacle
 /// rings. Pathfinders and prepared maps treat geometry as immutable for a query.
+/// Prefer [`Self::validate_static`] / [`Self::validate`] before trusting a hand-
+/// built scene; constructors do not enforce invariants.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonScene {
     pub world_bounds: WorldBounds,

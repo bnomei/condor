@@ -1,7 +1,9 @@
 //! Private candidate for prepared portal-corner graphs in TRA* routing.
 //!
-//! It shares the ordinary navmesh algorithm tree and validation route. It is
-//! not implemented or supported yet and may be discarded without promotion.
+//! Shares the ordinary navmesh algorithm tree and validation route—not a
+//! separate experiment crate. Not implemented or supported; may be discarded
+//! without promotion. Public TRA* consumers use the waypoint-database policies
+//! in [`super::tra_star`].
 
 /// Implementation stub for exact navmesh portal-corner graph work.
 pub struct TRAStarPortalCornerGraphStub;

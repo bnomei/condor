@@ -17,7 +17,12 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// RSR pathfinder; room-symmetry pruning with weighted final path costing.
+/// Online [`Pathfinder`](crate::Pathfinder): Rectangular Symmetry Reduction (RSR).
+///
+/// Per-search room decomposition (no durable preprocess); searches perimeter/macro
+/// edges then materializes cardinal segments. Final path cost recomputes `traversal_cost`
+/// over steps. Prefer on large rectangular free spaces; falls back to Dijkstra on
+/// mismatched room-path costs.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RectangularSymmetryReduction;
 

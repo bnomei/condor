@@ -25,7 +25,11 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Preprocess builder that materializes cardinal jump stops for [`PreparedJpsPlus`].
+/// [`PreprocessedGridBuilder`](crate::PreprocessedGridBuilder) for cardinal JPS+.
+///
+/// Builds a durable jump table so queries avoid rescanning rays. Weighted cost model
+/// matches online [`super::jump_point_search::JumpPointSearch`]. Prefer for multi-query
+/// static grids; online JPS for one-shot or frequently edited maps.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct JpsPlusBuilder;
 
@@ -66,9 +70,10 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
     }
 }
 
-/// Static grid with precomputed cardinal jump tables for multi-query JPS+.
+/// Prepared map implementing [`PreparedGridSearch`](crate::PreparedGridSearch) for JPS+.
 ///
-/// Path costs match online [`JumpPointSearch`](crate::JumpPointSearch) on 4-way weighted packs.
+/// Immutable after preprocess. Path costs match online
+/// [`JumpPointSearch`](crate::JumpPointSearch) on 4-way weighted packs.
 #[derive(Debug, Clone)]
 pub struct PreparedJpsPlus {
     grid: Grid,

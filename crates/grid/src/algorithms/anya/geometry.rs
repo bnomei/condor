@@ -1,4 +1,7 @@
-//! Interval-only geometry for row-interval Anya.
+//! Interval geometry for the row-interval Anya candidate: keys, cones, flat spans.
+//!
+//! Independent of public Theta* LOS helpers except where sampling legality is
+//! intentionally shared. Used by [`super::successors`] and inspect-mode search.
 
 use std::cmp::Ordering;
 
@@ -14,7 +17,9 @@ use condor_core::Point2;
 /// Whether an interval state projects a flat span or a root cone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IntervalKind {
+    /// Open horizontal span visible from a co-row root (no cone projection).
     Flat,
+    /// Visibility cone from an off-row root through an interval on another row.
     Cone,
 }
 

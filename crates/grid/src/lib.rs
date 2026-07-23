@@ -1,7 +1,13 @@
-//! Grid-domain substrate for discrete pathfinding.
+//! Grid-domain owner crate for discrete pathfinding substrate.
 //!
-//! The public facade re-exports these types for compatibility while this crate
-//! owns their implementation.
+//! This domain crate owns the map model ([`Grid`]), discrete and any-angle search
+//! contracts ([`Pathfinder`], [`AnyAnglePathfinder`]), prepared / preprocessed
+//! multi-query maps, flow fields, hierarchical abstracts, MAPF starter surface,
+//! and incremental replanning traits. Algorithm implementations live under
+//! [`algorithms`]; root re-exports form the curated consumer surface that the
+//! public facade (`condor-pathfinding`) mirrors for compatibility.
+//!
+//! **Not** polygonal / navmesh routing — those live in sibling domain crates.
 
 #![forbid(unsafe_code)]
 

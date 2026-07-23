@@ -1,15 +1,18 @@
 //! Source-rooted shortest-path maps for repeated polygonal goal queries.
 //!
-//! Prep/query lifecycle for continuous free space with a **fixed source**:
+//! Prepared surface for continuous free space with a **fixed source** (not the
+//! online pair-search [`crate::continuous::PolygonPathfinder`] trait):
 //!
-//! 1. [`PolygonShortestPathMapBuilder::preprocess`] validates the source and
-//!    builds a prepared map (visibility-graph distances from that source).
+//! 1. [`PolygonShortestPathMapBuilder::preprocess`] validates the source via
+//!    [`PolygonScene::validate_source`](crate::polygonal::PolygonScene::validate_source)
+//!    and builds a prepared map (visibility-graph distances from that source).
 //! 2. [`PolygonShortestPathMap::query`] answers many goals without rebuilding
 //!    the source-rooted structure, stitching the best terminal vertex to the
 //!    goal with a final walkable segment.
 //!
-//! This lane is for many goals / one source. Arbitrary start–goal pairs still
-//! use online [`crate::PolygonPathfinder`] solvers.
+//! Cost and exactness match the online visibility-graph solver under the same
+//! free-space predicates. Arbitrary changing start–goal pairs still use online
+//! pathfinders; this API is many goals / one source only.
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 

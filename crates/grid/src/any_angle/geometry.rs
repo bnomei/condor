@@ -1,8 +1,10 @@
-//! Independent any-angle grid geometry for the exact oracle.
+//! Independent any-angle grid geometry for exact oracles and prepared graphs.
 //!
-//! This module does **not** call [`crate::any_angle::has_line_of_sight`] for
-//! legality decisions. Its retained-vertex graph is deliberately conservative:
-//! it preserves every in-bounds vertex until corner-only optimality is proven.
+//! Authority clipping LOS (`segment_is_legal`) and the independent sampling DDA
+//! predicate (`sampling_segment_is_legal`) both live here. Does **not** call
+//! public [`crate::any_angle::has_line_of_sight`] for legality decisions (that
+//! helper wraps the sampling predicate). Retained-vertex sets are deliberately
+//! conservative until corner-only optimality is fully proven.
 
 use std::cmp::Ordering;
 

@@ -1,9 +1,16 @@
-//! Generic search outcomes shared by Condor's domain crates.
+//! Shared search outcome shape used across Condor lanes.
+//!
+//! [`SearchOutcome`] separates **successful search computation** (`Found` /
+//! `NoPath`, both with stats) from **request validation**, which remains an
+//! outer `Result::Err` defined by each owner crate. Domain path and stats types
+//! implement [`SearchPathCost`] and [`SearchVisitStats`] so callers can read
+//! cost and visit effort without downcasting.
 
 /// Successful search computation, separate from request validation failures.
 ///
 /// `Found` and `NoPath` both carry stats so callers can compare effort even when
-/// no route exists. Domain-specific input validation remains in each owner crate.
+/// no route exists. Domain-specific input validation remains an outer `Err` in
+/// each owner crate.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SearchOutcome<P, S> {
@@ -51,6 +58,9 @@ impl<P, S> SearchOutcome<P, S> {
 }
 
 /// Path value that exposes the cost reported by its search domain.
+///
+/// Cost units and optimality claims are defined by the owning lane (grid
+/// traversal cost, Euclidean polyline length, etc.).
 pub trait SearchPathCost {
     /// Cost type used by this path family.
     type Cost;
@@ -60,6 +70,9 @@ pub trait SearchPathCost {
 }
 
 /// Search statistics that expose an algorithm-defined node-visit count.
+///
+/// "Node" meaning is algorithm-specific (expanded cells, graph vertices, taut
+/// path keys, …); values are comparable within one solver, not across lanes.
 pub trait SearchVisitStats {
     /// Returns the number of nodes visited by the search.
     fn visited_nodes(&self) -> usize;

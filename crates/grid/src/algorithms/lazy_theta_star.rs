@@ -21,7 +21,11 @@ use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 
-/// Any-angle pathfinder using lazy Theta* with deferred LOS checks.
+/// Online [`AnyAnglePathfinder`](crate::AnyAnglePathfinder) with deferred LOS (Lazy Theta*).
+///
+/// Same vertex grid and Euclidean cost model as [`super::theta_star::ThetaStar`]; parent
+/// chains are repaired at expansion when a popped vertex lacks LOS to its parent.
+/// Prefer when LOS is expensive relative to expansions; not a multi-query prepared map.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LazyThetaStar;
 

@@ -29,7 +29,11 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Curated dynamic-grid replanner (D* Lite name, LPA* state machine).
+/// Curated dynamic-grid [`GridReplanner`](crate::GridReplanner) (D* Lite product name).
+///
+/// Implementation reuses [`super::lifelong_planning_astar::LifelongPlanningAStar`]
+/// (`g`/`rhs` + priority queue). Cost model: per-cell `traversal_cost` on 4-connected
+/// edges with Manhattan keys. Prefer for discrete cell/cost updates between replans.
 pub struct DStarLite {
     replanner: LifelongPlanningAStar,
 }

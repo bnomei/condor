@@ -1,9 +1,13 @@
-//! Candidate stub for indexed lazy visibility graphs on exact polygonal scenes.
+//! Private not-ready candidate: indexed lazy visibility graph for exact scenes.
 //!
-//! This remains private until it is implemented and promoted through the
-//! ordinary geometry-family validation route.
+//! Not constructed, re-exported, or wired into the public polygonal surface.
+//! Remains private until implemented and promoted through the ordinary
+//! geometry-family validation route (not a separate experiment harness).
 
 /// Implementation stub for polygonal indexed lazy visibility search.
+///
+/// Metadata only: `CANDIDATE_ID` and `NEXT_STEP` support portfolio bookkeeping
+/// until a real online pathfinder exists.
 pub struct VisibilityGraphLazyIndexedStub;
 
 impl VisibilityGraphLazyIndexedStub {

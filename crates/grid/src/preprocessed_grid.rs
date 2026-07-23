@@ -1,21 +1,16 @@
-//! Neutral static-grid preprocess/query contracts.
+//! Neutral static-grid preprocess/query contracts (prepared grid lane).
 //!
-//! Build-once / query-many lane for static grids: a
-//! [`PreprocessedGridBuilder`] snapshots geometry (and optional indices) into a
-//! [`PreparedGridSearch`] map; callers then issue many [`SearchRequest`]s without
-//! re-binding a mutable [`Grid`].
+//! Build-once / query-many for static grids: a [`PreprocessedGridBuilder`]
+//! snapshots geometry (and optional indices) into a [`PreparedGridSearch`] map;
+//! callers issue many [`SearchRequest`]s without re-binding a mutable [`Grid`].
 //!
-//! The starter implementation [`StaticPreparedGridBuilder`] is deliberately a
-//! pass-through baseline: it owns an immutable grid clone, records build
-//! metadata, and delegates each query to online [`AStar`]. Heavier prepared
-//! algorithms (JPS+, subgoal graph, …) implement the same traits with real
-//! preprocess work.
+//! Starter: [`StaticPreparedGridBuilder`] is a pass-through baseline (clone +
+//! online A*). Heavier prepared algorithms (JPS+, subgoal graph, HPA* via the
+//! hierarchical bridge) implement the same traits with real preprocess work.
+//! Cost models follow the concrete algorithm named in metadata.
 //!
-//! Lifecycle:
-//!
-//! 1. `builder.preprocess(&grid)` → prepared map + [`PreprocessedGridMetadata`].
-//! 2. `map.search(request)` repeatedly on the snapshot.
-//! 3. Rebuild only when the underlying static grid changes.
+//! Lifecycle: `preprocess` → many `search` calls → rebuild only when the static
+//! grid changes.
 
 use crate::{
     AStar, Grid, HierarchicalGridBuildError, Pathfinder, Point,
@@ -268,8 +263,10 @@ mod tests {
         let astar_result = AStar.search(&grid, request).expect("request is valid");
 
         assert_eq!(prepared_result, astar_result);
-        assert!(prepared_result
-            .path()
-            .is_some_and(|path| prepared.grid().path_is_walkable(path.steps())));
+        assert!(
+            prepared_result
+                .path()
+                .is_some_and(|path| prepared.grid().path_is_walkable(path.steps()))
+        );
     }
 }

@@ -5,9 +5,13 @@
 //! `x`/`y` as zero-based indices into [`crate::Grid`] storage.
 
 /// A single grid cell address (`x` column, `y` row), zero-based.
+///
+/// Bounds are relative to a concrete [`crate::Grid`]; construction does not validate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Point {
+    /// Column index (increasing to the right in standard maps).
     pub x: usize,
+    /// Row index (increasing downward or upward depending only on map loaders).
     pub y: usize,
 }
 

@@ -1,8 +1,8 @@
 //! Exact polygonal pathfinder using topological fracture search (TFS).
 //!
-//! TFS is an online [`crate::PolygonPathfinder`] alternative to the visibility
-//! graph. Instead of materializing all-pairs visible edges, it expands a best-
-//! first frontier of **taut** free-space polylines:
+//! Online [`crate::continuous::PolygonPathfinder`] alternative to the visibility
+//! graph: no all-pairs edge materialization. Expands a best-first frontier of
+//! **taut** free-space polylines:
 //!
 //! 1. Start from the straight start→goal candidate (tautened against free space).
 //! 2. When the first obstructed segment collides with an obstacle, **fracture**
@@ -11,9 +11,9 @@
 //!    stop when a fully walkable taut path is dequeued.
 //!
 //! **Cost model**: Euclidean length of the taut polyline. **Exactness**: same
-//! free-space contract as [`crate::VisibilityGraph`] under scene geometry
-//! predicates. Often cheaper on sparse "pillar forest" scenes; denser all-pairs
-//! graphs can still win on many pack scenes.
+//! free-space contract as [`crate::visibility_graph::VisibilityGraph`]. Often
+//! cheaper on sparse pillar forests; denser all-pairs visibility graphs can
+//! still win on many pack scenes.
 //!
 //! Use [`TopologicalFractureSearch::inspect`] for expansion counters
 //! (keep/revert); plain [`PolygonPathfinder::search`] stays lean.

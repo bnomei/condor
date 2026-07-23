@@ -43,11 +43,14 @@ use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 
-/// Interpolated dynamic-grid replanner (Field D* product name).
+/// Interpolated [`InterpolatedGridReplanner`](crate::InterpolatedGridReplanner) (Field D* name).
 ///
-/// Fractional start/goal via [`InterpolatedSearchRequest`];
-/// cost model [`InterpolatedTraversalCostModel::CellLengthWeightedV0`](crate::InterpolatedTraversalCostModel::CellLengthWeightedV0).
-/// Returns fallback or partial paths when start–goal connectivity is lost.
+/// Fractional start/goal; cost model
+/// [`InterpolatedTraversalCostModel::CellLengthWeightedV0`](crate::InterpolatedTraversalCostModel::CellLengthWeightedV0)
+/// via cell-center Dijkstra with continuous segment costs. Also implements
+/// [`InterpolatedMovingGoalReplanner`](crate::InterpolatedMovingGoalReplanner).
+/// Returns partial/fallback paths when discrete connectivity is lost. Prefer for
+/// continuous endpoints on a discrete weighted grid; not exact Field D* literature form.
 pub struct FieldDStar {
     grid: Option<Grid>,
     request: Option<InterpolatedSearchRequest>,

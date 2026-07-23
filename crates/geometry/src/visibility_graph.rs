@@ -1,18 +1,18 @@
 //! Exact polygonal pathfinder using a visibility graph over scene vertices.
 //!
-//! [`VisibilityGraph`] is the online [`crate::continuous::PolygonPathfinder`] baseline for
-//! continuous free-space search. Each query:
+//! Online [`crate::continuous::PolygonPathfinder`] baseline for continuous free
+//! space: no prepared surface—the graph is rebuilt every query. Each search:
 //!
 //! 1. rejects non-walkable endpoints with typed errors;
 //! 2. builds nodes = `{start, goal}` ∪ obstacle vertices;
 //! 3. inserts undirected edges for every pair that passes
-//!    [`PolygonScene::segment_is_walkable`]
-//!    with Euclidean edge cost;
+//!    [`PolygonScene::segment_is_walkable`] with Euclidean edge cost;
 //! 4. runs Dijkstra from start to goal.
 //!
-//! There is no preprocess/query split: the graph is rebuilt per search. Equal
-//! cost to the topological-fracture solver under the scene geometry predicates;
-//! denser vertex sets pay more for all-pairs visibility tests.
+//! Optimal under Condor's `f64` / epsilon walkability predicates (same cost
+//! contract as TFS). Prefer TFS on sparse pillar forests; denser vertex sets
+//! pay more here for all-pairs visibility tests. For many goals from one fixed
+//! source, use [`crate::shortest_path_map`] instead of re-running this online.
 //!
 //! # Examples
 //!

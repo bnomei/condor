@@ -25,7 +25,11 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Incremental LPA* replanner for dynamic weighted grids (`g`/`rhs` + priority queue).
+/// Incremental LPA* [`GridReplanner`](crate::GridReplanner) for dynamic weighted grids.
+///
+/// Owns a grid copy and request; updates mark vertices, `replan` resumes the lazy
+/// heap. Backing engine for [`super::d_star_lite::DStarLite`]. Incomplete compute
+/// (iteration cap) forces a cold re-initialize — never reconstructs from non-converged state.
 pub struct LifelongPlanningAStar {
     initialized: bool,
     grid: Grid,

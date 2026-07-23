@@ -1,8 +1,12 @@
-//! Crate-private exact corner-visibility oracle for the any-angle grid lane.
+//! Crate-private exact corner-visibility oracles for the any-angle grid lane.
 //!
-//! This is the independent correctness authority for v0 Euclidean optimality on
-//! integer-grid vertices. It does not replace public [`crate::Anya`] (which still
-//! delegates to Theta*).
+//! [`AnyAngleVisibilityGraphOracle`] is the independent correctness authority for
+//! v0 Euclidean optimality on integer-grid vertices: retained corners, LOS edges,
+//! and deterministic Dijkstra. Public [`crate::Anya`] currently returns this
+//! supervisor result.
+//!
+//! [`AnyAngleSamplingReferenceOracle`] is a denser all-vertex reference using the
+//! sampling legality predicate for differential tests.
 
 use crate::{
     Grid,
@@ -53,7 +57,11 @@ impl AnyAngleOracleDiagnostics {
     }
 }
 
-/// Exact corner-visibility oracle (all-pairs graph, deterministic Dijkstra).
+/// Exact corner-visibility oracle (retained vertices, all-pairs LOS, Dijkstra).
+///
+/// Cost model: Euclidean edge length under authority `segment_is_legal`. One-shot
+/// per search (no durable preprocess); see [`crate::PreparedAnyAngleGrid`] for the
+/// build-once / query-many CSR form of the same graph.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AnyAngleVisibilityGraphOracle;
 

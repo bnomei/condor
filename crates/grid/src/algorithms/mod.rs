@@ -1,9 +1,17 @@
-//! Static and preprocessed grid search algorithms.
+//! Static, preprocessed, any-angle, and replanning grid algorithm implementations.
 //!
-//! This is the ordinary owner tree for mature grid algorithms and private
-//! candidates alike. Candidates remain unreexported until a separate promotion
-//! decision; they use the same library and integration validation routes as
-//! their mature family peers.
+//! Ordinary owner tree for mature solvers and private not-ready candidates.
+//! Candidates stay unreexported until a separate promotion decision; they use the
+//! same library and integration validation routes as their mature family peers
+//! (no experiment crate, feature, or harness route).
+//!
+//! Family map:
+//!
+//! - **Online [`Pathfinder`](crate::Pathfinder):** A*, BFS, bidirectional BFS, Dijkstra,
+//!   cardinal JPS, RSR
+//! - **Prepared / hierarchical:** JPS+, HPA*, subgoal graph
+//! - **Any-angle lane:** Theta*, Lazy Theta*, Anya (+ private visibility-graph oracles)
+//! - **Replanning:** D* Lite surface, LPA*, Field D* interpolated surface
 
 pub mod anya;
 pub mod astar;

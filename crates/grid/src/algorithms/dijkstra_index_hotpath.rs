@@ -1,9 +1,8 @@
-//! Private, not-ready index-native Dijkstra candidate for the ordinary weighted-grid family.
+//! Private not-ready candidate: index-native Dijkstra hotpath for weighted grids.
 //!
-//! This may be discarded later. It has no separate harness route and is validated
-//! only through the normal grid family gates.
+//! May be discarded later. No separate harness route; ordinary family gates only.
 
-/// Implementation stub for weighted-grid index-hotpath work.
+/// Stub for index-native neighbor traversal Dijkstra (not a public [`crate::Pathfinder`]).
 #[allow(
     dead_code,
     reason = "private candidate is intentionally retained until promotion or discard"

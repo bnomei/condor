@@ -1,12 +1,16 @@
 //! Converts a Condor [`Navmesh`] into a Polyanya triangle mesh.
 //!
-//! Boundary between Condor's convex-cell substrate and the external Polyanya
-//! solver: each cell is fan-triangulated from its centroid; portal endpoints are
-//! welded so adjacent cells share vertices; [`PolyanyaMeshAdapter::triangle_to_cell`]
-//! maps each output triangle back to its source cell index for corridor recovery.
+//! # Role
 //!
-//! This module does not pathfind. Callers build the adapter, convert to an
-//! external mesh, run Polyanya, then map triangle corridors back onto navmesh cells.
+//! Feature-gated boundary (`polyanya`) between Condor's convex-cell substrate
+//! and the external Polyanya solver. Each cell is fan-triangulated from its
+//! centroid; portal endpoints are welded so adjacent cells share vertices;
+//! [`PolyanyaMeshAdapter::triangle_to_cell`] maps each output triangle back to
+//! its source cell for corridor recovery after the external path returns.
+//!
+//! This module does **not** pathfind. The [`crate::Polyanya`] pathfinder builds
+//! the adapter, converts to an external mesh, runs Polyanya, then maps the
+//! triangle corridor back onto navmesh cells and funnels.
 
 use glam::Vec2;
 use polyanya::{Mesh as ExternalMesh, Trimesh};

@@ -1,14 +1,26 @@
 //! Build-once / query-many contracts for navmesh adjacency snapshots.
 //!
-//! A [`PreparedNavmeshBuilder`] clones a validated static [`Navmesh`] and indexes
-//! neighbors and portals for repeated lookup. Prepared maps are **immutable**:
-//! dynamic availability updates never patch them in place. When
-//! [`crate::DynamicNavmeshState::prepared_stale`] is set, discard the map and
-//! rebuild from a fresh [`crate::DynamicNavmeshState::materialize`] snapshot
-//! (see [`crate::DynamicPreparedNavmeshQuery`]).
+//! # Role
 //!
-//! Locate/query defaults delegate to the owned mesh; the value of preparation is
-//! O(1)/indexed neighbor and portal access for corridor search and pathfinders.
+//! This module is the **prepared substrate**, not a solver. A
+//! [`PreparedNavmeshBuilder`] clones a validated static [`Navmesh`] and indexes
+//! neighbors and portals for repeated lookup. Algorithm lanes (notably TRA* in
+//! [`crate::algorithms::tra_star`]) wrap these tables and add routing or
+//! waypoint-cache policy; they still rebuild through the same preprocess contract.
+//!
+//! # Immutability and dynamic updates
+//!
+//! Prepared maps are **immutable snapshots**. Dynamic availability never patches
+//! them in place. When [`crate::DynamicNavmeshState::prepared_stale`] is set,
+//! discard the map and rebuild from a fresh
+//! [`crate::DynamicNavmeshState::materialize`] snapshot (see
+//! [`crate::DynamicPreparedNavmeshQuery`]).
+//!
+//! # What preparation buys
+//!
+//! Locate/query defaults still delegate to the owned mesh. The value of
+//! preparation is indexed neighbor and portal access for corridor search and
+//! prepared pathfinders, plus a stable builder `name()` for reports.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -17,8 +29,10 @@ use crate::{Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2};
 
 /// Preprocesses a validated static navmesh into an immutable prepared map.
 ///
-/// Builders may add indexing, acceleration, or algorithm-specific caches; the
-/// starter [`StaticPreparedNavmeshBuilder`] only materializes adjacency tables.
+/// Builders may add indexing, acceleration, or algorithm-specific caches (TRA*
+/// waypoint databases). The starter [`StaticPreparedNavmeshBuilder`] only
+/// materializes adjacency tables. Callers must re-run preprocess after any mesh
+/// or availability change—maps are not updated in place.
 pub trait PreparedNavmeshBuilder {
     type Map: PreparedNavmesh;
 

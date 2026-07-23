@@ -10,11 +10,16 @@ use crate::point::Point;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PathBuildError {
+    /// `from_steps*` require at least one cell.
     #[error("paths must contain at least one point")]
     Empty,
 }
 
-/// Non-empty sequence of grid points with an associated traversal cost.
+/// Non-empty sequence of grid cells with an associated traversal cost.
+///
+/// Cost is hop-count (`from_steps`) or algorithm-supplied weighted cost
+/// (`from_steps_with_cost`). Paths do not validate adjacency on construction;
+/// callers use [`crate::Grid::path_is_walkable`] when geometry must be checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Path {
     steps: Vec<Point>,
@@ -22,7 +27,11 @@ pub struct Path {
 }
 
 impl Path {
-    /// Builds a path with cost equal to `steps.len() - 1`.
+    /// Builds a path with cost equal to `steps.len() - 1` (unit hop model).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathBuildError::Empty`] when `steps` is empty.
     pub fn from_steps(steps: Vec<Point>) -> Result<Self, PathBuildError> {
         if steps.is_empty() {
             return Err(PathBuildError::Empty);
@@ -31,7 +40,11 @@ impl Path {
         Ok(Self { steps, cost })
     }
 
-    /// Builds a path with an explicit traversal cost.
+    /// Builds a path with an explicit traversal cost (weighted solvers).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PathBuildError::Empty`] when `steps` is empty.
     pub fn from_steps_with_cost(steps: Vec<Point>, cost: usize) -> Result<Self, PathBuildError> {
         if steps.is_empty() {
             return Err(PathBuildError::Empty);

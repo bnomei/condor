@@ -14,7 +14,10 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Shortest hop-count pathfinder for uniform-cost 4-connected grids.
+/// Online [`Pathfinder`](crate::Pathfinder): unweighted 4-connected BFS.
+///
+/// Cost model: unit hop count; ignores `traversal_cost`. Optimal when hop cost is the
+/// metric. Prefer for unweighted connectivity; use A*/Dijkstra when cell costs vary.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Bfs;
 

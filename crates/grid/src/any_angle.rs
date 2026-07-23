@@ -1,7 +1,11 @@
-//! Runtime any-angle grid types and line-of-sight checks.
+//! Any-angle grid lane contracts: request/result types, pathfinder trait, LOS.
 //!
-//! Corpus parsing, fixtures, and baseline orchestration live in the harness;
-//! benchmark capture and reports live in the bench package.
+//! Continuous start/goal on a blocked [`Grid`] with Euclidean edge costs between
+//! mutually visible vertices. Online solvers ([`crate::ThetaStar`],
+//! [`crate::LazyThetaStar`], [`crate::Anya`]) implement [`AnyAnglePathfinder`];
+//! multi-query amortization uses [`crate::PreparedAnyAngleGrid`]. Geometry helpers
+//! and the exact oracle live under [`geometry`] and crate-private algorithm modules.
+//! Fixtures and capture live in the harness / bench packages.
 
 pub(crate) mod geometry;
 
@@ -15,9 +19,13 @@ use crate::{
 };
 
 /// Start and goal endpoints for an any-angle grid search.
+///
+/// Validity (grid-aligned free vertices) is checked at search time, not construction.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AnyAngleSearchRequest {
+    /// Continuous-space start (canonicalized to a grid vertex at search time).
     pub start: Point2,
+    /// Continuous-space goal (canonicalized to a grid vertex at search time).
     pub goal: Point2,
 }
 
@@ -122,9 +130,13 @@ impl AnyAnglePath {
     }
 }
 
-/// Counters produced by an any-angle search.
+/// Work counters from an any-angle search (algorithm-defined node visits).
+///
+/// Semantics of `visited_nodes` vary by solver (vertex pops vs interval states vs
+/// settled VG nodes) and must not be compared across algorithms without care.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct AnyAngleSearchStats {
+    /// Nodes the solver counts as expanded or settled (see algorithm docs).
     pub visited_nodes: usize,
 }
 
@@ -183,10 +195,12 @@ impl SearchVisitStats for AnyAngleSearchStats {
     }
 }
 
-/// Any-angle grid pathfinding algorithm entrypoint.
+/// Online any-angle algorithm entrypoint for static blocked grids.
 ///
-/// Search uses continuous coordinates on a blocked [`Grid`] with Euclidean edge
-/// costs between mutually visible points ([`has_line_of_sight`]).
+/// Implementations search continuous coordinates with Euclidean edge costs between
+/// mutually visible points (v0 no-corner-cut LOS, e.g. [`has_line_of_sight`]).
+/// Invalid endpoints return [`AnyAngleSearchError`]; unreachable but valid endpoints
+/// return [`SearchOutcome::NoPath`]. Prefer prepared any-angle for repeated queries.
 pub trait AnyAnglePathfinder {
     /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;

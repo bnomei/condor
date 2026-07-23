@@ -1,6 +1,10 @@
-//! Shared cross-domain types extracted from the monolithic runtime crate.
+//! Neutral cross-domain primitives shared by Condor owner crates.
 //!
-//! This crate intentionally starts narrow; only neutral primitives move here.
+//! Holds only lane-agnostic types: continuous [`Point2`] and the search outcome
+//! surface in [`search`]. Domain algorithms, scene geometry, grids, and prepared
+//! builders stay in their owner crates. The facade re-exports selected items;
+//! consumers should prefer `condor` over depending on this crate directly unless
+//! they are implementing a domain crate.
 
 #![forbid(unsafe_code)]
 
@@ -8,7 +12,10 @@ pub mod search;
 
 pub use search::{SearchOutcome, SearchPathCost, SearchVisitStats};
 
-/// Continuous 2D point in world coordinates.
+/// Continuous 2D point in world / scene coordinates (not grid cells).
+///
+/// Shared by polygonal free-space, any-angle continuous, and navmesh surfaces.
+/// Equality is exact `f64` bit identity; geometry epsilon lives in domain crates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point2 {
     pub x: f64,

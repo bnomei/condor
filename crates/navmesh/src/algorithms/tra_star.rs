@@ -1,12 +1,52 @@
-//! Navmesh prepared-routing lane: TRA* builders and waypoint-cache policy surfaces.
+//! Prepared-routing lane: TRA* builders and waypoint-database policy surfaces.
 //!
-//! Lifecycle: each `*Builder` implements [`PreparedNavmeshBuilder`] and produces a prepared map
-//! that implements [`PreparedNavmesh`] plus a local `search` entry. Base TRA* routes via cell
-//! corridor + funnel string-pull; waypoint-database variants only change how portal midpoints are
-//! cached between queries. Curated portfolio navmesh recommendation and policy-profile knobs live here.
+//! # Surface (prepared, not static pathfinder)
 //!
-//! Cost model: Euclidean segment length over funnel-pulled [`PolygonPath`] waypoints
-//! (no per-cell weights).
+//! TRA* is **not** a [`NavmeshPathfinder`](crate::NavmeshPathfinder). Every public
+//! entry is a [`PreparedNavmeshBuilder`](crate::PreparedNavmeshBuilder) that
+//! clones a validated static [`Navmesh`](crate::Navmesh), indexes adjacency (via
+//! [`StaticPreparedNavmesh`](crate::StaticPreparedNavmesh)), and returns an
+//! immutable map with a local `search` method. Use this lane when many queries
+//! share one mesh; use channel search / TA* / Polyanya for independent one-shots.
+//!
+//! **Dynamic availability**: builders never read
+//! [`DynamicNavmeshState`](crate::DynamicNavmeshState). When cells or portals
+//! toggle, materialize a new static mesh and re-`preprocess` (or run
+//! [`DynamicPreparedNavmeshQuery`](crate::DynamicPreparedNavmeshQuery) for the
+//! connectivity rebuild helper). Prepared waypoint caches are discarded with the
+//! old map—there is no incremental repair.
+//!
+//! # Builder lifecycle
+//!
+//! 1. Hold a validated static [`Navmesh`](crate::Navmesh) (or materialization).
+//! 2. Call `Builder::preprocess` → `Prepared*` map (or `Prepared*::builder()`).
+//! 3. Call `prepared.search(query)` repeatedly until the underlying mesh changes.
+//! 4. On mesh or availability change, drop the map and preprocess again.
+//!
+//! # Routing core (shared)
+//!
+//! All variants run the same geometric pipeline: connectivity precheck → prepared
+//! neighbor BFS corridor → portal chain → midpoint **seed policy** → funnel
+//! string-pull → walkability. Cost is Euclidean segment length over the funnelled
+//! [`PolygonPath`](crate::PolygonPath) (no per-cell weights). Seed policy is the
+//! only intentional difference between variants.
+//!
+//! # Waypoint-database policy ladder
+//!
+//! | Surface | Seed / cache policy |
+//! | --- | --- |
+//! | [`TRAStarBuilder`] / [`PreparedTRAStar`] | Default midpoints each query (no DB) |
+//! | [`TRAStarPortalTransitionCacheBuilder`] | Eager directed `(from,to)` midpoint table |
+//! | [`TRAStarWaypointDatabaseStaticBuilder`] | Eager per-cell waypoint lists |
+//! | [`TRAStarWaypointDatabaseLazyQueryBuilder`] | Scratch map per query; no retention |
+//! | [`TRAStarWaypointDatabaseAdaptiveLruBuilder`] | Single-tier recency LRU across queries |
+//! | [`TRAStarWaypointDatabaseTwoTierLruBuilder`] | Probation → protected segmented LRU |
+//! | [`TRAStarWaypointDatabaseCostAwareEvictionBuilder`] | Cost-weighted eviction signals |
+//! | Fixed admission / promotion / demotion builders | Threshold + hit-count + overflow rules |
+//! | [`TRAStarWaypointDatabasePolicyProfileBuilder`] | Named curated bundle (v1) |
+//!
+//! Portfolio recommendation for exact prepared navmesh routing points at base
+//! [`TRAStarBuilder`]; policy variants are for cache-behavior evidence and knobs.
 //!
 //! # Examples
 //!
@@ -45,7 +85,10 @@ const COST_AWARE_EVICTION_WEIGHT: f64 = 0.35;
 const FIXED_ADMISSION_COST_THRESHOLD: f64 = 2.5;
 const FIXED_PROMOTION_RULE_HITS: usize = 2;
 
-/// Curated navmesh preprocess builder for base TRA* (corridor + funnel, no waypoint DB).
+/// Base TRA* preprocess: adjacency snapshot + corridor/funnel search, no waypoint cache.
+///
+/// Default prepared surface for multi-query exact-style routing on a static mesh.
+/// Prefer this unless a specific midpoint-cache policy is required.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarBuilder;
 
@@ -62,9 +105,10 @@ impl PreparedNavmeshBuilder for TRAStarBuilder {
     }
 }
 
-/// Prepared base TRA* map wrapping a [`StaticPreparedNavmesh`].
+/// Immutable prepared TRA* map wrapping a [`StaticPreparedNavmesh`].
 ///
-/// Multi-query navmesh surface: preprocess once, then call [`PreparedTRAStar::search`] per query.
+/// Preprocess once, then [`Self::search`] per query. Drop and rebuild when the
+/// source mesh or availability overlay changes; this type is not patched in place.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStar {
     prepared: StaticPreparedNavmesh,
@@ -81,6 +125,14 @@ impl PreparedTRAStar {
     #[must_use]
     pub fn prepared_navmesh(&self) -> &StaticPreparedNavmesh {
         &self.prepared
+    }
+
+    /// Routes with default portal-midpoint seeds and funnel string-pull.
+    ///
+    /// Same connectivity and walkability errors as static pathfinders; found vs
+    /// no-path are both successful outcomes with visit stats.
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        search_with_midpoint_seed(self, query, default_midpoint_seed)
     }
 }
 
@@ -106,14 +158,10 @@ impl PreparedNavmesh for PreparedTRAStar {
     }
 }
 
-impl PreparedTRAStar {
-    /// Routes with default portal-midpoint seeds and funnel string-pull.
-    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, default_midpoint_seed)
-    }
-}
-
-/// Preprocess builder that eagerly caches directed portal midpoints for funnel seeds.
+/// Eager directed portal-midpoint table built at preprocess (no eviction).
+///
+/// Materializes every `(from_cell, to_cell)` midpoint once; query seeds the funnel
+/// from that table. Use when the full transition set fits memory and must stay hot.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarPortalTransitionCacheBuilder;
 
@@ -215,7 +263,7 @@ impl PreparedTRAStarPortalTransitionCache {
     }
 }
 
-/// Preprocess builder for an eager static portal-midpoint waypoint database.
+/// Eager per-cell portal-midpoint waypoint lists (full static database, no eviction).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseStaticBuilder;
 
@@ -234,7 +282,9 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseStaticBuilder {
     }
 }
 
-/// Preprocess builder for per-query lazy midpoint computation (no cross-query retention).
+/// Per-query lazy midpoints only—scratch storage discarded after each `search`.
+///
+/// Useful as a no-retention baseline against LRU / static DB policies.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseLazyQueryBuilder;
 
@@ -253,7 +303,7 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseLazyQueryBuilder {
     }
 }
 
-/// Preprocess builder for a capacity-bounded single-tier LRU of portal midpoints.
+/// Capacity-bounded single-tier LRU of portal midpoints across queries (recency only).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseAdaptiveLruBuilder;
 
@@ -273,7 +323,7 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseAdaptiveLruBuilder {
     }
 }
 
-/// Preprocess builder for a two-tier (probation/protected) midpoint LRU.
+/// Two-tier probation/protected midpoint LRU; first hit promotes into protected.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseTwoTierLruBuilder;
 
@@ -293,26 +343,34 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseTwoTierLruBuilder {
     }
 }
 
-/// Preprocess builder for cost-weighted LRU eviction of portal midpoints.
+/// Cost-weighted eviction of cached midpoints (recency blended with low-cost bias).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseCostAwareEvictionBuilder;
 
-/// Preprocess builder that admits midpoints only above a fixed transition-cost threshold.
+/// Retain midpoints only when portal segment cost meets a fixed admission threshold.
+///
+/// Below-threshold midpoints still seed the current query; they are not stored.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder;
 
-/// Preprocess builder that promotes probation midpoints after a fixed hit count.
+/// Fixed admission threshold plus multi-hit promotion from probation to protected.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseFixedPromotionRuleBuilder;
 
-/// Preprocess builder that demotes protected midpoints under a fixed overflow policy.
+/// Fixed admission + promotion, with protected overflow that **evicts** (not demotes).
+///
+/// Differs from two-tier demotion: least-recent protected entries leave the cache.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseFixedDemotionRuleBuilder;
 
-/// Named admission / promotion / demotion parameter bundle for the policy-profile lane.
+/// Named admission / promotion / demotion parameter bundle for the curated policy lane.
+///
+/// Prefer [`TRAStarWaypointDatabasePolicyProfileBuilder`] over composing fixed-rule
+/// builders by hand when the portfolio needs a single stable algorithm id.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum TRAStarWaypointDatabasePolicyProfile {
-    /// v1 fixed thresholds: admission cost `2.5`, promotion after `2` probation hits.
+    /// v1 fixed thresholds: admission cost `2.5`, promotion after `2` probation hits,
+    /// protected overflow evicts least-recent protected.
     #[default]
     V1,
 }
@@ -343,7 +401,9 @@ impl TRAStarWaypointDatabasePolicyProfile {
     }
 }
 
-/// Preprocess builder bound to a [`TRAStarWaypointDatabasePolicyProfile`].
+/// Preprocess builder that materializes a named [`TRAStarWaypointDatabasePolicyProfile`].
+///
+/// Stable `name()` comes from the profile (e.g. policy-profile-v1), not a generic builder id.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabasePolicyProfileBuilder {
     profile: TRAStarWaypointDatabasePolicyProfile,

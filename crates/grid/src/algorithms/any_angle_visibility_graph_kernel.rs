@@ -1,4 +1,8 @@
 //! Shared visibility-graph storage and deterministic Dijkstra for any-angle oracles.
+//!
+//! CSR adjacency ([`VisibilityGraphCsr`]), all-pairs build helpers, collinear elision,
+//! and overlay-capable Dijkstra used by the one-shot corner oracle and
+//! [`crate::PreparedAnyAngleGrid`]. Not a public consumer entrypoint.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;

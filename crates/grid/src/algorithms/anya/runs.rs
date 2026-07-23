@@ -1,4 +1,8 @@
-//! Maximal open horizontal runs and per-vertex occupancy access.
+//! Maximal open horizontal runs on grid vertex rows for interval Anya.
+//!
+//! [`RowRunIndex`] materializes, per horizontal vertex row `0..=height`, the
+//! contiguous open spans that interval states project onto. Built once per
+//! inspect-mode search; not retained across public oracle-supervised searches.
 
 use crate::{
     Grid,
@@ -6,10 +10,12 @@ use crate::{
 };
 use condor_core::Point2;
 
-/// One maximal open interval on a horizontal grid row.
+/// One maximal open interval on a horizontal grid vertex row.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RowRun {
+    /// Inclusive left endpoint in continuous x (grid vertex coordinate).
     pub left: f64,
+    /// Inclusive right endpoint in continuous x (grid vertex coordinate).
     pub right: f64,
 }
 
