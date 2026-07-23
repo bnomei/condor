@@ -1,4 +1,14 @@
-//! Structured load errors for manifests, fixtures, story packs, and related artifacts.
+//! Root-owned structured load errors for manifests, fixtures, story packs, and related artifacts.
+//!
+//! # Ownership
+//!
+//! This module is **root-owned** on the public facade (not a re-export from an
+//! owner crate). Domain build errors it wraps (`GridBuildError`,
+//! `PolygonValidationError`, `NavmeshValidationError`, …) remain owned by their
+//! domain crates; this layer only unifies loader boundaries for facade-facing
+//! artifact APIs such as polygon scene packs.
+//!
+//! # Layers
 //!
 //! Loading surfaces errors at two layers:
 //! - [`ArtifactLoadError`] is the **public load boundary**: which artifact family failed
@@ -9,7 +19,11 @@
 //! Prefer matching on the load-boundary family at API edges, then drill into
 //! `ArtifactDataError::Contract` / [`ArtifactContractError::kind`] for stable
 //! machine-readable categories without string-parsing display text.
+//!
+//! Gated by the `polygonal` feature (and whatever domain features the nested
+//! source variants require).
 
+use crate::polygonal::PolygonValidationError;
 #[cfg(feature = "grid")]
 use crate::{FlowFieldBuildError, GridBuildError, GridEditError, GridSearchError};
 #[cfg(feature = "navmesh")]
@@ -17,7 +31,6 @@ use crate::{
     PreparedNavmeshBuildError,
     navmesh::{DynamicNavmeshError, NavmeshValidationError},
 };
-use crate::polygonal::PolygonValidationError;
 
 /// Concrete parser, I/O, validation, or materialization failure behind a loader.
 ///

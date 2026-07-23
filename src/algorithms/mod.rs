@@ -1,38 +1,46 @@
-//! Pathfinding algorithm implementations, grouped by search contract.
+//! Algorithm taxonomy re-exported from owner crates, grouped by search contract.
+//!
+//! # Ownership
+//!
+//! Implementations live in owner crates (`condor-pathfinding-grid`,
+//! `condor-pathfinding-navmesh`). This module is a **documentation and path
+//! taxonomy** on the public facade: feature-gated re-exports only, no local
+//! solver bodies. Prefer crate-root imports for application code; use this
+//! module when browsing rustdoc by lane.
 //!
 //! # Lanes
 //!
-//! - **Static grid** ([`Pathfinder`](crate::Pathfinder)): [`astar`],
+//! - **Static grid** ([`crate::Pathfinder`]): [`astar`],
 //!   [`dijkstra`], [`bfs`],
 //!   [`bidirectional_bfs`],
 //!   [`jump_point_search`],
-//!   [`rectangular_symmetry_reduction`]
-//! - **Any-angle** ([`AnyAnglePathfinder`](crate::AnyAnglePathfinder)):
+//!   [`rectangular_symmetry_reduction`];
+//!   shared cardinal-JPS helpers in [`jps_cardinal`]
+//! - **Any-angle** ([`crate::AnyAnglePathfinder`]):
 //!   [`theta_star`], [`lazy_theta_star`],
 //!   [`anya`]
-//! - **Navmesh** ([`NavmeshPathfinder`](crate::NavmeshPathfinder)): [`channel_search`],
+//! - **Navmesh** ([`crate::NavmeshPathfinder`]): [`channel_search`],
 //!   [`ta_star`]; prepared [`tra_star`] builders
 //! - **Preprocessed grid**: [`hpastar`], [`subgoal_graph`], [`jps_plus`]
-//! - **Dynamic replanning** ([`GridReplanner`](crate::GridReplanner)):
+//! - **Dynamic replanning** ([`crate::GridReplanner`]):
 //!   [`lifelong_planning_astar`],
 //!   [`d_star_lite`]
-//! - **Interpolated replanning** ([`InterpolatedGridReplanner`](crate::InterpolatedGridReplanner)):
+//! - **Interpolated replanning** ([`crate::InterpolatedGridReplanner`]):
 //!   [`field_d_star`]
 //!
 //! # Cost-model split
 //!
-//! Per-cell `traversal_cost` applies to grid [`Pathfinder`](crate::Pathfinder) solvers except
+//! Per-cell `traversal_cost` applies to grid [`crate::Pathfinder`] solvers except
 //! [`bfs`] and [`bidirectional_bfs`], which count
 //! unit hops. [`hpastar`] rejects non-uniform weights at preprocess.
 //! JPS and RSR sum `traversal_cost` along cardinal segments but prune with Manhattan geometry.
 //! Any-angle and navmesh lanes use Euclidean segment length.
 //!
-//! ## Consumer imports
+//! # Consumer imports
 //!
-//! This module is a taxonomy for generated API documentation. Application code
-//! should normally import endorsed algorithms from the crate root, for example
-//! `use condor::{AStar, Grid, Pathfinder};`, rather than depending on this
-//! module's internal grouping.
+//! Endorsed solvers are re-exported at the crate root, for example
+//! `use condor::{AStar, Grid, Pathfinder};`. [`crate::SolverPortfolio`] maps
+//! problem models to the current recommended public entrypoints.
 
 #[cfg(feature = "navmesh")]
 pub use condor_navmesh::algorithms::channel_search;

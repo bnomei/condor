@@ -1,10 +1,15 @@
-//! Polygon scene pack loading and oracle validation.
+//! Polygonal scene types (re-export) plus root-owned embedded pack loaders.
 //!
-//! [`condor_geometry`] owns the polygon-scene runtime substrate. This
-//! transitional facade module owns only the embedded pack kinds, manifests,
-//! loaders, and pack-specific oracle validation while their adapter is reduced.
+//! # Ownership
 //!
-//! ## Geometry contracts
+//! | Surface | Owner |
+//! | --- | --- |
+//! | Geometry substrate (`Point2`, `Polygon`, `PolygonScene`, …) | `condor-pathfinding-geometry` (`condor_geometry`) |
+//! | Exact / continuous solvers (`VisibilityGraph`, `ContinuousShortestPathMap`, …) | geometry crate; re-exported at crate root under `polygonal` |
+//! | Embedded pack kinds, TOML manifests, loaders, oracle validation | **this facade module** (root-owned adapter) |
+//! | Structured load errors | [`crate::error`] (root-owned) |
+//!
+//! # Geometry contracts
 //!
 //! - [`PolygonScene::is_walkable`]: a point is inside world bounds and not strictly
 //!   inside any obstacle interior. Obstacle boundary points (non-sealed) count
@@ -16,11 +21,11 @@
 //!   [`PolygonScene::validate`] / `validate_source` / `validate_goal` even when
 //!   they pass the looser point predicate used by some online checks.
 //!
-//! ## Pack validation
+//! # Pack validation
 //!
 //! Geometry validates bounds, simple polygons, and endpoint traversability.
-//! Fixture loaders then enforce their pack oracles (exact path cost or
-//! structural no-path proofs) against that runtime geometry.
+//! Facade loaders then enforce pack oracles (exact path cost or structural
+//! no-path proofs) against that runtime geometry via [`ArtifactLoadError`].
 
 use serde::Deserialize;
 

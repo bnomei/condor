@@ -1,13 +1,23 @@
-//! Curated recommendation surface for Condor's endorsed public solver entrypoints.
+//! Root-owned recommendation catalog for Condor's endorsed public solver entrypoints.
 //!
-//! First stop for external users mapping a problem model to the current
-//! recommended public surface. This is a **compile-time catalog**, not a
-//! universal runtime dispatch layer: [`SolverPortfolio::recommend`] always
-//! returns a static row; solvers are still invoked through their own traits
-//! (`Pathfinder`, `GridReplanner`, `InterpolatedGridReplanner`, etc.).
+//! # Ownership
 //!
-//! Productization metadata is maintained by the developer bench package; this
-//! crate owns only the stable, dependency-free recommendation catalog.
+//! **Root-owned** on the public facade: no owner-crate dependency. Productization
+//! metadata and capture reports live in the developer bench package; this module
+//! is the stable, dependency-free catalog consumers and docs can rely on.
+//!
+//! # Contract
+//!
+//! First stop for mapping a problem model ([`SolverUseCase`]) to the current
+//! recommended public surface ([`SolverSurface`]). This is a **compile-time
+//! catalog**, not runtime dispatch:
+//!
+//! - [`SolverPortfolio::recommend`] always returns a static catalog row.
+//! - Solvers are still invoked through their own traits and builders
+//!   (`Pathfinder`, `GridReplanner`, `InterpolatedGridReplanner`,
+//!   `PreparedNavmeshBuilder`, …).
+//! - [`SolverRecommendationStatus::UseNow`] vs [`SolverRecommendationStatus::Watch`]
+//!   signals public readiness of the surface, not algorithmic correctness.
 //!
 //! # Examples
 //!
@@ -78,23 +88,27 @@ impl SolverRecommendationStatus {
 }
 
 /// Named public surface recommended for a given [`SolverUseCase`].
+///
+/// Each variant names a **documented crate-root entrypoint** (type or builder),
+/// not a runtime handle. Pair with [`SolverSurface::integration_surface`] for
+/// the trait or workflow consumers should implement against.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SolverSurface {
-/// Grid search via the public `AStar` surface.
+    /// Grid search via the public `AStar` surface.
     AStar,
-/// Weighted grid search via the public `Dijkstra` surface.
+    /// Weighted grid search via the public `Dijkstra` surface.
     Dijkstra,
-/// Dynamic grid replanning via the public `DStarLite` surface.
+    /// Dynamic grid replanning via the public `DStarLite` surface.
     DStarLite,
-/// Any-angle grid search via the public `Anya` surface.
+    /// Any-angle grid search via the public `Anya` surface.
     Anya,
-/// Exact polygonal search via the public `VisibilityGraph` surface.
+    /// Exact polygonal search via the public `VisibilityGraph` surface.
     VisibilityGraph,
-/// Repeated polygonal queries via the public `ContinuousShortestPathMap` surface.
+    /// Repeated polygonal queries via the public `ContinuousShortestPathMap` surface.
     ContinuousShortestPathMap,
-/// Exact navmesh routing via the public `TRAStarBuilder` surface.
+    /// Exact navmesh routing via the public `TRAStarBuilder` surface.
     TRAStarBuilder,
-/// Interpolated dynamic replanning via the public `FieldDStar` surface.
+    /// Interpolated dynamic replanning via the public `FieldDStar` surface.
     FieldDStar,
 }
 

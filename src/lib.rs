@@ -5,17 +5,31 @@
 //! polygonal scenes, repeated polygonal queries, navmesh routing, and
 //! replanning lanes.
 //!
+//! The published package is `condor-pathfinding`; the Rust library name is
+//! `condor`. This crate is the **public facade**: it curates feature-gated
+//! re-exports from owner crates (`core`, `geometry`, `grid`, `navmesh`) and
+//! owns a small set of root contracts ([`solver_portfolio`], polygonal pack
+//! adapters, artifact error types). Application code should depend on `condor`,
+//! not on implementation crates directly.
+//!
 //! Start with [`SolverPortfolio`] if you want the current recommended surface
 //! for a problem model, then move to the concrete solver or workflow type for
-//! that model.
+//! that model. Project support catalogs, capture reports, and readiness
+//! checklists live outside this curated import surface.
 //!
-//! Project support catalogs, capture reports, and readiness checklists live in
-//! their modules rather than the crate-root import surface.
+//! # Features
+//!
+//! | Feature | Surface |
+//! | --- | --- |
+//! | `grid` | Grids, static search, any-angle, preprocessed grids, MAPF, replanning |
+//! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
+//! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
+//! | `polyanya` | Optional Polyanya router (implies `navmesh`) |
+//! | `full` | All of the above (**default**) |
 //!
 //! # Add Condor to an application
 //!
-//! The Cargo package is `condor-pathfinding`; the Rust library is named
-//! `condor`. Give the dependency that library name so application code can use
+//! Give the dependency the library name so application code can use
 //! `condor::{AStar, Grid, ...}` directly:
 //!
 //! ```toml
@@ -24,9 +38,7 @@
 //! ```
 //!
 //! Omit the feature settings when you want Condor's complete curated surface;
-//! `full` is the default. Depend on the root `condor` library for application
-//! code rather than importing an implementation crate such as
-//! `condor-pathfinding-grid` directly.
+//! `full` is the default.
 //!
 //! # Examples
 //!
