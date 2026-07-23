@@ -1,7 +1,8 @@
 //! Keyboard navigation state over a frozen [`CondorLabModel`] snapshot.
 //!
-//! Pure selection indices for the condor-lab TUI (and any host that wants the
+//! Pure selection indices for the Condor Lab TUI (and any host that wants the
 //! same focus model). Does not mutate catalog sources or touch the filesystem.
+//! Keep I/O and terminal ownership in [`crate::tui`].
 
 use super::{CondorLabDetail, CondorLabModel, CondorLabRow, CondorLabSection};
 

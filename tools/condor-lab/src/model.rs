@@ -1,8 +1,9 @@
 //! Read-only catalog snapshot that backs Condor Lab sections and rows.
 //!
-//! Materialized once from portfolio, scorecard, progress tracker, atlas, and
-//! stability APIs so the TUI never re-queries live loaders mid-session. The only
-//! fallible path is community-atlas scenario indexing (embedded pack load).
+//! Materialized once from portfolio, scorecard, progress tracker, consumer surface,
+//! atlas, and stability APIs so the TUI never re-queries live loaders mid-session.
+//! The only fallible path is community-atlas scenario indexing (embedded pack load).
+//! Section builders map bench catalog rows into lab presentation shapes only.
 
 use std::error::Error;
 
@@ -11,8 +12,8 @@ use condor_bench::{
     benchmark_scorecard::{BenchmarkScorecard, BenchmarkScorecardRow},
     community_benchmark_atlas::CommunityBenchmarkAtlas,
     consumer_surface_index::ConsumerSurfaceIndex,
-    stability_matrix::StabilityMatrix,
     solver_portfolio::SolverPortfolioCatalog,
+    stability_matrix::StabilityMatrix,
 };
 
 /// Owned read-only snapshot of all Condor Lab sections and rows.

@@ -1,4 +1,8 @@
-//! Read-only **condor-lab** binary: TUI browser or `--summary` plain-text dump.
+//! Read-only **condor-lab** binary: full-screen TUI browser or `--summary` plain-text dump.
+//!
+//! Default (no args) builds [`CondorLabModel::from_catalogs`] and enters the TUI. `--summary`
+//! prints the same snapshot as deterministic grouped text for scripting. No network, no
+//! Criterion, no artifact writes.
 
 use std::{env, error::Error, process::ExitCode};
 
