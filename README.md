@@ -71,6 +71,27 @@ Root examples intentionally use the facade exactly as downstream callers do.
 The public API is split by problem model. Grid, polygonal, and navmesh
 algorithms do not share one universal trait.
 
+### Add Condor
+
+The Cargo package is `condor-pathfinding`; its Rust library is `condor`. For a
+grid-only application, name the dependency after the library and enable only
+the grid surface:
+
+```toml
+[dependencies]
+condor = { package = "condor-pathfinding", version = "0.4.0", default-features = false, features = ["grid"] }
+```
+
+Then import the curated public API from `condor`:
+
+```rust
+use condor::{AStar, Grid, Pathfinder};
+```
+
+Omit the feature settings when you want the default complete public surface.
+Application code should depend on `condor`, not directly on implementation
+crates such as `condor-pathfinding-grid`.
+
 ### Grid Example
 
 ```rust

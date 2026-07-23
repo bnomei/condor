@@ -1,5 +1,23 @@
 # Repository Agent Instructions
 
+## Public consumer contract
+
+- The published Cargo package is `condor-pathfinding`; its Rust library name
+  is `condor` (`[lib] name = "condor"`). Consumer documentation and examples
+  should therefore use a dependency alias such as
+  `condor = { package = "condor-pathfinding", ... }` and imports such as
+  `use condor::{AStar, Grid, Pathfinder};`.
+- Treat root `src/` as the curated consumer facade and its small set of
+  root-owned public contracts. Do not put algorithm implementations there or
+  tell consumers to import owner crates directly.
+- Keep runtime algorithms and private not-yet-ready candidates beside their
+  mature family in the owning crate. They use the normal family test/capture
+  routes; do not create an experiment crate, feature, fixture, or harness
+  route for a candidate.
+- When changing the consumer surface, keep `README.md`, crate-level rustdoc in
+  `src/lib.rs`, and caller examples aligned with the actual manifest features
+  and public imports.
+
 ## Rust Hygiene
 
 Before handing work back, agents must run these commands from the repository root:
