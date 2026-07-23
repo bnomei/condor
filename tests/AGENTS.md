@@ -1,23 +1,35 @@
 # Root product-surface tests
 
-This directory tests the published `condor` consumer facade. It is not an
-algorithm, fixture, benchmark, oracle, or capture-test home.
+## Mission
 
-- Keep all root integration coverage under the explicit `product_surface`
-  target in `tests/product_surface.rs` and its private modules in
-  `tests/product_surface/`.
-- Test only consumer-facing contracts: crate-root and documented compatibility
-  imports, owner-type identity, feature-gated public paths, quickstarts, and
-  the public `SolverPortfolio` surface.
-- Consumers depend on Cargo package `condor-pathfinding` and import Rust crate
-  `condor`; root tests should exercise that same `condor::{...}` API rather
-  than importing implementation crates as their primary route.
-- Put algorithm behavior with its owner: runtime/source tests in the owning
-  crate, shared fixture conformance in `dev/condor-harness`, and capture or
-  report evidence in `dev/condor-bench`.
-- Do not add fixture files, `#[path]` links to owner-domain tests, artifact
-  assertions, candidate-specific routes, or another root integration target.
+Verify the published `condor` facade exactly as a downstream application uses it.
 
-The Cargo target is explicitly declared in the root manifest because
-`autotests = false`; use the existing `product_surface` route for any valid
-root-facade coverage.
+## Scope
+
+The explicit `product_surface` target in `tests/product_surface.rs` and its
+private modules cover public imports, owner-type identity, quickstarts, and
+`SolverPortfolio` contracts.
+
+## Do
+
+- Exercise documented `condor::{...}` imports and frozen compatibility paths.
+- Add valid root coverage to an existing `tests/product_surface/` module.
+
+## Do not
+
+- Do not add algorithm behavior, fixtures, artifacts, or candidate routes here.
+- Do not path-link owner-domain tests or add another root integration target.
+
+## Validation
+
+Use `just test-product-surface` and `just clippy-target product_surface`.
+
+## Related
+
+`Cargo.toml`, `tests/product_surface.rs`, `src/AGENTS.md`, `examples/`, and
+`README.md` define this consumer contract.
+
+## Escalate when
+
+The requested assertion belongs to an owner crate, harness conformance, or
+bench evidence rather than the published consumer facade.

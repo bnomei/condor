@@ -1,16 +1,38 @@
 # Harness crate
 
-`condor-harness` is private (`publish = false`) and owns shared fixture
-loaders, corpus provenance, oracle helpers, and fixture-backed conformance.
+## Mission
 
-- Depend directly on owner crates. The root `condor` facade is dev-only; never
-  restore it as a normal dependency or blanket re-export.
-- Keep authoritative fixtures under this package's `fixtures/` tree. Load them
-  through package-local paths; never read root fixtures or tracked artifacts.
-- Own corpus-backed conformance, story coverage, and opt-in oracle
-  differentials. Keep fixture-free runtime semantics in the owner crate and
-  capture/report evidence in `condor-bench`.
-- Use the narrow conformance or story recipe. Exact oracle and stress routes
-  are opt-in; do not broaden them as ordinary validation.
-- Do not add runtime algorithms, Criterion work, or generated report output.
-- Follow root `AGENTS.md` for shared hygiene and validation rules.
+Own private shared corpus loading, fixture provenance, conformance, and opt-in
+oracle evidence in `condor-harness`.
+
+## Scope
+
+Package-local fixtures, conformance aggregators, story coverage, and oracle
+helpers belong here; runtime algorithms remain in their owner crates.
+
+## Do
+
+- Load authoritative fixtures from this package's `fixtures/` tree.
+- Keep corpus-backed conformance and named oracle differentials in their
+  existing harness targets.
+
+## Do not
+
+- Do not restore a normal root-facade dependency or blanket re-export.
+- Do not add runtime algorithms, Criterion work, capture reports, root fixtures,
+  or tracked generated artifacts.
+
+## Validation
+
+Use the narrow named conformance/story route. Exact oracle and stress routes are
+opt-in; do not broaden them for routine edits.
+
+## Related
+
+`Cargo.toml`, `src/lib.rs`, `fixtures/`, `tests/`, and root `Justfile` routes
+such as `test-navmesh-conformance` and `test-navmesh-oracles`.
+
+## Escalate when
+
+Fixture provenance would cross into a runtime crate, or a requested check has
+no narrow checked-in route.

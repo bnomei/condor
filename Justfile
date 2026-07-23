@@ -127,7 +127,7 @@ test-benchmark-metadata:
     just test-condor-bench-benchmark-metadata
 
 test-product-surface:
-    just test-fast product_surface
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding --test product_surface
 
 test-story:
     just test-fast story

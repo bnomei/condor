@@ -1,18 +1,41 @@
 # Public facade source
 
-`src/` is the consumer-facing `condor` library, published by package
-`condor-pathfinding`. It curates imports and owns only the small public
-contracts that have intentionally not moved to a domain crate.
+## Mission
 
-- Keep application imports ergonomic: consumers use `condor::{AStar, Grid,
-  Pathfinder, ...}`, not owner crates directly.
-- Add algorithms and runtime implementation in the owning crate first; expose
-  them here only through deliberate, feature-gated re-exports or a documented
-  compatibility module.
-- Keep root-owned contracts narrow: public artifact errors, the polygon-pack
-  adapter, `SolverPortfolio`, and frozen compatibility paths such as
-  `any_angle::exact_oracle_v0`.
-- Do not add fixture loading, capture/report logic, candidate routes, or
-  domain test behavior here. Preserve owner-type identity through re-exports.
-- When this surface changes, update `README.md`, crate rustdoc, caller
-  examples, and root product-surface tests together.
+Keep `src/` a small consumer-facing `condor` facade for package
+`condor-pathfinding`.
+
+## Scope
+
+Curate feature-gated re-exports and the deliberate root contracts: public
+artifact errors, the embedded polygon-pack adapter, `SolverPortfolio`, and
+frozen compatibility paths such as `any_angle::exact_oracle_v0`.
+
+## Do
+
+- Add runtime implementation in its owner crate first, then expose it through
+  a deliberate feature-gated re-export or documented compatibility module.
+- Preserve owner-type identity and update caller docs/examples with a public
+  surface change.
+
+## Do not
+
+- Do not add fixture loading, capture/report logic, candidate routes, or domain
+  test behavior here.
+- Do not tell consumers to import owner crates instead of `condor::{...}`.
+
+## Validation
+
+Use `just check-root-lib-all-features`; use `just test-product-surface` and
+`just clippy-target product_surface` for public-contract changes. Use
+`just package-root` only when package/archive behavior is in scope.
+
+## Related
+
+`Cargo.toml`, `src/lib.rs`, `examples/`, `tests/product_surface.rs`,
+`README.md`, and root `ARCHITECTURE.md`.
+
+## Escalate when
+
+A change moves a root-owned public contract, requires a new compatibility
+surface, or would make the facade own a domain implementation.

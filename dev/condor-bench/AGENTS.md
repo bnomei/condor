@@ -1,17 +1,38 @@
 # Bench crate
 
-`condor-bench` is private (`publish = false`) and owns benchmark lanes,
-capture/report writers, output resolution, and deterministic product metadata.
+## Mission
 
-- Depend directly on harness and owner crates. The root facade is dev-only;
-  do not make it a normal runtime dependency or consumer API.
-- Keep benchmark-only packs in this package's `fixtures/` tree. Correctness
-  corpora and oracle fixtures belong in `condor-harness`.
-- Generated output is local under the shared `output` resolver; never add
-  capture JSON or `artifacts/` output to Git.
-- Examples are developer capture, seed, and inspection commands—not consumer
-  quickstarts. Keep logical evidence IDs separate from resolved output paths.
-- Use targeted metadata/product/capture recipes. Never use plain `cargo bench`;
-  use named `just bench-*` recipes and measure only when explicitly requested.
-- Do not put runtime algorithms or private candidates here.
-- Follow root `AGENTS.md` for shared hygiene and validation rules.
+Own private benchmark lanes, capture/report writers, output resolution, and
+deterministic product metadata in `condor-bench`.
+
+## Scope
+
+Benchmark packs, capture examples, logical evidence IDs, local output, and
+catalog surfaces belong here; root consumer API and correctness corpora do not.
+
+## Do
+
+- Resolve generated output through `src/output.rs` below ignored `target/condor`.
+- Keep benchmark-only packs here and preserve logical evidence IDs separately
+  from resolved paths.
+
+## Do not
+
+- Do not add runtime algorithms, private candidates, consumer APIs, or tracked
+  capture JSON/artifacts.
+- Do not use plain `cargo bench` or make the root facade a normal dependency.
+
+## Validation
+
+Use the named metadata, product, or capture route. Use `just bench-*` only when
+benchmark compilation or measurement is explicitly requested.
+
+## Related
+
+`Cargo.toml`, `src/lib.rs`, `src/output.rs`, `fixtures/`, `examples/`, and root
+`Justfile` capture/benchmark routes.
+
+## Escalate when
+
+Evidence needs a correctness corpus, a public API change, or a new benchmark
+identity/measurement lane.

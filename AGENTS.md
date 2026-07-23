@@ -1,5 +1,21 @@
 # Repository Agent Instructions
 
+## Mission
+
+Keep Condor's facade small, ownership direct, evidence local, and candidates
+private beside their mature family. Fit each change to one owner and one route.
+
+## Instruction composition
+
+- System and user instructions take precedence. Read the nearest collocated
+  guide first; it adds constraints but never relaxes root architecture,
+  consumer-contract, safety, or validation rules.
+- Resolve guide/source/test conflicts against the current source and owning
+  manifest; escalate unresolved ownership rather than adding a compatibility
+  edge or another route.
+- Keep instructions factual and executable: name an owner, boundary, and an
+  existing command or source anchor.
+
 ## Public consumer contract
 
 - The published Cargo package is `condor-pathfinding`; its Rust library name
@@ -48,6 +64,25 @@ validation and public-contract policy.
   not add upward facade dependencies or broaden an allowed edge to make a
   change compile.
 
+## Guide maintenance
+
+Keep this guide to repository policy. Collocated guides use `Mission`, `Scope`,
+`Do`, `Do not`, `Validation`, `Related`, and `Escalate when`; review them against
+their manifest, source, test aggregator, and `Justfile` route when ownership changes.
+
+## Do
+
+- Put code, fixtures, capture output, and presentation work with the routed owner.
+- Prefer existing narrow routes and source-backed contracts; synchronize public
+  changes across the manifest, rustdoc, README, examples, and product tests.
+
+## Do not
+
+- Do not create a separate experiment package or route for a private candidate,
+  restore tracked `artifacts/`/root fixtures, or depend on committed `docs/`.
+- Do not broaden the architecture guard, add an upward edge, or hide an
+  ownership conflict behind a facade dependency.
+
 ## Rust Hygiene
 
 Before handing work back, agents must run these commands from the repository root:
@@ -74,7 +109,7 @@ every edit.
   `just test-oracle <test-name>`.
 - Benchmarks are evidence collection, not normal validation. Never use plain
   `cargo bench`; select the owning lane, for example
-  `just bench-any-angle-v2 -- <Criterion args>`. Compile a single lane without
+  `just bench-any-angle -- <Criterion args>`. Compile a single lane without
   taking measurements with `just bench-compile-one <lane>`; only
   `just bench-compile-all` builds every benchmark binary.
 - Test targets are intentionally grouped by work domain: `grid_core`,
@@ -104,8 +139,9 @@ exists, stop and report the missing validation recipe. Do not replace it with a
 broad raw Cargo or nextest command. For a focused any-angle module, use
 `just test-any-angle-case <module-or-test-substring>` rather than
 `just test-fast any_angle`; the latter is final-suite validation for that
-domain. Prepared-graph V2 slices and dense graph-growth evidence are opt-in
-through the `test-any-angle-prepared-*` recipes.
+domain. Prepared-graph promotion slices and dense graph-growth evidence are
+opt-in through `test-any-angle-prepared-growth` and
+`test-prepared-any-angle-promotion-parity`.
 
 Do not run any of the following unless the task prompt explicitly requires it:
 
@@ -130,3 +166,14 @@ the target name. “Done” is invalid until the changes are present in this
 checkout and either committed or explicitly reported as uncommitted. At the
 final handoff boundary, retain the Rust Hygiene requirements above; do not run
 the full Clippy gate repeatedly during the edit loop.
+
+## Related
+
+`ARCHITECTURE.md` defines dependency edges, `Cargo.toml` package/features, and
+`Justfile` supported validation; source, fixtures, and tests define behavior.
+
+## Escalate when
+
+A change would cross an ownership boundary, change a public compatibility path,
+add a dependency edge or target, move an authoritative corpus, or lacks a
+narrow checked-in validation route.

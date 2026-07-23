@@ -1,18 +1,38 @@
 # Navmesh crate
 
-`condor-pathfinding-navmesh` (`condor_navmesh`) owns static/prepared navmesh
-runtime, Channel Search, TA*, TRA*, and optional Polyanya routing.
+## Mission
 
-- Depend only on core, geometry, and external libraries. Never depend on grid
-  or the root facade.
-- `polyanya` is opt-in; do not make it a default feature or use it outside its
-  feature gate.
-- Keep private candidates beside their mature navmesh family and unreexported.
-  In particular, do not create a candidate-specific feature, fixture, target,
-  or experiment route.
-- The `navmesh` target owns fixture-free source semantics. Harness owns
-  conformance and exact oracle cases; bench owns captures and reports. Keep
-  corpus loaders, fixtures, and capture code out of this crate.
-- Preserve the public `polygonal` compatibility namespace unless its API
-  ownership is deliberately redesigned.
-- Follow root `AGENTS.md` for shared hygiene and validation rules.
+Own static and prepared navmesh runtime in `condor-pathfinding-navmesh`
+(`condor_navmesh`).
+
+## Scope
+
+Channel Search, TA*, TRA*, optional Polyanya, and their navmesh substrate live
+here; geometry supplies polygon contracts and the facade only re-exports APIs.
+
+## Do
+
+- Keep fixture-free navmesh semantics and private sibling candidates here.
+- Preserve the feature-gated Polyanya boundary and public `polygonal`
+  compatibility namespace.
+
+## Do not
+
+- Do not depend on grid or the root facade.
+- Do not make Polyanya default, add candidate-specific routes, or pull corpus
+  loaders, fixtures, captures, or reports into this crate.
+
+## Validation
+
+Use `just test-fast navmesh` and `just clippy-target navmesh`. Harness owns
+conformance/oracles; bench owns capture and report evidence.
+
+## Related
+
+`Cargo.toml`, `src/lib.rs`, `tests/navmesh.rs`, `dev/condor-harness`, and root
+`ARCHITECTURE.md`.
+
+## Escalate when
+
+A change would alter Polyanya feature policy, the public polygonal namespace,
+or the split between source semantics and fixture-backed evidence.

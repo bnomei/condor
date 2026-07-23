@@ -1,15 +1,37 @@
 # Condor Lab
 
-`condor-lab` is a private, read-only terminal UI over `condor-bench` catalog
-surfaces.
+## Mission
 
-- Its only local runtime dependency is `condor-bench`. Do not add root facade,
-  domain-crate, fixture, or benchmark-runner dependencies.
-- Render bench-owned catalog data and logical evidence IDs. Do not parse
-  generated JSON, require evidence files, execute benchmarks, download data,
-  or mutate output.
-- Keep the model deterministic and presentation-only: grouping, navigation,
-  summaries, and terminal rendering belong here; domain logic does not.
-- Use `just test-condor-lab` or the focused empty-evidence route for UI work.
-  Keep terminal behavior deterministic and safe without generated evidence.
-- Follow root `AGENTS.md` for shared hygiene and validation rules.
+Provide a private, deterministic, read-only terminal UI over bench-owned
+developer catalog surfaces.
+
+## Scope
+
+Presentation, grouping, navigation, summaries, and terminal rendering belong
+here; `condor-bench` supplies the catalog projection.
+
+## Do
+
+- Keep the model deterministic and able to render without generated evidence.
+- Render logical evidence IDs and bench-owned catalog data.
+
+## Do not
+
+- Do not add root facade, domain-crate, fixture, or benchmark-runner dependencies.
+- Do not parse generated JSON, require evidence files, execute benchmarks,
+  download data, or mutate output.
+
+## Validation
+
+Use `just test-condor-lab`; use `just test-condor-lab-empty-evidence` for the
+no-generated-output contract.
+
+## Related
+
+`Cargo.toml`, `src/lib.rs`, `tests/condor_lab_tui.rs`, and
+`dev/condor-bench/src/solver_portfolio.rs`.
+
+## Escalate when
+
+The UI would need a domain algorithm, generated file, mutable state, or a new
+catalog contract rather than an existing bench projection.

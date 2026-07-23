@@ -1,17 +1,39 @@
 # Grid crate
 
-`condor-pathfinding-grid` (`condor_grid`) owns all discrete-grid runtime
-substrate and algorithms: search, preprocessing, any-angle, replanning, flow
-fields, and MAPF. The root facade re-exports this API for consumers.
+## Mission
 
-- Depend only on core and external libraries. Do not add root-facade,
-  geometry, navmesh, harness, or bench implementation dependencies.
-- Keep runtime algorithms and private not-yet-ready candidates beside their
-  mature family. Candidates use that family's normal tests; never add an
-  experiment crate, feature, fixture, test target, or harness route.
-- Use the narrow explicit target matching the work: `grid_core`,
-  `grid_preprocessing`, `any_angle`, `replanning`, or `mapf`. Focused any-angle
-  work uses `just test-any-angle-case <filter>`.
-- Harness owns corpus conformance and oracle differentials; bench owns capture
-  and performance evidence. Do not embed their fixtures or reports here.
-- Follow root `AGENTS.md` for shared hygiene and validation rules.
+Own all discrete-grid runtime substrate and algorithms in
+`condor-pathfinding-grid` (`condor_grid`).
+
+## Scope
+
+Search, preprocessing, any-angle, replanning, flow fields, and MAPF belong
+here; the root facade re-exports their consumer API.
+
+## Do
+
+- Put runtime algorithms and private not-yet-ready candidates beside their
+  mature family and use that family's ordinary route.
+- Select the narrow owner target: `grid_core`, `grid_preprocessing`,
+  `any_angle`, `replanning`, or `mapf`.
+
+## Do not
+
+- Do not depend on the facade, geometry, navmesh, harness, or bench.
+- Do not add candidate features, fixtures, targets, or an experiment route.
+- Do not embed harness corpora or bench reports.
+
+## Validation
+
+Use `just test-fast <target>` and `just clippy-target <target>` for the named
+target. Focused any-angle work uses `just test-any-angle-case <filter>`.
+
+## Related
+
+`Cargo.toml`, `src/lib.rs`, the explicit `tests/*.rs` aggregators, and root
+`ARCHITECTURE.md`.
+
+## Escalate when
+
+A change needs corpus/oracle evidence, capture output, or a cross-domain
+dependency rather than owner-local runtime code.
