@@ -244,6 +244,33 @@ fn renders_on_narrow_and_wide_backends() {
 }
 
 #[test]
+fn unavailable_budget_disclosure_is_visible_in_rendered_result() {
+    let mut app = sample_app();
+    app.solver.selected = all_descriptors()
+        .iter()
+        .position(|descriptor| descriptor.id.0 == "grid-flow-field")
+        .expect("flow field descriptor");
+    app.solver.settings.budget_expansions = Some(4);
+    app.run_selected_solver();
+
+    let backend = TestBackend::new(160, 50);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    terminal.draw(|frame| render(frame, &app)).expect("draw");
+    let buffer = terminal.backend().buffer();
+    let mut rendered = String::new();
+    for y in 0..buffer.area().height {
+        for x in 0..buffer.area().width {
+            if let Some(cell) = buffer.cell((x, y)) {
+                rendered.push_str(cell.symbol());
+            }
+        }
+        rendered.push('\n');
+    }
+    assert!(rendered.contains("budget unavailable"));
+    assert!(rendered.contains("unbudgeted run"));
+}
+
+#[test]
 fn playback_replaces_moving_agents_authored_start_glyph() {
     let mut app = sample_app();
     let (start, agent_iid, grid_size, layer_offset) = {

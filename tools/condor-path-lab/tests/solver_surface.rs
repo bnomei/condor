@@ -116,6 +116,64 @@ fn settings_expose_all_tra_policies_and_grid_budget_is_applied() {
 }
 
 #[test]
+fn zero_expansion_budget_is_enforced_by_prepared_grid_request() {
+    let world = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    let surface = world.active_surface().expect("surface");
+    let desc = all_descriptors()
+        .iter()
+        .find(|desc| desc.id.0 == "grid-static-prepared")
+        .expect("static prepared");
+    let report = run_solver(
+        desc,
+        &surface,
+        &world.assignment,
+        &SolverSettings {
+            budget_expansions: Some(0),
+            ..SolverSettings::default()
+        },
+        &Default::default(),
+        world.document_revision,
+    );
+    assert!(
+        report
+            .agents
+            .values()
+            .all(|outcome| !matches!(outcome, condor_path_lab::solver::AgentOutcome::Found { .. }))
+    );
+    assert!(report.agents.values().any(|outcome| matches!(
+        outcome,
+        condor_path_lab::solver::AgentOutcome::Error { message, .. }
+            if message.contains("budget exhausted")
+    )));
+    assert_eq!(report.budget_disclosure, None);
+}
+
+#[test]
+fn unsupported_adapter_reports_configured_budget_as_unavailable() {
+    let world = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    let surface = world.active_surface().expect("surface");
+    let desc = all_descriptors()
+        .iter()
+        .find(|desc| desc.id.0 == "grid-flow-field")
+        .expect("flow field");
+    let report = run_solver(
+        desc,
+        &surface,
+        &world.assignment,
+        &SolverSettings {
+            budget_expansions: Some(4),
+            ..SolverSettings::default()
+        },
+        &Default::default(),
+        world.document_revision,
+    );
+    assert_eq!(
+        report.budget_disclosure.as_deref(),
+        Some("expansion budget unavailable for this public adapter; run was unbudgeted")
+    );
+}
+
+#[test]
 fn grid_astar_finds_path_on_fixture() {
     let session = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
     let surface = session.active_surface().expect("surface");

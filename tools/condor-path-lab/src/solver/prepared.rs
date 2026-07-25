@@ -34,13 +34,13 @@ pub(crate) fn run_prepared(
                 entry.insert(("default".into(), Box::new(prepared)));
             }
             let prepared = &runtime.prepared_grids.get(&desc.id).expect("inserted").1;
-            run_prepared_grid_search(desc, pairs, |req| prepared.search(req))
+            run_prepared_grid_search(desc, pairs, settings, |req| prepared.search(req))
         }
         "grid-static-prepared" => {
             let prepared = StaticPreparedGridBuilder::new()
                 .preprocess(&projection.grid)
                 .map_err(|e| e.to_string())?;
-            run_prepared_grid_search(desc, pairs, |req| prepared.search(req))
+            run_prepared_grid_search(desc, pairs, settings, |req| prepared.search(req))
         }
         "grid-hpa-star" if runtime.is_some() => {
             let runtime = runtime.expect("checked");
@@ -59,14 +59,14 @@ pub(crate) fn run_prepared(
                     .insert(desc.id, (marker, Box::new(prepared)));
             }
             let prepared = &runtime.prepared_grids.get(&desc.id).expect("inserted").1;
-            run_prepared_grid_search(desc, pairs, |req| prepared.search(req))
+            run_prepared_grid_search(desc, pairs, settings, |req| prepared.search(req))
         }
         "grid-hpa-star" => {
             let builder =
                 HPAStarBuilder::new(settings.hpa_cluster_size).map_err(|e| e.to_string())?;
             let prepared = HierarchicalGridBuilder::preprocess(&builder, &projection.grid)
                 .map_err(|e| e.to_string())?;
-            run_prepared_grid_search(desc, pairs, |req| prepared.search(req))
+            run_prepared_grid_search(desc, pairs, settings, |req| prepared.search(req))
         }
         "grid-jps-plus" if runtime.is_some() => {
             let runtime = runtime.expect("checked");
@@ -79,13 +79,13 @@ pub(crate) fn run_prepared(
                 entry.insert(("default".into(), Box::new(prepared)));
             }
             let prepared = &runtime.prepared_grids.get(&desc.id).expect("inserted").1;
-            run_prepared_grid_search(desc, pairs, |req| prepared.search(req))
+            run_prepared_grid_search(desc, pairs, settings, |req| prepared.search(req))
         }
         "grid-jps-plus" => {
             let prepared = JpsPlusBuilder::new()
                 .preprocess(&projection.grid)
                 .map_err(|e| e.to_string())?;
-            run_prepared_grid_search(desc, pairs, |req| prepared.search(req))
+            run_prepared_grid_search(desc, pairs, settings, |req| prepared.search(req))
         }
         "grid-subgoal-graph" if runtime.is_some() => {
             let runtime = runtime.expect("checked");
@@ -98,14 +98,15 @@ pub(crate) fn run_prepared(
                 entry.insert(("default".into(), Box::new(prepared)));
             }
             let prepared = &runtime.prepared_grids.get(&desc.id).expect("inserted").1;
-            run_prepared_grid_search(desc, pairs, |req| prepared.search(req))
+            run_prepared_grid_search(desc, pairs, settings, |req| prepared.search(req))
         }
         "grid-subgoal-graph" => {
             let prepared = SubgoalGraphBuilder::new()
                 .preprocess(&projection.grid)
                 .map_err(|e| e.to_string())?;
             let notes = vec![format!("subgoals={}", prepared.subgoal_count())];
-            let mut report = run_prepared_grid_search(desc, pairs, |req| prepared.search(req))?;
+            let mut report =
+                run_prepared_grid_search(desc, pairs, settings, |req| prepared.search(req))?;
             report.native_notes.extend(notes);
             Ok(report)
         }
@@ -131,7 +132,8 @@ pub(crate) fn run_prepared(
                         let request = AnyAngleSearchRequest::new(
                             Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
                             Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
-                        );
+                        )
+                        .with_budget(expansion_budget(settings));
                         match prepared.search(request) {
                             Ok(outcome) if outcome.is_found() => {
                                 let path = outcome.path().expect("found");
@@ -170,7 +172,8 @@ pub(crate) fn run_prepared(
                         let request = AnyAngleSearchRequest::new(
                             Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
                             Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
-                        );
+                        )
+                        .with_budget(expansion_budget(settings));
                         match prepared.search(request) {
                             Ok(outcome) if outcome.is_found() => {
                                 let path = outcome.path().expect("found");
@@ -201,6 +204,7 @@ pub(crate) fn run_prepared(
 fn run_prepared_grid_search(
     desc: &SolverDescriptor,
     pairs: &[AgentPair],
+    settings: &SolverSettings,
     mut search: impl FnMut(SearchRequest) -> condor_grid::SearchResult,
 ) -> Result<super::RunReport, String> {
     let mut agents = BTreeMap::new();
@@ -210,7 +214,9 @@ fn run_prepared_grid_search(
                 stage: "assignment".into(),
                 message: msg.clone(),
             },
-            Ok((start, goal, _)) => match search(SearchRequest::new(*start, *goal)) {
+            Ok((start, goal, _)) => match search(
+                SearchRequest::new(*start, *goal).with_budget(expansion_budget(settings)),
+            ) {
                 Ok(outcome) if outcome.is_found() => {
                     let path = outcome.path().expect("found");
                     AgentOutcome::Found {
@@ -231,6 +237,13 @@ fn run_prepared_grid_search(
         agents.insert(agent_iid.clone(), outcome);
     }
     Ok(batch_from_agents(desc.id, agents, vec![]))
+}
+
+fn expansion_budget(settings: &SolverSettings) -> condor_grid::SearchBudget {
+    settings.budget_expansions.map_or(
+        condor_grid::SearchBudget::UNLIMITED,
+        condor_grid::SearchBudget::max_expansions,
+    )
 }
 
 fn run_flow_field(

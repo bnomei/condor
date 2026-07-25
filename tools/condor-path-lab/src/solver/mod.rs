@@ -225,6 +225,9 @@ pub struct RunReport {
     /// adapter exposes a trustworthy phase boundary.
     pub replanning_ms: Option<f64>,
     pub native_notes: Vec<String>,
+    /// User-visible disclosure when a configured expansion budget cannot be
+    /// passed through the selected adapter's public request API.
+    pub budget_disclosure: Option<String>,
     pub mapf_makespan: Option<usize>,
     pub mapf_sum_of_costs: Option<u64>,
     pub mapf_failed: bool,
@@ -1135,26 +1138,38 @@ fn run_solver_impl(
     match result {
         Ok(mut report) => {
             report.solve_ms = started.elapsed().as_secs_f64() * 1000.0;
-            if settings.budget_expansions.is_some() && !descriptor_supports_expansion_budget(desc) {
-                report.native_notes.push(
-                    "expansion budget unavailable for this public adapter; run was unbudgeted"
-                        .into(),
-                );
-            }
+            apply_budget_disclosure(&mut report, desc, settings);
             report.input_revision = input_revision;
             report.assignment_revision = assignments.revision;
             report
         }
-        Err(message) => error_report_for_agents(
-            desc,
-            started,
-            input_revision,
-            assignments.revision,
-            surface,
-            assignments,
-            "run",
-            message,
-        ),
+        Err(message) => {
+            let mut report = error_report_for_agents(
+                desc,
+                started,
+                input_revision,
+                assignments.revision,
+                surface,
+                assignments,
+                "run",
+                message,
+            );
+            apply_budget_disclosure(&mut report, desc, settings);
+            report
+        }
+    }
+}
+
+fn apply_budget_disclosure(
+    report: &mut RunReport,
+    desc: &SolverDescriptor,
+    settings: &SolverSettings,
+) {
+    if settings.budget_expansions.is_some() && !descriptor_supports_expansion_budget(desc) {
+        let disclosure =
+            "expansion budget unavailable for this public adapter; run was unbudgeted".to_string();
+        report.native_notes.push(disclosure.clone());
+        report.budget_disclosure = Some(disclosure);
     }
 }
 
@@ -1164,12 +1179,7 @@ fn run_solver_impl(
 fn descriptor_supports_expansion_budget(desc: &SolverDescriptor) -> bool {
     !matches!(
         desc.id.0,
-        "grid-static-prepared"
-            | "grid-hpa-star"
-            | "grid-jps-plus"
-            | "grid-subgoal-graph"
-            | "grid-flow-field"
-            | "any-angle-prepared"
+        "grid-flow-field"
             | "grid-d-star-lite"
             | "grid-lpa-star"
             | "grid-field-d-star"
@@ -1305,6 +1315,7 @@ fn error_report_for_agents(
             .collect(),
         solve_ms: started.elapsed().as_secs_f64() * 1000.0,
         native_notes: vec![message.clone()],
+        budget_disclosure: None,
         mapf_makespan: None,
         mapf_sum_of_costs: None,
         mapf_failed: false,
@@ -1364,6 +1375,7 @@ pub(crate) fn batch_from_agents(
         agents,
         solve_ms: 0.0,
         native_notes: notes,
+        budget_disclosure: None,
         mapf_makespan: None,
         mapf_sum_of_costs: None,
         mapf_failed: false,

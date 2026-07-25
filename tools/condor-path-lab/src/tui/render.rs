@@ -472,6 +472,16 @@ fn render_inspector(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 "solve {:.2} ms (instrumented)",
                 report.solve_ms
             )));
+            if report.budget_disclosure.is_some() {
+                lines.push(Line::from(Span::styled(
+                    "budget unavailable",
+                    Style::default().fg(Color::Yellow),
+                )));
+                lines.push(Line::from(Span::styled(
+                    "unbudgeted run",
+                    Style::default().fg(Color::Yellow),
+                )));
+            }
             if let Some(ms) = report.mapf_makespan {
                 lines.push(Line::from(format!("makespan {ms}")));
             }
@@ -612,9 +622,14 @@ fn render_playback(frame: &mut Frame<'_>, area: Rect, app: &App) {
             .mapf_makespan
             .map(|makespan| format!(" · makespan {makespan}"))
             .unwrap_or_default();
+        let budget = report
+            .budget_disclosure
+            .as_ref()
+            .map(|_| "budget unavailable · unbudgeted run · ")
+            .unwrap_or_default();
         format!(
-            "moves {moves} · visited {visits} · cost [{costs}] · solve {:.2} ms (instrumented){mapf} · returned-route playback",
-            report.solve_ms
+            "{budget}moves {moves} · visited {visits} · cost [{costs}] · solve {:.2} ms (instrumented){mapf} · returned-route playback",
+            report.solve_ms,
         )
     } else {
         "no result".into()
