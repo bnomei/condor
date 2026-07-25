@@ -13,7 +13,7 @@ from typing import Any, Iterable
 
 
 ROOT = Path(__file__).resolve().parent.parent
-ROOT_PACKAGE = "condor-pathfinding"
+ROOT_PACKAGE = "condor-for-games"
 
 CORE = "condor-pathfinding-core"
 GEOMETRY = "condor-pathfinding-geometry"

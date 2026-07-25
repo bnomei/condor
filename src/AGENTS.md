@@ -3,7 +3,7 @@
 ## Mission
 
 Keep `src/` a small consumer-facing `condor` facade for package
-`condor-pathfinding`.
+`condor-for-games` (Rust lib `condor`).
 
 ## Scope
 

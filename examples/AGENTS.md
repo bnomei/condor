@@ -7,7 +7,7 @@ Show the exact caller-owned Rust code for the published `condor` facade.
 ## Scope
 
 Each example demonstrates one problem model after a consumer depends on Cargo
-package `condor-pathfinding` as Rust crate `condor`.
+package `condor-for-games` as Rust crate `condor`.
 
 ## Do
 

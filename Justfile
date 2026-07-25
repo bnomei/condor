@@ -56,12 +56,12 @@ test-geometry-docs:
     CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-geometry --doc --all-features
 
 check-root-lib-all-features:
-    CARGO_BUILD_JOBS=2 cargo check -p condor-pathfinding --lib --all-features
+    CARGO_BUILD_JOBS=2 cargo check -p condor-for-games --lib --all-features
 
 # Verify the published facade archive against versioned domain dependencies.
 # Never bypass Cargo's archive compilation with `--no-verify`.
 package-root:
-    CARGO_BUILD_JOBS=2 cargo package -p condor-pathfinding --allow-dirty
+    CARGO_BUILD_JOBS=2 cargo package -p condor-for-games --allow-dirty
 
 test-grid-lib filter="":
     if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features; fi
@@ -127,7 +127,7 @@ test-benchmark-metadata:
     just test-condor-bench-benchmark-metadata
 
 test-product-surface:
-    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-pathfinding --test product_surface
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-for-games --test product_surface
 
 test-story:
     just test-fast story

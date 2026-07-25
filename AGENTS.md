@@ -18,10 +18,11 @@ private beside their mature family. Fit each change to one owner and one route.
 
 ## Public consumer contract
 
-- The published Cargo package is `condor-pathfinding`; its Rust library name
+- The published Cargo package is `condor-for-games`; its Rust library name
   is `condor` (`[lib] name = "condor"`). Consumer documentation and examples
   should therefore use a dependency alias such as
-  `condor = { package = "condor-pathfinding", ... }` and imports such as
+  `condor = { package = "condor-for-games", ... }` (or
+  `cargo add condor-for-games --rename condor`) and imports such as
   `use condor::{AStar, Grid, Pathfinder};`.
 - Treat root `src/` as the curated consumer facade and its small set of
   root-owned public contracts. Do not put algorithm implementations there or

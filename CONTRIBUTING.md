@@ -53,7 +53,7 @@ registry dependencies are outside this rule.
 
 | Package | May depend on workspace packages |
 | --- | --- |
-| `condor-pathfinding` facade | core, geometry, grid, navmesh |
+| `condor-for-games` facade | core, geometry, grid, navmesh |
 | core | none |
 | geometry and grid | core |
 | navmesh | core, geometry |

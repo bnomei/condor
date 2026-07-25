@@ -5,12 +5,13 @@
 //! polygonal scenes, repeated polygonal queries, navmesh routing, and
 //! replanning lanes.
 //!
-//! The published package is `condor-pathfinding`; the Rust library name is
-//! `condor`. This crate is the **public facade**: it curates feature-gated
-//! re-exports from owner crates (`core`, `geometry`, `grid`, `navmesh`) and
-//! owns a small set of root contracts ([`solver_portfolio`], polygonal pack
-//! adapters, artifact error types). Application code should depend on `condor`,
-//! not on implementation crates directly.
+//! The published package is `condor-for-games`; the Rust library name is
+//! `condor` (`cargo add condor-for-games --rename condor`). This crate is the
+//! **public facade**: it curates feature-gated re-exports from owner crates
+//! (`core`, `geometry`, `grid`, `navmesh`) and owns a small set of root contracts
+//! ([`solver_portfolio`], polygonal pack adapters, artifact error types).
+//! Application code should depend on `condor`, not on implementation crates
+//! directly.
 //!
 //! Start with [`SolverPortfolio`] if you want the current recommended surface
 //! for a problem model, then move to the concrete solver or workflow type for
@@ -46,9 +47,13 @@
 //! Give the dependency the library name so application code can use
 //! `condor::{AStar, Grid, ...}` directly:
 //!
+//! ```bash
+//! cargo add condor-for-games --rename condor
+//! ```
+//!
 //! ```toml
 //! [dependencies]
-//! condor = { package = "condor-pathfinding", version = "0.4.0", default-features = false, features = ["grid"] }
+//! condor = { package = "condor-for-games", version = "0.4.0", default-features = false, features = ["grid"] }
 //! ```
 //!
 //! Omit the feature settings when you want Condor's complete curated surface;

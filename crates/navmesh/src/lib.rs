@@ -8,7 +8,7 @@
 //! corridor/funnel geometry helpers, TRA* prepared builders, and the optional
 //! Polyanya adapter all live here.
 //!
-//! The root facade crate (`condor` / package `condor-pathfinding`) only
+//! The root facade crate (`condor` / package `condor-for-games`) only
 //! re-exports these types under `navmesh` / algorithm modules for consumer
 //! compatibility. Prefer importing from this crate in domain work; consumers of
 //! the published product surface use the facade alias. Do not treat the facade

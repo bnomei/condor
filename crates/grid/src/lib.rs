@@ -5,7 +5,7 @@
 //! multi-query maps, flow fields, hierarchical abstracts, MAPF starter surface,
 //! and incremental replanning traits. Algorithm implementations live under
 //! [`algorithms`]; root re-exports form the curated consumer surface that the
-//! public facade (`condor-pathfinding`) mirrors for compatibility.
+//! public facade (`condor-for-games` / lib `condor`) mirrors for compatibility.
 //!
 //! **Not** polygonal / navmesh routing — those live in sibling domain crates.
 //! This owner crate depends on neutral core contracts, never on the public

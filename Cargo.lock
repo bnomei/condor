@@ -364,8 +364,8 @@ dependencies = [
 name = "condor-bench"
 version = "0.4.0"
 dependencies = [
+ "condor-for-games",
  "condor-harness",
- "condor-pathfinding",
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
  "condor-pathfinding-grid",
@@ -378,10 +378,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "condor-for-games"
+version = "0.4.0"
+dependencies = [
+ "condor-pathfinding-core",
+ "condor-pathfinding-geometry",
+ "condor-pathfinding-grid",
+ "condor-pathfinding-navmesh",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "toml",
+]
+
+[[package]]
 name = "condor-harness"
 version = "0.4.0"
 dependencies = [
- "condor-pathfinding",
+ "condor-for-games",
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
  "condor-pathfinding-grid",
@@ -399,20 +413,6 @@ dependencies = [
  "condor-bench",
  "crossterm",
  "ratatui",
-]
-
-[[package]]
-name = "condor-pathfinding"
-version = "0.4.0"
-dependencies = [
- "condor-pathfinding-core",
- "condor-pathfinding-geometry",
- "condor-pathfinding-grid",
- "condor-pathfinding-navmesh",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
- "toml",
 ]
 
 [[package]]

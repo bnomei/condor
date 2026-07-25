@@ -1,7 +1,7 @@
 //! Small caller-owned static grid search.
 //!
 //! This is the consumer-facing import shape after declaring the
-//! `condor-pathfinding` package as the `condor` dependency with the `grid`
+//! `condor-for-games` package as the `condor` dependency with the `grid`
 //! feature.
 
 use condor::{AStar, Cell, Grid, Pathfinder, Point, SearchRequest};

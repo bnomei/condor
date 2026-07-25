@@ -1,9 +1,9 @@
 # condor
 
-[![Crates.io Version](https://img.shields.io/crates/v/condor-pathfinding)](https://crates.io/crates/condor-pathfinding)
+[![Crates.io Version](https://img.shields.io/crates/v/condor-for-games)](https://crates.io/crates/condor-for-games)
 [![CI](https://img.shields.io/github/actions/workflow/status/bnomei/condor/ci.yml?branch=main)](https://github.com/bnomei/condor/actions/workflows/ci.yml)
 [![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json&style=flat)](https://codspeed.io/bnomei/condor?utm_source=badge)
-[![Crates.io Downloads](https://img.shields.io/crates/d/condor-pathfinding)](https://crates.io/crates/condor-pathfinding)
+[![Crates.io Downloads](https://img.shields.io/crates/d/condor-for-games)](https://crates.io/crates/condor-for-games)
 [![License](https://img.shields.io/github/license/bnomei/condor)](https://github.com/bnomei/condor/blob/main/LICENSE)
 [![Discord](https://flat.badgen.net/badge/discord/bnomei?color=7289da&icon=discord&label)](https://discordapp.com/users/bnomei)
 [![Buymecoffee](https://flat.badgen.net/badge/icon/donate?icon=buymeacoffee&color=FF813F&label)](https://www.buymeacoffee.com/bnomei)
@@ -20,10 +20,11 @@ It currently exposes public APIs for:
 - exact navmesh search through the `NavmeshPathfinder` trait
 - repeated-query polygonal preprocessing through `ContinuousShortestPathMap`
 
-The published `condor-pathfinding` package is the curated consumer facade. Its
-`condor` crate preserves the documented imports below while the `core`,
-`geometry`, `grid`, and `navmesh` workspace crates own the implementations.
-Root examples intentionally use the facade exactly as downstream callers do.
+The published `condor-for-games` package is the curated consumer facade. Its
+Rust library name is `condor` (same idea as `cargo add condor-for-games --rename condor`).
+The `core`, `geometry`, `grid`, and `navmesh` workspace crates own the
+implementations. Root examples intentionally use the facade exactly as
+downstream callers do.
 
 ## Current Algorithms
 
@@ -73,13 +74,18 @@ algorithms do not share one universal trait.
 
 ### Add Condor
 
-The Cargo package is `condor-pathfinding`; its Rust library is `condor`. For a
-grid-only application, name the dependency after the library and enable only
-the grid surface:
+The Cargo package is `condor-for-games`; its Rust library is `condor`. Add it
+with a rename so application code imports `condor::{...}`:
+
+```bash
+cargo add condor-for-games --rename condor
+```
+
+Or in `Cargo.toml` for a grid-only surface:
 
 ```toml
 [dependencies]
-condor = { package = "condor-pathfinding", version = "0.4.0", default-features = false, features = ["grid"] }
+condor = { package = "condor-for-games", version = "0.4.0", default-features = false, features = ["grid"] }
 ```
 
 Then import the curated public API from `condor`:
@@ -89,8 +95,8 @@ use condor::{AStar, Grid, Pathfinder};
 ```
 
 Omit the feature settings when you want the default complete public surface.
-Application code should depend on `condor`, not directly on implementation
-crates such as `condor-pathfinding-grid`.
+Application code should depend on the facade as `condor`, not directly on
+implementation crates such as `condor-pathfinding-grid`.
 
 ### How the workspace is organized
 
@@ -106,7 +112,7 @@ and validation routes are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Search budgets
 
-Online pathfinders accept an optional [`SearchBudget`](https://docs.rs/condor-pathfinding) on
+Online pathfinders accept an optional [`SearchBudget`](https://docs.rs/condor-for-games) on
 each request/query (`SearchRequest`, `AnyAngleSearchRequest`, `PolygonSearchRequest`,
 `NavmeshQuery`). Default is unlimited. When a budget is exhausted the solver returns a
 domain `Err(…BudgetExhausted…)` — that is a hard stop, **not** a proof of unreachability
