@@ -11,7 +11,11 @@
 //! standard invalid/found/no-path outcome and [`BudgetWatch`] enforcement apply.
 //!
 //! **Evidence and promotion:** ordinary `grid_core` route
-//! (`just test-fast grid_core`, `just clippy-target grid_core`). This remains
+//! (`just test-fast grid_core`, `just clippy-target grid_core`). Not a
+//! [`crate::Pathfinder`], so grid conformance and the bench lane do not cover
+//! it directly: promotion is a product-need decision (G-GRID sign-off) plus a
+//! small bench-lane extension bounding enumeration overhead against a single
+//! Dijkstra query. This remains
 //! private: no feature, fixture, target, or separate harness route.
 
 use std::{cmp::Ordering, collections::BinaryHeap};
