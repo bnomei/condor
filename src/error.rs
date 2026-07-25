@@ -208,6 +208,7 @@ impl ArtifactContractError {
 }
 
 impl ArtifactDataError {
+    /// Contract factory: unsupported `format_version` for a named artifact pack.
     pub(crate) fn unsupported_version(artifact: impl Into<String>, value: impl ToString) -> Self {
         Self::Contract(Box::new(ArtifactContractError::UnsupportedVersion {
             artifact: artifact.into(),
@@ -216,6 +217,7 @@ impl ArtifactDataError {
         }))
     }
 
+    /// Contract factory: required schema field absent from a decoded pack.
     pub(crate) fn missing_required_field(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -226,6 +228,7 @@ impl ArtifactDataError {
         }))
     }
 
+    /// Contract factory: identifier field present but empty/whitespace-only.
     pub(crate) fn empty_identifier(artifact: impl Into<String>, field: impl Into<String>) -> Self {
         Self::Contract(Box::new(ArtifactContractError::EmptyIdentifier {
             artifact: artifact.into(),
@@ -233,6 +236,7 @@ impl ArtifactDataError {
         }))
     }
 
+    /// Contract factory: field value points at a missing or foreign entity.
     pub(crate) fn invalid_reference(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -247,6 +251,7 @@ impl ArtifactDataError {
         }))
     }
 
+    /// Contract factory: related fields disagree at an optional location.
     pub(crate) fn inconsistent_data(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -261,6 +266,7 @@ impl ArtifactDataError {
         }))
     }
 
+    /// Contract factory: field present but not a legal domain value.
     pub(crate) fn invalid_value(
         artifact: impl Into<String>,
         field: impl Into<String>,
@@ -327,6 +333,7 @@ pub enum ArtifactLoadError {
 }
 
 impl ArtifactLoadError {
+    /// Load-boundary factory for the polygon pack family.
     pub(crate) const fn polygon(source: ArtifactDataError) -> Self {
         Self::Polygon { source }
     }

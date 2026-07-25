@@ -38,6 +38,8 @@ impl FieldDStarIncrementalStencil {
     pub const CANDIDATE_ID: &str =
         "interpolated-dynamic-replanning/C001-incremental-stencil-repair";
 
+    /// Scaffold constructor: thin oracle wrapper with an empty diagnostic repair
+    /// frontier (no independent stencil state yet).
     #[must_use]
     pub fn new() -> Self {
         Self {

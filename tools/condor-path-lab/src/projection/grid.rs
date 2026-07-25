@@ -6,6 +6,10 @@ use crate::document::{ActiveSurface, TerrainKind};
 
 use super::ProjectionError;
 
+/// IntGrid-backed `condor_grid::Grid` plus dimensions and cost uniformity.
+///
+/// `unit_cost_only` is true when every walkable cell has cost 1, so solvers
+/// that assume uniform cost can skip weighted search paths.
 #[derive(Debug, Clone)]
 pub struct GridProjection {
     pub grid: Grid,
@@ -14,6 +18,11 @@ pub struct GridProjection {
     pub unit_cost_only: bool,
 }
 
+/// Builds a [`GridProjection`] from the active IntGrid layer and terrain mapping.
+///
+/// Requires a complete IntGrid→terrain mapping for every present value. Blocked
+/// cells and non-unit costs are applied through `GridBuilder`; open cells stay
+/// at the builder default.
 pub fn project_grid(surface: &ActiveSurface) -> Result<GridProjection, ProjectionError> {
     surface
         .mapping_complete()

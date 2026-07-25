@@ -18,6 +18,7 @@ pub enum ProjectionKind {
     Navmesh,
 }
 
+/// Tagged planar scene produced from the active LDtk surface for a solver family.
 #[derive(Debug, Clone)]
 pub enum PlanarProjection {
     Grid(GridProjection),
@@ -25,6 +26,7 @@ pub enum PlanarProjection {
     Navmesh(NavmeshProjection),
 }
 
+/// Projection failures: missing authored data versus invalid geometry/bounds.
 #[derive(Debug, Clone)]
 pub enum ProjectionError {
     MissingData(String),
@@ -41,7 +43,11 @@ impl std::fmt::Display for ProjectionError {
 
 impl std::error::Error for ProjectionError {}
 
-/// Session remaps for projection entity/field identifiers.
+/// Session-only remaps for projection entity/field identifiers.
+///
+/// Defaults match Path Lab conventions (`Obstacle`/`Vertices`, `NavCell`/
+/// `NavPortal` with `CellA`/`CellB`/`Left`/`Right`/`Enabled`). Never written
+/// into LDtk; keep in memory beside assignment config.
 #[derive(Debug, Clone)]
 pub struct ProjectionIdentifiers {
     pub assignment: AssignmentConfig,
@@ -77,10 +83,15 @@ impl Default for ProjectionIdentifiers {
     }
 }
 
+/// Entity `px` as a continuous level-pixel `Point2` (no grid snap).
 pub fn entity_px_point2(entity: &EntityView) -> condor_geometry::polygonal::Point2 {
     condor_geometry::polygonal::Point2::new(entity.px.0 as f64, entity.px.1 as f64)
 }
 
+/// Converts entity pixel position into an in-bounds IntGrid cell for grid solvers.
+///
+/// Uses the active layer offset and grid size (`px` → cell via Euclidean
+/// division). Fails when the resulting cell lies outside the IntGrid extent.
 pub fn grid_point_from_entity(
     entity: &EntityView,
     surface: &ActiveSurface,
@@ -101,6 +112,10 @@ pub fn grid_point_from_entity(
     Ok(condor_grid::Point::new(x as usize, y as usize))
 }
 
+/// LDtk Point field (`cx`/`cy` cell coords) → level-pixel `Point2`.
+///
+/// Multiplies by `grid_size` and adds the active IntGrid layer offset so
+/// obstacle vertices and navmesh portals share the same continuous space.
 pub fn point_field_to_point2(
     value: &serde_json::Value,
     surface: &ActiveSurface,

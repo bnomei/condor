@@ -566,6 +566,7 @@ impl Grid {
         neighbors
     }
 
+    /// Dense row-major cell index (`y * width + x`), or `None` when out of bounds.
     #[must_use]
     #[doc(hidden)]
     pub fn index_of(&self, point: Point) -> Option<usize> {
@@ -576,6 +577,7 @@ impl Grid {
         Some((point.y * self.width) + point.x)
     }
 
+    /// Inverse of [`Self::index_of`]: reconstructs `(x, y)` from a dense row-major index.
     #[must_use]
     #[doc(hidden)]
     pub fn point_from_index(&self, index: usize) -> Point {

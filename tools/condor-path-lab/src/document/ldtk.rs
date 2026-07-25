@@ -58,10 +58,14 @@ pub struct Rgb {
 }
 
 impl Rgb {
+    /// Constructs an opaque RGB triple for heat tint and level backgrounds.
     pub const fn new(r: u8, g: u8, b: u8) -> Self {
         Self { r, g, b }
     }
 
+    /// Parses `#RRGGBB` or `RRGGBB` (optional leading `#`, trimmed whitespace).
+    ///
+    /// Used for IntGrid value colors and level `__bgColor` / `bgColor` fields.
     pub fn parse_hex(s: &str) -> Option<Self> {
         let s = s.trim().trim_start_matches('#');
         if s.len() != 6 {
@@ -81,6 +85,12 @@ pub enum TerrainKind {
     Walkable { height: u32, cost: u32 },
 }
 
+/// Authored IntGrid value definition: optional identifier, LDtk color, and
+/// auto-derived or placeholder [`TerrainKind`].
+///
+/// Colors always come from the project layer def for heat tint. Semantic
+/// walkability/cost is resolved separately: auto identifiers
+/// (`Blocked`, `Walkable`, `Walkable_H{n}_C{m}`) or session manual overrides.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TerrainClass {
     pub identifier: Option<String>,
@@ -109,6 +119,10 @@ impl IntGridValueMapping {
         auto_terrain_kind(class.identifier.as_deref())
     }
 
+    /// Heat-tint color for an IntGrid cell value.
+    ///
+    /// Value `0` uses the level background (or class color when defined);
+    /// unknown non-zero values fall back to a neutral gray.
     pub fn color(&self, value: i32, level_bg: Rgb) -> Rgb {
         if value == 0 {
             return self.classes.get(&0).map(|c| c.color).unwrap_or(level_bg);
@@ -119,6 +133,10 @@ impl IntGridValueMapping {
             .unwrap_or(Rgb::new(40, 40, 40))
     }
 
+    /// Ensures every IntGrid value present in the layer CSV can resolve to terrain.
+    ///
+    /// Incomplete mappings block grid projection and paint validation until the
+    /// session supplies auto identifiers or a manual override.
     pub fn is_complete_for(&self, present: &BTreeSet<i32>) -> Result<(), String> {
         for value in present {
             if self.resolve(*value).is_none() {
@@ -130,6 +148,9 @@ impl IntGridValueMapping {
         Ok(())
     }
 
+    /// True when every present walkable value has cost 1 (blocked cells ignored).
+    ///
+    /// Unmapped present values make this false so solvers do not assume uniform cost.
     pub fn all_unit_cost(&self, present: &BTreeSet<i32>) -> bool {
         present.iter().all(|v| match self.resolve(*v) {
             Some(TerrainKind::Walkable { cost, .. }) => cost == 1,
@@ -138,6 +159,9 @@ impl IntGridValueMapping {
         })
     }
 
+    /// Walkable IntGrid values ordered by `(height, cost, value)` for paint cycling.
+    ///
+    /// Always includes empty `0` when no other walkable entry supplies it.
     pub fn walkable_cycle_order(&self) -> Vec<i32> {
         let mut items: Vec<(u32, u32, i32)> = Vec::new();
         let mut seen = BTreeSet::new();
@@ -161,6 +185,9 @@ impl IntGridValueMapping {
         items.into_iter().map(|(_, _, v)| v).collect()
     }
 
+    /// Smallest IntGrid value that resolves as blocked, if any.
+    ///
+    /// Used as the default blocked paint value when the user cycles terrain.
     pub fn lowest_blocked(&self) -> Option<i32> {
         self.classes
             .keys()
@@ -186,6 +213,10 @@ pub struct EntityView {
     pub fields: Vec<FieldView>,
 }
 
+/// One entity field instance with def metadata needed for safe patch validation.
+///
+/// `value` is LDtk `__value`; `real_editor_values` must stay coherent with it
+/// on writes. Array bounds and nullability come from the entity field def.
 #[derive(Debug, Clone)]
 pub struct FieldView {
     pub identifier: String,
@@ -240,6 +271,11 @@ pub struct WorldSession {
     pub manual_int_grid_mapping: BTreeMap<i32, TerrainKind>,
 }
 
+/// Which on-disk document currently owns unsaved edits in this session.
+///
+/// At most one owner is dirty at a time. Embedded levels dirty the root
+/// project; external `.ldtkl` levels dirty only that file. Level switches and
+/// cross-owner patches refuse while dirty (`DocumentError::DirtySwitch`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DirtyOwner {
     Root,
@@ -395,15 +431,20 @@ impl WorldSession {
         Ok(session)
     }
 
+    /// Handle for the currently selected level under the resolved world.
     pub fn active_handle(&self) -> &LevelHandle {
         &self.levels[self.active_level]
     }
 
+    /// True when any owning document has unsaved in-memory patches.
     pub fn is_dirty(&self) -> bool {
         self.dirty_owner.is_some()
     }
 
-    /// Returns the mutable JSON document that owns the active level body.
+    /// Returns the JSON document that owns the active level body (read-only).
+    ///
+    /// Embedded levels are pointed inside the root project; external levels
+    /// come from `external_docs`.
     pub fn active_level_value(&self) -> Result<&Value, DocumentError> {
         let handle = self.active_handle();
         match &handle.storage {
@@ -434,6 +475,10 @@ impl WorldSession {
         }
     }
 
+    /// Activates a level by index under the session world.
+    ///
+    /// Refuses when another level's document is dirty. Refreshes Agent→Goal
+    /// assignment against the new surface.
     pub fn select_level(&mut self, index: usize) -> Result<(), DocumentError> {
         if index >= self.levels.len() {
             return Err(DocumentError::Semantic(format!(
@@ -448,6 +493,10 @@ impl WorldSession {
         Ok(())
     }
 
+    /// Builds a typed read model of the active IntGrid layer, entities, and mapping.
+    ///
+    /// Session-only manual IntGrid overrides are merged into the value mapping;
+    /// they never appear in the LDtk JSON tree.
     pub fn active_surface(&self) -> Result<ActiveSurface, DocumentError> {
         let handle = self.active_handle();
         let level = self.active_level_value()?;
@@ -463,6 +512,11 @@ impl WorldSession {
         )
     }
 
+    /// Validates and applies a [`DocumentPatch`] to the active level document.
+    ///
+    /// Sets `dirty_owner` for the active storage, pushes the forward patch onto
+    /// the undo stack (clearing redo), bumps `document_revision`, and
+    /// re-resolves Agent→Goal assignments. Does not write to disk.
     pub fn apply(&mut self, patch: DocumentPatch) -> Result<(), DocumentError> {
         self.validate_patch_for_active(&patch)?;
         self.ensure_dirty_owner_for_active()?;
@@ -474,6 +528,10 @@ impl WorldSession {
         Ok(())
     }
 
+    /// Inverts and applies the latest undo patch; returns `false` if the stack is empty.
+    ///
+    /// Leaves `dirty_owner` set until save or discard even if the undo stack
+    /// becomes empty (in-memory history is not a disk-identity proof).
     pub fn undo(&mut self) -> Result<bool, DocumentError> {
         let Some(patch) = self.undo.pop_undo() else {
             return Ok(false);
@@ -492,6 +550,7 @@ impl WorldSession {
         Ok(true)
     }
 
+    /// Re-applies the latest redo patch; returns `false` if the redo stack is empty.
     pub fn redo(&mut self) -> Result<bool, DocumentError> {
         let Some(patch) = self.undo.pop_redo() else {
             return Ok(false);
@@ -504,6 +563,11 @@ impl WorldSession {
         Ok(true)
     }
 
+    /// Reloads the dirty owning document from disk, clears history, and drops dirty state.
+    ///
+    /// Root dirty reloads the project JSON; external dirty reloads that `.ldtkl`.
+    /// Assignment config/seed and manual IntGrid mapping are not reset here
+    /// (only the LDtk tree is restored).
     pub fn discard(&mut self) -> Result<(), DocumentError> {
         // Reload the dirty owning document from disk.
         match self.dirty_owner.clone() {
@@ -603,7 +667,7 @@ impl WorldSession {
         Ok(())
     }
 
-    /// Restores terminal ownership to the caller; opens `$VISUAL`/`$EDITOR` on the owning file.
+    /// Absolute path of the document that owns the active level body (root or `.ldtkl`).
     pub fn external_editor_path(&self) -> PathBuf {
         match &self.active_handle().storage {
             LevelStorage::Embedded => self.root_path.clone(),
@@ -611,6 +675,10 @@ impl WorldSession {
         }
     }
 
+    /// Blocks while dirty, then runs `$VISUAL` or `$EDITOR` on the owning file.
+    ///
+    /// After a successful editor exit, reloads the project via
+    /// [`reload_after_external_edit`](Self::reload_after_external_edit).
     pub fn open_in_external_editor(&mut self) -> Result<(), DocumentError> {
         if self.is_dirty() {
             return Err(DocumentError::Semantic(
@@ -650,6 +718,11 @@ impl WorldSession {
         Ok(())
     }
 
+    /// Full project reopen after an external edit, preserving session-only state.
+    ///
+    /// Keeps assignment config/seed, manual IntGrid mapping, and the active
+    /// level iid when it still exists. Clears dirty/undo because the tree is
+    /// rebuilt from disk.
     pub fn reload_after_external_edit(&mut self) -> Result<(), DocumentError> {
         // Full project reload preserving assignment seed/config.
         let config = self.assignment.config.clone();
@@ -668,6 +741,10 @@ impl WorldSession {
         Ok(())
     }
 
+    /// Writes an Agent's Goal EntityRef (or clears it) as a validated document patch.
+    ///
+    /// `goal_iid = None` stores null when the field is nullable. Both Agent and
+    /// Goal must live on the active level with session identifier roles.
     pub fn set_goal_link(
         &mut self,
         agent_iid: &str,
@@ -759,6 +836,10 @@ impl WorldSession {
         })
     }
 
+    /// Re-resolves Agent→Goal pairs on the active surface using the assignment seed.
+    ///
+    /// Uses a project-wide entity index so dangling, wrong-role, and cross-level
+    /// EntityRefs remain distinct. Does not dirty LDtk or change the seed.
     pub fn refresh_assignments(&mut self) -> Result<(), DocumentError> {
         let surface = self.active_surface()?;
         let config = &self.assignment.config;
@@ -785,6 +866,7 @@ impl WorldSession {
         Ok(())
     }
 
+    /// Flattened Agent iid → Goal iid (or error string) for UI and solver wiring.
     pub fn resolved_pairs(&self) -> Vec<(String, Result<String, String>)> {
         self.assignment
             .resolved
@@ -834,6 +916,9 @@ impl WorldSession {
         Ok(())
     }
 
+    /// Removes a session-only terrain override for `value` without touching LDtk.
+    ///
+    /// Bumps `document_revision` only when an override was actually present.
     pub fn clear_manual_int_grid_mapping(&mut self, value: i32) {
         if self.manual_int_grid_mapping.remove(&value).is_some() {
             self.document_revision = self.document_revision.wrapping_add(1);
@@ -1660,14 +1745,17 @@ fn random_seed() -> u64 {
 }
 
 impl ActiveSurface {
+    /// Resolves one IntGrid cell value through the session terrain mapping.
     pub fn terrain(&self, value: i32) -> Option<TerrainKind> {
         self.value_mapping.resolve(value)
     }
 
+    /// True when every value present in `int_grid_csv` has a terrain mapping.
     pub fn mapping_complete(&self) -> Result<(), String> {
         self.value_mapping.is_complete_for(&self.present_values)
     }
 
+    /// Entities on this surface whose identifier matches the session Agent role.
     pub fn agents(&self, config: &AssignmentConfig) -> Vec<&EntityView> {
         self.entities
             .iter()
@@ -1675,6 +1763,7 @@ impl ActiveSurface {
             .collect()
     }
 
+    /// Entities on this surface whose identifier matches the session Goal role.
     pub fn goals(&self, config: &AssignmentConfig) -> Vec<&EntityView> {
         self.entities
             .iter()

@@ -1,4 +1,7 @@
 //! Any-angle one-shot adapters (Theta*, Lazy Theta*, Anya).
+//!
+//! Starts and goals are cell centers in grid coordinates. Prepared any-angle
+//! lives under the prepared adapter (`any-angle-prepared`).
 
 use std::collections::BTreeMap;
 
@@ -12,6 +15,11 @@ use super::{
 };
 use crate::projection::GridProjection;
 
+/// Runs a one-shot any-angle Pathfinder for each Agent→Goal on the projected grid.
+///
+/// Dispatches by descriptor id to Theta*, Lazy Theta*, or Anya. Costs are
+/// Euclidean floats; routes use planar (grid-coordinate) points. Honors
+/// expansion budget when configured.
 pub fn run_any_angle(
     desc: &SolverDescriptor,
     projection: &GridProjection,

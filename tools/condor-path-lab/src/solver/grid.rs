@@ -1,4 +1,7 @@
 //! One-shot grid Pathfinder adapters.
+//!
+//! Covers A*, BFS, bidirectional BFS, Dijkstra, JPS, and RSR. Prepared grids,
+//! flow fields, any-angle, MAPF, and replanners live in sibling modules.
 
 use std::collections::BTreeMap;
 
@@ -13,6 +16,10 @@ use super::{
 };
 use crate::projection::GridProjection;
 
+/// Runs one discrete grid Pathfinder once per Agent→Goal pair.
+///
+/// Applies `settings.budget_expansions` when set. Returns integer traversal or
+/// hop cost depending on the descriptor. Does not touch session caches.
 pub fn run_grid_one_shot(
     desc: &SolverDescriptor,
     projection: &GridProjection,

@@ -5,6 +5,11 @@ use std::collections::BTreeMap;
 use super::{RoutePoint, RouteQuality};
 use crate::solver::{AgentOutcome, RunReport};
 
+/// One Agent's returned path samples and playback quality for the canvas.
+///
+/// `hold_at_goal` is true only for full `Found` routes so scrubbing past the
+/// last sample keeps the Agent parked on its Goal; partial/fallback routes do
+/// not invent a hold.
 #[derive(Debug, Clone)]
 pub struct AgentRoute {
     pub agent_iid: String,
@@ -13,6 +18,10 @@ pub struct AgentRoute {
     pub hold_at_goal: bool,
 }
 
+/// Normalized multi-agent plan ready for seekable turn playback.
+///
+/// Built from a solver [`RunReport`]; `final_turn` is the max route turn or
+/// MAPF makespan. MAPF failure flags surface without synthesizing routes.
 #[derive(Debug, Clone, Default)]
 pub struct RouteTimeline {
     pub agents: Vec<AgentRoute>,
@@ -22,6 +31,10 @@ pub struct RouteTimeline {
 }
 
 impl RouteTimeline {
+    /// Maps each `AgentOutcome` into an [`AgentRoute`] and computes `final_turn`.
+    ///
+    /// Error outcomes may keep a single stationary start sample from the report
+    /// so the Agent remains visible. Makespan extends `final_turn` when present.
     pub fn from_report(report: &RunReport) -> Self {
         let mut agents = Vec::new();
         let mut final_turn = 0usize;
@@ -80,6 +93,10 @@ impl RouteTimeline {
         agent.points.last().copied()
     }
 
+    /// Snapshot of every Agent position at `turn`, keyed by Agent iid.
+    ///
+    /// Agents with empty routes are omitted; others hold at their last sample
+    /// when `turn` exceeds that Agent's path length.
     pub fn positions_at(&self, turn: usize) -> BTreeMap<String, RoutePoint> {
         let mut out = BTreeMap::new();
         for agent in &self.agents {
@@ -91,12 +108,17 @@ impl RouteTimeline {
     }
 }
 
+/// Whether the playback turn clock is advancing on wall-time ticks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TurnClock {
     Paused,
     Playing,
 }
 
+/// Session playback controls: loaded timeline, current turn, speed, and focus.
+///
+/// Speed multiplies the base 4 turns/second rate used by [`tick`](Self::tick).
+/// Loading or clearing a timeline always pauses and resets the turn to 0.
 #[derive(Debug, Clone)]
 pub struct PlaybackState {
     pub timeline: Option<RouteTimeline>,
@@ -121,6 +143,7 @@ impl Default for PlaybackState {
 }
 
 impl PlaybackState {
+    /// Installs a new timeline, pauses, and seeks turn 0 with a cleared tick accumulator.
     pub fn load(&mut self, timeline: RouteTimeline) {
         self.timeline = Some(timeline);
         self.turn = 0;
@@ -128,6 +151,7 @@ impl PlaybackState {
         self.accum_ms = 0.0;
     }
 
+    /// Drops the loaded timeline and resets clock state (does not touch speed).
     pub fn clear(&mut self) {
         self.timeline = None;
         self.turn = 0;
@@ -135,10 +159,12 @@ impl PlaybackState {
         self.accum_ms = 0.0;
     }
 
+    /// End turn of the loaded timeline, or 0 when none is loaded.
     pub fn final_turn(&self) -> usize {
         self.timeline.as_ref().map(|t| t.final_turn).unwrap_or(0)
     }
 
+    /// Toggles between paused and playing without changing the current turn.
     pub fn toggle_play(&mut self) {
         self.clock = match self.clock {
             TurnClock::Paused => TurnClock::Playing,
@@ -146,27 +172,33 @@ impl PlaybackState {
         };
     }
 
+    /// Advances one turn, clamped to [`final_turn`](Self::final_turn).
     pub fn step_forward(&mut self) {
         let final_turn = self.final_turn();
         self.turn = (self.turn + 1).min(final_turn);
     }
 
+    /// Rewinds one turn (saturates at 0).
     pub fn step_back(&mut self) {
         self.turn = self.turn.saturating_sub(1);
     }
 
+    /// Seeks to turn 0.
     pub fn jump_first(&mut self) {
         self.turn = 0;
     }
 
+    /// Seeks to the timeline's final turn.
     pub fn jump_final(&mut self) {
         self.turn = self.final_turn();
     }
 
+    /// Absolute seek, clamped to `[0, final_turn]`.
     pub fn seek(&mut self, turn: usize) {
         self.turn = turn.min(self.final_turn());
     }
 
+    /// Relative seek by signed turn delta, then clamps like [`seek`](Self::seek).
     pub fn seek_relative(&mut self, delta: isize) {
         let turn = if delta.is_negative() {
             self.turn.saturating_sub(delta.unsigned_abs())
@@ -176,14 +208,17 @@ impl PlaybackState {
         self.seek(turn);
     }
 
+    /// Halves playback speed down to 0.125×.
     pub fn slower(&mut self) {
         self.speed = (self.speed / 2.0).max(0.125);
     }
 
+    /// Doubles playback speed up to 16×.
     pub fn faster(&mut self) {
         self.speed = (self.speed * 2.0).min(16.0);
     }
 
+    /// Seeks turn 0, pauses, and clears the wall-time accumulator (keeps timeline).
     pub fn reset(&mut self) {
         self.turn = 0;
         self.clock = TurnClock::Paused;

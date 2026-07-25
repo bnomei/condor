@@ -102,6 +102,11 @@ pub struct AssignmentState {
 }
 
 impl AssignmentState {
+    /// Builds an empty assignment state; call `resolve_assignments` (or
+    /// `WorldSession::refresh_assignments`) to fill `resolved`.
+    ///
+    /// The seed drives only seeded-random Goal picks when an Agent has no
+    /// explicit EntityRef and more than one Goal exists. It never dirties LDtk.
     pub fn new(config: AssignmentConfig, seed: u64) -> Self {
         Self {
             config,
@@ -287,6 +292,10 @@ pub fn reroll_assignment_seed(state: &mut AssignmentState) {
 }
 
 impl ResolvedGoal {
+    /// Goal entity iid when this Agent can participate in planar execution.
+    ///
+    /// Returns `None` for `Invalid`, including dangling refs, wrong-role
+    /// targets, cross-level EntityRefs, and empty Goal sets.
     pub fn goal_iid(&self) -> Option<&str> {
         match self {
             Self::Explicit(id) | Self::SoleGoal(id) | Self::SeededRandom(id) => Some(id.as_str()),
@@ -294,6 +303,8 @@ impl ResolvedGoal {
         }
     }
 
+    /// Short UI tag for how the Goal was chosen: explicit EntityRef, sole Goal
+    /// on the level, assignment-seed random among Goals, or invalid.
     pub fn label(&self) -> &'static str {
         match self {
             Self::Explicit(_) => "explicit",

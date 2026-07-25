@@ -1,4 +1,8 @@
 //! Polygonal free-space solver adapters.
+//!
+//! Visibility Graph and Topological Fracture Search run one-shot. Continuous
+//! shortest-path map is fixed-source prepared, keyed by Agent identity in the
+//! session runtime when provided.
 
 use std::collections::BTreeMap;
 
@@ -20,6 +24,11 @@ use super::{
 use crate::document::ActiveSurface;
 use crate::projection::{PolygonProjection, entity_px_point2};
 
+/// Dispatches polygon descriptors on a projected continuous scene.
+///
+/// One-shot solvers honor expansion budget; the CSP map path uses fixed-source
+/// preprocess/query and does not accept a query budget. Routes are level pixels.
+/// With `runtime`, CSP maps are reused under `runtime.fixed_source_maps`.
 pub(crate) fn run_polygon(
     desc: &SolverDescriptor,
     projection: &PolygonProjection,

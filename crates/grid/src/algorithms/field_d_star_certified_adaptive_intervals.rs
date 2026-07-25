@@ -126,6 +126,8 @@ impl FieldDStarCertifiedAdaptiveIntervals {
     pub const CANDIDATE_ID: &str =
         "interpolated-dynamic-replanning/C002-certified-adaptive-intervals";
 
+    /// Scaffold constructor: wraps a cold [`FieldDStar`] support engine with no
+    /// session grid or request until the first certified search.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -158,6 +160,8 @@ impl FieldDStarCertifiedAdaptiveIntervals {
         Ok(certificate_from_outcome(request, &outcome))
     }
 
+    /// Scaffold grid edit: mirrors walkability into the session clone and support
+    /// engine; certificates are recomputed only on the next certified search/replan.
     pub fn update_cell(&mut self, point: Point, cell: Cell) {
         if let Some(grid) = &mut self.grid {
             let _ = grid.set_cell(point, cell);
@@ -165,6 +169,8 @@ impl FieldDStarCertifiedAdaptiveIntervals {
         self.support.update_cell(point, cell);
     }
 
+    /// Scaffold cost edit: mirrors `traversal_cost` into the session clone and
+    /// support engine; does not re-emit a certificate until replan/search.
     pub fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError> {
         if let Some(grid) = &mut self.grid {
             grid.set_traversal_cost(point, cost)?;

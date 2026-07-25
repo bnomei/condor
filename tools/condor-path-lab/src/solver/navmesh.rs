@@ -1,4 +1,7 @@
 //! Navmesh solver adapters including TRA* cache policies and Polyanya.
+//!
+//! One-shot Channel Search, TA*, and Polyanya search each query cold. TRA*
+//! keeps a session-bound prepared owner selected by [`TraCachePolicy`].
 
 use std::collections::BTreeMap;
 
@@ -28,6 +31,11 @@ use super::{
 use crate::document::ActiveSurface;
 use crate::projection::{NavmeshProjection, entity_px_point2};
 
+/// Dispatches navmesh descriptors: Channel Search, TA*, Polyanya, or TRA*.
+///
+/// Endpoints are level-pixel entity pivots. When `runtime` is present, TRA*
+/// reuses or rebuilds [`TraRuntime`] under `runtime.tra` when the cache policy
+/// changes. Returns Euclidean float costs and level-pixel routes.
 pub(crate) fn run_navmesh(
     desc: &SolverDescriptor,
     projection: &NavmeshProjection,
@@ -47,6 +55,10 @@ pub(crate) fn run_navmesh(
     }
 }
 
+/// Session-owned prepared TRA* (and optional waypoint/portal cache) for navmesh.
+///
+/// Built from [`TraCachePolicy`]; held on [`SolverRuntime::tra`] and cleared
+/// when the document input revision changes or policy switches.
 pub(crate) enum TraRuntime {
     None(PreparedTRAStar),
     PortalTransitionEager(PreparedTRAStarPortalTransitionCache),

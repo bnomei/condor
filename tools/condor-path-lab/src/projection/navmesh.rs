@@ -8,11 +8,13 @@ use crate::document::ActiveSurface;
 
 use super::{ProjectionError, ProjectionIdentifiers, point_field_to_point2};
 
+/// Session remaps for NavCell / NavPortal entity and field identifiers.
 #[derive(Debug, Clone, Default)]
 pub struct NavmeshProjectionConfig {
     pub identifiers: ProjectionIdentifiers,
 }
 
+/// Validated `condor_navmesh::Navmesh` built from same-level NavCell/NavPortal entities.
 #[derive(Debug, Clone)]
 pub struct NavmeshProjection {
     pub navmesh: Navmesh,
@@ -20,6 +22,12 @@ pub struct NavmeshProjection {
     pub portal_count: usize,
 }
 
+/// Projects enabled NavCell polygons and NavPortal links into a `Navmesh`.
+///
+/// Vertices and portal endpoints use level-pixel space via
+/// [`point_field_to_point2`](super::point_field_to_point2). Disabled cells/portals
+/// (optional Bool fields) are skipped. Portal `CellA`/`CellB` must reference
+/// enabled same-level NavCells; the mesh is validated before return.
 pub fn project_navmesh(
     surface: &ActiveSurface,
     config: &NavmeshProjectionConfig,

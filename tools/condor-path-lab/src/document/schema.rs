@@ -50,11 +50,13 @@ impl SourceRevision {
         Ok(current.sha256 == self.sha256 && current.len == self.len && modified_matches)
     }
 
+    /// Lowercase hex encoding of the content digest for conflict diagnostics.
     pub fn sha256_hex(&self) -> String {
         self.sha256.iter().map(|b| format!("{b:02x}")).collect()
     }
 }
 
+/// SHA-256 digest of exact file bytes used by `SourceRevision` and the schema pin.
 pub fn hash_bytes(bytes: &[u8]) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(bytes);
@@ -229,6 +231,7 @@ fn validate_with(schema: &Value, instance: &Value) -> Result<(), DocumentError> 
 
 /// Tiny hex encoder so we do not need an extra crate for the schema pin check.
 mod hex {
+    /// Lowercase hex digest of a fixed 32-byte SHA-256 pin.
     pub fn encode(bytes: [u8; 32]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()
     }

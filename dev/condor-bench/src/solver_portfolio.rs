@@ -19,31 +19,37 @@ pub struct SolverPortfolioPresentationRow {
 }
 
 impl SolverPortfolioPresentationRow {
+    /// Problem-model slug (mirrors the facade solver-portfolio use-case keys).
     #[must_use]
     pub const fn use_case(self) -> &'static str {
         self.use_case
     }
 
+    /// Recommended public solver or builder name for this use case.
     #[must_use]
     pub const fn solver(self) -> &'static str {
         self.solver
     }
 
+    /// Readiness label (`use-now` / `watch`) for catalog consumers.
     #[must_use]
     pub const fn status(self) -> &'static str {
         self.status
     }
 
+    /// Trait or workflow surface consumers should integrate against.
     #[must_use]
     pub const fn integration_surface(self) -> &'static str {
         self.integration_surface
     }
 
+    /// Short human-facing why-this-row explanation for Lab/catalog display.
     #[must_use]
     pub const fn rationale(self) -> &'static str {
         self.rationale
     }
 
+    /// Suggested next action string for developer-facing catalogs.
     #[must_use]
     pub const fn next_step(self) -> &'static str {
         self.next_step

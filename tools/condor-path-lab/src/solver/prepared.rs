@@ -1,4 +1,8 @@
-//! Prepared grid / flow / any-angle adapters.
+//! Prepared grid, flow-field, and prepared any-angle adapters.
+//!
+//! When a [`SolverRuntime`] is supplied, preprocess results are cached by
+//! descriptor (and HPA* cluster marker or flow Goal key) for the current input
+//! revision. Cold calls without runtime rebuild every time.
 
 use std::collections::BTreeMap;
 
@@ -15,6 +19,13 @@ use super::{
 };
 use crate::projection::GridProjection;
 
+/// Runs prepared grid search, flow-field sampling, or prepared any-angle.
+///
+/// Descriptors: static prepared A*, HPA*, JPS+, subgoal graph, flow field, and
+/// prepared any-angle. Session cache side effects: inserts into
+/// `prepared_grids`, `prepared_any_angle`, or goal-keyed `flow_fields` when
+/// `runtime` is `Some`. Flow sampling uses `settings.flow_max_steps`; HPA*
+/// uses `hpa_cluster_size` as a cache invalidation marker.
 pub(crate) fn run_prepared(
     desc: &SolverDescriptor,
     projection: &GridProjection,

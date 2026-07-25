@@ -6,17 +6,24 @@ use crate::document::ActiveSurface;
 
 use super::{ProjectionError, ProjectionIdentifiers, point_field_to_point2};
 
+/// Session remaps for Obstacle entity and Vertices field identifiers.
 #[derive(Debug, Clone, Default)]
 pub struct PolygonProjectionConfig {
     pub identifiers: ProjectionIdentifiers,
 }
 
+/// Continuous polygonal scene: level bounds plus Obstacle polygons in pixel space.
 #[derive(Debug, Clone)]
 pub struct PolygonProjection {
     pub scene: PolygonScene,
     pub obstacle_count: usize,
 }
 
+/// Builds a [`PolygonProjection`] from Obstacle entities on the active surface.
+///
+/// Each Obstacle needs a Vertices `Array<Point>` (≥3). Points convert from LDtk
+/// cell `cx`/`cy` into level pixels via the IntGrid layer. World bounds match
+/// the level `pxWid`×`pxHei` rectangle origin at (0, 0).
 pub fn project_polygon(
     surface: &ActiveSurface,
     config: &PolygonProjectionConfig,

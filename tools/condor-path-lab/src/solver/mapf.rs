@@ -1,4 +1,8 @@
 //! MAPF starter planner adapter.
+//!
+//! Joint multi-Agent batch on the projected occupancy grid. Partial plans keep
+//! first-arrival routes and hold unplanned Agents at authored starts for
+//! playback.
 
 use std::collections::BTreeMap;
 
@@ -8,6 +12,12 @@ use super::{AgentOutcome, AgentPair, PathCostValue, SolverDescriptor, SolverSett
 use crate::playback::RoutePoint;
 use crate::projection::GridProjection;
 
+/// Plans all valid Agent→Goal pairs together via [`MapfStarterPlanner`].
+///
+/// Uses `settings.mapf_objective` and `mapf_max_timesteps`. On failure, agents
+/// present in a partial plan become [`AgentOutcome::Partial`]; agents absent
+/// from the plan become Error with a [`super::RunReport::stationary_starts`] entry.
+/// Expansion budget is not applied (public MAPF API has no budget slot).
 pub fn run_mapf(
     desc: &SolverDescriptor,
     projection: &GridProjection,

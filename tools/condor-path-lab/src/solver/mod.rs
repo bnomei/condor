@@ -1,4 +1,10 @@
 //! Public planar solver registry, descriptors, and run reports.
+//!
+//! Owns the frozen Path Lab solver catalog, projection compatibility checks,
+//! session lifecycle/cache identity, and dispatch into family adapters (grid,
+//! any-angle, prepared, replanning, MAPF, polygon, navmesh). Runtime algorithms
+//! stay in owner crates; this module only projects LDtk surfaces and normalizes
+//! results into [`RunReport`] / route timelines.
 
 mod any_angle;
 mod grid;
@@ -28,11 +34,12 @@ pub(crate) use polygon::run_polygon;
 pub(crate) use prepared::run_prepared;
 pub(crate) use replanning::run_replanning;
 
-/// Stable descriptor id from the frozen registry.
+/// Stable descriptor id from the frozen registry (for example `grid-astar`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SolverId(pub &'static str);
 
 impl SolverId {
+    /// Registry string used for selection, metrics keys, and catalog lookup.
     pub const fn as_str(self) -> &'static str {
         self.0
     }
@@ -44,17 +51,29 @@ impl std::fmt::Display for SolverId {
     }
 }
 
+/// How a solver interprets walkable terrain when scoring paths.
+///
+/// Distinct from [`CostUnit`], which names the numeric measure reported after a
+/// successful search. Unit-cost solvers are disabled when IntGrid walkable
+/// costs are not all `1` (see [`descriptor_compatibility_with_ids`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CostModel {
+    /// Integer cell traversal weights from the grid cost layer.
     WeightedTraversal,
+    /// Uniform hop cost; requires all walkable IntGrid costs to be `1`.
     UnitCost,
+    /// Occupancy grid with Euclidean any-angle / MAPF-style scoring.
     OccupancyEuclidean,
+    /// Occupancy grid scored by turns (MAPF starter objective surface).
     OccupancyTurns,
+    /// Field D* cell-length weighted v0 interpolated cost model.
     CellLengthWeightedV0,
+    /// Continuous geometry Euclidean length in level pixels.
     GeometryEuclidean,
 }
 
 impl CostModel {
+    /// Stable slug for UI labels and native notes.
     pub fn label(self) -> &'static str {
         match self {
             Self::WeightedTraversal => "weighted-traversal",
@@ -67,26 +86,44 @@ impl CostModel {
     }
 }
 
+/// Descriptor-level lifecycle kind: how the solver is expected to be owned.
+///
+/// Session cache identity for the same kind is tracked as [`LifecycleState`].
+/// One-shot and MAPF rebuild per run; prepared, fixed-source, flow-field, and
+/// replanner kinds keep revision-bound owners in [`SolverSession`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lifecycle {
+    /// Stateless Pathfinder search per Agent→Goal query.
     OneShot,
+    /// Preprocess once per input revision, then query many times (HPA*, JPS+, TRA*, …).
     Prepared,
+    /// Fixed-source continuous shortest-path map keyed by Agent identity.
     FixedSource,
+    /// Goal-keyed flow field reused across Agents sharing a Goal.
     FlowField,
+    /// Per-Agent D* Lite / LPA* / Field D* owner retained across edits and replans.
     Replanner,
+    /// Multi-agent MAPF batch (no per-Agent prepared owner).
     Mapf,
 }
 
+/// Numeric unit for the cost value on a successful [`AgentOutcome`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CostUnit {
+    /// Discrete hop count on a unit-cost grid.
     Hops,
+    /// Sum of weighted traversal costs along grid steps.
     TraversalCost,
+    /// Euclidean path length (any-angle or continuous geometry).
     EuclideanDistance,
+    /// Field D* interpolated traversal cost.
     InterpolatedTraversalCost,
+    /// MAPF plan sum-of-costs objective.
     SumOfCosts,
 }
 
 impl CostUnit {
+    /// Stable slug for UI labels and native notes.
     pub fn label(self) -> &'static str {
         match self {
             Self::Hops => "hops",
@@ -98,6 +135,7 @@ impl CostUnit {
     }
 }
 
+/// Path cost as either an integer (grid/MAPF) or float (any-angle/geometry).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PathCostValue {
     Int(u64),
@@ -105,6 +143,7 @@ pub enum PathCostValue {
 }
 
 impl PathCostValue {
+    /// Human-readable cost for HUD and reports; floats use four decimal places.
     pub fn display(self) -> String {
         match self {
             Self::Int(v) => v.to_string(),
@@ -113,15 +152,27 @@ impl PathCostValue {
     }
 }
 
+/// Frozen catalog entry for one public planar solver surface.
+///
+/// Describes projection, lifecycle, cost model, and owner-crate entrypoint so
+/// the TUI and dispatch layer can select and run without importing algorithms.
 #[derive(Debug, Clone)]
 pub struct SolverDescriptor {
+    /// Stable registry id (`grid-astar`, `navmesh-tra-star`, …).
     pub id: SolverId,
+    /// Short UI title (A*, TRA*, Field D*, …).
     pub title: &'static str,
+    /// Owner-crate type or builder path shown in diagnostics.
     pub entrypoint: &'static str,
+    /// Required projection of the active LDtk level (grid, polygon, or navmesh).
     pub projection: ProjectionKind,
+    /// How session ownership and caches behave for this surface.
     pub lifecycle: Lifecycle,
+    /// Terrain / geometry cost interpretation used by the adapter.
     pub cost_model: CostModel,
+    /// Unit of the numeric cost reported on success.
     pub cost_unit: CostUnit,
+    /// Owning validation/test domain label (`grid_core`, `any_angle`, …).
     pub target: &'static str,
 }
 
@@ -156,35 +207,41 @@ pub fn benchmark_evidence(descriptor: &SolverDescriptor) -> Option<&'static Benc
         .find(|row| row.surface.starts_with(surface_prefix))
 }
 
+/// Per-Agent result of one solver batch: route quality, cost, and visit stats.
+///
+/// Playback and timeline construction read routes only from Found / Partial /
+/// Fallback; NoPath and Error contribute quality only.
 #[derive(Debug, Clone)]
 pub enum AgentOutcome {
+    /// Complete path from Agent start to Goal.
     Found {
         route: Vec<RoutePoint>,
         cost: PathCostValue,
         visits: usize,
     },
+    /// Incomplete or horizon-truncated path that is still playable (for example
+    /// MAPF partial plan or Field D* partial path).
     Partial {
         route: Vec<RoutePoint>,
         cost: PathCostValue,
         visits: usize,
         reason: String,
     },
+    /// Solver-supplied fallback path when the preferred outcome was unavailable.
     Fallback {
         route: Vec<RoutePoint>,
         cost: PathCostValue,
         visits: usize,
         reason: String,
     },
-    NoPath {
-        visits: usize,
-    },
-    Error {
-        stage: String,
-        message: String,
-    },
+    /// Search finished without a path; `visits` still reflects expansions when known.
+    NoPath { visits: usize },
+    /// Adapter, assignment, projection, or search failure with a stage tag.
+    Error { stage: String, message: String },
 }
 
 impl AgentOutcome {
+    /// Maps this outcome to the playback [`RouteQuality`] enum.
     pub fn quality(&self) -> RouteQuality {
         match self {
             Self::Found { .. } => RouteQuality::Found,
@@ -195,6 +252,7 @@ impl AgentOutcome {
         }
     }
 
+    /// Playable polyline when present; `None` for NoPath and Error.
     pub fn route(&self) -> Option<&[RoutePoint]> {
         match self {
             Self::Found { route, .. }
@@ -205,18 +263,29 @@ impl AgentOutcome {
     }
 }
 
+/// Aggregate success of a multi-Agent batch (all found, mixed, or all failed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BatchRunOutcome {
+    /// Every Agent outcome is [`AgentOutcome::Found`].
     AllFound,
+    /// At least one success-quality route and at least one failure among Agents.
     Mixed,
+    /// No playable success; every Agent is NoPath or Error (or the batch is empty).
     AllFailed,
 }
 
+/// Normalized result of running one descriptor against the current Agent→Goal set.
+///
+/// Adapters fill per-Agent outcomes and optional MAPF metrics; the dispatch layer
+/// stamps `solve_ms`, revisions, and budget disclosure. Convert to playback with
+/// [`RunReport::to_timeline`].
 #[derive(Debug, Clone)]
 pub struct RunReport {
     pub solver: SolverId,
     pub outcome: BatchRunOutcome,
+    /// Agent entity iid → outcome for every participant considered in the batch.
     pub agents: BTreeMap<String, AgentOutcome>,
+    /// End-to-end wall time for the run at the dispatch layer (milliseconds).
     pub solve_ms: f64,
     /// Separately instrumented build/preparation portion, when the adapter
     /// exposes a trustworthy phase boundary.
@@ -224,34 +293,48 @@ pub struct RunReport {
     /// Separately instrumented incremental-replanning portion, when the
     /// adapter exposes a trustworthy phase boundary.
     pub replanning_ms: Option<f64>,
+    /// Adapter and lifecycle notes shown in diagnostics (cache reuse, objective, …).
     pub native_notes: Vec<String>,
     /// User-visible disclosure when a configured expansion budget cannot be
     /// passed through the selected adapter's public request API.
     pub budget_disclosure: Option<String>,
+    /// MAPF plan makespan when the starter planner reports metrics.
     pub mapf_makespan: Option<usize>,
+    /// MAPF sum-of-costs when the starter planner reports metrics.
     pub mapf_sum_of_costs: Option<u64>,
+    /// True when the MAPF starter failed or returned only a partial plan.
     pub mapf_failed: bool,
     pub mapf_failure_reason: Option<String>,
     /// Authored starts that remain visible for MAPF participants absent from a
     /// failed partial plan. These are not solver routes.
     pub stationary_starts: BTreeMap<String, RoutePoint>,
+    /// Document/input revision stamped by dispatch after the run.
     pub input_revision: u64,
+    /// Assignment-state revision stamped by dispatch after the run.
     pub assignment_revision: u64,
 }
 
 impl RunReport {
+    /// Builds a multi-Agent [`RouteTimeline`] for playback from this report.
     pub fn to_timeline(&self) -> RouteTimeline {
         RouteTimeline::from_report(self)
     }
 }
 
+/// Session-tunable knobs shared across solvers (budget, HPA* cluster, MAPF, TRA*).
 #[derive(Debug, Clone)]
 pub struct SolverSettings {
+    /// Optional max expansions; omitted means unlimited where the adapter supports it.
     pub budget_expansions: Option<usize>,
+    /// HPA* cluster size used when building or reusing prepared hierarchical grids.
     pub hpa_cluster_size: usize,
+    /// Cap on flow-field path sampling steps from start toward Goal.
     pub flow_max_steps: usize,
+    /// MAPF starter planning horizon in timesteps.
     pub mapf_max_timesteps: usize,
+    /// MAPF objective (sum-of-costs or makespan) passed to the starter planner.
     pub mapf_objective: condor_grid::MapfObjective,
+    /// TRA* prepared cache / waypoint database policy for navmesh TRA*.
     pub tra_cache_policy: TraCachePolicy,
 }
 
@@ -268,22 +351,38 @@ impl Default for SolverSettings {
     }
 }
 
+/// TRA* prepared-cache policy selected in the Path Lab for navmesh TRA*.
+///
+/// Each variant maps to a distinct owner-crate builder; changing policy rebuilds
+/// the session [`navmesh::TraRuntime`] on the next TRA* run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TraCachePolicy {
+    /// Baseline prepared TRA* without an extra waypoint/portal cache layer.
     None,
+    /// Eager portal-transition cache.
     PortalTransitionEager,
+    /// Static waypoint database.
     WaypointStatic,
+    /// Lazy query-time waypoint materialization.
     WaypointLazyQuery,
+    /// Adaptive LRU waypoint cache.
     WaypointAdaptiveLru,
+    /// Two-tier LRU waypoint cache.
     WaypointTwoTierLru,
+    /// Cost-aware eviction waypoint cache.
     WaypointCostAwareEviction,
+    /// Fixed admission-threshold waypoint policy.
     WaypointFixedAdmissionThreshold,
+    /// Fixed promotion-rule waypoint policy.
     WaypointFixedPromotionRule,
+    /// Fixed demotion-rule waypoint policy.
     WaypointFixedDemotionRule,
+    /// Bundled policy profile v1.
     WaypointPolicyProfileV1,
 }
 
 impl TraCachePolicy {
+    /// Stable slug for UI labels and TRA* native notes.
     pub fn label(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -300,6 +399,7 @@ impl TraCachePolicy {
         }
     }
 
+    /// Every selectable TRA* cache policy, in UI cycle order.
     pub const ALL: &'static [Self] = &[
         Self::None,
         Self::PortalTransitionEager,
@@ -315,11 +415,19 @@ impl TraCachePolicy {
     ];
 }
 
+/// In-memory Path Lab solver session: selection, settings, last report, and caches.
+///
+/// Use [`run_solver_in_session`] so prepared grids, flow fields, fixed-source maps,
+/// replanners, and TRA* survive across batches. Cold runs use standalone
+/// [`run_solver`] without touching this session's `runtime`.
 #[derive(Debug, Default)]
 pub struct SolverSession {
+    /// Index into [`all_descriptors`].
     pub selected: usize,
     pub settings: SolverSettings,
+    /// Most recent report from [`run_solver_in_session`], if any.
     pub last_report: Option<RunReport>,
+    /// Identifier remaps applied when projecting polygon/navmesh surfaces.
     pub projection_ids: ProjectionIdentifiers,
     /// Tagged, revision-bound ownership for stateful solver lifecycles.
     ///
@@ -330,6 +438,9 @@ pub struct SolverSession {
 }
 
 /// Concrete session-local owners for stateful public solver APIs.
+///
+/// Cleared when the document input revision changes; partial clears also happen
+/// on IntGrid deltas via [`SolverSession::apply_grid_delta`].
 #[derive(Default)]
 pub(crate) struct SolverRuntime {
     input_revision: Option<u64>,
@@ -380,32 +491,38 @@ impl SolverRuntime {
     }
 }
 
-/// Cache identity for one descriptor lifecycle. These identities are kept
-/// separate from returned-route playback and are cleared on authored input
-/// revision changes.
+/// Session-local cache identity for one descriptor, bound to a document revision.
+///
+/// Distinct from the descriptor kind [`Lifecycle`]: this enum records which
+/// Agents/Goals/sources are known to the session maps. Identities are separate
+/// from returned-route playback. Full runtime clear happens on input revision
+/// change; IntGrid cell edits drop prepared/flow owners while updating
+/// replanner owners in place.
+///
+/// Re-exported from the package root as `LifecycleState` (not `Lifecycle`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LifecycleState {
-    OneShot {
-        input_revision: u64,
-    },
-    Prepared {
-        input_revision: u64,
-    },
+    /// Stateless one-shot; only tracks the input revision last used.
+    OneShot { input_revision: u64 },
+    /// Prepared preprocess owner valid for this input revision.
+    Prepared { input_revision: u64 },
+    /// Fixed-source map: Agent iid → Goal iid known to the continuous CSP cache.
     FixedSource {
         input_revision: u64,
         sources: BTreeMap<String, String>,
     },
+    /// Flow field: Goal iid → representative Agent iid for cache metrics.
     FlowField {
         input_revision: u64,
         goals: BTreeMap<String, String>,
     },
+    /// Replanner: Agent iid → Goal iid query marker for reinitialize-vs-replan.
     Replanner {
         input_revision: u64,
         queries: BTreeMap<String, String>,
     },
-    Mapf {
-        input_revision: u64,
-    },
+    /// MAPF batch; no per-Agent prepared owner.
+    Mapf { input_revision: u64 },
 }
 
 impl LifecycleState {
@@ -422,10 +539,12 @@ impl LifecycleState {
 }
 
 impl SolverSession {
+    /// Currently selected frozen descriptor (clamps a stale index to the last entry).
     pub fn descriptor(&self) -> &'static SolverDescriptor {
         &all_descriptors()[self.selected.min(all_descriptors().len() - 1)]
     }
 
+    /// Selects a descriptor by registry id string. Returns `false` if unknown.
     pub fn select_by_id(&mut self, id: &str) -> bool {
         if let Some(index) = all_descriptors().iter().position(|d| d.id.0 == id) {
             self.selected = index;
@@ -435,11 +554,13 @@ impl SolverSession {
         }
     }
 
+    /// Cycles selection forward through [`all_descriptors`] (wraps).
     pub fn next(&mut self) {
         let n = all_descriptors().len();
         self.selected = (self.selected + 1) % n;
     }
 
+    /// Cycles selection backward through [`all_descriptors`] (wraps).
     pub fn prev(&mut self) {
         let n = all_descriptors().len();
         self.selected = (self.selected + n - 1) % n;
@@ -649,7 +770,10 @@ fn new_lifecycle_state(lifecycle: Lifecycle, input_revision: u64) -> LifecycleSt
     }
 }
 
-/// Frozen 26-descriptor registry (excludes stubs/private candidates).
+/// Frozen 26-descriptor registry of every runnable public planar Path Lab solver.
+///
+/// Excludes stubs and private candidates. Order is the TUI cycle order used by
+/// [`SolverSession::next`] / [`SolverSession::prev`].
 pub fn all_descriptors() -> &'static [SolverDescriptor] {
     use CostModel::*;
     use CostUnit::*;
@@ -943,6 +1067,12 @@ const fn desc(
     }
 }
 
+/// Projection compatibility for a descriptor using default identifier remaps.
+///
+/// Returns `Err` when the active surface cannot be projected for this solver, or
+/// when a unit-cost grid solver is selected while walkable IntGrid costs are not
+/// all `1`. Prefer [`descriptor_compatibility_with_ids`] when the session has
+/// custom projection identifiers.
 pub fn descriptor_compatibility(
     desc: &SolverDescriptor,
     surface: &ActiveSurface,
@@ -950,8 +1080,12 @@ pub fn descriptor_compatibility(
     descriptor_compatibility_with_ids(desc, surface, &ProjectionIdentifiers::default())
 }
 
-/// Compatibility with the session's identifier remaps. This performs the
-/// projection validation before a descriptor can be run/picked.
+/// Compatibility with the session's identifier remaps before a descriptor can
+/// be run or picked.
+///
+/// Projects the active level for the descriptor's [`ProjectionKind`]. Unit-cost
+/// grid solvers fail closed when costs are non-uniform. Polygon and navmesh
+/// paths apply `projection_ids` remaps.
 pub fn descriptor_compatibility_with_ids(
     desc: &SolverDescriptor,
     surface: &ActiveSurface,
@@ -986,7 +1120,11 @@ pub fn descriptor_compatibility_with_ids(
     }
 }
 
-/// Runs the selected descriptor against the active surface and assignments.
+/// Cold run of one descriptor: no session cache reuse.
+///
+/// Projects the surface, dispatches to the matching family adapter, and stamps
+/// `solve_ms` plus revisions onto the [`RunReport`]. Prefer
+/// [`run_solver_in_session`] when prepared/replanner/TRA* owners should survive.
 pub fn run_solver(
     desc: &SolverDescriptor,
     surface: &ActiveSurface,
@@ -1213,9 +1351,13 @@ fn descriptor_supports_expansion_budget(desc: &SolverDescriptor) -> bool {
     )
 }
 
-/// Runs through a session so lifecycle identities survive independent query
-/// batches. The standalone [`run_solver`] remains available for callers that
-/// intentionally require a cold run.
+/// Runs through a session so lifecycle identities and prepared owners survive
+/// independent query batches.
+///
+/// Invalidates `runtime` when `input_revision` changes, refreshes
+/// [`LifecycleState`] metrics notes, dispatches with session settings and
+/// projection ids, and stores a clone on `session.last_report`. Standalone
+/// [`run_solver`] remains available for intentional cold runs.
 pub fn run_solver_in_session(
     session: &mut SolverSession,
     desc: &SolverDescriptor,
@@ -1244,6 +1386,11 @@ pub fn run_solver_in_session(
     report
 }
 
+/// One Agent entity: iid plus resolved start/goal grid points and Goal iid, or
+/// an assignment/projection error string for that Agent.
+///
+/// Geometry adapters ignore the grid points and resolve pixel pivots from entity
+/// iids; the Goal iid in the `Ok` triple is still required.
 pub type AgentPair = (
     String,
     Result<(condor_grid::Point, condor_grid::Point, String), String>,
@@ -1373,6 +1520,10 @@ impl WithBatchError for RunReport {
     }
 }
 
+/// Builds a [`RunReport`] skeleton from per-Agent outcomes and adapter notes.
+///
+/// Derives [`BatchRunOutcome`] from Found vs NoPath/Error counts. Leaves
+/// `solve_ms` and revisions at zero for the dispatch layer to stamp.
 pub(crate) fn batch_from_agents(
     solver: SolverId,
     agents: BTreeMap<String, AgentOutcome>,
@@ -1413,6 +1564,7 @@ pub(crate) fn batch_from_agents(
     }
 }
 
+/// Converts a discrete grid [`condor_grid::Path`] into turn-indexed grid route points.
 pub(crate) fn grid_route_points(path: &condor_grid::Path) -> Vec<RoutePoint> {
     path.steps()
         .iter()
@@ -1421,6 +1573,8 @@ pub(crate) fn grid_route_points(path: &condor_grid::Path) -> Vec<RoutePoint> {
         .collect()
 }
 
+/// Converts continuous points already in grid-cell coordinates (any-angle / Field D*)
+/// into planar route points for playback.
 pub(crate) fn planar_route_points(
     points: &[condor_geometry::polygonal::Point2],
 ) -> Vec<RoutePoint> {
@@ -1465,5 +1619,5 @@ fn validated_grid_pairs(
         .collect()
 }
 
-/// Alias used by app for the frozen registry list.
+/// Alias for the frozen descriptor slice returned by [`all_descriptors`].
 pub type SolverRegistry = &'static [SolverDescriptor];

@@ -16,6 +16,9 @@ pub enum Command {
     Unknown(String),
 }
 
+/// Parses a colon-command line into a [`Command`].
+///
+/// Leading `:` is optional. Unrecognized input becomes [`Command::Unknown`].
 pub fn parse_command(input: &str) -> Command {
     let trimmed = input.trim().trim_start_matches(':').trim();
     match trimmed {

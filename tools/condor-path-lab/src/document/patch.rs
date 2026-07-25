@@ -44,6 +44,9 @@ pub enum DocumentPatch {
 
 impl DocumentPatch {
     /// Builds the compact same-level EntityRef write pair.
+    ///
+    /// Returns `(__value, realEditorValues)` so Agent→Goal patches keep LDtk
+    /// editor state coherent. `None` clears the link to null + empty editor.
     pub fn entity_ref_values(goal_iid: Option<&str>) -> (Value, Value) {
         match goal_iid {
             Some(iid) => (
@@ -54,6 +57,11 @@ impl DocumentPatch {
         }
     }
 
+    /// Derives `realEditorValues` for a supported scalar field write.
+    ///
+    /// Covers Int/Float/Bool/String-like and Point (`cx`/`cy` → `V_String`
+    /// `"cx,cy"`). Null values yield an empty editor array. Unsupported types
+    /// return an error so they never enter undo history.
     pub fn scalar_editor_values(type_name: &str, value: &Value) -> Result<Value, String> {
         if value.is_null() {
             return Ok(json!([]));
@@ -99,6 +107,10 @@ impl DocumentPatch {
         Ok(json!([item]))
     }
 
+    /// Derives `realEditorValues` for an `Array<Point>` field write.
+    ///
+    /// Each point object must carry `cx`/`cy`; order and length must match
+    /// `__value` so `validate_field_write` can reject incoherent pairs.
     pub fn point_array_editor_values(points: &[Value]) -> Result<Value, String> {
         let mut items = Vec::with_capacity(points.len());
         for point in points {
@@ -177,40 +189,52 @@ pub struct PatchHistory {
 }
 
 impl PatchHistory {
+    /// Records an applied forward patch and clears the redo branch.
+    ///
+    /// Call only after the patch has been applied to the owning document so
+    /// history stays aligned with in-memory JSON.
     pub fn push(&mut self, patch: DocumentPatch) {
         self.undo.push(patch);
         self.redo.clear();
     }
 
+    /// Whether `pop_undo` would return a patch.
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
 
+    /// Whether `pop_redo` would return a patch.
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }
 
+    /// Takes the most recent forward patch so the caller can invert and apply it.
     pub fn pop_undo(&mut self) -> Option<DocumentPatch> {
         self.undo.pop()
     }
 
+    /// Takes the most recent redo patch so the caller can re-apply it.
     pub fn pop_redo(&mut self) -> Option<DocumentPatch> {
         self.redo.pop()
     }
 
+    /// After a successful undo apply, parks the original forward patch on redo.
     pub fn record_undo_result(&mut self, inverted: DocumentPatch) {
         self.redo.push(inverted);
     }
 
+    /// After a successful redo apply, restores the forward patch onto undo.
     pub fn record_redo_result(&mut self, patch: DocumentPatch) {
         self.undo.push(patch);
     }
 
+    /// Drops both stacks (save, discard, or full reload).
     pub fn clear(&mut self) {
         self.undo.clear();
         self.redo.clear();
     }
 
+    /// True when both undo and redo stacks are empty.
     pub fn is_empty(&self) -> bool {
         self.undo.is_empty() && self.redo.is_empty()
     }

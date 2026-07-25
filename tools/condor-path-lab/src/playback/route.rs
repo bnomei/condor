@@ -1,5 +1,9 @@
 //! Route point and quality tags for returned-route playback.
 
+/// Outcome tag for one Agent's returned route on the playback canvas.
+///
+/// Mirrors solver `AgentOutcome` variants so the timeline can hold partial,
+/// fallback, empty, and error agents without inventing synthetic waypoints.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RouteQuality {
     Found,
@@ -10,6 +14,7 @@ pub enum RouteQuality {
 }
 
 impl RouteQuality {
+    /// Stable UI label for status chrome and agent legends.
     pub fn label(self) -> &'static str {
         match self {
             Self::Found => "Found",
@@ -21,6 +26,12 @@ impl RouteQuality {
     }
 }
 
+/// One sample on a returned route, tagged with its coordinate space.
+///
+/// - [`Grid`](Self::Grid): integer IntGrid cells from discrete solvers.
+/// - [`Planar`](Self::Planar): continuous positions already in cell units.
+/// - [`LevelPixel`](Self::LevelPixel): level pixel space (polygon/navmesh);
+///   convert via layer offset and grid size before rastering onto the IntGrid canvas.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RoutePoint {
     Grid {
@@ -28,17 +39,16 @@ pub enum RoutePoint {
         x: usize,
         y: usize,
     },
-    /// A continuous point expressed in IntGrid cell coordinates.
+    /// Continuous point in IntGrid cell coordinates (fractional allowed).
     Planar {
         turn: usize,
         x: f64,
         y: f64,
     },
-    /// A continuous point expressed in level pixel coordinates.
+    /// Continuous point in level pixel coordinates.
     ///
-    /// Polygon and navmesh adapters operate in this coordinate space.  It must
-    /// be converted through the active layer offset/grid size before rastering
-    /// onto the IntGrid canvas.
+    /// Polygon and navmesh adapters operate in this space. Convert through the
+    /// active layer offset and grid size before rastering onto the IntGrid canvas.
     LevelPixel {
         turn: usize,
         x: f64,
@@ -47,18 +57,22 @@ pub enum RoutePoint {
 }
 
 impl RoutePoint {
+    /// Integer grid sample at `turn` (cell coordinates).
     pub fn grid(turn: usize, x: usize, y: usize) -> Self {
         Self::Grid { turn, x, y }
     }
 
+    /// Continuous cell-space sample at `turn`.
     pub fn planar(turn: usize, x: f64, y: f64) -> Self {
         Self::Planar { turn, x, y }
     }
 
+    /// Level-pixel sample at `turn`; requires layer conversion to canvas cells.
     pub fn level_pixel(turn: usize, x: f64, y: f64) -> Self {
         Self::LevelPixel { turn, x, y }
     }
 
+    /// Playback turn index for this sample (MAPF / multi-step clock).
     pub fn turn(self) -> usize {
         match self {
             Self::Grid { turn, .. } | Self::Planar { turn, .. } | Self::LevelPixel { turn, .. } => {
@@ -67,6 +81,10 @@ impl RoutePoint {
         }
     }
 
+    /// Floor to an IntGrid cell when the point is already in cell space.
+    ///
+    /// Returns `None` for [`LevelPixel`] so callers cannot silently treat
+    /// pixels as cells; use [`as_grid_cell_in_layer`](Self::as_grid_cell_in_layer).
     pub fn as_grid_cell(self) -> Option<(usize, usize)> {
         match self {
             Self::Grid { x, y, .. } => Some((x, y)),
@@ -77,6 +95,11 @@ impl RoutePoint {
         }
     }
 
+    /// Rasterizes any coordinate space onto IntGrid cells using the active layer.
+    ///
+    /// `layer_offset` is LDtk `__pxTotalOffsetX/Y`; `grid_size` is `__gridSize`.
+    /// Level-pixel points subtract the offset and divide by cell size. Non-pixel
+    /// variants fall back to [`as_grid_cell`](Self::as_grid_cell).
     pub fn as_grid_cell_in_layer(
         self,
         grid_size: i64,
