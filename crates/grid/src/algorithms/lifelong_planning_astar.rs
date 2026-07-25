@@ -249,16 +249,13 @@ impl LifelongPlanningAStar {
                 }
             }
 
-            if let Some(next) = best_neighbor {
-                if !seen.insert(next) {
-                    return None;
-                }
-                total_cost = total_cost.saturating_add(step_cost_raw);
-                current = next;
-                steps.push(current);
-            } else {
+            let next = best_neighbor?;
+            if !seen.insert(next) {
                 return None;
             }
+            total_cost = total_cost.saturating_add(step_cost_raw);
+            current = next;
+            steps.push(current);
         }
         steps.reverse();
         Some(
