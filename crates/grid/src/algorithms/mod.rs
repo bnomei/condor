@@ -36,12 +36,22 @@ pub mod theta_star;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod astar_all_optimal;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod astar_monotone_bucket;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod bidirectional_bit_parallel_wavefront;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod dfs;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
@@ -76,12 +86,37 @@ mod fixed_goal_reverse_distance_field;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod fringe_search;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod iterative_deepening_astar;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod iterative_deepening_dfs;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod prepared_separator_portal_hierarchy;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod shortest_path_count;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod weighted_bidirectional_radix_dijkstra;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod yen_k_shortest;
 
 pub(crate) mod any_angle_visibility_graph;
 pub(crate) mod any_angle_visibility_graph_kernel;

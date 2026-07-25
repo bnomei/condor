@@ -52,6 +52,18 @@ pub mod preprocessed_grid;
 pub mod replanning;
 pub mod search;
 
+// Private, not-ready MAPF-family candidates beside their mature family.
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod mapf_flow_bounds;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod mapf_target_assignment;
+
 pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};
 pub use algorithms::astar::{AStar, AStarDiagnostics, AStarInspection};
 pub use algorithms::bfs::Bfs;
