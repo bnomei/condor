@@ -1,0 +1,32 @@
+[package]
+name = "condor-path-lab"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "condor-path-lab"
+path = "src/main.rs"
+
+[dependencies]
+condor-bench = { path = "../../dev/condor-bench" }
+condor-pathfinding-geometry = { workspace = true }
+condor-pathfinding-grid = { workspace = true }
+condor-pathfinding-navmesh = { workspace = true, features = ["polyanya"] }
+crossterm = "0.29.0"
+jsonschema = "0.33"
+rand = "0.9"
+rand_chacha = "0.9"
+ratatui = { version = "0.30.2", default-features = false, features = [
+    "crossterm",
+    "underline-color",
+] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["preserve_order"] }
+sha2 = "0.10"
+shell-words = "1.1"
+thiserror = "2.0.18"
+unicode-width = "0.2"

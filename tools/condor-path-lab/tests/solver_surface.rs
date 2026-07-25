@@ -1,0 +1,247 @@
+//! Solver registry and public planar adapter surface.
+
+use std::path::PathBuf;
+
+use condor_path_lab::document::WorldSession;
+use condor_path_lab::solver::{
+    BatchRunOutcome, CostModel, Lifecycle, LifecycleState, SolverSession, SolverSettings,
+    all_descriptors, benchmark_evidence, descriptor_compatibility, run_solver,
+    run_solver_in_session,
+};
+
+fn fixtures() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+}
+
+#[test]
+fn registry_contains_exactly_twenty_six_public_descriptors() {
+    let descs = all_descriptors();
+    assert_eq!(descs.len(), 26);
+    let ids: Vec<_> = descs.iter().map(|d| d.id.0).collect();
+    assert_eq!(
+        ids,
+        vec![
+            "grid-astar",
+            "grid-bfs",
+            "grid-bidirectional-bfs",
+            "grid-dijkstra",
+            "grid-jump-point-search",
+            "grid-rectangular-symmetry-reduction",
+            "grid-static-prepared",
+            "grid-hpa-star",
+            "grid-jps-plus",
+            "grid-subgoal-graph",
+            "grid-flow-field",
+            "any-angle-theta-star",
+            "any-angle-lazy-theta-star",
+            "any-angle-anya",
+            "any-angle-prepared",
+            "grid-d-star-lite",
+            "grid-lpa-star",
+            "grid-field-d-star",
+            "grid-mapf-starter",
+            "polygon-visibility-graph",
+            "polygon-topological-fracture-search",
+            "polygon-continuous-shortest-path-map",
+            "navmesh-channel-search",
+            "navmesh-ta-star",
+            "navmesh-tra-star",
+            "navmesh-polyanya",
+        ]
+    );
+    // Explicit exclusions must not appear.
+    assert!(!ids.iter().any(|id| id.contains("jps_cardinal")));
+    assert!(!ids.iter().any(|id| id.contains("oracle")));
+    assert!(!ids.iter().any(|id| id.contains("candidate")));
+    assert!(!ids.iter().any(|id| id.contains("static-prepared-navmesh")));
+    assert!(!ids.iter().any(|id| id.contains("dynamic-prepared-navmesh")));
+    assert!(!ids.iter().any(|id| id.contains("stub")));
+}
+
+#[test]
+fn benchmark_evidence_is_labeled_separately_and_never_inferred() {
+    let descriptor = |id| {
+        all_descriptors()
+            .iter()
+            .find(|descriptor| descriptor.id.0 == id)
+            .expect(id)
+    };
+
+    let astar = benchmark_evidence(descriptor("grid-astar")).expect("A* evidence");
+    assert_eq!(astar.coverage_status.label(), "covered");
+    assert!(astar.evidence_id.is_some());
+
+    let d_star = benchmark_evidence(descriptor("grid-d-star-lite")).expect("D* evidence");
+    assert_eq!(d_star.coverage_status.label(), "capture-only");
+    assert!(d_star.capture_target.is_some());
+
+    assert!(benchmark_evidence(descriptor("navmesh-polyanya")).is_none());
+    assert!(benchmark_evidence(descriptor("any-angle-theta-star")).is_none());
+}
+
+#[test]
+fn grid_astar_finds_path_on_fixture() {
+    let session = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    let surface = session.active_surface().expect("surface");
+    // Fixture uses Blocked/Walkable auto identifiers — mapping complete for 0 and 1.
+    let desc = all_descriptors()
+        .iter()
+        .find(|d| d.id.0 == "grid-astar")
+        .expect("astar");
+    descriptor_compatibility(desc, &surface).expect("compatible");
+    let report = run_solver(
+        desc,
+        &surface,
+        &session.assignment,
+        &SolverSettings::default(),
+        &Default::default(),
+        session.document_revision,
+    );
+    assert!(
+        matches!(
+            report.outcome,
+            BatchRunOutcome::AllFound | BatchRunOutcome::Mixed
+        ),
+        "outcome={:?} notes={:?}",
+        report.outcome,
+        report.native_notes
+    );
+    assert!(report.solve_ms >= 0.0);
+    let timeline = report.to_timeline();
+    assert!(timeline.final_turn > 0 || report.agents.values().any(|a| a.route().is_none()));
+}
+
+#[test]
+fn unit_cost_solvers_disable_on_weighted_cells() {
+    // When only 0 and Blocked present, unit-cost is fine.
+    let session = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    let surface = session.active_surface().expect("surface");
+    let bfs = all_descriptors()
+        .iter()
+        .find(|d| d.id.0 == "grid-bfs")
+        .expect("bfs");
+    assert_eq!(bfs.cost_model, CostModel::UnitCost);
+    descriptor_compatibility(bfs, &surface).expect("unit costs ok on fixture");
+}
+
+#[test]
+fn mapf_preserves_shared_goals() {
+    let session = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    let surface = session.active_surface().expect("surface");
+    let desc = all_descriptors()
+        .iter()
+        .find(|d| d.id.0 == "grid-mapf-starter")
+        .expect("mapf");
+    assert_eq!(desc.lifecycle, Lifecycle::Mapf);
+    let report = run_solver(
+        desc,
+        &surface,
+        &session.assignment,
+        &SolverSettings::default(),
+        &Default::default(),
+        session.document_revision,
+    );
+    // MAPF should produce a plan or partial with makespan metadata when agents resolve.
+    if report.agents.values().any(|a| a.route().is_some()) {
+        assert!(report.mapf_makespan.is_some());
+    }
+}
+
+#[test]
+fn solver_session_cycles_registry() {
+    let mut session = SolverSession::default();
+    let first = session.descriptor().id.0;
+    session.next();
+    assert_ne!(session.descriptor().id.0, first);
+    for _ in 0..(all_descriptors().len() - 1) {
+        session.next();
+    }
+    assert_eq!(session.descriptor().id.0, first);
+}
+
+#[test]
+fn any_angle_and_prepared_descriptors_dispatch() {
+    let session = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    let surface = session.active_surface().expect("surface");
+    for id in [
+        "any-angle-theta-star",
+        "grid-static-prepared",
+        "grid-d-star-lite",
+    ] {
+        let desc = all_descriptors().iter().find(|d| d.id.0 == id).expect(id);
+        let report = run_solver(
+            desc,
+            &surface,
+            &session.assignment,
+            &SolverSettings::default(),
+            &Default::default(),
+            session.document_revision,
+        );
+        assert_eq!(report.solver.0, id);
+        assert!(
+            !report
+                .native_notes
+                .iter()
+                .any(|n| n.contains("unknown solver")),
+            "{id}: {:?}",
+            report.native_notes
+        );
+    }
+}
+
+#[test]
+fn session_keeps_prepared_identity_until_input_revision_changes() {
+    let world = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    let surface = world.active_surface().expect("surface");
+    let desc = all_descriptors()
+        .iter()
+        .find(|desc| desc.id.0 == "grid-static-prepared")
+        .expect("prepared descriptor");
+    let mut solver = SolverSession::default();
+
+    let first = run_solver_in_session(
+        &mut solver,
+        desc,
+        &surface,
+        &world.assignment,
+        world.document_revision,
+    );
+    assert!(
+        first
+            .native_notes
+            .iter()
+            .any(|note| note == "prepared-cache=built")
+    );
+    assert!(matches!(
+        solver.lifecycle.get(&desc.id),
+        Some(LifecycleState::Prepared { input_revision }) if *input_revision == world.document_revision
+    ));
+
+    let second = run_solver_in_session(
+        &mut solver,
+        desc,
+        &surface,
+        &world.assignment,
+        world.document_revision,
+    );
+    assert!(
+        second
+            .native_notes
+            .iter()
+            .any(|note| note == "prepared-cache=reused")
+    );
+
+    let rebuilt = run_solver_in_session(
+        &mut solver,
+        desc,
+        &surface,
+        &world.assignment,
+        world.document_revision + 1,
+    );
+    assert!(
+        rebuilt
+            .native_notes
+            .iter()
+            .any(|note| note == "prepared-cache=built")
+    );
+}

@@ -1,0 +1,1684 @@
+//! LDtk project session: world resolution, active surface, and atomic save.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    env,
+    fs::{self, File, OpenOptions},
+    io::Write,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+use serde_json::{Value, json};
+
+use super::{
+    AssignmentConfig, AssignmentState, DocumentError, DocumentPatch, PatchHistory, ResolvedGoal,
+    SourceRevision, apply_patch, canonicalize_external_path, invert_patch, load_external_level,
+    schema::{hash_bytes, validate_level_value, validate_project_value},
+};
+
+/// How the one process-world was resolved from the project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WorldScope {
+    ImplicitRootLevels,
+    SoleExplicitWorld { iid: String, identifier: String },
+}
+
+/// Storage ownership for a level under the resolved world.
+#[derive(Debug, Clone)]
+pub enum LevelStorage {
+    Embedded,
+    External {
+        path: PathBuf,
+        revision: SourceRevision,
+    },
+}
+
+/// Handle to one level under the session world.
+#[derive(Debug, Clone)]
+pub struct LevelHandle {
+    pub identifier: String,
+    pub iid: String,
+    pub uid: i64,
+    pub storage: LevelStorage,
+    /// JSON pointer to this level's embedded/header row in the root project.
+    ///
+    /// Explicit worlds own their levels beneath `/worlds/0/levels`; they are
+    /// not aliases for the root `levels` array.
+    pub root_pointer: String,
+}
+
+/// RGB color from an IntGrid definition or level background.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rgb {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+}
+
+impl Rgb {
+    pub const fn new(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b }
+    }
+
+    pub fn parse_hex(s: &str) -> Option<Self> {
+        let s = s.trim().trim_start_matches('#');
+        if s.len() != 6 {
+            return None;
+        }
+        let r = u8::from_str_radix(&s[0..2], 16).ok()?;
+        let g = u8::from_str_radix(&s[2..4], 16).ok()?;
+        let b = u8::from_str_radix(&s[4..6], 16).ok()?;
+        Some(Self { r, g, b })
+    }
+}
+
+/// Semantic class for one IntGrid value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TerrainKind {
+    Blocked,
+    Walkable { height: u32, cost: u32 },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TerrainClass {
+    pub identifier: Option<String>,
+    pub color: Rgb,
+    pub kind: TerrainKind,
+}
+
+/// Session-only mapping from authored IntGrid integers to terrain classes.
+#[derive(Debug, Clone, Default)]
+pub struct IntGridValueMapping {
+    pub classes: BTreeMap<i32, TerrainClass>,
+    /// Manual overrides (session-only).
+    pub manual: BTreeMap<i32, TerrainKind>,
+}
+
+impl IntGridValueMapping {
+    /// Manual override wins; else auto identifiers / default zero; else unmapped.
+    pub fn resolve(&self, value: i32) -> Option<TerrainKind> {
+        if let Some(kind) = self.manual.get(&value) {
+            return Some(kind.clone());
+        }
+        if value == 0 {
+            return Some(TerrainKind::Walkable { height: 0, cost: 1 });
+        }
+        let class = self.classes.get(&value)?;
+        auto_terrain_kind(class.identifier.as_deref())
+    }
+
+    pub fn color(&self, value: i32, level_bg: Rgb) -> Rgb {
+        if value == 0 {
+            return self.classes.get(&0).map(|c| c.color).unwrap_or(level_bg);
+        }
+        self.classes
+            .get(&value)
+            .map(|c| c.color)
+            .unwrap_or(Rgb::new(40, 40, 40))
+    }
+
+    pub fn is_complete_for(&self, present: &BTreeSet<i32>) -> Result<(), String> {
+        for value in present {
+            if self.resolve(*value).is_none() {
+                return Err(format!(
+                    "IntGrid value {value} has no auto or manual terrain mapping"
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn all_unit_cost(&self, present: &BTreeSet<i32>) -> bool {
+        present.iter().all(|v| match self.resolve(*v) {
+            Some(TerrainKind::Walkable { cost, .. }) => cost == 1,
+            Some(TerrainKind::Blocked) => true,
+            None => false,
+        })
+    }
+
+    pub fn walkable_cycle_order(&self) -> Vec<i32> {
+        let mut items: Vec<(u32, u32, i32)> = Vec::new();
+        let mut seen = BTreeSet::new();
+        for value in self
+            .classes
+            .keys()
+            .copied()
+            .chain(self.manual.keys().copied())
+        {
+            if !seen.insert(value) {
+                continue;
+            }
+            if let Some(TerrainKind::Walkable { height, cost }) = self.resolve(value) {
+                items.push((height, cost, value));
+            }
+        }
+        if !items.iter().any(|(_, _, v)| *v == 0) {
+            items.push((0, 1, 0));
+        }
+        items.sort_unstable();
+        items.into_iter().map(|(_, _, v)| v).collect()
+    }
+
+    pub fn lowest_blocked(&self) -> Option<i32> {
+        self.classes
+            .keys()
+            .copied()
+            .chain(self.manual.keys().copied())
+            .filter(|value| matches!(self.resolve(*value), Some(TerrainKind::Blocked)))
+            .min()
+    }
+}
+
+/// View of one entity instance on the active level.
+#[derive(Debug, Clone)]
+pub struct EntityView {
+    pub iid: String,
+    pub identifier: String,
+    pub level_iid: String,
+    pub world_iid: Option<String>,
+    pub px: (i64, i64),
+    pub grid: (i64, i64),
+    pub pivot: (f64, f64),
+    pub width: i64,
+    pub height: i64,
+    pub fields: Vec<FieldView>,
+}
+
+#[derive(Debug, Clone)]
+pub struct FieldView {
+    pub identifier: String,
+    pub type_name: String,
+    pub def_uid: i64,
+    pub can_be_null: bool,
+    pub is_array: bool,
+    pub array_min_length: Option<usize>,
+    pub array_max_length: Option<usize>,
+    pub value: Option<Value>,
+    pub real_editor_values: Value,
+}
+
+/// Typed read model for the active level surface.
+#[derive(Debug, Clone)]
+pub struct ActiveSurface {
+    pub level_iid: String,
+    pub level_identifier: String,
+    pub px_wid: i64,
+    pub px_hei: i64,
+    pub bg_color: Rgb,
+    pub grid_size: i64,
+    pub grid_width: i64,
+    pub grid_height: i64,
+    pub layer_offset: (i64, i64),
+    pub int_grid_layer_iid: String,
+    pub int_grid_csv: Vec<i32>,
+    pub value_mapping: IntGridValueMapping,
+    pub entities: Vec<EntityView>,
+    pub present_values: BTreeSet<i32>,
+}
+
+/// One loaded LDtk project resolved to a single world scope.
+#[derive(Debug)]
+pub struct WorldSession {
+    pub root_path: PathBuf,
+    pub project_dir: PathBuf,
+    pub root_revision: SourceRevision,
+    pub project: Value,
+    pub scope: WorldScope,
+    pub levels: Vec<LevelHandle>,
+    pub active_level: usize,
+    /// External level JSON roots keyed by level iid.
+    pub external_docs: BTreeMap<String, Value>,
+    pub document_revision: u64,
+    pub undo: PatchHistory,
+    /// Which storage document is dirty, if any (`None` = clean).
+    pub dirty_owner: Option<DirtyOwner>,
+    pub assignment: AssignmentState,
+    /// IntGrid interpretation belongs to this process only and is never
+    /// serialized into LDtk.
+    pub manual_int_grid_mapping: BTreeMap<i32, TerrainKind>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DirtyOwner {
+    Root,
+    External { level_iid: String },
+}
+
+/// Resolves startup path: positional → `CONDOR_PATH_LAB_WORLD` → `./world.ldtk`.
+pub fn resolve_project_path(positional: Option<&str>) -> Result<PathBuf, DocumentError> {
+    if let Some(path) = positional {
+        return Ok(PathBuf::from(path));
+    }
+    if let Ok(path) = env::var("CONDOR_PATH_LAB_WORLD")
+        && !path.trim().is_empty()
+    {
+        return Ok(PathBuf::from(path));
+    }
+    let default = PathBuf::from("./world.ldtk");
+    if default.exists() {
+        return Ok(default);
+    }
+    Err(DocumentError::MissingProjectPath)
+}
+
+impl WorldSession {
+    /// Loads a project, resolves world scope, and activates the first level.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, DocumentError> {
+        let root_path = fs::canonicalize(path.as_ref()).map_err(|source| DocumentError::Io {
+            path: path.as_ref().to_path_buf(),
+            source,
+        })?;
+        let bytes = fs::read(&root_path).map_err(|source| DocumentError::Io {
+            path: root_path.clone(),
+            source,
+        })?;
+        let project: Value =
+            serde_json::from_slice(&bytes).map_err(|source| DocumentError::Json {
+                path: root_path.clone(),
+                source,
+            })?;
+        let version = project
+            .get("jsonVersion")
+            .and_then(|v| v.as_str())
+            .unwrap_or("");
+        if version != "1.5.3" {
+            return Err(DocumentError::Version {
+                found: version.to_string(),
+            });
+        }
+        // World cardinality is Path Lab's own top-level contract and should
+        // produce its precise error even when an unsupported multi-world file
+        // also has schema problems elsewhere.
+        let _ = resolve_world_scope(&project)?;
+        validate_project_value(&project)?;
+        validate_project_semantics(&project)?;
+
+        let project_dir = root_path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
+        let (scope, level_values) = resolve_world_scope(&project)?;
+        let mut levels = Vec::new();
+        let mut external_docs = BTreeMap::new();
+        let mut seen_external = BTreeSet::new();
+
+        let embedded_base = match &scope {
+            WorldScope::ImplicitRootLevels => "/levels",
+            WorldScope::SoleExplicitWorld { .. } => "/worlds/0/levels",
+        };
+        for (root_index, level) in level_values.iter().enumerate() {
+            let identifier = level
+                .get("identifier")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Level")
+                .to_string();
+            let iid = level
+                .get("iid")
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| DocumentError::Semantic("level missing iid".into()))?
+                .to_string();
+            let uid = level.get("uid").and_then(|v| v.as_i64()).unwrap_or(0);
+            let storage = if let Some(rel) = level.get("externalRelPath").and_then(|v| v.as_str()) {
+                if !rel.is_empty() {
+                    let path = canonicalize_external_path(&project_dir, rel)?;
+                    let key = path.to_string_lossy().to_string();
+                    if !seen_external.insert(key) {
+                        return Err(DocumentError::Semantic(format!(
+                            "duplicate external level destination: {}",
+                            path.display()
+                        )));
+                    }
+                    let (doc, revision) = load_external_level(&path)?;
+                    // Identity check: external iid must match header.
+                    let ext_iid = doc.get("iid").and_then(|v| v.as_str()).unwrap_or("");
+                    if ext_iid != iid {
+                        return Err(DocumentError::Semantic(format!(
+                            "external level iid {ext_iid} does not match root header {iid}"
+                        )));
+                    }
+                    let ext_uid = doc.get("uid").and_then(|value| value.as_i64());
+                    if ext_uid != Some(uid) {
+                        return Err(DocumentError::Semantic(format!(
+                            "external level uid {:?} does not match root header {uid}",
+                            ext_uid
+                        )));
+                    }
+                    let ext_identifier = doc.get("identifier").and_then(|value| value.as_str());
+                    if ext_identifier != Some(identifier.as_str()) {
+                        return Err(DocumentError::Semantic(format!(
+                            "external level identifier {:?} does not match root header {identifier}",
+                            ext_identifier
+                        )));
+                    }
+                    external_docs.insert(iid.clone(), doc);
+                    LevelStorage::External { path, revision }
+                } else {
+                    LevelStorage::Embedded
+                }
+            } else {
+                LevelStorage::Embedded
+            };
+            levels.push(LevelHandle {
+                identifier,
+                iid,
+                uid,
+                storage,
+                root_pointer: format!("{embedded_base}/{root_index}"),
+            });
+        }
+
+        if levels.is_empty() {
+            return Err(DocumentError::Semantic(
+                "resolved world contains no levels".into(),
+            ));
+        }
+
+        let root_revision = SourceRevision::capture(&root_path)?;
+        let mut session = Self {
+            root_path,
+            project_dir,
+            root_revision,
+            project,
+            scope,
+            levels,
+            active_level: 0,
+            external_docs,
+            document_revision: 1,
+            undo: PatchHistory::default(),
+            dirty_owner: None,
+            assignment: AssignmentState::new(AssignmentConfig::default(), random_seed()),
+            manual_int_grid_mapping: BTreeMap::new(),
+        };
+        session.refresh_assignments()?;
+        Ok(session)
+    }
+
+    pub fn active_handle(&self) -> &LevelHandle {
+        &self.levels[self.active_level]
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.dirty_owner.is_some()
+    }
+
+    /// Returns the mutable JSON document that owns the active level body.
+    pub fn active_level_value(&self) -> Result<&Value, DocumentError> {
+        let handle = self.active_handle();
+        match &handle.storage {
+            LevelStorage::Embedded => self
+                .project
+                .pointer(&handle.root_pointer)
+                .ok_or_else(|| DocumentError::Semantic("embedded level pointer missing".into())),
+            LevelStorage::External { .. } => self
+                .external_docs
+                .get(&handle.iid)
+                .ok_or_else(|| DocumentError::Semantic("external level doc missing".into())),
+        }
+    }
+
+    fn active_level_value_mut(&mut self) -> Result<&mut Value, DocumentError> {
+        let handle = &self.levels[self.active_level];
+        match &handle.storage {
+            LevelStorage::Embedded => self
+                .project
+                .pointer_mut(&handle.root_pointer)
+                .ok_or_else(|| DocumentError::Semantic("embedded level pointer missing".into())),
+            LevelStorage::External { .. } => {
+                let iid = handle.iid.clone();
+                self.external_docs
+                    .get_mut(&iid)
+                    .ok_or_else(|| DocumentError::Semantic("external level doc missing".into()))
+            }
+        }
+    }
+
+    pub fn select_level(&mut self, index: usize) -> Result<(), DocumentError> {
+        if index >= self.levels.len() {
+            return Err(DocumentError::Semantic(format!(
+                "level index {index} out of range"
+            )));
+        }
+        if self.is_dirty() && index != self.active_level {
+            return Err(DocumentError::DirtySwitch);
+        }
+        self.active_level = index;
+        self.refresh_assignments()?;
+        Ok(())
+    }
+
+    pub fn active_surface(&self) -> Result<ActiveSurface, DocumentError> {
+        let handle = self.active_handle();
+        let level = self.active_level_value()?;
+        build_active_surface(
+            &self.project,
+            level,
+            handle,
+            &self.manual_int_grid_mapping,
+            match &self.scope {
+                WorldScope::ImplicitRootLevels => None,
+                WorldScope::SoleExplicitWorld { iid, .. } => Some(iid.as_str()),
+            },
+        )
+    }
+
+    pub fn apply(&mut self, patch: DocumentPatch) -> Result<(), DocumentError> {
+        self.validate_patch_for_active(&patch)?;
+        self.ensure_dirty_owner_for_active()?;
+        let level = self.active_level_value_mut()?;
+        apply_patch(level, &patch).map_err(DocumentError::Semantic)?;
+        self.undo.push(patch);
+        self.document_revision = self.document_revision.wrapping_add(1);
+        self.refresh_assignments()?;
+        Ok(())
+    }
+
+    pub fn undo(&mut self) -> Result<bool, DocumentError> {
+        let Some(patch) = self.undo.pop_undo() else {
+            return Ok(false);
+        };
+        let inverted = invert_patch(&patch);
+        let level = self.active_level_value_mut()?;
+        apply_patch(level, &inverted).map_err(DocumentError::Semantic)?;
+        self.undo.record_undo_result(patch);
+        self.document_revision = self.document_revision.wrapping_add(1);
+        if self.undo.is_empty() {
+            // Still dirty until save/discard if we had other changes — undo stack empty means clean memory if we started clean.
+            // Keep dirty_owner until save; history empty after full undo still leaves dirty if not saved from disk identity.
+            // Spec: undo restores values; dirty remains until save/discard matching disk.
+        }
+        self.refresh_assignments()?;
+        Ok(true)
+    }
+
+    pub fn redo(&mut self) -> Result<bool, DocumentError> {
+        let Some(patch) = self.undo.pop_redo() else {
+            return Ok(false);
+        };
+        let level = self.active_level_value_mut()?;
+        apply_patch(level, &patch).map_err(DocumentError::Semantic)?;
+        self.undo.record_redo_result(patch);
+        self.document_revision = self.document_revision.wrapping_add(1);
+        self.refresh_assignments()?;
+        Ok(true)
+    }
+
+    pub fn discard(&mut self) -> Result<(), DocumentError> {
+        // Reload the dirty owning document from disk.
+        match self.dirty_owner.clone() {
+            None => {}
+            Some(DirtyOwner::Root) => {
+                let bytes = fs::read(&self.root_path).map_err(|source| DocumentError::Io {
+                    path: self.root_path.clone(),
+                    source,
+                })?;
+                self.project =
+                    serde_json::from_slice(&bytes).map_err(|source| DocumentError::Json {
+                        path: self.root_path.clone(),
+                        source,
+                    })?;
+                self.root_revision = SourceRevision::capture(&self.root_path)?;
+            }
+            Some(DirtyOwner::External { level_iid }) => {
+                let handle = self
+                    .levels
+                    .iter()
+                    .find(|l| l.iid == level_iid)
+                    .ok_or_else(|| {
+                        DocumentError::Semantic("dirty external level missing".into())
+                    })?;
+                if let LevelStorage::External { path, .. } = &handle.storage {
+                    let path = path.clone();
+                    let (doc, revision) = load_external_level(&path)?;
+                    self.external_docs.insert(level_iid.clone(), doc);
+                    if let Some(level) = self.levels.iter_mut().find(|l| l.iid == level_iid) {
+                        level.storage = LevelStorage::External { path, revision };
+                    }
+                }
+            }
+        }
+        self.dirty_owner = None;
+        self.undo.clear();
+        self.document_revision = self.document_revision.wrapping_add(1);
+        self.refresh_assignments()?;
+        Ok(())
+    }
+
+    /// Atomic single-document save for the dirty owner.
+    pub fn save(&mut self) -> Result<(), DocumentError> {
+        let owner = self
+            .dirty_owner
+            .clone()
+            .ok_or_else(|| DocumentError::Semantic("nothing to save".into()))?;
+        match owner {
+            DirtyOwner::Root => {
+                if !self.root_revision.matches_disk()? {
+                    return Err(DocumentError::Conflict {
+                        path: self.root_path.clone(),
+                        detail: "SHA-256 changed on disk".into(),
+                    });
+                }
+                validate_project_semantics(&self.project)?;
+                atomic_write_json(&self.root_path, &self.project, validate_project_value)?;
+                self.root_revision = SourceRevision::capture(&self.root_path)?;
+            }
+            DirtyOwner::External { level_iid } => {
+                let handle = self
+                    .levels
+                    .iter()
+                    .find(|l| l.iid == level_iid)
+                    .ok_or_else(|| DocumentError::Semantic("external level missing".into()))?;
+                let (path, revision) = match &handle.storage {
+                    LevelStorage::External { path, revision } => (path.clone(), revision.clone()),
+                    LevelStorage::Embedded => {
+                        return Err(DocumentError::Semantic(
+                            "external dirty owner points at embedded level".into(),
+                        ));
+                    }
+                };
+                if !revision.matches_disk()? {
+                    return Err(DocumentError::Conflict {
+                        path: path.clone(),
+                        detail: "SHA-256 changed on disk".into(),
+                    });
+                }
+                let doc = self
+                    .external_docs
+                    .get(&level_iid)
+                    .ok_or_else(|| DocumentError::Semantic("external doc missing".into()))?;
+                validate_external_level_semantics(doc, &level_iid)?;
+                atomic_write_json(&path, doc, validate_level_value)?;
+                let new_revision = SourceRevision::capture(&path)?;
+                if let Some(level) = self.levels.iter_mut().find(|l| l.iid == level_iid) {
+                    level.storage = LevelStorage::External {
+                        path,
+                        revision: new_revision,
+                    };
+                }
+            }
+        }
+        self.dirty_owner = None;
+        self.undo.clear();
+        Ok(())
+    }
+
+    /// Restores terminal ownership to the caller; opens `$VISUAL`/`$EDITOR` on the owning file.
+    pub fn external_editor_path(&self) -> PathBuf {
+        match &self.active_handle().storage {
+            LevelStorage::Embedded => self.root_path.clone(),
+            LevelStorage::External { path, .. } => path.clone(),
+        }
+    }
+
+    pub fn open_in_external_editor(&mut self) -> Result<(), DocumentError> {
+        if self.is_dirty() {
+            return Err(DocumentError::Semantic(
+                "save or discard before opening the external editor".into(),
+            ));
+        }
+        let path = self.external_editor_path();
+        let cmd = env::var("VISUAL")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| env::var("EDITOR").ok().filter(|s| !s.trim().is_empty()))
+            .ok_or_else(|| {
+                DocumentError::ExternalEditor("neither $VISUAL nor $EDITOR is set".into())
+            })?;
+        let mut parts = shell_words::split(&cmd).map_err(|err| {
+            DocumentError::ExternalEditor(format!("failed to parse editor command: {err}"))
+        })?;
+        if parts.is_empty() {
+            return Err(DocumentError::ExternalEditor(
+                "editor command is empty".into(),
+            ));
+        }
+        let program = parts.remove(0);
+        let status = Command::new(&program)
+            .args(&parts)
+            .arg(&path)
+            .status()
+            .map_err(|err| {
+                DocumentError::ExternalEditor(format!("failed to spawn {program}: {err}"))
+            })?;
+        if !status.success() {
+            return Err(DocumentError::ExternalEditor(format!(
+                "editor exited with {status}"
+            )));
+        }
+        self.reload_after_external_edit()?;
+        Ok(())
+    }
+
+    pub fn reload_after_external_edit(&mut self) -> Result<(), DocumentError> {
+        // Full project reload preserving assignment seed/config.
+        let config = self.assignment.config.clone();
+        let seed = self.assignment.seed;
+        let manual_int_grid_mapping = self.manual_int_grid_mapping.clone();
+        let active_iid = self.active_handle().iid.clone();
+        let mut reloaded = Self::open(&self.root_path)?;
+        reloaded.assignment.config = config;
+        reloaded.assignment.seed = seed;
+        reloaded.manual_int_grid_mapping = manual_int_grid_mapping;
+        if let Some(index) = reloaded.levels.iter().position(|l| l.iid == active_iid) {
+            reloaded.active_level = index;
+        }
+        reloaded.refresh_assignments()?;
+        *self = reloaded;
+        Ok(())
+    }
+
+    pub fn set_goal_link(
+        &mut self,
+        agent_iid: &str,
+        goal_iid: Option<&str>,
+    ) -> Result<(), DocumentError> {
+        self.validate_goal_link(agent_iid, goal_iid)?;
+        let field_id = self.assignment.config.goal_field_identifier.clone();
+        let level = self.active_level_value()?;
+        let (old_value, old_editor) = read_field_pair(level, agent_iid, &field_id)?;
+        let (new_value, new_editor) = DocumentPatch::entity_ref_values(goal_iid);
+        let patch = DocumentPatch::SetAgentGoalRef {
+            level_pointer: self.active_handle().iid.clone(),
+            agent_iid: agent_iid.to_string(),
+            field_identifier: field_id,
+            old_value,
+            new_value,
+            old_editor,
+            new_editor,
+        };
+        self.apply(patch)
+    }
+
+    /// Moves an existing entity while retaining both LDtk position encodings.
+    pub fn move_entity(
+        &mut self,
+        entity_iid: &str,
+        new_px: (i64, i64),
+        new_grid: (i64, i64),
+    ) -> Result<(), DocumentError> {
+        let surface = self.active_surface()?;
+        let entity = surface
+            .entities
+            .iter()
+            .find(|entity| entity.iid == entity_iid)
+            .ok_or_else(|| DocumentError::Semantic(format!("entity {entity_iid} not found")))?;
+        self.apply(DocumentPatch::MoveEntity {
+            level_pointer: surface.level_iid,
+            entity_iid: entity_iid.to_string(),
+            old_px: entity.px,
+            new_px,
+            old_grid: entity.grid,
+            new_grid,
+        })
+    }
+
+    /// Patches one supported existing field and derives its matching LDtk
+    /// `realEditorValues`; callers cannot create fields or edit unsupported
+    /// shapes through this API.
+    pub fn set_entity_field(
+        &mut self,
+        entity_iid: &str,
+        field_identifier: &str,
+        new_value: Value,
+    ) -> Result<(), DocumentError> {
+        let surface = self.active_surface()?;
+        let entity = surface
+            .entities
+            .iter()
+            .find(|entity| entity.iid == entity_iid)
+            .ok_or_else(|| DocumentError::Semantic(format!("entity {entity_iid} not found")))?;
+        let field = entity
+            .fields
+            .iter()
+            .find(|field| field.identifier == field_identifier)
+            .ok_or_else(|| {
+                DocumentError::Semantic(format!(
+                    "entity {entity_iid} missing field {field_identifier}"
+                ))
+            })?;
+        let new_editor = if new_value.is_null() {
+            json!([])
+        } else if field.is_array {
+            let points = new_value.as_array().ok_or_else(|| {
+                DocumentError::Semantic("Array<Point> requires an array value".into())
+            })?;
+            DocumentPatch::point_array_editor_values(points).map_err(DocumentError::Semantic)?
+        } else {
+            DocumentPatch::scalar_editor_values(&field.type_name, &new_value)
+                .map_err(DocumentError::Semantic)?
+        };
+        self.apply(DocumentPatch::SetEntityField {
+            level_pointer: surface.level_iid,
+            entity_iid: entity_iid.to_string(),
+            field_identifier: field_identifier.to_string(),
+            old_value: field.value.clone().unwrap_or(Value::Null),
+            new_value,
+            old_editor: field.real_editor_values.clone(),
+            new_editor,
+        })
+    }
+
+    pub fn refresh_assignments(&mut self) -> Result<(), DocumentError> {
+        let surface = self.active_surface()?;
+        let config = &self.assignment.config;
+        let agents: Vec<EntityView> = surface
+            .entities
+            .iter()
+            .filter(|e| e.identifier == config.agent_identifier)
+            .cloned()
+            .collect();
+        let goals: Vec<EntityView> = surface
+            .entities
+            .iter()
+            .filter(|e| e.identifier == config.goal_identifier)
+            .cloned()
+            .collect();
+        let all_entities = self.all_entities()?;
+        self.assignment.resolved = super::assignment::resolve_assignments_with_entities(
+            &agents,
+            &goals,
+            &all_entities,
+            config,
+            self.assignment.seed,
+        );
+        Ok(())
+    }
+
+    pub fn resolved_pairs(&self) -> Vec<(String, Result<String, String>)> {
+        self.assignment
+            .resolved
+            .iter()
+            .map(|(agent, goal)| {
+                let mapped = match goal {
+                    ResolvedGoal::Explicit(id)
+                    | ResolvedGoal::SoleGoal(id)
+                    | ResolvedGoal::SeededRandom(id) => Ok(id.clone()),
+                    ResolvedGoal::Invalid(err) => Err(err.to_string()),
+                };
+                (agent.clone(), mapped)
+            })
+            .collect()
+    }
+
+    fn ensure_dirty_owner_for_active(&mut self) -> Result<(), DocumentError> {
+        let desired = match &self.active_handle().storage {
+            LevelStorage::Embedded => DirtyOwner::Root,
+            LevelStorage::External { .. } => DirtyOwner::External {
+                level_iid: self.active_handle().iid.clone(),
+            },
+        };
+        match &self.dirty_owner {
+            None => {
+                self.dirty_owner = Some(desired);
+                Ok(())
+            }
+            Some(current) if current == &desired => Ok(()),
+            Some(_) => Err(DocumentError::DirtySwitch),
+        }
+    }
+
+    /// Sets a visible, process-local terrain override without modifying LDtk.
+    pub fn set_manual_int_grid_mapping(
+        &mut self,
+        value: i32,
+        kind: TerrainKind,
+    ) -> Result<(), DocumentError> {
+        if matches!(&kind, TerrainKind::Walkable { cost: 0, .. }) {
+            return Err(DocumentError::Semantic(
+                "walkable IntGrid mapping cost must be positive".into(),
+            ));
+        }
+        self.manual_int_grid_mapping.insert(value, kind);
+        self.document_revision = self.document_revision.wrapping_add(1);
+        Ok(())
+    }
+
+    pub fn clear_manual_int_grid_mapping(&mut self, value: i32) {
+        if self.manual_int_grid_mapping.remove(&value).is_some() {
+            self.document_revision = self.document_revision.wrapping_add(1);
+        }
+    }
+
+    fn validate_goal_link(
+        &self,
+        agent_iid: &str,
+        goal_iid: Option<&str>,
+    ) -> Result<(), DocumentError> {
+        let surface = self.active_surface()?;
+        let config = &self.assignment.config;
+        let agent = surface
+            .entities
+            .iter()
+            .find(|entity| entity.iid == agent_iid)
+            .ok_or_else(|| {
+                DocumentError::Semantic(format!(
+                    "Agent {agent_iid} does not exist on the active level"
+                ))
+            })?;
+        if agent.identifier != config.agent_identifier {
+            return Err(DocumentError::Semantic(format!(
+                "entity {agent_iid} is {}, not {}",
+                agent.identifier, config.agent_identifier
+            )));
+        }
+        let field = agent
+            .fields
+            .iter()
+            .find(|field| field.identifier == config.goal_field_identifier)
+            .ok_or_else(|| {
+                DocumentError::Semantic(format!(
+                    "Agent {agent_iid} has no {} field",
+                    config.goal_field_identifier
+                ))
+            })?;
+        if field.type_name != "EntityRef" || field.is_array {
+            return Err(DocumentError::Semantic(format!(
+                "Agent {agent_iid} {} field must be a scalar EntityRef",
+                config.goal_field_identifier
+            )));
+        }
+        if goal_iid.is_none() && !field.can_be_null {
+            return Err(DocumentError::Semantic(format!(
+                "Agent {agent_iid} {} field is not nullable",
+                config.goal_field_identifier
+            )));
+        }
+        if let Some(goal_iid) = goal_iid {
+            let goal = surface
+                .entities
+                .iter()
+                .find(|entity| entity.iid == goal_iid)
+                .ok_or_else(|| {
+                    DocumentError::Semantic(format!(
+                        "Goal {goal_iid} is missing from the active level"
+                    ))
+                })?;
+            if goal.identifier != config.goal_identifier {
+                return Err(DocumentError::Semantic(format!(
+                    "entity {goal_iid} is {}, not {}",
+                    goal.identifier, config.goal_identifier
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_patch_for_active(&self, patch: &DocumentPatch) -> Result<(), DocumentError> {
+        match patch {
+            DocumentPatch::SetIntGridCell {
+                layer_iid,
+                index,
+                old,
+                new,
+                ..
+            } => {
+                let surface = self.active_surface()?;
+                if layer_iid != &surface.int_grid_layer_iid {
+                    return Err(DocumentError::Semantic(format!(
+                        "IntGrid layer {layer_iid} is not the active editable layer"
+                    )));
+                }
+                if *index >= surface.int_grid_csv.len() {
+                    return Err(DocumentError::Semantic(format!(
+                        "intGridCsv index {index} out of range"
+                    )));
+                }
+                if surface.int_grid_csv[*index] as i64 != *old {
+                    return Err(DocumentError::Semantic(
+                        "IntGrid patch no longer matches the active cell value".into(),
+                    ));
+                }
+                let value = i32::try_from(*new).map_err(|_| {
+                    DocumentError::Semantic(format!("IntGrid value {new} is outside i32 range"))
+                })?;
+                if surface.value_mapping.resolve(value).is_none() {
+                    return Err(DocumentError::Semantic(format!(
+                        "IntGrid value {value} is neither declared nor mapped for this session"
+                    )));
+                }
+                Ok(())
+            }
+            DocumentPatch::MoveEntity {
+                entity_iid,
+                old_px,
+                old_grid,
+                ..
+            } => {
+                let surface = self.active_surface()?;
+                let entity = surface
+                    .entities
+                    .iter()
+                    .find(|entity| entity.iid == *entity_iid)
+                    .ok_or_else(|| {
+                        DocumentError::Semantic(format!("entity {entity_iid} not found"))
+                    })?;
+                if entity.px != *old_px || entity.grid != *old_grid {
+                    return Err(DocumentError::Semantic(
+                        "entity move patch no longer matches the authored position".into(),
+                    ));
+                }
+                Ok(())
+            }
+            DocumentPatch::SetEntityField {
+                entity_iid,
+                field_identifier,
+                old_value,
+                new_value,
+                old_editor,
+                new_editor,
+                ..
+            } => {
+                let surface = self.active_surface()?;
+                let entity = surface
+                    .entities
+                    .iter()
+                    .find(|entity| entity.iid == *entity_iid)
+                    .ok_or_else(|| {
+                        DocumentError::Semantic(format!("entity {entity_iid} not found"))
+                    })?;
+                let field = entity
+                    .fields
+                    .iter()
+                    .find(|field| field.identifier == *field_identifier)
+                    .ok_or_else(|| {
+                        DocumentError::Semantic(format!(
+                            "entity {entity_iid} missing field {field_identifier}"
+                        ))
+                    })?;
+                let actual_value = field.value.clone().unwrap_or(Value::Null);
+                if &actual_value != old_value || &field.real_editor_values != old_editor {
+                    return Err(DocumentError::Semantic(
+                        "field patch no longer matches the authored value".into(),
+                    ));
+                }
+                super::patch::validate_field_write(field, new_value, new_editor)
+                    .map_err(DocumentError::Semantic)
+            }
+            DocumentPatch::SetAgentGoalRef {
+                agent_iid,
+                field_identifier,
+                old_value,
+                new_value,
+                old_editor,
+                new_editor,
+                ..
+            } => {
+                if field_identifier != &self.assignment.config.goal_field_identifier {
+                    return Err(DocumentError::Semantic(
+                        "Agent Goal patch targets a field outside the session mapping".into(),
+                    ));
+                }
+                let goal = new_value.get("entityIid").and_then(|value| value.as_str());
+                let (expected_value, expected_editor) = DocumentPatch::entity_ref_values(goal);
+                if new_value != &expected_value || new_editor != &expected_editor {
+                    return Err(DocumentError::Semantic(
+                        "Agent Goal EntityRef must use compact __value and matching V_EntityRef editor values"
+                            .into(),
+                    ));
+                }
+                let level = self.active_level_value()?;
+                let (actual_value, actual_editor) =
+                    read_field_pair(level, agent_iid, field_identifier)?;
+                if &actual_value != old_value || &actual_editor != old_editor {
+                    return Err(DocumentError::Semantic(
+                        "Agent Goal patch no longer matches the authored value".into(),
+                    ));
+                }
+                self.validate_goal_link(agent_iid, goal)
+            }
+        }
+    }
+
+    fn all_entities(&self) -> Result<Vec<EntityView>, DocumentError> {
+        let world_iid = match &self.scope {
+            WorldScope::ImplicitRootLevels => None,
+            WorldScope::SoleExplicitWorld { iid, .. } => Some(iid.as_str()),
+        };
+        let mut entities = Vec::new();
+        for handle in &self.levels {
+            let level = match &handle.storage {
+                LevelStorage::Embedded => {
+                    self.project.pointer(&handle.root_pointer).ok_or_else(|| {
+                        DocumentError::Semantic("embedded level pointer missing".into())
+                    })?
+                }
+                LevelStorage::External { .. } => self
+                    .external_docs
+                    .get(&handle.iid)
+                    .ok_or_else(|| DocumentError::Semantic("external level doc missing".into()))?,
+            };
+            entities.extend(parse_entities(
+                level,
+                &handle.iid,
+                world_iid,
+                &self.project,
+            )?);
+        }
+        Ok(entities)
+    }
+}
+
+fn resolve_world_scope(project: &Value) -> Result<(WorldScope, Vec<Value>), DocumentError> {
+    let worlds = project
+        .get("worlds")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    match worlds.len() {
+        0 => {
+            let levels = project
+                .get("levels")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            Ok((WorldScope::ImplicitRootLevels, levels))
+        }
+        1 => {
+            let world = &worlds[0];
+            let iid = world
+                .get("iid")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let identifier = world
+                .get("identifier")
+                .and_then(|v| v.as_str())
+                .unwrap_or("World")
+                .to_string();
+            let levels = world
+                .get("levels")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default();
+            Ok((WorldScope::SoleExplicitWorld { iid, identifier }, levels))
+        }
+        count => Err(DocumentError::MultiWorld { count }),
+    }
+}
+
+fn build_int_grid_mapping(
+    project: &Value,
+    active_layer_identifier: &str,
+    manual: &BTreeMap<i32, TerrainKind>,
+) -> Result<IntGridValueMapping, DocumentError> {
+    let mut mapping = IntGridValueMapping {
+        manual: manual.clone(),
+        ..IntGridValueMapping::default()
+    };
+    mapping.classes.insert(
+        0,
+        TerrainClass {
+            identifier: Some("Empty".into()),
+            color: Rgb::new(30, 30, 40),
+            kind: TerrainKind::Walkable { height: 0, cost: 1 },
+        },
+    );
+    let Some(layers) = project.pointer("/defs/layers").and_then(|v| v.as_array()) else {
+        return Ok(mapping);
+    };
+    for layer in layers {
+        if layer.get("type").and_then(|v| v.as_str()) != Some("IntGrid")
+            || layer.get("identifier").and_then(|v| v.as_str()) != Some(active_layer_identifier)
+        {
+            continue;
+        }
+        let Some(values) = layer.get("intGridValues").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        let mut seen = BTreeSet::new();
+        for def in values {
+            let Some(value) = def.get("value").and_then(|v| v.as_i64()).map(|v| v as i32) else {
+                return Err(DocumentError::Semantic(
+                    "IntGrid value definition is missing an i32 value".into(),
+                ));
+            };
+            if !seen.insert(value) {
+                return Err(DocumentError::Semantic(format!(
+                    "IntGrid layer {active_layer_identifier} defines numeric value {value} more than once"
+                )));
+            }
+            let identifier = def
+                .get("identifier")
+                .and_then(|v| v.as_str())
+                .map(str::to_string);
+            let color = def
+                .get("color")
+                .and_then(|v| v.as_str())
+                .and_then(Rgb::parse_hex)
+                .unwrap_or(Rgb::new(80, 80, 80));
+            // Always keep color for heat. resolve() only accepts auto identifiers or manual.
+            let kind = auto_terrain_kind(identifier.as_deref()).unwrap_or(TerrainKind::Blocked);
+            mapping.classes.insert(
+                value,
+                TerrainClass {
+                    identifier,
+                    color,
+                    kind,
+                },
+            );
+        }
+        return Ok(mapping);
+    }
+    Ok(mapping)
+}
+
+fn auto_terrain_kind(identifier: Option<&str>) -> Option<TerrainKind> {
+    let id = identifier?;
+    if id == "Blocked" {
+        return Some(TerrainKind::Blocked);
+    }
+    if id == "Walkable" {
+        return Some(TerrainKind::Walkable { height: 0, cost: 1 });
+    }
+    if let Some(rest) = id.strip_prefix("Walkable_H") {
+        let (h, c) = rest.split_once("_C")?;
+        if h.is_empty()
+            || c.is_empty()
+            || !h.bytes().all(|byte| byte.is_ascii_digit())
+            || !c.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return None;
+        }
+        let height: u32 = h.parse().ok()?;
+        let cost: u32 = c.parse().ok()?;
+        if cost == 0 {
+            return None;
+        }
+        return Some(TerrainKind::Walkable { height, cost });
+    }
+    None
+}
+
+fn build_active_surface(
+    project: &Value,
+    level: &Value,
+    handle: &LevelHandle,
+    manual_mapping: &BTreeMap<i32, TerrainKind>,
+    world_iid: Option<&str>,
+) -> Result<ActiveSurface, DocumentError> {
+    let px_wid = level.get("pxWid").and_then(|v| v.as_i64()).unwrap_or(0);
+    let px_hei = level.get("pxHei").and_then(|v| v.as_i64()).unwrap_or(0);
+    let bg_color = level
+        .get("__bgColor")
+        .and_then(|v| v.as_str())
+        .and_then(Rgb::parse_hex)
+        .or_else(|| {
+            level
+                .get("bgColor")
+                .and_then(|v| v.as_str())
+                .and_then(Rgb::parse_hex)
+        })
+        .unwrap_or(Rgb::new(40, 40, 50));
+
+    let layers = level
+        .get("layerInstances")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    let mut int_grid_layer = None;
+    for layer in &layers {
+        if layer.get("__type").and_then(|v| v.as_str()) == Some("IntGrid") {
+            int_grid_layer = Some(layer);
+            break;
+        }
+    }
+    let layer = int_grid_layer
+        .ok_or_else(|| DocumentError::Semantic("active level has no IntGrid layer".into()))?;
+
+    let int_grid_layer_iid = layer
+        .get("iid")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let int_grid_layer_identifier = layer
+        .get("__identifier")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| DocumentError::Semantic("IntGrid layer missing __identifier".into()))?;
+    let mut mapping = build_int_grid_mapping(project, int_grid_layer_identifier, manual_mapping)?;
+    let grid_size = layer
+        .get("__gridSize")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(16);
+    let grid_width = layer.get("__cWid").and_then(|v| v.as_i64()).unwrap_or(0);
+    let grid_height = layer.get("__cHei").and_then(|v| v.as_i64()).unwrap_or(0);
+    let layer_offset = (
+        layer
+            .get("__pxTotalOffsetX")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+        layer
+            .get("__pxTotalOffsetY")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+    );
+    let int_grid_csv: Vec<i32> = layer
+        .get("intGridCsv")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_i64().map(|n| n as i32))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut present_values = BTreeSet::new();
+    for v in &int_grid_csv {
+        present_values.insert(*v);
+    }
+    if let Some(class) = mapping.classes.get_mut(&0) {
+        class.color = bg_color;
+    }
+
+    let entities = parse_entities(level, &handle.iid, world_iid, project)?;
+
+    Ok(ActiveSurface {
+        level_iid: handle.iid.clone(),
+        level_identifier: handle.identifier.clone(),
+        px_wid,
+        px_hei,
+        bg_color,
+        grid_size,
+        grid_width,
+        grid_height,
+        layer_offset,
+        int_grid_layer_iid,
+        int_grid_csv,
+        value_mapping: mapping,
+        entities,
+        present_values,
+    })
+}
+
+fn parse_entities(
+    level: &Value,
+    level_iid: &str,
+    world_iid: Option<&str>,
+    project: &Value,
+) -> Result<Vec<EntityView>, DocumentError> {
+    let mut entities = Vec::new();
+    let layers = level
+        .get("layerInstances")
+        .and_then(|value| value.as_array())
+        .ok_or_else(|| DocumentError::Semantic("level missing layerInstances".into()))?;
+    for layer in layers {
+        if layer.get("__type").and_then(|value| value.as_str()) != Some("Entities") {
+            continue;
+        }
+        let Some(instances) = layer
+            .get("entityInstances")
+            .and_then(|value| value.as_array())
+        else {
+            continue;
+        };
+        for entity in instances {
+            entities.push(parse_entity(entity, level_iid, world_iid, project)?);
+        }
+    }
+    Ok(entities)
+}
+
+fn parse_entity(
+    entity: &Value,
+    level_iid: &str,
+    world_iid: Option<&str>,
+    project: &Value,
+) -> Result<EntityView, DocumentError> {
+    let iid = entity
+        .get("iid")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| DocumentError::Semantic("entity missing iid".into()))?
+        .to_string();
+    let identifier = entity
+        .get("__identifier")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let px = (
+        entity
+            .pointer("/px/0")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+        entity
+            .pointer("/px/1")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+    );
+    let grid = (
+        entity
+            .pointer("/__grid/0")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+        entity
+            .pointer("/__grid/1")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0),
+    );
+    let pivot = (
+        entity
+            .pointer("/__pivot/0")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.5),
+        entity
+            .pointer("/__pivot/1")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1.0),
+    );
+    let width = entity.get("width").and_then(|v| v.as_i64()).unwrap_or(0);
+    let height = entity.get("height").and_then(|v| v.as_i64()).unwrap_or(0);
+    let mut fields = Vec::new();
+    if let Some(arr) = entity.get("fieldInstances").and_then(|v| v.as_array()) {
+        for field in arr {
+            let type_name = field
+                .get("__type")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let is_array = type_name.starts_with("Array<");
+            let bare = type_name
+                .strip_prefix("Array<")
+                .and_then(|s| s.strip_suffix('>'))
+                .unwrap_or(type_name.as_str())
+                .to_string();
+            let field_identifier = field
+                .get("__identifier")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let def_uid = field.get("defUid").and_then(|v| v.as_i64()).unwrap_or(0);
+            let metadata = field_metadata(project, &identifier, &field_identifier, def_uid);
+            fields.push(FieldView {
+                identifier: field_identifier,
+                type_name: if is_array {
+                    format!("Array<{bare}>")
+                } else {
+                    bare.clone()
+                },
+                def_uid,
+                can_be_null: metadata.can_be_null,
+                is_array,
+                array_min_length: metadata.array_min_length,
+                array_max_length: metadata.array_max_length,
+                value: field.get("__value").cloned(),
+                real_editor_values: field
+                    .get("realEditorValues")
+                    .cloned()
+                    .unwrap_or_else(|| json!([])),
+            });
+        }
+    }
+    Ok(EntityView {
+        iid,
+        identifier,
+        level_iid: level_iid.to_string(),
+        world_iid: world_iid.map(str::to_string),
+        px,
+        grid,
+        pivot,
+        width,
+        height,
+        fields,
+    })
+}
+
+#[derive(Default)]
+struct FieldMetadata {
+    can_be_null: bool,
+    array_min_length: Option<usize>,
+    array_max_length: Option<usize>,
+}
+
+fn field_metadata(
+    project: &Value,
+    entity_identifier: &str,
+    field_identifier: &str,
+    def_uid: i64,
+) -> FieldMetadata {
+    let Some(entities) = project
+        .pointer("/defs/entities")
+        .and_then(|value| value.as_array())
+    else {
+        return FieldMetadata::default();
+    };
+    let Some(entity) = entities.iter().find(|entity| {
+        entity.get("identifier").and_then(|value| value.as_str()) == Some(entity_identifier)
+    }) else {
+        return FieldMetadata::default();
+    };
+    let Some(field) = entity
+        .get("fieldDefs")
+        .and_then(|value| value.as_array())
+        .and_then(|fields| {
+            fields.iter().find(|field| {
+                field.get("uid").and_then(|value| value.as_i64()) == Some(def_uid)
+                    || field.get("identifier").and_then(|value| value.as_str())
+                        == Some(field_identifier)
+            })
+        })
+    else {
+        return FieldMetadata::default();
+    };
+    FieldMetadata {
+        can_be_null: field
+            .get("canBeNull")
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false),
+        array_min_length: field
+            .get("arrayMinLength")
+            .and_then(|value| value.as_u64())
+            .map(|value| value as usize),
+        array_max_length: field
+            .get("arrayMaxLength")
+            .and_then(|value| value.as_u64())
+            .map(|value| value as usize),
+    }
+}
+
+fn read_field_pair(
+    level: &Value,
+    entity_iid: &str,
+    field_identifier: &str,
+) -> Result<(Value, Value), DocumentError> {
+    let layers = level
+        .get("layerInstances")
+        .and_then(|v| v.as_array())
+        .ok_or_else(|| DocumentError::Semantic("missing layerInstances".into()))?;
+    for layer in layers {
+        if layer.get("__type").and_then(|v| v.as_str()) != Some("Entities") {
+            continue;
+        }
+        let Some(entities) = layer.get("entityInstances").and_then(|v| v.as_array()) else {
+            continue;
+        };
+        for entity in entities {
+            if entity.get("iid").and_then(|v| v.as_str()) != Some(entity_iid) {
+                continue;
+            }
+            let Some(fields) = entity.get("fieldInstances").and_then(|v| v.as_array()) else {
+                continue;
+            };
+            for field in fields {
+                if field.get("__identifier").and_then(|v| v.as_str()) == Some(field_identifier) {
+                    return Ok((
+                        field.get("__value").cloned().unwrap_or(Value::Null),
+                        field
+                            .get("realEditorValues")
+                            .cloned()
+                            .unwrap_or_else(|| json!([])),
+                    ));
+                }
+            }
+        }
+    }
+    Err(DocumentError::Semantic(format!(
+        "field {field_identifier} on {entity_iid} not found"
+    )))
+}
+
+static NEXT_TEMP_FILE: AtomicU64 = AtomicU64::new(0);
+
+fn atomic_write_json(
+    path: &Path,
+    value: &Value,
+    validate: fn(&Value) -> Result<(), DocumentError>,
+) -> Result<(), DocumentError> {
+    // Validate the in-memory owner before creating any staged file.  The staged
+    // bytes are validated again below, before rename.
+    validate(value)?;
+    let parent = path.parent().unwrap_or(Path::new("."));
+    let file_name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| DocumentError::Semantic("path missing file name".into()))?;
+    let temp_name = format!(
+        ".{file_name}.condor-path-lab-{}-{}.tmp",
+        std::process::id(),
+        NEXT_TEMP_FILE.fetch_add(1, Ordering::Relaxed)
+    );
+    let temp_path = parent.join(temp_name);
+
+    let bytes = serde_json::to_vec_pretty(value).map_err(|source| DocumentError::Json {
+        path: path.to_path_buf(),
+        source,
+    })?;
+
+    // Preserve permissions when source exists.
+    let perms = fs::metadata(path).ok().map(|m| m.permissions());
+
+    let write_result = (|| -> Result<(), DocumentError> {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_path)
+            .map_err(|source| DocumentError::Io {
+                path: temp_path.clone(),
+                source,
+            })?;
+        file.write_all(&bytes).map_err(|source| DocumentError::Io {
+            path: temp_path.clone(),
+            source,
+        })?;
+        file.flush().map_err(|source| DocumentError::Io {
+            path: temp_path.clone(),
+            source,
+        })?;
+        file.sync_all().map_err(|source| DocumentError::Io {
+            path: temp_path.clone(),
+            source,
+        })?;
+        drop(file);
+        if let Some(perms) = perms {
+            fs::set_permissions(&temp_path, perms).map_err(|source| DocumentError::Io {
+                path: temp_path.clone(),
+                source,
+            })?;
+        }
+        let staged = fs::read(&temp_path).map_err(|source| DocumentError::Io {
+            path: temp_path.clone(),
+            source,
+        })?;
+        let parsed: Value =
+            serde_json::from_slice(&staged).map_err(|source| DocumentError::Json {
+                path: temp_path.clone(),
+                source,
+            })?;
+        validate(&parsed)?;
+        if hash_bytes(&staged) != hash_bytes(&bytes) {
+            return Err(DocumentError::Semantic("staged bytes hash mismatch".into()));
+        }
+        fs::rename(&temp_path, path).map_err(|source| DocumentError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        File::open(parent)
+            .and_then(|dir| dir.sync_all())
+            .map_err(|source| DocumentError::Io {
+                path: parent.to_path_buf(),
+                source,
+            })?;
+        Ok(())
+    })();
+
+    if let Err(error) = write_result {
+        let _ = fs::remove_file(&temp_path);
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn validate_project_semantics(project: &Value) -> Result<(), DocumentError> {
+    let version = project
+        .get("jsonVersion")
+        .and_then(|value| value.as_str())
+        .unwrap_or("");
+    if version != "1.5.3" {
+        return Err(DocumentError::Version {
+            found: version.to_string(),
+        });
+    }
+    let (_, levels) = resolve_world_scope(project)?;
+    let mut iids = BTreeSet::new();
+    for level in levels {
+        let iid = level
+            .get("iid")
+            .and_then(|value| value.as_str())
+            .ok_or_else(|| DocumentError::Semantic("level missing iid".into()))?
+            .to_string();
+        if !iids.insert(iid.clone()) {
+            return Err(DocumentError::Semantic(format!(
+                "duplicate level iid {iid}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_external_level_semantics(
+    level: &Value,
+    expected_iid: &str,
+) -> Result<(), DocumentError> {
+    let iid = level
+        .get("iid")
+        .and_then(|value| value.as_str())
+        .ok_or_else(|| DocumentError::Semantic("external level missing iid".into()))?;
+    if iid != expected_iid {
+        return Err(DocumentError::Semantic(format!(
+            "external level iid {iid} does not match root header {expected_iid}"
+        )));
+    }
+    Ok(())
+}
+
+fn random_seed() -> u64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0xc0ad_0b51)
+        ^ (std::process::id() as u64).wrapping_mul(0x9E37_79B9)
+}
+
+impl ActiveSurface {
+    pub fn terrain(&self, value: i32) -> Option<TerrainKind> {
+        self.value_mapping.resolve(value)
+    }
+
+    pub fn mapping_complete(&self) -> Result<(), String> {
+        self.value_mapping.is_complete_for(&self.present_values)
+    }
+
+    pub fn agents(&self, config: &AssignmentConfig) -> Vec<&EntityView> {
+        self.entities
+            .iter()
+            .filter(|e| e.identifier == config.agent_identifier)
+            .collect()
+    }
+
+    pub fn goals(&self, config: &AssignmentConfig) -> Vec<&EntityView> {
+        self.entities
+            .iter()
+            .filter(|e| e.identifier == config.goal_identifier)
+            .collect()
+    }
+}

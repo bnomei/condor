@@ -53,6 +53,7 @@ validation and public-contract policy.
 | Shared corpora, conformance, and opt-in oracles | `dev/condor-harness/AGENTS.md` |
 | Benchmarks, captures, reports, catalogs, local output | `dev/condor-bench/AGENTS.md` |
 | Read-only developer catalog UI | `tools/condor-lab/AGENTS.md` |
+| Mutable LDtk Path Lab TUI | `tools/condor-path-lab/AGENTS.md` |
 
 - `docs/` is ignored local ideation space. Do not stage it or make compiled
   source, catalogs, or tests depend on a `docs/...` path.

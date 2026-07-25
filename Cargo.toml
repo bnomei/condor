@@ -41,6 +41,7 @@ members = [
     "dev/condor-bench",
     "dev/condor-harness",
     "tools/condor-lab",
+    "tools/condor-path-lab",
 ]
 
 [workspace.package]

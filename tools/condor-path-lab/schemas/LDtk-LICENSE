@@ -1,0 +1,35 @@
+LDtk JSON schema attribution
+============================
+
+The file `ldtk-1.5.3.json` is the official LDtk 1.5.3 project JSON schema
+published for the LDtk level editor (https://ldtk.io / https://ldtk.io/json).
+
+Upstream: LDtk by Sébastien 'deepnight' Benard
+Schema title: LDtk 1.5.3 JSON schema
+Pinned SHA-256:
+  b96ca8a106d12c5bf8aa42da223a4ceb02e93dcfbb0d1b49fbbaeb9959264bda
+
+LDtk itself is distributed under the MIT License. Condor vendors this schema
+for offline validation only; Path Lab does not redistribute the LDtk editor.
+
+MIT License (LDtk)
+
+Copyright (c) Sébastien Benard / deepnight
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

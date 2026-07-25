@@ -142,6 +142,14 @@ test-mapf:
 test-condor-lab:
     CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-lab --test condor_lab_tui
 
+# Mutable LDtk Path Lab: document round-trip, solver surface, and TUI contracts.
+test-condor-path-lab:
+    CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run -p condor-path-lab --all-features
+
+clippy-condor-path-lab:
+    CARGO_BUILD_JOBS=2 cargo clippy -p condor-path-lab --all-targets --all-features -- -D warnings
+
+
 # Generated evidence is deliberately local and ignored. This smoke writes one
 # catalog under target/condor without collecting Criterion measurements.
 smoke-evidence-output:

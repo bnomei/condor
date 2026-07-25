@@ -1,0 +1,276 @@
+//! D* Lite, LPA*, and Field D* adapters.
+
+use std::collections::BTreeMap;
+
+use condor_grid::{
+    GridReplanner, InterpolatedGridReplanner, InterpolatedPathOutcome, InterpolatedSearchRequest,
+    Point2, SearchRequest,
+    algorithms::{
+        d_star_lite::DStarLite, field_d_star::FieldDStar,
+        lifelong_planning_astar::LifelongPlanningAStar,
+    },
+};
+
+use super::SolverRuntime;
+use super::{
+    AgentOutcome, AgentPair, PathCostValue, SolverDescriptor, SolverSettings, batch_from_agents,
+    grid_route_points, planar_route_points,
+};
+use crate::projection::GridProjection;
+
+pub(crate) fn run_replanning(
+    desc: &SolverDescriptor,
+    projection: &GridProjection,
+    pairs: &[AgentPair],
+    _settings: &SolverSettings,
+    runtime: Option<&mut SolverRuntime>,
+) -> Result<super::RunReport, String> {
+    match desc.id.0 {
+        "grid-d-star-lite" | "grid-lpa-star" if runtime.is_some() => {
+            run_discrete_cached(desc, projection, pairs, runtime.expect("checked"))
+        }
+        "grid-d-star-lite" => run_discrete(desc, projection, pairs, |r| {
+            let mut replanner = DStarLite::new();
+            replanner.initialize(&projection.grid, r)
+        }),
+        "grid-lpa-star" => run_discrete(desc, projection, pairs, |r| {
+            let mut replanner = LifelongPlanningAStar::new();
+            replanner.initialize(&projection.grid, r)
+        }),
+        "grid-field-d-star" if runtime.is_some() => {
+            run_field_d_cached(desc, projection, pairs, runtime.expect("checked"))
+        }
+        "grid-field-d-star" => run_field_d(desc, projection, pairs),
+        other => Err(format!("not a replanning adapter: {other}")),
+    }
+}
+
+fn run_discrete_cached(
+    desc: &SolverDescriptor,
+    projection: &GridProjection,
+    pairs: &[AgentPair],
+    runtime: &mut SolverRuntime,
+) -> Result<super::RunReport, String> {
+    let mut agents = BTreeMap::new();
+    for (agent_iid, pair) in pairs {
+        let outcome = match pair {
+            Err(msg) => AgentOutcome::Error {
+                stage: "assignment".into(),
+                message: msg.clone(),
+            },
+            Ok((start, goal, goal_iid)) => {
+                let marker = format!("{start:?}->{goal_iid}");
+                let key = (desc.id, agent_iid.clone());
+                let needs_initialize = runtime
+                    .discrete_replanners
+                    .get(&key)
+                    .is_none_or(|(previous, _)| previous != &marker);
+                let result = if needs_initialize {
+                    let mut replanner: Box<dyn GridReplanner> = match desc.id.0 {
+                        "grid-d-star-lite" => Box::new(DStarLite::new()),
+                        "grid-lpa-star" => Box::new(LifelongPlanningAStar::new()),
+                        _ => return Err(format!("not a discrete replanner: {}", desc.id)),
+                    };
+                    let result =
+                        replanner.initialize(&projection.grid, SearchRequest::new(*start, *goal));
+                    runtime.discrete_replanners.insert(key, (marker, replanner));
+                    result
+                } else {
+                    runtime
+                        .discrete_replanners
+                        .get_mut(&key)
+                        .expect("checked")
+                        .1
+                        .replan()
+                };
+                normalize_discrete(result)
+            }
+        };
+        agents.insert(agent_iid.clone(), outcome);
+    }
+    Ok(batch_from_agents(
+        desc.id,
+        agents,
+        vec!["replanner=session-cache".into()],
+    ))
+}
+
+fn run_discrete(
+    desc: &SolverDescriptor,
+    _projection: &GridProjection,
+    pairs: &[AgentPair],
+    mut init: impl FnMut(SearchRequest) -> condor_grid::SearchResult,
+) -> Result<super::RunReport, String> {
+    let mut agents = BTreeMap::new();
+    for (agent_iid, pair) in pairs {
+        let outcome = match pair {
+            Err(msg) => AgentOutcome::Error {
+                stage: "assignment".into(),
+                message: msg.clone(),
+            },
+            Ok((start, goal, _)) => normalize_discrete(init(SearchRequest::new(*start, *goal))),
+        };
+        agents.insert(agent_iid.clone(), outcome);
+    }
+    Ok(batch_from_agents(desc.id, agents, vec![]))
+}
+
+fn normalize_discrete(result: condor_grid::SearchResult) -> AgentOutcome {
+    match result {
+        Ok(outcome) if outcome.is_found() => {
+            let path = outcome.path().expect("found");
+            AgentOutcome::Found {
+                route: grid_route_points(path),
+                cost: PathCostValue::Int(path.cost() as u64),
+                visits: outcome.stats().visited_nodes,
+            }
+        }
+        Ok(outcome) => AgentOutcome::NoPath {
+            visits: outcome.stats().visited_nodes,
+        },
+        Err(err) => AgentOutcome::Error {
+            stage: "replan".into(),
+            message: err.to_string(),
+        },
+    }
+}
+
+fn run_field_d_cached(
+    desc: &SolverDescriptor,
+    projection: &GridProjection,
+    pairs: &[AgentPair],
+    runtime: &mut SolverRuntime,
+) -> Result<super::RunReport, String> {
+    let mut agents = BTreeMap::new();
+    for (agent_iid, pair) in pairs {
+        let outcome = match pair {
+            Err(msg) => AgentOutcome::Error {
+                stage: "assignment".into(),
+                message: msg.clone(),
+            },
+            Ok((start, goal, goal_iid)) => {
+                let marker = format!("{start:?}->{goal_iid}");
+                let key = (desc.id, agent_iid.clone());
+                let request = InterpolatedSearchRequest::new(
+                    Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
+                    Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
+                );
+                let needs_initialize = runtime
+                    .interpolated_replanners
+                    .get(&key)
+                    .is_none_or(|(previous, _)| previous != &marker);
+                let result = if needs_initialize {
+                    let mut replanner: Box<dyn InterpolatedGridReplanner> =
+                        Box::new(FieldDStar::default());
+                    let result = replanner.initialize(&projection.grid, request);
+                    runtime
+                        .interpolated_replanners
+                        .insert(key, (marker, replanner));
+                    result
+                } else {
+                    runtime
+                        .interpolated_replanners
+                        .get_mut(&key)
+                        .expect("checked")
+                        .1
+                        .replan()
+                };
+                normalize_field(result)
+            }
+        };
+        agents.insert(agent_iid.clone(), outcome);
+    }
+    Ok(batch_from_agents(
+        desc.id,
+        agents,
+        vec!["cost-model=cell-length-weighted-v0; replanner=session-cache".into()],
+    ))
+}
+
+fn run_field_d(
+    desc: &SolverDescriptor,
+    projection: &GridProjection,
+    pairs: &[AgentPair],
+) -> Result<super::RunReport, String> {
+    let mut agents = BTreeMap::new();
+    for (agent_iid, pair) in pairs {
+        let outcome = match pair {
+            Err(msg) => AgentOutcome::Error {
+                stage: "assignment".into(),
+                message: msg.clone(),
+            },
+            Ok((start, goal, _)) => {
+                let request = InterpolatedSearchRequest::new(
+                    Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
+                    Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
+                );
+                let mut replanner = FieldDStar::default();
+                match replanner.initialize(&projection.grid, request) {
+                    Ok(outcome) => match outcome.path() {
+                        Some(InterpolatedPathOutcome::Found(path)) => AgentOutcome::Found {
+                            route: planar_route_points(path.points()),
+                            cost: PathCostValue::Float(path.cost()),
+                            visits: outcome.stats().visited_nodes,
+                        },
+                        Some(InterpolatedPathOutcome::PartialPath(path)) => AgentOutcome::Partial {
+                            route: planar_route_points(path.points()),
+                            cost: PathCostValue::Float(path.cost()),
+                            visits: outcome.stats().visited_nodes,
+                            reason: "partial-path".into(),
+                        },
+                        Some(InterpolatedPathOutcome::Fallback(path)) => AgentOutcome::Fallback {
+                            route: planar_route_points(path.points()),
+                            cost: PathCostValue::Float(path.cost()),
+                            visits: outcome.stats().visited_nodes,
+                            reason: "fallback".into(),
+                        },
+                        None => AgentOutcome::NoPath {
+                            visits: outcome.stats().visited_nodes,
+                        },
+                    },
+                    Err(err) => AgentOutcome::Error {
+                        stage: "initialize".into(),
+                        message: err.to_string(),
+                    },
+                }
+            }
+        };
+        agents.insert(agent_iid.clone(), outcome);
+    }
+    Ok(batch_from_agents(
+        desc.id,
+        agents,
+        vec!["cost-model=cell-length-weighted-v0".into()],
+    ))
+}
+
+fn normalize_field(result: condor_grid::InterpolatedSearchResult) -> AgentOutcome {
+    match result {
+        Ok(outcome) => match outcome.path() {
+            Some(InterpolatedPathOutcome::Found(path)) => AgentOutcome::Found {
+                route: planar_route_points(path.points()),
+                cost: PathCostValue::Float(path.cost()),
+                visits: outcome.stats().visited_nodes,
+            },
+            Some(InterpolatedPathOutcome::PartialPath(path)) => AgentOutcome::Partial {
+                route: planar_route_points(path.points()),
+                cost: PathCostValue::Float(path.cost()),
+                visits: outcome.stats().visited_nodes,
+                reason: "partial-path".into(),
+            },
+            Some(InterpolatedPathOutcome::Fallback(path)) => AgentOutcome::Fallback {
+                route: planar_route_points(path.points()),
+                cost: PathCostValue::Float(path.cost()),
+                visits: outcome.stats().visited_nodes,
+                reason: "fallback".into(),
+            },
+            None => AgentOutcome::NoPath {
+                visits: outcome.stats().visited_nodes,
+            },
+        },
+        Err(err) => AgentOutcome::Error {
+            stage: "replan".into(),
+            message: err.to_string(),
+        },
+    }
+}
