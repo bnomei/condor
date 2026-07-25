@@ -7,6 +7,11 @@ pub enum Command {
     WriteQuit,
     Discard,
     RerollGoals,
+    /// Session-only identifier or solver-setting update: `:set <name> <value>`.
+    Set {
+        name: String,
+        value: String,
+    },
     Help,
     Unknown(String),
 }
@@ -19,6 +24,19 @@ pub fn parse_command(input: &str) -> Command {
         "wq" | "x" => Command::WriteQuit,
         "e!" | "discard" => Command::Discard,
         "reroll-goals" => Command::RerollGoals,
+        command if command.starts_with("set ") => {
+            let mut parts = command[4..].splitn(2, char::is_whitespace);
+            let Some(name) = parts.next().filter(|part| !part.is_empty()) else {
+                return Command::Unknown(command.into());
+            };
+            let Some(value) = parts.next().map(str::trim).filter(|part| !part.is_empty()) else {
+                return Command::Unknown(command.into());
+            };
+            Command::Set {
+                name: name.into(),
+                value: value.into(),
+            }
+        }
         "h" | "help" | "?" => Command::Help,
         other => Command::Unknown(other.to_string()),
     }
@@ -33,5 +51,12 @@ mod tests {
         assert_eq!(parse_command(":w"), Command::Write);
         assert_eq!(parse_command("reroll-goals"), Command::RerollGoals);
         assert_eq!(parse_command(":wq"), Command::WriteQuit);
+        assert_eq!(
+            parse_command(":set budget 12"),
+            Command::Set {
+                name: "budget".into(),
+                value: "12".into()
+            }
+        );
     }
 }

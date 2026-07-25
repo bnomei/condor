@@ -70,6 +70,8 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App) {
         .as_ref()
         .map(|t| t.positions_at(app.playback.turn))
         .unwrap_or_default();
+    let moving_agents: std::collections::BTreeSet<_> =
+        positions.keys().map(String::as_str).collect();
     let route_cells = app
         .playback
         .timeline
@@ -120,7 +122,12 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App) {
             // Entity glyphs.
             for entity in &surface.entities {
                 if entity.grid.0 == x as i64 && entity.grid.1 == y as i64 {
-                    if entity.identifier == app.world.assignment.config.agent_identifier {
+                    if entity.identifier == app.world.assignment.config.agent_identifier
+                        && moving_agents.contains(entity.iid.as_str())
+                    {
+                        // The timeline draws this Agent at its current route point below.
+                        continue;
+                    } else if entity.identifier == app.world.assignment.config.agent_identifier {
                         glyph = "A";
                         fg = Color::Cyan;
                     } else if entity.identifier == app.world.assignment.config.goal_identifier {
@@ -317,6 +324,48 @@ fn agent_glyph(agent_iid: &str) -> &'static str {
 }
 
 fn render_inspector(frame: &mut Frame<'_>, area: Rect, app: &App) {
+    if app.workspace.mode == Mode::Help {
+        let lines = [
+            "movement: h j k l / arrows",
+            "modes: e edit · a solver · : command",
+            "run: Space · R rerun",
+            "playback: Space , . 0 $ PgUp PgDn",
+            "files: :w · :q · :wq · :e! · E editor",
+            "",
+            "session identifier mappings:",
+            ":set agent NAME",
+            ":set goal NAME",
+            ":set agent-goal-ref FIELD",
+            ":set obstacle NAME",
+            ":set obstacle-vertices FIELD",
+            ":set nav-cell NAME",
+            ":set nav-cell-vertices FIELD",
+            ":set nav-cell-enabled FIELD",
+            ":set nav-portal NAME",
+            ":set portal-cell-a FIELD",
+            ":set portal-cell-b FIELD",
+            ":set portal-left FIELD",
+            ":set portal-right FIELD",
+            ":set portal-enabled FIELD",
+            "",
+            "solver settings:",
+            ":set budget N|off",
+            ":set hpa-cluster N",
+            ":set flow-limit N",
+            ":set mapf-objective sum-of-costs|makespan",
+            ":set mapf-horizon N",
+            ":set tra-policy NAME",
+        ]
+        .map(Line::from);
+        frame.render_widget(
+            Paragraph::new(Vec::from(lines))
+                .block(Block::default().title("help").borders(Borders::ALL))
+                .wrap(Wrap { trim: true }),
+            area,
+        );
+        return;
+    }
+
     let mut lines = Vec::new();
     if let Ok(surface) = app.world.active_surface() {
         let (cx, cy) = app.workspace.cursor;

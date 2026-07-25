@@ -77,6 +77,42 @@ fn benchmark_evidence_is_labeled_separately_and_never_inferred() {
 
     assert!(benchmark_evidence(descriptor("navmesh-polyanya")).is_none());
     assert!(benchmark_evidence(descriptor("any-angle-theta-star")).is_none());
+    assert!(benchmark_evidence(descriptor("grid-lpa-star")).is_none());
+}
+
+#[test]
+fn settings_expose_all_tra_policies_and_grid_budget_is_applied() {
+    use condor_path_lab::solver::TraCachePolicy;
+    assert_eq!(TraCachePolicy::ALL.len(), 11);
+    assert!(
+        TraCachePolicy::ALL
+            .iter()
+            .any(|policy| policy.label() == "waypoint-policy-profile-v1")
+    );
+
+    let world = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    let surface = world.active_surface().expect("surface");
+    let desc = all_descriptors()
+        .iter()
+        .find(|desc| desc.id.0 == "grid-astar")
+        .expect("astar");
+    let report = run_solver(
+        desc,
+        &surface,
+        &world.assignment,
+        &SolverSettings {
+            budget_expansions: Some(0),
+            ..SolverSettings::default()
+        },
+        &Default::default(),
+        world.document_revision,
+    );
+    assert!(
+        report
+            .agents
+            .values()
+            .all(|outcome| !matches!(outcome, condor_path_lab::solver::AgentOutcome::Found { .. }))
+    );
 }
 
 #[test]
@@ -211,6 +247,14 @@ fn session_keeps_prepared_identity_until_input_revision_changes() {
             .native_notes
             .iter()
             .any(|note| note == "prepared-cache=built")
+    );
+    assert_eq!(first.preparation_ms, None);
+    assert_eq!(first.replanning_ms, None);
+    assert!(
+        !first
+            .native_notes
+            .iter()
+            .any(|note| note.contains("prepare") && note.contains("instrumented"))
     );
     assert!(matches!(
         solver.lifecycle.get(&desc.id),

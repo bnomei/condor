@@ -48,8 +48,8 @@ pub fn run_mapf(
             mapf_failed: true,
             mapf_failure_reason: Some("no valid agents".into()),
             stationary_starts: BTreeMap::new(),
-            preparation_ms: 0.0,
-            replanning_ms: 0.0,
+            preparation_ms: None,
+            replanning_ms: None,
             input_revision: 0,
             assignment_revision: 0,
         });
@@ -178,8 +178,8 @@ pub fn run_mapf(
         mapf_failed: failed,
         mapf_failure_reason: reason,
         stationary_starts,
-        preparation_ms: 0.0,
-        replanning_ms: 0.0,
+        preparation_ms: None,
+        replanning_ms: None,
         input_revision: 0,
         assignment_revision: 0,
     })

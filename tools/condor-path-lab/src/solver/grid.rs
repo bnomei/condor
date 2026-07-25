@@ -17,7 +17,7 @@ pub fn run_grid_one_shot(
     desc: &SolverDescriptor,
     projection: &GridProjection,
     pairs: &[AgentPair],
-    _settings: &SolverSettings,
+    settings: &SolverSettings,
 ) -> Result<super::RunReport, String> {
     let mut agents = BTreeMap::new();
     for (agent_iid, pair) in pairs {
@@ -26,7 +26,9 @@ pub fn run_grid_one_shot(
                 stage: "assignment".into(),
                 message: msg.clone(),
             },
-            Ok((start, goal, _)) => search_one(desc.id.0, &projection.grid, *start, *goal),
+            Ok((start, goal, _)) => {
+                search_one(desc.id.0, &projection.grid, *start, *goal, settings)
+            }
         };
         agents.insert(agent_iid.clone(), outcome);
     }
@@ -38,8 +40,13 @@ fn search_one(
     grid: &condor_grid::Grid,
     start: condor_grid::Point,
     goal: condor_grid::Point,
+    settings: &SolverSettings,
 ) -> AgentOutcome {
-    let request = SearchRequest::new(start, goal);
+    let request = match settings.budget_expansions {
+        Some(limit) => SearchRequest::new(start, goal)
+            .with_budget(condor_grid::SearchBudget::max_expansions(limit)),
+        None => SearchRequest::new(start, goal),
+    };
     let result = match id {
         "grid-astar" => AStar.search(grid, request),
         "grid-bfs" => Bfs.search(grid, request),

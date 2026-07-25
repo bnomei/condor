@@ -13,7 +13,12 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
     match app.workspace.mode {
         Mode::Command => handle_command(app, key),
         Mode::Help => {
-            app.enter_normal();
+            if matches!(
+                key.code,
+                KeyCode::Esc | KeyCode::Char('?') | KeyCode::Char('q')
+            ) {
+                app.enter_normal();
+            }
             false
         }
         Mode::Picker => handle_picker(app, key),
@@ -25,8 +30,8 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
 
 fn handle_normal(app: &mut App, key: KeyEvent) -> bool {
     match key.code {
-        KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => true,
-        KeyCode::Char('q') => true,
+        KeyCode::Char('q') if key.modifiers.contains(KeyModifiers::CONTROL) => app.request_quit(),
+        KeyCode::Char('q') => app.request_quit(),
         KeyCode::Esc => false,
         KeyCode::Char('h') | KeyCode::Left => {
             app.move_cursor(-1, 0);
@@ -324,7 +329,7 @@ fn handle_run(app: &mut App, key: KeyEvent) -> bool {
             app.open_command();
             false
         }
-        KeyCode::Char('q') => true,
+        KeyCode::Char('q') => app.request_quit(),
         _ => false,
     }
 }

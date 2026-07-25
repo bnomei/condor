@@ -25,14 +25,21 @@ pub(crate) fn run_polygon(
     projection: &PolygonProjection,
     surface: &ActiveSurface,
     pairs: &[AgentPair],
-    _settings: &SolverSettings,
+    settings: &SolverSettings,
     runtime: Option<&mut SolverRuntime>,
 ) -> Result<super::RunReport, String> {
     match desc.id.0 {
-        "polygon-visibility-graph" => run_online(desc, projection, surface, pairs, VisibilityGraph),
-        "polygon-topological-fracture-search" => {
-            run_online(desc, projection, surface, pairs, TopologicalFractureSearch)
+        "polygon-visibility-graph" => {
+            run_online(desc, projection, surface, pairs, settings, VisibilityGraph)
         }
+        "polygon-topological-fracture-search" => run_online(
+            desc,
+            projection,
+            surface,
+            pairs,
+            settings,
+            TopologicalFractureSearch,
+        ),
         "polygon-continuous-shortest-path-map" => {
             run_csp(desc, projection, surface, pairs, runtime)
         }
@@ -45,6 +52,7 @@ fn run_online(
     projection: &PolygonProjection,
     surface: &ActiveSurface,
     pairs: &[AgentPair],
+    settings: &SolverSettings,
     solver: impl PolygonPathfinder,
 ) -> Result<super::RunReport, String> {
     let mut agents = BTreeMap::new();
@@ -76,7 +84,11 @@ fn run_online(
                     continue;
                 };
                 let request =
-                    PolygonSearchRequest::new(entity_px_point2(agent), entity_px_point2(goal));
+                    PolygonSearchRequest::new(entity_px_point2(agent), entity_px_point2(goal))
+                        .with_budget(settings.budget_expansions.map_or(
+                            condor_grid::SearchBudget::UNLIMITED,
+                            condor_grid::SearchBudget::max_expansions,
+                        ));
                 match solver.search(&projection.scene, request) {
                     Ok(outcome) if outcome.is_found() => {
                         let path = outcome.path().expect("found");

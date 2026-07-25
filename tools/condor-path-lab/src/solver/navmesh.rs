@@ -37,9 +37,11 @@ pub(crate) fn run_navmesh(
     runtime: Option<&mut SolverRuntime>,
 ) -> Result<super::RunReport, String> {
     match desc.id.0 {
-        "navmesh-channel-search" => run_static(desc, projection, surface, pairs, ChannelSearch),
-        "navmesh-ta-star" => run_static(desc, projection, surface, pairs, TAStar),
-        "navmesh-polyanya" => run_static(desc, projection, surface, pairs, Polyanya),
+        "navmesh-channel-search" => {
+            run_static(desc, projection, surface, pairs, settings, ChannelSearch)
+        }
+        "navmesh-ta-star" => run_static(desc, projection, surface, pairs, settings, TAStar),
+        "navmesh-polyanya" => run_static(desc, projection, surface, pairs, settings, Polyanya),
         "navmesh-tra-star" => run_tra(desc, projection, surface, pairs, settings, runtime),
         other => Err(format!("not a navmesh adapter: {other}")),
     }
@@ -155,6 +157,7 @@ fn run_static(
     projection: &NavmeshProjection,
     surface: &ActiveSurface,
     pairs: &[AgentPair],
+    settings: &SolverSettings,
     solver: impl NavmeshPathfinder,
 ) -> Result<super::RunReport, String> {
     let mut agents = BTreeMap::new();
@@ -170,7 +173,13 @@ fn run_static(
                     message: msg,
                 },
                 Ok((start, goal)) => {
-                    match solver.search(&projection.navmesh, NavmeshQuery::new(start, goal)) {
+                    let query = NavmeshQuery::new(start, goal).with_budget(
+                        settings.budget_expansions.map_or(
+                            condor_grid::SearchBudget::UNLIMITED,
+                            condor_grid::SearchBudget::max_expansions,
+                        ),
+                    );
+                    match solver.search(&projection.navmesh, query) {
                         Ok(outcome) if outcome.is_found() => {
                             let path = outcome.path().expect("found");
                             AgentOutcome::Found {
@@ -235,7 +244,12 @@ fn run_tra(
                     stage: "entity".into(),
                     message: msg,
                 },
-                Ok((start, goal)) => match prepared.search(NavmeshQuery::new(start, goal)) {
+                Ok((start, goal)) => match prepared.search(
+                    NavmeshQuery::new(start, goal).with_budget(settings.budget_expansions.map_or(
+                        condor_grid::SearchBudget::UNLIMITED,
+                        condor_grid::SearchBudget::max_expansions,
+                    )),
+                ) {
                     Ok(outcome) if outcome.is_found() => {
                         let path = outcome.path().expect("found");
                         AgentOutcome::Found {

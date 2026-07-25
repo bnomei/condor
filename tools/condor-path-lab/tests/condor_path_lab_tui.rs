@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use condor_path_lab::{
     App, Mode,
     command::{Command, parse_command},
+    document::{DocumentPatch, TerrainKind},
     handle_key, render,
     solver::all_descriptors,
 };
@@ -19,11 +20,155 @@ fn sample_app() -> App {
     App::open(fixtures().join("world.ldtk")).expect("open fixture world")
 }
 
+fn copied_fixture_app() -> (App, PathBuf) {
+    let dir = std::env::temp_dir().join(format!(
+        "condor-path-lab-tui-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(dir.join("levels")).expect("fixture levels");
+    let source = fixtures();
+    for path in [
+        "world.ldtk",
+        "levels/level-0.ldtkl",
+        "levels/entity-refs.ldtkl",
+    ] {
+        std::fs::copy(source.join(path), dir.join(path)).expect("copy fixture");
+    }
+    (
+        App::open(dir.join("world.ldtk")).expect("open copied fixture"),
+        dir,
+    )
+}
+
 #[test]
 fn command_parser_covers_handoff_verbs() {
     assert_eq!(parse_command(":reroll-goals"), Command::RerollGoals);
     assert_eq!(parse_command(":w"), Command::Write);
     assert_eq!(parse_command("q"), Command::Quit);
+}
+
+#[test]
+fn dirty_quit_is_refused_in_normal_run_and_command_modes() {
+    let mut app = sample_app();
+    app.enter_edit();
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE),
+    );
+    assert!(app.world.is_dirty());
+    app.enter_normal();
+    assert!(!handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE)
+    ));
+    assert!(app.workspace.status.contains("unsaved changes"));
+    app.enter_run();
+    assert!(!handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE)
+    ));
+    app.open_command();
+    app.workspace.command_buffer = "q".into();
+    assert!(!app.execute_command());
+    assert!(app.world.is_dirty());
+}
+
+#[test]
+fn failed_write_quit_keeps_dirty_memory_and_refuses_exit() {
+    let (mut app, dir) = copied_fixture_app();
+    app.enter_edit();
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE),
+    );
+    assert!(app.world.is_dirty());
+    // Change the owned external level after open so the save conflict path is real.
+    let source = dir.join("levels/level-0.ldtkl");
+    let mut bytes = std::fs::read(&source).expect("read external level");
+    bytes.push(b' ');
+    std::fs::write(&source, bytes).expect("external edit");
+    app.workspace.command_buffer = "wq".into();
+    assert!(!app.execute_command());
+    assert!(app.world.is_dirty());
+    assert!(app.workspace.status.contains("save failed"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn blocked_toggle_restores_each_cells_authored_value() {
+    let mut app = sample_app();
+    app.world
+        .set_manual_int_grid_mapping(2, TerrainKind::Walkable { height: 2, cost: 1 })
+        .expect("map value 2");
+    app.world
+        .set_manual_int_grid_mapping(3, TerrainKind::Walkable { height: 3, cost: 1 })
+        .expect("map value 3");
+    let (level_pointer, layer_iid, authored) = {
+        let surface = app.world.active_surface().expect("surface");
+        (
+            surface.level_iid.clone(),
+            surface.int_grid_layer_iid.clone(),
+            [surface.int_grid_csv[0], surface.int_grid_csv[1]],
+        )
+    };
+    for (index, new) in [(0, 2), (1, 3)] {
+        app.world
+            .apply(DocumentPatch::SetIntGridCell {
+                level_pointer: level_pointer.clone(),
+                layer_iid: layer_iid.clone(),
+                index,
+                old: authored[index] as i64,
+                new,
+            })
+            .expect("author distinct walkable value");
+    }
+
+    app.workspace.cursor = (0, 0);
+    app.toggle_blocked();
+    app.workspace.cursor = (1, 0);
+    app.toggle_blocked();
+    app.workspace.cursor = (0, 0);
+    app.toggle_blocked();
+    app.workspace.cursor = (1, 0);
+    app.toggle_blocked();
+
+    let surface = app.world.active_surface().expect("surface");
+    assert_eq!(&surface.int_grid_csv[..2], &[2, 3]);
+}
+
+#[test]
+fn session_commands_mutate_all_public_setting_families_and_identifier_routes() {
+    let mut app = sample_app();
+    for command in [
+        "set budget 17",
+        "set hpa-cluster 4",
+        "set flow-limit 9",
+        "set mapf-objective makespan",
+        "set mapf-horizon 21",
+        "set tra-policy waypoint-policy-profile-v1",
+        "set agent Runner",
+        "set goal Target",
+        "set agent-goal-ref TargetRef",
+        "set obstacle Wall",
+        "set nav-cell MeshCell",
+        "set nav-portal MeshPortal",
+    ] {
+        app.workspace.command_buffer = command.into();
+        assert!(!app.execute_command(), "{command}");
+    }
+    assert_eq!(app.solver.settings.budget_expansions, Some(17));
+    assert_eq!(app.solver.settings.hpa_cluster_size, 4);
+    assert_eq!(app.solver.settings.flow_max_steps, 9);
+    assert_eq!(app.solver.settings.mapf_max_timesteps, 21);
+    assert_eq!(
+        app.solver.projection_ids.assignment.agent_identifier,
+        "Runner"
+    );
+    assert_eq!(app.solver.projection_ids.nav_portal, "MeshPortal");
 }
 
 #[test]
@@ -96,6 +241,41 @@ fn renders_on_narrow_and_wide_backends() {
         let mut terminal = Terminal::new(backend).expect("terminal");
         terminal.draw(|frame| render(frame, &app)).expect("draw");
     }
+}
+
+#[test]
+fn playback_replaces_moving_agents_authored_start_glyph() {
+    let mut app = sample_app();
+    let (start, agent_iid, grid_size, layer_offset) = {
+        let surface = app.world.active_surface().expect("surface");
+        let agent = surface.agents(&app.world.assignment.config)[0];
+        (
+            agent.grid,
+            agent.iid.clone(),
+            surface.grid_size,
+            surface.layer_offset,
+        )
+    };
+    app.run_selected_solver();
+    app.playback.turn = app.playback.final_turn();
+    let moved = app
+        .playback
+        .timeline
+        .as_ref()
+        .and_then(|timeline| timeline.positions_at(app.playback.turn).remove(&agent_iid))
+        .and_then(|point| point.as_grid_cell_in_layer(grid_size, layer_offset))
+        .is_some_and(|position| position != (start.0 as usize, start.1 as usize));
+    assert!(moved, "fixture agent must move for this render contract");
+
+    let backend = TestBackend::new(120, 40);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    terminal.draw(|frame| render(frame, &app)).expect("draw");
+    let start_cell = terminal
+        .backend()
+        .buffer()
+        .cell((1 + start.0 as u16, 4 + start.1 as u16))
+        .expect("start cell");
+    assert_ne!(start_cell.symbol(), "A");
 }
 
 #[test]

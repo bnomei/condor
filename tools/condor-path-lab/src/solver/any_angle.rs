@@ -16,7 +16,7 @@ pub fn run_any_angle(
     desc: &SolverDescriptor,
     projection: &GridProjection,
     pairs: &[AgentPair],
-    _settings: &SolverSettings,
+    settings: &SolverSettings,
 ) -> Result<super::RunReport, String> {
     let mut agents = BTreeMap::new();
     for (agent_iid, pair) in pairs {
@@ -29,7 +29,11 @@ pub fn run_any_angle(
                 let request = AnyAngleSearchRequest::new(
                     Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
                     Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
-                );
+                )
+                .with_budget(settings.budget_expansions.map_or(
+                    condor_grid::SearchBudget::UNLIMITED,
+                    condor_grid::SearchBudget::max_expansions,
+                ));
                 let result = match desc.id.0 {
                     "any-angle-theta-star" => ThetaStar.search(&projection.grid, request),
                     "any-angle-lazy-theta-star" => LazyThetaStar.search(&projection.grid, request),

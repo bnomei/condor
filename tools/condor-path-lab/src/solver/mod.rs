@@ -140,7 +140,7 @@ pub fn benchmark_evidence(descriptor: &SolverDescriptor) -> Option<&'static Benc
         "grid-subgoal-graph" => "Prepared grid subgoal-graph foundation",
         "grid-flow-field" => "Flow field same-goal crowd baseline",
         "any-angle-anya" => "Any-angle grid paths",
-        "grid-d-star-lite" | "grid-lpa-star" => "Dynamic grid replanning",
+        "grid-d-star-lite" => "Dynamic grid replanning",
         "grid-field-d-star" => "Interpolated dynamic replanning",
         "grid-mapf-starter" => "MAPF foundation and starter baseline",
         "polygon-visibility-graph" => "Exact polygonal scenes",
@@ -218,10 +218,12 @@ pub struct RunReport {
     pub outcome: BatchRunOutcome,
     pub agents: BTreeMap<String, AgentOutcome>,
     pub solve_ms: f64,
-    /// Build/preparation portion measured by the Path Lab session.
-    pub preparation_ms: f64,
-    /// Incremental replanning portion measured by the Path Lab session.
-    pub replanning_ms: f64,
+    /// Separately instrumented build/preparation portion, when the adapter
+    /// exposes a trustworthy phase boundary.
+    pub preparation_ms: Option<f64>,
+    /// Separately instrumented incremental-replanning portion, when the
+    /// adapter exposes a trustworthy phase boundary.
+    pub replanning_ms: Option<f64>,
     pub native_notes: Vec<String>,
     pub mapf_makespan: Option<usize>,
     pub mapf_sum_of_costs: Option<u64>,
@@ -1133,6 +1135,12 @@ fn run_solver_impl(
     match result {
         Ok(mut report) => {
             report.solve_ms = started.elapsed().as_secs_f64() * 1000.0;
+            if settings.budget_expansions.is_some() && !descriptor_supports_expansion_budget(desc) {
+                report.native_notes.push(
+                    "expansion budget unavailable for this public adapter; run was unbudgeted"
+                        .into(),
+                );
+            }
             report.input_revision = input_revision;
             report.assignment_revision = assignments.revision;
             report
@@ -1150,6 +1158,26 @@ fn run_solver_impl(
     }
 }
 
+/// Public request APIs are not uniform: stateful replanners, flow/MAPF, and
+/// fixed-source maps do not accept a caller expansion budget for their query.
+/// Keep the global UI control honest rather than silently claiming enforcement.
+fn descriptor_supports_expansion_budget(desc: &SolverDescriptor) -> bool {
+    !matches!(
+        desc.id.0,
+        "grid-static-prepared"
+            | "grid-hpa-star"
+            | "grid-jps-plus"
+            | "grid-subgoal-graph"
+            | "grid-flow-field"
+            | "any-angle-prepared"
+            | "grid-d-star-lite"
+            | "grid-lpa-star"
+            | "grid-field-d-star"
+            | "grid-mapf-starter"
+            | "polygon-continuous-shortest-path-map"
+    )
+}
+
 /// Runs through a session so lifecycle identities survive independent query
 /// batches. The standalone [`run_solver`] remains available for callers that
 /// intentionally require a cold run.
@@ -1163,20 +1191,6 @@ pub fn run_solver_in_session(
     session
         .runtime
         .invalidate_for_input_revision(input_revision);
-    let had_owner = match desc.lifecycle {
-        Lifecycle::Prepared => {
-            !session.runtime.prepared_grids.is_empty()
-                || session.runtime.prepared_any_angle.is_some()
-                || session.runtime.tra.is_some()
-        }
-        Lifecycle::FixedSource => !session.runtime.fixed_source_maps.is_empty(),
-        Lifecycle::FlowField => !session.runtime.flow_fields.is_empty(),
-        Lifecycle::Replanner => {
-            !session.runtime.discrete_replanners.is_empty()
-                || !session.runtime.interpolated_replanners.is_empty()
-        }
-        Lifecycle::OneShot | Lifecycle::Mapf => false,
-    };
     let lifecycle_notes = session.prepare_lifecycle(desc, assignments, input_revision);
     let mut report = run_solver_impl(
         desc,
@@ -1187,25 +1201,9 @@ pub fn run_solver_in_session(
         input_revision,
         Some(&mut session.runtime),
     );
-    if !had_owner
-        && matches!(
-            desc.lifecycle,
-            Lifecycle::Prepared | Lifecycle::FixedSource | Lifecycle::FlowField
-        )
-    {
-        report.preparation_ms = report.solve_ms;
-        report.native_notes.push(format!(
-            "prepare {:.3} ms (instrumented)",
-            report.preparation_ms
-        ));
-    }
-    if desc.lifecycle == Lifecycle::Replanner {
-        report.replanning_ms = report.solve_ms;
-        report.native_notes.push(format!(
-            "replan {:.3} ms (instrumented)",
-            report.replanning_ms
-        ));
-    }
+    // `solve_ms` is the only end-to-end timer measured at this layer. Adapters
+    // do not expose phase boundaries uniformly, so never relabel the complete
+    // run as preparation or replanning work.
     report.native_notes.extend(lifecycle_notes);
     session.last_report = Some(report.clone());
     report
@@ -1312,8 +1310,8 @@ fn error_report_for_agents(
         mapf_failed: false,
         mapf_failure_reason: None,
         stationary_starts: BTreeMap::new(),
-        preparation_ms: 0.0,
-        replanning_ms: 0.0,
+        preparation_ms: None,
+        replanning_ms: None,
         input_revision,
         assignment_revision,
     }
@@ -1371,8 +1369,8 @@ pub(crate) fn batch_from_agents(
         mapf_failed: false,
         mapf_failure_reason: None,
         stationary_starts: BTreeMap::new(),
-        preparation_ms: 0.0,
-        replanning_ms: 0.0,
+        preparation_ms: None,
+        replanning_ms: None,
         input_revision: 0,
         assignment_revision: 0,
     }

@@ -1,5 +1,6 @@
 //! Application state: modes, workspace, solver session, and playback.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -32,7 +33,8 @@ pub struct WorkspaceState {
     pub status: String,
     pub command_buffer: String,
     pub show_numeric_overlay: bool,
-    pub prior_walkable: Option<i32>,
+    /// Per-cell authored value to restore after an `x` block toggle.
+    pub prior_walkable: BTreeMap<(String, usize), i32>,
     /// Index into the selected entity's supported scalar fields.
     pub selected_field: usize,
     /// Present only while an Edit-mode field value is being typed.
@@ -54,7 +56,7 @@ impl Default for WorkspaceState {
             status: "ready".into(),
             command_buffer: String::new(),
             show_numeric_overlay: false,
-            prior_walkable: None,
+            prior_walkable: BTreeMap::new(),
             selected_field: 0,
             field_edit_buffer: None,
             selected_point: 0,
@@ -236,10 +238,25 @@ impl App {
         );
     }
 
-    pub fn save(&mut self) {
+    pub fn save(&mut self) -> bool {
         match self.world.save() {
-            Ok(()) => self.workspace.status = "saved".into(),
-            Err(err) => self.workspace.status = err.to_string(),
+            Ok(()) => {
+                self.workspace.status = "saved".into();
+                true
+            }
+            Err(err) => {
+                self.workspace.status = format!("save failed; changes remain dirty: {err}");
+                false
+            }
+        }
+    }
+
+    pub fn request_quit(&mut self) -> bool {
+        if self.world.is_dirty() {
+            self.workspace.status = "unsaved changes; use :w then :q, or :e! to discard".into();
+            false
+        } else {
+            true
         }
     }
 
@@ -262,17 +279,18 @@ impl App {
                 self.save();
                 false
             }
-            Command::Quit => true,
-            Command::WriteQuit => {
-                self.save();
-                true
-            }
+            Command::Quit => self.request_quit(),
+            Command::WriteQuit => self.save() && !self.world.is_dirty(),
             Command::Discard => {
                 self.discard();
                 false
             }
             Command::RerollGoals => {
                 self.reroll_goals();
+                false
+            }
+            Command::Set { name, value } => {
+                self.apply_session_setting(&name, &value);
                 false
             }
             Command::Help => {
@@ -348,10 +366,21 @@ impl App {
         }
         let current = surface.int_grid_csv[index];
         let old_terrain = surface.terrain(current);
+        let cell_key = (surface.level_iid.clone(), index);
         let new = if matches!(surface.terrain(current), Some(TerrainKind::Blocked)) {
-            self.workspace.prior_walkable.unwrap_or(0)
+            self.workspace
+                .prior_walkable
+                .remove(&cell_key)
+                .unwrap_or_else(|| {
+                    surface
+                        .value_mapping
+                        .walkable_cycle_order()
+                        .into_iter()
+                        .next()
+                        .unwrap_or(0)
+                })
         } else {
-            self.workspace.prior_walkable = Some(current);
+            self.workspace.prior_walkable.insert(cell_key, current);
             blocked
         };
         let new_terrain = surface.terrain(new);
@@ -644,8 +673,12 @@ impl App {
             return;
         }
         let mut points = value.as_array().cloned().unwrap_or_default();
-        points.push(json!({ "cx": cursor.0, "cy": cursor.1 }));
-        self.workspace.selected_point = points.len() - 1;
+        let insert_at = insert_point_after_selected(
+            &mut points,
+            self.workspace.selected_point,
+            json!({ "cx": cursor.0, "cy": cursor.1 }),
+        );
+        self.workspace.selected_point = insert_at;
         self.apply_point_array(points);
     }
 
@@ -861,6 +894,131 @@ impl App {
         self.invalidate_results();
     }
 
+    fn apply_session_setting(&mut self, name: &str, value: &str) {
+        let ids = &mut self.solver.projection_ids;
+        let assignment = &mut ids.assignment;
+        let updated = match name {
+            "agent" => {
+                assignment.agent_identifier = value.into();
+                true
+            }
+            "goal" => {
+                assignment.goal_identifier = value.into();
+                true
+            }
+            "agent-goal-ref" => {
+                assignment.goal_field_identifier = value.into();
+                true
+            }
+            "obstacle" => {
+                ids.obstacle = value.into();
+                true
+            }
+            "obstacle-vertices" => {
+                ids.obstacle_vertices = value.into();
+                true
+            }
+            "nav-cell" => {
+                ids.nav_cell = value.into();
+                true
+            }
+            "nav-cell-vertices" => {
+                ids.nav_cell_vertices = value.into();
+                true
+            }
+            "nav-cell-enabled" => {
+                ids.nav_cell_enabled = value.into();
+                true
+            }
+            "nav-portal" => {
+                ids.nav_portal = value.into();
+                true
+            }
+            "portal-cell-a" => {
+                ids.portal_cell_a = value.into();
+                true
+            }
+            "portal-cell-b" => {
+                ids.portal_cell_b = value.into();
+                true
+            }
+            "portal-left" => {
+                ids.portal_left = value.into();
+                true
+            }
+            "portal-right" => {
+                ids.portal_right = value.into();
+                true
+            }
+            "portal-enabled" => {
+                ids.portal_enabled = value.into();
+                true
+            }
+            _ => false,
+        };
+        if updated {
+            self.world.assignment.config = assignment.clone();
+            if let Err(err) = self.world.refresh_assignments() {
+                self.workspace.status = format!("identifier mapping rejected: {err}");
+            } else {
+                self.invalidate_results();
+                self.workspace.status = format!("session mapping {name} = {value}");
+            }
+            return;
+        }
+        let setting: Result<(), String> = match name {
+            "budget" => match value {
+                "off" | "none" => {
+                    self.solver.settings.budget_expansions = None;
+                    Ok(())
+                }
+                _ => value
+                    .parse::<usize>()
+                    .map(|limit| self.solver.settings.budget_expansions = Some(limit))
+                    .map_err(|_| "expected an expansion count".into()),
+            },
+            "hpa-cluster" => parse_positive(value, "cluster size")
+                .map(|size| self.solver.settings.hpa_cluster_size = size),
+            "flow-limit" => parse_positive(value, "step limit")
+                .map(|limit| self.solver.settings.flow_max_steps = limit),
+            "mapf-horizon" => parse_positive(value, "timestep horizon")
+                .map(|horizon| self.solver.settings.mapf_max_timesteps = horizon),
+            "mapf-objective" => match value {
+                "sum-of-costs" => {
+                    self.solver.settings.mapf_objective =
+                        condor_grid::MapfObjective::SumOfCosts;
+                    Ok(())
+                }
+                "makespan" => {
+                    self.solver.settings.mapf_objective = condor_grid::MapfObjective::Makespan;
+                    Ok(())
+                }
+                _ => Err("expected sum-of-costs or makespan".into()),
+            },
+            "tra-policy" => match crate::solver::TraCachePolicy::ALL
+                .iter()
+                .copied()
+                .find(|policy| policy.label() == value)
+            {
+                Some(policy) => {
+                    self.solver.settings.tra_cache_policy = policy;
+                    Ok(())
+                }
+                None => Err("unknown TRA* policy".into()),
+            },
+            _ => Err(
+                "unknown setting; use agent, goal, agent-goal-ref, obstacle, nav-cell, nav-portal, budget, hpa-cluster, flow-limit, mapf-objective, mapf-horizon, or tra-policy".into(),
+            ),
+        };
+        match setting {
+            Ok(()) => {
+                self.invalidate_results();
+                self.workspace.status = format!("session setting {name} = {value}");
+            }
+            Err(err) => self.workspace.status = format!("invalid {name}: {err}"),
+        }
+    }
+
     pub fn selected_solver_disabled_reason(&self) -> Option<String> {
         let surface = self.world.active_surface().ok()?;
         descriptor_compatibility_with_ids(
@@ -914,6 +1072,23 @@ fn editable_fields(entity: &crate::document::EntityView) -> Vec<&crate::document
                 || (field.is_array && field.type_name == "Array<Point>")
         })
         .collect()
+}
+
+fn insert_point_after_selected(points: &mut Vec<Value>, selected: usize, point: Value) -> usize {
+    let insert_at = if points.is_empty() {
+        0
+    } else {
+        selected.min(points.len() - 1) + 1
+    };
+    points.insert(insert_at, point);
+    insert_at
+}
+
+fn parse_positive(value: &str, label: &str) -> Result<usize, String> {
+    match value.parse::<usize>() {
+        Ok(value) if value > 0 => Ok(value),
+        _ => Err(format!("expected a positive {label}")),
+    }
 }
 
 fn field_value_text(type_name: &str, value: &Value) -> String {
@@ -1015,5 +1190,14 @@ mod tests {
             TerrainKind::Walkable { height: 2, cost: 3 }
         );
         assert!(parse_terrain_mapping("walkable 2 0").is_err());
+    }
+
+    #[test]
+    fn point_array_insert_uses_selected_item_not_tail() {
+        let mut points = vec![json!({"cx": 0, "cy": 0}), json!({"cx": 2, "cy": 0})];
+        let inserted = insert_point_after_selected(&mut points, 0, json!({"cx": 1, "cy": 0}));
+        assert_eq!(inserted, 1);
+        assert_eq!(points[1], json!({"cx": 1, "cy": 0}));
+        assert_eq!(points[2], json!({"cx": 2, "cy": 0}));
     }
 }
