@@ -61,7 +61,8 @@ impl NavmeshPathfinder for TAStar {
             );
         }
 
-        let (Some(cells), visited_nodes) = search_cell_corridor(navmesh, start_cell, goal_cell)
+        let (Some(cells), visited_nodes) =
+            search_cell_corridor(navmesh, start_cell, goal_cell, query.budget)?
         else {
             return crate::navmesh::search_not_found(0);
         };

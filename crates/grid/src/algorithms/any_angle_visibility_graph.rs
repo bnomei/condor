@@ -101,7 +101,9 @@ impl AnyAngleVisibilityGraphOracle {
                 AnyAngleOracleDiagnostics::default(),
             );
         }
-        let request = AnyAngleSearchRequest::new(start, goal);
+        let budget = request.budget;
+        let request = AnyAngleSearchRequest::new(start, goal).with_budget(budget);
+        let watch = crate::search::BudgetWatch::start(budget);
 
         if approximately_equal(request.start.x, request.goal.x)
             && approximately_equal(request.start.y, request.goal.y)
@@ -140,7 +142,18 @@ impl AnyAngleVisibilityGraphOracle {
         let goal_index = node_index(&nodes, request.goal).expect("goal node should exist");
 
         let mut search_stats = DijkstraSearchStats::default();
-        let search = run_dijkstra(&adjacency, start_index, goal_index, &mut search_stats);
+        let search = match run_dijkstra(
+            &adjacency,
+            start_index,
+            goal_index,
+            &mut search_stats,
+            &watch,
+        ) {
+            Ok(outcome) => outcome,
+            Err(reason) => {
+                return (Err(crate::any_angle::budget_error(reason)), diagnostics);
+            }
+        };
         diagnostics.absorb_search(search_stats);
 
         let Some(predecessors) = search else {
@@ -233,7 +246,9 @@ fn run_vertex_graph_oracle(
             point: request.goal,
         });
     }
-    let request = AnyAngleSearchRequest::new(start, goal);
+    let budget = request.budget;
+    let request = AnyAngleSearchRequest::new(start, goal).with_budget(budget);
+    let watch = crate::search::BudgetWatch::start(budget);
 
     if approximately_equal(request.start.x, request.goal.x)
         && approximately_equal(request.start.y, request.goal.y)
@@ -264,7 +279,16 @@ fn run_vertex_graph_oracle(
     let goal_index = node_index(&nodes, request.goal).expect("goal node should exist");
 
     let mut search_stats = DijkstraSearchStats::default();
-    let search = run_dijkstra(&adjacency, start_index, goal_index, &mut search_stats);
+    let search = match run_dijkstra(
+        &adjacency,
+        start_index,
+        goal_index,
+        &mut search_stats,
+        &watch,
+    ) {
+        Ok(outcome) => outcome,
+        Err(reason) => return Err(crate::any_angle::budget_error(reason)),
+    };
 
     let Some(predecessors) = search else {
         return Ok(SearchOutcome::no_path(AnyAngleSearchStats {

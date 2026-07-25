@@ -73,6 +73,7 @@ impl AnyAnglePathfinder for LazyThetaStar {
         let mut parents = vec![None; width * height];
         let mut closed = vec![false; width * height];
         let mut visited_nodes = 0;
+        let watch = crate::search::BudgetWatch::start(request.budget);
 
         let start_idx = vertex_index(start_v, width);
         let goal_idx = vertex_index(goal_v, width);
@@ -117,6 +118,10 @@ impl AnyAnglePathfinder for LazyThetaStar {
 
             if current_v == goal_v {
                 break;
+            }
+
+            if let Err(reason) = watch.check(visited_nodes) {
+                return Err(crate::any_angle::budget_error(reason));
             }
 
             closed[current_idx] = true;

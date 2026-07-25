@@ -2175,7 +2175,7 @@ fn search_with_midpoint_seed(
     }
 
     let (Some(cells), visited_nodes) =
-        search_prepared_cell_corridor(prepared, start_cell, goal_cell)
+        search_prepared_cell_corridor(prepared, start_cell, goal_cell, query.budget)?
     else {
         return crate::navmesh::search_not_found(0);
     };
@@ -2225,16 +2225,18 @@ fn search_prepared_cell_corridor(
     prepared: &impl PreparedNavmesh,
     start_cell: usize,
     goal_cell: usize,
-) -> (Option<Vec<usize>>, usize) {
+    budget: condor_core::SearchBudget,
+) -> Result<(Option<Vec<usize>>, usize), crate::NavmeshSearchError> {
     let cell_count = prepared.navmesh().cells().len();
     if start_cell >= cell_count || goal_cell >= cell_count {
-        return (None, 0);
+        return Ok((None, 0));
     }
 
     let mut seen = vec![false; cell_count];
     let mut parents = vec![None; cell_count];
     let mut frontier = std::collections::VecDeque::from([start_cell]);
     let mut visited_nodes = 0;
+    let watch = condor_core::BudgetWatch::start(budget);
 
     seen[start_cell] = true;
     parents[start_cell] = Some(start_cell);
@@ -2242,11 +2244,13 @@ fn search_prepared_cell_corridor(
     while let Some(cell_index) = frontier.pop_front() {
         visited_nodes += 1;
         if cell_index == goal_cell {
-            return (
+            return Ok((
                 reconstruct_cell_path(&parents, start_cell, goal_cell),
                 visited_nodes,
-            );
+            ));
         }
+
+        watch.check(visited_nodes)?;
 
         let Some(prepared_neighbors) = prepared.neighbors(cell_index) else {
             continue;
@@ -2265,7 +2269,7 @@ fn search_prepared_cell_corridor(
         }
     }
 
-    (None, visited_nodes)
+    Ok((None, visited_nodes))
 }
 
 fn reconstruct_cell_path(

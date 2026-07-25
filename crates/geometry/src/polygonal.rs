@@ -254,18 +254,33 @@ impl Polygon {
 /// Start/goal pair for online polygonal search.
 ///
 /// Coordinates are continuous scene space. Callers validate endpoints through
-/// the scene (or accept pathfinder-reported invalid-endpoint errors).
+/// the scene (or accept pathfinder-reported invalid-endpoint errors). Optional
+/// [`condor_core::SearchBudget`] caps expansions and/or wall-clock time; default
+/// is unlimited.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PolygonSearchRequest {
     pub start: Point2,
     pub goal: Point2,
+    /// Optional expansion / wall-clock caps for this query (default unlimited).
+    pub budget: condor_core::SearchBudget,
 }
 
 impl PolygonSearchRequest {
-    /// Builds a request without validating walkability.
+    /// Builds a request with an unlimited budget without validating walkability.
     #[must_use]
     pub const fn new(start: Point2, goal: Point2) -> Self {
-        Self { start, goal }
+        Self {
+            start,
+            goal,
+            budget: condor_core::SearchBudget::UNLIMITED,
+        }
+    }
+
+    /// Returns a copy of this request with the given budget.
+    #[must_use]
+    pub const fn with_budget(mut self, budget: condor_core::SearchBudget) -> Self {
+        self.budget = budget;
+        self
     }
 }
 

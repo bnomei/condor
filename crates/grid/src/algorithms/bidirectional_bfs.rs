@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 use crate::{
     grid::Grid,
     path::Path,
-    search::{Pathfinder, SearchRequest, SearchResult},
+    search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
 /// Online [`Pathfinder`]: bidirectional BFS meeting in the middle.
@@ -59,6 +59,7 @@ impl Pathfinder for BidirectionalBfs {
         let mut settled_any = vec![false; grid.cell_count()];
         let mut visited_nodes = 0;
         let mut expand_from_start = true;
+        let watch = BudgetWatch::start(request.budget);
 
         distances_from_start[start_index] = Some(0);
         distances_from_goal[goal_index] = Some(0);
@@ -98,6 +99,10 @@ impl Pathfinder for BidirectionalBfs {
                     ),
                     visited_nodes,
                 );
+            }
+
+            if let Err(reason) = watch.check(visited_nodes) {
+                return Err(crate::search::budget_error(reason));
             }
 
             expand_from_start = !expand_from_start;

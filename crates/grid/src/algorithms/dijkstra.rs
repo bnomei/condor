@@ -21,7 +21,7 @@ use std::{cmp::Ordering, collections::BinaryHeap};
 use crate::{
     grid::Grid,
     path::Path,
-    search::{Pathfinder, SearchRequest, SearchResult},
+    search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
 /// Weighted-grid [`Pathfinder`]: uniform-priority Dijkstra.
@@ -68,6 +68,7 @@ impl Pathfinder for Dijkstra {
         let mut best_costs = vec![None; grid.cell_count()];
         let mut parents = vec![None; grid.cell_count()];
         let mut visited_nodes = 0usize;
+        let watch = BudgetWatch::start(request.budget);
 
         best_costs[start_index] = Some(0);
 
@@ -79,6 +80,10 @@ impl Pathfinder for Dijkstra {
             visited_nodes += 1;
             if entry.index == goal_index {
                 break;
+            }
+
+            if let Err(reason) = watch.check(visited_nodes) {
+                return Err(crate::search::budget_error(reason));
             }
 
             let current = grid.point_from_index(entry.index);

@@ -168,6 +168,7 @@ fn search_impl<const TRACK: bool>(
     let mut frontier = BinaryHeap::from([root]);
     let mut visited = HashSet::from([path_key(frontier.peek().expect("root node").taut_path())]);
     let mut visited_nodes = 0usize;
+    let watch = condor_core::BudgetWatch::start(request.budget);
 
     if TRACK {
         diagnostics.peak_frontier_len = frontier.len();
@@ -199,6 +200,13 @@ fn search_impl<const TRACK: bool>(
                 diagnostics,
             };
         };
+
+        if let Err(reason) = watch.check(visited_nodes) {
+            return SearchExecution {
+                result: Err(crate::continuous::budget_error(reason)),
+                diagnostics,
+            };
+        }
 
         if TRACK {
             diagnostics.fractures += 1;

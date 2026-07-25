@@ -69,6 +69,11 @@ impl NavmeshPathfinder for Polyanya {
             );
         }
 
+        let watch = condor_core::BudgetWatch::start(query.budget);
+        // Polyanya is an opaque external search; honor wall-clock before/after the call.
+        // Expansion caps apply to Condor-owned expansion loops, not third-party internals.
+        watch.check(0)?;
+
         let adapter = PolyanyaMeshAdapter::from_navmesh(navmesh)?;
         let triangle_to_cell = adapter.triangle_to_cell().to_vec();
         let mut mesh = adapter.into_external_mesh()?;
@@ -76,9 +81,11 @@ impl NavmeshPathfinder for Polyanya {
 
         let Some(path) = mesh.path(to_external_vec2(query.start), to_external_vec2(query.goal))
         else {
+            watch.check(0)?;
             return crate::navmesh::search_not_found(0);
         };
 
+        watch.check(0)?;
         let visited_nodes = path.polygons().len();
 
         let mut cell_indices: Vec<usize> = path

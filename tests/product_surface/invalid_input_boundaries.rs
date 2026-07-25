@@ -1,12 +1,12 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use condor::{
-    AStar, AnyAnglePath, AnyAnglePathBuildError, Bfs, Cell, DStarLite, Dijkstra, FieldDStar, Grid,
-    GridBuildError, GridEditError, GridReplanner, HPAStarBuilder, HierarchicalGridBuilder,
-    InterpolatedGridReplanner, InterpolatedPath, InterpolatedPathBuildError,
-    InterpolatedSearchRequest, JumpPointSearch, Path, PathBuildError, Pathfinder, Point, Point2,
-    PolygonPath, PolygonPathBuildError, PreparedHierarchicalGrid, RectangularSymmetryReduction,
-    SearchRequest,
+    AStar, AnyAnglePath, AnyAnglePathBuildError, Bfs, BudgetExhausted, Cell, DStarLite, Dijkstra,
+    FieldDStar, Grid, GridBuildError, GridEditError, GridReplanner, GridSearchError,
+    HPAStarBuilder, HierarchicalGridBuilder, InterpolatedGridReplanner, InterpolatedPath,
+    InterpolatedPathBuildError, InterpolatedSearchRequest, JumpPointSearch, Path, PathBuildError,
+    Pathfinder, Point, Point2, PolygonPath, PolygonPathBuildError, PreparedHierarchicalGrid,
+    RectangularSymmetryReduction, SearchBudget, SearchRequest,
 };
 
 #[test]
@@ -66,6 +66,31 @@ fn grid_set_traversal_cost_reports_invalid_user_updates_without_panicking() {
             point: Point::new(1, 1),
         })
     );
+}
+
+#[test]
+fn public_grid_pathfinders_honor_expansion_budget() {
+    let grid = Grid::new(8, 1).expect("grid dimensions are valid");
+    // Limit of 1 expansion: after settling start, further work must hard-stop.
+    let request = SearchRequest::new(Point::new(0, 0), Point::new(7, 0))
+        .with_budget(SearchBudget::max_expansions(1));
+    let pathfinders: &[&dyn Pathfinder] = &[&AStar, &Bfs, &Dijkstra, &JumpPointSearch];
+    for pathfinder in pathfinders {
+        match does_not_panic(|| pathfinder.search(&grid, request)) {
+            Err(error) => assert!(
+                matches!(
+                    error,
+                    GridSearchError::BudgetExhausted(BudgetExhausted::Expansions { limit: 1, .. })
+                ),
+                "{} should surface BudgetExhausted, got {error:?}",
+                pathfinder.name()
+            ),
+            Ok(outcome) => panic!(
+                "{} should exhaust budget, got Ok({outcome:?})",
+                pathfinder.name()
+            ),
+        }
+    }
 }
 
 #[test]

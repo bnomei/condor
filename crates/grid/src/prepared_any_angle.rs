@@ -232,14 +232,24 @@ impl PreparedAnyAngleGrid {
         query_diagnostics.endpoint_accepted_edges += overlay_stats.endpoint_accepted_edges;
 
         let mut search_stats = DijkstraSearchStats::default();
-        let search = run_dijkstra_csr_with_overlay(
+        let watch = crate::search::BudgetWatch::start(request.budget);
+        let search = match run_dijkstra_csr_with_overlay(
             &self.csr,
             self.nodes.len(),
             &overlay_edges,
             start_index,
             goal_index,
             &mut search_stats,
-        );
+            &watch,
+        ) {
+            Ok(outcome) => outcome,
+            Err(reason) => {
+                return (
+                    Err(crate::any_angle::budget_error(reason)),
+                    query_diagnostics,
+                );
+            }
+        };
         query_diagnostics.settled_nodes = search_stats.settled_nodes;
         query_diagnostics.pushes = search_stats.pushes;
         query_diagnostics.stale_pops = search_stats.stale_pops;

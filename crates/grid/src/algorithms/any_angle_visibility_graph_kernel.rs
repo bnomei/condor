@@ -12,7 +12,7 @@ use crate::{
     any_angle::AnyAngleSearchRequest,
     any_angle::geometry::{approximately_equal, segment_is_legal},
 };
-use condor_core::Point2;
+use condor_core::{BudgetExhausted, BudgetWatch, Point2};
 
 /// Compact CSR adjacency for a static visibility graph.
 #[derive(Debug, Clone, PartialEq)]
@@ -134,7 +134,8 @@ pub(crate) fn run_dijkstra_csr_with_overlay(
     start_index: usize,
     goal_index: usize,
     stats: &mut DijkstraSearchStats,
-) -> Option<Vec<Option<usize>>> {
+    watch: &BudgetWatch,
+) -> Result<Option<Vec<Option<usize>>>, BudgetExhausted> {
     let node_count = overlay_edges.len();
     debug_assert!(prepared_count <= node_count);
 
@@ -164,8 +165,10 @@ pub(crate) fn run_dijkstra_csr_with_overlay(
         settled[current.node] = true;
         stats.settled_nodes += 1;
         if current.node == goal_index {
-            return Some(predecessors);
+            return Ok(Some(predecessors));
         }
+
+        watch.check(stats.settled_nodes)?;
 
         relax_neighbors(
             current.node,
@@ -180,7 +183,7 @@ pub(crate) fn run_dijkstra_csr_with_overlay(
         );
     }
 
-    None
+    Ok(None)
 }
 
 pub(crate) fn run_dijkstra(
@@ -188,7 +191,8 @@ pub(crate) fn run_dijkstra(
     start_index: usize,
     goal_index: usize,
     stats: &mut DijkstraSearchStats,
-) -> Option<Vec<Option<usize>>> {
+    watch: &BudgetWatch,
+) -> Result<Option<Vec<Option<usize>>>, BudgetExhausted> {
     let node_count = adjacency.len();
     let mut dist = vec![f64::INFINITY; node_count];
     let mut predecessors = vec![None; node_count];
@@ -216,8 +220,10 @@ pub(crate) fn run_dijkstra(
         settled[current.node] = true;
         stats.settled_nodes += 1;
         if current.node == goal_index {
-            return Some(predecessors);
+            return Ok(Some(predecessors));
         }
+
+        watch.check(stats.settled_nodes)?;
 
         for &(neighbor, weight) in &adjacency[current.node] {
             relax_edge(
@@ -233,7 +239,7 @@ pub(crate) fn run_dijkstra(
         }
     }
 
-    None
+    Ok(None)
 }
 
 #[allow(clippy::too_many_arguments)]

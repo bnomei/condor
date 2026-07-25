@@ -11,7 +11,7 @@ pub(crate) mod geometry;
 
 use std::{error::Error, fmt};
 
-use condor_core::Point2;
+use condor_core::{BudgetExhausted, Point2, SearchBudget};
 
 use crate::{
     grid::Grid,
@@ -21,19 +21,33 @@ use crate::{
 /// Start and goal endpoints for an any-angle grid search.
 ///
 /// Validity (grid-aligned free vertices) is checked at search time, not construction.
+/// Optional [`SearchBudget`] caps expansions and/or wall-clock time; default is unlimited.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AnyAngleSearchRequest {
     /// Continuous-space start (canonicalized to a grid vertex at search time).
     pub start: Point2,
     /// Continuous-space goal (canonicalized to a grid vertex at search time).
     pub goal: Point2,
+    /// Optional expansion / wall-clock caps for this query (default unlimited).
+    pub budget: SearchBudget,
 }
 
 impl AnyAngleSearchRequest {
-    /// Pairs continuous start and goal; validity is checked at search time, not here.
+    /// Pairs continuous start and goal with an unlimited budget; validity is checked at search time.
     #[must_use]
     pub fn new(start: Point2, goal: Point2) -> Self {
-        Self { start, goal }
+        Self {
+            start,
+            goal,
+            budget: SearchBudget::UNLIMITED,
+        }
+    }
+
+    /// Returns a copy of this request with the given budget.
+    #[must_use]
+    pub const fn with_budget(mut self, budget: SearchBudget) -> Self {
+        self.budget = budget;
+        self
     }
 }
 
@@ -140,10 +154,11 @@ pub struct AnyAngleSearchStats {
     pub visited_nodes: usize,
 }
 
-/// Invalid any-angle search request (endpoints rejected before search).
+/// Invalid any-angle search request or budget hard stop.
 ///
 /// Unreachable but valid endpoints produce
-/// [`SearchOutcome::NoPath`], not these variants.
+/// [`SearchOutcome::NoPath`], not these variants. Budget exhaustion does not
+/// prove unreachability.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AnyAngleSearchError {
@@ -151,6 +166,8 @@ pub enum AnyAngleSearchError {
     InvalidStart { point: Point2 },
     /// Goal is not a valid free-space position on the grid.
     InvalidGoal { point: Point2 },
+    /// Caller search budget was exhausted before found/no-path completed.
+    BudgetExhausted(BudgetExhausted),
 }
 
 impl fmt::Display for AnyAngleSearchError {
@@ -158,6 +175,7 @@ impl fmt::Display for AnyAngleSearchError {
         match self {
             Self::InvalidStart { point } => write!(formatter, "invalid any-angle start: {point:?}"),
             Self::InvalidGoal { point } => write!(formatter, "invalid any-angle goal: {point:?}"),
+            Self::BudgetExhausted(reason) => write!(formatter, "{reason}"),
         }
     }
 }
@@ -199,17 +217,24 @@ impl SearchVisitStats for AnyAngleSearchStats {
 ///
 /// Implementations search continuous coordinates with Euclidean edge costs between
 /// mutually visible points (v0 no-corner-cut LOS, e.g. [`has_line_of_sight`]).
-/// Invalid endpoints return [`AnyAngleSearchError`]; unreachable but valid endpoints
-/// return [`SearchOutcome::NoPath`]. Prefer prepared any-angle for repeated queries.
+/// Invalid endpoints or exhausted [`SearchBudget`] return [`AnyAngleSearchError`];
+/// unreachable but valid endpoints return [`SearchOutcome::NoPath`]. Prefer prepared
+/// any-angle for repeated queries.
 pub trait AnyAnglePathfinder {
     /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;
 
     /// Runs one any-angle search on `grid` for `request`.
     ///
-    /// Returns `Err` for invalid endpoints, `Ok(NoPath)` when no route exists,
-    /// and `Ok(Found)` with a non-empty polyline when a route is found.
+    /// Returns `Err` for invalid endpoints or exhausted budgets, `Ok(NoPath)` when
+    /// no route exists, and `Ok(Found)` with a non-empty polyline when a route is found.
     fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult;
+}
+
+/// Maps a shared budget failure into [`AnyAngleSearchError::BudgetExhausted`].
+#[doc(hidden)]
+pub const fn budget_error(reason: BudgetExhausted) -> AnyAngleSearchError {
+    AnyAngleSearchError::BudgetExhausted(reason)
 }
 
 /// Returns whether `start` and `end` are mutually visible on `grid`.

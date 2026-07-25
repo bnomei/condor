@@ -27,7 +27,7 @@ use crate::{
     grid::Grid,
     path::Path,
     point::Point,
-    search::{Pathfinder, SearchRequest, SearchResult},
+    search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
 /// Weighted static-grid [`Pathfinder`]: A* with Manhattan heuristic.
@@ -190,6 +190,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     let mut popped_by_estimated_total_cost = TRACK_DIAGNOSTICS.then(BTreeMap::new);
     let goal_distance_map =
         TRACK_DIAGNOSTICS.then(|| reverse_cost_map_from_goal(grid, request.goal));
+    let watch = BudgetWatch::start(request.budget);
 
     best_costs[start_index] = Some(0);
 
@@ -285,6 +286,13 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 
         if entry.index == goal_index {
             break;
+        }
+
+        if let Err(reason) = watch.check(visited_nodes) {
+            return SearchExecution {
+                result: Err(crate::search::budget_error(reason)),
+                diagnostics,
+            };
         }
 
         for neighbor in ordered_neighbors4(grid, current, request.goal)

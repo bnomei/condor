@@ -175,6 +175,7 @@ fn search_with_tables(
     let mut best_costs = vec![None; grid.cell_count()];
     let mut parents = vec![None; grid.cell_count()];
     let mut visited_nodes = 0usize;
+    let watch = crate::search::BudgetWatch::start(request.budget);
     best_costs[start_index] = Some(0);
 
     while let Some(entry) = frontier.pop() {
@@ -184,6 +185,10 @@ fn search_with_tables(
         visited_nodes += 1;
         if entry.index == goal_index {
             break;
+        }
+
+        if let Err(reason) = watch.check(visited_nodes) {
+            return Err(crate::search::budget_error(reason));
         }
 
         let current = grid.point_from_index(entry.index);

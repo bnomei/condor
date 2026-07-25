@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use crate::{
     grid::Grid,
     path::Path,
-    search::{Pathfinder, SearchRequest, SearchResult},
+    search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
 /// Online [`Pathfinder`]: unweighted 4-connected BFS.
@@ -53,6 +53,7 @@ impl Pathfinder for Bfs {
         let mut discovered = vec![false; grid.cell_count()];
         let mut parents = vec![None; grid.cell_count()];
         let mut visited_nodes = 0;
+        let watch = BudgetWatch::start(request.budget);
 
         discovered[start_index] = true;
 
@@ -61,6 +62,10 @@ impl Pathfinder for Bfs {
 
             if current_index == goal_index {
                 break;
+            }
+
+            if let Err(reason) = watch.check(visited_nodes) {
+                return Err(crate::search::budget_error(reason));
             }
 
             let current = grid.point_from_index(current_index);
@@ -115,8 +120,33 @@ mod tests {
         algorithms::bfs::Bfs,
         grid::{Cell, Grid},
         point::Point,
-        search::{Pathfinder, SearchRequest},
+        search::{BudgetExhausted, GridSearchError, Pathfinder, SearchBudget, SearchRequest},
     };
+
+    #[test]
+    fn expansion_budget_stops_before_goal() {
+        let grid = Grid::new(5, 1).expect("grid dimensions are valid");
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 0))
+            .with_budget(SearchBudget::max_expansions(2));
+        let error = Bfs
+            .search(&grid, request)
+            .expect_err("budget should exhaust on a long corridor");
+        assert_eq!(
+            error,
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 2,
+                expansions: 2
+            })
+        );
+    }
+
+    #[test]
+    fn unlimited_budget_finds_path() {
+        let grid = Grid::new(5, 1).expect("grid dimensions are valid");
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 0));
+        let result = Bfs.search(&grid, request).expect("request is valid");
+        assert!(result.is_found());
+    }
 
     #[test]
     fn finds_a_shortest_path_through_the_only_gap() {

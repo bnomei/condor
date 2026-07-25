@@ -90,7 +90,11 @@ impl PolygonPathfinder for VisibilityGraph {
 
         let nodes = collect_nodes(scene, request);
         let adjacency = build_visibility_edges(scene, &nodes);
-        let (cost, predecessors, visited_nodes) = shortest_path(&adjacency, 0, 1);
+        let (cost, predecessors, visited_nodes) =
+            match shortest_path(&adjacency, 0, 1, request.budget) {
+                Ok(outcome) => outcome,
+                Err(reason) => return Err(crate::continuous::budget_error(reason)),
+            };
 
         match cost {
             Some(goal_cost) => {
@@ -136,16 +140,20 @@ fn build_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(us
     adjacency
 }
 
+type ShortestPathOutcome = (Option<f64>, Vec<Option<usize>>, usize);
+
 fn shortest_path(
     adjacency: &[Vec<(usize, f64)>],
     start_index: usize,
     goal_index: usize,
-) -> (Option<f64>, Vec<Option<usize>>, usize) {
+    budget: condor_core::SearchBudget,
+) -> Result<ShortestPathOutcome, condor_core::BudgetExhausted> {
     let mut distances = vec![f64::INFINITY; adjacency.len()];
     let mut predecessors = vec![None; adjacency.len()];
     let mut closed = vec![false; adjacency.len()];
     let mut frontier = BinaryHeap::new();
     let mut visited_nodes = 0usize;
+    let watch = condor_core::BudgetWatch::start(budget);
 
     distances[start_index] = 0.0;
     frontier.push(HeapEntry {
@@ -162,8 +170,10 @@ fn shortest_path(
         visited_nodes += 1;
 
         if entry.node_index == goal_index {
-            return (Some(entry.cost), predecessors, visited_nodes);
+            return Ok((Some(entry.cost), predecessors, visited_nodes));
         }
+
+        watch.check(visited_nodes)?;
 
         for &(neighbor_index, edge_cost) in &adjacency[entry.node_index] {
             if closed[neighbor_index] {
@@ -182,7 +192,7 @@ fn shortest_path(
         }
     }
 
-    (None, predecessors, visited_nodes)
+    Ok((None, predecessors, visited_nodes))
 }
 
 fn reconstruct_path(

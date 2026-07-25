@@ -104,6 +104,29 @@ This keeps application imports stable while keeping fixtures and generated
 evidence out of the published API. Contributor ownership, package-edge rules,
 and validation routes are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
+### Search budgets
+
+Online pathfinders accept an optional [`SearchBudget`](https://docs.rs/condor-pathfinding) on
+each request/query (`SearchRequest`, `AnyAngleSearchRequest`, `PolygonSearchRequest`,
+`NavmeshQuery`). Default is unlimited. When a budget is exhausted the solver returns a
+domain `Err(…BudgetExhausted…)` — that is a hard stop, **not** a proof of unreachability
+(`Ok(NoPath)`). Hosts that embed Condor on untrusted maps should still set map-size limits
+outside the library; prepared any-angle preprocess budgets remain separate fail-closed
+build caps (`PREPARED_ANY_ANGLE_*`).
+
+```rust
+use condor::{AStar, Grid, Pathfinder, Point, SearchBudget, SearchRequest};
+use std::time::Duration;
+
+let grid = Grid::new(32, 32).expect("grid dimensions are valid");
+let request = SearchRequest::new(Point::new(0, 0), Point::new(31, 31))
+    .with_budget(
+        SearchBudget::max_expansions(64)
+            .with_max_duration(Duration::from_millis(5)),
+    );
+let _ = AStar.search(&grid, request);
+```
+
 ### Grid Example
 
 ```rust

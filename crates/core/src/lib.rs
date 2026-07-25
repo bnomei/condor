@@ -23,8 +23,10 @@
 
 #![forbid(unsafe_code)]
 
+pub mod budget;
 pub mod search;
 
+pub use budget::{BudgetExhausted, BudgetWatch, SearchBudget};
 pub use search::{SearchOutcome, SearchPathCost, SearchVisitStats};
 
 /// Continuous 2D point in world / scene coordinates (not grid cells).

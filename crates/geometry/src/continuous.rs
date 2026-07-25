@@ -15,7 +15,7 @@
 //! [`crate::shortest_path_map`], not this trait.
 
 use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
-use condor_core::{SearchOutcome, SearchPathCost, SearchVisitStats};
+use condor_core::{BudgetExhausted, SearchOutcome, SearchPathCost, SearchVisitStats};
 use std::{error::Error, fmt};
 
 /// Polygon path construction failed (empty polyline or invariant violation).
@@ -118,12 +118,12 @@ pub struct PolygonSearchStats {
     pub visited_nodes: usize,
 }
 
-/// Request rejected before search: start or goal fails the free-space walkability check.
+/// Request rejected before search, or budget hard stop mid-search.
 ///
-/// Pathfinder-level endpoint errors only. Unreachable but walkable endpoints
-/// produce [`SearchOutcome::NoPath`], not these variants. Static scene defects
-/// use [`PolygonValidationError`](crate::polygonal::PolygonValidationError) on
-/// `validate*` / preprocess paths instead.
+/// Pathfinder-level endpoint errors and [`Self::BudgetExhausted`]. Unreachable but
+/// walkable endpoints produce [`SearchOutcome::NoPath`], not these variants. Static
+/// scene defects use [`PolygonValidationError`](crate::polygonal::PolygonValidationError)
+/// on `validate*` / preprocess paths instead.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PolygonSearchError {
@@ -131,6 +131,8 @@ pub enum PolygonSearchError {
     InvalidStart { point: Point2 },
     /// Goal fails [`PolygonScene::is_walkable`].
     InvalidGoal { point: Point2 },
+    /// Caller search budget was exhausted before found/no-path completed.
+    BudgetExhausted(BudgetExhausted),
 }
 
 impl fmt::Display for PolygonSearchError {
@@ -138,6 +140,7 @@ impl fmt::Display for PolygonSearchError {
         match self {
             Self::InvalidStart { point } => write!(formatter, "invalid polygon start: {point:?}"),
             Self::InvalidGoal { point } => write!(formatter, "invalid polygon goal: {point:?}"),
+            Self::BudgetExhausted(reason) => write!(formatter, "{reason}"),
         }
     }
 }
@@ -177,20 +180,27 @@ impl SearchVisitStats for PolygonSearchStats {
 ///
 /// Pair-search surface for one start–goal query. Implementations reject
 /// endpoints that fail [`PolygonScene::is_walkable`] with [`PolygonSearchError`],
-/// and otherwise return found/no-path with Euclidean polyline cost. Endpoints
-/// that pass the looser walkability check but fail full
-/// [`PolygonScene::validate`] (for example sealed boundary) typically yield
-/// `Ok(NoPath)` rather than `Err`—match the baseline solvers when implementing.
+/// honor optional [`SearchBudget`] on the request, and otherwise return
+/// found/no-path with Euclidean polyline cost. Endpoints that pass the looser
+/// walkability check but fail full [`PolygonScene::validate`] (for example sealed
+/// boundary) typically yield `Ok(NoPath)` rather than `Err`—match the baseline
+/// solvers when implementing.
 pub trait PolygonPathfinder {
     /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;
 
     /// Runs one search on `scene` for `request`.
     ///
-    /// Returns `Err` for non-walkable endpoints, `Ok(NoPath)` when no free-space
-    /// route exists (including some sealed-endpoint cases after validation), and
-    /// `Ok(Found)` with a non-empty polyline when a route is found.
+    /// Returns `Err` for non-walkable endpoints or exhausted budgets, `Ok(NoPath)`
+    /// when no free-space route exists (including some sealed-endpoint cases after
+    /// validation), and `Ok(Found)` with a non-empty polyline when a route is found.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult;
+}
+
+/// Maps a shared budget failure into [`PolygonSearchError::BudgetExhausted`].
+#[doc(hidden)]
+pub const fn budget_error(reason: BudgetExhausted) -> PolygonSearchError {
+    PolygonSearchError::BudgetExhausted(reason)
 }
 
 #[cfg(test)]

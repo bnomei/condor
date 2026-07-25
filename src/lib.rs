@@ -25,6 +25,7 @@
 //! | Continuous free space | [`PolygonScene`], [`PolygonSearchRequest`], [`PolygonPathfinder`] | Uses world-coordinate [`Point2`] values and Euclidean polyline paths |
 //! | Navmesh | [`Navmesh`], [`NavmeshPathfinder`], [`PreparedNavmeshBuilder`] | Reuses the continuous `Point2` / polygon-path vocabulary over convex cells and portals |
 //! | Shared outcome | [`SearchOutcome`] | Each lane distinguishes invalid requests (`Err`) from computed found/no-path outcomes with stats |
+//! | Search budget | [`SearchBudget`] on each request/query | Optional `max_expansions` / `max_duration`; default unlimited; exhaustion is `Err`, not no-path |
 //!
 //! The grid and continuous/navmesh lanes deliberately use their own request and
 //! path types. Choose the model that matches the caller's world representation;
@@ -81,6 +82,20 @@
 //!
 //! assert!(result.is_found());
 //! ```
+//!
+//! Cap expansions or wall-clock time on any online search request:
+//!
+//! ```
+//! use condor::{AStar, Grid, Pathfinder, Point, SearchBudget, SearchRequest};
+//!
+//! let grid = Grid::new(20, 20).expect("grid dimensions are valid");
+//! let request = SearchRequest::new(Point::new(0, 0), Point::new(19, 19))
+//!     .with_budget(SearchBudget::max_expansions(4));
+//! let error = AStar.search(&grid, request).expect_err("budget should stop a long path");
+//! assert!(matches!(error, condor::GridSearchError::BudgetExhausted(_)));
+//! ```
+
+pub use condor_core::{BudgetExhausted, BudgetWatch, SearchBudget};
 
 #[cfg(any(feature = "grid", feature = "navmesh"))]
 pub mod algorithms;
@@ -243,6 +258,7 @@ pub use search::{
     GridSearchError, Pathfinder, SearchOutcome, SearchPathCost, SearchRequest, SearchResult,
     SearchStats, SearchVisitStats,
 };
+// SearchBudget / BudgetExhausted / BudgetWatch are re-exported unconditionally above.
 #[cfg(feature = "polygonal")]
 pub use shortest_path_map::{
     ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuildError,

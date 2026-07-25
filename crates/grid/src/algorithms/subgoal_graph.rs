@@ -152,6 +152,7 @@ fn abstract_search(map: &PreparedSubgoalGraph, request: SearchRequest) -> Option
     });
 
     let mut visited_nodes = 0usize;
+    let watch = crate::search::BudgetWatch::start(request.budget);
 
     while let Some(HeapEntry { cost, node }) = heap.pop() {
         if best.get(&node).is_some_and(|&known| cost > known) {
@@ -163,6 +164,10 @@ fn abstract_search(map: &PreparedSubgoalGraph, request: SearchRequest) -> Option
             let points = reconstruct_path(map, request, &parent)?;
             let path = Path::from_steps(points).ok()?;
             return Some(crate::search::found(path, visited_nodes));
+        }
+
+        if let Err(reason) = watch.check(visited_nodes) {
+            return Some(Err(crate::search::budget_error(reason)));
         }
 
         for (next, step_cost) in outgoing_edges(map, node, request, &mut distances_from) {

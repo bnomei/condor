@@ -148,6 +148,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     let mut best_costs = vec![None; grid.cell_count()];
     let mut parents = vec![None; grid.cell_count()];
     let mut visited_nodes = 0usize;
+    let watch = crate::search::BudgetWatch::start(request.budget);
 
     best_costs[start_index] = Some(0);
 
@@ -171,6 +172,13 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         visited_nodes += 1;
         if entry.index == goal_index {
             break;
+        }
+
+        if let Err(reason) = watch.check(visited_nodes) {
+            return SearchExecution {
+                result: Err(crate::search::budget_error(reason)),
+                diagnostics,
+            };
         }
 
         let current = grid.point_from_index(entry.index);

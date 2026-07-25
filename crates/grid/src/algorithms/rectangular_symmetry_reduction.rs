@@ -114,6 +114,7 @@ impl Pathfinder for RectangularSymmetryReduction {
             .take(grid.cell_count())
             .collect::<Vec<Option<usize>>>();
         let mut visited_nodes = 0;
+        let watch = crate::search::BudgetWatch::start(request.budget);
 
         best_costs[start_index] = 0;
 
@@ -125,6 +126,10 @@ impl Pathfinder for RectangularSymmetryReduction {
             visited_nodes += 1;
             if entry.index == goal_index {
                 break;
+            }
+
+            if let Err(reason) = watch.check(visited_nodes) {
+                return Err(crate::search::budget_error(reason));
             }
 
             let current = grid.point_from_index(entry.index);

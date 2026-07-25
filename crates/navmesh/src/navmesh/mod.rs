@@ -567,17 +567,32 @@ impl Navmesh {
 /// Start/goal endpoints for connectivity checks and route search.
 ///
 /// Points are continuous world coordinates; cell membership is resolved by the mesh.
+/// Optional [`condor_core::SearchBudget`] caps expansions and/or wall-clock time for
+/// pathfinders; connectivity-only [`Navmesh::query`] ignores the budget.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavmeshQuery {
     pub start: Point2,
     pub goal: Point2,
+    /// Optional expansion / wall-clock caps for route search (default unlimited).
+    pub budget: condor_core::SearchBudget,
 }
 
 impl NavmeshQuery {
-    /// Pairs start and goal world points; cell membership is resolved at query time.
+    /// Pairs start and goal world points with an unlimited budget; cell membership is resolved at query time.
     #[must_use]
     pub const fn new(start: Point2, goal: Point2) -> Self {
-        Self { start, goal }
+        Self {
+            start,
+            goal,
+            budget: condor_core::SearchBudget::UNLIMITED,
+        }
+    }
+
+    /// Returns a copy of this query with the given budget.
+    #[must_use]
+    pub const fn with_budget(mut self, budget: condor_core::SearchBudget) -> Self {
+        self.budget = budget;
+        self
     }
 }
 
@@ -621,6 +636,8 @@ pub struct NavmeshSearchStats {
 ///
 /// Endpoint errors mean the point is off-mesh. Adapter errors mean a backend could
 /// not build its intermediate representation (for example Polyanya triangulation).
+/// [`Self::BudgetExhausted`] means a caller budget hard-stopped the search without
+/// proving unreachability.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum NavmeshSearchError {
@@ -628,6 +645,8 @@ pub enum NavmeshSearchError {
     InvalidStart { point: Point2 },
     #[error("invalid navmesh goal: {point:?}")]
     InvalidGoal { point: Point2 },
+    #[error(transparent)]
+    BudgetExhausted(#[from] condor_core::BudgetExhausted),
     #[cfg(feature = "polyanya")]
     #[error("failed to adapt navmesh for Polyanya: {source}")]
     PolyanyaMeshAdapter {
@@ -1099,13 +1118,15 @@ pub trait NavmeshPathfinder {
     /// Searches for a continuous polyline between the query endpoints.
     ///
     /// Successful computation returns [`Ok`] with found or no-path
-    /// [`SearchOutcome`]; invalid endpoints and backend prep failures return
-    /// [`NavmeshSearchError`]. Disconnected graphs are no-path, not `Err`.
+    /// [`SearchOutcome`]; invalid endpoints, exhausted [`condor_core::SearchBudget`],
+    /// and backend prep failures return [`NavmeshSearchError`]. Disconnected graphs
+    /// are no-path, not `Err`.
     ///
     /// # Errors
     ///
-    /// Returns [`NavmeshSearchError`] when an endpoint is invalid or when an
-    /// implementation cannot prepare the navmesh for its search backend.
+    /// Returns [`NavmeshSearchError`] when an endpoint is invalid, the caller budget
+    /// is exhausted, or an implementation cannot prepare the navmesh for its search
+    /// backend.
     fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult;
 }
 

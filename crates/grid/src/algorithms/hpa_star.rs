@@ -286,12 +286,17 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             );
         }
 
-        let (dist, parent_map) = abstract_search(
+        let watch = crate::search::BudgetWatch::start(request.budget);
+        let (dist, parent_map) = match abstract_search(
             &self.abstract_graph,
             &temp_edges,
             request.start,
             request.goal,
-        );
+            &watch,
+        ) {
+            Ok(outcome) => outcome,
+            Err(reason) => return Err(crate::search::budget_error(reason)),
+        };
 
         if dist == f64::INFINITY {
             return crate::search::not_found(parent_map.len());
@@ -480,10 +485,12 @@ fn abstract_search(
     temp_edges: &BTreeMap<Point, Vec<AbstractEdge>>,
     start: Point,
     goal: Point,
-) -> (f64, BTreeMap<Point, Point>) {
+    watch: &crate::search::BudgetWatch,
+) -> Result<(f64, BTreeMap<Point, Point>), crate::search::BudgetExhausted> {
     let mut distances = BTreeMap::new();
     let mut parents = BTreeMap::new();
     let mut frontier = BinaryHeap::new();
+    let mut expansions = 0usize;
 
     distances.insert(start, 0.0);
     frontier.push(AbstractHeapEntry {
@@ -493,12 +500,15 @@ fn abstract_search(
 
     while let Some(entry) = frontier.pop() {
         if entry.point == goal {
-            return (entry.cost, parents);
+            return Ok((entry.cost, parents));
         }
 
         if entry.cost > *distances.get(&entry.point).unwrap_or(&f64::INFINITY) {
             continue;
         }
+
+        expansions += 1;
+        watch.check(expansions)?;
 
         let base = graph
             .nodes
@@ -522,7 +532,7 @@ fn abstract_search(
         }
     }
 
-    (f64::INFINITY, parents)
+    Ok((f64::INFINITY, parents))
 }
 
 #[derive(PartialEq)]

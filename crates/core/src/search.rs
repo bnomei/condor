@@ -9,9 +9,11 @@
 //! # Contract
 //!
 //! Owners return `Result<SearchOutcome<Path, Stats>, Error>`: `Err` means the
-//! request was invalid or could not start, while [`SearchOutcome::Found`] and
-//! [`SearchOutcome::NoPath`] are completed searches. Cost units and visit counts
-//! remain lane-specific, so compare them within one solver family only.
+//! request was invalid, could not start, or hit a caller [`crate::SearchBudget`]
+//! hard stop ([`crate::BudgetExhausted`]), while [`SearchOutcome::Found`] and
+//! [`SearchOutcome::NoPath`] are completed searches that proved a route or
+//! unreachability. Cost units and visit counts remain lane-specific, so compare
+//! them within one solver family only.
 
 /// Successful search computation, separate from request validation failures.
 ///

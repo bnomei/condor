@@ -70,6 +70,7 @@ impl AnyAnglePathfinder for ThetaStar {
         let mut g_costs = vec![f64::INFINITY; width * height];
         let mut parents = vec![None; width * height];
         let mut visited_nodes = 0;
+        let watch = crate::search::BudgetWatch::start(request.budget);
 
         let start_idx = vertex_index(start_v, width);
         let goal_idx = vertex_index(goal_v, width);
@@ -97,6 +98,10 @@ impl AnyAnglePathfinder for ThetaStar {
 
             if current_v == goal_v {
                 break;
+            }
+
+            if let Err(reason) = watch.check(visited_nodes) {
+                return Err(crate::any_angle::budget_error(reason));
             }
 
             for neighbor_v in neighbors(grid, current_v) {

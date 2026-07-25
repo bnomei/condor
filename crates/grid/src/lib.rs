@@ -105,6 +105,6 @@ pub use replanning::{
     query_interpolated_grid,
 };
 pub use search::{
-    GridSearchError, Pathfinder, SearchOutcome, SearchPathCost, SearchRequest, SearchResult,
-    SearchStats, SearchVisitStats,
+    BudgetExhausted, BudgetWatch, GridSearchError, Pathfinder, SearchBudget, SearchOutcome,
+    SearchPathCost, SearchRequest, SearchResult, SearchStats, SearchVisitStats,
 };

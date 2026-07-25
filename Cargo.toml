@@ -81,6 +81,7 @@ path = "tests/product_surface.rs"
 required-features = ["full"]
 
 [dependencies]
+condor-pathfinding-core = { workspace = true }
 condor-pathfinding-geometry = { workspace = true, optional = true }
 condor-pathfinding-grid = { workspace = true, optional = true }
 condor-pathfinding-navmesh = { workspace = true, optional = true }
