@@ -27,6 +27,8 @@ embedded polygon-pack adapter.
 
 Use `just test-fast continuous` and `just clippy-target continuous` for the
 explicit owner target; use harness/bench routes only for corpus or evidence work.
+Inline `#[cfg(test)]` unit tests (the normal home for private-candidate tests)
+run only through `just test-geometry-lib <filter>` and `just clippy-geometry-lib`.
 
 ## Related
 

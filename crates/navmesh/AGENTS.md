@@ -25,7 +25,9 @@ here; geometry supplies polygon contracts and the facade only re-exports APIs.
 ## Validation
 
 Use `just test-fast navmesh` and `just clippy-target navmesh`. Harness owns
-conformance/oracles; bench owns capture and report evidence.
+conformance/oracles; bench owns capture and report evidence. Inline
+`#[cfg(test)]` unit tests (the normal home for private-candidate tests) run
+only through `just test-navmesh-lib <filter>` and `just clippy-navmesh-lib`.
 
 ## Related
 

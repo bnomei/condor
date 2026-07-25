@@ -31,7 +31,9 @@ pub mod subgoal_graph;
 pub mod theta_star;
 
 // Private, not-ready candidates. They intentionally compile through the
-// ordinary owning family rather than a parallel experiment harness.
+// ordinary owning family rather than a parallel experiment harness. Their
+// inline `#[cfg(test)]` tests run through `just test-grid-lib <filter>`;
+// `just test-fast <target>` runs only the integration aggregators.
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"

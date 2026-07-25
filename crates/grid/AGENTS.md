@@ -27,6 +27,9 @@ here; the root facade re-exports their consumer API.
 
 Use `just test-fast <target>` and `just clippy-target <target>` for the named
 target. Focused any-angle work uses `just test-any-angle-case <filter>`.
+Inline `#[cfg(test)]` unit tests (the normal home for private-candidate tests)
+run only through `just test-grid-lib <filter>` and `just clippy-grid-lib`, not
+through `just test-fast`.
 
 ## Related
 
