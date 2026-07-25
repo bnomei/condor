@@ -9,6 +9,7 @@
 
 use crate::{Grid, Path, Point};
 
+/// Cardinal scan axis for 4-connected jump rays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Direction {
     Left,
@@ -18,17 +19,27 @@ pub(crate) enum Direction {
 }
 
 impl Direction {
+    /// All four scan axes in fixed Left/Right/Up/Down order.
     pub(crate) const ALL: [Self; 4] = [Self::Left, Self::Right, Self::Up, Self::Down];
 }
 
+/// Free-space role of a walkable cell from its 4-connected neighbor mask.
+///
+/// Used to decide whether a ray must stop (branch / elbow / dead-end / goal) versus
+/// continue through a straight corridor. Geometry-only: ignores `traversal_cost`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PointKind {
+    /// Exactly two opposite open neighbors (horizontal or vertical corridor).
     StraightCorridor,
+    /// Three or four open neighbors (true branching junction).
     Branch,
+    /// Exactly two adjacent open neighbors (forced turn).
     ElbowTurn,
+    /// Zero or one open neighbor (cul-de-sac or isolated cell).
     DeadEnd,
 }
 
+/// One walkable cardinal step from `point`/`index`, or `None` at a wall/boundary.
 pub(crate) fn step(
     grid: &Grid,
     point: Point,
@@ -58,6 +69,7 @@ pub(crate) fn step(
     }
 }
 
+/// Classifies a free cell as corridor, branch, elbow, or dead-end from its neighbor mask.
 pub(crate) fn classify_point_kind(grid: &Grid, point: Point) -> PointKind {
     let neighbors = walkable_neighbor_mask(grid, point);
     let degree = neighbors.iter().filter(|walkable| **walkable).count();
@@ -77,6 +89,7 @@ pub(crate) fn classify_point_kind(grid: &Grid, point: Point) -> PointKind {
     }
 }
 
+/// Walkability of the four cardinal neighbors as `[Left, Right, Up, Down]`.
 pub(crate) fn walkable_neighbor_mask(grid: &Grid, point: Point) -> [bool; 4] {
     [
         point.x > 0 && grid.is_walkable(Point::new(point.x - 1, point.y)),
@@ -86,10 +99,14 @@ pub(crate) fn walkable_neighbor_mask(grid: &Grid, point: Point) -> [bool; 4] {
     ]
 }
 
+/// Manhattan hop distance on the integer cell lattice (heuristic / segment length).
 pub(crate) fn manhattan_distance(from: Point, to: Point) -> usize {
     from.x.abs_diff(to.x) + from.y.abs_diff(to.y)
 }
 
+/// Intermediate cells of an axis-aligned jump from `from` exclusive through `to` inclusive.
+///
+/// Assumes a cardinal (no diagonal) jump already validated by the caller.
 pub(crate) fn straight_segment(from: Point, to: Point) -> Vec<Point> {
     let mut points = Vec::with_capacity(manhattan_distance(from, to));
     let mut current = from;
@@ -115,6 +132,10 @@ pub(crate) fn straight_segment(from: Point, to: Point) -> Vec<Point> {
     points
 }
 
+/// Expands jump-parent indices into a dense cell path with the settled `goal_cost`.
+///
+/// Each parent edge is an axis-aligned jump; intermediate corridor cells are filled via
+/// [`straight_segment`] so the returned [`Path`] is a contiguous 4-connected walk.
 pub(crate) fn reconstruct_jump_path(
     grid: &Grid,
     parents: &[Option<usize>],

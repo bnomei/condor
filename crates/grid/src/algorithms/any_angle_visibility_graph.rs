@@ -25,17 +25,29 @@ use crate::{
 use condor_core::Point2;
 
 /// Instrumentation counters for oracle build and query phases.
+///
+/// Bakeoff/inspect only; not part of public [`crate::AnyAngleSearchStats`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AnyAngleOracleDiagnostics {
+    /// Obstacle-boundary edges extracted during vertex retention.
     pub boundary_edges: usize,
+    /// Vertices retained for the visibility graph (corners + full vertex set v0).
     pub retained_corners: usize,
+    /// Pairwise LOS tests during adjacency build.
     pub visibility_checks: usize,
+    /// Undirected edges accepted after legality checks.
     pub accepted_edges: usize,
+    /// Dijkstra settled-node count for the query.
     pub settled_nodes: usize,
+    /// Successful distance decreases.
     pub relaxations: usize,
+    /// Binary-heap pushes during Dijkstra.
     pub pushes: usize,
+    /// Discarded stale/dominated heap pops.
     pub stale_pops: usize,
+    /// Peak open-set size.
     pub frontier_peak: usize,
+    /// Vertices in the reconstructed any-angle path (0 when no path).
     pub path_point_count: usize,
 }
 

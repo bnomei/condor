@@ -27,7 +27,9 @@ pub use condor_core::Point2;
 /// setup.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WorldBounds {
+    /// Inclusive lower-left corner of the axis-aligned world rectangle.
     pub min: Point2,
+    /// Inclusive upper-right corner of the axis-aligned world rectangle.
     pub max: Point2,
 }
 
@@ -44,7 +46,9 @@ pub enum PolygonValidationError {
     /// Obstacle ring has fewer than three vertices.
     #[error("polygon obstacle {obstacle_index} must have at least three vertices (found {actual})")]
     TooFewVertices {
+        /// Index into [`PolygonScene::obstacles`].
         obstacle_index: usize,
+        /// Observed vertex count.
         actual: usize,
     },
     /// Two vertices of the same obstacle coincide within geometry epsilon.
@@ -52,20 +56,29 @@ pub enum PolygonValidationError {
         "polygon obstacle {obstacle_index} repeats vertices {first_vertex_index} and {second_vertex_index}"
     )]
     DuplicateVertices {
+        /// Index into [`PolygonScene::obstacles`].
         obstacle_index: usize,
+        /// First repeated vertex index.
         first_vertex_index: usize,
+        /// Second repeated vertex index.
         second_vertex_index: usize,
     },
     /// Obstacle has near-zero signed area (degenerate ring).
     #[error("polygon obstacle {obstacle_index} must have non-zero area")]
-    ZeroArea { obstacle_index: usize },
+    ZeroArea {
+        /// Index into [`PolygonScene::obstacles`].
+        obstacle_index: usize,
+    },
     /// Obstacle vertex lies outside the inclusive world rectangle.
     #[error(
         "polygon obstacle {obstacle_index} vertex {vertex_index} {vertex:?} must stay inside world bounds"
     )]
     VertexOutsideBounds {
+        /// Index into [`PolygonScene::obstacles`].
         obstacle_index: usize,
+        /// Offending vertex index within the obstacle ring.
         vertex_index: usize,
+        /// Offending vertex coordinates.
         vertex: Point2,
     },
     /// Non-adjacent edges of the same obstacle properly intersect.
@@ -73,20 +86,27 @@ pub enum PolygonValidationError {
         "polygon obstacle {obstacle_index} edges starting at vertices {first_edge_start_index} and {second_edge_start_index} intersect"
     )]
     SelfIntersection {
+        /// Index into [`PolygonScene::obstacles`].
         obstacle_index: usize,
+        /// Start vertex index of the first intersecting edge.
         first_edge_start_index: usize,
+        /// Start vertex index of the second intersecting edge.
         second_edge_start_index: usize,
     },
     /// Two obstacles share interior points, edge crossings, or nested vertices.
     #[error("polygon obstacles {left_index} and {right_index} must be disjoint")]
     ObstaclesOverlap {
+        /// First overlapping obstacle index.
         left_index: usize,
+        /// Second overlapping obstacle index.
         right_index: usize,
     },
     /// Start, goal, or source is outside free space (including sealed boundary).
     #[error("polygon scene {endpoint:?} endpoint {point:?} must lie in traversable free space")]
     EndpointNotTraversable {
+        /// Which endpoint role failed traversability.
         endpoint: PolygonEndpoint,
+        /// Rejected continuous point.
         point: Point2,
     },
 }
@@ -259,7 +279,9 @@ impl Polygon {
 /// is unlimited.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PolygonSearchRequest {
+    /// Continuous start endpoint in scene coordinates.
     pub start: Point2,
+    /// Continuous goal endpoint in scene coordinates.
     pub goal: Point2,
     /// Optional expansion / wall-clock caps for this query (default unlimited).
     pub budget: condor_core::SearchBudget,
@@ -292,7 +314,9 @@ impl PolygonSearchRequest {
 /// built scene; constructors do not enforce invariants.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PolygonScene {
+    /// Axis-aligned world rectangle that bounds free space.
     pub world_bounds: WorldBounds,
+    /// Simple polygon obstacle rings; free space is the world rectangle minus their strict interiors.
     pub obstacles: Vec<Polygon>,
 }
 

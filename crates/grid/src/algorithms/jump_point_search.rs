@@ -31,30 +31,50 @@ pub struct JumpPointSearch;
 /// Bakeoff/inspect only; not part of public [`crate::SearchStats`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct JumpPointSearchDiagnostics {
+    /// Open-set inserts (including re-pushes after decrease).
     pub frontier_pushes: usize,
+    /// Open-set pops (including stale).
     pub frontier_pops: usize,
+    /// Pops discarded because a better cost was already known.
     pub stale_pops_skipped: usize,
+    /// Peak open-set size.
     pub peak_frontier_len: usize,
+    /// Cardinal ray scan starts.
     pub scan_attempts: usize,
+    /// Scans that hit a blocked neighbor immediately.
     pub blocked_scans: usize,
+    /// Scans that produced at least one jump stop.
     pub successful_scans: usize,
+    /// Candidate jump-edge relaxations considered.
     pub relaxation_attempts: usize,
+    /// Relaxations that improved the known cost.
     pub relaxations_accepted: usize,
+    /// Sum of jump lengths (cells) over successful scans.
     pub total_jump_length: usize,
+    /// Longest single jump observed.
     pub max_jump_length: usize,
+    /// Stops after a single-cell jump.
     pub jump_length_1_stops: usize,
+    /// Stops after a short jump (2..=4 cells).
     pub jump_length_2_to_4_stops: usize,
+    /// Stops after a long jump (≥5 cells).
     pub jump_length_5_plus_stops: usize,
+    /// Rays that stopped because the goal was reached.
     pub goal_stops: usize,
+    /// Rays that stopped at a branch cell.
     pub branch_stops: usize,
+    /// Rays that stopped at an elbow turn.
     pub elbow_turn_stops: usize,
+    /// Rays that stopped at a dead-end.
     pub dead_end_stops: usize,
 }
 
 /// Search outcome paired with jump-pruning diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JumpPointSearchInspection {
+    /// Standard found/no-path or invalid/budget result.
     pub result: SearchResult,
+    /// Jump-scan tallies for this instrumented run.
     pub diagnostics: JumpPointSearchDiagnostics,
 }
 

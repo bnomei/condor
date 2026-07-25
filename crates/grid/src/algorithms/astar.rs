@@ -92,7 +92,9 @@ pub struct AStarDiagnostics {
 /// A* search result paired with [`AStarDiagnostics`] from one instrumented run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AStarInspection {
+    /// Standard found/no-path or invalid/budget result.
     pub result: SearchResult,
+    /// Open-set and relaxation tallies for this inspect run.
     pub diagnostics: AStarDiagnostics,
 }
 

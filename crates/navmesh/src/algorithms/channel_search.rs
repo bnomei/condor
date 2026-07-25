@@ -95,6 +95,7 @@ impl NavmeshPathfinder for ChannelSearch {
     }
 }
 
+/// Budgeted BFS over cell adjacency; returns a cell sequence or no corridor.
 pub(crate) fn search_cell_corridor(
     navmesh: &Navmesh,
     start_cell: usize,
@@ -160,6 +161,7 @@ fn reconstruct_cell_path(
     Some(cells)
 }
 
+/// Midpoint of a portal segment used as the default funnel seed.
 pub(crate) fn portal_midpoint(portal: &crate::NavmeshPortal) -> Point2 {
     Point2::new(
         (portal.start.x + portal.end.x) / 2.0,

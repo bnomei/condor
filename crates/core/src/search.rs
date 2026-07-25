@@ -24,9 +24,17 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SearchOutcome<P, S> {
     /// A route was found together with algorithm-defined work statistics.
-    Found { path: P, stats: S },
+    Found {
+        /// Domain path value (grid path, free-space polyline, corridor path, …).
+        path: P,
+        /// Algorithm-defined work counters for this successful search.
+        stats: S,
+    },
     /// Exhaustive search found no route, but still produced work statistics.
-    NoPath { stats: S },
+    NoPath {
+        /// Algorithm-defined work counters for the exhaustive no-path search.
+        stats: S,
+    },
 }
 
 impl<P, S> SearchOutcome<P, S> {
@@ -71,7 +79,7 @@ impl<P, S> SearchOutcome<P, S> {
 /// Cost units and optimality claims are defined by the owning lane (grid
 /// traversal cost, Euclidean polyline length, etc.).
 pub trait SearchPathCost {
-    /// Cost type used by this path family.
+    /// Cost type used by this path family (for example `f64` Euclidean length).
     type Cost;
 
     /// Returns the path's domain-specific traversal cost.

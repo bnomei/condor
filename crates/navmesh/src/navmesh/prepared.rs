@@ -34,6 +34,7 @@ use crate::{Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2};
 /// materializes adjacency tables. Callers must re-run preprocess after any mesh
 /// or availability change—maps are not updated in place.
 pub trait PreparedNavmeshBuilder {
+    /// Immutable prepared map type produced by this builder.
     type Map: PreparedNavmesh;
 
     /// Stable builder name for reports and dynamic-query metadata.
@@ -134,11 +135,15 @@ pub trait PreparedNavmesh {
 }
 
 /// Prepared navmesh preprocess failed because the source mesh failed validation.
+///
+/// Fail-closed: builders do not emit a partial prepared map when validation fails.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PreparedNavmeshBuildError {
+    /// Source [`Navmesh`] failed [`Navmesh::validate`] during preprocess.
     #[error("invalid navmesh: {source}")]
     InvalidNavmesh {
+        /// Underlying cell/portal validation failure.
         #[from]
         source: NavmeshValidationError,
     },

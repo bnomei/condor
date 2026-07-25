@@ -1,4 +1,8 @@
-//! Polygon-scene conformance corpus owned by the shared harness.
+//! Continuous **geometry conformance**: polygon scenes, visibility graph, SPM, TFS.
+//!
+//! Corpus-backed correctness for polygonal free-space solvers against starter and
+//! stress packs owned by the harness. Not Criterion capture; continuous capture
+//! evidence is assembled in `condor-bench`.
 
 #[path = "geometry_conformance/polygon_scenes.rs"]
 mod polygon_scenes;

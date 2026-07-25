@@ -268,7 +268,11 @@ pub fn retained_turning_corners(grid: &Grid) -> Vec<Point2> {
     corners
 }
 
-/// Independent segment legality predicate for the v0 any-angle domain.
+/// Authority no-corner-cut LOS: segment is legal iff it avoids blocked interiors and pinch diagonals.
+///
+/// Endpoints must be grid-aligned free vertices. This is the oracle / prepared-graph
+/// legality contract; public [`crate::has_line_of_sight`] wraps the independent sampling
+/// predicate instead.
 #[must_use]
 pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     let Some(start) = canonicalize_grid_vertex(start) else {

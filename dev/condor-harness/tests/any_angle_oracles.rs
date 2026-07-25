@@ -1,3 +1,10 @@
+//! Any-angle **oracle** and promotion-corpus differentials (conformance lane).
+//!
+//! Opt-in exactness evidence against the independent corner-visibility oracle:
+//! Theta*/Lazy Theta*/Anya parity, prepared any-angle graph parity, and the
+//! baseline promotion corpus. Not a Criterion capture or report-writer target;
+//! heavy oracle cases stay behind `just test-oracle` / named filters.
+
 use condor_core::Point2;
 use condor_grid::{AnyAnglePathfinder, AnyAngleSearchRequest, Grid, LazyThetaStar, ThetaStar};
 

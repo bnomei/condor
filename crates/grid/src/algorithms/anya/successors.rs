@@ -27,6 +27,7 @@ struct IntervalSpan {
     right: f64,
 }
 
+/// Closed-set key for interval states: same root/row/kind/span collapses duplicates.
 #[derive(Clone, Hash, PartialEq, Eq)]
 pub(crate) struct DominanceKey {
     row: i32,

@@ -1,4 +1,10 @@
-// Private modules keep benchmark metadata in one bounded target.
+//! Benchmark **metadata** catalogs: scorecard, progress tracker, atlas, story families.
+//!
+//! Static productization contracts for coverage labels, community-derived atlas
+//! rows, replanning capture catalogs, and capture reliability — no Criterion
+//! measurement. Condor Lab browses the same catalogs; writers emit evidence under
+//! `target/condor/`.
+
 #![allow(clippy::duplicate_mod)]
 
 #[path = "benchmark_metadata/atlas_scenarios.rs"]

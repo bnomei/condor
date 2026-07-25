@@ -1,4 +1,8 @@
-//! Cross-family story corpus gates. Capture/report evidence stays bench-owned.
+//! Cross-family **story** corpus gates (lab multi-query discrimination).
+//!
+//! Thesis/anti-thesis story packs for grid, weighted, any-angle, and continuous
+//! depth lanes. Pass/fail uses harness `story_gate` thresholds; capture reports
+//! and scorecard rows stay bench-owned under `target/condor/`.
 
 #[path = "story/any_angle_lab.rs"]
 mod any_angle_lab;

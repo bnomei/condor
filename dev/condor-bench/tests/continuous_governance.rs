@@ -1,3 +1,9 @@
+//! Continuous **governance** smoke without the published facade dependency path.
+//!
+//! Lightweight owner-crate probe that continuous solvers report visit stats and
+//! found outcomes. Distinct from corpus conformance (`geometry_conformance`) and
+//! full capture report writers (`continuous_capture`).
+
 #[test]
 fn continuous_governance_smoke_tracks_direct_solver_work_without_the_facade() {
     use condor_core::SearchVisitStats;

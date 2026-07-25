@@ -100,47 +100,60 @@
 //! assert!(matches!(error, condor::GridSearchError::BudgetExhausted(_)));
 //! ```
 
+/// Shared search-budget types used across problem models (owner: core).
 pub use condor_core::{BudgetExhausted, BudgetWatch, SearchBudget};
 
 #[cfg(any(feature = "grid", feature = "navmesh"))]
 pub mod algorithms;
 #[cfg(feature = "grid")]
 pub mod any_angle;
+/// Continuous free-space geometry substrate and walkability primitives (owner: geometry).
 #[cfg(feature = "polygonal")]
 pub use condor_geometry::continuous;
 #[cfg(feature = "polygonal")]
 pub mod error;
+/// Multi-agent same-goal flow-field amortization (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::flow_field;
+/// Discrete grid storage and cell model (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::grid;
+/// Hierarchical abstract-grid layers for multi-level search (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::hierarchical;
 #[cfg(feature = "grid")]
 pub mod mapf;
 #[cfg(feature = "navmesh")]
 pub mod navmesh;
+/// Grid path reconstruction and cost types (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::path;
+/// Integer grid coordinates (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::point;
 #[cfg(feature = "polyanya")]
 pub mod polyanya;
 #[cfg(feature = "polygonal")]
 pub mod polygonal;
+/// Prepared any-angle visibility graphs over grids (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::prepared_any_angle;
+/// Preprocessed static grid search substrates (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::preprocessed_grid;
 #[cfg(feature = "grid")]
 pub mod replanning;
+/// Continuous shortest-path maps for fixed-source polygonal queries (owner: geometry).
 #[cfg(feature = "polygonal")]
 pub use condor_geometry::shortest_path_map;
+/// Online grid search traits and request/result contracts (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::search;
 pub mod solver_portfolio;
+/// Topological fracture search for continuous free space (owner: geometry).
 #[cfg(feature = "polygonal")]
 pub use condor_geometry::topological_fracture_search;
+/// Visibility-graph exact polygonal shortest paths (owner: geometry).
 #[cfg(feature = "polygonal")]
 pub use condor_geometry::visibility_graph;
 

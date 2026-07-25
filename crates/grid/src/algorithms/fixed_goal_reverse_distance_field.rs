@@ -97,16 +97,19 @@ impl PreparedFixedGoalReverseDistanceField {
         self.goal
     }
 
+    /// Builder identity recorded in metadata.
     #[must_use]
     pub fn name(&self) -> &'static str {
         self.metadata.builder_name
     }
 
+    /// Immutable grid snapshot used for walkability and path reconstruction.
     #[must_use]
     pub fn grid(&self) -> &Grid {
         &self.grid
     }
 
+    /// Build-time shape and cost-model summary.
     #[must_use]
     pub fn metadata(&self) -> &PreprocessedGridMetadata {
         &self.metadata

@@ -30,12 +30,19 @@ const INCREMENTAL_DAMAGE_THRESHOLD: usize = 2;
 /// Which dispatch arm produced the last successful replan (for tests).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PortfolioRoute {
+    /// Low-damage batch repaired via the exact-integer core.
     IncrementalExact,
+    /// High-damage batch cold-restarted on the exact-integer core.
     RestartExact,
+    /// Core arm failed to match A*; cold A* restart (still exact).
     RestartAStarFallback,
 }
 
 /// Damage-adaptive portfolio over the exact-integer D* Lite core.
+///
+/// Implements [`crate::GridReplanner`] by routing edits through
+/// [`super::dstar_lite_exact_integer_core::DStarLiteExactIntegerCore`] or cold A*
+/// while preserving answer equivalence. Private candidate beside D* Lite.
 pub struct DStarLiteDamageAdaptivePortfolio {
     core: DStarLiteExactIntegerCore,
     grid: Grid,
@@ -49,6 +56,7 @@ impl DStarLiteDamageAdaptivePortfolio {
     /// Stable source-local candidate identity.
     pub const CANDIDATE_ID: &str = "dynamic-grid-replanning/C002-damage-adaptive-portfolio";
 
+    /// Creates an uninitialized portfolio; call [`GridReplanner::initialize`] before replan.
     #[must_use]
     pub fn new() -> Self {
         Self {

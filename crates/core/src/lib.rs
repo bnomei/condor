@@ -23,7 +23,9 @@
 
 #![forbid(unsafe_code)]
 
+/// Optional expansion and wall-clock budgets shared by online search lanes.
 pub mod budget;
+/// Shared found/no-path outcome vocabulary (stats-bearing, separate from validation `Err`).
 pub mod search;
 
 pub use budget::{BudgetExhausted, BudgetWatch, SearchBudget};
@@ -35,7 +37,9 @@ pub use search::{SearchOutcome, SearchPathCost, SearchVisitStats};
 /// Equality is exact `f64` bit identity; geometry epsilon lives in domain crates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Point2 {
+    /// Horizontal world/scene coordinate (same units as domain geometry).
     pub x: f64,
+    /// Vertical world/scene coordinate (same units as domain geometry).
     pub y: f64,
 }
 

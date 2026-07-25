@@ -29,8 +29,13 @@ const KEY_SCALE: f64 = 1_000_000_000.0;
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolyanyaMeshAdapterError {
+    /// A Condor cell collapsed under `f32` welding / fan triangulation.
     #[error("navmesh cell {cell_index} degenerates during mesh adaptation")]
-    DegenerateCell { cell_index: usize },
+    DegenerateCell {
+        /// Index of the cell that degenerated during adaptation.
+        cell_index: usize,
+    },
+    /// External Polyanya mesh construction rejected the adapted geometry.
     #[error("{0}")]
     ExternalMesh(
         #[from]

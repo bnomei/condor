@@ -154,6 +154,11 @@ impl PreparedGridSearch for StaticPreparedGrid {
     }
 }
 
+/// Snapshots shape, walkability counts, and cost-model labels for a prepared map.
+///
+/// Walkable cells are counted by presence of `traversal_cost`; cost model is
+/// `"uniform"` only when every walkable cell has unit cost, else `"weighted"`.
+/// Movement model is always `"4-way"` for this owner crate.
 pub(crate) fn metadata_for_grid(
     grid: &Grid,
     builder_name: &'static str,

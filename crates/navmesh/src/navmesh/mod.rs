@@ -55,28 +55,61 @@ pub use prepared::{
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum NavmeshValidationError {
+    /// Cell id is empty or whitespace-only.
     #[error("navmesh cell id must not be empty")]
     EmptyCellId,
+    /// Cell polygon has fewer than three vertices.
     #[error("navmesh cell '{cell_id}' needs at least three vertices (found {actual})")]
-    TooFewCellVertices { cell_id: String, actual: usize },
+    TooFewCellVertices {
+        /// Offending cell id.
+        cell_id: String,
+        /// Observed vertex count.
+        actual: usize,
+    },
+    /// Cell polygon has near-zero signed area.
     #[error("navmesh cell '{cell_id}' must have non-zero area")]
-    DegenerateCell { cell_id: String },
+    DegenerateCell {
+        /// Offending cell id.
+        cell_id: String,
+    },
+    /// Cell polygon fails the convexity check.
     #[error("navmesh cell '{cell_id}' must be convex")]
-    NonConvexCell { cell_id: String },
+    NonConvexCell {
+        /// Offending cell id.
+        cell_id: String,
+    },
+    /// Two cells share the same non-empty `cell_id`.
     #[error("duplicate navmesh cell id '{cell_id}'")]
-    DuplicateCellId { cell_id: String },
+    DuplicateCellId {
+        /// Duplicated cell id.
+        cell_id: String,
+    },
+    /// Portal indexes a cell outside the mesh cell list.
     #[error("navmesh portal {portal_index} references missing cell {cell_index}")]
     MissingPortalCell {
+        /// Portal index in the mesh portal list.
         portal_index: usize,
+        /// Out-of-range cell index referenced by the portal.
         cell_index: usize,
     },
+    /// Portal's left and right cell indices are equal.
     #[error("navmesh portal {portal_index} must connect two different cells")]
-    SelfPortal { portal_index: usize },
+    SelfPortal {
+        /// Portal index in the mesh portal list.
+        portal_index: usize,
+    },
+    /// Portal start and end coincide (zero-length segment).
     #[error("navmesh portal {portal_index} endpoints must span a non-zero segment")]
-    DegeneratePortal { portal_index: usize },
+    DegeneratePortal {
+        /// Portal index in the mesh portal list.
+        portal_index: usize,
+    },
+    /// Portal segment is not on the named cell's boundary.
     #[error("navmesh portal {portal_index} is not on the boundary of cell '{cell_id}'")]
     PortalOutsideCellBoundary {
+        /// Portal index in the mesh portal list.
         portal_index: usize,
+        /// Cell id whose boundary does not contain the portal segment.
         cell_id: String,
     },
 }
@@ -88,21 +121,32 @@ pub enum NavmeshValidationError {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum DynamicNavmeshError {
+    /// Base mesh had no cells when constructing dynamic state.
     #[error("dynamic navmesh base must contain at least one cell")]
     EmptyBase,
+    /// Base mesh failed [`Navmesh::validate`] during construction or materialize.
     #[error(transparent)]
     InvalidNavmesh(#[from] NavmeshValidationError),
+    /// An update referenced a `cell_id` absent from the base mesh.
     #[error("dynamic navmesh update references missing cell '{cell_id}'")]
-    MissingCell { cell_id: String },
+    MissingCell {
+        /// Unknown cell id from the update.
+        cell_id: String,
+    },
+    /// An update referenced a portal whose cell-id pair is not on the base mesh.
     #[error(
         "dynamic navmesh update references missing portal '{left_cell_id}'<->'{right_cell_id}'"
     )]
     MissingPortal {
+        /// One cell id of the missing portal pair.
         left_cell_id: String,
+        /// Other cell id of the missing portal pair.
         right_cell_id: String,
     },
+    /// Prepared rebuild after materialization failed validation or preprocess.
     #[error("failed to rebuild prepared navmesh: {source}")]
     PreparedRebuild {
+        /// Underlying prepared-build failure.
         #[source]
         source: PreparedNavmeshBuildError,
     },
@@ -219,9 +263,13 @@ impl NavmeshCell {
 /// semantic—either endpoint order may appear—but both sides must share the segment.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavmeshPortal {
+    /// Index of one adjacent cell in the owning [`Navmesh`] cell list.
     pub left_cell: usize,
+    /// Index of the other adjacent cell (must differ from [`Self::left_cell`]).
     pub right_cell: usize,
+    /// First endpoint of the shared boundary segment (world coordinates).
     pub start: Point2,
+    /// Second endpoint of the shared boundary segment (world coordinates).
     pub end: Point2,
 }
 
@@ -571,7 +619,9 @@ impl Navmesh {
 /// pathfinders; connectivity-only [`Navmesh::query`] ignores the budget.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NavmeshQuery {
+    /// Continuous start endpoint; must locate in at least one walkable cell.
     pub start: Point2,
+    /// Continuous goal endpoint; must locate in at least one walkable cell.
     pub goal: Point2,
     /// Optional expansion / wall-clock caps for route search (default unlimited).
     pub budget: condor_core::SearchBudget,
@@ -603,9 +653,19 @@ impl NavmeshQuery {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NavmeshQueryResult {
     /// Portal-connected cells cover start and goal; indices are the BFS-chosen pair.
-    Connected { start_cell: usize, goal_cell: usize },
+    Connected {
+        /// Source start cell chosen by multi-source connectivity BFS.
+        start_cell: usize,
+        /// Goal cell reached first by the connectivity BFS.
+        goal_cell: usize,
+    },
     /// Both endpoints locate, but no portal path joins their cell sets.
-    NoPath { start_cell: usize, goal_cell: usize },
+    NoPath {
+        /// First located start cell (report index when disconnected).
+        start_cell: usize,
+        /// First located goal cell (report index when disconnected).
+        goal_cell: usize,
+    },
     /// Start lies outside every cell.
     InvalidStart,
     /// Goal lies outside every cell (start was valid).
@@ -620,7 +680,10 @@ impl NavmeshQueryResult {
     }
 }
 
-/// Geometric navmesh route; same continuous polyline type as polygonal search paths.
+/// Geometric navmesh route; same continuous polyline type as polygonal free-space paths.
+///
+/// Euclidean cost and walkable-witness vertices live on [`PolygonPath`]; navmesh
+/// solvers produce this after corridor + funnel (or external adapt + funnel).
 pub type NavmeshPath = PolygonPath;
 
 /// Work counters for a navmesh route search.
@@ -629,6 +692,7 @@ pub type NavmeshPath = PolygonPath;
 /// Polyanya reports triangle/polygon expansions from the external path).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct NavmeshSearchStats {
+    /// Algorithm-defined expansion / visit count for this route search.
     pub visited_nodes: usize,
 }
 
@@ -637,29 +701,45 @@ pub struct NavmeshSearchStats {
 /// Endpoint errors mean the point is off-mesh. Adapter errors mean a backend could
 /// not build its intermediate representation (for example Polyanya triangulation).
 /// [`Self::BudgetExhausted`] means a caller budget hard-stopped the search without
-/// proving unreachability.
+/// proving unreachability—distinct from [`SearchOutcome::NoPath`].
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum NavmeshSearchError {
+    /// Start does not locate in any walkable cell.
     #[error("invalid navmesh start: {point:?}")]
-    InvalidStart { point: Point2 },
+    InvalidStart {
+        /// Off-mesh start that was rejected.
+        point: Point2,
+    },
+    /// Goal does not locate in any walkable cell (start was valid).
     #[error("invalid navmesh goal: {point:?}")]
-    InvalidGoal { point: Point2 },
+    InvalidGoal {
+        /// Off-mesh goal that was rejected.
+        point: Point2,
+    },
+    /// Caller [`condor_core::SearchBudget`] exhausted before found/no-path completed.
     #[error(transparent)]
     BudgetExhausted(#[from] condor_core::BudgetExhausted),
+    /// Feature-gated Polyanya mesh adaptation or bake failed.
     #[cfg(feature = "polyanya")]
     #[error("failed to adapt navmesh for Polyanya: {source}")]
     PolyanyaMeshAdapter {
+        /// Underlying adapter / triangulation failure.
         #[from]
         #[source]
         source: adapter::PolyanyaMeshAdapterError,
     },
 }
 
-/// Navmesh route return type: validation error, or found/no-path with stats.
+/// Navmesh route return type: validation / budget `Err`, or found/no-path with stats.
+///
+/// `Ok(Found)` carries a walkable polyline witness; `Ok(NoPath)` is exhaustive
+/// unreachability (or a solver-local dead end after precheck). `Err` is not a
+/// no-path proof.
 pub type NavmeshSearchResult =
     Result<SearchOutcome<NavmeshPath, NavmeshSearchStats>, NavmeshSearchError>;
 
+/// Builds `Ok(Found)` with a walkable polyline witness and expansion stats.
 pub(crate) const fn search_found(path: NavmeshPath, visited_nodes: usize) -> NavmeshSearchResult {
     Ok(SearchOutcome::found(
         path,
@@ -667,6 +747,7 @@ pub(crate) const fn search_found(path: NavmeshPath, visited_nodes: usize) -> Nav
     ))
 }
 
+/// Builds `Ok(NoPath)` after connectivity precheck or exhaustive local search.
 pub(crate) const fn search_not_found(visited_nodes: usize) -> NavmeshSearchResult {
     Ok(SearchOutcome::no_path(NavmeshSearchStats { visited_nodes }))
 }
@@ -726,11 +807,19 @@ impl DynamicNavmeshPortalKey {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DynamicNavmeshUpdate {
     /// Enable or disable a whole cell by `cell_id`.
-    SetCellEnabled { cell_id: String, enabled: bool },
+    SetCellEnabled {
+        /// Stable base-mesh cell id (not a materialization index).
+        cell_id: String,
+        /// `true` enables the cell; `false` subtracts it from materializations.
+        enabled: bool,
+    },
     /// Enable or disable the portal between two cell ids (order-insensitive).
     SetPortalEnabled {
+        /// One cell id of the undirected portal.
         left_cell_id: String,
+        /// Other cell id of the undirected portal.
         right_cell_id: String,
+        /// `true` enables the portal; `false` removes it from materializations.
         enabled: bool,
     },
 }
@@ -1032,10 +1121,15 @@ pub struct DynamicPreparedNavmeshQueryMetadata {
 /// is the same query on the freshly prepared map (parity check for rebuild correctness).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DynamicPreparedNavmeshQueryResult<M> {
+    /// Static mesh snapshot after applying availability updates.
     pub materialized_navmesh: Navmesh,
+    /// Prepared map rebuilt from [`Self::materialized_navmesh`].
     pub prepared_navmesh: M,
+    /// Connectivity result from the raw materialization (no prepared index).
     pub raw_result: NavmeshQueryResult,
+    /// Connectivity result from the freshly prepared map (parity with raw).
     pub rebuilt_prepared_result: NavmeshQueryResult,
+    /// Staleness / rebuild bookkeeping for this run.
     pub metadata: DynamicPreparedNavmeshQueryMetadata,
 }
 
@@ -1269,6 +1363,7 @@ fn is_convex_polygon(vertices: &[Point2]) -> bool {
     true
 }
 
+/// Epsilon equality for navmesh portal/endpoint identity (not bit-identity).
 pub(crate) fn points_equal(left: Point2, right: Point2) -> bool {
     (left.x - right.x).abs() <= EPSILON && (left.y - right.y).abs() <= EPSILON
 }

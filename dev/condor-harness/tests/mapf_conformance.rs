@@ -1,3 +1,9 @@
+//! MAPF **conformance** against the harness starter fixture pack.
+//!
+//! Validates multi-agent plan validity, conflict models, and the starter planner
+//! slice on `fixtures/grid/mapf-conformance.toml`. Not a community MAPF benchmark
+//! suite and not a capture/scorecard lane.
+
 #[path = "mapf_conformance/starter_planner.rs"]
 mod starter_planner;
 

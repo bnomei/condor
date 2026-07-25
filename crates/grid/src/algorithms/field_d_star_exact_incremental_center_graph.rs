@@ -24,7 +24,11 @@ use crate::{
         best_partial_interpolated_path, query_interpolated_grid,
     },
 };
-/// Exact incremental center-graph [`InterpolatedGridReplanner`] candidate.
+/// Exact center-graph recompute oracle for the Field D* family.
+///
+/// Each initialize/replan fully recomputes via public [`crate::replanning`] helpers
+/// and mature Field D*; quality classes match Found / Partial / Fallback / NoPath.
+/// Private candidate used as a migration baseline for stencil work.
 pub struct FieldDStarExactIncrementalCenterGraph {
     grid: Option<Grid>,
     request: Option<InterpolatedSearchRequest>,
@@ -37,6 +41,7 @@ impl FieldDStarExactIncrementalCenterGraph {
     pub const CANDIDATE_ID: &str =
         "interpolated-dynamic-replanning/C003-exact-incremental-center-graph";
 
+    /// Creates an uninitialized oracle; call initialize before replan.
     #[must_use]
     pub fn new() -> Self {
         Self {

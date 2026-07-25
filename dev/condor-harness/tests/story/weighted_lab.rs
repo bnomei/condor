@@ -1,4 +1,4 @@
-//! Weighted story lab gates (S2 corpus evidence).
+//! Weighted story-lab gates (S2): multi-query discrimination on weighted packs.
 
 use condor_grid::{AStar, Dijkstra, Pathfinder};
 use condor_harness::{

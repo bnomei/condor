@@ -1,4 +1,4 @@
-//! Harness-owned any-angle story corpus gates.
+//! Any-angle story-lab gates: hand-authored multi-query discrimination (Anya vs Theta*).
 
 use condor_grid::{AStar, AnyAnglePathfinder, Anya, Pathfinder, Point, SearchRequest, ThetaStar};
 use condor_harness::any_angle::load_any_angle_hand_authored_benchmark;

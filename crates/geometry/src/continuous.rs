@@ -36,6 +36,10 @@ pub struct PolygonPath {
 
 impl PolygonPath {
     /// Builds a path and sets cost to the sum of consecutive Euclidean segments.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PolygonPathBuildError::Empty`] when `points` is empty.
     pub fn from_points(points: Vec<Point2>) -> Result<Self, PolygonPathBuildError> {
         if points.is_empty() {
             return Err(PolygonPathBuildError::Empty);
@@ -47,7 +51,11 @@ impl PolygonPath {
         Ok(Self { points, cost })
     }
 
-    /// Builds a path with an explicit cost (callers must ensure consistency).
+    /// Builds a path with an explicit cost (callers must ensure consistency with the polyline).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PolygonPathBuildError::Empty`] when `points` is empty.
     pub fn from_points_with_cost(
         points: Vec<Point2>,
         cost: f64,
@@ -115,6 +123,7 @@ impl PolygonPath {
 /// keys); comparable within one algorithm, not across solvers.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PolygonSearchStats {
+    /// Algorithm-defined visit / expansion count for this search (lane-specific).
     pub visited_nodes: usize,
 }
 
@@ -128,9 +137,15 @@ pub struct PolygonSearchStats {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PolygonSearchError {
     /// Start fails [`PolygonScene::is_walkable`].
-    InvalidStart { point: Point2 },
+    InvalidStart {
+        /// Off-free-space start that was rejected.
+        point: Point2,
+    },
     /// Goal fails [`PolygonScene::is_walkable`].
-    InvalidGoal { point: Point2 },
+    InvalidGoal {
+        /// Off-free-space goal that was rejected.
+        point: Point2,
+    },
     /// Caller search budget was exhausted before found/no-path completed.
     BudgetExhausted(BudgetExhausted),
 }
@@ -147,10 +162,14 @@ impl fmt::Display for PolygonSearchError {
 
 impl Error for PolygonSearchError {}
 
-/// Polygonal search return type: validation error, or found/no-path with stats.
+/// Polygonal search return type: validation / budget `Err`, or found/no-path with stats.
+///
+/// `Ok(Found)` and `Ok(NoPath)` are completed searches; `Err` is not a proof of
+/// unreachability (invalid endpoints or exhausted [`condor_core::SearchBudget`]).
 pub type PolygonSearchResult =
     Result<SearchOutcome<PolygonPath, PolygonSearchStats>, PolygonSearchError>;
 
+/// Builds `Ok(Found)` with the given polyline and expansion stats.
 pub(crate) const fn found(path: PolygonPath, visited_nodes: usize) -> PolygonSearchResult {
     Ok(SearchOutcome::found(
         path,
@@ -158,6 +177,7 @@ pub(crate) const fn found(path: PolygonPath, visited_nodes: usize) -> PolygonSea
     ))
 }
 
+/// Builds `Ok(NoPath)` with expansion stats after exhaustive free-space search.
 pub(crate) const fn not_found(visited_nodes: usize) -> PolygonSearchResult {
     Ok(SearchOutcome::no_path(PolygonSearchStats { visited_nodes }))
 }
@@ -180,11 +200,12 @@ impl SearchVisitStats for PolygonSearchStats {
 ///
 /// Pair-search surface for one start–goal query. Implementations reject
 /// endpoints that fail [`PolygonScene::is_walkable`] with [`PolygonSearchError`],
-/// honor optional [`SearchBudget`] on the request, and otherwise return
+/// honor optional [`condor_core::SearchBudget`] on the request, and otherwise return
 /// found/no-path with Euclidean polyline cost. Endpoints that pass the looser
 /// walkability check but fail full [`PolygonScene::validate`] (for example sealed
 /// boundary) typically yield `Ok(NoPath)` rather than `Err`—match the baseline
-/// solvers when implementing.
+/// solvers when implementing. For many goals from one fixed source, use
+/// [`crate::shortest_path_map`] instead of this online trait.
 pub trait PolygonPathfinder {
     /// Stable algorithm identifier for benchmarks, logs, and solver portfolios.
     fn name(&self) -> &'static str;
@@ -194,6 +215,11 @@ pub trait PolygonPathfinder {
     /// Returns `Err` for non-walkable endpoints or exhausted budgets, `Ok(NoPath)`
     /// when no free-space route exists (including some sealed-endpoint cases after
     /// validation), and `Ok(Found)` with a non-empty polyline when a route is found.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PolygonSearchError`] when an endpoint is non-walkable or the caller
+    /// budget is exhausted before found/no-path completes.
     fn search(&self, scene: &PolygonScene, request: PolygonSearchRequest) -> PolygonSearchResult;
 }
 

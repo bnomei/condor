@@ -25,6 +25,10 @@ use crate::{
 const INF: u64 = u64::MAX;
 
 /// Exact-integer LPA*/D* Lite [`GridReplanner`] candidate.
+///
+/// Destination-cell `traversal_cost` on 4-connected edges; integer `g`/`rhs`
+/// labels and a generation-tagged frontier. Backing engine for the damage-adaptive
+/// portfolio; remains private beside the public D* Lite surface.
 pub struct DStarLiteExactIntegerCore {
     initialized: bool,
     grid: Grid,
@@ -40,6 +44,7 @@ impl DStarLiteExactIntegerCore {
     /// Stable source-local candidate identity.
     pub const CANDIDATE_ID: &str = "dynamic-grid-replanning/C001-exact-integer-core";
 
+    /// Creates an uninitialized core; call [`GridReplanner::initialize`] before replan.
     #[must_use]
     pub fn new() -> Self {
         Self {

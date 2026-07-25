@@ -186,6 +186,7 @@ impl Error for AnyAngleSearchError {}
 pub type AnyAngleSearchResult =
     Result<SearchOutcome<AnyAnglePath, AnyAngleSearchStats>, AnyAngleSearchError>;
 
+/// Builds a successful found outcome for owner-crate solvers.
 pub(crate) const fn found(path: AnyAnglePath, visited_nodes: usize) -> AnyAngleSearchResult {
     Ok(SearchOutcome::found(
         path,
@@ -193,6 +194,7 @@ pub(crate) const fn found(path: AnyAnglePath, visited_nodes: usize) -> AnyAngleS
     ))
 }
 
+/// Builds a completed no-path outcome (valid endpoints, no route).
 pub(crate) const fn not_found(visited_nodes: usize) -> AnyAngleSearchResult {
     Ok(SearchOutcome::no_path(AnyAngleSearchStats {
         visited_nodes,

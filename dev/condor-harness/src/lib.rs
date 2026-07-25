@@ -31,6 +31,8 @@ pub mod benchmark_scenario_pack;
 pub mod flow_field;
 pub mod grid {
     //! Synthetic grid layout helpers shared by story and flow-field materializers.
+    //!
+    //! Crate-internal generators only — not Moving AI atlas loaders ([`crate::atlas`]).
     pub mod generators;
 }
 pub mod mapf;

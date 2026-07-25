@@ -1,3 +1,10 @@
+//! Navmesh **oracle** differentials (exactness and scale-opt-in lane).
+//!
+//! Independent portal-corner / ordered-funnel oracles versus public prepared and
+//! Polyanya surfaces on the exactness-discriminator pack. Expensive scale cases
+//! require `CONDOR_NAVMESH_ORACLE_SCALE`; everyday mesh correctness lives in
+//! `navmesh_conformance`.
+
 #[path = "navmesh_conformance/support/mod.rs"]
 mod support;
 

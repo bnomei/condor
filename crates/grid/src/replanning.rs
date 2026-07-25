@@ -402,6 +402,7 @@ impl InterpolatedPathOutcome {
     }
 }
 
+/// Found outcome with a goal-reaching continuous path.
 pub(crate) fn interpolated_found(
     path: InterpolatedPath,
     visited_nodes: usize,
@@ -412,6 +413,7 @@ pub(crate) fn interpolated_found(
     ))
 }
 
+/// Path-bearing partial outcome (best incomplete route toward the goal).
 pub(crate) fn interpolated_partial(
     path: InterpolatedPath,
     visited_nodes: usize,
@@ -422,6 +424,7 @@ pub(crate) fn interpolated_partial(
     ))
 }
 
+/// Path-bearing fallback outcome when discrete connectivity is lost mid-route.
 pub(crate) fn interpolated_fallback(
     path: InterpolatedPath,
     visited_nodes: usize,
@@ -432,6 +435,7 @@ pub(crate) fn interpolated_fallback(
     ))
 }
 
+/// Completed no-path outcome for the interpolated lane (valid request, no route).
 pub(crate) const fn interpolated_not_found(visited_nodes: usize) -> InterpolatedSearchResult {
     Ok(InterpolatedSearchOutcome::no_path(
         InterpolatedSearchStats { visited_nodes },

@@ -104,8 +104,11 @@ pub use navmesh::{
     PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
     StaticPreparedNavmeshBuilder,
 };
-/// Compatibility namespace for callers that previously reached polygonal
-/// primitives through the facade while exercising navmesh contracts.
+/// Compatibility re-export of geometry polygonal primitives (`PolygonScene`, …).
+///
+/// Prefer `condor_geometry::polygonal` (or the facade `polygonal` feature) for new
+/// code; this module exists so navmesh-side callers can share one continuous
+/// free-space vocabulary without a second path type.
 pub mod polygonal {
     pub use condor_geometry::polygonal::*;
 }

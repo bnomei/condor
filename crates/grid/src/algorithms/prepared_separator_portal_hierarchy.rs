@@ -37,6 +37,9 @@ use crate::{
 };
 
 /// Builder for an exact separator/portal prepared hierarchy.
+///
+/// Implements [`PreprocessedGridBuilder`] for weighted 4-connected grids (no
+/// uniform-cost rejection). Private candidate beside the prepared-grid family.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SeparatorPortalHierarchyBuilder;
 
@@ -44,6 +47,7 @@ impl SeparatorPortalHierarchyBuilder {
     /// Stable source-local candidate identity.
     pub const CANDIDATE_ID: &str = "static-weighted-grid/exact-separator-portal-hierarchy";
 
+    /// Constructs the default mid-cut separator builder.
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -91,6 +95,9 @@ impl PreprocessedGridBuilder for SeparatorPortalHierarchyBuilder {
 }
 
 /// Prepared exact separator/portal hierarchy over an immutable grid snapshot.
+///
+/// Opposite-side queries stitch via portal distance fields; same-side or incomplete
+/// cuts fall back to one-sided Dijkstra. Destination-cell cost model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedSeparatorPortalHierarchy {
     grid: Grid,

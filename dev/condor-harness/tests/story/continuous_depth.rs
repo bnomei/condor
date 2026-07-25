@@ -1,3 +1,5 @@
+//! Continuous story-depth gates on the polygonal stress pack (VG vs TFS costs).
+
 use condor_geometry::{
     continuous::PolygonPathfinder, topological_fracture_search::TopologicalFractureSearch,
     visibility_graph::VisibilityGraph,

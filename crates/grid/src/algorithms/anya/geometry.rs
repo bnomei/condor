@@ -15,6 +15,9 @@ use crate::{
 use condor_core::Point2;
 
 /// Whether an interval state projects a flat span or a root cone.
+///
+/// Flat spans cover open runs with a root on the same row; cones project from a
+/// root on an adjacent row through turning geometry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum IntervalKind {
     /// Open horizontal span visible from a co-row root (no cone projection).

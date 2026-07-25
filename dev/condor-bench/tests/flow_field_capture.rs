@@ -1,4 +1,8 @@
-//! Flow-field foundation + story pack gates.
+//! Flow-field **capture**: foundation builder smoke and story-pack amortization.
+//!
+//! Exercises multi-agent same-goal flow-field thesis/anti-thesis packs and the
+//! capture-report example path. Scorecard coverage rows cite this lane; harness
+//! owns the embedded story TOML.
 
 #[path = "../examples/capture_flow_field_report.rs"]
 #[allow(dead_code)]

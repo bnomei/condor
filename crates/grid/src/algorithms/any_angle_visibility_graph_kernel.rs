@@ -15,10 +15,16 @@ use crate::{
 use condor_core::{BudgetExhausted, BudgetWatch, Point2};
 
 /// Compact CSR adjacency for a static visibility graph.
+///
+/// `offsets[i]..offsets[i+1]` indexes directed edges of node `i` into
+/// `neighbors` / `weights` (Euclidean segment lengths).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct VisibilityGraphCsr {
+    /// Prefix offsets into `neighbors`/`weights` (`len == node_count + 1`).
     pub offsets: Vec<u32>,
+    /// Directed neighbor node indices.
     pub neighbors: Vec<u32>,
+    /// Euclidean weight of each directed edge.
     pub weights: Vec<f64>,
 }
 
@@ -52,17 +58,24 @@ impl VisibilityGraphCsr {
 /// Counters recorded while building a visibility graph.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct VisibilityGraphBuildStats {
+    /// Pairwise LOS tests attempted (including rejected pairs).
     pub visibility_checks: usize,
+    /// Undirected edges accepted after a legal segment check.
     pub accepted_undirected_edges: usize,
 }
 
-/// Counters recorded during one Dijkstra run.
+/// Counters recorded during one Dijkstra run on the visibility graph.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct DijkstraSearchStats {
+    /// Nodes marked settled (first pop with best cost).
     pub settled_nodes: usize,
+    /// Successful distance decreases.
     pub relaxations: usize,
+    /// Binary-heap pushes (including re-pushes after decrease).
     pub pushes: usize,
+    /// Heap pops discarded as stale or dominated.
     pub stale_pops: usize,
+    /// Peak open-set size during the run.
     pub frontier_peak: usize,
 }
 
@@ -186,6 +199,11 @@ pub(crate) fn run_dijkstra_csr_with_overlay(
     Ok(None)
 }
 
+/// Runs Dijkstra on a dense adjacency list (one-shot oracle path).
+///
+/// Returns predecessor indices when the goal settles, `Ok(None)` when no path
+/// exists, or [`BudgetExhausted`] when `watch` stops expansion. Costs are
+/// Euclidean edge weights; ties prefer the lower predecessor index.
 pub(crate) fn run_dijkstra(
     adjacency: &[Vec<(usize, f64)>],
     start_index: usize,
@@ -314,6 +332,7 @@ fn relax_edge(
     }
 }
 
+/// Walks `predecessors` from `goal_index` back to the start and returns the vertex path.
 pub(crate) fn reconstruct_path(
     nodes: &[Point2],
     predecessors: &[Option<usize>],
@@ -332,6 +351,10 @@ pub(crate) fn reconstruct_path(
     path
 }
 
+/// Drops intermediate collinear vertices when every simplified segment stays legal.
+///
+/// Applies only when the simplified polyline still passes `segment_legal` on each
+/// consecutive pair; otherwise the original points are retained.
 pub(crate) fn elide_collinear_with_predicate(
     grid: &Grid,
     points: &mut Vec<Point2>,
@@ -359,10 +382,12 @@ pub(crate) fn elide_collinear_with_predicate(
     }
 }
 
+/// Collinear elision under the authority [`segment_is_legal`] predicate.
 pub(crate) fn elide_collinear_points(grid: &Grid, points: &mut Vec<Point2>) {
     elide_collinear_with_predicate(grid, points, segment_is_legal);
 }
 
+/// Sorts by `(x, y)` then removes approximately-equal consecutive duplicates.
 pub(crate) fn dedup_points(points: &mut Vec<Point2>) {
     points.sort_by(|left, right| {
         left.x
@@ -373,15 +398,18 @@ pub(crate) fn dedup_points(points: &mut Vec<Point2>) {
     points.dedup_by(|left, right| points_equal(*left, *right));
 }
 
+/// Approximate equality of two continuous vertices (shared any-angle tolerance).
 #[must_use]
 pub(crate) fn points_equal(left: Point2, right: Point2) -> bool {
     approximately_equal(left.x, right.x) && approximately_equal(left.y, right.y)
 }
 
+/// Index of `point` in `nodes` under [`points_equal`], if present.
 pub(crate) fn node_index(nodes: &[Point2], point: Point2) -> Option<usize> {
     nodes.iter().position(|node| points_equal(*node, point))
 }
 
+/// Whether a built any-angle path still starts and ends at the request endpoints.
 pub(crate) fn path_endpoints_match_request(
     path: &crate::any_angle::AnyAnglePath,
     request: AnyAngleSearchRequest,
@@ -389,6 +417,7 @@ pub(crate) fn path_endpoints_match_request(
     path.points().first() == Some(&request.start) && path.points().last() == Some(&request.goal)
 }
 
+/// Inserts a bidirectional edge once; no-ops when `left == right` or the edge exists.
 pub(crate) fn add_undirected_edge(
     adjacency: &mut [Vec<(usize, f64)>],
     left: usize,

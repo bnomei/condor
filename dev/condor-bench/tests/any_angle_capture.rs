@@ -1,3 +1,9 @@
+//! Any-angle **capture** lane: hand-authored, generated, and promotion corpora.
+//!
+//! Bench-owned evidence for Theta*/Lazy Theta*/Anya and promotion pack wiring.
+//! Resolves capture selection and report paths toward `target/condor/`; exact
+//! oracle differentials remain in harness `any_angle_oracles`.
+
 use condor_core::Point2;
 use condor_grid::{AnyAnglePathfinder, AnyAngleSearchRequest, Grid, ThetaStar};
 

@@ -19,9 +19,13 @@ use crate::{Navmesh, NavmeshPortal, Point2};
 /// that contract before funneling).
 #[derive(Debug, Clone, PartialEq)]
 pub struct NavmeshCorridor {
+    /// Continuous path start (expected in the first cell).
     pub start: Point2,
+    /// Continuous path goal (expected in the last cell).
     pub goal: Point2,
+    /// Ordered portal chain; `portals[i]` bridges `cells[i]` → `cells[i + 1]`.
     pub portals: Vec<NavmeshPortal>,
+    /// Ordered cell indices from start cell through goal cell.
     pub cells: Vec<usize>,
 }
 

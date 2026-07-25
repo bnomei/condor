@@ -1,3 +1,9 @@
+//! Continuous **capture** lane: polygonal and navmesh report assembly.
+//!
+//! Validates capture selection for visibility-graph / continuous packs and
+//! navmesh/shortest-path-map writers that materialize shared benchmark-report
+//! JSON under the evidence output root (`target/condor/` by default).
+
 use std::{
     collections::BTreeMap,
     env, fs,

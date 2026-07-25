@@ -12,6 +12,12 @@
 //! - **Prepared / hierarchical:** JPS+, HPA*, subgoal graph
 //! - **Any-angle lane:** Theta*, Lazy Theta*, Anya (+ private visibility-graph oracles)
 //! - **Replanning:** D* Lite surface, LPA*, Field D* interpolated surface
+//!
+//! Shared internals (not consumer entrypoints):
+//!
+//! - [`jps_cardinal`] — 4-connected jump classification and path materialization
+//! - [`any_angle_visibility_graph_kernel`] — CSR storage and Euclidean Dijkstra
+//! - [`astar_bounded`] / [`dijkstra_index_hotpath`] — crate-private hotpath helpers
 
 pub mod anya;
 pub mod astar;

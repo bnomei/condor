@@ -22,15 +22,21 @@ use crate::{
     any_angle::{AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult},
     point::Point,
 };
-/// Inclusive walkable interval on a single grid row.
+/// Inclusive walkable cell interval on a single grid row (`x_min..=x_max` at `y`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RowInterval {
+    /// Row index in cell coordinates.
     pub y: usize,
+    /// Inclusive left column of the open run.
     pub x_min: usize,
+    /// Inclusive right column of the open run.
     pub x_max: usize,
 }
 
-/// Private any-angle row-interval pathfinder candidate.
+/// Private any-angle row-interval pathfinder candidate (scaffold).
+///
+/// Public [`AnyAnglePathfinder::search`] still forwards to the corner-visibility
+/// oracle. Interval split helpers here support kernel development only.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct AnyaRowInterval;
 

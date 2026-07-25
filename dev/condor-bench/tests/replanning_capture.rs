@@ -1,3 +1,9 @@
+//! Replanning **capture** lane: story-pack discrimination and report wiring.
+//!
+//! Bench-side evidence for discrete replanner smoke and replan story packs.
+//! Catalog enumeration of interpolated capture families lives in
+//! `replanning_capture_catalog`; harness owns the TOML traces themselves.
+
 use condor_grid::{Grid, GridReplanner, Point, SearchRequest, algorithms::d_star_lite::DStarLite};
 
 #[path = "replanning_capture/replan_story_pack.rs"]

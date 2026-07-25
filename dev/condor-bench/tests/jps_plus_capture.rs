@@ -1,4 +1,7 @@
-//! JPS+ prepared jumps + discriminating story groups.
+//! JPS+ **capture**: prepared jump tables and discriminating story groups.
+//!
+//! Capture-facing checks for the preprocessed JPS+ surface and its story-pack
+//! thesis groups. Runtime algorithm ownership remains in the grid owner crate.
 
 #[path = "../examples/capture_jps_plus_report.rs"]
 #[allow(dead_code)]

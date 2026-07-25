@@ -1,3 +1,9 @@
+//! Condor Lab presentation contracts: model sections, summary dump, TUI keys.
+//!
+//! Read-only productization browser over bench catalogs (solver picks, scorecard,
+//! progress, stability, community atlas). Asserts frozen section order and
+//! navigation without running benches or writing evidence under `target/condor/`.
+
 use std::process::Command;
 
 use condor_lab::{CondorLabApp, CondorLabModel, handle_tui_key, render_summary, render_tui};
