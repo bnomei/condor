@@ -1017,13 +1017,14 @@ fn run_solver_impl(
 ) -> RunReport {
     let started = Instant::now();
     if let Err(message) = descriptor_compatibility_with_ids(desc, surface, projection_ids) {
-        return error_report_for_agents(
+        return finalized_error_report(
             desc,
             started,
             input_revision,
             assignments.revision,
             surface,
             assignments,
+            settings,
             "compatibility",
             message,
         );
@@ -1032,13 +1033,14 @@ fn run_solver_impl(
     let grid_pairs = collect_pairs(surface, assignments);
     let geometry_pairs = collect_geometry_pairs(surface, assignments);
     if grid_pairs.is_empty() {
-        return error_report_for_agents(
+        return finalized_error_report(
             desc,
             started,
             input_revision,
             assignments.revision,
             surface,
             assignments,
+            settings,
             "assignment",
             "no Agent entities on the active level".into(),
         );
@@ -1138,26 +1140,49 @@ fn run_solver_impl(
     match result {
         Ok(mut report) => {
             report.solve_ms = started.elapsed().as_secs_f64() * 1000.0;
-            apply_budget_disclosure(&mut report, desc, settings);
             report.input_revision = input_revision;
             report.assignment_revision = assignments.revision;
-            report
-        }
-        Err(message) => {
-            let mut report = error_report_for_agents(
-                desc,
-                started,
-                input_revision,
-                assignments.revision,
-                surface,
-                assignments,
-                "run",
-                message,
-            );
             apply_budget_disclosure(&mut report, desc, settings);
             report
         }
+        Err(message) => finalized_error_report(
+            desc,
+            started,
+            input_revision,
+            assignments.revision,
+            surface,
+            assignments,
+            settings,
+            "run",
+            message,
+        ),
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finalized_error_report(
+    desc: &SolverDescriptor,
+    started: Instant,
+    input_revision: u64,
+    assignment_revision: u64,
+    surface: &ActiveSurface,
+    assignments: &AssignmentState,
+    settings: &SolverSettings,
+    stage: &str,
+    message: String,
+) -> RunReport {
+    let mut report = error_report_for_agents(
+        desc,
+        started,
+        input_revision,
+        assignment_revision,
+        surface,
+        assignments,
+        stage,
+        message,
+    );
+    apply_budget_disclosure(&mut report, desc, settings);
+    report
 }
 
 fn apply_budget_disclosure(

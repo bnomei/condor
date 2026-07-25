@@ -174,6 +174,48 @@ fn unsupported_adapter_reports_configured_budget_as_unavailable() {
 }
 
 #[test]
+fn unsupported_adapter_with_no_agents_still_discloses_unbudgeted_run() {
+    let world = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    let surface = world.active_surface().expect("surface");
+    let desc = all_descriptors()
+        .iter()
+        .find(|desc| desc.id.0 == "grid-flow-field")
+        .expect("flow field");
+    let mut assignments = world.assignment.clone();
+    assignments.config.agent_identifier = "MissingAgent".into();
+
+    let report = run_solver(
+        desc,
+        &surface,
+        &assignments,
+        &SolverSettings {
+            budget_expansions: Some(4),
+            ..SolverSettings::default()
+        },
+        &Default::default(),
+        world.document_revision,
+    );
+    assert_eq!(
+        report.budget_disclosure.as_deref(),
+        Some("expansion budget unavailable for this public adapter; run was unbudgeted")
+    );
+    assert!(report.native_notes.iter().any(|note| {
+        note == "expansion budget unavailable for this public adapter; run was unbudgeted"
+    }));
+    assert!(
+        report
+            .native_notes
+            .iter()
+            .any(|note| note == "no Agent entities on the active level")
+    );
+    assert!(report.agents.values().any(|outcome| matches!(
+        outcome,
+        condor_path_lab::solver::AgentOutcome::Error { stage, message }
+            if stage == "assignment" && message == "no Agent entities on the active level"
+    )));
+}
+
+#[test]
 fn grid_astar_finds_path_on_fixture() {
     let session = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
     let surface = session.active_surface().expect("surface");
