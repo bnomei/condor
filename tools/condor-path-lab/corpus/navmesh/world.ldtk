@@ -1,0 +1,6228 @@
+{
+  "__header__": {
+    "fileType": "LDtk Project JSON",
+    "app": "LDtk",
+    "doc": "https://ldtk.io/json",
+    "schema": "https://ldtk.io/files/JSON_SCHEMA.json",
+    "appAuthor": "Sebastien 'deepnight' Benard",
+    "appVersion": "1.5.3",
+    "url": "https://ldtk.io"
+  },
+  "iid": "7c663709-5e92-4521-a90f-6a5d08a85eaa",
+  "jsonVersion": "1.5.3",
+  "appBuildId": 473703,
+  "nextUid": 10000,
+  "identifierStyle": "Free",
+  "toc": [],
+  "worldLayout": "Free",
+  "worldGridWidth": 256,
+  "worldGridHeight": 256,
+  "defaultLevelWidth": 128,
+  "defaultLevelHeight": 80,
+  "defaultPivotX": 0.5,
+  "defaultPivotY": 1.0,
+  "defaultGridSize": 16,
+  "defaultEntityWidth": 16,
+  "defaultEntityHeight": 16,
+  "bgColor": "#202030",
+  "defaultLevelBgColor": "#202030",
+  "minifyJson": false,
+  "externalLevels": true,
+  "exportTiled": false,
+  "simplifiedExport": false,
+  "imageExportMode": "None",
+  "exportLevelBg": true,
+  "pngFilePattern": null,
+  "backupOnSave": false,
+  "backupLimit": 10,
+  "backupRelPath": null,
+  "levelNamePattern": "Level_%idx",
+  "tutorialDesc": null,
+  "customCommands": [],
+  "flags": [],
+  "defs": {
+    "layers": [
+      {
+        "__type": "IntGrid",
+        "identifier": "IntGrid",
+        "type": "IntGrid",
+        "uid": 10,
+        "gridSize": 16,
+        "guideGridWid": 0,
+        "guideGridHei": 0,
+        "displayOpacity": 1,
+        "inactiveOpacity": 1,
+        "hideInList": false,
+        "hideFieldsWhenInactive": false,
+        "canSelectWhenInactive": true,
+        "renderInWorldView": true,
+        "uiFilterTags": [],
+        "useAsyncRender": false,
+        "pxOffsetX": 0,
+        "pxOffsetY": 0,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "parallaxScaling": true,
+        "requiredTags": [],
+        "excludedTags": [],
+        "autoTilesKilledByOtherLayerUid": null,
+        "uiColor": null,
+        "intGridValues": [
+          {
+            "value": 1,
+            "identifier": "Blocked",
+            "color": "#000000",
+            "tile": null,
+            "groupUid": 0
+          },
+          {
+            "value": 2,
+            "identifier": "Walkable",
+            "color": "#44AA44",
+            "tile": null,
+            "groupUid": 0
+          },
+          {
+            "value": 3,
+            "identifier": "Walkable_H1_C2",
+            "color": "#AA8844",
+            "tile": null,
+            "groupUid": 0
+          }
+        ],
+        "intGridValuesGroups": [],
+        "autoRuleGroups": [],
+        "autoSourceLayerDefUid": null,
+        "tilesetDefUid": null,
+        "tilePivotX": 0,
+        "tilePivotY": 0
+      },
+      {
+        "__type": "Entities",
+        "identifier": "Entities",
+        "type": "Entities",
+        "uid": 11,
+        "gridSize": 16,
+        "guideGridWid": 0,
+        "guideGridHei": 0,
+        "displayOpacity": 1,
+        "inactiveOpacity": 1,
+        "hideInList": false,
+        "hideFieldsWhenInactive": false,
+        "canSelectWhenInactive": true,
+        "renderInWorldView": true,
+        "uiFilterTags": [],
+        "useAsyncRender": false,
+        "pxOffsetX": 0,
+        "pxOffsetY": 0,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "parallaxScaling": true,
+        "requiredTags": [],
+        "excludedTags": [],
+        "autoTilesKilledByOtherLayerUid": null,
+        "uiColor": null,
+        "intGridValues": [],
+        "intGridValuesGroups": [],
+        "autoRuleGroups": [],
+        "autoSourceLayerDefUid": null,
+        "tilesetDefUid": null,
+        "tilePivotX": 0,
+        "tilePivotY": 0
+      }
+    ],
+    "entities": [
+      {
+        "identifier": "Agent",
+        "uid": 1,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 1,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#00FFFF",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.5,
+        "pivotY": 1.0,
+        "fieldDefs": [
+          {
+            "identifier": "Goal",
+            "__type": "EntityRef",
+            "uid": 100,
+            "type": "F_EntityRef",
+            "isArray": false,
+            "canBeNull": true,
+            "arrayMinLength": null,
+            "arrayMaxLength": null,
+            "editorDisplayMode": "RefLinkBetweenCenters",
+            "editorDisplayPos": "Above",
+            "editorLinkStyle": "StraightArrow",
+            "editorDisplayScale": 1,
+            "editorDisplayColor": null,
+            "editorAlwaysShow": false,
+            "editorShowInWorld": true,
+            "editorCutLongValues": true,
+            "editorTextSuffix": null,
+            "editorTextPrefix": null,
+            "exportToToc": false,
+            "searchable": false,
+            "useForSmartColor": false,
+            "min": null,
+            "max": null,
+            "regex": null,
+            "acceptFileTypes": null,
+            "defaultOverride": null,
+            "textLanguageMode": null,
+            "symmetricalRef": false,
+            "autoChainRef": true,
+            "allowOutOfLevelRef": false,
+            "allowedRefs": "OnlySame",
+            "allowedRefsEntityUid": 2,
+            "allowedRefTags": [],
+            "tilesetUid": null
+          }
+        ]
+      },
+      {
+        "identifier": "Goal",
+        "uid": 2,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 1,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#FFFF00",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.5,
+        "pivotY": 1.0,
+        "fieldDefs": []
+      },
+      {
+        "identifier": "Obstacle",
+        "uid": 3,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 0.4,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#FF8800",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.0,
+        "pivotY": 0.0,
+        "fieldDefs": [
+          {
+            "identifier": "Vertices",
+            "__type": "Array<Point>",
+            "uid": 120,
+            "type": "F_Point",
+            "isArray": true,
+            "canBeNull": false,
+            "arrayMinLength": 3,
+            "arrayMaxLength": null,
+            "editorDisplayMode": "PointPath",
+            "editorDisplayPos": "Above",
+            "editorLinkStyle": "StraightArrow",
+            "editorDisplayScale": 1,
+            "editorDisplayColor": null,
+            "editorAlwaysShow": false,
+            "editorShowInWorld": true,
+            "editorCutLongValues": true,
+            "editorTextSuffix": null,
+            "editorTextPrefix": null,
+            "exportToToc": false,
+            "searchable": false,
+            "useForSmartColor": false,
+            "min": null,
+            "max": null,
+            "regex": null,
+            "acceptFileTypes": null,
+            "defaultOverride": null,
+            "textLanguageMode": null,
+            "symmetricalRef": false,
+            "autoChainRef": true,
+            "allowOutOfLevelRef": false,
+            "allowedRefs": "OnlySame",
+            "allowedRefsEntityUid": null,
+            "allowedRefTags": [],
+            "tilesetUid": null
+          }
+        ]
+      }
+    ],
+    "tilesets": [],
+    "enums": [],
+    "externalEnums": [],
+    "levelFields": []
+  },
+  "levels": [
+    {
+      "identifier": "all-disabled-cells-invalid-start",
+      "iid": "ff14ab1a-d167-4e4c-ad8a-f72df5e38599",
+      "uid": 100,
+      "worldX": 0,
+      "worldY": 0,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/all-disabled-cells-invalid-start.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "dynamic-navmesh-update-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "dynamic-navmesh-update-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-tra-star",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-tra-star"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "connected-to-no-path-disable-portal",
+      "iid": "7a9e796f-615c-4da6-a1cb-152e65053897",
+      "uid": 110,
+      "worldX": 0,
+      "worldY": 256,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/connected-to-no-path-disable-portal.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "dynamic-navmesh-update-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "dynamic-navmesh-update-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-tra-star",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-tra-star"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "invalid-start-after-cell-disable",
+      "iid": "ecb618a8-5e59-43f4-a24f-5a96ea6b1022",
+      "uid": 120,
+      "worldX": 0,
+      "worldY": 512,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/invalid-start-after-cell-disable.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "dynamic-navmesh-update-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "dynamic-navmesh-update-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-tra-star",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-tra-star"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "no-path-to-connected-enable-cell",
+      "iid": "0f6cbd01-0de5-4f4f-abdb-52e2824e9e1f",
+      "uid": 130,
+      "worldX": 0,
+      "worldY": 768,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/no-path-to-connected-enable-cell.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "dynamic-navmesh-update-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "dynamic-navmesh-update-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-tra-star",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-tra-star"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "no-path-to-connected-enable-portal",
+      "iid": "2dc4493a-df11-439a-a856-7796fe891925",
+      "uid": 140,
+      "worldX": 0,
+      "worldY": 1024,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/no-path-to-connected-enable-portal.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "dynamic-navmesh-update-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "dynamic-navmesh-update-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-tra-star",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-tra-star"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "prepared-rebuild-parity-toggle-cell",
+      "iid": "bfb600af-5558-4902-a388-35664808e364",
+      "uid": 150,
+      "worldX": 0,
+      "worldY": 1280,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/prepared-rebuild-parity-toggle-cell.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "dynamic-navmesh-update-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "dynamic-navmesh-update-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-tra-star",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-tra-star"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "alternating-portal-slalom",
+      "iid": "b947cf89-8fb9-4bf6-aa08-356a1c102098",
+      "uid": 160,
+      "worldX": 0,
+      "worldY": 1536,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/alternating-portal-slalom.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "dead-end-spur",
+      "iid": "b8b51680-27e7-4508-a3d6-ec474537957d",
+      "uid": 170,
+      "worldX": 0,
+      "worldY": 1792,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/dead-end-spur.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "direct-same-cell",
+      "iid": "d6396178-76a9-4f58-a76e-1307c9d7eaf3",
+      "uid": 180,
+      "worldX": 0,
+      "worldY": 2048,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/direct-same-cell.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "direct-two-cell-wide-portal",
+      "iid": "937b09e9-6f45-47f1-ad62-5dae826665a7",
+      "uid": 190,
+      "worldX": 0,
+      "worldY": 2304,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/direct-two-cell-wide-portal.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "disconnected-islands",
+      "iid": "d07a1fc9-4bd7-4c18-a1f9-7c588ac84dc2",
+      "uid": 200,
+      "worldX": 0,
+      "worldY": 2560,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/disconnected-islands.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "duplicate-cell-pair-portals",
+      "iid": "6c578173-0298-4bb1-aa6b-fd0668e1bf91",
+      "uid": 210,
+      "worldX": 0,
+      "worldY": 2816,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/duplicate-cell-pair-portals.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "equal-cost-symmetric",
+      "iid": "b6106cd9-7d87-47a6-a66a-f132857b55a0",
+      "uid": 220,
+      "worldX": 0,
+      "worldY": 3072,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/equal-cost-symmetric.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "equal-hop-narrow-bottom-trap",
+      "iid": "694f1e44-dbe7-471e-a691-300c751a05ad",
+      "uid": 230,
+      "worldX": 0,
+      "worldY": 3328,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/equal-hop-narrow-bottom-trap.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "equal-hop-wide-portal-trap",
+      "iid": "ed648891-97b1-4b84-a659-46d605354552",
+      "uid": 240,
+      "worldX": 0,
+      "worldY": 3584,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/equal-hop-wide-portal-trap.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "goal-on-portal-interior",
+      "iid": "93542f1c-bb85-4da8-a7b2-ec4a65ce99de",
+      "uid": 250,
+      "worldX": 0,
+      "worldY": 3840,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/goal-on-portal-interior.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "invalid-goal-outside",
+      "iid": "cd3d3e75-3ff7-4fa0-a067-b17d99fa7e9e",
+      "uid": 260,
+      "worldX": 0,
+      "worldY": 4096,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/invalid-goal-outside.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "invalid-start-outside",
+      "iid": "592e7921-fbfb-4a04-a69e-c6c9f825855a",
+      "uid": 270,
+      "worldX": 0,
+      "worldY": 4352,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/invalid-start-outside.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "large-coordinates",
+      "iid": "cbf893ed-d5b2-4351-a9dd-69bb350224d0",
+      "uid": 280,
+      "worldX": 0,
+      "worldY": 4608,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/large-coordinates.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "longer-hop-aligned-portals",
+      "iid": "dd54831f-3249-4270-ab53-1d39c7b08a10",
+      "uid": 290,
+      "worldX": 0,
+      "worldY": 4864,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/longer-hop-aligned-portals.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "near-collinear-edge",
+      "iid": "f10833a9-4233-47cb-a500-54471a051827",
+      "uid": 300,
+      "worldX": 0,
+      "worldY": 5120,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/near-collinear-edge.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "portal-endpoint-forced-turn",
+      "iid": "bf790cd6-7c79-40c8-a3a7-78a0618260d2",
+      "uid": 310,
+      "worldX": 0,
+      "worldY": 5376,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/portal-endpoint-forced-turn.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "portal-near-cell-vertex",
+      "iid": "74b15992-5975-459c-abbe-1924b869b8ee",
+      "uid": 320,
+      "worldX": 0,
+      "worldY": 5632,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/portal-near-cell-vertex.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "ring-corridor",
+      "iid": "360aa233-5e7f-461b-ac44-15b24d7feeeb",
+      "uid": 330,
+      "worldX": 0,
+      "worldY": 5888,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/ring-corridor.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "ring-hole-opposite-corners",
+      "iid": "a26f5b83-8c0b-4c98-aecb-ea74c1890584",
+      "uid": 340,
+      "worldX": 0,
+      "worldY": 6144,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/ring-hole-opposite-corners.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "shared-vertex-endpoints",
+      "iid": "e2797e08-d1d2-4072-aab9-020536825dc2",
+      "uid": 350,
+      "worldX": 0,
+      "worldY": 6400,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/shared-vertex-endpoints.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "start-on-cell-edge",
+      "iid": "c2438ed7-af13-47a7-a789-2b44e6546045",
+      "uid": 360,
+      "worldX": 0,
+      "worldY": 6656,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/start-on-cell-edge.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "start-on-portal-endpoint",
+      "iid": "01067d73-7914-4f8a-a618-9fd46cf876d4",
+      "uid": 370,
+      "worldX": 0,
+      "worldY": 6912,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/start-on-portal-endpoint.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "tiny-coordinates",
+      "iid": "36d12183-bade-41f9-a8e2-eca807eac719",
+      "uid": 380,
+      "worldX": 0,
+      "worldY": 7168,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/tiny-coordinates.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "traffic-trace-end-scan",
+      "iid": "b3a7cde7-2e4f-4db1-a9d5-7839034b9c34",
+      "uid": 390,
+      "worldX": 0,
+      "worldY": 7424,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/traffic-trace-end-scan.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "traffic-trace-hot-corridor",
+      "iid": "8b751d62-ec98-4d74-afc2-f7daa4eb5b85",
+      "uid": 400,
+      "worldX": 0,
+      "worldY": 7680,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/traffic-trace-hot-corridor.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "traffic-trace-phase-change",
+      "iid": "5d851180-8d3d-4156-aee7-b99cd2ea5837",
+      "uid": 410,
+      "worldX": 0,
+      "worldY": 7936,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/traffic-trace-phase-change.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "traffic-trace-reverse-scan",
+      "iid": "a7ea74b3-e572-4ae5-afc8-ed5b3612e578",
+      "uid": 420,
+      "worldX": 0,
+      "worldY": 8192,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/traffic-trace-reverse-scan.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "u-turn-corridor",
+      "iid": "394009fe-6f87-4d35-a7b2-d697ea230d29",
+      "uid": 430,
+      "worldX": 0,
+      "worldY": 8448,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/u-turn-corridor.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "winding-ccw-rectangle",
+      "iid": "7faee40d-1253-4a6d-a973-623743219503",
+      "uid": 440,
+      "worldX": 0,
+      "worldY": 8704,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/winding-ccw-rectangle.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "winding-cw-rectangle",
+      "iid": "2e398bcc-b449-4e30-a374-a1aaacea62e6",
+      "uid": 450,
+      "worldX": 0,
+      "worldY": 8960,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/winding-cw-rectangle.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-exact-discriminator-pack-v1-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-exact-discriminator-pack-v1-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-disconnected-islands",
+      "iid": "49de7d8c-2b51-46d3-a1ad-a88e694c69b6",
+      "uid": 460,
+      "worldX": 0,
+      "worldY": 9216,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-disconnected-islands.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-l-bend-corner",
+      "iid": "5020ed0f-4ba9-454d-af82-ade69cba7391",
+      "uid": 470,
+      "worldX": 0,
+      "worldY": 9472,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-l-bend-corner.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-two-cells-straight",
+      "iid": "de15d540-09e6-4021-a2b8-e46751932b71",
+      "uid": 480,
+      "worldX": 0,
+      "worldY": 9728,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-two-cells-straight.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "navmesh-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "practical-navmesh-pack-v0-alpha_u-turn-corridor",
+      "iid": "e96f782a-4386-4b99-ac9c-d9ac96edc025",
+      "uid": 490,
+      "worldX": 0,
+      "worldY": 9984,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/practical-navmesh-pack-v0-alpha_u-turn-corridor.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "practical-navmesh-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "practical-navmesh-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "wide-portal-straight",
+      "iid": "5dfdd48d-4928-4ba6-ae56-76e7e659255e",
+      "uid": 500,
+      "worldX": 0,
+      "worldY": 10240,
+      "worldDepth": 0,
+      "pxWid": 128,
+      "pxHei": 128,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/wide-portal-straight.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "practical-navmesh-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "practical-navmesh-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "navmesh",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "navmesh-polyanya",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "navmesh-polyanya"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    }
+  ],
+  "worlds": [],
+  "dummyWorldIid": "6f5f4883-e7d4-4561-a1c4-9bac3a4e225e"
+}

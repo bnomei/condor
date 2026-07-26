@@ -8,9 +8,13 @@
 //! Does not run benchmarks, write evidence, or mutate catalog sources. Keep new sections in
 //! the model module and navigation pure in the app module; terminal ownership stays in the TUI.
 
+/// Navigation state and section focus for the lab browser.
 mod app;
+/// Frozen catalog model rows, details, and section taxonomy.
 mod model;
+/// Deterministic `--summary` text dump of the model.
 mod summary;
+/// Full-screen TUI input, render, and terminal lifecycle.
 mod tui;
 
 pub use app::CondorLabApp;

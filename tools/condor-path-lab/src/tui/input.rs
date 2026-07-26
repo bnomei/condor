@@ -1,4 +1,8 @@
-//! Keyboard handling for Normal / Edit / Run / Command / Picker modes.
+//! Keyboard routing for Normal / Edit / Run / Command / Help / Picker modes.
+//!
+//! Mode-local handlers mutate [`crate::app::App`] only; document I/O and solver
+//! batching are invoked through app methods so this module stays side-effect free
+//! beyond workspace state.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
@@ -49,6 +53,23 @@ fn handle_normal(app: &mut App, key: KeyEvent) -> bool {
             app.move_cursor(0, 1);
             false
         }
+        // Capital HJKL: pan the canvas camera (top-left origin).
+        KeyCode::Char('H') => {
+            app.pan_camera(-1, 0);
+            false
+        }
+        KeyCode::Char('L') => {
+            app.pan_camera(1, 0);
+            false
+        }
+        KeyCode::Char('K') => {
+            app.pan_camera(0, -1);
+            false
+        }
+        KeyCode::Char('J') => {
+            app.pan_camera(0, 1);
+            false
+        }
         KeyCode::Char('[') => {
             app.prev_level();
             false
@@ -77,7 +98,8 @@ fn handle_normal(app: &mut App, key: KeyEvent) -> bool {
             app.run_selected_solver();
             false
         }
-        KeyCode::Char('L') => {
+        // Goal link was formerly capital L (now camera pan).
+        KeyCode::Char('g') => {
             app.link_selected_agent();
             false
         }
@@ -149,6 +171,31 @@ fn handle_edit(app: &mut App, key: KeyEvent) -> bool {
             app.enter_normal();
             false
         }
+        // Ctrl-hjkl first: move selected entity / point (must precede plain h/j/k/l).
+        KeyCode::Char('h') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            app.move_selected_entity(-1, 0);
+            false
+        }
+        KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            app.move_selected_entity(1, 0);
+            false
+        }
+        KeyCode::Char('k') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            if app.selected_field_is_point_array() {
+                app.move_selected_point(-1);
+            } else {
+                app.move_selected_entity(0, -1);
+            }
+            false
+        }
+        KeyCode::Char('j') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            if app.selected_field_is_point_array() {
+                app.move_selected_point(1);
+            } else {
+                app.move_selected_entity(0, 1);
+            }
+            false
+        }
         KeyCode::Char('h') | KeyCode::Left => {
             app.move_cursor(-1, 0);
             false
@@ -163,6 +210,23 @@ fn handle_edit(app: &mut App, key: KeyEvent) -> bool {
         }
         KeyCode::Char('j') | KeyCode::Down => {
             app.move_cursor(0, 1);
+            false
+        }
+        // Capital HJKL: pan camera.
+        KeyCode::Char('H') => {
+            app.pan_camera(-1, 0);
+            false
+        }
+        KeyCode::Char('L') => {
+            app.pan_camera(1, 0);
+            false
+        }
+        KeyCode::Char('K') => {
+            app.pan_camera(0, -1);
+            false
+        }
+        KeyCode::Char('J') => {
+            app.pan_camera(0, 1);
             false
         }
         KeyCode::Char('+') | KeyCode::Char('=') => {
@@ -189,14 +253,6 @@ fn handle_edit(app: &mut App, key: KeyEvent) -> bool {
             app.select_entity_at_cursor();
             false
         }
-        KeyCode::Char('H') => {
-            app.move_selected_entity(-1, 0);
-            false
-        }
-        KeyCode::Char('L') => {
-            app.move_selected_entity(1, 0);
-            false
-        }
         KeyCode::Char('f') => {
             app.cycle_selected_field();
             false
@@ -215,22 +271,6 @@ fn handle_edit(app: &mut App, key: KeyEvent) -> bool {
         }
         KeyCode::Char('d') => {
             app.delete_selected_point();
-            false
-        }
-        KeyCode::Char('J') => {
-            if app.selected_field_is_point_array() {
-                app.move_selected_point(1);
-            } else {
-                app.move_selected_entity(0, 1);
-            }
-            false
-        }
-        KeyCode::Char('K') => {
-            if app.selected_field_is_point_array() {
-                app.move_selected_point(-1);
-            } else {
-                app.move_selected_entity(0, -1);
-            }
             false
         }
         KeyCode::Char('u') => {
@@ -269,6 +309,22 @@ fn handle_run(app: &mut App, key: KeyEvent) -> bool {
     match key.code {
         KeyCode::Esc => {
             app.enter_normal();
+            false
+        }
+        KeyCode::Char('H') => {
+            app.pan_camera(-1, 0);
+            false
+        }
+        KeyCode::Char('L') => {
+            app.pan_camera(1, 0);
+            false
+        }
+        KeyCode::Char('K') => {
+            app.pan_camera(0, -1);
+            false
+        }
+        KeyCode::Char('J') => {
+            app.pan_camera(0, 1);
             false
         }
         KeyCode::Char(' ') => {

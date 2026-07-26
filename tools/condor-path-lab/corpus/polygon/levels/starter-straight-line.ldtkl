@@ -1,0 +1,338 @@
+{
+  "__header__": {
+    "fileType": "LDtk Project JSON",
+    "app": "LDtk",
+    "doc": "https://ldtk.io/json",
+    "schema": "https://ldtk.io/files/JSON_SCHEMA.json",
+    "appAuthor": "Sebastien 'deepnight' Benard",
+    "appVersion": "1.5.3",
+    "url": "https://ldtk.io"
+  },
+  "identifier": "starter-straight-line",
+  "iid": "b4807eca-d596-4635-a64f-c776ccbf85be",
+  "uid": 130,
+  "worldX": 0,
+  "worldY": 0,
+  "worldDepth": 0,
+  "pxWid": 16,
+  "pxHei": 16,
+  "__bgColor": "#202030",
+  "bgColor": null,
+  "useAutoIdentifier": false,
+  "bgRelPath": null,
+  "bgPos": null,
+  "bgPivotX": 0.5,
+  "bgPivotY": 0.5,
+  "__smartColor": "#88AAFF",
+  "__bgPos": null,
+  "externalRelPath": null,
+  "fieldInstances": [
+    {
+      "__identifier": "CorpusSchemaVersion",
+      "__type": "Int",
+      "__value": 1,
+      "__tile": null,
+      "defUid": 102,
+      "realEditorValues": [
+        {
+          "id": "V_Int",
+          "params": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "ProjectionKind",
+      "__type": "LocalEnum.ProjectionKind",
+      "__value": "Polygon",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "Polygon"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "ExecutionMode",
+      "__type": "LocalEnum.ExecutionMode",
+      "__value": "IndependentQueries",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "IndependentQueries"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "EndpointSpace",
+      "__type": "LocalEnum.EndpointSpace",
+      "__value": "SourceUnits",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "SourceUnits"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "PackId",
+      "__type": "String",
+      "__value": "polygon-scene-pack-v0-alpha",
+      "__tile": null,
+      "defUid": 100,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "polygon-scene-pack-v0-alpha"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "HarnessKind",
+      "__type": "LocalEnum.HarnessKind",
+      "__value": "Scene",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "Scene"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "PrimaryFamily",
+      "__type": "LocalEnum.PrimaryFamily",
+      "__value": "polygon",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "polygon"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "RecommendedSolver",
+      "__type": "String",
+      "__value": "polygon-visibility-graph",
+      "__tile": null,
+      "defUid": 100,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "polygon-visibility-graph"
+          ]
+        }
+      ]
+    }
+  ],
+  "layerInstances": [
+    {
+      "__identifier": "Entities",
+      "__type": "Entities",
+      "__cWid": 16,
+      "__cHei": 16,
+      "__gridSize": 1,
+      "__opacity": 1,
+      "__pxTotalOffsetX": 0,
+      "__pxTotalOffsetY": 0,
+      "__tilesetDefUid": null,
+      "__tilesetRelPath": null,
+      "iid": "4fcbebb4-869b-44c6-ab20-7196b013c987",
+      "levelId": 130,
+      "layerDefUid": 11,
+      "pxOffsetX": 0,
+      "pxOffsetY": 0,
+      "visible": true,
+      "optionalRules": [],
+      "intGridCsv": [],
+      "autoLayerTiles": [],
+      "seed": 1,
+      "overrideTilesetUid": null,
+      "gridTiles": [],
+      "entityInstances": [
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            9,
+            1
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "a8ac8dde-7039-49f4-ab7a-4eb7de1c7cb8",
+          "width": 1,
+          "height": 1,
+          "defUid": 2,
+          "px": [
+            9,
+            1
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "PlanarX",
+              "__type": "Float",
+              "__value": 9.0,
+              "__tile": null,
+              "defUid": 104,
+              "realEditorValues": [
+                {
+                  "id": "V_Float",
+                  "params": [
+                    9.0
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "PlanarY",
+              "__type": "Float",
+              "__value": 1.0,
+              "__tile": null,
+              "defUid": 104,
+              "realEditorValues": [
+                {
+                  "id": "V_Float",
+                  "params": [
+                    1.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            1,
+            1
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "cc12217d-835b-42dc-a990-30621ba784c8",
+          "width": 1,
+          "height": 1,
+          "defUid": 1,
+          "px": [
+            1,
+            1
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "starter-straight-line",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "starter-straight-line"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "a8ac8dde-7039-49f4-ab7a-4eb7de1c7cb8",
+                "layerIid": "4fcbebb4-869b-44c6-ab20-7196b013c987",
+                "levelIid": "b4807eca-d596-4635-a64f-c776ccbf85be",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"a8ac8dde-7039-49f4-ab7a-4eb7de1c7cb8\",\"layerIid\":\"4fcbebb4-869b-44c6-ab20-7196b013c987\",\"levelIid\":\"b4807eca-d596-4635-a64f-c776ccbf85be\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "PlanarX",
+              "__type": "Float",
+              "__value": 1.0,
+              "__tile": null,
+              "defUid": 104,
+              "realEditorValues": [
+                {
+                  "id": "V_Float",
+                  "params": [
+                    1.0
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "PlanarY",
+              "__type": "Float",
+              "__value": 1.0,
+              "__tile": null,
+              "defUid": 104,
+              "realEditorValues": [
+                {
+                  "id": "V_Float",
+                  "params": [
+                    1.0
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "__neighbours": []
+}

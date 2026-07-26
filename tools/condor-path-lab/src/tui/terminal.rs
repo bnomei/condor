@@ -1,4 +1,7 @@
 //! Terminal raw-mode ownership and event loop.
+//!
+//! [`run_tui`] enters the alternate screen, polls crossterm events, and restores
+//! the host terminal on exit or panic via a drop guard.
 
 use std::{
     error::Error,

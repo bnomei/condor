@@ -1,0 +1,306 @@
+{
+  "__header__": {
+    "fileType": "LDtk Project JSON",
+    "app": "LDtk",
+    "doc": "https://ldtk.io/json",
+    "schema": "https://ldtk.io/files/JSON_SCHEMA.json",
+    "appAuthor": "Sebastien 'deepnight' Benard",
+    "appVersion": "1.5.3",
+    "url": "https://ldtk.io"
+  },
+  "identifier": "fixed-goal-open-row-then-fallback",
+  "iid": "6181655e-df66-487a-a365-2dd8e64f5ca4",
+  "uid": 100,
+  "worldX": 0,
+  "worldY": 0,
+  "worldDepth": 0,
+  "pxWid": 48,
+  "pxHei": 16,
+  "__bgColor": "#202030",
+  "bgColor": null,
+  "useAutoIdentifier": false,
+  "bgRelPath": null,
+  "bgPos": null,
+  "bgPivotX": 0.5,
+  "bgPivotY": 0.5,
+  "__smartColor": "#88AAFF",
+  "__bgPos": null,
+  "externalRelPath": null,
+  "fieldInstances": [
+    {
+      "__identifier": "CorpusSchemaVersion",
+      "__type": "Int",
+      "__value": 1,
+      "__tile": null,
+      "defUid": 102,
+      "realEditorValues": [
+        {
+          "id": "V_Int",
+          "params": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "ProjectionKind",
+      "__type": "LocalEnum.ProjectionKind",
+      "__value": "Grid",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "Grid"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "ExecutionMode",
+      "__type": "LocalEnum.ExecutionMode",
+      "__value": "IndependentQueries",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "IndependentQueries"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "EndpointSpace",
+      "__type": "LocalEnum.EndpointSpace",
+      "__value": "Cell",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "Cell"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "PackId",
+      "__type": "String",
+      "__value": "interpolated-fallback-replan-trace-pack-v0-alpha",
+      "__tile": null,
+      "defUid": 100,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "interpolated-fallback-replan-trace-pack-v0-alpha"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "HarnessKind",
+      "__type": "LocalEnum.HarnessKind",
+      "__value": "TraceInitial",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "TraceInitial"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "PrimaryFamily",
+      "__type": "LocalEnum.PrimaryFamily",
+      "__value": "replanning",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "replanning"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "RecommendedSolver",
+      "__type": "String",
+      "__value": "grid-d-star-lite",
+      "__tile": null,
+      "defUid": 100,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "grid-d-star-lite"
+          ]
+        }
+      ]
+    }
+  ],
+  "layerInstances": [
+    {
+      "__identifier": "IntGrid",
+      "__type": "IntGrid",
+      "__cWid": 3,
+      "__cHei": 1,
+      "__gridSize": 16,
+      "__opacity": 1,
+      "__pxTotalOffsetX": 0,
+      "__pxTotalOffsetY": 0,
+      "__tilesetDefUid": null,
+      "__tilesetRelPath": null,
+      "iid": "aa07d4a2-1118-4f7d-a398-5e75926045f3",
+      "levelId": 100,
+      "layerDefUid": 10,
+      "pxOffsetX": 0,
+      "pxOffsetY": 0,
+      "visible": true,
+      "optionalRules": [],
+      "intGridCsv": [
+        0,
+        0,
+        0
+      ],
+      "autoLayerTiles": [],
+      "seed": 1,
+      "overrideTilesetUid": null,
+      "gridTiles": [],
+      "entityInstances": []
+    },
+    {
+      "__identifier": "Entities",
+      "__type": "Entities",
+      "__cWid": 3,
+      "__cHei": 1,
+      "__gridSize": 16,
+      "__opacity": 1,
+      "__pxTotalOffsetX": 0,
+      "__pxTotalOffsetY": 0,
+      "__tilesetDefUid": null,
+      "__tilesetRelPath": null,
+      "iid": "de565e52-c262-4be4-ae33-2234c4243239",
+      "levelId": 100,
+      "layerDefUid": 11,
+      "pxOffsetX": 0,
+      "pxOffsetY": 0,
+      "visible": true,
+      "optionalRules": [],
+      "intGridCsv": [],
+      "autoLayerTiles": [],
+      "seed": 1,
+      "overrideTilesetUid": null,
+      "gridTiles": [],
+      "entityInstances": [
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            2,
+            0
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "2a528d41-8570-4123-a479-6aad44462337",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            32,
+            0
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            0
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "bfe5cf78-4cad-4ae0-ae81-388c5b6961d9",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            0
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "fixed-goal-open-row-then-fallback",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "fixed-goal-open-row-then-fallback"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "2a528d41-8570-4123-a479-6aad44462337",
+                "layerIid": "de565e52-c262-4be4-ae33-2234c4243239",
+                "levelIid": "6181655e-df66-487a-a365-2dd8e64f5ca4",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"2a528d41-8570-4123-a479-6aad44462337\",\"layerIid\":\"de565e52-c262-4be4-ae33-2234c4243239\",\"levelIid\":\"6181655e-df66-487a-a365-2dd8e64f5ca4\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "__neighbours": []
+}

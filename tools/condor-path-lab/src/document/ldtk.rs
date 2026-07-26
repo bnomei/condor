@@ -231,6 +231,12 @@ pub struct FieldView {
 }
 
 /// Typed read model for the active level surface.
+///
+/// Grid fields are always present for canvas sizing, but
+/// [`ActiveSurface::has_authored_int_grid`] is false when the level has no
+/// IntGrid layer (polygon/navmesh-only continuous surfaces). Projection and
+/// grid solvers must require an authored IntGrid; a blank canvas must not act
+/// as a carrier grid for compatibility.
 #[derive(Debug, Clone)]
 pub struct ActiveSurface {
     pub level_iid: String,
@@ -238,6 +244,8 @@ pub struct ActiveSurface {
     pub px_wid: i64,
     pub px_hei: i64,
     pub bg_color: Rgb,
+    /// True only when the level owns an IntGrid layer in LDtk.
+    pub has_authored_int_grid: bool,
     pub grid_size: i64,
     pub grid_width: i64,
     pub grid_height: i64,
@@ -247,6 +255,37 @@ pub struct ActiveSurface {
     pub value_mapping: IntGridValueMapping,
     pub entities: Vec<EntityView>,
     pub present_values: BTreeSet<i32>,
+    /// Hard generated contract when `CorpusSchemaVersion` is present.
+    pub contract: Option<crate::corpus::LevelContract>,
+    /// Soft LevelMeta when any meta field is present on a generated level.
+    pub meta: Option<crate::corpus::LevelMeta>,
+    /// Parse / contract diagnostics (strict for generated, soft for legacy).
+    pub diagnostics: Vec<String>,
+}
+
+/// Level-aware identity for prepared/replanner/flow/TRA* session owners.
+///
+/// Level switches do not bump [`WorldSession::document_revision`]. Cache keys
+/// must therefore include `level_iid` so state from level A cannot be reused on
+/// level B at the same document revision.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SurfaceKey {
+    /// Epoch for this open project session (bumps on open/reload).
+    pub project_epoch: u64,
+    /// Active level iid.
+    pub level_iid: String,
+    /// Geometry/document revision from [`WorldSession::document_revision`].
+    pub document_revision: u64,
+}
+
+impl SurfaceKey {
+    /// Short diagnostic form for reports and status lines.
+    pub fn label(&self) -> String {
+        format!(
+            "epoch={} level={} doc={}",
+            self.project_epoch, self.level_iid, self.document_revision
+        )
+    }
 }
 
 /// One loaded LDtk project resolved to a single world scope.
@@ -261,7 +300,10 @@ pub struct WorldSession {
     pub active_level: usize,
     /// External level JSON roots keyed by level iid.
     pub external_docs: BTreeMap<String, Value>,
+    /// Geometry revision for the loaded project; does not change on level switch.
     pub document_revision: u64,
+    /// Open/reload epoch for [`SurfaceKey`] (distinct from document revision).
+    pub project_epoch: u64,
     pub undo: PatchHistory,
     /// Which storage document is dirty, if any (`None` = clean).
     pub dirty_owner: Option<DirtyOwner>,
@@ -422,6 +464,7 @@ impl WorldSession {
             active_level: 0,
             external_docs,
             document_revision: 1,
+            project_epoch: 1,
             undo: PatchHistory::default(),
             dirty_owner: None,
             assignment: AssignmentState::new(AssignmentConfig::default(), random_seed()),
@@ -434,6 +477,20 @@ impl WorldSession {
     /// Handle for the currently selected level under the resolved world.
     pub fn active_handle(&self) -> &LevelHandle {
         &self.levels[self.active_level]
+    }
+
+    /// Level-aware surface identity for solver session cache keys.
+    pub fn surface_key(&self) -> SurfaceKey {
+        SurfaceKey {
+            project_epoch: self.project_epoch,
+            level_iid: self.active_handle().iid.clone(),
+            document_revision: self.document_revision,
+        }
+    }
+
+    /// Assignment/case revision, independent of geometry [`SurfaceKey`].
+    pub fn case_revision(&self) -> u64 {
+        self.assignment.revision
     }
 
     /// True when any owning document has unsaved in-memory patches.
@@ -1296,6 +1353,12 @@ fn build_active_surface(
         })
         .unwrap_or(Rgb::new(40, 40, 50));
 
+    let default_grid_size = project
+        .get("defaultGridSize")
+        .and_then(|v| v.as_i64())
+        .filter(|n| *n > 0)
+        .unwrap_or(16);
+
     let layers = level
         .get("layerInstances")
         .and_then(|v| v.as_array())
@@ -1309,54 +1372,104 @@ fn build_active_surface(
             break;
         }
     }
-    let layer = int_grid_layer
-        .ok_or_else(|| DocumentError::Semantic("active level has no IntGrid layer".into()))?;
 
-    let int_grid_layer_iid = layer
-        .get("iid")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    let int_grid_layer_identifier = layer
-        .get("__identifier")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| DocumentError::Semantic("IntGrid layer missing __identifier".into()))?;
-    let mut mapping = build_int_grid_mapping(project, int_grid_layer_identifier, manual_mapping)?;
-    let grid_size = layer
-        .get("__gridSize")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(16);
-    let grid_width = layer.get("__cWid").and_then(|v| v.as_i64()).unwrap_or(0);
-    let grid_height = layer.get("__cHei").and_then(|v| v.as_i64()).unwrap_or(0);
-    let layer_offset = (
-        layer
-            .get("__pxTotalOffsetX")
+    let (
+        has_authored_int_grid,
+        int_grid_layer_iid,
+        grid_size,
+        grid_width,
+        grid_height,
+        layer_offset,
+        int_grid_csv,
+        mut mapping,
+        present_values,
+    ) = if let Some(layer) = int_grid_layer {
+        let int_grid_layer_iid = layer
+            .get("iid")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let int_grid_layer_identifier = layer
+            .get("__identifier")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| DocumentError::Semantic("IntGrid layer missing __identifier".into()))?;
+        let mapping = build_int_grid_mapping(project, int_grid_layer_identifier, manual_mapping)?;
+        let grid_size = layer
+            .get("__gridSize")
             .and_then(|v| v.as_i64())
-            .unwrap_or(0),
-        layer
-            .get("__pxTotalOffsetY")
-            .and_then(|v| v.as_i64())
-            .unwrap_or(0),
-    );
-    let int_grid_csv: Vec<i32> = layer
-        .get("intGridCsv")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_i64().map(|n| n as i32))
-                .collect()
-        })
-        .unwrap_or_default();
+            .unwrap_or(default_grid_size);
+        let grid_width = layer.get("__cWid").and_then(|v| v.as_i64()).unwrap_or(0);
+        let grid_height = layer.get("__cHei").and_then(|v| v.as_i64()).unwrap_or(0);
+        let layer_offset = (
+            layer
+                .get("__pxTotalOffsetX")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
+            layer
+                .get("__pxTotalOffsetY")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0),
+        );
+        let int_grid_csv: Vec<i32> = layer
+            .get("intGridCsv")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_i64().map(|n| n as i32))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut present_values = BTreeSet::new();
+        for v in &int_grid_csv {
+            present_values.insert(*v);
+        }
+        (
+            true,
+            int_grid_layer_iid,
+            grid_size,
+            grid_width,
+            grid_height,
+            layer_offset,
+            int_grid_csv,
+            mapping,
+            present_values,
+        )
+    } else {
+        // Continuous-only level: size a blank canvas from level pixels. This is
+        // display geometry only — not an authored IntGrid for projection.
+        let grid_size = default_grid_size;
+        let grid_width = if grid_size > 0 {
+            (px_wid + grid_size - 1) / grid_size
+        } else {
+            0
+        };
+        let grid_height = if grid_size > 0 {
+            (px_hei + grid_size - 1) / grid_size
+        } else {
+            0
+        };
+        (
+            false,
+            String::new(),
+            grid_size,
+            grid_width,
+            grid_height,
+            (0, 0),
+            Vec::new(),
+            IntGridValueMapping {
+                classes: BTreeMap::new(),
+                manual: BTreeMap::new(),
+            },
+            BTreeSet::new(),
+        )
+    };
 
-    let mut present_values = BTreeSet::new();
-    for v in &int_grid_csv {
-        present_values.insert(*v);
-    }
     if let Some(class) = mapping.classes.get_mut(&0) {
         class.color = bg_color;
     }
 
     let entities = parse_entities(level, &handle.iid, world_iid, project)?;
+    let (contract, meta, diagnostics) = parse_level_contract_and_meta(level);
 
     Ok(ActiveSurface {
         level_iid: handle.iid.clone(),
@@ -1364,6 +1477,7 @@ fn build_active_surface(
         px_wid,
         px_hei,
         bg_color,
+        has_authored_int_grid,
         grid_size,
         grid_width,
         grid_height,
@@ -1373,7 +1487,195 @@ fn build_active_surface(
         value_mapping: mapping,
         entities,
         present_values,
+        contract,
+        meta,
+        diagnostics,
     })
+}
+
+/// Parse hard LevelContract + soft LevelMeta from LDtk level fieldInstances.
+fn parse_level_contract_and_meta(
+    level: &Value,
+) -> (
+    Option<crate::corpus::LevelContract>,
+    Option<crate::corpus::LevelMeta>,
+    Vec<String>,
+) {
+    use crate::corpus::{
+        CORPUS_SCHEMA_VERSION, HarnessKind, LevelContract, LevelMeta, PrimaryFamily,
+    };
+
+    let fields = level
+        .get("fieldInstances")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    let mut by_id: BTreeMap<String, Value> = BTreeMap::new();
+    for field in fields {
+        if let Some(id) = field.get("__identifier").and_then(|v| v.as_str())
+            && let Some(val) = field.get("__value")
+        {
+            by_id.insert(id.to_string(), val.clone());
+        }
+    }
+
+    let mut diagnostics = Vec::new();
+    let schema_version = by_id
+        .get("CorpusSchemaVersion")
+        .and_then(|v| v.as_i64())
+        .map(|n| n as i32);
+
+    let contract = if let Some(version) = schema_version {
+        if version != CORPUS_SCHEMA_VERSION {
+            diagnostics.push(format!(
+                "unsupported CorpusSchemaVersion {version}; Path Lab supports {CORPUS_SCHEMA_VERSION}"
+            ));
+            None
+        } else {
+            let projection_kind = by_id
+                .get("ProjectionKind")
+                .and_then(|v| v.as_str())
+                .and_then(parse_projection_kind_field);
+            let execution_mode = by_id
+                .get("ExecutionMode")
+                .and_then(|v| v.as_str())
+                .and_then(parse_execution_mode_field);
+            let endpoint_space = by_id
+                .get("EndpointSpace")
+                .and_then(|v| v.as_str())
+                .and_then(parse_endpoint_space_field);
+
+            match (projection_kind, execution_mode, endpoint_space) {
+                (Some(projection_kind), Some(execution_mode), Some(endpoint_space)) => {
+                    Some(LevelContract {
+                        corpus_schema_version: version,
+                        projection_kind,
+                        execution_mode,
+                        endpoint_space,
+                        source_units_per_pixel: by_id
+                            .get("SourceUnitsPerPixel")
+                            .and_then(|v| v.as_f64()),
+                        source_origin_x: by_id.get("SourceOriginX").and_then(|v| v.as_f64()),
+                        source_origin_y: by_id.get("SourceOriginY").and_then(|v| v.as_f64()),
+                    })
+                }
+                _ => {
+                    diagnostics.push(
+                        "generated level missing ProjectionKind, ExecutionMode, or EndpointSpace"
+                            .into(),
+                    );
+                    None
+                }
+            }
+        }
+    } else {
+        None
+    };
+
+    let has_any_meta = [
+        "PackId",
+        "HarnessKind",
+        "PrimaryFamily",
+        "RecommendedSolver",
+        "Notes",
+    ]
+    .iter()
+    .any(|k| by_id.contains_key(*k));
+
+    let meta = if has_any_meta || contract.is_some() {
+        let pack_id = by_id
+            .get("PackId")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let harness_kind = by_id
+            .get("HarnessKind")
+            .and_then(|v| v.as_str())
+            .and_then(parse_harness_kind_field)
+            .unwrap_or(HarnessKind::Scenario);
+        let primary_family = by_id
+            .get("PrimaryFamily")
+            .and_then(|v| v.as_str())
+            .and_then(parse_primary_family_field)
+            .unwrap_or(PrimaryFamily::Grid);
+        let recommended_solver = by_id
+            .get("RecommendedSolver")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        let notes = by_id
+            .get("Notes")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        Some(LevelMeta {
+            pack_id,
+            harness_kind,
+            primary_family,
+            recommended_solver,
+            notes,
+        })
+    } else {
+        None
+    };
+
+    (contract, meta, diagnostics)
+}
+
+fn parse_projection_kind_field(s: &str) -> Option<crate::corpus::ProjectedGeometryKind> {
+    use crate::corpus::ProjectedGeometryKind::*;
+    match s {
+        "Grid" => Some(Grid),
+        "Polygon" => Some(Polygon),
+        "Navmesh" => Some(Navmesh),
+        _ => None,
+    }
+}
+
+fn parse_execution_mode_field(s: &str) -> Option<crate::corpus::ExecutionMode> {
+    use crate::corpus::ExecutionMode::*;
+    match s {
+        "IndependentQueries" => Some(IndependentQueries),
+        "SharedGoalBatch" => Some(SharedGoalBatch),
+        "JointMapf" => Some(JointMapf),
+        _ => None,
+    }
+}
+
+fn parse_endpoint_space_field(s: &str) -> Option<crate::corpus::EndpointSpace> {
+    use crate::corpus::EndpointSpace::*;
+    match s {
+        "Cell" => Some(Cell),
+        "GridContinuous" => Some(GridContinuous),
+        "SourceUnits" => Some(SourceUnits),
+        _ => None,
+    }
+}
+
+fn parse_harness_kind_field(s: &str) -> Option<crate::corpus::HarnessKind> {
+    use crate::corpus::HarnessKind::*;
+    match s {
+        "Map" => Some(Map),
+        "Scenario" => Some(Scenario),
+        "Fixture" => Some(Fixture),
+        "Scene" => Some(Scene),
+        "TraceInitial" => Some(TraceInitial),
+        _ => None,
+    }
+}
+
+fn parse_primary_family_field(s: &str) -> Option<crate::corpus::PrimaryFamily> {
+    use crate::corpus::PrimaryFamily::*;
+    match s {
+        "grid" | "Grid" => Some(Grid),
+        "any-angle" | "AnyAngle" => Some(AnyAngle),
+        "polygon" | "Polygon" => Some(Polygon),
+        "navmesh" | "Navmesh" => Some(Navmesh),
+        "mapf" | "Mapf" => Some(Mapf),
+        "replanning" | "Replanning" => Some(Replanning),
+        _ => None,
+    }
 }
 
 fn parse_entities(
@@ -1752,6 +2054,9 @@ impl ActiveSurface {
 
     /// True when every value present in `int_grid_csv` has a terrain mapping.
     pub fn mapping_complete(&self) -> Result<(), String> {
+        if !self.has_authored_int_grid {
+            return Err("level has no authored IntGrid layer".into());
+        }
         self.value_mapping.is_complete_for(&self.present_values)
     }
 
@@ -1769,5 +2074,98 @@ impl ActiveSurface {
             .iter()
             .filter(|e| e.identifier == config.goal_identifier)
             .collect()
+    }
+
+    /// True when a generated contract is present but invalid/unsupported.
+    pub fn has_contract_error(&self) -> bool {
+        !self.diagnostics.is_empty()
+            && self
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("CorpusSchemaVersion") || d.contains("generated level"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::corpus::{EndpointSpace, ExecutionMode, ProjectedGeometryKind};
+
+    #[test]
+    fn fixture_levels_have_authored_int_grid_and_no_contract() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/world.ldtk");
+        let world = WorldSession::open(path).expect("open");
+        let surface = world.active_surface().expect("surface");
+        assert!(surface.has_authored_int_grid);
+        assert!(surface.contract.is_none());
+        assert!(surface.meta.is_none());
+        assert!(surface.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn generated_contract_fields_parse_from_field_instances() {
+        let level = json!({
+            "fieldInstances": [
+                {
+                    "__identifier": "CorpusSchemaVersion",
+                    "__type": "Int",
+                    "__value": 1
+                },
+                {
+                    "__identifier": "ProjectionKind",
+                    "__type": "LocalEnum.ProjectionKind",
+                    "__value": "Grid"
+                },
+                {
+                    "__identifier": "ExecutionMode",
+                    "__type": "LocalEnum.ExecutionMode",
+                    "__value": "IndependentQueries"
+                },
+                {
+                    "__identifier": "EndpointSpace",
+                    "__type": "LocalEnum.EndpointSpace",
+                    "__value": "Cell"
+                },
+                {
+                    "__identifier": "PackId",
+                    "__type": "String",
+                    "__value": "scenario-pack-v0-alpha"
+                },
+                {
+                    "__identifier": "PrimaryFamily",
+                    "__type": "LocalEnum.PrimaryFamily",
+                    "__value": "grid"
+                }
+            ]
+        });
+        let (contract, meta, diagnostics) = parse_level_contract_and_meta(&level);
+        assert!(diagnostics.is_empty());
+        let contract = contract.expect("contract");
+        assert_eq!(contract.corpus_schema_version, 1);
+        assert_eq!(contract.projection_kind, ProjectedGeometryKind::Grid);
+        assert_eq!(contract.execution_mode, ExecutionMode::IndependentQueries);
+        assert_eq!(contract.endpoint_space, EndpointSpace::Cell);
+        let meta = meta.expect("meta");
+        assert_eq!(meta.pack_id, "scenario-pack-v0-alpha");
+    }
+
+    #[test]
+    fn unsupported_corpus_schema_version_is_diagnostic() {
+        let level = json!({
+            "fieldInstances": [
+                {
+                    "__identifier": "CorpusSchemaVersion",
+                    "__type": "Int",
+                    "__value": 99
+                }
+            ]
+        });
+        let (contract, _meta, diagnostics) = parse_level_contract_and_meta(&level);
+        assert!(contract.is_none());
+        assert!(
+            diagnostics
+                .iter()
+                .any(|d| d.contains("unsupported CorpusSchemaVersion"))
+        );
     }
 }

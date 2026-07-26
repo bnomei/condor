@@ -13,16 +13,22 @@ use crate::document::{ActiveSurface, AssignmentConfig, EntityView};
 /// Which projection family a solver requires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProjectionKind {
+    /// Discrete rectangular grid (cell or grid-continuous endpoints).
     Grid,
+    /// Continuous free-space polygon scene.
     Polygon,
+    /// Convex-cell navmesh with portals.
     Navmesh,
 }
 
 /// Tagged planar scene produced from the active LDtk surface for a solver family.
 #[derive(Debug, Clone)]
 pub enum PlanarProjection {
+    /// Grid substrate ready for discrete / any-angle / MAPF / replan solvers.
     Grid(GridProjection),
+    /// Polygon scene for continuous free-space solvers.
     Polygon(PolygonProjection),
+    /// Navmesh for static / prepared navmesh solvers.
     Navmesh(NavmeshProjection),
 }
 
@@ -50,17 +56,29 @@ impl std::error::Error for ProjectionError {}
 /// into LDtk; keep in memory beside assignment config.
 #[derive(Debug, Clone)]
 pub struct ProjectionIdentifiers {
+    /// Agent/Goal assignment identifier remaps.
     pub assignment: AssignmentConfig,
+    /// Obstacle entity identifier for polygon projection.
     pub obstacle: String,
+    /// Obstacle vertices field identifier.
     pub obstacle_vertices: String,
+    /// NavCell entity identifier.
     pub nav_cell: String,
+    /// NavCell vertices field identifier.
     pub nav_cell_vertices: String,
+    /// NavCell enabled field identifier.
     pub nav_cell_enabled: String,
+    /// NavPortal entity identifier.
     pub nav_portal: String,
+    /// Portal cell-A reference field.
     pub portal_cell_a: String,
+    /// Portal cell-B reference field.
     pub portal_cell_b: String,
+    /// Portal left endpoint field.
     pub portal_left: String,
+    /// Portal right endpoint field.
     pub portal_right: String,
+    /// Portal enabled field.
     pub portal_enabled: String,
 }
 

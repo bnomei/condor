@@ -1,18 +1,23 @@
 //! Colon-command parsing for Path Lab (`:w`, `:reroll-goals`, …).
 
+/// Parsed colon-command after optional leading `:` is stripped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
+    /// Persist dirty document buffers (`:w` / `:write` / `:save`).
     Write,
+    /// Request TUI exit without an implied save (`:q` / `:quit`).
     Quit,
+    /// Save then quit (`:wq` / `:x`).
     WriteQuit,
+    /// Discard dirty buffers and reload (`:e!` / `:discard`).
     Discard,
+    /// Reroll Agent→Goal assignment seed for the active level.
     RerollGoals,
     /// Session-only identifier or solver-setting update: `:set <name> <value>`.
-    Set {
-        name: String,
-        value: String,
-    },
+    Set { name: String, value: String },
+    /// Show the in-TUI help overlay.
     Help,
+    /// Unrecognized command text (surfaced in the status line).
     Unknown(String),
 }
 

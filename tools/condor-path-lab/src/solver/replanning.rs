@@ -18,8 +18,9 @@ use condor_grid::{
 use super::SolverRuntime;
 use super::{
     AgentOutcome, AgentPair, PathCostValue, SolverDescriptor, SolverSettings, batch_from_agents,
-    grid_route_points, planar_route_points,
+    grid_route_points, planar_endpoint, planar_route_points,
 };
+use crate::document::ActiveSurface;
 use crate::projection::GridProjection;
 
 /// Runs D* Lite, LPA*, or Field D* for each Agent→Goal pair.
@@ -35,6 +36,7 @@ pub(crate) fn run_replanning(
     pairs: &[AgentPair],
     _settings: &SolverSettings,
     runtime: Option<&mut SolverRuntime>,
+    surface: &ActiveSurface,
 ) -> Result<super::RunReport, String> {
     match desc.id.0 {
         "grid-d-star-lite" | "grid-lpa-star" if runtime.is_some() => {
@@ -49,9 +51,9 @@ pub(crate) fn run_replanning(
             replanner.initialize(&projection.grid, r)
         }),
         "grid-field-d-star" if runtime.is_some() => {
-            run_field_d_cached(desc, projection, pairs, runtime.expect("checked"))
+            run_field_d_cached(desc, projection, pairs, runtime.expect("checked"), surface)
         }
-        "grid-field-d-star" => run_field_d(desc, projection, pairs),
+        "grid-field-d-star" => run_field_d(desc, projection, pairs, surface),
         other => Err(format!("not a replanning adapter: {other}")),
     }
 }
@@ -151,6 +153,7 @@ fn run_field_d_cached(
     projection: &GridProjection,
     pairs: &[AgentPair],
     runtime: &mut SolverRuntime,
+    surface: &ActiveSurface,
 ) -> Result<super::RunReport, String> {
     let mut agents = BTreeMap::new();
     for (agent_iid, pair) in pairs {
@@ -163,8 +166,8 @@ fn run_field_d_cached(
                 let marker = format!("{start:?}->{goal_iid}");
                 let key = (desc.id, agent_iid.clone());
                 let request = InterpolatedSearchRequest::new(
-                    Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
-                    Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
+                    planar_or_center(surface, agent_iid, *start),
+                    planar_or_center(surface, goal_iid, *goal),
                 );
                 let needs_initialize = runtime
                     .interpolated_replanners
@@ -202,6 +205,7 @@ fn run_field_d(
     desc: &SolverDescriptor,
     projection: &GridProjection,
     pairs: &[AgentPair],
+    surface: &ActiveSurface,
 ) -> Result<super::RunReport, String> {
     let mut agents = BTreeMap::new();
     for (agent_iid, pair) in pairs {
@@ -210,10 +214,10 @@ fn run_field_d(
                 stage: "assignment".into(),
                 message: msg.clone(),
             },
-            Ok((start, goal, _)) => {
+            Ok((start, goal, goal_iid)) => {
                 let request = InterpolatedSearchRequest::new(
-                    Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
-                    Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
+                    planar_or_center(surface, agent_iid, *start),
+                    planar_or_center(surface, goal_iid, *goal),
                 );
                 let mut replanner = FieldDStar::default();
                 match replanner.initialize(&projection.grid, request) {
@@ -284,4 +288,13 @@ fn normalize_field(result: condor_grid::InterpolatedSearchResult) -> AgentOutcom
             message: err.to_string(),
         },
     }
+}
+
+fn planar_or_center(surface: &ActiveSurface, entity_iid: &str, cell: condor_grid::Point) -> Point2 {
+    if let Some(entity) = surface.entities.iter().find(|e| e.iid == entity_iid)
+        && let Some((x, y)) = planar_endpoint(entity)
+    {
+        return Point2::new(x, y);
+    }
+    Point2::new(cell.x as f64 + 0.5, cell.y as f64 + 0.5)
 }

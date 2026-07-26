@@ -42,10 +42,15 @@
 
 #![forbid(unsafe_code)]
 
+/// Online continuous pathfinder trait, polyline path, and search result vocabulary.
 pub mod continuous;
+/// Polygon scenes, world bounds, validation, and free-space walkability primitives.
 pub mod polygonal;
+/// Source-rooted prepared shortest-path maps for repeated polygonal queries.
 pub mod shortest_path_map;
+/// Exact topological-fracture continuous polygonal pathfinder.
 pub mod topological_fracture_search;
+/// Exact visibility-graph continuous polygonal pathfinder (sparse-scene baseline).
 pub mod visibility_graph;
 
 // Private retained candidates are deliberately not constructed or re-exported

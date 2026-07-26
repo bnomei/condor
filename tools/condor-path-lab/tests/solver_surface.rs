@@ -326,7 +326,7 @@ fn any_angle_and_prepared_descriptors_dispatch() {
 }
 
 #[test]
-fn session_keeps_prepared_identity_until_input_revision_changes() {
+fn session_keeps_prepared_identity_until_surface_key_changes() {
     let world = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
     let surface = world.active_surface().expect("surface");
     let desc = all_descriptors()
@@ -334,14 +334,9 @@ fn session_keeps_prepared_identity_until_input_revision_changes() {
         .find(|desc| desc.id.0 == "grid-static-prepared")
         .expect("prepared descriptor");
     let mut solver = SolverSession::default();
+    let key = world.surface_key();
 
-    let first = run_solver_in_session(
-        &mut solver,
-        desc,
-        &surface,
-        &world.assignment,
-        world.document_revision,
-    );
+    let first = run_solver_in_session(&mut solver, desc, &surface, &world.assignment, key.clone());
     assert!(
         first
             .native_notes
@@ -358,16 +353,10 @@ fn session_keeps_prepared_identity_until_input_revision_changes() {
     );
     assert!(matches!(
         solver.lifecycle.get(&desc.id),
-        Some(LifecycleState::Prepared { input_revision }) if *input_revision == world.document_revision
+        Some(LifecycleState::Prepared { surface_key }) if surface_key == &key
     ));
 
-    let second = run_solver_in_session(
-        &mut solver,
-        desc,
-        &surface,
-        &world.assignment,
-        world.document_revision,
-    );
+    let second = run_solver_in_session(&mut solver, desc, &surface, &world.assignment, key.clone());
     assert!(
         second
             .native_notes
@@ -375,17 +364,76 @@ fn session_keeps_prepared_identity_until_input_revision_changes() {
             .any(|note| note == "prepared-cache=reused")
     );
 
-    let rebuilt = run_solver_in_session(
-        &mut solver,
-        desc,
-        &surface,
-        &world.assignment,
-        world.document_revision + 1,
-    );
+    let mut rebuilt_key = key.clone();
+    rebuilt_key.document_revision = key.document_revision + 1;
+    let rebuilt =
+        run_solver_in_session(&mut solver, desc, &surface, &world.assignment, rebuilt_key);
     assert!(
         rebuilt
             .native_notes
             .iter()
             .any(|note| note == "prepared-cache=built")
     );
+}
+
+#[test]
+fn prepared_cache_does_not_reuse_across_levels_at_same_document_revision() {
+    // Oracle G2 regression: select_level does not bump document_revision, so
+    // SurfaceKey.level_iid must rekey prepared owners.
+    let mut world = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
+    assert!(
+        world.levels.len() >= 2,
+        "fixture must expose at least two levels"
+    );
+    let desc = all_descriptors()
+        .iter()
+        .find(|desc| desc.id.0 == "grid-static-prepared")
+        .expect("prepared descriptor");
+    let mut solver = SolverSession::default();
+
+    let surface_a = world.active_surface().expect("surface a");
+    let key_a = world.surface_key();
+    let doc_rev = world.document_revision;
+    let first = run_solver_in_session(
+        &mut solver,
+        desc,
+        &surface_a,
+        &world.assignment,
+        key_a.clone(),
+    );
+    assert!(
+        first
+            .native_notes
+            .iter()
+            .any(|note| note == "prepared-cache=built")
+    );
+
+    world.select_level(1).expect("switch level");
+    assert_eq!(
+        world.document_revision, doc_rev,
+        "level switch must not bump document_revision"
+    );
+    assert_ne!(world.surface_key().level_iid, key_a.level_iid);
+
+    let surface_b = world.active_surface().expect("surface b");
+    let key_b = world.surface_key();
+    let second = run_solver_in_session(
+        &mut solver,
+        desc,
+        &surface_b,
+        &world.assignment,
+        key_b.clone(),
+    );
+    assert!(
+        second
+            .native_notes
+            .iter()
+            .any(|note| note == "prepared-cache=built"),
+        "level B must rebuild prepared owners; notes={:?}",
+        second.native_notes
+    );
+    assert!(matches!(
+        solver.lifecycle.get(&desc.id),
+        Some(LifecycleState::Prepared { surface_key }) if surface_key == &key_b
+    ));
 }

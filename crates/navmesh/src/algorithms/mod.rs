@@ -22,8 +22,11 @@
 //! funnel ([`navmesh::funnel`](crate::navmesh::funnel)). Private candidates may
 //! live beside these modules without a separate experiment crate.
 
+/// Static corridor BFS + portal-midpoint funnel navmesh pathfinder.
 pub mod channel_search;
+/// Static TA* tactical navmesh route search.
 pub mod ta_star;
+/// Prepared TRA* builders and waypoint-DB policy variants.
 pub mod tra_star;
 
 // Candidate code is deliberately private: it shares the normal navmesh crate

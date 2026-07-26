@@ -34,10 +34,14 @@ use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
 };
 
+/// Fan-triangulate cells for the external Polyanya mesh API (`polyanya` feature).
 #[cfg(feature = "polyanya")]
 pub mod adapter;
+/// Ordered portal chain construction along a known cell sequence.
 pub mod corridor;
+/// String-pull a seed polyline inside a corridor.
 pub mod funnel;
+/// Build-once / query-many adjacency contracts for static navmesh snapshots.
 pub mod prepared;
 
 use condor_core::{Point2, SearchOutcome, SearchVisitStats};

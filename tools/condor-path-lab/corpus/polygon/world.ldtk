@@ -1,0 +1,3636 @@
+{
+  "__header__": {
+    "fileType": "LDtk Project JSON",
+    "app": "LDtk",
+    "doc": "https://ldtk.io/json",
+    "schema": "https://ldtk.io/files/JSON_SCHEMA.json",
+    "appAuthor": "Sebastien 'deepnight' Benard",
+    "appVersion": "1.5.3",
+    "url": "https://ldtk.io"
+  },
+  "iid": "7aa164f6-2d0c-4a15-ad72-3c2c800b4d1d",
+  "jsonVersion": "1.5.3",
+  "appBuildId": 473703,
+  "nextUid": 10000,
+  "identifierStyle": "Free",
+  "toc": [],
+  "worldLayout": "Free",
+  "worldGridWidth": 256,
+  "worldGridHeight": 256,
+  "defaultLevelWidth": 128,
+  "defaultLevelHeight": 80,
+  "defaultPivotX": 0.5,
+  "defaultPivotY": 1.0,
+  "defaultGridSize": 16,
+  "defaultEntityWidth": 16,
+  "defaultEntityHeight": 16,
+  "bgColor": "#202030",
+  "defaultLevelBgColor": "#202030",
+  "minifyJson": false,
+  "externalLevels": true,
+  "exportTiled": false,
+  "simplifiedExport": false,
+  "imageExportMode": "None",
+  "exportLevelBg": true,
+  "pngFilePattern": null,
+  "backupOnSave": false,
+  "backupLimit": 10,
+  "backupRelPath": null,
+  "levelNamePattern": "Level_%idx",
+  "tutorialDesc": null,
+  "customCommands": [],
+  "flags": [],
+  "defs": {
+    "layers": [
+      {
+        "__type": "IntGrid",
+        "identifier": "IntGrid",
+        "type": "IntGrid",
+        "uid": 10,
+        "gridSize": 16,
+        "guideGridWid": 0,
+        "guideGridHei": 0,
+        "displayOpacity": 1,
+        "inactiveOpacity": 1,
+        "hideInList": false,
+        "hideFieldsWhenInactive": false,
+        "canSelectWhenInactive": true,
+        "renderInWorldView": true,
+        "uiFilterTags": [],
+        "useAsyncRender": false,
+        "pxOffsetX": 0,
+        "pxOffsetY": 0,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "parallaxScaling": true,
+        "requiredTags": [],
+        "excludedTags": [],
+        "autoTilesKilledByOtherLayerUid": null,
+        "uiColor": null,
+        "intGridValues": [
+          {
+            "value": 1,
+            "identifier": "Blocked",
+            "color": "#000000",
+            "tile": null,
+            "groupUid": 0
+          },
+          {
+            "value": 2,
+            "identifier": "Walkable",
+            "color": "#44AA44",
+            "tile": null,
+            "groupUid": 0
+          },
+          {
+            "value": 3,
+            "identifier": "Walkable_H1_C2",
+            "color": "#AA8844",
+            "tile": null,
+            "groupUid": 0
+          }
+        ],
+        "intGridValuesGroups": [],
+        "autoRuleGroups": [],
+        "autoSourceLayerDefUid": null,
+        "tilesetDefUid": null,
+        "tilePivotX": 0,
+        "tilePivotY": 0
+      },
+      {
+        "__type": "Entities",
+        "identifier": "Entities",
+        "type": "Entities",
+        "uid": 11,
+        "gridSize": 16,
+        "guideGridWid": 0,
+        "guideGridHei": 0,
+        "displayOpacity": 1,
+        "inactiveOpacity": 1,
+        "hideInList": false,
+        "hideFieldsWhenInactive": false,
+        "canSelectWhenInactive": true,
+        "renderInWorldView": true,
+        "uiFilterTags": [],
+        "useAsyncRender": false,
+        "pxOffsetX": 0,
+        "pxOffsetY": 0,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "parallaxScaling": true,
+        "requiredTags": [],
+        "excludedTags": [],
+        "autoTilesKilledByOtherLayerUid": null,
+        "uiColor": null,
+        "intGridValues": [],
+        "intGridValuesGroups": [],
+        "autoRuleGroups": [],
+        "autoSourceLayerDefUid": null,
+        "tilesetDefUid": null,
+        "tilePivotX": 0,
+        "tilePivotY": 0
+      }
+    ],
+    "entities": [
+      {
+        "identifier": "Agent",
+        "uid": 1,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 1,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#00FFFF",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.5,
+        "pivotY": 1.0,
+        "fieldDefs": [
+          {
+            "identifier": "Goal",
+            "__type": "EntityRef",
+            "uid": 100,
+            "type": "F_EntityRef",
+            "isArray": false,
+            "canBeNull": true,
+            "arrayMinLength": null,
+            "arrayMaxLength": null,
+            "editorDisplayMode": "RefLinkBetweenCenters",
+            "editorDisplayPos": "Above",
+            "editorLinkStyle": "StraightArrow",
+            "editorDisplayScale": 1,
+            "editorDisplayColor": null,
+            "editorAlwaysShow": false,
+            "editorShowInWorld": true,
+            "editorCutLongValues": true,
+            "editorTextSuffix": null,
+            "editorTextPrefix": null,
+            "exportToToc": false,
+            "searchable": false,
+            "useForSmartColor": false,
+            "min": null,
+            "max": null,
+            "regex": null,
+            "acceptFileTypes": null,
+            "defaultOverride": null,
+            "textLanguageMode": null,
+            "symmetricalRef": false,
+            "autoChainRef": true,
+            "allowOutOfLevelRef": false,
+            "allowedRefs": "OnlySame",
+            "allowedRefsEntityUid": 2,
+            "allowedRefTags": [],
+            "tilesetUid": null
+          }
+        ]
+      },
+      {
+        "identifier": "Goal",
+        "uid": 2,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 1,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#FFFF00",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.5,
+        "pivotY": 1.0,
+        "fieldDefs": []
+      },
+      {
+        "identifier": "Obstacle",
+        "uid": 3,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 0.4,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#FF8800",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.0,
+        "pivotY": 0.0,
+        "fieldDefs": [
+          {
+            "identifier": "Vertices",
+            "__type": "Array<Point>",
+            "uid": 120,
+            "type": "F_Point",
+            "isArray": true,
+            "canBeNull": false,
+            "arrayMinLength": 3,
+            "arrayMaxLength": null,
+            "editorDisplayMode": "PointPath",
+            "editorDisplayPos": "Above",
+            "editorLinkStyle": "StraightArrow",
+            "editorDisplayScale": 1,
+            "editorDisplayColor": null,
+            "editorAlwaysShow": false,
+            "editorShowInWorld": true,
+            "editorCutLongValues": true,
+            "editorTextSuffix": null,
+            "editorTextPrefix": null,
+            "exportToToc": false,
+            "searchable": false,
+            "useForSmartColor": false,
+            "min": null,
+            "max": null,
+            "regex": null,
+            "acceptFileTypes": null,
+            "defaultOverride": null,
+            "textLanguageMode": null,
+            "symmetricalRef": false,
+            "autoChainRef": true,
+            "allowOutOfLevelRef": false,
+            "allowedRefs": "OnlySame",
+            "allowedRefsEntityUid": null,
+            "allowedRefTags": [],
+            "tilesetUid": null
+          }
+        ]
+      }
+    ],
+    "tilesets": [],
+    "enums": [],
+    "externalEnums": [],
+    "levelFields": []
+  },
+  "levels": [
+    {
+      "identifier": "starter-double-rectangle-slalom",
+      "iid": "d5b2b8bf-71e2-476e-a9ac-60a51ebd51d6",
+      "uid": 100,
+      "worldX": 0,
+      "worldY": 0,
+      "worldDepth": 0,
+      "pxWid": 16,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-double-rectangle-slalom.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-horizontal-separator",
+      "iid": "afcb0b33-0dd8-410e-a44b-bb14165ea021",
+      "uid": 110,
+      "worldX": 0,
+      "worldY": 256,
+      "worldDepth": 0,
+      "pxWid": 16,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-horizontal-separator.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-rectangle-detour",
+      "iid": "603cc22d-750b-4b18-aa76-4379d8fd62b2",
+      "uid": 120,
+      "worldX": 0,
+      "worldY": 512,
+      "worldDepth": 0,
+      "pxWid": 16,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-rectangle-detour.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-straight-line",
+      "iid": "b4807eca-d596-4635-a64f-c776ccbf85be",
+      "uid": 130,
+      "worldX": 0,
+      "worldY": 768,
+      "worldDepth": 0,
+      "pxWid": 16,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-straight-line.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-top-cap-detour",
+      "iid": "934ccec2-a1a8-4d0e-a086-5f46e1be5e78",
+      "uid": 140,
+      "worldX": 0,
+      "worldY": 1024,
+      "worldDepth": 0,
+      "pxWid": 16,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-top-cap-detour.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-vertical-separator",
+      "iid": "241f5fd7-6e0c-4d14-ac17-e2adb2fc26b3",
+      "uid": 150,
+      "worldX": 0,
+      "worldY": 1280,
+      "worldDepth": 0,
+      "pxWid": 16,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-vertical-separator.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "macro-boulder-detour",
+      "iid": "d6c22bc6-025b-4262-a9cf-065cb6d4be49",
+      "uid": 160,
+      "worldX": 0,
+      "worldY": 1536,
+      "worldDepth": 0,
+      "pxWid": 40,
+      "pxHei": 30,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/macro-boulder-detour.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "macro-boulder-triple",
+      "iid": "acf79f0f-933f-49d5-a74d-cd9dab37480d",
+      "uid": 170,
+      "worldX": 0,
+      "worldY": 1792,
+      "worldDepth": 0,
+      "pxWid": 60,
+      "pxHei": 40,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/macro-boulder-triple.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "macro-two-boulder-corridor",
+      "iid": "f4735b36-6747-4569-a441-79d5b59db45a",
+      "uid": 180,
+      "worldX": 0,
+      "worldY": 2048,
+      "worldDepth": 0,
+      "pxWid": 50,
+      "pxHei": 30,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/macro-two-boulder-corridor.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "pillar-forest-dense",
+      "iid": "87996325-9f76-494e-a1d7-d8d090a71562",
+      "uid": 190,
+      "worldX": 0,
+      "worldY": 2304,
+      "worldDepth": 0,
+      "pxWid": 24,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/pillar-forest-dense.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "pillar-forest-dense-v2",
+      "iid": "7a0ee3c2-2255-4424-a19d-6a3269d0a349",
+      "uid": 200,
+      "worldX": 0,
+      "worldY": 2560,
+      "worldDepth": 0,
+      "pxWid": 40,
+      "pxHei": 30,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/pillar-forest-dense-v2.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "pillar-forest-dense-v3",
+      "iid": "70ed81b8-5603-4d27-ae7b-990ffa74e402",
+      "uid": 210,
+      "worldX": 0,
+      "worldY": 2816,
+      "worldDepth": 0,
+      "pxWid": 50,
+      "pxHei": 36,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/pillar-forest-dense-v3.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "pillar-forest-sparse",
+      "iid": "d0bbf6b8-eb80-4245-a2f2-105bf33dfc41",
+      "uid": 220,
+      "worldX": 0,
+      "worldY": 3072,
+      "worldDepth": 0,
+      "pxWid": 30,
+      "pxHei": 20,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/pillar-forest-sparse.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "repeated-static-goal-east",
+      "iid": "9ab4b18c-add0-4ae0-a9de-f60fe3088e9f",
+      "uid": 230,
+      "worldX": 0,
+      "worldY": 3328,
+      "worldDepth": 0,
+      "pxWid": 40,
+      "pxHei": 30,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/repeated-static-goal-east.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "repeated-static-goal-mid",
+      "iid": "8ff861e7-95e4-451a-a65e-cc5b2ecabb6b",
+      "uid": 240,
+      "worldX": 0,
+      "worldY": 3584,
+      "worldDepth": 0,
+      "pxWid": 40,
+      "pxHei": 30,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/repeated-static-goal-mid.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "repeated-static-goal-north",
+      "iid": "6d92c5bc-cced-4a63-a8b5-0e9cebcc4536",
+      "uid": 250,
+      "worldX": 0,
+      "worldY": 3840,
+      "worldDepth": 0,
+      "pxWid": 40,
+      "pxHei": 30,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/repeated-static-goal-north.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "repeated-static-goal-south",
+      "iid": "873c84b1-e65c-41bd-aed6-1d81fe6ddff8",
+      "uid": 260,
+      "worldX": 0,
+      "worldY": 4096,
+      "worldDepth": 0,
+      "pxWid": 40,
+      "pxHei": 30,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/repeated-static-goal-south.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "slalom-three",
+      "iid": "3c521a3b-a627-41e7-a850-08a5a0d025e2",
+      "uid": 270,
+      "worldX": 0,
+      "worldY": 4352,
+      "worldDepth": 0,
+      "pxWid": 50,
+      "pxHei": 20,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/slalom-three.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "stress-horizontal-wall",
+      "iid": "ee188be5-185a-460d-a15e-9e974437db99",
+      "uid": 280,
+      "worldX": 0,
+      "worldY": 4608,
+      "worldDepth": 0,
+      "pxWid": 20,
+      "pxHei": 20,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/stress-horizontal-wall.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "stress-vertical-wall",
+      "iid": "d8cb832c-07ea-488a-a821-408e63e75ca5",
+      "uid": 290,
+      "worldX": 0,
+      "worldY": 4864,
+      "worldDepth": 0,
+      "pxWid": 20,
+      "pxHei": 20,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/stress-vertical-wall.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "u-trap-deep",
+      "iid": "ab181995-b504-489f-a113-cc7e909fec38",
+      "uid": 300,
+      "worldX": 0,
+      "worldY": 5120,
+      "worldDepth": 0,
+      "pxWid": 40,
+      "pxHei": 36,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/u-trap-deep.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "u-trap-escape-east",
+      "iid": "bf2eb0ec-e77a-4489-a20b-eadadabe3e76",
+      "uid": 310,
+      "worldX": 0,
+      "worldY": 5376,
+      "worldDepth": 0,
+      "pxWid": 30,
+      "pxHei": 30,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/u-trap-escape-east.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "u-trap-escape-south",
+      "iid": "98dfb66c-ee31-41b6-aa5e-0aca5f95f6fe",
+      "uid": 320,
+      "worldX": 0,
+      "worldY": 5632,
+      "worldDepth": 0,
+      "pxWid": 30,
+      "pxHei": 30,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/u-trap-escape-south.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "SourceUnits",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "SourceUnits"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "polygon-scene-stress-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-scene-stress-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Scene",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Scene"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "polygon",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "polygon-visibility-graph",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "polygon-visibility-graph"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    }
+  ],
+  "worlds": [],
+  "dummyWorldIid": "2e8617c9-c151-41c8-a5f2-c9cf6a3eba82"
+}

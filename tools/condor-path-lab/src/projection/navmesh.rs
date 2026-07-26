@@ -11,14 +11,18 @@ use super::{ProjectionError, ProjectionIdentifiers, point_field_to_point2};
 /// Session remaps for NavCell / NavPortal entity and field identifiers.
 #[derive(Debug, Clone, Default)]
 pub struct NavmeshProjectionConfig {
+    /// Session remaps for NavCell / NavPortal entity and field names.
     pub identifiers: ProjectionIdentifiers,
 }
 
 /// Validated `condor_navmesh::Navmesh` built from same-level NavCell/NavPortal entities.
 #[derive(Debug, Clone)]
 pub struct NavmeshProjection {
+    /// Validated mesh ready for navmesh pathfinders.
     pub navmesh: Navmesh,
+    /// Count of enabled NavCell entities projected.
     pub cell_count: usize,
+    /// Count of enabled NavPortal entities projected.
     pub portal_count: usize,
 }
 

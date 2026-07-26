@@ -1,4 +1,7 @@
-//! Path Lab frame rendering: canvas, inspector, status, playback bar.
+//! Path Lab frame rendering: heat-tinted canvas, inspector, status, playback bar.
+//!
+//! Owns layout of the mutable LDtk editor shell only. Does not run solvers or
+//! write documents — those live in [`crate::solver`] and [`crate::document`].
 
 use std::collections::BTreeMap;
 
@@ -14,7 +17,10 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use crate::app::{App, Mode};
 use crate::document::{ResolvedGoal, TerrainKind};
 use crate::playback::{RoutePoint, RouteTimeline};
-use crate::solver::{all_descriptors, benchmark_evidence, descriptor_compatibility_with_ids};
+use crate::solver::{
+    all_descriptors, benchmark_evidence, descriptor_compatibility_with_case,
+    ensure_legal_case_selection,
+};
 
 /// Renders the full Path Lab shell.
 pub fn render(frame: &mut Frame<'_>, app: &App) {
@@ -89,22 +95,45 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App) {
     let mut lines = Vec::new();
     let max_rows = inner.height as usize;
     let max_cols = inner.width as usize;
-    let rows = (surface.grid_height as usize).min(max_rows);
-    let cols = (surface.grid_width as usize).min(max_cols);
+    // Camera origin: top-left cell, clamped so the viewport stays on the map.
+    let max_cam_x = surface.grid_width.saturating_sub(max_cols as i64).max(0);
+    let max_cam_y = surface.grid_height.saturating_sub(max_rows as i64).max(0);
+    let cam_x = app.workspace.camera.0.clamp(0, max_cam_x) as usize;
+    let cam_y = app.workspace.camera.1.clamp(0, max_cam_y) as usize;
+    let rows = (surface.grid_height as usize)
+        .saturating_sub(cam_y)
+        .min(max_rows);
+    let cols = (surface.grid_width as usize)
+        .saturating_sub(cam_x)
+        .min(max_cols);
 
-    for y in 0..rows {
+    for row in 0..rows {
         let mut spans = Vec::with_capacity(cols);
-        for x in 0..cols {
+        let y = cam_y + row;
+        for col in 0..cols {
+            let x = cam_x + col;
             let index = y * surface.grid_width as usize + x;
-            let value = surface.int_grid_csv.get(index).copied().unwrap_or(0);
-            let rgb = surface.value_mapping.color(value, surface.bg_color);
+            let value = if surface.has_authored_int_grid {
+                surface.int_grid_csv.get(index).copied().unwrap_or(0)
+            } else {
+                0
+            };
+            let rgb = if surface.has_authored_int_grid {
+                surface.value_mapping.color(value, surface.bg_color)
+            } else {
+                surface.bg_color
+            };
             let bg = Color::Rgb(rgb.r, rgb.g, rgb.b);
             let is_cursor =
                 app.workspace.cursor.0 == x as i64 && app.workspace.cursor.1 == y as i64;
 
-            let mut glyph = match surface.terrain(value) {
-                Some(TerrainKind::Blocked) => "█",
-                _ => "·",
+            let mut glyph = if !surface.has_authored_int_grid {
+                " "
+            } else {
+                match surface.terrain(value) {
+                    Some(TerrainKind::Blocked) => "█",
+                    _ => "·",
+                }
             };
             let mut fg = Color::Gray;
 
@@ -524,13 +553,23 @@ fn render_inspector(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 "solvers",
                 Style::default().add_modifier(Modifier::BOLD),
             )));
+            let mut case_selection = app.solver.case_selection.clone();
+            ensure_legal_case_selection(
+                &surface,
+                &app.world.assignment.config.agent_identifier,
+                &mut case_selection,
+            );
             for (i, desc) in all_descriptors().iter().enumerate() {
                 let mark = if i == app.solver.selected { ">" } else { " " };
-                let suffix =
-                    descriptor_compatibility_with_ids(desc, &surface, &app.solver.projection_ids)
-                        .err()
-                        .map(|reason| format!(" × {reason}"))
-                        .unwrap_or_else(|| " ✓".into());
+                let suffix = descriptor_compatibility_with_case(
+                    desc,
+                    &surface,
+                    &app.solver.projection_ids,
+                    &case_selection,
+                )
+                .err()
+                .map(|reason| format!(" × {reason}"))
+                .unwrap_or_else(|| " ✓".into());
                 lines.push(Line::from(fit_width(
                     &format!("{mark} {}{suffix}", desc.title),
                     area.width.saturating_sub(2) as usize,
@@ -651,7 +690,7 @@ fn render_help_footer(frame: &mut Frame<'_>, area: Rect, app: &App) {
             "Space play  ,/. or h/l step  0/$ ends  PgUp/PgDn seek  [/] speed  r reset  R solve"
         }
         _ => {
-            "[/] level  e edit  v select  L link-to-cursor-goal  U unlink  a solver  Space run  E editor  : cmd  ? help  q quit"
+            "[/] level  HJKL pan  hjkl cursor  e edit  v select  g link-goal  U unlink  a solver  Space run  E editor  : cmd  ? help  q quit"
         }
     };
     let para = Paragraph::new(text).block(Block::default().borders(Borders::ALL));

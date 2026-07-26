@@ -1,0 +1,782 @@
+{
+  "__header__": {
+    "fileType": "LDtk Project JSON",
+    "app": "LDtk",
+    "doc": "https://ldtk.io/json",
+    "schema": "https://ldtk.io/files/JSON_SCHEMA.json",
+    "appAuthor": "Sebastien 'deepnight' Benard",
+    "appVersion": "1.5.3",
+    "url": "https://ldtk.io"
+  },
+  "identifier": "pillar-forest-dense-v2",
+  "iid": "7a0ee3c2-2255-4424-a19d-6a3269d0a349",
+  "uid": 200,
+  "worldX": 0,
+  "worldY": 0,
+  "worldDepth": 0,
+  "pxWid": 40,
+  "pxHei": 30,
+  "__bgColor": "#202030",
+  "bgColor": null,
+  "useAutoIdentifier": false,
+  "bgRelPath": null,
+  "bgPos": null,
+  "bgPivotX": 0.5,
+  "bgPivotY": 0.5,
+  "__smartColor": "#88AAFF",
+  "__bgPos": null,
+  "externalRelPath": null,
+  "fieldInstances": [
+    {
+      "__identifier": "CorpusSchemaVersion",
+      "__type": "Int",
+      "__value": 1,
+      "__tile": null,
+      "defUid": 102,
+      "realEditorValues": [
+        {
+          "id": "V_Int",
+          "params": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "ProjectionKind",
+      "__type": "LocalEnum.ProjectionKind",
+      "__value": "Polygon",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "Polygon"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "ExecutionMode",
+      "__type": "LocalEnum.ExecutionMode",
+      "__value": "IndependentQueries",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "IndependentQueries"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "EndpointSpace",
+      "__type": "LocalEnum.EndpointSpace",
+      "__value": "SourceUnits",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "SourceUnits"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "PackId",
+      "__type": "String",
+      "__value": "polygon-scene-stress-pack-v0-alpha",
+      "__tile": null,
+      "defUid": 100,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "polygon-scene-stress-pack-v0-alpha"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "HarnessKind",
+      "__type": "LocalEnum.HarnessKind",
+      "__value": "Scene",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "Scene"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "PrimaryFamily",
+      "__type": "LocalEnum.PrimaryFamily",
+      "__value": "polygon",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "polygon"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "RecommendedSolver",
+      "__type": "String",
+      "__value": "polygon-visibility-graph",
+      "__tile": null,
+      "defUid": 100,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "polygon-visibility-graph"
+          ]
+        }
+      ]
+    }
+  ],
+  "layerInstances": [
+    {
+      "__identifier": "Entities",
+      "__type": "Entities",
+      "__cWid": 40,
+      "__cHei": 30,
+      "__gridSize": 1,
+      "__opacity": 1,
+      "__pxTotalOffsetX": 0,
+      "__pxTotalOffsetY": 0,
+      "__tilesetDefUid": null,
+      "__tilesetRelPath": null,
+      "iid": "a5be963e-bf2f-4a73-a1ee-33a009fed859",
+      "levelId": 200,
+      "layerDefUid": 11,
+      "pxOffsetX": 0,
+      "pxOffsetY": 0,
+      "visible": true,
+      "optionalRules": [],
+      "intGridCsv": [],
+      "autoLayerTiles": [],
+      "seed": 1,
+      "overrideTilesetUid": null,
+      "gridTiles": [],
+      "entityInstances": [
+        {
+          "__identifier": "Obstacle",
+          "__grid": [
+            9,
+            4
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "5acd22f3-196f-44f3-a7a7-319d8d30041b",
+          "width": 1,
+          "height": 1,
+          "defUid": 3,
+          "px": [
+            9,
+            4
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "Vertices",
+              "__type": "Array<Point>",
+              "__value": [
+                {
+                  "cx": 9,
+                  "cy": 4
+                },
+                {
+                  "cx": 12,
+                  "cy": 4
+                },
+                {
+                  "cx": 12,
+                  "cy": 7
+                },
+                {
+                  "cx": 9,
+                  "cy": 7
+                }
+              ],
+              "__tile": null,
+              "defUid": 120,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "9,4"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "12,4"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "12,7"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "9,7"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Obstacle",
+          "__grid": [
+            19,
+            4
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "f3f145e9-fc4c-4c02-a635-3692a81887b5",
+          "width": 1,
+          "height": 1,
+          "defUid": 3,
+          "px": [
+            19,
+            4
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "Vertices",
+              "__type": "Array<Point>",
+              "__value": [
+                {
+                  "cx": 19,
+                  "cy": 4
+                },
+                {
+                  "cx": 22,
+                  "cy": 4
+                },
+                {
+                  "cx": 22,
+                  "cy": 7
+                },
+                {
+                  "cx": 19,
+                  "cy": 7
+                }
+              ],
+              "__tile": null,
+              "defUid": 120,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "19,4"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "22,4"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "22,7"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "19,7"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Obstacle",
+          "__grid": [
+            4,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "7e20ca7d-25b7-4826-a76b-1b8e74273297",
+          "width": 1,
+          "height": 1,
+          "defUid": 3,
+          "px": [
+            4,
+            9
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "Vertices",
+              "__type": "Array<Point>",
+              "__value": [
+                {
+                  "cx": 4,
+                  "cy": 9
+                },
+                {
+                  "cx": 7,
+                  "cy": 9
+                },
+                {
+                  "cx": 7,
+                  "cy": 12
+                },
+                {
+                  "cx": 4,
+                  "cy": 12
+                }
+              ],
+              "__tile": null,
+              "defUid": 120,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "4,9"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "7,9"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "7,12"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "4,12"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Obstacle",
+          "__grid": [
+            14,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "7111c3c2-32cf-4970-a660-60c09d4cb5d8",
+          "width": 1,
+          "height": 1,
+          "defUid": 3,
+          "px": [
+            14,
+            9
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "Vertices",
+              "__type": "Array<Point>",
+              "__value": [
+                {
+                  "cx": 14,
+                  "cy": 9
+                },
+                {
+                  "cx": 17,
+                  "cy": 9
+                },
+                {
+                  "cx": 17,
+                  "cy": 12
+                },
+                {
+                  "cx": 14,
+                  "cy": 12
+                }
+              ],
+              "__tile": null,
+              "defUid": 120,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "14,9"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "17,9"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "17,12"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "14,12"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Obstacle",
+          "__grid": [
+            9,
+            14
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "227aca5c-f903-4f55-a91e-005c2ad85d8f",
+          "width": 1,
+          "height": 1,
+          "defUid": 3,
+          "px": [
+            9,
+            14
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "Vertices",
+              "__type": "Array<Point>",
+              "__value": [
+                {
+                  "cx": 9,
+                  "cy": 14
+                },
+                {
+                  "cx": 12,
+                  "cy": 14
+                },
+                {
+                  "cx": 12,
+                  "cy": 17
+                },
+                {
+                  "cx": 9,
+                  "cy": 17
+                }
+              ],
+              "__tile": null,
+              "defUid": 120,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "9,14"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "12,14"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "12,17"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "9,17"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Obstacle",
+          "__grid": [
+            19,
+            14
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "13f34a92-456d-4d18-ae38-c9cf2d0e4c6f",
+          "width": 1,
+          "height": 1,
+          "defUid": 3,
+          "px": [
+            19,
+            14
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "Vertices",
+              "__type": "Array<Point>",
+              "__value": [
+                {
+                  "cx": 19,
+                  "cy": 14
+                },
+                {
+                  "cx": 22,
+                  "cy": 14
+                },
+                {
+                  "cx": 22,
+                  "cy": 17
+                },
+                {
+                  "cx": 19,
+                  "cy": 17
+                }
+              ],
+              "__tile": null,
+              "defUid": 120,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "19,14"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "22,14"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "22,17"
+                  ]
+                },
+                {
+                  "id": "V_String",
+                  "params": [
+                    "19,17"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            39,
+            15
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "19286f9c-33f9-478f-a612-7be9be097cd3",
+          "width": 1,
+          "height": 1,
+          "defUid": 2,
+          "px": [
+            39,
+            15
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "PlanarX",
+              "__type": "Float",
+              "__value": 39.0,
+              "__tile": null,
+              "defUid": 104,
+              "realEditorValues": [
+                {
+                  "id": "V_Float",
+                  "params": [
+                    39.0
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "PlanarY",
+              "__type": "Float",
+              "__value": 15.0,
+              "__tile": null,
+              "defUid": 104,
+              "realEditorValues": [
+                {
+                  "id": "V_Float",
+                  "params": [
+                    15.0
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            1,
+            15
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "ae4324ed-7e34-47ed-a0f9-3f2a0f54b060",
+          "width": 1,
+          "height": 1,
+          "defUid": 1,
+          "px": [
+            1,
+            15
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "pillar-forest-dense-v2",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "pillar-forest-dense-v2"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "19286f9c-33f9-478f-a612-7be9be097cd3",
+                "layerIid": "a5be963e-bf2f-4a73-a1ee-33a009fed859",
+                "levelIid": "7a0ee3c2-2255-4424-a19d-6a3269d0a349",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"19286f9c-33f9-478f-a612-7be9be097cd3\",\"layerIid\":\"a5be963e-bf2f-4a73-a1ee-33a009fed859\",\"levelIid\":\"7a0ee3c2-2255-4424-a19d-6a3269d0a349\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "PlanarX",
+              "__type": "Float",
+              "__value": 1.0,
+              "__tile": null,
+              "defUid": 104,
+              "realEditorValues": [
+                {
+                  "id": "V_Float",
+                  "params": [
+                    1.0
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "PlanarY",
+              "__type": "Float",
+              "__value": 15.0,
+              "__tile": null,
+              "defUid": 104,
+              "realEditorValues": [
+                {
+                  "id": "V_Float",
+                  "params": [
+                    15.0
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "__neighbours": []
+}

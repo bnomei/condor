@@ -11,6 +11,10 @@ publish = false
 name = "condor-path-lab"
 path = "src/main.rs"
 
+[[example]]
+name = "export_harness_levels"
+path = "examples/export_harness_levels.rs"
+
 [dependencies]
 condor-bench = { path = "../../dev/condor-bench" }
 condor-pathfinding-geometry = { workspace = true }

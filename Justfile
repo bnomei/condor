@@ -149,6 +149,63 @@ test-condor-path-lab:
 clippy-condor-path-lab:
     CARGO_BUILD_JOBS=2 cargo clippy -p condor-path-lab --all-targets --all-features -- -D warnings
 
+# Levels FTW: harness IR → Path Lab staging only (no accept/publish).
+# selection: all | grid | any-angle | polygon | navmesh | mapf | replanning
+generate-path-lab-corpus selection="all":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    STAGE="target/condor/path-lab-corpus/staging/current"
+    mkdir -p "$(dirname "$STAGE")"
+    rm -rf "$STAGE"
+    cargo run -q -p condor-harness --example emit_path_lab_corpus -- {{selection}} \
+      | cargo run -q -p condor-path-lab --example export_harness_levels -- stage "$STAGE"
+    echo "staged -> $STAGE"
+
+# Regenerate and exact-compare committed family trees (no accept).
+check-path-lab-corpus selection="all":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    STAGE="target/condor/path-lab-corpus/staging/check-{{selection}}"
+    mkdir -p "$(dirname "$STAGE")"
+    rm -rf "$STAGE"
+    set +e
+    cargo run -q -p condor-harness --example emit_path_lab_corpus -- {{selection}} \
+      | cargo run -q -p condor-path-lab --example export_harness_levels -- stage "$STAGE"
+    statuses=("${PIPESTATUS[@]}")
+    set -e
+    if [[ "${statuses[0]}" -ne 0 || "${statuses[1]}" -ne 0 ]]; then
+      echo "check-path-lab-corpus: pipe failed producer=${statuses[0]} consumer=${statuses[1]}" >&2
+      exit 1
+    fi
+    cargo run -q -p condor-path-lab --example export_harness_levels -- check "$STAGE" {{selection}}
+
+# Atomically accept one staged family into tools/condor-path-lab/corpus/.
+accept-path-lab-corpus family:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    STAGE="target/condor/path-lab-corpus/staging/current"
+    cargo run -q -p condor-path-lab --example export_harness_levels -- accept "$STAGE" {{family}}
+
+open-path-lab-corpus family:
+    cargo run -q -p condor-path-lab -- "tools/condor-path-lab/corpus/{{family}}/world.ldtk"
+
+# Producer→consumer protocol integrity (focused; no wave export required).
+test-path-lab-corpus-pipeline:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo test -q -p condor-harness --lib path_lab_export --all-features
+    cargo test -q -p condor-path-lab --lib corpus --all-features
+    # Synthetic stage via consumer-only stream writer path
+    STAGE="target/condor/path-lab-corpus/staging/pipeline-test"
+    rm -rf "$STAGE"
+    cargo test -q -p condor-path-lab --lib corpus::materialize --all-features
+    # Fail closed: consumer rejects publish
+    if cargo run -q -p condor-path-lab --example export_harness_levels -- publish 2>/dev/null; then
+      echo "expected publish to fail" >&2
+      exit 1
+    fi
+    echo "test-path-lab-corpus-pipeline ok"
+
 
 # Generated evidence is deliberately local and ignored. This smoke writes one
 # catalog under target/condor without collecting Criterion measurements.

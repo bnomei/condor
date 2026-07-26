@@ -1,0 +1,900 @@
+{
+  "__header__": {
+    "fileType": "LDtk Project JSON",
+    "app": "LDtk",
+    "doc": "https://ldtk.io/json",
+    "schema": "https://ldtk.io/files/JSON_SCHEMA.json",
+    "appAuthor": "Sebastien 'deepnight' Benard",
+    "appVersion": "1.5.3",
+    "url": "https://ldtk.io"
+  },
+  "iid": "40d1e0b9-afc2-4e4b-a5bc-a6ccd1c99392",
+  "jsonVersion": "1.5.3",
+  "appBuildId": 473703,
+  "nextUid": 10000,
+  "identifierStyle": "Free",
+  "toc": [],
+  "worldLayout": "Free",
+  "worldGridWidth": 256,
+  "worldGridHeight": 256,
+  "defaultLevelWidth": 128,
+  "defaultLevelHeight": 80,
+  "defaultPivotX": 0.5,
+  "defaultPivotY": 1.0,
+  "defaultGridSize": 16,
+  "defaultEntityWidth": 16,
+  "defaultEntityHeight": 16,
+  "bgColor": "#202030",
+  "defaultLevelBgColor": "#202030",
+  "minifyJson": false,
+  "externalLevels": true,
+  "exportTiled": false,
+  "simplifiedExport": false,
+  "imageExportMode": "None",
+  "exportLevelBg": true,
+  "pngFilePattern": null,
+  "backupOnSave": false,
+  "backupLimit": 10,
+  "backupRelPath": null,
+  "levelNamePattern": "Level_%idx",
+  "tutorialDesc": null,
+  "customCommands": [],
+  "flags": [],
+  "defs": {
+    "layers": [
+      {
+        "__type": "IntGrid",
+        "identifier": "IntGrid",
+        "type": "IntGrid",
+        "uid": 10,
+        "gridSize": 16,
+        "guideGridWid": 0,
+        "guideGridHei": 0,
+        "displayOpacity": 1,
+        "inactiveOpacity": 1,
+        "hideInList": false,
+        "hideFieldsWhenInactive": false,
+        "canSelectWhenInactive": true,
+        "renderInWorldView": true,
+        "uiFilterTags": [],
+        "useAsyncRender": false,
+        "pxOffsetX": 0,
+        "pxOffsetY": 0,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "parallaxScaling": true,
+        "requiredTags": [],
+        "excludedTags": [],
+        "autoTilesKilledByOtherLayerUid": null,
+        "uiColor": null,
+        "intGridValues": [
+          {
+            "value": 1,
+            "identifier": "Blocked",
+            "color": "#000000",
+            "tile": null,
+            "groupUid": 0
+          },
+          {
+            "value": 2,
+            "identifier": "Walkable",
+            "color": "#44AA44",
+            "tile": null,
+            "groupUid": 0
+          },
+          {
+            "value": 3,
+            "identifier": "Walkable_H1_C2",
+            "color": "#AA8844",
+            "tile": null,
+            "groupUid": 0
+          }
+        ],
+        "intGridValuesGroups": [],
+        "autoRuleGroups": [],
+        "autoSourceLayerDefUid": null,
+        "tilesetDefUid": null,
+        "tilePivotX": 0,
+        "tilePivotY": 0
+      },
+      {
+        "__type": "Entities",
+        "identifier": "Entities",
+        "type": "Entities",
+        "uid": 11,
+        "gridSize": 16,
+        "guideGridWid": 0,
+        "guideGridHei": 0,
+        "displayOpacity": 1,
+        "inactiveOpacity": 1,
+        "hideInList": false,
+        "hideFieldsWhenInactive": false,
+        "canSelectWhenInactive": true,
+        "renderInWorldView": true,
+        "uiFilterTags": [],
+        "useAsyncRender": false,
+        "pxOffsetX": 0,
+        "pxOffsetY": 0,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "parallaxScaling": true,
+        "requiredTags": [],
+        "excludedTags": [],
+        "autoTilesKilledByOtherLayerUid": null,
+        "uiColor": null,
+        "intGridValues": [],
+        "intGridValuesGroups": [],
+        "autoRuleGroups": [],
+        "autoSourceLayerDefUid": null,
+        "tilesetDefUid": null,
+        "tilePivotX": 0,
+        "tilePivotY": 0
+      }
+    ],
+    "entities": [
+      {
+        "identifier": "Agent",
+        "uid": 1,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 1,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#00FFFF",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.5,
+        "pivotY": 1.0,
+        "fieldDefs": [
+          {
+            "identifier": "Goal",
+            "__type": "EntityRef",
+            "uid": 100,
+            "type": "F_EntityRef",
+            "isArray": false,
+            "canBeNull": true,
+            "arrayMinLength": null,
+            "arrayMaxLength": null,
+            "editorDisplayMode": "RefLinkBetweenCenters",
+            "editorDisplayPos": "Above",
+            "editorLinkStyle": "StraightArrow",
+            "editorDisplayScale": 1,
+            "editorDisplayColor": null,
+            "editorAlwaysShow": false,
+            "editorShowInWorld": true,
+            "editorCutLongValues": true,
+            "editorTextSuffix": null,
+            "editorTextPrefix": null,
+            "exportToToc": false,
+            "searchable": false,
+            "useForSmartColor": false,
+            "min": null,
+            "max": null,
+            "regex": null,
+            "acceptFileTypes": null,
+            "defaultOverride": null,
+            "textLanguageMode": null,
+            "symmetricalRef": false,
+            "autoChainRef": true,
+            "allowOutOfLevelRef": false,
+            "allowedRefs": "OnlySame",
+            "allowedRefsEntityUid": 2,
+            "allowedRefTags": [],
+            "tilesetUid": null
+          }
+        ]
+      },
+      {
+        "identifier": "Goal",
+        "uid": 2,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 1,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#FFFF00",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.5,
+        "pivotY": 1.0,
+        "fieldDefs": []
+      },
+      {
+        "identifier": "Obstacle",
+        "uid": 3,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 0.4,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#FF8800",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.0,
+        "pivotY": 0.0,
+        "fieldDefs": [
+          {
+            "identifier": "Vertices",
+            "__type": "Array<Point>",
+            "uid": 120,
+            "type": "F_Point",
+            "isArray": true,
+            "canBeNull": false,
+            "arrayMinLength": 3,
+            "arrayMaxLength": null,
+            "editorDisplayMode": "PointPath",
+            "editorDisplayPos": "Above",
+            "editorLinkStyle": "StraightArrow",
+            "editorDisplayScale": 1,
+            "editorDisplayColor": null,
+            "editorAlwaysShow": false,
+            "editorShowInWorld": true,
+            "editorCutLongValues": true,
+            "editorTextSuffix": null,
+            "editorTextPrefix": null,
+            "exportToToc": false,
+            "searchable": false,
+            "useForSmartColor": false,
+            "min": null,
+            "max": null,
+            "regex": null,
+            "acceptFileTypes": null,
+            "defaultOverride": null,
+            "textLanguageMode": null,
+            "symmetricalRef": false,
+            "autoChainRef": true,
+            "allowOutOfLevelRef": false,
+            "allowedRefs": "OnlySame",
+            "allowedRefsEntityUid": null,
+            "allowedRefTags": [],
+            "tilesetUid": null
+          }
+        ]
+      }
+    ],
+    "tilesets": [],
+    "enums": [],
+    "externalEnums": [],
+    "levelFields": []
+  },
+  "levels": [
+    {
+      "identifier": "starter-conflict-free-corridor",
+      "iid": "e0e2e171-8aed-478a-ae7e-2ba585251948",
+      "uid": 100,
+      "worldX": 0,
+      "worldY": 0,
+      "worldDepth": 0,
+      "pxWid": 80,
+      "pxHei": 48,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-conflict-free-corridor.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "JointMapf",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "JointMapf"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "mapf-fixture-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "mapf-fixture-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "mapf",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "mapf"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-mapf-starter",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-mapf-starter"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-edge-swap-conflict",
+      "iid": "1521e690-fcd7-44c1-a51e-bf2d8f814ba3",
+      "uid": 110,
+      "worldX": 0,
+      "worldY": 256,
+      "worldDepth": 0,
+      "pxWid": 32,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-edge-swap-conflict.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "JointMapf",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "JointMapf"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "mapf-fixture-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "mapf-fixture-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "mapf",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "mapf"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-mapf-starter",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-mapf-starter"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-vertex-conflict",
+      "iid": "449ab56e-875e-4092-a046-6d043577a366",
+      "uid": 120,
+      "worldX": 0,
+      "worldY": 512,
+      "worldDepth": 0,
+      "pxWid": 48,
+      "pxHei": 48,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-vertex-conflict.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "JointMapf",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "JointMapf"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "mapf-fixture-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "mapf-fixture-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "mapf",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "mapf"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-mapf-starter",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-mapf-starter"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "starter-wait-required",
+      "iid": "d678b833-91d8-42c8-a158-f9c673326213",
+      "uid": 130,
+      "worldX": 0,
+      "worldY": 768,
+      "worldDepth": 0,
+      "pxWid": 48,
+      "pxHei": 32,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/starter-wait-required.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "JointMapf",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "JointMapf"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "mapf-fixture-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "mapf-fixture-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "Fixture",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Fixture"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "mapf",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "mapf"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-mapf-starter",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-mapf-starter"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    }
+  ],
+  "worlds": [],
+  "dummyWorldIid": "327e8a32-e3ea-42c3-a25a-fe6a01b26e1f"
+}

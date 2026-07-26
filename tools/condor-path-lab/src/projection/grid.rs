@@ -12,9 +12,11 @@ use super::ProjectionError;
 /// that assume uniform cost can skip weighted search paths.
 #[derive(Debug, Clone)]
 pub struct GridProjection {
+    /// Condor grid with walkability and per-cell costs.
     pub grid: Grid,
     pub width: usize,
     pub height: usize,
+    /// True when every walkable cell has cost 1 (uniform-cost solvers may skip weights).
     pub unit_cost_only: bool,
 }
 
@@ -24,6 +26,11 @@ pub struct GridProjection {
 /// cells and non-unit costs are applied through `GridBuilder`; open cells stay
 /// at the builder default.
 pub fn project_grid(surface: &ActiveSurface) -> Result<GridProjection, ProjectionError> {
+    if !surface.has_authored_int_grid {
+        return Err(ProjectionError::MissingData(
+            "level has no authored IntGrid layer".into(),
+        ));
+    }
     surface
         .mapping_complete()
         .map_err(ProjectionError::MissingData)?;

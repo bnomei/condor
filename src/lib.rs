@@ -103,13 +103,16 @@
 /// Shared search-budget types used across problem models (owner: core).
 pub use condor_core::{BudgetExhausted, BudgetWatch, SearchBudget};
 
+/// Algorithm taxonomy re-exports grouped by search contract (owner crates hold bodies).
 #[cfg(any(feature = "grid", feature = "navmesh"))]
 pub mod algorithms;
+/// Any-angle grid pathfinder trait and continuous-on-grid request surface (owner: grid).
 #[cfg(feature = "grid")]
 pub mod any_angle;
 /// Continuous free-space geometry substrate and walkability primitives (owner: geometry).
 #[cfg(feature = "polygonal")]
 pub use condor_geometry::continuous;
+/// Artifact and pack-boundary error types owned by the facade.
 #[cfg(feature = "polygonal")]
 pub mod error;
 /// Multi-agent same-goal flow-field amortization (owner: grid).
@@ -121,8 +124,10 @@ pub use condor_grid::grid;
 /// Hierarchical abstract-grid layers for multi-level search (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::hierarchical;
+/// Multi-agent pathfinding starter surface (owner: grid).
 #[cfg(feature = "grid")]
 pub mod mapf;
+/// Navmesh substrate and pathfinder re-exports (owner: navmesh).
 #[cfg(feature = "navmesh")]
 pub mod navmesh;
 /// Grid path reconstruction and cost types (owner: grid).
@@ -131,8 +136,10 @@ pub use condor_grid::path;
 /// Integer grid coordinates (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::point;
+/// Optional Polyanya-backed navmesh pathfinder (owner: navmesh, feature-gated).
 #[cfg(feature = "polyanya")]
 pub mod polyanya;
+/// Continuous polygonal pack adapters and scene pathfinder surface (owner: geometry + facade packs).
 #[cfg(feature = "polygonal")]
 pub mod polygonal;
 /// Prepared any-angle visibility graphs over grids (owner: grid).
@@ -141,6 +148,7 @@ pub use condor_grid::prepared_any_angle;
 /// Preprocessed static grid search substrates (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::preprocessed_grid;
+/// Incremental and interpolated grid replanning contracts (owner: grid).
 #[cfg(feature = "grid")]
 pub mod replanning;
 /// Continuous shortest-path maps for fixed-source polygonal queries (owner: geometry).
@@ -149,6 +157,7 @@ pub use condor_geometry::shortest_path_map;
 /// Online grid search traits and request/result contracts (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::search;
+/// Endorsed solver recommendations keyed by problem model / use case.
 pub mod solver_portfolio;
 /// Topological fracture search for continuous free space (owner: geometry).
 #[cfg(feature = "polygonal")]

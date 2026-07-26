@@ -1,7 +1,8 @@
 //! Any-angle one-shot adapters (Theta*, Lazy Theta*, Anya).
 //!
-//! Starts and goals are cell centers in grid coordinates. Prepared any-angle
-//! lives under the prepared adapter (`any-angle-prepared`).
+//! Prefer authored `PlanarX`/`PlanarY` entity fields (grid-continuous endpoints)
+//! when present; otherwise fall back to cell centers. Prepared any-angle lives
+//! under the prepared adapter (`any-angle-prepared`).
 
 use std::collections::BTreeMap;
 
@@ -11,8 +12,9 @@ use condor_grid::{
 
 use super::{
     AgentOutcome, AgentPair, PathCostValue, SolverDescriptor, SolverSettings, batch_from_agents,
-    planar_route_points,
+    planar_endpoint, planar_route_points,
 };
+use crate::document::ActiveSurface;
 use crate::projection::GridProjection;
 
 /// Runs a one-shot any-angle Pathfinder for each Agent→Goal on the projected grid.
@@ -25,6 +27,7 @@ pub fn run_any_angle(
     projection: &GridProjection,
     pairs: &[AgentPair],
     settings: &SolverSettings,
+    surface: &ActiveSurface,
 ) -> Result<super::RunReport, String> {
     let mut agents = BTreeMap::new();
     for (agent_iid, pair) in pairs {
@@ -33,15 +36,15 @@ pub fn run_any_angle(
                 stage: "assignment".into(),
                 message: msg.clone(),
             },
-            Ok((start, goal, _)) => {
-                let request = AnyAngleSearchRequest::new(
-                    Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
-                    Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
-                )
-                .with_budget(settings.budget_expansions.map_or(
-                    condor_grid::SearchBudget::UNLIMITED,
-                    condor_grid::SearchBudget::max_expansions,
-                ));
+            Ok((start, goal, goal_iid)) => {
+                let start_pt = entity_planar_or_center(surface, agent_iid, *start);
+                let goal_pt = entity_planar_or_center(surface, goal_iid, *goal);
+                let request = AnyAngleSearchRequest::new(start_pt, goal_pt).with_budget(
+                    settings.budget_expansions.map_or(
+                        condor_grid::SearchBudget::UNLIMITED,
+                        condor_grid::SearchBudget::max_expansions,
+                    ),
+                );
                 let result = match desc.id.0 {
                     "any-angle-theta-star" => ThetaStar.search(&projection.grid, request),
                     "any-angle-lazy-theta-star" => LazyThetaStar.search(&projection.grid, request),
@@ -72,4 +75,17 @@ pub fn run_any_angle(
         agents.insert(agent_iid.clone(), outcome);
     }
     Ok(batch_from_agents(desc.id, agents, vec![]))
+}
+
+fn entity_planar_or_center(
+    surface: &ActiveSurface,
+    entity_iid: &str,
+    cell: condor_grid::Point,
+) -> Point2 {
+    if let Some(entity) = surface.entities.iter().find(|e| e.iid == entity_iid)
+        && let Some((x, y)) = planar_endpoint(entity)
+    {
+        return Point2::new(x, y);
+    }
+    Point2::new(cell.x as f64 + 0.5, cell.y as f64 + 0.5)
 }

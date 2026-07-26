@@ -11,6 +11,7 @@ use std::{error::Error, fmt};
 
 use crate::point::Point;
 
+/// Optional same-component reachability index for early no-path rejection.
 pub mod reachability;
 
 /// Walkability state of a single grid cell.

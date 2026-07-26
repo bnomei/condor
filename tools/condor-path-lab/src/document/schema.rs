@@ -15,9 +15,13 @@ use super::DocumentError;
 /// Canonical on-disk identity used for conflict detection before save.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceRevision {
+    /// Absolute or session path of the watched file.
     pub path: PathBuf,
+    /// Byte length at capture time.
     pub len: u64,
+    /// Filesystem mtime when available.
     pub modified: Option<SystemTime>,
+    /// SHA-256 of exact file bytes at capture time.
     pub sha256: [u8; 32],
 }
 

@@ -7,6 +7,7 @@
 //! results into [`RunReport`] / route timelines.
 
 mod any_angle;
+mod compatibility;
 mod grid;
 mod mapf;
 mod navmesh;
@@ -14,12 +15,18 @@ mod polygon;
 mod prepared;
 mod replanning;
 
+pub use compatibility::{
+    CaseSelection, ExecutionCase, Incompatibility, compatibility, default_case_selection,
+    default_case_selection_with_agent, effective_endpoint_space, effective_execution_mode,
+    ensure_legal_case_selection, execution_cases, planar_endpoint,
+};
+
 use std::collections::BTreeMap;
 use std::time::Instant;
 
 use condor_bench::benchmark_scorecard::{BenchmarkScorecard, BenchmarkScorecardRow};
 
-use crate::document::{ActiveSurface, AssignmentState, ResolvedGoal};
+use crate::document::{ActiveSurface, AssignmentState, ResolvedGoal, SurfaceKey};
 use crate::playback::{RoutePoint, RouteQuality, RouteTimeline};
 use crate::projection::{
     NavmeshProjectionConfig, PolygonProjectionConfig, ProjectionIdentifiers, ProjectionKind,
@@ -312,6 +319,16 @@ pub struct RunReport {
     pub input_revision: u64,
     /// Assignment-state revision stamped by dispatch after the run.
     pub assignment_revision: u64,
+    /// Level-aware surface identity for cache/report attribution.
+    pub surface_key: Option<crate::document::SurfaceKey>,
+    /// Session case selection used for this run.
+    pub case_selection: CaseSelection,
+    /// Soft pack provenance when the active level carries LevelMeta.
+    pub pack_id: Option<String>,
+    /// Soft harness kind label when present.
+    pub harness_kind: Option<String>,
+    /// Stable layout/level identifier (LDtk level identifier).
+    pub level_identifier: Option<String>,
 }
 
 impl RunReport {
@@ -429,6 +446,10 @@ pub struct SolverSession {
     pub last_report: Option<RunReport>,
     /// Identifier remaps applied when projecting polygon/navmesh surfaces.
     pub projection_ids: ProjectionIdentifiers,
+    /// Session-only case selection (never written to LDtk).
+    pub case_selection: CaseSelection,
+    /// Solver selection intent: Auto follows soft LevelMeta; UserPinned holds a pick.
+    pub selection_intent: SelectionIntent,
     /// Tagged, revision-bound ownership for stateful solver lifecycles.
     ///
     /// Concrete owner objects live in `runtime`; this map exposes their tagged
@@ -437,13 +458,25 @@ pub struct SolverSession {
     pub(crate) runtime: SolverRuntime,
 }
 
+/// Whether the user pinned a solver or Auto should re-pick on transitions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SelectionIntent {
+    #[default]
+    Auto,
+    UserPinned,
+}
+
 /// Concrete session-local owners for stateful public solver APIs.
 ///
-/// Cleared when the document input revision changes; partial clears also happen
-/// on IntGrid deltas via [`SolverSession::apply_grid_delta`].
+/// Cleared when the active [`SurfaceKey`] changes (level switch, document edit,
+/// or project reload). Partial clears also happen on IntGrid deltas via
+/// [`SolverSession::apply_grid_delta`]. Assignment-only edits bump
+/// [`SolverRuntime::case_revision`] without dropping geometry owners.
 #[derive(Default)]
 pub(crate) struct SolverRuntime {
-    input_revision: Option<u64>,
+    surface_key: Option<SurfaceKey>,
+    /// Assignment/case grain; independent of geometry surface identity.
+    case_revision: Option<u64>,
     pub(crate) prepared_grids:
         BTreeMap<SolverId, (String, Box<dyn condor_grid::PreparedGridSearch>)>,
     pub(crate) prepared_any_angle: Option<condor_grid::PreparedAnyAngleGrid>,
@@ -460,7 +493,8 @@ pub(crate) struct SolverRuntime {
 impl std::fmt::Debug for SolverRuntime {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SolverRuntime")
-            .field("input_revision", &self.input_revision)
+            .field("surface_key", &self.surface_key)
+            .field("case_revision", &self.case_revision)
             .field("prepared_grids", &self.prepared_grids.len())
             .field("prepared_any_angle", &self.prepared_any_angle.is_some())
             .field("flow_fields", &self.flow_fields.len())
@@ -476,11 +510,11 @@ impl std::fmt::Debug for SolverRuntime {
 }
 
 impl SolverRuntime {
-    fn invalidate_for_input_revision(&mut self, input_revision: u64) {
-        if self.input_revision == Some(input_revision) {
+    fn invalidate_for_surface(&mut self, surface_key: &SurfaceKey) {
+        if self.surface_key.as_ref() == Some(surface_key) {
             return;
         }
-        self.input_revision = Some(input_revision);
+        self.surface_key = Some(surface_key.clone());
         self.prepared_grids.clear();
         self.prepared_any_angle = None;
         self.flow_fields.clear();
@@ -489,51 +523,59 @@ impl SolverRuntime {
         self.interpolated_replanners.clear();
         self.tra = None;
     }
+
+    fn clear_geometry_owners(&mut self) {
+        self.prepared_grids.clear();
+        self.prepared_any_angle = None;
+        self.flow_fields.clear();
+        self.fixed_source_maps.clear();
+        // Replanners and TRA* are updated in place by apply_grid_delta / rebuild paths.
+    }
 }
 
-/// Session-local cache identity for one descriptor, bound to a document revision.
+/// Session-local cache identity for one descriptor, bound to a [`SurfaceKey`].
 ///
 /// Distinct from the descriptor kind [`Lifecycle`]: this enum records which
 /// Agents/Goals/sources are known to the session maps. Identities are separate
-/// from returned-route playback. Full runtime clear happens on input revision
+/// from returned-route playback. Full runtime clear happens on surface key
 /// change; IntGrid cell edits drop prepared/flow owners while updating
 /// replanner owners in place.
 ///
 /// Re-exported from the package root as `LifecycleState` (not `Lifecycle`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LifecycleState {
-    /// Stateless one-shot; only tracks the input revision last used.
-    OneShot { input_revision: u64 },
-    /// Prepared preprocess owner valid for this input revision.
-    Prepared { input_revision: u64 },
+    /// Stateless one-shot; only tracks the surface last used.
+    OneShot { surface_key: SurfaceKey },
+    /// Prepared preprocess owner valid for this surface.
+    Prepared { surface_key: SurfaceKey },
     /// Fixed-source map: Agent iid → Goal iid known to the continuous CSP cache.
     FixedSource {
-        input_revision: u64,
+        surface_key: SurfaceKey,
         sources: BTreeMap<String, String>,
     },
     /// Flow field: Goal iid → representative Agent iid for cache metrics.
     FlowField {
-        input_revision: u64,
+        surface_key: SurfaceKey,
         goals: BTreeMap<String, String>,
     },
     /// Replanner: Agent iid → Goal iid query marker for reinitialize-vs-replan.
     Replanner {
-        input_revision: u64,
+        surface_key: SurfaceKey,
         queries: BTreeMap<String, String>,
     },
     /// MAPF batch; no per-Agent prepared owner.
-    Mapf { input_revision: u64 },
+    Mapf { surface_key: SurfaceKey },
 }
 
 impl LifecycleState {
-    fn input_revision(&self) -> u64 {
+    fn surface_key(&self) -> &SurfaceKey {
         match self {
-            Self::OneShot { input_revision }
-            | Self::Prepared { input_revision }
-            | Self::FixedSource { input_revision, .. }
-            | Self::FlowField { input_revision, .. }
-            | Self::Replanner { input_revision, .. }
-            | Self::Mapf { input_revision } => *input_revision,
+            Self::OneShot { surface_key }
+            | Self::Prepared { surface_key }
+            | Self::FixedSource { surface_key, .. }
+            | Self::FlowField { surface_key, .. }
+            | Self::Replanner { surface_key, .. }
+            | Self::Mapf { surface_key } => surface_key,
         }
     }
 }
@@ -570,16 +612,16 @@ impl SolverSession {
         &mut self,
         desc: &SolverDescriptor,
         assignments: &AssignmentState,
-        input_revision: u64,
+        surface_key: &SurfaceKey,
     ) -> Vec<String> {
         let mut built = false;
         if let std::collections::btree_map::Entry::Vacant(entry) = self.lifecycle.entry(desc.id) {
-            entry.insert(new_lifecycle_state(desc.lifecycle, input_revision));
+            entry.insert(new_lifecycle_state(desc.lifecycle, surface_key.clone()));
             built = true;
         }
         let state = self.lifecycle.get_mut(&desc.id).expect("just inserted");
-        if state.input_revision() != input_revision {
-            *state = new_lifecycle_state(desc.lifecycle, input_revision);
+        if state.surface_key() != surface_key {
+            *state = new_lifecycle_state(desc.lifecycle, surface_key.clone());
             built = true;
         }
 
@@ -651,13 +693,13 @@ impl SolverSession {
 
     /// Applies one supported IntGrid cell/cost delta to every initialized
     /// replanner while preserving its owner state. Callers must pass the
-    /// document revision produced by the same edit.
+    /// surface key produced after the same edit (new document revision).
     pub fn apply_grid_delta(
         &mut self,
         point: condor_grid::Point,
         old: crate::document::TerrainKind,
         new: crate::document::TerrainKind,
-        input_revision: u64,
+        surface_key: SurfaceKey,
     ) {
         use crate::document::TerrainKind;
         let cell = match &new {
@@ -676,13 +718,11 @@ impl SolverSession {
                 let _ = replanner.update_cost(point, *cost as usize);
             }
         }
-        self.runtime.input_revision = Some(input_revision);
+        self.runtime.surface_key = Some(surface_key.clone());
         // Static grid preparations and flow integrations are snapshots. Grid
         // edits invalidate them, while geometry maps and updated replanners
         // remain valid under their own contracts.
-        self.runtime.prepared_grids.clear();
-        self.runtime.prepared_any_angle = None;
-        self.runtime.flow_fields.clear();
+        self.runtime.clear_geometry_owners();
         self.lifecycle.retain(|_, state| {
             !matches!(
                 state,
@@ -691,82 +731,48 @@ impl SolverSession {
         });
         for state in self.lifecycle.values_mut() {
             match state {
-                LifecycleState::OneShot {
-                    input_revision: revision,
-                }
-                | LifecycleState::Prepared {
-                    input_revision: revision,
-                }
+                LifecycleState::OneShot { surface_key: key }
+                | LifecycleState::Prepared { surface_key: key }
                 | LifecycleState::FixedSource {
-                    input_revision: revision,
-                    ..
+                    surface_key: key, ..
                 }
                 | LifecycleState::FlowField {
-                    input_revision: revision,
-                    ..
+                    surface_key: key, ..
                 }
                 | LifecycleState::Replanner {
-                    input_revision: revision,
-                    ..
+                    surface_key: key, ..
                 }
-                | LifecycleState::Mapf {
-                    input_revision: revision,
-                } => *revision = input_revision,
+                | LifecycleState::Mapf { surface_key: key } => *key = surface_key.clone(),
             }
         }
         let _ = old;
     }
 
-    /// Advances the document revision for an assignment-only edit. Prepared
-    /// maps remain valid; per-Agent replanners compare their query marker on
-    /// the next run and reinitialize only the Agent whose Goal changed.
-    pub fn advance_query_revision(&mut self, input_revision: u64) {
-        self.runtime.input_revision = Some(input_revision);
-        for state in self.lifecycle.values_mut() {
-            match state {
-                LifecycleState::OneShot {
-                    input_revision: revision,
-                }
-                | LifecycleState::Prepared {
-                    input_revision: revision,
-                }
-                | LifecycleState::FixedSource {
-                    input_revision: revision,
-                    ..
-                }
-                | LifecycleState::FlowField {
-                    input_revision: revision,
-                    ..
-                }
-                | LifecycleState::Replanner {
-                    input_revision: revision,
-                    ..
-                }
-                | LifecycleState::Mapf {
-                    input_revision: revision,
-                } => *revision = input_revision,
-            }
-        }
+    /// Records an assignment-only edit. Prepared geometry owners remain valid;
+    /// per-Agent replanners compare their query marker on the next run and
+    /// reinitialize only the Agent whose Goal changed.
+    pub fn advance_query_revision(&mut self, case_revision: u64) {
+        self.runtime.case_revision = Some(case_revision);
     }
 }
 
-fn new_lifecycle_state(lifecycle: Lifecycle, input_revision: u64) -> LifecycleState {
+fn new_lifecycle_state(lifecycle: Lifecycle, surface_key: SurfaceKey) -> LifecycleState {
     match lifecycle {
-        Lifecycle::OneShot => LifecycleState::OneShot { input_revision },
-        Lifecycle::Prepared => LifecycleState::Prepared { input_revision },
+        Lifecycle::OneShot => LifecycleState::OneShot { surface_key },
+        Lifecycle::Prepared => LifecycleState::Prepared { surface_key },
         Lifecycle::FixedSource => LifecycleState::FixedSource {
-            input_revision,
+            surface_key,
             sources: BTreeMap::new(),
         },
         Lifecycle::FlowField => LifecycleState::FlowField {
-            input_revision,
+            surface_key,
             goals: BTreeMap::new(),
         },
         Lifecycle::Replanner => LifecycleState::Replanner {
-            input_revision,
+            surface_key,
             queries: BTreeMap::new(),
         },
-        Lifecycle::Mapf => LifecycleState::Mapf { input_revision },
+        Lifecycle::Mapf => LifecycleState::Mapf { surface_key },
     }
 }
 
@@ -1069,10 +1075,10 @@ const fn desc(
 
 /// Projection compatibility for a descriptor using default identifier remaps.
 ///
-/// Returns `Err` when the active surface cannot be projected for this solver, or
-/// when a unit-cost grid solver is selected while walkable IntGrid costs are not
-/// all `1`. Prefer [`descriptor_compatibility_with_ids`] when the session has
-/// custom projection identifiers.
+/// Thin wrapper over the shared [`compatibility`] join with
+/// [`CaseSelection::AllIndependent`] and empty assignment checks deferred to
+/// pair collection. Prefer [`descriptor_compatibility_with_ids`] when the
+/// session has custom projection identifiers.
 pub fn descriptor_compatibility(
     desc: &SolverDescriptor,
     surface: &ActiveSurface,
@@ -1083,41 +1089,28 @@ pub fn descriptor_compatibility(
 /// Compatibility with the session's identifier remaps before a descriptor can
 /// be run or picked.
 ///
-/// Projects the active level for the descriptor's [`ProjectionKind`]. Unit-cost
-/// grid solvers fail closed when costs are non-uniform. Polygon and navmesh
-/// paths apply `projection_ids` remaps.
+/// Uses the single typed join with a **legal** default case selection for the
+/// surface execution mode (One for SharedGoalBatch/JointMapf). Prefer
+/// [`descriptor_compatibility_with_case`] when the session owns a case selection.
 pub fn descriptor_compatibility_with_ids(
     desc: &SolverDescriptor,
     surface: &ActiveSurface,
     projection_ids: &ProjectionIdentifiers,
 ) -> Result<(), String> {
-    match desc.projection {
-        ProjectionKind::Grid => {
-            let projection = project_grid(surface).map_err(|err| err.to_string())?;
-            if matches!(desc.cost_model, CostModel::UnitCost) && !projection.unit_cost_only {
-                return Err(
-                    "unit-cost solver disabled: walkable IntGrid costs are not all 1".into(),
-                );
-            }
-            Ok(())
-        }
-        ProjectionKind::Polygon => project_polygon(
-            surface,
-            &PolygonProjectionConfig {
-                identifiers: projection_ids.clone(),
-            },
-        )
-        .map(|_| ())
-        .map_err(|err| err.to_string()),
-        ProjectionKind::Navmesh => project_navmesh(
-            surface,
-            &NavmeshProjectionConfig {
-                identifiers: projection_ids.clone(),
-            },
-        )
-        .map(|_| ())
-        .map_err(|err| err.to_string()),
-    }
+    let selection = default_case_selection(surface);
+    descriptor_compatibility_with_case(desc, surface, projection_ids, &selection)
+}
+
+/// Compatibility using an explicit session case selection.
+pub fn descriptor_compatibility_with_case(
+    desc: &SolverDescriptor,
+    surface: &ActiveSurface,
+    projection_ids: &ProjectionIdentifiers,
+    case_selection: &CaseSelection,
+) -> Result<(), String> {
+    let empty = AssignmentState::new(crate::document::AssignmentConfig::default(), 0);
+    compatibility(desc, surface, &empty, projection_ids, case_selection, false)
+        .map_err(|e| e.as_status_string())
 }
 
 /// Cold run of one descriptor: no session cache reuse.
@@ -1141,9 +1134,11 @@ pub fn run_solver(
         projection_ids,
         input_revision,
         None,
+        &CaseSelection::AllIndependent,
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_solver_impl(
     desc: &SolverDescriptor,
     surface: &ActiveSurface,
@@ -1152,9 +1147,12 @@ fn run_solver_impl(
     projection_ids: &ProjectionIdentifiers,
     input_revision: u64,
     runtime: Option<&mut SolverRuntime>,
+    case_selection: &CaseSelection,
 ) -> RunReport {
     let started = Instant::now();
-    if let Err(message) = descriptor_compatibility_with_ids(desc, surface, projection_ids) {
+    if let Err(message) =
+        descriptor_compatibility_with_case(desc, surface, projection_ids, case_selection)
+    {
         return finalized_error_report(
             desc,
             started,
@@ -1168,8 +1166,8 @@ fn run_solver_impl(
         );
     }
 
-    let grid_pairs = collect_pairs(surface, assignments);
-    let geometry_pairs = collect_geometry_pairs(surface, assignments);
+    let grid_pairs = collect_pairs_for_case(surface, assignments, case_selection);
+    let geometry_pairs = collect_geometry_pairs_for_case(surface, assignments, case_selection);
     if grid_pairs.is_empty() {
         return finalized_error_report(
             desc,
@@ -1216,6 +1214,7 @@ fn run_solver_impl(
                     &grid,
                     &validated_grid_pairs(&grid, &grid_pairs),
                     settings,
+                    surface,
                 ),
                 Err(err) => Err(err.to_string()),
             }
@@ -1232,6 +1231,7 @@ fn run_solver_impl(
                 &validated_grid_pairs(&grid, &grid_pairs),
                 settings,
                 runtime,
+                surface,
             ),
             Err(err) => Err(err.to_string()),
         },
@@ -1242,6 +1242,7 @@ fn run_solver_impl(
                 &validated_grid_pairs(&grid, &grid_pairs),
                 settings,
                 runtime,
+                surface,
             ),
             Err(err) => Err(err.to_string()),
         },
@@ -1280,6 +1281,7 @@ fn run_solver_impl(
             report.solve_ms = started.elapsed().as_secs_f64() * 1000.0;
             report.input_revision = input_revision;
             report.assignment_revision = assignments.revision;
+            stamp_report_identity(&mut report, surface, None);
             apply_budget_disclosure(&mut report, desc, settings);
             report
         }
@@ -1354,7 +1356,7 @@ fn descriptor_supports_expansion_budget(desc: &SolverDescriptor) -> bool {
 /// Runs through a session so lifecycle identities and prepared owners survive
 /// independent query batches.
 ///
-/// Invalidates `runtime` when `input_revision` changes, refreshes
+/// Invalidates `runtime` when [`SurfaceKey`] changes, refreshes
 /// [`LifecycleState`] metrics notes, dispatches with session settings and
 /// projection ids, and stores a clone on `session.last_report`. Standalone
 /// [`run_solver`] remains available for intentional cold runs.
@@ -1363,25 +1365,27 @@ pub fn run_solver_in_session(
     desc: &SolverDescriptor,
     surface: &ActiveSurface,
     assignments: &AssignmentState,
-    input_revision: u64,
+    surface_key: SurfaceKey,
 ) -> RunReport {
-    session
-        .runtime
-        .invalidate_for_input_revision(input_revision);
-    let lifecycle_notes = session.prepare_lifecycle(desc, assignments, input_revision);
+    session.runtime.invalidate_for_surface(&surface_key);
+    let lifecycle_notes = session.prepare_lifecycle(desc, assignments, &surface_key);
+    let case_selection = session.case_selection.clone();
     let mut report = run_solver_impl(
         desc,
         surface,
         assignments,
         &session.settings,
         &session.projection_ids,
-        input_revision,
+        surface_key.document_revision,
         Some(&mut session.runtime),
+        &case_selection,
     );
     // `solve_ms` is the only end-to-end timer measured at this layer. Adapters
     // do not expose phase boundaries uniformly, so never relabel the complete
     // run as preparation or replanning work.
     report.native_notes.extend(lifecycle_notes);
+    report.case_selection = session.case_selection.clone();
+    stamp_report_identity(&mut report, surface, Some(surface_key));
     session.last_report = Some(report.clone());
     report
 }
@@ -1396,7 +1400,32 @@ pub type AgentPair = (
     Result<(condor_grid::Point, condor_grid::Point, String), String>,
 );
 
+#[allow(dead_code)]
 fn collect_pairs(surface: &ActiveSurface, assignments: &AssignmentState) -> Vec<AgentPair> {
+    collect_pairs_for_case(surface, assignments, &CaseSelection::AllIndependent)
+}
+
+/// Collect Agent→Goal pairs filtered by session case selection.
+pub fn collect_pairs_for_case(
+    surface: &ActiveSurface,
+    assignments: &AssignmentState,
+    case_selection: &CaseSelection,
+) -> Vec<AgentPair> {
+    let cases = execution_cases(surface, &assignments.config.agent_identifier);
+    let allowed: std::collections::BTreeSet<String> = match case_selection {
+        CaseSelection::AllIndependent => cases.into_iter().flat_map(|c| c.agent_iids).collect(),
+        CaseSelection::One(id) => cases
+            .into_iter()
+            .find(|c| c.case_id == *id)
+            .map(|c| c.agent_iids.into_iter().collect())
+            .unwrap_or_default(),
+    };
+    let mut pairs = collect_pairs_all(surface, assignments);
+    pairs.retain(|(iid, _)| allowed.contains(iid));
+    pairs
+}
+
+fn collect_pairs_all(surface: &ActiveSurface, assignments: &AssignmentState) -> Vec<AgentPair> {
     let config = &assignments.config;
     let mut out = Vec::new();
     for agent in surface.agents(config) {
@@ -1429,13 +1458,32 @@ fn collect_pairs(surface: &ActiveSurface, assignments: &AssignmentState) -> Vec<
 /// Geometry adapters use authored pixel pivots and do not require a grid-cell
 /// endpoint conversion. Keep assignment/role errors per Agent while avoiding
 /// an unrelated IntGrid-bound rejection for polygon/navmesh queries.
+#[allow(dead_code)]
 fn collect_geometry_pairs(
     surface: &ActiveSurface,
     assignments: &AssignmentState,
 ) -> Vec<AgentPair> {
+    collect_geometry_pairs_for_case(surface, assignments, &CaseSelection::AllIndependent)
+}
+
+fn collect_geometry_pairs_for_case(
+    surface: &ActiveSurface,
+    assignments: &AssignmentState,
+    case_selection: &CaseSelection,
+) -> Vec<AgentPair> {
+    let cases = execution_cases(surface, &assignments.config.agent_identifier);
+    let allowed: std::collections::BTreeSet<String> = match case_selection {
+        CaseSelection::AllIndependent => cases.into_iter().flat_map(|c| c.agent_iids).collect(),
+        CaseSelection::One(id) => cases
+            .into_iter()
+            .find(|c| c.case_id == *id)
+            .map(|c| c.agent_iids.into_iter().collect())
+            .unwrap_or_default(),
+    };
     surface
         .agents(&assignments.config)
         .into_iter()
+        .filter(|agent| allowed.contains(&agent.iid))
         .map(|agent| {
             let pair = match assignments.resolved.get(&agent.iid) {
                 Some(ResolvedGoal::Invalid(err)) => Err(err.to_string()),
@@ -1497,8 +1545,30 @@ fn error_report_for_agents(
         replanning_ms: None,
         input_revision,
         assignment_revision,
+        surface_key: None,
+        case_selection: CaseSelection::default(),
+        pack_id: surface.meta.as_ref().map(|m| m.pack_id.clone()),
+        harness_kind: surface
+            .meta
+            .as_ref()
+            .map(|m| m.harness_kind.as_str().to_string()),
+        level_identifier: Some(surface.level_identifier.clone()),
     }
     .with_batch_error(stage, message)
+}
+
+fn stamp_report_identity(
+    report: &mut RunReport,
+    surface: &ActiveSurface,
+    surface_key: Option<crate::document::SurfaceKey>,
+) {
+    report.surface_key = surface_key;
+    report.pack_id = surface.meta.as_ref().map(|m| m.pack_id.clone());
+    report.harness_kind = surface
+        .meta
+        .as_ref()
+        .map(|m| m.harness_kind.as_str().to_string());
+    report.level_identifier = Some(surface.level_identifier.clone());
 }
 
 trait WithBatchError {
@@ -1561,6 +1631,11 @@ pub(crate) fn batch_from_agents(
         replanning_ms: None,
         input_revision: 0,
         assignment_revision: 0,
+        surface_key: None,
+        case_selection: CaseSelection::default(),
+        pack_id: None,
+        harness_kind: None,
+        level_identifier: None,
     }
 }
 

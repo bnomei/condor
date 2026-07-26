@@ -33,12 +33,36 @@ remain in owner crates; read-only catalog/benchmark labels may come from
   Criterion execution, or internal search-expansion frame synthesis.
 - Do not write algorithm heat/frontier results back into IntGrid or persist Path
   Lab UI/solver state.
+- Do not depend on `condor-harness` (normal or dev). Architecture forbids a
+  Path Lab → harness edge.
+
+## Corpus export boundary (D03)
+
+Harness corpora reach Path Lab only through an **ephemeral, versioned JSONL IR
+on stdout** (`condor-path-lab-corpus-ir` v1). That stream is build-time IR only:
+
+- the Path Lab main binary and TUI never open it;
+- it is not stored beside LDtk projects and is not a second scenario format;
+- only the Path Lab exporter example (G5+) accepts it on stdin;
+- generated LDtk under `corpus/` is the sole durable handoff.
+
+Path Lab owns `schemas/corpus-ir-v1.schema.json`, the conversion registry under
+`src/corpus/`, and LDtk materialization. Harness owns emission from public
+loaders. Duplicate minimal IR types on each side; do not share a crate or
+broaden `scripts/architecture-check.py`.
 
 ## Validation
 
 Use `just test-condor-path-lab` and `just clippy-condor-path-lab`. Prefer
 package-local integration tests over broad workspace validation during edit
 loops.
+
+Corpus export edit loop (G5+):
+
+- `just test-path-lab-corpus-pipeline`
+- `just generate-path-lab-corpus [selection]`
+- `just check-path-lab-corpus [selection|all]`
+- `just accept-path-lab-corpus <family>` (one family; no `all`)
 
 ## Related
 

@@ -15,8 +15,9 @@ use condor_grid::{
 use super::SolverRuntime;
 use super::{
     AgentOutcome, AgentPair, PathCostValue, SolverDescriptor, SolverSettings, batch_from_agents,
-    grid_route_points, planar_route_points,
+    grid_route_points, planar_endpoint, planar_route_points,
 };
+use crate::document::ActiveSurface;
 use crate::projection::GridProjection;
 
 /// Runs prepared grid search, flow-field sampling, or prepared any-angle.
@@ -32,6 +33,7 @@ pub(crate) fn run_prepared(
     pairs: &[AgentPair],
     settings: &SolverSettings,
     runtime: Option<&mut SolverRuntime>,
+    surface: &ActiveSurface,
 ) -> Result<super::RunReport, String> {
     match desc.id.0 {
         "grid-static-prepared" if runtime.is_some() => {
@@ -139,10 +141,10 @@ pub(crate) fn run_prepared(
                         stage: "assignment".into(),
                         message: msg.clone(),
                     },
-                    Ok((start, goal, _)) => {
+                    Ok((start, goal, goal_iid)) => {
                         let request = AnyAngleSearchRequest::new(
-                            Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
-                            Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
+                            planar_or_center(surface, agent_iid, *start),
+                            planar_or_center(surface, goal_iid, *goal),
                         )
                         .with_budget(expansion_budget(settings));
                         match prepared.search(request) {
@@ -179,10 +181,10 @@ pub(crate) fn run_prepared(
                         stage: "assignment".into(),
                         message: msg.clone(),
                     },
-                    Ok((start, goal, _)) => {
+                    Ok((start, goal, goal_iid)) => {
                         let request = AnyAngleSearchRequest::new(
-                            Point2::new(start.x as f64 + 0.5, start.y as f64 + 0.5),
-                            Point2::new(goal.x as f64 + 0.5, goal.y as f64 + 0.5),
+                            planar_or_center(surface, agent_iid, *start),
+                            planar_or_center(surface, goal_iid, *goal),
                         )
                         .with_budget(expansion_budget(settings));
                         match prepared.search(request) {
@@ -255,6 +257,15 @@ fn expansion_budget(settings: &SolverSettings) -> condor_grid::SearchBudget {
         condor_grid::SearchBudget::UNLIMITED,
         condor_grid::SearchBudget::max_expansions,
     )
+}
+
+fn planar_or_center(surface: &ActiveSurface, entity_iid: &str, cell: condor_grid::Point) -> Point2 {
+    if let Some(entity) = surface.entities.iter().find(|e| e.iid == entity_iid)
+        && let Some((x, y)) = planar_endpoint(entity)
+    {
+        return Point2::new(x, y);
+    }
+    Point2::new(cell.x as f64 + 0.5, cell.y as f64 + 0.5)
 }
 
 fn run_flow_field(

@@ -1,4 +1,9 @@
 //! LDtk 1.5.3 document load, validation, mutation, and Agent→Goal assignment.
+//!
+//! This module is the mutable document boundary for Path Lab: project/level JSON,
+//! external-level files, schema checks, patch history, and assignment resolution.
+//! Projection into Condor solver inputs lives in [`crate::projection`]; corpus
+//! export materialization lives in [`crate::corpus`].
 
 mod assignment;
 mod external_level;
@@ -14,10 +19,11 @@ pub use assignment::{
 pub use external_level::{canonicalize_external_path, load_external_level};
 pub use ldtk::{
     ActiveSurface, EntityView, FieldView, IntGridValueMapping, LevelHandle, LevelStorage, Rgb,
-    TerrainClass, TerrainKind, WorldScope, WorldSession, resolve_project_path,
+    SurfaceKey, TerrainClass, TerrainKind, WorldScope, WorldSession, resolve_project_path,
 };
 pub use patch::{DocumentPatch, PatchHistory, apply_patch, invert_patch};
 pub use schema::{SourceRevision, validate_level_value, validate_project_value};
+// re-export for corpus materialize
 
 use std::{fmt, io, path::PathBuf};
 

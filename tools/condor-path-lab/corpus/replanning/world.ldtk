@@ -1,0 +1,4068 @@
+{
+  "__header__": {
+    "fileType": "LDtk Project JSON",
+    "app": "LDtk",
+    "doc": "https://ldtk.io/json",
+    "schema": "https://ldtk.io/files/JSON_SCHEMA.json",
+    "appAuthor": "Sebastien 'deepnight' Benard",
+    "appVersion": "1.5.3",
+    "url": "https://ldtk.io"
+  },
+  "iid": "eca88962-10e7-402f-aefa-bd6cf31459b5",
+  "jsonVersion": "1.5.3",
+  "appBuildId": 473703,
+  "nextUid": 10000,
+  "identifierStyle": "Free",
+  "toc": [],
+  "worldLayout": "Free",
+  "worldGridWidth": 256,
+  "worldGridHeight": 256,
+  "defaultLevelWidth": 128,
+  "defaultLevelHeight": 80,
+  "defaultPivotX": 0.5,
+  "defaultPivotY": 1.0,
+  "defaultGridSize": 16,
+  "defaultEntityWidth": 16,
+  "defaultEntityHeight": 16,
+  "bgColor": "#202030",
+  "defaultLevelBgColor": "#202030",
+  "minifyJson": false,
+  "externalLevels": true,
+  "exportTiled": false,
+  "simplifiedExport": false,
+  "imageExportMode": "None",
+  "exportLevelBg": true,
+  "pngFilePattern": null,
+  "backupOnSave": false,
+  "backupLimit": 10,
+  "backupRelPath": null,
+  "levelNamePattern": "Level_%idx",
+  "tutorialDesc": null,
+  "customCommands": [],
+  "flags": [],
+  "defs": {
+    "layers": [
+      {
+        "__type": "IntGrid",
+        "identifier": "IntGrid",
+        "type": "IntGrid",
+        "uid": 10,
+        "gridSize": 16,
+        "guideGridWid": 0,
+        "guideGridHei": 0,
+        "displayOpacity": 1,
+        "inactiveOpacity": 1,
+        "hideInList": false,
+        "hideFieldsWhenInactive": false,
+        "canSelectWhenInactive": true,
+        "renderInWorldView": true,
+        "uiFilterTags": [],
+        "useAsyncRender": false,
+        "pxOffsetX": 0,
+        "pxOffsetY": 0,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "parallaxScaling": true,
+        "requiredTags": [],
+        "excludedTags": [],
+        "autoTilesKilledByOtherLayerUid": null,
+        "uiColor": null,
+        "intGridValues": [
+          {
+            "value": 1,
+            "identifier": "Blocked",
+            "color": "#000000",
+            "tile": null,
+            "groupUid": 0
+          },
+          {
+            "value": 2,
+            "identifier": "Walkable",
+            "color": "#44AA44",
+            "tile": null,
+            "groupUid": 0
+          },
+          {
+            "value": 3,
+            "identifier": "Walkable_H1_C2",
+            "color": "#AA8844",
+            "tile": null,
+            "groupUid": 0
+          }
+        ],
+        "intGridValuesGroups": [],
+        "autoRuleGroups": [],
+        "autoSourceLayerDefUid": null,
+        "tilesetDefUid": null,
+        "tilePivotX": 0,
+        "tilePivotY": 0
+      },
+      {
+        "__type": "Entities",
+        "identifier": "Entities",
+        "type": "Entities",
+        "uid": 11,
+        "gridSize": 16,
+        "guideGridWid": 0,
+        "guideGridHei": 0,
+        "displayOpacity": 1,
+        "inactiveOpacity": 1,
+        "hideInList": false,
+        "hideFieldsWhenInactive": false,
+        "canSelectWhenInactive": true,
+        "renderInWorldView": true,
+        "uiFilterTags": [],
+        "useAsyncRender": false,
+        "pxOffsetX": 0,
+        "pxOffsetY": 0,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "parallaxScaling": true,
+        "requiredTags": [],
+        "excludedTags": [],
+        "autoTilesKilledByOtherLayerUid": null,
+        "uiColor": null,
+        "intGridValues": [],
+        "intGridValuesGroups": [],
+        "autoRuleGroups": [],
+        "autoSourceLayerDefUid": null,
+        "tilesetDefUid": null,
+        "tilePivotX": 0,
+        "tilePivotY": 0
+      }
+    ],
+    "entities": [
+      {
+        "identifier": "Agent",
+        "uid": 1,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 1,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#00FFFF",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.5,
+        "pivotY": 1.0,
+        "fieldDefs": [
+          {
+            "identifier": "Goal",
+            "__type": "EntityRef",
+            "uid": 100,
+            "type": "F_EntityRef",
+            "isArray": false,
+            "canBeNull": true,
+            "arrayMinLength": null,
+            "arrayMaxLength": null,
+            "editorDisplayMode": "RefLinkBetweenCenters",
+            "editorDisplayPos": "Above",
+            "editorLinkStyle": "StraightArrow",
+            "editorDisplayScale": 1,
+            "editorDisplayColor": null,
+            "editorAlwaysShow": false,
+            "editorShowInWorld": true,
+            "editorCutLongValues": true,
+            "editorTextSuffix": null,
+            "editorTextPrefix": null,
+            "exportToToc": false,
+            "searchable": false,
+            "useForSmartColor": false,
+            "min": null,
+            "max": null,
+            "regex": null,
+            "acceptFileTypes": null,
+            "defaultOverride": null,
+            "textLanguageMode": null,
+            "symmetricalRef": false,
+            "autoChainRef": true,
+            "allowOutOfLevelRef": false,
+            "allowedRefs": "OnlySame",
+            "allowedRefsEntityUid": 2,
+            "allowedRefTags": [],
+            "tilesetUid": null
+          }
+        ]
+      },
+      {
+        "identifier": "Goal",
+        "uid": 2,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 1,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#FFFF00",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.5,
+        "pivotY": 1.0,
+        "fieldDefs": []
+      },
+      {
+        "identifier": "Obstacle",
+        "uid": 3,
+        "tags": [],
+        "exportToToc": false,
+        "allowOutOfBounds": false,
+        "doc": null,
+        "width": 16,
+        "height": 16,
+        "resizableX": false,
+        "resizableY": false,
+        "minWidth": null,
+        "maxWidth": null,
+        "minHeight": null,
+        "maxHeight": null,
+        "keepAspectRatio": false,
+        "tileOpacity": 1,
+        "fillOpacity": 0.4,
+        "lineOpacity": 1,
+        "hollow": false,
+        "color": "#FF8800",
+        "renderMode": "Rectangle",
+        "showName": true,
+        "tilesetId": null,
+        "tileRenderMode": "Stretch",
+        "tileRect": null,
+        "uiTileRect": null,
+        "nineSliceBorders": [],
+        "maxCount": 0,
+        "limitScope": "PerLevel",
+        "limitBehavior": "MoveLastOne",
+        "pivotX": 0.0,
+        "pivotY": 0.0,
+        "fieldDefs": [
+          {
+            "identifier": "Vertices",
+            "__type": "Array<Point>",
+            "uid": 120,
+            "type": "F_Point",
+            "isArray": true,
+            "canBeNull": false,
+            "arrayMinLength": 3,
+            "arrayMaxLength": null,
+            "editorDisplayMode": "PointPath",
+            "editorDisplayPos": "Above",
+            "editorLinkStyle": "StraightArrow",
+            "editorDisplayScale": 1,
+            "editorDisplayColor": null,
+            "editorAlwaysShow": false,
+            "editorShowInWorld": true,
+            "editorCutLongValues": true,
+            "editorTextSuffix": null,
+            "editorTextPrefix": null,
+            "exportToToc": false,
+            "searchable": false,
+            "useForSmartColor": false,
+            "min": null,
+            "max": null,
+            "regex": null,
+            "acceptFileTypes": null,
+            "defaultOverride": null,
+            "textLanguageMode": null,
+            "symmetricalRef": false,
+            "autoChainRef": true,
+            "allowOutOfLevelRef": false,
+            "allowedRefs": "OnlySame",
+            "allowedRefsEntityUid": null,
+            "allowedRefTags": [],
+            "tilesetUid": null
+          }
+        ]
+      }
+    ],
+    "tilesets": [],
+    "enums": [],
+    "externalEnums": [],
+    "levelFields": []
+  },
+  "levels": [
+    {
+      "identifier": "fixed-goal-open-row-then-fallback",
+      "iid": "6181655e-df66-487a-a365-2dd8e64f5ca4",
+      "uid": 100,
+      "worldX": 0,
+      "worldY": 0,
+      "worldDepth": 0,
+      "pxWid": 48,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/fixed-goal-open-row-then-fallback.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-fallback-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-fallback-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "moving-goal-shift-into-start-only-fallback",
+      "iid": "04185921-1c23-4dd5-a91c-1fb5a76f34f8",
+      "uid": 110,
+      "worldX": 0,
+      "worldY": 256,
+      "worldDepth": 0,
+      "pxWid": 48,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/moving-goal-shift-into-start-only-fallback.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-fallback-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-fallback-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "goal-shift-onto-blocked-cell",
+      "iid": "2f5919fc-81e8-40a3-a583-3a85ee8fec72",
+      "uid": 120,
+      "worldX": 0,
+      "worldY": 512,
+      "worldDepth": 0,
+      "pxWid": 32,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/goal-shift-onto-blocked-cell.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-moving-goal-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-moving-goal-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "goal-shift-open-row-then-barrier",
+      "iid": "641f2f88-43b8-451a-adc3-db927e006454",
+      "uid": 130,
+      "worldX": 0,
+      "worldY": 768,
+      "worldDepth": 0,
+      "pxWid": 48,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/goal-shift-open-row-then-barrier.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-moving-goal-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-moving-goal-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "fixed-goal-open-row-then-partial",
+      "iid": "39161b11-c6c6-4845-af97-a0feebe990b0",
+      "uid": 140,
+      "worldX": 0,
+      "worldY": 1024,
+      "worldDepth": 0,
+      "pxWid": 64,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/fixed-goal-open-row-then-partial.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-partial-path-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-partial-path-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "moving-goal-shift-behind-barrier",
+      "iid": "8bc167ad-c4d9-481f-a239-cf2569b292d5",
+      "uid": 150,
+      "worldX": 0,
+      "worldY": 1280,
+      "worldDepth": 0,
+      "pxWid": 64,
+      "pxHei": 16,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/moving-goal-shift-behind-barrier.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-partial-path-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-partial-path-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "invalid-goal-blocked-cell",
+      "iid": "e2e74bee-5069-4bdb-adbf-d9c38c50d30c",
+      "uid": 160,
+      "worldX": 0,
+      "worldY": 1536,
+      "worldDepth": 0,
+      "pxWid": 32,
+      "pxHei": 32,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/invalid-goal-blocked-cell.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "invalid-start-blocked-cell",
+      "iid": "44549653-2900-48c3-aaf4-42ea492fb4e8",
+      "uid": 170,
+      "worldX": 0,
+      "worldY": 1792,
+      "worldDepth": 0,
+      "pxWid": 32,
+      "pxHei": 32,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/invalid-start-blocked-cell.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "open-diagonal-repair",
+      "iid": "4a952434-7be6-46b1-a5d7-a6df7c0b7b4a",
+      "uid": 180,
+      "worldX": 0,
+      "worldY": 2048,
+      "worldDepth": 0,
+      "pxWid": 48,
+      "pxHei": 48,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/open-diagonal-repair.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "vertical-wall-no-path",
+      "iid": "27b25560-9b62-4695-a29e-24e79a81adfb",
+      "uid": 190,
+      "worldX": 0,
+      "worldY": 2304,
+      "worldDepth": 0,
+      "pxWid": 48,
+      "pxHei": 48,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/vertical-wall-no-path.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "weighted-center-detour",
+      "iid": "5156ede4-4e4b-4821-a404-ab00e7bf87b2",
+      "uid": 200,
+      "worldX": 0,
+      "worldY": 2560,
+      "worldDepth": 0,
+      "pxWid": 48,
+      "pxHei": 48,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/weighted-center-detour.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "interpolated-replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "interpolated-replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "corridor-door-0",
+      "iid": "dcaf87fd-c630-458a-ae34-b1bd9be260df",
+      "uid": 210,
+      "worldX": 0,
+      "worldY": 2816,
+      "worldDepth": 0,
+      "pxWid": 1024,
+      "pxHei": 1024,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/corridor-door-0.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "corridor-door-1",
+      "iid": "fe0e16f5-799a-4eb1-a102-c53bb8d78cc5",
+      "uid": 220,
+      "worldX": 0,
+      "worldY": 3072,
+      "worldDepth": 0,
+      "pxWid": 1024,
+      "pxHei": 1024,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/corridor-door-1.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "open-128-offpath-4",
+      "iid": "59e77ede-8921-407d-a273-5dd7af3d8792",
+      "uid": 230,
+      "worldX": 0,
+      "worldY": 3328,
+      "worldDepth": 0,
+      "pxWid": 2048,
+      "pxHei": 2048,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/open-128-offpath-4.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "open-128-offpath-5",
+      "iid": "4326a621-2400-4f6e-a0ee-25241fafe2cd",
+      "uid": 240,
+      "worldX": 0,
+      "worldY": 3584,
+      "worldDepth": 0,
+      "pxWid": 2048,
+      "pxHei": 2048,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/open-128-offpath-5.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "open-64-offpath-0",
+      "iid": "f4dca93d-3f4b-408f-a2af-5b037cba6a0c",
+      "uid": 250,
+      "worldX": 0,
+      "worldY": 3840,
+      "worldDepth": 0,
+      "pxWid": 1024,
+      "pxHei": 1024,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/open-64-offpath-0.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "open-64-offpath-1",
+      "iid": "675b12f3-b1c5-4935-a72d-42b210a3572b",
+      "uid": 260,
+      "worldX": 0,
+      "worldY": 4096,
+      "worldDepth": 0,
+      "pxWid": 1024,
+      "pxHei": 1024,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/open-64-offpath-1.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "open-64-onpath-0",
+      "iid": "dbaafcab-704b-49d0-a049-30c9b838b95d",
+      "uid": 270,
+      "worldX": 0,
+      "worldY": 4352,
+      "worldDepth": 0,
+      "pxWid": 1024,
+      "pxHei": 1024,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/open-64-onpath-0.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "open-96-offpath-2",
+      "iid": "aa31351e-6f41-4950-ab11-b1b5a453ac8b",
+      "uid": 280,
+      "worldX": 0,
+      "worldY": 4608,
+      "worldDepth": 0,
+      "pxWid": 1536,
+      "pxHei": 1536,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/open-96-offpath-2.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "open-96-offpath-3",
+      "iid": "3e50244f-6d5a-411b-a2d5-5edc7f860279",
+      "uid": 290,
+      "worldX": 0,
+      "worldY": 4864,
+      "worldDepth": 0,
+      "pxWid": 1536,
+      "pxHei": 1536,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/open-96-offpath-3.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "open-96-onpath-1",
+      "iid": "303b5225-3f25-45f6-a5c4-8f2c8ed37f13",
+      "uid": 300,
+      "worldX": 0,
+      "worldY": 5120,
+      "worldDepth": 0,
+      "pxWid": 1536,
+      "pxHei": 1536,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/open-96-onpath-1.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "rewrite-48-0",
+      "iid": "e8200bfe-509a-46ef-a526-f44c28bfe55c",
+      "uid": 310,
+      "worldX": 0,
+      "worldY": 5376,
+      "worldDepth": 0,
+      "pxWid": 768,
+      "pxHei": 768,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/rewrite-48-0.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "rewrite-48-1",
+      "iid": "ada53c25-8008-409f-ad6e-2688bf47801e",
+      "uid": 320,
+      "worldX": 0,
+      "worldY": 5632,
+      "worldDepth": 0,
+      "pxWid": 768,
+      "pxHei": 768,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/rewrite-48-1.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "tiny-32-0",
+      "iid": "b097684a-8ce2-468d-ac47-15414d53c802",
+      "uid": 330,
+      "worldX": 0,
+      "worldY": 5888,
+      "worldDepth": 0,
+      "pxWid": 512,
+      "pxHei": 512,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/tiny-32-0.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "tiny-32-1",
+      "iid": "3e5388b4-1fc1-4fc0-accb-778d842d7242",
+      "uid": 340,
+      "worldX": 0,
+      "worldY": 6144,
+      "worldDepth": 0,
+      "pxWid": 512,
+      "pxHei": 512,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/tiny-32-1.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-story-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-story-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "blocked-path-repair",
+      "iid": "2f228cdd-bbae-47eb-a8d0-872ee8785a57",
+      "uid": 350,
+      "worldX": 0,
+      "worldY": 6400,
+      "worldDepth": 0,
+      "pxWid": 80,
+      "pxHei": 80,
+      "__bgColor": "#202030",
+      "bgColor": null,
+      "useAutoIdentifier": false,
+      "bgRelPath": null,
+      "bgPos": null,
+      "bgPivotX": 0.5,
+      "bgPivotY": 0.5,
+      "__smartColor": "#88AAFF",
+      "__bgPos": null,
+      "externalRelPath": "levels/blocked-path-repair.ldtkl",
+      "fieldInstances": [
+        {
+          "__identifier": "CorpusSchemaVersion",
+          "__type": "Int",
+          "__value": 1,
+          "__tile": null,
+          "defUid": 102,
+          "realEditorValues": [
+            {
+              "id": "V_Int",
+              "params": [
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ProjectionKind",
+          "__type": "LocalEnum.ProjectionKind",
+          "__value": "Grid",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Grid"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "ExecutionMode",
+          "__type": "LocalEnum.ExecutionMode",
+          "__value": "IndependentQueries",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "IndependentQueries"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "EndpointSpace",
+          "__type": "LocalEnum.EndpointSpace",
+          "__value": "Cell",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "Cell"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PackId",
+          "__type": "String",
+          "__value": "replan-trace-pack-v0-alpha",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replan-trace-pack-v0-alpha"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "HarnessKind",
+          "__type": "LocalEnum.HarnessKind",
+          "__value": "TraceInitial",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "TraceInitial"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "PrimaryFamily",
+          "__type": "LocalEnum.PrimaryFamily",
+          "__value": "replanning",
+          "__tile": null,
+          "defUid": 103,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "replanning"
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "RecommendedSolver",
+          "__type": "String",
+          "__value": "grid-d-star-lite",
+          "__tile": null,
+          "defUid": 100,
+          "realEditorValues": [
+            {
+              "id": "V_String",
+              "params": [
+                "grid-d-star-lite"
+              ]
+            }
+          ]
+        }
+      ],
+      "layerInstances": null,
+      "__neighbours": []
+    }
+  ],
+  "worlds": [],
+  "dummyWorldIid": "1f51b634-03c7-40ac-ab8a-9b9428b72764"
+}

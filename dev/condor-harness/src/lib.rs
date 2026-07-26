@@ -22,21 +22,36 @@
 
 #![forbid(unsafe_code)]
 
+/// Fixture and pack load failures with optional artifact location.
 pub mod corpus_error;
 pub use corpus_error::{ArtifactContractLocation, CorpusError};
 
+/// Any-angle packs, correctness witnesses, and oracle-grounded baseline harness.
 pub mod any_angle;
+/// Closed Moving AI `.map`/`.scen` loader keyed by logical atlas ids.
 pub mod atlas;
+/// Grid scenario packs shared by Criterion and capture lanes.
 pub mod benchmark_scenario_pack;
+/// Flow-field story corpus adapter.
 pub mod flow_field;
+/// Synthetic grid layout helpers (not Moving AI atlas loaders).
 pub mod grid {
     //! Synthetic grid layout helpers shared by story and flow-field materializers.
     //!
     //! Crate-internal generators only — not Moving AI atlas loaders ([`crate::atlas`]).
+
+    /// Procedural layout mutators used by story and flow-field packs.
     pub mod generators;
 }
+/// MAPF fixture pack materialization.
 pub mod mapf;
+/// Navmesh fixture and dynamic-update trace corpora.
 pub mod navmesh;
+/// Build-time Path Lab corpus IR emitter (stdout JSONL; no LDtk dependency).
+pub mod path_lab_export;
+/// Continuous polygonal scene pack loaders.
 pub mod polygonal;
+/// Replanning and interpolated-trace pack loaders.
 pub mod replanning;
+/// Multi-query discrimination thresholds for story gates.
 pub mod story_gate;

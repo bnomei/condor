@@ -1,0 +1,2398 @@
+{
+  "__header__": {
+    "fileType": "LDtk Project JSON",
+    "app": "LDtk",
+    "doc": "https://ldtk.io/json",
+    "schema": "https://ldtk.io/files/JSON_SCHEMA.json",
+    "appAuthor": "Sebastien 'deepnight' Benard",
+    "appVersion": "1.5.3",
+    "url": "https://ldtk.io"
+  },
+  "identifier": "weighted-traps-32x20",
+  "iid": "0dabca50-89df-416c-aeaf-df21692340ae",
+  "uid": 340,
+  "worldX": 0,
+  "worldY": 0,
+  "worldDepth": 0,
+  "pxWid": 512,
+  "pxHei": 320,
+  "__bgColor": "#202030",
+  "bgColor": null,
+  "useAutoIdentifier": false,
+  "bgRelPath": null,
+  "bgPos": null,
+  "bgPivotX": 0.5,
+  "bgPivotY": 0.5,
+  "__smartColor": "#88AAFF",
+  "__bgPos": null,
+  "externalRelPath": null,
+  "fieldInstances": [
+    {
+      "__identifier": "CorpusSchemaVersion",
+      "__type": "Int",
+      "__value": 1,
+      "__tile": null,
+      "defUid": 102,
+      "realEditorValues": [
+        {
+          "id": "V_Int",
+          "params": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "ProjectionKind",
+      "__type": "LocalEnum.ProjectionKind",
+      "__value": "Grid",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "Grid"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "ExecutionMode",
+      "__type": "LocalEnum.ExecutionMode",
+      "__value": "IndependentQueries",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "IndependentQueries"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "EndpointSpace",
+      "__type": "LocalEnum.EndpointSpace",
+      "__value": "Cell",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "Cell"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "PackId",
+      "__type": "String",
+      "__value": "story-weighted-lab-pack-v0-alpha",
+      "__tile": null,
+      "defUid": 100,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "story-weighted-lab-pack-v0-alpha"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "HarnessKind",
+      "__type": "LocalEnum.HarnessKind",
+      "__value": "Scenario",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "Scenario"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "PrimaryFamily",
+      "__type": "LocalEnum.PrimaryFamily",
+      "__value": "grid",
+      "__tile": null,
+      "defUid": 103,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "grid"
+          ]
+        }
+      ]
+    },
+    {
+      "__identifier": "RecommendedSolver",
+      "__type": "String",
+      "__value": "grid-dijkstra",
+      "__tile": null,
+      "defUid": 100,
+      "realEditorValues": [
+        {
+          "id": "V_String",
+          "params": [
+            "grid-dijkstra"
+          ]
+        }
+      ]
+    }
+  ],
+  "layerInstances": [
+    {
+      "__identifier": "IntGrid",
+      "__type": "IntGrid",
+      "__cWid": 32,
+      "__cHei": 20,
+      "__gridSize": 16,
+      "__opacity": 1,
+      "__pxTotalOffsetX": 0,
+      "__pxTotalOffsetY": 0,
+      "__tilesetDefUid": null,
+      "__tilesetRelPath": null,
+      "iid": "7cfa9777-4ad1-45a8-ad7e-7470e099c37a",
+      "levelId": 340,
+      "layerDefUid": 10,
+      "pxOffsetX": 0,
+      "pxOffsetY": 0,
+      "visible": true,
+      "optionalRules": [],
+      "intGridCsv": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        12,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "autoLayerTiles": [],
+      "seed": 1,
+      "overrideTilesetUid": null,
+      "gridTiles": [],
+      "entityInstances": []
+    },
+    {
+      "__identifier": "Entities",
+      "__type": "Entities",
+      "__cWid": 32,
+      "__cHei": 20,
+      "__gridSize": 16,
+      "__opacity": 1,
+      "__pxTotalOffsetX": 0,
+      "__pxTotalOffsetY": 0,
+      "__tilesetDefUid": null,
+      "__tilesetRelPath": null,
+      "iid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+      "levelId": 340,
+      "layerDefUid": 11,
+      "pxOffsetX": 0,
+      "pxOffsetY": 0,
+      "visible": true,
+      "optionalRules": [],
+      "intGridCsv": [],
+      "autoLayerTiles": [],
+      "seed": 1,
+      "overrideTilesetUid": null,
+      "gridTiles": [],
+      "entityInstances": [
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            31,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "b7d29f4a-6560-4c8d-a8f5-bd08ff38bb91",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            496,
+            144
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "ef807266-636b-419d-a121-eec1ec64fd6e",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            144
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q00",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q00"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "b7d29f4a-6560-4c8d-a8f5-bd08ff38bb91",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"b7d29f4a-6560-4c8d-a8f5-bd08ff38bb91\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            31,
+            10
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "b07bfe76-1e72-4f38-a6e8-8b253c03e773",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            496,
+            160
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            10
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "0736d403-4b72-4b6a-a482-44fab86a6d59",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            160
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q01",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q01"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "b07bfe76-1e72-4f38-a6e8-8b253c03e773",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"b07bfe76-1e72-4f38-a6e8-8b253c03e773\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            30,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "764119f0-4f2f-4906-a1c5-eb5d26c35a0f",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            480,
+            144
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            1,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "d0eb1d95-944d-40f4-a08d-51b8f7933c78",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            16,
+            144
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q02",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q02"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "764119f0-4f2f-4906-a1c5-eb5d26c35a0f",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"764119f0-4f2f-4906-a1c5-eb5d26c35a0f\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            31,
+            0
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "a9736e33-b896-4b68-a345-af2720fa8840",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            496,
+            0
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "cb11f3f9-9225-4d18-a30b-533580a9a5aa",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            144
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q03",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q03"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "a9736e33-b896-4b68-a345-af2720fa8840",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"a9736e33-b896-4b68-a345-af2720fa8840\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            31,
+            19
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "10527794-03f1-4e4e-a0a6-6021e5e336d2",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            496,
+            304
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "151d1ccf-286a-420a-a70b-dce27cf62d55",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            144
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q04",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q04"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "10527794-03f1-4e4e-a0a6-6021e5e336d2",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"10527794-03f1-4e4e-a0a6-6021e5e336d2\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            29,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "e74721d6-5473-434b-a723-12a419da8561",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            464,
+            144
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            2,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "46a969de-1d3a-4921-ad0c-e1cd1a977ccf",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            32,
+            144
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q05",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q05"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "e74721d6-5473-434b-a723-12a419da8561",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"e74721d6-5473-434b-a723-12a419da8561\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            31,
+            11
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "a60eba18-e68c-4ec7-a88d-8963177293d6",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            496,
+            176
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            8
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "265e034b-72ea-44e9-a9b9-f6e33248555d",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            128
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q06",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q06"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "a60eba18-e68c-4ec7-a88d-8963177293d6",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"a60eba18-e68c-4ec7-a88d-8963177293d6\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            30,
+            10
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "872db2d9-10cc-4bed-aa19-0b2b2df74fe1",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            480,
+            160
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            1,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "108896c5-e462-415f-a2b1-c4ed8c56a592",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            16,
+            144
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q07",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q07"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "872db2d9-10cc-4bed-aa19-0b2b2df74fe1",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"872db2d9-10cc-4bed-aa19-0b2b2df74fe1\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            31,
+            8
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "1fa8e7f5-534d-459c-a235-80bff8fa87fc",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            496,
+            128
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            10
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "68f1ace8-e31f-4d18-af1d-35918d51af00",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            160
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q08",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q08"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "1fa8e7f5-534d-459c-a235-80bff8fa87fc",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"1fa8e7f5-534d-459c-a235-80bff8fa87fc\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            28,
+            10
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "b0b9ad98-1a6c-4a36-ab6d-1ec4a87194df",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            448,
+            160
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            3,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "36828a92-3113-4750-a513-0745173842aa",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            48,
+            144
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q09",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q09"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "b0b9ad98-1a6c-4a36-ab6d-1ec4a87194df",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"b0b9ad98-1a6c-4a36-ab6d-1ec4a87194df\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            20,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "72a6f932-738d-4575-a333-2918a0a3eda9",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            320,
+            144
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "6565a181-6aa2-413c-a880-5b4470086e48",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            144
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q10",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q10"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "72a6f932-738d-4575-a333-2918a0a3eda9",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"72a6f932-738d-4575-a333-2918a0a3eda9\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            31,
+            19
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "6df18604-f2dc-44ec-af26-233a61d3f2f4",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            496,
+            304
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            10
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "44598adc-8543-4af1-ac40-bd55c19ce9c7",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            160
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q11",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q11"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "6df18604-f2dc-44ec-af26-233a61d3f2f4",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"6df18604-f2dc-44ec-af26-233a61d3f2f4\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            31,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "8477011d-097e-4956-ad98-db3cc744ae65",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            496,
+            144
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            8
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "c60394d0-441f-4546-ac55-aa285c74f79f",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            128
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q12",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q12"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "8477011d-097e-4956-ad98-db3cc744ae65",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"8477011d-097e-4956-ad98-db3cc744ae65\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            29,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "6d2d72aa-004e-4927-a4d6-2295ff151828",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            464,
+            144
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            2,
+            10
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "448711e2-92e0-416a-a62d-a19377371e9e",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            32,
+            160
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q13",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q13"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "6d2d72aa-004e-4927-a4d6-2295ff151828",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"6d2d72aa-004e-4927-a4d6-2295ff151828\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            24,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "0b3852b7-dd4b-4a7e-a514-22c0b0259f1e",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            384,
+            144
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            0,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "c2594d64-9084-4c4f-a371-967055e912c5",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            0,
+            144
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q14",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q14"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "0b3852b7-dd4b-4a7e-a514-22c0b0259f1e",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"0b3852b7-dd4b-4a7e-a514-22c0b0259f1e\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "__identifier": "Goal",
+          "__grid": [
+            30,
+            9
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "36755c10-6864-4462-a026-939e0d09d50b",
+          "width": 16,
+          "height": 16,
+          "defUid": 2,
+          "px": [
+            480,
+            144
+          ],
+          "fieldInstances": []
+        },
+        {
+          "__identifier": "Agent",
+          "__grid": [
+            1,
+            10
+          ],
+          "__pivot": [
+            0.5,
+            1.0
+          ],
+          "__tags": [],
+          "__tile": null,
+          "__smartColor": "#88AAFF",
+          "iid": "a063e668-cfa2-467a-a6aa-6cfaf76e2b8f",
+          "width": 16,
+          "height": 16,
+          "defUid": 1,
+          "px": [
+            16,
+            160
+          ],
+          "fieldInstances": [
+            {
+              "__identifier": "CaseId",
+              "__type": "String",
+              "__value": "weighted-traps-32x20-q15",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "weighted-traps-32x20-q15"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "AgentId",
+              "__type": "String",
+              "__value": "a0",
+              "__tile": null,
+              "defUid": 100,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "a0"
+                  ]
+                }
+              ]
+            },
+            {
+              "__identifier": "Goal",
+              "__type": "EntityRef",
+              "__value": {
+                "entityIid": "36755c10-6864-4462-a026-939e0d09d50b",
+                "layerIid": "24ccd246-6835-446f-a2d6-ee9fe0e205f2",
+                "levelIid": "0dabca50-89df-416c-aeaf-df21692340ae",
+                "worldIid": null
+              },
+              "__tile": null,
+              "defUid": 101,
+              "realEditorValues": [
+                {
+                  "id": "V_String",
+                  "params": [
+                    "{\"entityIid\":\"36755c10-6864-4462-a026-939e0d09d50b\",\"layerIid\":\"24ccd246-6835-446f-a2d6-ee9fe0e205f2\",\"levelIid\":\"0dabca50-89df-416c-aeaf-df21692340ae\",\"worldIid\":null}"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "__neighbours": []
+}

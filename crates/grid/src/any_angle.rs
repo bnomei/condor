@@ -7,6 +7,7 @@
 //! use [`crate::PreparedAnyAngleGrid`] when many exact queries share one static map.
 //! Geometry helpers and exact-oracle internals stay private to this owner crate.
 
+/// Private continuous-on-grid geometry helpers (LOS, vertex snap, edge costs).
 pub(crate) mod geometry;
 
 use std::{error::Error, fmt};

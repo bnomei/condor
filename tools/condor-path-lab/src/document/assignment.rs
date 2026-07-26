@@ -11,8 +11,11 @@ use super::ldtk::EntityView;
 /// Session-only identifier mapping for Agent / Goal / Goal field.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AssignmentConfig {
+    /// Entity identifier treated as Agent (default `"Agent"`).
     pub agent_identifier: String,
+    /// Entity identifier treated as Goal (default `"Goal"`).
     pub goal_identifier: String,
+    /// Agent field that holds an EntityRef to a Goal (default `"Goal"`).
     pub goal_field_identifier: String,
 }
 

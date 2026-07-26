@@ -39,17 +39,29 @@
 
 #![forbid(unsafe_code)]
 
+/// Grid algorithm implementations (static, prepared, any-angle, replanning families).
 pub mod algorithms;
+/// Any-angle pathfinder trait and continuous-on-grid request/result contracts.
 pub mod any_angle;
+/// Same-goal multi-agent flow-field build and query amortization.
 pub mod flow_field;
+/// Discrete grid storage, cell model, and edit/build errors.
 pub mod grid;
+/// Hierarchical abstract-grid layers for multi-level search.
 pub mod hierarchical;
+/// Multi-agent pathfinding starter planner and conflict vocabulary.
 pub mod mapf;
+/// Discrete path reconstruction and path cost types.
 pub mod path;
+/// Integer cell coordinates for the discrete grid lane.
 pub mod point;
+/// Prepared any-angle visibility graphs over static grids.
 pub mod prepared_any_angle;
+/// Preprocessed static multi-query grid search substrates.
 pub mod preprocessed_grid;
+/// Incremental grid replanning and interpolated continuous-on-grid routes.
 pub mod replanning;
+/// Online [`Pathfinder`] trait, search request, budget, and outcome contracts.
 pub mod search;
 
 // Private, not-ready MAPF-family candidates beside their mature family.

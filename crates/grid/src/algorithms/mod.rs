@@ -19,21 +19,37 @@
 //! - [`any_angle_visibility_graph_kernel`] — CSR storage and Euclidean Dijkstra
 //! - [`astar_bounded`] / [`dijkstra_index_hotpath`] — crate-private hotpath helpers
 
+/// Anya exact any-angle interval search on grids.
 pub mod anya;
+/// Classical A* for 4-connected discrete grids.
 pub mod astar;
+/// Unweighted BFS baseline for unit-cost grids.
 pub mod bfs;
+/// Two-frontier unweighted BFS.
 pub mod bidirectional_bfs;
+/// D* Lite incremental grid replanner surface.
 pub mod d_star_lite;
+/// Weighted-grid Dijkstra baseline.
 pub mod dijkstra;
+/// Field D* interpolated continuous-on-grid replanner.
 pub mod field_d_star;
+/// Hierarchical pathfinding A* (HPA*) prepared builder.
 pub mod hpa_star;
+/// Shared 4-connected jump classification used by JPS family solvers.
 pub mod jps_cardinal;
+/// Preprocessed jump-point search (JPS+) prepared builder.
 pub mod jps_plus;
+/// Online cardinal jump-point search.
 pub mod jump_point_search;
+/// Lazy Theta* any-angle pathfinder.
 pub mod lazy_theta_star;
+/// Lifelong Planning A* incremental replanner.
 pub mod lifelong_planning_astar;
+/// Rectangular symmetry reduction for room/corridor grids.
 pub mod rectangular_symmetry_reduction;
+/// Subgoal-graph prepared multi-query builder.
 pub mod subgoal_graph;
+/// Theta* any-angle pathfinder with line-of-sight shortcuts.
 pub mod theta_star;
 
 // Private, not-ready candidates. They intentionally compile through the
@@ -126,8 +142,12 @@ mod weighted_bidirectional_radix_dijkstra;
 )]
 mod yen_k_shortest;
 
+/// Crate-private any-angle visibility-graph oracle used by family tests.
 pub(crate) mod any_angle_visibility_graph;
+/// CSR storage and Euclidean Dijkstra kernel for any-angle visibility graphs.
 pub(crate) mod any_angle_visibility_graph_kernel;
 
+/// Crate-private expansion-bounded A* hotpath helper.
 pub(crate) mod astar_bounded;
+/// Crate-private index-hotpath Dijkstra shared by prepared builders.
 pub(crate) mod dijkstra_index_hotpath;

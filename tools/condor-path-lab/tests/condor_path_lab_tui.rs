@@ -337,7 +337,7 @@ fn cursor_selects_specific_agent_then_links_goal_under_cursor() {
     app.workspace.cursor = goal.grid;
     handle_key(
         &mut app,
-        KeyEvent::new(KeyCode::Char('L'), KeyModifiers::NONE),
+        KeyEvent::new(KeyCode::Char('g'), KeyModifiers::NONE),
     );
     assert!(app.world.is_dirty());
     assert!(matches!(
@@ -362,7 +362,7 @@ fn edit_mode_moves_selected_entity_and_relative_seeks_are_usable() {
     );
     handle_key(
         &mut app,
-        KeyEvent::new(KeyCode::Char('L'), KeyModifiers::NONE),
+        KeyEvent::new(KeyCode::Char('l'), KeyModifiers::CONTROL),
     );
     let moved = app.world.active_surface().expect("surface");
     let moved_agent = moved

@@ -12,9 +12,13 @@ use crate::solver::{AgentOutcome, RunReport};
 /// not invent a hold.
 #[derive(Debug, Clone)]
 pub struct AgentRoute {
+    /// Agent entity iid this route belongs to.
     pub agent_iid: String,
+    /// Ordered samples for seekable playback.
     pub points: Vec<RoutePoint>,
+    /// Found / partial / fallback / no-path quality for canvas styling.
     pub quality: RouteQuality,
+    /// When true, scrubbing past the last sample parks the agent on the goal.
     pub hold_at_goal: bool,
 }
 
@@ -24,9 +28,13 @@ pub struct AgentRoute {
 /// MAPF makespan. MAPF failure flags surface without synthesizing routes.
 #[derive(Debug, Clone, Default)]
 pub struct RouteTimeline {
+    /// Per-agent routes for the canvas.
     pub agents: Vec<AgentRoute>,
+    /// Inclusive last turn index for the scrubber.
     pub final_turn: usize,
+    /// True when the joint MAPF planner failed (no synthesized routes).
     pub mapf_failed: bool,
+    /// Optional MAPF failure detail for the status line.
     pub mapf_failure_reason: Option<String>,
 }
 

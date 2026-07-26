@@ -12,7 +12,8 @@ use crate::document::{
 };
 use crate::playback::{PlaybackState, TurnClock};
 use crate::solver::{
-    SolverSession, all_descriptors, descriptor_compatibility_with_ids, run_solver_in_session,
+    SolverSession, all_descriptors, descriptor_compatibility_with_case,
+    ensure_legal_case_selection, run_solver_in_session,
 };
 
 /// Path Lab interaction mode: routes keys and status chrome across browse,
@@ -38,11 +39,19 @@ pub enum Mode {
 /// Survives only for the process lifetime; never written into LDtk or sidecars.
 #[derive(Debug, Clone)]
 pub struct WorkspaceState {
+    /// Current interaction mode (routes keys and chrome).
     pub mode: Mode,
+    /// Cell under the editing cursor.
     pub cursor: (i64, i64),
+    /// Top-left cell of the canvas viewport (camera).
+    pub camera: (i64, i64),
+    /// Selected entity iid when focusing Agent/Obstacle/Nav* entities.
     pub selected_entity: Option<String>,
+    /// Status-line message for the current operation.
     pub status: String,
+    /// Colon-command entry buffer (Mode::Command).
     pub command_buffer: String,
+    /// When true, IntGrid cells show numeric values over glyphs.
     pub show_numeric_overlay: bool,
     /// Per-cell authored value to restore after an `x` block toggle.
     pub prior_walkable: BTreeMap<(String, usize), i32>,
@@ -63,6 +72,7 @@ impl Default for WorkspaceState {
         Self {
             mode: Mode::Normal,
             cursor: (0, 0),
+            camera: (0, 0),
             selected_entity: None,
             status: "ready".into(),
             command_buffer: String::new(),
@@ -81,9 +91,13 @@ impl Default for WorkspaceState {
 /// playback.
 #[derive(Debug)]
 pub struct App {
+    /// Open LDtk world session (project + active level).
     pub world: WorldSession,
+    /// Transient TUI chrome and edit buffers.
     pub workspace: WorkspaceState,
+    /// Selected solver, settings, and last run report.
     pub solver: SolverSession,
+    /// Route playback clock and timeline.
     pub playback: PlaybackState,
     /// Consumed by the terminal owner so it can suspend raw/alternate mode first.
     pub external_editor_requested: bool,
@@ -194,12 +208,35 @@ impl App {
         }
     }
 
+    /// Pans the canvas camera (top-left cell) within the active level bounds.
+    pub fn pan_camera(&mut self, dx: i64, dy: i64) {
+        if let Ok(surface) = self.world.active_surface() {
+            let max_x = surface.grid_width.saturating_sub(1);
+            let max_y = surface.grid_height.saturating_sub(1);
+            self.workspace.camera.0 = (self.workspace.camera.0 + dx).clamp(0, max_x);
+            self.workspace.camera.1 = (self.workspace.camera.1 + dy).clamp(0, max_y);
+            self.workspace.status = format!(
+                "camera ({}, {})",
+                self.workspace.camera.0, self.workspace.camera.1
+            );
+        }
+    }
+
+    /// Resets camera to the level origin (used on level switch).
+    pub fn reset_camera(&mut self) {
+        self.workspace.camera = (0, 0);
+    }
+
     /// Advances to the next LDtk level and invalidates solver/playback
     /// results.
     pub fn next_level(&mut self) {
         let next = (self.world.active_level + 1) % self.world.levels.len();
         match self.world.select_level(next) {
             Ok(()) => {
+                self.reset_camera();
+                if let Ok(surface) = self.world.active_surface() {
+                    self.sync_case_selection(&surface);
+                }
                 self.invalidate_results();
                 self.workspace.status = format!("level {}", self.world.active_handle().identifier);
             }
@@ -214,6 +251,10 @@ impl App {
         let prev = (self.world.active_level + n - 1) % n;
         match self.world.select_level(prev) {
             Ok(()) => {
+                self.reset_camera();
+                if let Ok(surface) = self.world.active_surface() {
+                    self.sync_case_selection(&surface);
+                }
                 self.invalidate_results();
                 self.workspace.status = format!("level {}", self.world.active_handle().identifier);
             }
@@ -226,6 +267,15 @@ impl App {
     pub fn invalidate_results(&mut self) {
         self.solver.last_report = None;
         self.playback.clear();
+    }
+
+    /// Sync session case selection to a legal value for the active surface.
+    fn sync_case_selection(&mut self, surface: &crate::document::ActiveSurface) {
+        ensure_legal_case_selection(
+            surface,
+            &self.world.assignment.config.agent_identifier,
+            &mut self.solver.case_selection,
+        );
     }
 
     /// Runs the selected planar solver, loads the route timeline, and enters
@@ -241,10 +291,14 @@ impl App {
                 return;
             }
         };
+        self.sync_case_selection(&surface);
         let desc = self.solver.descriptor().clone();
-        if let Err(reason) =
-            descriptor_compatibility_with_ids(&desc, &surface, &self.solver.projection_ids)
-        {
+        if let Err(reason) = descriptor_compatibility_with_case(
+            &desc,
+            &surface,
+            &self.solver.projection_ids,
+            &self.solver.case_selection,
+        ) {
             self.workspace.status = format!("{} disabled: {reason}", desc.title);
             return;
         }
@@ -253,7 +307,7 @@ impl App {
             &desc,
             &surface,
             &self.world.assignment,
-            self.world.document_revision,
+            self.world.surface_key(),
         );
         let timeline = report.to_timeline();
         self.workspace.status = format!(
@@ -392,7 +446,7 @@ impl App {
                         condor_grid::Point::new(cx as usize, cy as usize),
                         old,
                         new,
-                        self.world.document_revision,
+                        self.world.surface_key(),
                     );
                 }
                 self.invalidate_results();
@@ -454,7 +508,7 @@ impl App {
                         condor_grid::Point::new(cx as usize, cy as usize),
                         old,
                         new,
-                        self.world.document_revision,
+                        self.world.surface_key(),
                     );
                 }
                 self.invalidate_results();
@@ -888,7 +942,7 @@ impl App {
         match self.world.set_goal_link(&agent_iid, goal_iid.as_deref()) {
             Ok(()) => {
                 self.solver
-                    .advance_query_revision(self.world.document_revision);
+                    .advance_query_revision(self.world.case_revision());
                 self.invalidate_results();
                 self.workspace.status = format!("linked {agent_iid} → {goal_iid:?}");
             }
@@ -918,7 +972,7 @@ impl App {
         match self.world.set_goal_link(&agent_iid, None) {
             Ok(()) => {
                 self.solver
-                    .advance_query_revision(self.world.document_revision);
+                    .advance_query_revision(self.world.case_revision());
                 self.invalidate_results();
                 self.workspace.status = format!("unlinked {agent_iid}");
             }
@@ -1113,10 +1167,17 @@ impl App {
     /// if disabled.
     pub fn selected_solver_disabled_reason(&self) -> Option<String> {
         let surface = self.world.active_surface().ok()?;
-        descriptor_compatibility_with_ids(
+        let mut selection = self.solver.case_selection.clone();
+        ensure_legal_case_selection(
+            &surface,
+            &self.world.assignment.config.agent_identifier,
+            &mut selection,
+        );
+        descriptor_compatibility_with_case(
             self.solver.descriptor(),
             &surface,
             &self.solver.projection_ids,
+            &selection,
         )
         .err()
     }

@@ -9,13 +9,16 @@ use super::{ProjectionError, ProjectionIdentifiers, point_field_to_point2};
 /// Session remaps for Obstacle entity and Vertices field identifiers.
 #[derive(Debug, Clone, Default)]
 pub struct PolygonProjectionConfig {
+    /// Session remaps for Obstacle entity and Vertices field names.
     pub identifiers: ProjectionIdentifiers,
 }
 
 /// Continuous polygonal scene: level bounds plus Obstacle polygons in pixel space.
 #[derive(Debug, Clone)]
 pub struct PolygonProjection {
+    /// Free-space scene in level-pixel coordinates.
     pub scene: PolygonScene,
+    /// Number of Obstacle polygons included.
     pub obstacle_count: usize,
 }
 

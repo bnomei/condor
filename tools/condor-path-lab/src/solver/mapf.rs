@@ -63,6 +63,11 @@ pub fn run_mapf(
             replanning_ms: None,
             input_revision: 0,
             assignment_revision: 0,
+            surface_key: None,
+            case_selection: super::CaseSelection::default(),
+            pack_id: None,
+            harness_kind: None,
+            level_identifier: None,
         });
     }
 
@@ -194,6 +199,11 @@ pub fn run_mapf(
         replanning_ms: None,
         input_revision: 0,
         assignment_revision: 0,
+        surface_key: None,
+        case_selection: super::CaseSelection::default(),
+        pack_id: None,
+        harness_kind: None,
+        level_identifier: None,
     })
 }
 
