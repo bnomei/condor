@@ -45,8 +45,6 @@ pub mod grid {
 pub mod mapf;
 /// Navmesh fixture and dynamic-update trace corpora.
 pub mod navmesh;
-/// Build-time Path Lab corpus IR emitter (stdout JSONL; no LDtk dependency).
-pub mod path_lab_export;
 /// Continuous polygonal scene pack loaders.
 pub mod polygonal;
 /// Replanning and interpolated-trace pack loaders.

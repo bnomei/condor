@@ -2,8 +2,8 @@
 //!
 //! This module is the mutable document boundary for Path Lab: project/level JSON,
 //! external-level files, schema checks, patch history, and assignment resolution.
-//! Projection into Condor solver inputs lives in [`crate::projection`]; corpus
-//! export materialization lives in [`crate::corpus`].
+//! Projection into Condor solver inputs lives in [`crate::projection`]. Level
+//! contract fields stamped into corpus LDtk levels are parsed via [`crate::corpus`].
 
 mod assignment;
 mod external_level;
@@ -23,7 +23,6 @@ pub use ldtk::{
 };
 pub use patch::{DocumentPatch, PatchHistory, apply_patch, invert_patch};
 pub use schema::{SourceRevision, validate_level_value, validate_project_value};
-// re-export for corpus materialize
 
 use std::{fmt, io, path::PathBuf};
 

@@ -1,15 +1,15 @@
-//! Hard LevelContract and soft LevelMeta field contracts for generated levels.
+//! Hard LevelContract and soft LevelMeta field contracts for corpus LDtk levels.
 //!
-//! Generated levels stamp these as schema-native LDtk level fields. Unmanaged
-//! documents without `CorpusSchemaVersion` use conservative legacy inference
-//! (implemented in G3). Soft metadata is never a hard compatibility input.
+//! Committed levels stamp these as schema-native LDtk level fields. Unmanaged
+//! documents without `CorpusSchemaVersion` use conservative legacy inference.
+//! Soft metadata is never a hard compatibility input.
 
 use serde::{Deserialize, Serialize};
 
-/// Generated contract version stamped into `CorpusSchemaVersion`.
+/// Contract version stamped into `CorpusSchemaVersion`.
 pub const CORPUS_SCHEMA_VERSION: i32 = 1;
 
-/// Authored geometry representation for a generated level (IR v1: exactly one).
+/// Authored geometry representation for a corpus level (exactly one).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum ProjectedGeometryKind {
@@ -29,7 +29,7 @@ impl ProjectedGeometryKind {
     }
 }
 
-/// How agents on a generated level are executed.
+/// How agents on a level are executed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum ExecutionMode {
@@ -72,10 +72,10 @@ impl EndpointSpace {
     }
 }
 
-/// Hard run contract for a generated level (`LevelContract` fields).
+/// Hard run contract for a corpus level (`LevelContract` fields).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LevelContract {
-    /// Must equal [`CORPUS_SCHEMA_VERSION`] for generated levels.
+    /// Must equal [`CORPUS_SCHEMA_VERSION`] for contract-stamped levels.
     pub corpus_schema_version: i32,
     /// Which geometry projection the level materializes.
     pub projection_kind: ProjectedGeometryKind,
@@ -92,7 +92,7 @@ pub struct LevelContract {
 }
 
 impl LevelContract {
-    /// Returns true when this is a recognized generated-contract version.
+    /// Returns true when this is a recognized contract version.
     pub fn is_supported_version(&self) -> bool {
         self.corpus_schema_version == CORPUS_SCHEMA_VERSION
     }
@@ -117,7 +117,7 @@ pub struct LevelMeta {
     pub harness_kind: HarnessKind,
     /// Preferred Path Lab family / corpus folder name.
     pub primary_family: PrimaryFamily,
-    /// Optional recommended solver id (must exist at export; runtime Auto soft-warns).
+    /// Optional recommended solver id (runtime Auto soft-warns if missing).
     pub recommended_solver: Option<String>,
     /// Free-form notes for inspectors; never a hard gate.
     pub notes: Option<String>,

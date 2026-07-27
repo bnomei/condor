@@ -11,7 +11,7 @@
 pub mod app;
 /// Colon-command parsing (`:w`, `:set`, `:reroll-goals`, …).
 pub mod command;
-/// Corpus IR freeze, conversion registry, and LDtk materialization (export-only).
+/// Level contract / meta types stamped into committed corpus LDtk levels.
 pub mod corpus;
 /// LDtk 1.5.3 document load, validation, mutation, and Agent→Goal assignment.
 pub mod document;
