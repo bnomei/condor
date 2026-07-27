@@ -23,6 +23,7 @@ HARNESS = "condor-harness"
 BENCH = "condor-bench"
 LAB = "condor-lab"
 PATH_LAB = "condor-path-lab"
+TUI = "condor-tui"
 
 # Values are the local packages that the key may depend on. External crates do
 # not participate in this repository-layer audit.
@@ -34,9 +35,11 @@ ALLOWED_LOCAL_DEPENDENCIES = {
     NAVMESH: frozenset({CORE, GEOMETRY}),
     HARNESS: frozenset({CORE, GEOMETRY, GRID, NAVMESH}),
     BENCH: frozenset({HARNESS, CORE, GEOMETRY, GRID, NAVMESH}),
-    LAB: frozenset({BENCH}),
-    # Mutable Path Lab may call public owner crates and read-only bench labels.
-    PATH_LAB: frozenset({BENCH, GEOMETRY, GRID, NAVMESH}),
+    # Shared Ratatui chrome leaf: no local Condor package deps.
+    TUI: frozenset(),
+    LAB: frozenset({BENCH, TUI}),
+    # Mutable Path Lab may call public owner crates, bench labels, and chrome.
+    PATH_LAB: frozenset({BENCH, GEOMETRY, GRID, NAVMESH, TUI}),
 }
 
 

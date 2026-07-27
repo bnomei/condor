@@ -459,7 +459,8 @@ loops.
 `Cargo.toml`, `src/lib.rs`, `src/document/ldtk.rs`, `src/corpus/contract.rs`,
 `src/projection/`, `src/run/`, `src/tui/`, `corpus/`, `schemas/ldtk-1.5.3.json`,
 `tests/ldtk_roundtrip.rs`, `tests/solver_surface.rs`,
-`tests/condor_path_lab_tui.rs`, `tests/headless_run.rs`, and
+`tests/condor_path_lab_tui.rs`, `tests/headless_run.rs`, shared chrome in
+`tools/condor-tui`, and
 `.orchid/spec-research/algorithm-workbench-tui/07-make-specs-handoff.md`.
 
 ## Escalate when

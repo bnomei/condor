@@ -406,6 +406,31 @@ fn incompatible_solver_stays_selected_with_status_reason() {
     );
 }
 
+#[test]
+fn compatible_solver_title_renders_green() {
+    use ratatui::style::Color;
+
+    let mut app = sample_app();
+    let astar_idx = all_descriptors()
+        .iter()
+        .position(|d| d.id.0 == "grid-astar")
+        .expect("grid-astar");
+    app.solver.selected = astar_idx;
+    assert!(
+        app.selected_solver_compatible(),
+        "fixture should allow unit-cost grid-astar"
+    );
+
+    let backend = TestBackend::new(120, 40);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    terminal.draw(|frame| render(frame, &app)).expect("draw");
+    assert!(
+        buffer_has_fg(&terminal, app.solver.descriptor().title, Color::Green),
+        "compatible solver name should render green (title was {})",
+        app.solver.descriptor().title
+    );
+}
+
 /// True when `needle` appears as consecutive cell symbols with the given fg.
 ///
 /// Matches by cell index (not UTF-8 byte index) so multi-byte glyphs like `·`

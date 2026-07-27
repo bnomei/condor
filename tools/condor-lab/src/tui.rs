@@ -1,21 +1,16 @@
 //! Full-screen terminal UI for Condor Lab.
 //!
-//! Takes over stdout with raw mode and an alternate screen. Layout: section
-//! sidebar, row table, detail pane, and key-binding footer. Terminal state is
-//! restored on normal exit or via the drop guard on error. Drawing is pure over
-//! [`CondorLabApp`]; catalog data never reloads mid-session.
+//! Takes over stdout with raw mode and an alternate screen via
+//! [`condor_tui::TerminalSession`]. Layout: section sidebar, row table, detail
+//! pane, and key-binding footer. Drawing is pure over [`CondorLabApp`]; catalog
+//! data never reloads mid-session.
 
-use std::{error::Error, io, time::Duration};
+use std::{error::Error, time::Duration};
 
-use crossterm::{
-    cursor::Show,
-    event::{self, Event, KeyCode, KeyEvent, KeyEventKind},
-    execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
-};
+use condor_tui::{TerminalSession, selection_style};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::{
-    Frame, Terminal,
-    backend::{Backend, CrosstermBackend},
+    Frame,
     layout::{Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
@@ -28,30 +23,20 @@ use super::{CondorLabApp, CondorLabRow};
 
 /// Launches the read-only full-screen Condor lab UI.
 ///
-/// The terminal is restored through a drop guard so raw mode and the alternate
-/// screen are cleaned up even when drawing or event handling returns an error.
+/// The terminal is restored through [`TerminalSession`]'s Drop guard so raw mode
+/// and the alternate screen are cleaned up even when drawing or event handling
+/// returns an error.
 pub fn run_tui(mut app: CondorLabApp) -> Result<(), Box<dyn Error>> {
-    let mut restore = TerminalRestore::new();
-    let mut stdout = io::stdout();
-    enable_raw_mode()?;
-    restore.raw_mode = true;
-    execute!(stdout, EnterAlternateScreen)?;
-    restore.alternate_screen = true;
-
-    let backend = CrosstermBackend::new(stdout);
-    let mut terminal = Terminal::new(backend)?;
-    terminal.clear()?;
-    run_tui_loop(&mut terminal, &mut app)?;
-    terminal.show_cursor()?;
-
+    let mut session = TerminalSession::enter()?;
+    run_tui_loop(session.terminal_mut(), &mut app)?;
+    session.terminal_mut().show_cursor()?;
     Ok(())
 }
 
-fn run_tui_loop<B>(terminal: &mut Terminal<B>, app: &mut CondorLabApp) -> Result<(), Box<dyn Error>>
-where
-    B: Backend,
-    B::Error: Error + 'static,
-{
+fn run_tui_loop(
+    terminal: &mut ratatui::Terminal<ratatui::backend::CrosstermBackend<std::io::Stdout>>,
+    app: &mut CondorLabApp,
+) -> Result<(), Box<dyn Error>> {
     loop {
         terminal.draw(|frame| render_tui(frame, app))?;
 
@@ -60,31 +45,6 @@ where
             && handle_tui_key(app, key)
         {
             return Ok(());
-        }
-    }
-}
-
-struct TerminalRestore {
-    raw_mode: bool,
-    alternate_screen: bool,
-}
-
-impl TerminalRestore {
-    const fn new() -> Self {
-        Self {
-            raw_mode: false,
-            alternate_screen: false,
-        }
-    }
-}
-
-impl Drop for TerminalRestore {
-    fn drop(&mut self) {
-        if self.raw_mode {
-            let _ = disable_raw_mode();
-        }
-        if self.alternate_screen {
-            let _ = execute!(io::stdout(), LeaveAlternateScreen, Show);
         }
     }
 }
@@ -172,12 +132,7 @@ fn render_sidebar(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
 
     let list = List::new(items)
         .block(Block::default().title("Sections").borders(Borders::ALL))
-        .highlight_style(
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::Cyan)
-                .add_modifier(Modifier::BOLD),
-        )
+        .highlight_style(selection_style())
         .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, area, &mut state);
@@ -222,12 +177,7 @@ fn render_rows(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
         ),
     )
     .block(Block::default().title(selected_title).borders(Borders::ALL))
-    .row_highlight_style(
-        Style::default()
-            .fg(Color::Black)
-            .bg(Color::Cyan)
-            .add_modifier(Modifier::BOLD),
-    )
+    .row_highlight_style(selection_style())
     .highlight_symbol(">> ");
 
     frame.render_stateful_widget(table, area, &mut state);
@@ -247,6 +197,7 @@ fn render_detail(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
 }
 
 fn render_footer(frame: &mut Frame<'_>, area: Rect) {
+    // Product-locked footer string (weave constraint).
     let footer = Paragraph::new(Line::from(vec![
         Span::styled("Read-only", Style::default().fg(Color::Green)),
         Span::raw(" | q/Esc quit | j/k rows | h/l sections | Home/End row bounds"),

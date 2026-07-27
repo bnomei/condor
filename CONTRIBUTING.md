@@ -59,7 +59,9 @@ registry dependencies are outside this rule.
 | navmesh | core, geometry |
 | `condor-harness` | core, geometry, grid, navmesh |
 | `condor-bench` | harness, core, geometry, grid, navmesh |
-| `condor-lab` | bench only |
+| `condor-tui` | none (shared Ratatui chrome leaf) |
+| `condor-lab` | bench, condor-tui |
+| `condor-path-lab` | bench, geometry, grid, navmesh, condor-tui |
 
 The rule applies to normal, build, development, and target-specific edges. The
 only checked development exceptions are the harness and bench black-box

@@ -28,8 +28,8 @@ no-generated-output contract.
 
 ## Related
 
-`Cargo.toml`, `src/lib.rs`, `tests/condor_lab_tui.rs`, and
-`dev/condor-bench/src/solver_portfolio.rs`.
+`Cargo.toml`, `src/lib.rs`, `tests/condor_lab_tui.rs`, shared chrome in
+`tools/condor-tui`, and `dev/condor-bench/src/solver_portfolio.rs`.
 
 ## Escalate when
 

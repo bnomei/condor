@@ -202,6 +202,39 @@ fn condor_lab_tui_renders_80x24_shell() {
 }
 
 #[test]
+fn condor_lab_selection_uses_cyan_background() {
+    use ratatui::style::Color;
+
+    let model = CondorLabModel::from_catalogs().expect("lab model");
+    let app = CondorLabApp::new(model);
+    let backend = TestBackend::new(80, 24);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    terminal
+        .draw(|frame| render_tui(frame, &app))
+        .expect("draw");
+
+    let buffer = terminal.backend().buffer();
+    let area = buffer.area();
+    let mut found_cyan = false;
+    for y in 0..area.height {
+        for x in 0..area.width {
+            let cell = buffer.cell((x, y)).expect("cell");
+            if cell.style().bg == Some(Color::Cyan) {
+                found_cyan = true;
+                break;
+            }
+        }
+        if found_cyan {
+            break;
+        }
+    }
+    assert!(
+        found_cyan,
+        "selected sidebar/row highlight must use Cyan background (shared selection_style)"
+    );
+}
+
+#[test]
 fn condor_lab_tui_renders_80x24_benchmark_statuses() {
     let mut app = app_with_section("benchmark-coverage");
     app.move_next_row();

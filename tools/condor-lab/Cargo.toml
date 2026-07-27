@@ -9,8 +9,10 @@ publish = false
 
 [dependencies]
 condor-bench = { path = "../../dev/condor-bench" }
+condor-tui = { path = "../condor-tui" }
 crossterm = "0.29.0"
 ratatui = { version = "0.30.2", default-features = false, features = [
     "crossterm",
     "underline-color",
+    "layout-cache",
 ] }

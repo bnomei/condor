@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use condor_tui::{Tone, fit_width, tone_name_style};
 use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout, Rect},
@@ -12,7 +13,6 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph, Wrap},
 };
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 use crate::app::{App, Mode};
 use crate::document::{ResolvedGoal, TerrainKind};
@@ -78,13 +78,12 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("project");
-    let solver_style = if app.selected_solver_compatible() {
-        Style::default()
-            .fg(Color::Green)
-            .add_modifier(Modifier::BOLD)
+    let solver_tone = if app.selected_solver_compatible() {
+        Tone::Success
     } else {
-        Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
+        Tone::Error
     };
+    let solver_style = tone_name_style(solver_tone, true);
     let bold = Style::default().add_modifier(Modifier::BOLD);
     let title = Paragraph::new(Line::from(vec![
         Span::styled(format!("{project} / {}{dirty} · ", handle.identifier), bold),
@@ -606,15 +605,14 @@ fn render_inspector(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 )
                 .is_ok();
                 // Full registry always listed; green = runnable, red = blocked.
+                // Selection is mark/BOLD only — never lab Cyan selection_style.
                 // Long reasons stay on the status line for the selection.
-                let mut name_style = if compatible {
-                    Style::default().fg(Color::Green)
+                let tone = if compatible {
+                    Tone::Success
                 } else {
-                    Style::default().fg(Color::Red)
+                    Tone::Error
                 };
-                if selected {
-                    name_style = name_style.add_modifier(Modifier::BOLD);
-                }
+                let name_style = tone_name_style(tone, selected);
                 let title = fit_width(desc.title, list_width.saturating_sub(2));
                 lines.push(Line::from(vec![
                     Span::styled(
@@ -635,29 +633,6 @@ fn render_inspector(frame: &mut Frame<'_>, area: Rect, app: &App) {
         .block(Block::default().title("inspector").borders(Borders::ALL))
         .wrap(Wrap { trim: true });
     frame.render_widget(para, area);
-}
-
-fn fit_width(text: &str, max_width: usize) -> String {
-    if UnicodeWidthStr::width(text) <= max_width {
-        return text.to_owned();
-    }
-    if max_width == 0 {
-        return String::new();
-    }
-
-    let content_width = max_width.saturating_sub(1);
-    let mut width = 0;
-    let mut output = String::new();
-    for character in text.chars() {
-        let character_width = character.width().unwrap_or(0);
-        if width + character_width > content_width {
-            break;
-        }
-        output.push(character);
-        width += character_width;
-    }
-    output.push('…');
-    output
 }
 
 fn render_playback(frame: &mut Frame<'_>, area: Rect, app: &App) {

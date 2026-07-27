@@ -52,6 +52,7 @@ validation and public-contract policy.
 | Navmesh runtime and optional Polyanya | `crates/navmesh/AGENTS.md` |
 | Shared corpora, conformance, and opt-in oracles | `dev/condor-harness/AGENTS.md` |
 | Benchmarks, captures, reports, catalogs, local output | `dev/condor-bench/AGENTS.md` |
+| Shared Ratatui chrome (tones, keys, terminal) | `tools/condor-tui/AGENTS.md` |
 | Read-only developer catalog UI | `tools/condor-lab/AGENTS.md` |
 | Mutable LDtk Path Lab TUI | `tools/condor-path-lab/AGENTS.md` |
 

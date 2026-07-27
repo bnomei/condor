@@ -1,0 +1,18 @@
+[package]
+name = "condor-tui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Private shared Ratatui chrome helpers for Condor lab tools"
+
+[dependencies]
+crossterm = "0.29.0"
+ratatui = { version = "0.30.2", default-features = false, features = [
+    "crossterm",
+    "underline-color",
+    "layout-cache",
+] }
+unicode-width = "0.2"
