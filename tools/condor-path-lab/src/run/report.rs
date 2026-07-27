@@ -1,4 +1,8 @@
 //! Compact JSON profile projection for headless `--run`.
+//!
+//! Maps solver [`RunReport`]s into a stable stdout document ([`PROFILE_SCHEMA`])
+//! with per-level and per-agent stats but **no route polylines**. Intended for
+//! CI and scripting; diagnostics stay on stderr via the run driver.
 
 use serde::Serialize;
 
@@ -7,64 +11,91 @@ use crate::solver::{AgentOutcome, BatchRunOutcome, PathCostValue, RunReport};
 /// Schema id stamped into every headless run document.
 pub const PROFILE_SCHEMA: &str = "condor-path-lab-run/v1";
 
-/// Root document written to stdout.
+/// Root document written to stdout for one headless solve pass.
 #[derive(Debug, Clone, Serialize)]
 pub struct RunDocument {
+    /// Stable schema id ([`PROFILE_SCHEMA`]).
     pub schema: &'static str,
+    /// Resolved project path string as loaded.
     pub project: String,
+    /// Registry solver id that was dispatched.
     pub solver: String,
+    /// Per-selected-level profile rows in run order.
     pub levels: Vec<LevelProfile>,
+    /// Aggregate counters for exit-code / strict checks.
     pub summary: RunSummary,
 }
 
-/// One level's profile row.
+/// One level's compact profile row (stats only, no routes).
 #[derive(Debug, Clone, Serialize)]
 pub struct LevelProfile {
+    /// LDtk level identifier.
     pub level: String,
+    /// LDtk level iid.
     pub iid: String,
+    /// Zero-based index in the session level list.
     pub index: usize,
+    /// Batch outcome slug: `all_found`, `mixed`, `all_failed`, `skipped`, `incompatible`.
     pub outcome: String,
+    /// First error/incompatibility reason when the level did not fully succeed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Wall-clock solve time for this level in milliseconds.
     pub solve_ms: f64,
+    /// Per-agent compact stats for selected agents.
     pub agents: Vec<AgentProfile>,
+    /// MAPF makespan when the joint planner reported one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mapf_makespan: Option<usize>,
+    /// MAPF sum-of-costs when the joint planner reported one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mapf_sum_of_costs: Option<u64>,
 }
 
-/// Per-agent compact stats (no routes).
+/// Per-agent compact stats (no route polylines).
 #[derive(Debug, Clone, Serialize)]
 pub struct AgentProfile {
     /// Full LDtk entity iid.
     pub iid: String,
+    /// Outcome slug: `found`, `partial`, `fallback`, `no_path`, `error`, ….
     pub status: String,
     /// Polyline waypoint count minus one when a route exists; otherwise null.
     pub steps: Option<usize>,
     /// Solver cost when known.
     pub cost: Option<f64>,
+    /// Expansion/visit count when the solver reported one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub visits: Option<usize>,
+    /// Error detail when status is a failure class.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
 
-/// Aggregate counters across selected levels.
+/// Aggregate counters across selected levels for strict exit checks.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct RunSummary {
+    /// Number of level rows absorbed (including skipped/incompatible).
     pub levels: usize,
+    /// Levels where every selected agent found a route.
     pub all_found: usize,
+    /// Levels with a mix of found and failed agents.
     pub mixed: usize,
+    /// Levels where every selected agent failed.
     pub all_failed: usize,
+    /// Levels skipped by the driver (empty selection, etc.).
     pub skipped: usize,
+    /// Levels rejected by solver/surface compatibility.
     pub incompatible: usize,
+    /// Agents with status `found`.
     pub agents_found: usize,
+    /// Agents with status `no_path` or `error`.
     pub agents_failed: usize,
+    /// Agents with any other status (partial, fallback, …).
     pub agents_other: usize,
 }
 
 impl RunSummary {
+    /// Folds one level profile into the aggregate counters used by `--strict`.
     pub fn absorb_level(&mut self, level: &LevelProfile) {
         self.levels += 1;
         match level.outcome.as_str() {

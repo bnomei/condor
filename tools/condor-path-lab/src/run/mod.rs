@@ -1,7 +1,8 @@
 //! Headless `--run` mode: load LDtk, solve selected levels, emit compact JSON.
 //!
 //! Diagnostics go to stderr; the profile document is written only to stdout so
-//! callers can pipe or redirect cleanly.
+//! callers can pipe or redirect cleanly. Selection lives in [`select`]; the
+//! stable profile schema lives in [`report`].
 
 mod report;
 mod select;
@@ -24,19 +25,26 @@ use crate::solver::{
 
 use report::{LevelProfile, RunDocument as Doc};
 
-/// Parsed headless run request.
+/// Parsed headless run request from CLI flags.
 #[derive(Debug, Clone)]
 pub struct RunArgs {
+    /// Path to the LDtk project root (`.ldtk`).
     pub project: PathBuf,
+    /// Registry solver id (for example `grid-astar`).
     pub solver: String,
     /// Raw `--level` values (each may be comma-separated). Empty means all.
     pub levels: Vec<String>,
     /// Raw `--agent` values (each may be comma-separated). Empty means all agents.
     pub agents: Vec<String>,
+    /// Entity identifier treated as Agent (default `Agent`).
     pub agent_identifier: String,
+    /// Entity identifier treated as Goal (default `Goal`).
     pub goal_identifier: String,
+    /// Agent field holding a Goal EntityRef (default `Goal`).
     pub goal_field_identifier: String,
+    /// Optional expansion budget forwarded into solver requests.
     pub budget_expansions: Option<usize>,
+    /// Optional assignment seed for multi-goal fallback.
     pub seed: Option<u64>,
     /// Exit non-zero when any selected level is not fully solved.
     pub strict: bool,

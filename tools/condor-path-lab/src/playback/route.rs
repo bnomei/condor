@@ -1,4 +1,8 @@
 //! Route point and quality tags for returned-route playback.
+//!
+//! [`RoutePoint`] carries coordinate-space tags (grid cell, planar cell, level
+//! pixel) so the canvas can rasterize discrete and continuous solvers without
+//! guessing units. [`RouteQuality`] mirrors solver outcome variants for styling.
 
 /// Outcome tag for one Agent's returned route on the playback canvas.
 ///
@@ -6,10 +10,15 @@
 /// fallback, empty, and error agents without inventing synthetic waypoints.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RouteQuality {
+    /// Full successful route; canvas may hold at goal past the last sample.
     Found,
+    /// Incomplete route returned by an incremental/fallback surface.
     Partial,
+    /// Secondary/fallback route after primary failure.
     Fallback,
+    /// Search completed with no route.
     NoPath,
+    /// Solver or projection error for this agent.
     Error,
 }
 

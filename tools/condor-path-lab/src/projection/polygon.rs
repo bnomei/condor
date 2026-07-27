@@ -1,4 +1,8 @@
 //! Obstacle entity → polygonal scene projection.
+//!
+//! Builds a continuous [`PolygonScene`](condor_geometry::polygonal::PolygonScene)
+//! in level-pixel space from Obstacle entities and their Vertices arrays. World
+//! bounds match the level rectangle; free space is the complement of obstacles.
 
 use condor_geometry::polygonal::{Point2, Polygon, PolygonScene, WorldBounds};
 

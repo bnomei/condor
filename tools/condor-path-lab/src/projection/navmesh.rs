@@ -1,4 +1,8 @@
 //! NavCell / NavPortal entity → navmesh projection.
+//!
+//! Projects enabled NavCell polygons and NavPortal links into a validated
+//! [`Navmesh`](condor_navmesh::Navmesh) in level-pixel space. Disabled entities
+//! are skipped; portal endpoints must reference same-level cells.
 
 use std::collections::BTreeMap;
 

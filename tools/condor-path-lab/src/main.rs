@@ -1,4 +1,9 @@
 //! Condor Path Lab binary: mutable LDtk workbench and headless `--run` profiles.
+//!
+//! Resolves the project path (CLI arg, `CONDOR_PATH_LAB_WORLD`, or `./world.ldtk`),
+//! then either enters the interactive TUI or runs a non-interactive solver profile
+//! to stdout. Library logic lives in [`condor_path_lab`]; this file only owns CLI
+//! dispatch and process exit codes.
 
 use std::{env, error::Error, process::ExitCode};
 

@@ -1,4 +1,8 @@
 //! IntGrid → `condor_grid::Grid` projection.
+//!
+//! Materializes walkability and per-cell traversal costs from the active
+//! IntGrid layer and session terrain mapping. Reports `unit_cost_only` so
+//! unit-cost solvers can refuse non-uniform maps at compatibility time.
 
 use condor_grid::{Cell, Grid, GridBuilder, Point};
 
@@ -14,7 +18,9 @@ use super::ProjectionError;
 pub struct GridProjection {
     /// Condor grid with walkability and per-cell costs.
     pub grid: Grid,
+    /// Column count of the IntGrid layer.
     pub width: usize,
+    /// Row count of the IntGrid layer.
     pub height: usize,
     /// True when every walkable cell has cost 1 (uniform-cost solvers may skip weights).
     pub unit_cost_only: bool,

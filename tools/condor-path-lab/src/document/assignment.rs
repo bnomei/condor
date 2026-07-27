@@ -1,4 +1,9 @@
 //! Agent→Goal resolution: explicit EntityRef, sole goal, seeded random fallback.
+//!
+//! Builds a per-Agent [`ResolvedGoal`] map for planar execution without mutating
+//! LDtk. Prefer the Agent's Goal EntityRef when valid; otherwise sole-goal or a
+//! seeded ChaCha8 draw among Goals. Session-only identifier remaps live in
+//! [`AssignmentConfig`].
 
 use std::{collections::BTreeMap, fmt};
 
@@ -32,35 +37,34 @@ impl Default for AssignmentConfig {
 /// Resolved Goal choice or a per-Agent planar-execution error.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResolvedGoal {
+    /// Agent's Goal EntityRef points at a valid same-level Goal.
     Explicit(String),
+    /// Exactly one Goal exists on the level; used when the ref is empty.
     SoleGoal(String),
+    /// Multi-goal fallback drawn with the session seed.
     SeededRandom(String),
+    /// Agent cannot participate; see [`AssignmentError`].
     Invalid(AssignmentError),
 }
 
 /// Why an Agent cannot participate in planar execution.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AssignmentError {
+    /// Level has no Goal entities under the current identifier map.
     NoGoals,
-    DanglingRef {
-        agent_iid: String,
-        goal_iid: String,
-    },
+    /// EntityRef target is missing or not on this level.
+    DanglingRef { agent_iid: String, goal_iid: String },
+    /// EntityRef target exists but is not a Goal role.
     WrongRole {
         agent_iid: String,
         target_iid: String,
     },
-    CrossLevel {
-        agent_iid: String,
-        detail: String,
-    },
-    ArrayRef {
-        agent_iid: String,
-    },
-    InvalidField {
-        agent_iid: String,
-        detail: String,
-    },
+    /// Goal EntityRef targets a different level (unsupported).
+    CrossLevel { agent_iid: String, detail: String },
+    /// Goal field is an array EntityRef (unsupported; single ref only).
+    ArrayRef { agent_iid: String },
+    /// Goal field type or value is not a usable EntityRef.
+    InvalidField { agent_iid: String, detail: String },
 }
 
 impl fmt::Display for AssignmentError {
@@ -98,9 +102,13 @@ impl std::error::Error for AssignmentError {}
 /// Current assignment seed, resolved map, and config.
 #[derive(Debug, Clone)]
 pub struct AssignmentState {
+    /// Session-only Agent/Goal identifier mapping.
     pub config: AssignmentConfig,
+    /// Seed for multi-goal random fallback (never written to LDtk).
     pub seed: u64,
+    /// Monotonic revision bumped when resolution inputs change.
     pub revision: u64,
+    /// Per-Agent iid → resolved Goal or error.
     pub resolved: BTreeMap<String, ResolvedGoal>,
     /// When set, only these Agent iids participate in solver pair collection.
     ///

@@ -29,29 +29,30 @@ use std::{fmt, io, path::PathBuf};
 /// Document and assignment failures surfaced to the app/TUI.
 #[derive(Debug)]
 pub enum DocumentError {
-    Io {
-        path: PathBuf,
-        source: io::Error,
-    },
+    /// Filesystem read/write failure at `path`.
+    Io { path: PathBuf, source: io::Error },
+    /// JSON parse/serialize failure at `path`.
     Json {
         path: PathBuf,
         source: serde_json::Error,
     },
+    /// LDtk schema validation failed.
     Schema(String),
+    /// Project/level semantics invalid beyond schema (empty paths, bad refs, …).
     Semantic(String),
-    Version {
-        found: String,
-    },
-    MultiWorld {
-        count: usize,
-    },
-    Conflict {
-        path: PathBuf,
-        detail: String,
-    },
+    /// Unsupported `jsonVersion` (Path Lab requires `"1.5.3"`).
+    Version { found: String },
+    /// More than one explicit world; Path Lab accepts only root levels or one world.
+    MultiWorld { count: usize },
+    /// On-disk revision mismatch during save (external edit race).
+    Conflict { path: PathBuf, detail: String },
+    /// Level switch blocked while another document buffer is dirty.
     DirtySwitch,
+    /// No project path resolved for load/save.
     MissingProjectPath,
+    /// External editor launch or handshake failed.
     ExternalEditor(String),
+    /// Agent→Goal assignment could not resolve a participant.
     Assignment(AssignmentError),
 }
 

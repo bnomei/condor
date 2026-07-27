@@ -1,4 +1,8 @@
 //! Planar projections from an active LDtk surface.
+//!
+//! Turns authored IntGrid / Obstacle / NavCell data into Condor runtime inputs
+//! ([`GridProjection`], [`PolygonProjection`], [`NavmeshProjection`]). Solvers
+//! never read LDtk JSON directly—this is the sole document→domain boundary.
 
 mod grid;
 mod navmesh;
@@ -35,7 +39,9 @@ pub enum PlanarProjection {
 /// Projection failures: missing authored data versus invalid geometry/bounds.
 #[derive(Debug, Clone)]
 pub enum ProjectionError {
+    /// Required IntGrid layer, entity, field, or mapping is absent.
     MissingData(String),
+    /// Dimensions, polygon, portal link, or mesh validation failed.
     Invalid(String),
 }
 

@@ -13,8 +13,11 @@ pub const CORPUS_SCHEMA_VERSION: i32 = 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum ProjectedGeometryKind {
+    /// Discrete IntGrid → `condor_grid::Grid`.
     Grid,
+    /// Obstacle entities → continuous polygon scene.
     Polygon,
+    /// NavCell/NavPortal entities → navmesh.
     Navmesh,
 }
 
@@ -33,8 +36,11 @@ impl ProjectedGeometryKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum ExecutionMode {
+    /// One independent start→goal query per Agent.
     IndependentQueries,
+    /// Multi-agent batch sharing a common goal (flow-field style).
     SharedGoalBatch,
+    /// Joint multi-agent pathfinding (MAPF starter).
     JointMapf,
 }
 
@@ -127,10 +133,15 @@ pub struct LevelMeta {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub enum HarnessKind {
+    /// Moving AI / atlas map provenance.
     Map,
+    /// Scenario pack row provenance.
     Scenario,
+    /// Hand-authored fixture provenance.
     Fixture,
+    /// Continuous polygon scene provenance.
     Scene,
+    /// Replanning trace initial state provenance.
     TraceInitial,
 }
 
@@ -151,11 +162,17 @@ impl HarnessKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum PrimaryFamily {
+    /// Discrete grid solvers and corpus folder `grid/`.
     Grid,
+    /// Any-angle grid solvers and corpus folder `any-angle/`.
     AnyAngle,
+    /// Continuous polygon solvers and corpus folder `polygon/`.
     Polygon,
+    /// Navmesh solvers and corpus folder `navmesh/`.
     Navmesh,
+    /// Multi-agent starters and corpus folder `mapf/`.
     Mapf,
+    /// Incremental replanners and corpus folder `replanning/`.
     Replanning,
 }
 

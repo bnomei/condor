@@ -1,4 +1,10 @@
 //! LDtk project session: world resolution, active surface, and atomic save.
+//!
+//! [`WorldSession`] is the mutable document root for Path Lab: one resolved
+//! process-world (implicit root levels or sole explicit world), level handles
+//! (embedded or external), the active IntGrid surface, patch history, and
+//! assignment state. Saves are atomic and revision-checked so concurrent disk
+//! edits fail closed instead of silently overwriting.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -21,16 +27,27 @@ use super::{
 /// How the one process-world was resolved from the project.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorldScope {
+    /// Project uses root `levels` without an explicit multi-world layout.
     ImplicitRootLevels,
-    SoleExplicitWorld { iid: String, identifier: String },
+    /// Exactly one explicit world was selected as the process world.
+    SoleExplicitWorld {
+        /// World iid.
+        iid: String,
+        /// World identifier string.
+        identifier: String,
+    },
 }
 
 /// Storage ownership for a level under the resolved world.
 #[derive(Debug, Clone)]
 pub enum LevelStorage {
+    /// Level JSON lives inside the root `.ldtk` project.
     Embedded,
+    /// Level body is an external `.ldtkl` with its own revision stamp.
     External {
+        /// Absolute path to the external level file.
         path: PathBuf,
+        /// Captured revision for conflict detection on save.
         revision: SourceRevision,
     },
 }
@@ -38,9 +55,13 @@ pub enum LevelStorage {
 /// Handle to one level under the session world.
 #[derive(Debug, Clone)]
 pub struct LevelHandle {
+    /// LDtk level identifier.
     pub identifier: String,
+    /// LDtk level iid.
     pub iid: String,
+    /// LDtk numeric uid.
     pub uid: i64,
+    /// Embedded vs external storage for this level's body.
     pub storage: LevelStorage,
     /// JSON pointer to this level's embedded/header row in the root project.
     ///
@@ -52,8 +73,11 @@ pub struct LevelHandle {
 /// RGB color from an IntGrid definition or level background.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rgb {
+    /// Red channel 0..=255.
     pub r: u8,
+    /// Green channel 0..=255.
     pub g: u8,
+    /// Blue channel 0..=255.
     pub b: u8,
 }
 
@@ -81,8 +105,15 @@ impl Rgb {
 /// Semantic class for one IntGrid value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TerrainKind {
+    /// Impassable cell for discrete grid projection.
     Blocked,
-    Walkable { height: u32, cost: u32 },
+    /// Passable cell with optional height band and positive traversal cost.
+    Walkable {
+        /// Authored height band (0 when unset).
+        height: u32,
+        /// Positive per-cell traversal cost for weighted solvers.
+        cost: u32,
+    },
 }
 
 /// Authored IntGrid value definition: optional identifier, LDtk color, and
@@ -94,8 +125,11 @@ pub enum TerrainKind {
 /// the corpus convention that a bare positive IntGrid value is its walk cost.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TerrainClass {
+    /// Optional LDtk IntGrid value identifier used for auto terrain derivation.
     pub identifier: Option<String>,
+    /// Layer-def color used for heat-tint rendering.
     pub color: Rgb,
+    /// Resolved walkability/cost semantics for projection.
     pub kind: TerrainKind,
 }
 
@@ -338,8 +372,13 @@ pub struct WorldSession {
 /// cross-owner patches refuse while dirty (`DocumentError::DirtySwitch`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DirtyOwner {
+    /// Unsaved edits belong to the root `.ldtk` project (embedded levels).
     Root,
-    External { level_iid: String },
+    /// Unsaved edits belong to one external `.ldtkl` level body.
+    External {
+        /// Level iid whose external file is dirty.
+        level_iid: String,
+    },
 }
 
 /// Resolves startup path: positional → `CONDOR_PATH_LAB_WORLD` → `./world.ldtk`.

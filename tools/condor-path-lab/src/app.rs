@@ -1,4 +1,9 @@
 //! Application state: modes, workspace, solver session, and playback.
+//!
+//! Owns the Path Lab mode machine ([`Mode`]), transient TUI workspace (cursor,
+//! selection, edit buffers), and glue that applies colon commands, patches the
+//! LDtk document, and re-runs the active planar solver. Durable authored data
+//! stays in [`crate::document`]; returned routes live in [`crate::playback`].
 
 use std::collections::BTreeMap;
 use std::path::Path;

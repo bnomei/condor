@@ -1,4 +1,9 @@
 //! External `.ldtkl` path canonicalization and loading.
+//!
+//! Resolves `externalRelPath` relative to the project directory with hard escape
+//! guards (no absolute paths, no `..`), validates level JSON against the vendored
+//! LDtk 1.5.3 schema, and returns bytes plus a [`SourceRevision`] for conflict
+//! detection on save.
 
 use std::{
     fs,

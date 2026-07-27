@@ -1,4 +1,8 @@
 //! Narrow LDtk pointer patches with undo/redo history.
+//!
+//! Each [`DocumentPatch`] is a reversible semantic edit (IntGrid cell, entity
+//! move/field, Agent→Goal ref) applied against the preserved JSON tree. The
+//! history stack drives interactive undo/redo without rewriting whole levels.
 
 use serde_json::{Value, json};
 
@@ -7,6 +11,7 @@ use super::ldtk::FieldView;
 /// Supported semantic patches against the preserved JSON tree.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DocumentPatch {
+    /// Replace one IntGrid CSV cell value (walkability/cost authoring).
     SetIntGridCell {
         level_pointer: String,
         layer_iid: String,
@@ -14,6 +19,7 @@ pub enum DocumentPatch {
         old: i64,
         new: i64,
     },
+    /// Move an entity in pixel and grid coordinates together.
     MoveEntity {
         level_pointer: String,
         entity_iid: String,
@@ -22,6 +28,7 @@ pub enum DocumentPatch {
         old_grid: (i64, i64),
         new_grid: (i64, i64),
     },
+    /// Set a supported scalar entity field plus matching `realEditorValues`.
     SetEntityField {
         level_pointer: String,
         entity_iid: String,
@@ -31,6 +38,7 @@ pub enum DocumentPatch {
         old_editor: Value,
         new_editor: Value,
     },
+    /// Set or clear an Agent→Goal EntityRef field pair.
     SetAgentGoalRef {
         level_pointer: String,
         agent_iid: String,

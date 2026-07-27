@@ -33,9 +33,13 @@ use condor_core::Point2;
 /// Quality class for a certified result, including explicit NoPath.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CertifiedQuality {
+    /// Feasible s→g path with a finite goal-cost upper bound claim.
     Found,
+    /// Path witness exists but is not a full goal-feasible certificate.
     PartialPath,
+    /// Secondary/fallback witness after primary certification failed.
     Fallback,
+    /// No path witness; no finite goal-cost upper bound.
     NoPath,
 }
 

@@ -1,4 +1,8 @@
 //! Seekable multi-agent route timeline.
+//!
+//! [`RouteTimeline`] normalizes a batch solver report into per-Agent samples and
+//! a shared turn scrubber; [`PlaybackState`] owns pause/play, speed, and wall-time
+//! tick accumulation for the TUI.
 
 use std::collections::BTreeMap;
 
@@ -119,7 +123,9 @@ impl RouteTimeline {
 /// Whether the playback turn clock is advancing on wall-time ticks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TurnClock {
+    /// Wall-time ticks do not advance the scrubber.
     Paused,
+    /// Wall-time ticks advance turns at the current speed.
     Playing,
 }
 
@@ -129,11 +135,17 @@ pub enum TurnClock {
 /// Loading or clearing a timeline always pauses and resets the turn to 0.
 #[derive(Debug, Clone)]
 pub struct PlaybackState {
+    /// Active multi-agent timeline, if a solve has been loaded.
     pub timeline: Option<RouteTimeline>,
+    /// Current scrubber turn (0 ..= timeline.final_turn).
     pub turn: usize,
+    /// Pause / play state for wall-time advancement.
     pub clock: TurnClock,
+    /// Playback speed multiplier (1.0 = nominal 4 turns/second).
     pub speed: f32,
+    /// When true, keyboard focus is on the timeline scrubber chrome.
     pub timeline_focused: bool,
+    /// Accumulated wall-time milliseconds toward the next turn step.
     pub accum_ms: f64,
 }
 

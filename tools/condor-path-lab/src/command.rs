@@ -1,4 +1,8 @@
 //! Colon-command parsing for Path Lab (`:w`, `:reroll-goals`, …).
+//!
+//! Turns a raw command-line buffer into a typed [`Command`] for the app mode
+//! machine. Commands mutate the session or document only through the app layer;
+//! this module stays pure parse → enum with no filesystem side effects.
 
 /// Parsed colon-command after optional leading `:` is stripped.
 #[derive(Debug, Clone, PartialEq, Eq)]

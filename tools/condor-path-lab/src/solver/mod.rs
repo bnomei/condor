@@ -145,7 +145,9 @@ impl CostUnit {
 /// Path cost as either an integer (grid/MAPF) or float (any-angle/geometry).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PathCostValue {
+    /// Discrete hop/traversal cost from grid or MAPF surfaces.
     Int(u64),
+    /// Continuous Euclidean (or similar) length from geometry surfaces.
     Float(f64),
 }
 
@@ -288,7 +290,9 @@ pub enum BatchRunOutcome {
 /// [`RunReport::to_timeline`].
 #[derive(Debug, Clone)]
 pub struct RunReport {
+    /// Registry solver that produced this report.
     pub solver: SolverId,
+    /// Aggregate batch outcome across selected agents.
     pub outcome: BatchRunOutcome,
     /// Agent entity iid → outcome for every participant considered in the batch.
     pub agents: BTreeMap<String, AgentOutcome>,
@@ -311,6 +315,7 @@ pub struct RunReport {
     pub mapf_sum_of_costs: Option<u64>,
     /// True when the MAPF starter failed or returned only a partial plan.
     pub mapf_failed: bool,
+    /// Optional MAPF failure detail for status chrome and profiles.
     pub mapf_failure_reason: Option<String>,
     /// Authored starts that remain visible for MAPF participants absent from a
     /// failed partial plan. These are not solver routes.
@@ -461,8 +466,10 @@ pub struct SolverSession {
 /// Whether the user pinned a solver or Auto should re-pick on transitions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SelectionIntent {
+    /// Re-select the endorsed solver when surface/compatibility changes.
     #[default]
     Auto,
+    /// Keep the user's chosen registry id until they change it.
     UserPinned,
 }
 

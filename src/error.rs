@@ -40,41 +40,56 @@ use crate::{
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum ArtifactDataError {
+    /// Filesystem or reader I/O failure while loading pack bytes.
     #[error("I/O failure: {0}")]
     Io(#[from] std::io::Error),
+    /// Pack bytes were not valid UTF-8 text.
     #[error("invalid UTF-8: {0}")]
     Utf8(#[from] std::string::FromUtf8Error),
+    /// Integer field parse failed in a text pack format.
     #[error("invalid integer: {0}")]
     ParseInt(#[from] std::num::ParseIntError),
+    /// Floating-point field parse failed in a text pack format.
     #[error("invalid floating-point number: {0}")]
     ParseFloat(#[from] std::num::ParseFloatError),
+    /// TOML decode failed for a pack document.
     #[error("invalid TOML: {0}")]
     Toml(#[from] toml::de::Error),
+    /// JSON decode failed for a pack document.
     #[error("invalid JSON: {0}")]
     Json(#[from] serde_json::Error),
+    /// Domain grid construction rejected the decoded payload.
     #[cfg(feature = "grid")]
     #[error("grid construction failed: {0}")]
     GridBuild(#[from] GridBuildError),
+    /// Domain grid edit rejected a decoded mutation.
     #[cfg(feature = "grid")]
     #[error("grid edit failed: {0}")]
     GridEdit(#[from] GridEditError),
+    /// Domain grid search failed while materializing pack-backed work.
     #[cfg(feature = "grid")]
     #[error("grid search failed: {0}")]
     GridSearch(#[from] GridSearchError),
+    /// Continuous polygon scene validation failed.
     #[error("polygon validation failed: {0}")]
     PolygonValidation(#[from] PolygonValidationError),
+    /// Static navmesh validation failed.
     #[cfg(feature = "navmesh")]
     #[error("navmesh validation failed: {0}")]
     NavmeshValidation(#[from] NavmeshValidationError),
+    /// Dynamic navmesh overlay validation failed.
     #[cfg(feature = "navmesh")]
     #[error("dynamic navmesh validation failed: {0}")]
     DynamicNavmesh(#[from] DynamicNavmeshError),
+    /// Prepared navmesh preprocess failed after decode.
     #[cfg(feature = "navmesh")]
     #[error("prepared navmesh construction failed: {0}")]
     PreparedNavmesh(#[from] PreparedNavmeshBuildError),
+    /// Flow-field build failed for a pack-backed story/fixture.
     #[cfg(feature = "grid")]
     #[error("flow-field construction failed: {0}")]
     FlowField(#[from] FlowFieldBuildError),
+    /// Decoded payload violated a stable pack-schema contract.
     #[error(transparent)]
     Contract(Box<ArtifactContractError>),
 }
@@ -83,13 +98,21 @@ pub enum ArtifactDataError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ArtifactContractKind {
+    /// Pack format/version field is not supported by this loader.
     UnsupportedVersion,
+    /// A required schema field is absent.
     MissingRequiredField,
+    /// An identifier field is present but empty or whitespace-only.
     EmptyIdentifier,
+    /// A required collection field is empty when at least one entry is required.
     EmptyCollection,
+    /// A coordinate or index falls outside the declared map/scene bounds.
     OutOfBounds,
+    /// A reference points at a missing or foreign entity id.
     InvalidReference,
+    /// Related fields disagree (counts, dimensions, cross-links).
     InconsistentData,
+    /// A field is present but not a legal domain value.
     InvalidValue,
 }
 
@@ -97,44 +120,86 @@ pub enum ArtifactContractKind {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ArtifactContractError {
+    /// Pack format/version is not supported by this loader revision.
     #[error("unsupported {field} {value} for {artifact}")]
     UnsupportedVersion {
+        /// Logical pack/artifact name for diagnostics.
         artifact: String,
+        /// Version field key (for example `format_version`).
         field: String,
+        /// Observed unsupported value.
         value: String,
     },
+    /// Required schema field is absent from the decoded payload.
     #[error("{artifact} is missing required field {field}")]
-    MissingRequiredField { artifact: String, field: String },
+    MissingRequiredField {
+        /// Logical pack/artifact name for diagnostics.
+        artifact: String,
+        /// Missing field key.
+        field: String,
+    },
+    /// Identifier field is present but empty or whitespace-only.
     #[error("{artifact} has an empty identifier in {field}")]
-    EmptyIdentifier { artifact: String, field: String },
+    EmptyIdentifier {
+        /// Logical pack/artifact name for diagnostics.
+        artifact: String,
+        /// Offending identifier field key.
+        field: String,
+    },
+    /// Collection field is empty when the schema requires entries.
     #[error("{artifact} has an empty collection in {field}")]
-    EmptyCollection { artifact: String, field: String },
+    EmptyCollection {
+        /// Logical pack/artifact name for diagnostics.
+        artifact: String,
+        /// Empty collection field key.
+        field: String,
+    },
+    /// Index or coordinate is outside the declared map/scene bounds.
     #[error("{artifact} field {field} is out of bounds at {location:?}: {value}")]
     OutOfBounds {
+        /// Logical pack/artifact name for diagnostics.
         artifact: String,
+        /// Out-of-bounds field key.
         field: String,
+        /// Optional list/grid location within the artifact.
         location: ArtifactContractLocation,
+        /// Observed out-of-bounds value (display form).
         value: String,
     },
+    /// Reference field points at a missing or foreign entity.
     #[error("{artifact} field {field} has an invalid reference at {location:?}: {value}")]
     InvalidReference {
+        /// Logical pack/artifact name for diagnostics.
         artifact: String,
+        /// Reference field key.
         field: String,
+        /// Optional list/grid location within the artifact.
         location: ArtifactContractLocation,
+        /// Observed reference value.
         value: String,
     },
+    /// Related fields disagree (counts, dimensions, cross-links).
     #[error("{artifact} fields are inconsistent at {location:?}: {field}={value}")]
     InconsistentData {
+        /// Logical pack/artifact name for diagnostics.
         artifact: String,
+        /// Primary field involved in the inconsistency.
         field: String,
+        /// Optional list/grid location within the artifact.
         location: ArtifactContractLocation,
+        /// Summary of the inconsistent value or pairing.
         value: String,
     },
+    /// Field is present but not a legal domain value.
     #[error("{artifact} field {field} has invalid value at {location:?}: {value}")]
     InvalidValue {
+        /// Logical pack/artifact name for diagnostics.
         artifact: String,
+        /// Invalid field key.
         field: String,
+        /// Optional list/grid location within the artifact.
         location: ArtifactContractLocation,
+        /// Observed illegal value.
         value: String,
     },
 }
@@ -147,8 +212,11 @@ pub enum ArtifactContractError {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ArtifactContractLocation {
+    /// Optional collection/list index within the artifact.
     pub index: Option<usize>,
+    /// Optional map/grid row for spatial packs.
     pub row: Option<usize>,
+    /// Optional map/grid column for spatial packs.
     pub column: Option<usize>,
 }
 
@@ -290,43 +358,59 @@ impl ArtifactDataError {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum ArtifactLoadError {
+    /// Moving AI `.map`/`.scen` atlas loader surface failed.
     #[error("failed to load Moving AI atlas data: {source}")]
     Atlas {
+        /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
+    /// Grid benchmark scenario pack loader surface failed.
     #[error("failed to load benchmark scenario data: {source}")]
     Benchmark {
+        /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
+    /// Continuous polygon scene pack loader surface failed.
     #[error("failed to load polygon scene data: {source}")]
     Polygon {
+        /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
+    /// Navmesh pack loader surface failed.
     #[error("failed to load navmesh data: {source}")]
     Navmesh {
+        /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
+    /// Flow-field story/fixture pack loader surface failed.
     #[error("failed to load flow-field data: {source}")]
     FlowField {
+        /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
+    /// Multi-agent pathfinding pack loader surface failed.
     #[error("failed to load MAPF data: {source}")]
     Mapf {
+        /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
+    /// Incremental replanning pack loader surface failed.
     #[error("failed to load replanning data: {source}")]
     Replanning {
+        /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },
+    /// Any-angle benchmark pack loader surface failed.
     #[error("failed to load any-angle benchmark data: {source}")]
     AnyAngle {
+        /// Nested data/contract failure for this load.
         #[source]
         source: ArtifactDataError,
     },

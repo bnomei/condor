@@ -1,4 +1,9 @@
-//! Path Lab terminal UI: input, render, terminal guard.
+//! Path Lab terminal UI: input, render, and terminal lifecycle.
+//!
+//! Routes keys by [`crate::app::Mode`], paints the heat-tinted canvas plus
+//! inspector chrome, and owns the Ratatui alternate-screen session. Domain
+//! mutation stays in the app/document layers; this module only translates input
+//! and draws the current session snapshot.
 
 /// Mode-local keyboard handlers.
 mod input;

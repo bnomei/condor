@@ -1,4 +1,8 @@
 //! LDtk 1.5.3 schema vendoring, compatibility repairs, and source revisions.
+//!
+//! Validates project/level JSON against the checked-in schema, applies narrow
+//! compatibility repairs for known LDtk shape drift, and captures
+//! [`SourceRevision`] (len, mtime, SHA-256) so saves can detect on-disk races.
 
 use std::{
     fs,

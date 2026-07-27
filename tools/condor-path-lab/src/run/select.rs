@@ -1,4 +1,9 @@
 //! Flexible level and agent selectors for headless `--run`.
+//!
+//! Parses CLI `--level` / `--agent` specs (indices, ranges, identifiers, globs,
+//! iid prefixes) into concrete level indices and Agent iids against a loaded
+//! [`WorldSession`](crate::document::WorldSession). Failures are typed
+//! [`SelectError`]s for the run driver.
 
 use std::collections::BTreeSet;
 
