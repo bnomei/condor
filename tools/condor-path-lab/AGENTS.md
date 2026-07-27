@@ -41,17 +41,244 @@ may come from `condor-bench`.
 - Do not dump keymaps or shortcut tables into this guide; the in-app help
   overlay and footer own operator bindings.
 
-## Corpus input
+## Corpus trees
 
-Committed LDtk projects under `corpus/` (one world per family folder) are the
-sole scenario handoff for demos and headless runs. Families:
+Committed LDtk under `corpus/<family>/` is the durable scenario input (no
+regeneration pipeline). Layout:
 
-`grid` | `any-angle` | `polygon` | `navmesh` | `mapf` | `replanning`
+```text
+corpus/<family>/
+  world.ldtk              # project root: defs + level headers (externalLevels)
+  levels/<id>.ldtkl       # external level bodies (layerInstances, entities)
+```
 
-Level contract / meta field types live in `src/corpus/` for loader and solver
-compatibility; they are not a second scenario format and are not a build-time
-stream. Game maps work when they carry the right layers and entity types
-(Agent/Goal by default, remappable); extra LDtk content is ignored.
+Families: `grid` | `any-angle` | `polygon` | `navmesh` | `mapf` | `replanning`.
+
+There is no per-folder README; this guide is the agent contract for those files.
+Types for optional level-field contracts live in `src/corpus/contract.rs`.
+
+---
+
+## LDtk document contract
+
+Path Lab treats LDtk **1.5.3 JSON** as the only scenario document. It is plain
+JSON (project `.ldtk` + optional external `.ldtkl`). Agents edit and inspect
+files with normal JSON tools; Path Lab is the consumer that projects a subset
+into Condor solvers. Extra layers, entities, enums, and fields are ignored.
+
+Canonical load/edit code: `src/document/` (especially `ldtk.rs`, `assignment.rs`).
+Projections: `src/projection/`. Contract field names: `src/corpus/contract.rs`.
+
+### Document topology (where things live)
+
+```text
+world.ldtk                          # project root
+├── jsonVersion = "1.5.3"           # required
+├── iid, defs, levels | worlds      # structure
+├── defs                            # definitions (schema of the project)
+│   ├── layers[]                    # IntGrid, Entities, …
+│   │   └── intGridValues[]         # value + identifier + color (terrain auto-map)
+│   ├── entities[]                  # Agent, Goal, Obstacle, NavCell, …
+│   │   └── fieldDefs[]             # Goal, CaseId, Vertices, …
+│   ├── enums[]                     # optional; corpus often stores enum-like
+│   │                               # values as plain strings on instances
+│   └── levelFields[]               # optional level-field defs (contract names)
+├── levels[]                        # implicit world: level headers at root
+│   OR worlds[0].levels[]           # sole explicit world (Path Lab allows 0 or 1)
+└── externalLevels / externalRelPath
+    └── levels/<id>.ldtkl           # body: layerInstances + entityInstances
+
+level header (in world.ldtk levels[])
+├── identifier, iid, uid, pxWid, pxHei
+├── externalRelPath                 # relative to project dir when external
+├── fieldInstances[]                # level contract + soft meta (by __identifier)
+└── layerInstances                  # null/empty when body is external
+
+level body (embedded or .ldtkl)
+├── identifier, iid, uid            # must match header when external
+└── layerInstances[]
+    ├── IntGrid: intGridCsv, __gridSize, __cWid, __cHei, pxOffset*
+    └── Entities: entityInstances[]
+        ├── __identifier, iid, px, __grid, fieldInstances[]
+        └── fieldInstances: __identifier, __type, __value
+```
+
+**World cardinality:** Path Lab opens either root `levels` (implicit world) or
+exactly one entry in `worlds[]` (sole explicit world). Multi-world projects are
+rejected. Prefer one IntGrid + one Entities layer for planar work; decorative
+layers are fine and ignored.
+
+### What Path Lab reads (API surface)
+
+| Source JSON | Path Lab use |
+| --- | --- |
+| `defs.layers` IntGrid `intGridValues` | Terrain class colors + auto identifiers |
+| Active level IntGrid `intGridCsv` + grid size/offsets | Grid projection, canvas, paint |
+| Entity instances by `__identifier` | Agents, goals, obstacles, nav cells/portals |
+| Entity `px` / `__grid` | Start/goal cell or continuous endpoints |
+| Entity `fieldInstances` | Goal refs, CaseId, PlanarX/Y, Vertices, Enabled, … |
+| Level `fieldInstances` | Optional hard contract + soft meta |
+| Everything else | Ignored (tiles, auto-layers, UI, extra entities) |
+
+Session-only remaps (not LDtk keys): entity identifier names for Agent/Goal/
+Obstacle/Nav*, Goal field name, IntGrid value→terrain overrides. Defaults below.
+
+### Definitions vs instances
+
+| Kind | Defined in | Instantiated in |
+| --- | --- | --- |
+| Layer types / IntGrid value ids | `defs.layers` | `layerInstances` on the level body |
+| Entity types + field defs | `defs.entities` | `entityInstances` on Entities layers |
+| Level field names | `defs.levelFields` (optional) | level header `fieldInstances` |
+| Enum symbols | `defs.enums` (optional) | string/enum `__value` on fields |
+
+When adapting a game map, either rename game entity types to Path Lab defaults
+or remap identifiers in the TUI / runner (`--agent-id`, etc.). Field names on
+instances must match what Path Lab looks up (or the session remap).
+
+### IntGrid terrain (grid / any-angle / MAPF / replan)
+
+Require an **authored IntGrid layer** for grid-family solvers. Present CSV values
+must resolve via:
+
+1. Auto identifiers on `defs.layers[].intGridValues[].identifier`, or
+2. Session manual mapping in the TUI (not saved to LDtk).
+
+| Identifier pattern | Meaning |
+| --- | --- |
+| *(value `0`)* | Always empty walkable (cost 1) even without a def |
+| `Blocked` | Impassable |
+| `Walkable` | Walkable height 0, cost 1 |
+| `Walkable_H{n}_C{m}` | Walkable height `n`, cost `m` (`m` ≥ 1) |
+
+Unmapped non-zero values block grid projection. Unit-cost solvers require every
+walkable present value to have cost 1.
+
+### Entity primitives (defaults)
+
+Identifiers are defaults; remappable in session.
+
+#### Agent (query start)
+
+| Field | Type | Role |
+| --- | --- | --- |
+| *(position)* | entity `px` | Start; snapped to IntGrid cell for cell-mode |
+| `Goal` | EntityRef | Preferred Goal link (same level) |
+| `CaseId` | String | Optional case grouping for batch/MAPF selection |
+| `AgentId` | String | Soft label only (not used as solver key; iid is identity) |
+| `PlanarX`, `PlanarY` | Float | Optional continuous start (any-angle / source-units) |
+
+Assignment when `Goal` is null: sole Goal on the level, else seeded random among
+Goals (session seed). Cross-level or wrong-role refs are invalid for that agent.
+
+#### Goal (query end)
+
+| Field | Type | Role |
+| --- | --- | --- |
+| *(position)* | entity `px` | Goal cell / continuous end |
+| `PlanarX`, `PlanarY` | Float | Optional continuous goal |
+
+#### Obstacle (polygon projection)
+
+| Field | Type | Role |
+| --- | --- | --- |
+| `Vertices` | Array\<Point\> (`cx`/`cy`) | ≥3 vertices; converted to level pixels via grid size + layer offset |
+
+Used when solvers need `ProjectionKind::Polygon` / polygon family.
+
+#### NavCell / NavPortal (navmesh projection)
+
+Defaults used by `project_navmesh` (often absent from older corpus trees; still
+the interface for real navmesh maps):
+
+| Entity | Field | Type | Role |
+| --- | --- | --- | --- |
+| `NavCell` | `Vertices` | Array\<Point\> | Convex cell polygon (≥3) |
+| `NavCell` | `Enabled` | Bool | Optional; default enabled |
+| `NavPortal` | `CellA`, `CellB` | EntityRef | Same-level NavCells |
+| `NavPortal` | `Left`, `Right` | Point | Portal segment endpoints |
+| `NavPortal` | `Enabled` | Bool | Optional; default enabled |
+
+### Level field contract (optional hard + soft)
+
+Corpus levels stamp these as level `fieldInstances` keyed by `__identifier`.
+**Absence is fine** for game maps: Path Lab uses legacy inference (grid if IntGrid
+authored, IndependentQueries, Cell endpoints).
+
+#### Hard contract (when `CorpusSchemaVersion` is present)
+
+Must be version `1` with all of:
+
+| Field | Type | Values / notes |
+| --- | --- | --- |
+| `CorpusSchemaVersion` | Int | `1` |
+| `ProjectionKind` | Enum/string | `Grid` \| `Polygon` \| `Navmesh` |
+| `ExecutionMode` | Enum/string | `IndependentQueries` \| `SharedGoalBatch` \| `JointMapf` |
+| `EndpointSpace` | Enum/string | `Cell` \| `GridContinuous` \| `SourceUnits` |
+| `SourceUnitsPerPixel` | Float | Optional affine; needed for SourceUnits / continuous frames |
+| `SourceOriginX`, `SourceOriginY` | Float | Optional affine origin |
+
+Hard fields drive solver compatibility (not soft ranking).
+
+#### Soft meta (never a hard gate)
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `PackId` | String | Provenance |
+| `HarnessKind` | Enum/string | `Map` \| `Scenario` \| `Fixture` \| `Scene` \| `TraceInitial` |
+| `PrimaryFamily` | String | `grid`, `any-angle`, `polygon`, `navmesh`, `mapf`, `replanning` |
+| `RecommendedSolver` | String | Registry id (e.g. `grid-astar`); Auto soft-hint only |
+| `Notes` | String | Free text |
+
+### Projection families (what a level must carry)
+
+| Family | Geometry source | Typical endpoints | Typical execution |
+| --- | --- | --- | --- |
+| Grid / MAPF / replan | Authored IntGrid + terrain map | Agent/Goal cell from `px` | IndependentQueries or JointMapf |
+| Any-angle | Same IntGrid | Prefer `PlanarX`/`PlanarY`, else cell center | IndependentQueries, GridContinuous |
+| Polygon | `Obstacle` + `Vertices` | Planar / source units | IndependentQueries |
+| Navmesh | `NavCell` / `NavPortal` | Planar / source units | IndependentQueries |
+
+A single project may mix levels of different families; each level is projected
+independently from its body + fields.
+
+### Editing rules for agents
+
+- Preserve insertion-ordered JSON (`serde_json` preserve_order); do not re-sort
+  object keys wholesale when patching.
+- Prefer patching instance fields (`fieldInstances`, `intGridCsv`, entity `px`)
+  over rewriting entire `defs` unless adding new entity/layer types.
+- External levels: keep header `identifier` / `iid` / `uid` aligned with the
+  `.ldtkl` body; paths in `externalRelPath` stay relative to the project dir.
+- Entity identity for solvers and `--agent` filters is **`iid`**, not `AgentId`.
+- EntityRef `__value` shape uses LDtk's object with at least `entityIid` (and
+  usually `layerIid` / `levelIid`); Path Lab rejects cross-level Goal refs.
+- Do not invent Condor-only keys inside LDtk; session state stays outside the file.
+- Decorative content may remain; Path Lab never requires a “minimal only” map.
+
+### Minimal game-map checklist
+
+To make an existing full-game LDtk usable without rebuilding the whole project:
+
+1. `jsonVersion` 1.5.3 (or export to 1.5.3).
+2. Single world (root levels or one explicit world).
+3. An IntGrid walkability layer **or** polygon/navmesh entity geometry for the
+   solver family you will run.
+4. Entity types (or remaps) for starts/goals: default `Agent` + `Goal`.
+5. Optional `Goal` EntityRef on each Agent; else sole/seeded assignment.
+6. Optional level contract fields if you want explicit ProjectionKind/mode.
+7. Open in TUI or `condor-path-lab … --run --solver …` to verify.
+
+### Worked identity example
+
+From corpus grid `open-64-g0`:
+
+- Level header: `identifier` = `open-64-g0`, `iid` = level uuid, body in
+  `levels/open-64-g0.ldtkl`.
+- Agents: entity `__identifier` = `Agent`, each with own `iid`, optional
+  `CaseId` / `AgentId`, `Goal` → Goal entity iid on the same level.
+- Terrain: IntGrid values `1`/`2`/`3` with identifiers `Blocked` / `Walkable` /
+  `Walkable_H1_C2` in `defs.layers`.
 
 ---
 
@@ -229,9 +456,10 @@ loops.
 
 ## Related
 
-`Cargo.toml`, `src/lib.rs`, `src/run/`, `src/tui/`, `tests/ldtk_roundtrip.rs`,
-`tests/solver_surface.rs`, `tests/condor_path_lab_tui.rs`,
-`tests/headless_run.rs`, and
+`Cargo.toml`, `src/lib.rs`, `src/document/ldtk.rs`, `src/corpus/contract.rs`,
+`src/projection/`, `src/run/`, `src/tui/`, `corpus/`, `schemas/ldtk-1.5.3.json`,
+`tests/ldtk_roundtrip.rs`, `tests/solver_surface.rs`,
+`tests/condor_path_lab_tui.rs`, `tests/headless_run.rs`, and
 `.orchid/spec-research/algorithm-workbench-tui/07-make-specs-handoff.md`.
 
 ## Escalate when
