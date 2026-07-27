@@ -1421,7 +1421,7 @@ pub fn collect_pairs_for_case(
             .unwrap_or_default(),
     };
     let mut pairs = collect_pairs_all(surface, assignments);
-    pairs.retain(|(iid, _)| allowed.contains(iid));
+    pairs.retain(|(iid, _)| allowed.contains(iid) && assignments.participates(iid));
     pairs
 }
 
@@ -1429,6 +1429,9 @@ fn collect_pairs_all(surface: &ActiveSurface, assignments: &AssignmentState) -> 
     let config = &assignments.config;
     let mut out = Vec::new();
     for agent in surface.agents(config) {
+        if !assignments.participates(&agent.iid) {
+            continue;
+        }
         let resolved = assignments.resolved.get(&agent.iid);
         let pair = match resolved {
             Some(ResolvedGoal::Invalid(err)) => Err(err.to_string()),
@@ -1483,7 +1486,7 @@ fn collect_geometry_pairs_for_case(
     surface
         .agents(&assignments.config)
         .into_iter()
-        .filter(|agent| allowed.contains(&agent.iid))
+        .filter(|agent| allowed.contains(&agent.iid) && assignments.participates(&agent.iid))
         .map(|agent| {
             let pair = match assignments.resolved.get(&agent.iid) {
                 Some(ResolvedGoal::Invalid(err)) => Err(err.to_string()),
@@ -1523,6 +1526,7 @@ fn error_report_for_agents(
         agents: surface
             .agents(&assignments.config)
             .into_iter()
+            .filter(|agent| assignments.participates(&agent.iid))
             .map(|agent| {
                 (
                     agent.iid.clone(),

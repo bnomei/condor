@@ -102,6 +102,11 @@ pub struct AssignmentState {
     pub seed: u64,
     pub revision: u64,
     pub resolved: BTreeMap<String, ResolvedGoal>,
+    /// When set, only these Agent iids participate in solver pair collection.
+    ///
+    /// Used by headless `--run --agent` filters. `None` means every Agent on the
+    /// active level participates (normal TUI behaviour).
+    pub participant_filter: Option<std::collections::BTreeSet<String>>,
 }
 
 impl AssignmentState {
@@ -116,7 +121,15 @@ impl AssignmentState {
             seed,
             revision: 0,
             resolved: BTreeMap::new(),
+            participant_filter: None,
         }
+    }
+
+    /// True when `agent_iid` should participate in the current run.
+    pub fn participates(&self, agent_iid: &str) -> bool {
+        self.participant_filter
+            .as_ref()
+            .is_none_or(|filter| filter.contains(agent_iid))
     }
 }
 

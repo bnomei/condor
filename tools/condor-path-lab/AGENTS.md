@@ -45,6 +45,23 @@ sole scenario handoff. Level contract / meta field types live in `src/corpus/`
 for loader and solver compatibility; they are not a second scenario format and
 are not a build-time stream.
 
+## Headless `--run`
+
+The same binary can solve without the TUI and emit a compact JSON profile on
+**stdout** (progress on stderr):
+
+```bash
+condor-path-lab path/to/world.ldtk --run --solver grid-astar --level all
+condor-path-lab path/to/world.ldtk --run --solver grid-astar --level 0-3,open-*
+condor-path-lab path/to/world.ldtk --run --solver grid-astar --agent 426d53cb
+```
+
+Level selectors: `all` / `*`, indices, ranges (`0-3`, `0..3`, `0..=3`),
+identifiers, identifier globs (`open-*`), and level iid / unique iid prefixes.
+Agent filters use full LDtk entity iids or unique short prefixes (git-style).
+Do not write profile JSON to a path from the tool; pipe stdout if persistence is
+needed.
+
 ## Validation
 
 Use `just test-condor-path-lab` and `just clippy-condor-path-lab`. Prefer

@@ -1,14 +1,22 @@
-//! Condor Path Lab binary: mutable LDtk workbench for public planar solvers.
+//! Condor Path Lab binary: mutable LDtk workbench and headless `--run` profiles.
 
 use std::{env, error::Error, process::ExitCode};
 
-use condor_path_lab::{App, document::resolve_project_path, run_tui};
+use condor_path_lab::{
+    App,
+    document::resolve_project_path,
+    run::{RunArgs, run_and_print},
+    run_tui,
+    solver::all_descriptors,
+};
 
 const HELP: &str = "\
 condor-path-lab
 
 USAGE:
-    condor-path-lab [WORLD.LDTK]
+    condor-path-lab [WORLD.LDTK]                 interactive TUI
+    condor-path-lab [WORLD.LDTK] --run --solver <id> [options]
+    condor-path-lab --list-solvers
     condor-path-lab --help
 
 Resolves the project path from, in order:
@@ -16,13 +24,32 @@ Resolves the project path from, in order:
   2. CONDOR_PATH_LAB_WORLD
   3. ./world.ldtk
 
+HEADLESS RUN:
+    --run                    solve without TUI; write compact JSON profile to stdout
+    --solver <id>            registry solver id (required with --run)
+    --level <spec>           level filter (repeatable / comma-separated); default: all
+                             specs: all | * | INDEX | START-END | START..END | START..=END
+                                    | IDENTIFIER | IDENT*GLOB | level-iid-or-prefix
+    --agent <iid>            agent filter (repeatable / comma-separated); full iid or
+                             unique prefix (case-insensitive, dashes optional)
+    --agent-id <name>        Agent entity identifier (default: Agent)
+    --goal-id <name>         Goal entity identifier (default: Goal)
+    --goal-field <name>      Goal EntityRef field on Agent (default: Goal)
+    --budget <n>             optional expansion budget
+    --seed <n>               assignment seed for multi-goal fallback
+    --strict                 exit 1 unless every selected level is all_found (skips ok)
+
+Diagnostics and progress go to stderr. Pipe stdout to save the JSON profile:
+    condor-path-lab map.ldtk --run --solver grid-astar --level 0-3 > profile.json
+
 OPTIONS:
-    -h, --help   Print this help
+    --list-solvers           print registry solver ids and exit
+    -h, --help               print this help
 ";
 
 fn main() -> ExitCode {
     match run(env::args().skip(1)) {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(code) => code,
         Err(error) => {
             eprintln!("{error}");
             ExitCode::from(2)
@@ -30,25 +57,136 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(args: impl IntoIterator<Item = String>) -> Result<(), Box<dyn Error>> {
-    let args = args.into_iter().collect::<Vec<_>>();
+fn run(args: impl IntoIterator<Item = String>) -> Result<ExitCode, Box<dyn Error>> {
+    let args: Vec<String> = args.into_iter().collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        print!("{HELP}");
+        return Ok(ExitCode::SUCCESS);
+    }
+    if args.iter().any(|a| a == "--list-solvers") {
+        for desc in all_descriptors() {
+            println!("{}  {}", desc.id.0, desc.title);
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
+
+    if args.iter().any(|a| a == "--run") {
+        let run_args = parse_run_args(&args)?;
+        let ok = run_and_print(&run_args)?;
+        return Ok(if ok {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::from(1)
+        });
+    }
+
+    // Interactive TUI path (legacy positional-only parsing).
     match args.as_slice() {
         [] => {
             let path = resolve_project_path(None)?;
             let app = App::open(path)?;
             run_tui(app)?;
-            Ok(())
-        }
-        [flag] if flag == "--help" || flag == "-h" => {
-            print!("{HELP}");
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
         [path] if !path.starts_with('-') => {
             let path = resolve_project_path(Some(path.as_str()))?;
             let app = App::open(path)?;
             run_tui(app)?;
-            Ok(())
+            Ok(ExitCode::SUCCESS)
         }
         _ => Err(format!("unknown arguments: {}\n\n{HELP}", args.join(" ")).into()),
     }
+}
+
+fn parse_run_args(args: &[String]) -> Result<RunArgs, Box<dyn Error>> {
+    let mut project: Option<String> = None;
+    let mut run = RunArgs::default();
+    let mut i = 0;
+    while i < args.len() {
+        let arg = &args[i];
+        match arg.as_str() {
+            "--run" => {}
+            "--strict" => run.strict = true,
+            "--solver" => {
+                i += 1;
+                run.solver = args.get(i).ok_or("--solver requires a value")?.clone();
+            }
+            flag if flag.starts_with("--solver=") => {
+                run.solver = flag.trim_start_matches("--solver=").to_string();
+            }
+            "--level" => {
+                i += 1;
+                run.levels
+                    .push(args.get(i).ok_or("--level requires a value")?.clone());
+            }
+            flag if flag.starts_with("--level=") => {
+                run.levels
+                    .push(flag.trim_start_matches("--level=").to_string());
+            }
+            "--agent" => {
+                i += 1;
+                run.agents
+                    .push(args.get(i).ok_or("--agent requires a value")?.clone());
+            }
+            flag if flag.starts_with("--agent=") => {
+                run.agents
+                    .push(flag.trim_start_matches("--agent=").to_string());
+            }
+            "--agent-id" => {
+                i += 1;
+                run.agent_identifier = args.get(i).ok_or("--agent-id requires a value")?.clone();
+            }
+            flag if flag.starts_with("--agent-id=") => {
+                run.agent_identifier = flag.trim_start_matches("--agent-id=").to_string();
+            }
+            "--goal-id" => {
+                i += 1;
+                run.goal_identifier = args.get(i).ok_or("--goal-id requires a value")?.clone();
+            }
+            flag if flag.starts_with("--goal-id=") => {
+                run.goal_identifier = flag.trim_start_matches("--goal-id=").to_string();
+            }
+            "--goal-field" => {
+                i += 1;
+                run.goal_field_identifier =
+                    args.get(i).ok_or("--goal-field requires a value")?.clone();
+            }
+            flag if flag.starts_with("--goal-field=") => {
+                run.goal_field_identifier = flag.trim_start_matches("--goal-field=").to_string();
+            }
+            "--budget" => {
+                i += 1;
+                let raw = args.get(i).ok_or("--budget requires a value")?;
+                run.budget_expansions = Some(raw.parse()?);
+            }
+            flag if flag.starts_with("--budget=") => {
+                run.budget_expansions = Some(flag.trim_start_matches("--budget=").parse()?);
+            }
+            "--seed" => {
+                i += 1;
+                let raw = args.get(i).ok_or("--seed requires a value")?;
+                run.seed = Some(raw.parse()?);
+            }
+            flag if flag.starts_with("--seed=") => {
+                run.seed = Some(flag.trim_start_matches("--seed=").parse()?);
+            }
+            flag if flag.starts_with('-') => {
+                return Err(format!("unknown flag: {flag}\n\n{HELP}").into());
+            }
+            path => {
+                if project.is_some() {
+                    return Err(format!("multiple project paths: {path}").into());
+                }
+                project = Some(path.to_string());
+            }
+        }
+        i += 1;
+    }
+
+    if run.solver.is_empty() {
+        return Err(format!("--run requires --solver <id>\n\n{HELP}").into());
+    }
+
+    run.project = resolve_project_path(project.as_deref())?;
+    Ok(run)
 }

@@ -19,6 +19,8 @@ pub mod document;
 pub mod playback;
 /// Project LDtk levels into grid / polygon / navmesh solver inputs.
 pub mod projection;
+/// Headless `--run` mode: level/agent selectors and compact JSON profiles.
+pub mod run;
 /// Public planar solver registry, batch runs, and compatibility gates.
 pub mod solver;
 /// Ratatui terminal UI: input routing, frame render, terminal lifecycle.
@@ -30,6 +32,7 @@ pub use document::{
     WorldScope, WorldSession, resolve_project_path,
 };
 pub use playback::{PlaybackState, RoutePoint, RouteTimeline, TurnClock};
+pub use run::{RunArgs, RunDocument, RunResult, RunSummary, execute_run, run_and_print};
 pub use solver::{
     AgentOutcome, BatchRunOutcome, CaseSelection, CostUnit, LifecycleState, PathCostValue,
     RunReport, SelectionIntent, SolverDescriptor, SolverId, SolverRegistry, SolverSession,
