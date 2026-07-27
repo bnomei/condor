@@ -90,7 +90,8 @@ pub enum TerrainKind {
 ///
 /// Colors always come from the project layer def for heat tint. Semantic
 /// walkability/cost is resolved separately: auto identifiers
-/// (`Blocked`, `Walkable`, `Walkable_H{n}_C{m}`) or session manual overrides.
+/// (`Blocked`, `Walkable`, `Walkable_H{n}_C{m}`), session manual overrides, or
+/// the corpus convention that a bare positive IntGrid value is its walk cost.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TerrainClass {
     pub identifier: Option<String>,
@@ -107,7 +108,12 @@ pub struct IntGridValueMapping {
 }
 
 impl IntGridValueMapping {
-    /// Manual override wins; else auto identifiers / default zero; else unmapped.
+    /// Resolve an IntGrid cell value to terrain.
+    ///
+    /// Order: session manual override → empty `0` (open cost 1) → auto
+    /// identifiers on project defs → **value-as-cost** for any remaining
+    /// positive integer (weighted corpus packs stamp cost into the cell value
+    /// without always registering `Walkable_H*_C*` defs).
     pub fn resolve(&self, value: i32) -> Option<TerrainKind> {
         if let Some(kind) = self.manual.get(&value) {
             return Some(kind.clone());
@@ -115,8 +121,20 @@ impl IntGridValueMapping {
         if value == 0 {
             return Some(TerrainKind::Walkable { height: 0, cost: 1 });
         }
-        let class = self.classes.get(&value)?;
-        auto_terrain_kind(class.identifier.as_deref())
+        if let Some(class) = self.classes.get(&value)
+            && let Some(kind) = auto_terrain_kind(class.identifier.as_deref())
+        {
+            return Some(kind);
+        }
+        // In-between glue for transported harness levels: keep LDtk cells as
+        // authored; treat unmapped positive values as walkable with cost=value.
+        if value > 0 {
+            return Some(TerrainKind::Walkable {
+                height: 0,
+                cost: value as u32,
+            });
+        }
+        None
     }
 
     /// Heat-tint color for an IntGrid cell value.
@@ -135,13 +153,13 @@ impl IntGridValueMapping {
 
     /// Ensures every IntGrid value present in the layer CSV can resolve to terrain.
     ///
-    /// Incomplete mappings block grid projection and paint validation until the
-    /// session supplies auto identifiers or a manual override.
+    /// Negative values (invalid for value-as-cost) still fail closed until a
+    /// manual override exists.
     pub fn is_complete_for(&self, present: &BTreeSet<i32>) -> Result<(), String> {
         for value in present {
             if self.resolve(*value).is_none() {
                 return Err(format!(
-                    "IntGrid value {value} has no auto or manual terrain mapping"
+                    "IntGrid value {value} has no auto, manual, or value-as-cost terrain mapping"
                 ));
             }
         }
@@ -1289,7 +1307,9 @@ fn build_int_grid_mapping(
                 .and_then(|v| v.as_str())
                 .and_then(Rgb::parse_hex)
                 .unwrap_or(Rgb::new(80, 80, 80));
-            // Always keep color for heat. resolve() only accepts auto identifiers or manual.
+            // Keep color for heat. Semantic kind still comes from resolve()
+            // (auto identifiers, manual, or value-as-cost); placeholder here is
+            // only for callers that read TerrainClass.kind directly.
             let kind = auto_terrain_kind(identifier.as_deref()).unwrap_or(TerrainKind::Blocked);
             mapping.classes.insert(
                 value,
@@ -2147,6 +2167,58 @@ mod tests {
         assert_eq!(contract.endpoint_space, EndpointSpace::Cell);
         let meta = meta.expect("meta");
         assert_eq!(meta.pack_id, "scenario-pack-v0-alpha");
+    }
+
+    #[test]
+    fn value_as_cost_maps_unregistered_positive_intgrid_cells() {
+        // Weighted corpus packs stamp cost into the cell value without always
+        // registering Walkable_H*_C* defs — resolve must still project.
+        let mapping = IntGridValueMapping::default();
+        assert_eq!(
+            mapping.resolve(0),
+            Some(TerrainKind::Walkable { height: 0, cost: 1 })
+        );
+        assert_eq!(
+            mapping.resolve(4),
+            Some(TerrainKind::Walkable { height: 0, cost: 4 })
+        );
+        assert_eq!(
+            mapping.resolve(7),
+            Some(TerrainKind::Walkable { height: 0, cost: 7 })
+        );
+        assert_eq!(mapping.resolve(-1), None);
+
+        let mut with_blocked = IntGridValueMapping::default();
+        with_blocked.classes.insert(
+            1,
+            TerrainClass {
+                identifier: Some("Blocked".into()),
+                color: Rgb::new(0, 0, 0),
+                kind: TerrainKind::Blocked,
+            },
+        );
+        assert_eq!(with_blocked.resolve(1), Some(TerrainKind::Blocked));
+        // Def present but no auto identifier → still value-as-cost.
+        with_blocked.classes.insert(
+            9,
+            TerrainClass {
+                identifier: Some("RidgeBand".into()),
+                color: Rgb::new(1, 2, 3),
+                kind: TerrainKind::Blocked,
+            },
+        );
+        assert_eq!(
+            with_blocked.resolve(9),
+            Some(TerrainKind::Walkable { height: 0, cost: 9 })
+        );
+        // Manual still wins over value-as-cost.
+        with_blocked
+            .manual
+            .insert(9, TerrainKind::Walkable { height: 2, cost: 3 });
+        assert_eq!(
+            with_blocked.resolve(9),
+            Some(TerrainKind::Walkable { height: 2, cost: 3 })
+        );
     }
 
     #[test]

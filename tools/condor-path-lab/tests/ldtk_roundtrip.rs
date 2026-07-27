@@ -300,15 +300,17 @@ fn invalid_intgrid_patch_is_rejected_before_document_becomes_dirty() {
     copy_fixture_tree(&fixtures(), &tmp);
     let mut session = WorldSession::open(tmp.join("world.ldtk")).expect("open");
     let surface = session.active_surface().expect("surface");
+    // Positive undeclared values resolve as value-as-cost (weighted corpus glue).
+    // Negative values stay unmapped and must not dirty the document.
     let err = session
         .apply(DocumentPatch::SetIntGridCell {
             level_pointer: surface.level_iid,
             layer_iid: surface.int_grid_layer_iid,
             index: 0,
             old: surface.int_grid_csv[0] as i64,
-            new: 99,
+            new: -3,
         })
-        .expect_err("undeclared IntGrid value");
+        .expect_err("negative IntGrid value");
     assert!(matches!(err, DocumentError::Semantic(_)));
     assert!(!session.is_dirty());
 }

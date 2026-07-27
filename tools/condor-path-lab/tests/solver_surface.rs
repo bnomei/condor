@@ -261,6 +261,44 @@ fn unit_cost_solvers_disable_on_weighted_cells() {
 }
 
 #[test]
+fn weighted_corpus_ridge_projects_and_enables_dijkstra() {
+    // Transported harness levels use raw cost integers as IntGrid values
+    // without Walkable_H*_C* defs for every band. Value-as-cost resolve is
+    // the in-between glue so LDtk and algorithms stay untouched.
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk");
+    let mut session = WorldSession::open(path).expect("open weighted corpus");
+    let idx = session
+        .levels
+        .iter()
+        .position(|h| h.identifier == "weighted-ridge-bands-24x24")
+        .expect("ridge level");
+    session.select_level(idx).expect("select ridge");
+    let surface = session.active_surface().expect("surface");
+    surface
+        .mapping_complete()
+        .expect("value-as-cost must complete ridge mapping");
+    assert!(
+        surface.present_values.iter().any(|v| *v > 1),
+        "ridge should use non-unit cost values"
+    );
+
+    let dijkstra = all_descriptors()
+        .iter()
+        .find(|d| d.id.0 == "grid-dijkstra")
+        .expect("dijkstra");
+    descriptor_compatibility(dijkstra, &surface).expect("weighted solver on ridge");
+
+    let bfs = all_descriptors()
+        .iter()
+        .find(|d| d.id.0 == "grid-bfs")
+        .expect("bfs");
+    assert!(
+        descriptor_compatibility(bfs, &surface).is_err(),
+        "unit-cost BFS must stay disabled on weighted ridge"
+    );
+}
+
+#[test]
 fn mapf_preserves_shared_goals() {
     let session = WorldSession::open(fixtures().join("world.ldtk")).expect("open");
     let surface = session.active_surface().expect("surface");
