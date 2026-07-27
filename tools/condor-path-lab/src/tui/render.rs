@@ -54,9 +54,44 @@ pub fn render(frame: &mut Frame<'_>, app: &App) {
 }
 
 fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
-    let title = Paragraph::new(app.title_line())
-        .style(Style::default().add_modifier(Modifier::BOLD))
-        .block(Block::default().borders(Borders::ALL));
+    // Build the title as spans so the solver name can show green (runnable)
+    // or red (incompatible) without filtering the registry.
+    let handle = app.world.active_handle();
+    let dirty = if app.world.is_dirty() { " [+]" } else { "" };
+    let mode = match app.workspace.mode {
+        Mode::Normal => "NORMAL",
+        Mode::Edit => "EDIT",
+        Mode::Run => {
+            if app.playback.clock == crate::playback::TurnClock::Playing {
+                "PLAY"
+            } else {
+                "RUN"
+            }
+        }
+        Mode::Command => "COMMAND",
+        Mode::Help => "HELP",
+        Mode::Picker => "SOLVER",
+    };
+    let project = app
+        .world
+        .root_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("project");
+    let solver_style = if app.selected_solver_compatible() {
+        Style::default()
+            .fg(Color::Green)
+            .add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
+    };
+    let bold = Style::default().add_modifier(Modifier::BOLD);
+    let title = Paragraph::new(Line::from(vec![
+        Span::styled(format!("{project} / {}{dirty} · ", handle.identifier), bold),
+        Span::styled(app.solver.descriptor().title, solver_style),
+        Span::styled(format!(" · {mode} {:.1}×", app.playback.speed), bold),
+    ]))
+    .block(Block::default().borders(Borders::ALL));
     frame.render_widget(title, area);
 }
 
@@ -559,21 +594,39 @@ fn render_inspector(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 &app.world.assignment.config.agent_identifier,
                 &mut case_selection,
             );
+            let list_width = area.width.saturating_sub(2) as usize;
             for (i, desc) in all_descriptors().iter().enumerate() {
-                let mark = if i == app.solver.selected { ">" } else { " " };
-                let suffix = descriptor_compatibility_with_case(
+                let selected = i == app.solver.selected;
+                let mark = if selected { ">" } else { " " };
+                let compatible = descriptor_compatibility_with_case(
                     desc,
                     &surface,
                     &app.solver.projection_ids,
                     &case_selection,
                 )
-                .err()
-                .map(|reason| format!(" × {reason}"))
-                .unwrap_or_else(|| " ✓".into());
-                lines.push(Line::from(fit_width(
-                    &format!("{mark} {}{suffix}", desc.title),
-                    area.width.saturating_sub(2) as usize,
-                )));
+                .is_ok();
+                // Full registry always listed; green = runnable, red = blocked.
+                // Long reasons stay on the status line for the selection.
+                let mut name_style = if compatible {
+                    Style::default().fg(Color::Green)
+                } else {
+                    Style::default().fg(Color::Red)
+                };
+                if selected {
+                    name_style = name_style.add_modifier(Modifier::BOLD);
+                }
+                let title = fit_width(desc.title, list_width.saturating_sub(2));
+                lines.push(Line::from(vec![
+                    Span::styled(
+                        format!("{mark} "),
+                        if selected {
+                            Style::default().add_modifier(Modifier::BOLD)
+                        } else {
+                            Style::default()
+                        },
+                    ),
+                    Span::styled(title, name_style),
+                ]));
             }
         }
     }

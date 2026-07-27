@@ -187,14 +187,25 @@ impl App {
     }
 
     /// Opens the solver picker for the active projection.
+    ///
+    /// Every registry entry is selectable; compatibility is shown via chrome
+    /// (green/red solver name, status-line reason) rather than filtering.
     pub fn open_picker(&mut self) {
         self.workspace.mode = Mode::Picker;
-        self.workspace.status = format!(
-            "solver {}/{}: {}",
-            self.solver.selected + 1,
-            all_descriptors().len(),
-            self.solver.descriptor().id
-        );
+        self.workspace.status = match self.selected_solver_disabled_reason() {
+            Some(reason) => format!(
+                "solver {}/{}: {} · disabled: {reason}",
+                self.solver.selected + 1,
+                all_descriptors().len(),
+                self.solver.descriptor().id
+            ),
+            None => format!(
+                "solver {}/{}: {}",
+                self.solver.selected + 1,
+                all_descriptors().len(),
+                self.solver.descriptor().id
+            ),
+        };
     }
 
     /// Moves the grid cursor within the active level bounds (no-op without a
@@ -1182,24 +1193,33 @@ impl App {
         .err()
     }
 
-    /// Steps the solver session to the next compatible planar descriptor
-    /// (skips disabled ones).
+    /// True when the selected solver can run on the active surface.
+    pub fn selected_solver_compatible(&self) -> bool {
+        self.selected_solver_disabled_reason().is_none()
+    }
+
+    /// Steps the solver session by one registry entry (does not skip
+    /// incompatible descriptors).
+    ///
+    /// Incompatible selections stay selected so the operator can browse the
+    /// full list; status and chrome report whether the pick can run.
     pub fn cycle_solver(&mut self, forward: bool) {
-        let count = all_descriptors().len();
-        for _ in 0..count {
-            if forward {
-                self.solver.next();
-            } else {
-                self.solver.prev();
-            }
-            if self.selected_solver_disabled_reason().is_none() {
-                break;
-            }
+        if forward {
+            self.solver.next();
+        } else {
+            self.solver.prev();
         }
         self.workspace.status = match self.selected_solver_disabled_reason() {
-            Some(reason) => format!("solver disabled: {reason}"),
+            Some(reason) => format!(
+                "solver {}/{}: {} · disabled: {reason}",
+                self.solver.selected + 1,
+                all_descriptors().len(),
+                self.solver.descriptor().id
+            ),
             None => format!(
-                "solver: {} ({})",
+                "solver {}/{}: {} ({})",
+                self.solver.selected + 1,
+                all_descriptors().len(),
                 self.solver.descriptor().title,
                 self.solver.descriptor().id
             ),

@@ -316,7 +316,133 @@ fn registry_exposed_in_picker() {
             KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
         );
     }
+    // Fixture is uniform-cost; early registry entries remain runnable.
     assert!(app.selected_solver_disabled_reason().is_none());
+}
+
+#[test]
+fn cycle_solver_steps_one_entry_without_skipping() {
+    // Picker browses the full registry; incompatible entries stay selectable
+    // (green/red chrome + status reason) instead of being skipped.
+    let mut app = sample_app();
+    let n = all_descriptors().len();
+    app.open_picker();
+    let start = app.solver.selected;
+    for step in 1..=n {
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
+        );
+        assert_eq!(
+            app.solver.selected,
+            (start + step) % n,
+            "cycle must advance by exactly one entry each keypress"
+        );
+    }
+    assert_eq!(app.solver.selected, start);
+}
+
+#[test]
+fn incompatible_solver_stays_selected_with_status_reason() {
+    use ratatui::style::Color;
+
+    let mut app = sample_app();
+    // Weighted walkable cells disable unit-cost solvers (same class as corpus
+    // weighted maps). Session mapping is enough without a second fixture.
+    let walkable_value = {
+        let surface = app.world.active_surface().expect("surface");
+        *surface
+            .int_grid_csv
+            .iter()
+            .find(|v| matches!(surface.terrain(**v), Some(TerrainKind::Walkable { .. })))
+            .expect("walkable IntGrid value on fixture")
+    };
+    app.world
+        .set_manual_int_grid_mapping(walkable_value, TerrainKind::Walkable { height: 0, cost: 3 })
+        .expect("weighted mapping");
+
+    let n = all_descriptors().len();
+    let bfs_idx = all_descriptors()
+        .iter()
+        .position(|d| d.id.0 == "grid-bfs")
+        .expect("grid-bfs");
+    app.solver.selected = bfs_idx;
+    let reason = app
+        .selected_solver_disabled_reason()
+        .expect("unit-cost BFS should disable on weighted cells");
+    assert!(
+        reason.to_lowercase().contains("cost") || reason.contains("unit"),
+        "expected cost-semantics reason, got: {reason}"
+    );
+    assert!(!app.selected_solver_compatible());
+
+    app.open_picker();
+    assert_eq!(app.solver.selected, bfs_idx);
+    assert!(
+        app.workspace.status.contains("disabled"),
+        "status should report why: {}",
+        app.workspace.status
+    );
+
+    // j/k must not auto-skip away from the incompatible pick.
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('k'), KeyModifiers::NONE),
+    );
+    assert_eq!(app.solver.selected, (bfs_idx + n - 1) % n);
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
+    );
+    assert_eq!(app.solver.selected, bfs_idx);
+
+    let backend = TestBackend::new(120, 40);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    terminal.draw(|frame| render(frame, &app)).expect("draw");
+    assert!(
+        buffer_has_fg(&terminal, app.solver.descriptor().title, Color::Red),
+        "incompatible solver name should render red (title was {})",
+        app.solver.descriptor().title
+    );
+}
+
+/// True when `needle` appears as consecutive cell symbols with the given fg.
+///
+/// Matches by cell index (not UTF-8 byte index) so multi-byte glyphs like `·`
+/// do not shift the color lookup.
+fn buffer_has_fg(
+    terminal: &Terminal<TestBackend>,
+    needle: &str,
+    fg: ratatui::style::Color,
+) -> bool {
+    let needle_chars: Vec<char> = needle.chars().collect();
+    if needle_chars.is_empty() {
+        return false;
+    }
+    let buffer = terminal.backend().buffer();
+    let area = buffer.area();
+    for y in 0..area.height {
+        let width = area.width as usize;
+        if width < needle_chars.len() {
+            continue;
+        }
+        for start in 0..=(width - needle_chars.len()) {
+            let mut ok = true;
+            for (offset, expected) in needle_chars.iter().enumerate() {
+                let cell = buffer
+                    .cell((start as u16 + offset as u16, y))
+                    .expect("cell");
+                if cell.symbol() != expected.to_string() || cell.style().fg != Some(fg) {
+                    ok = false;
+                    break;
+                }
+            }
+            if ok {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 #[test]
