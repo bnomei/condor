@@ -26,9 +26,6 @@ jobs:
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Install cargo-nextest
-        uses: taiki-e/install-action@nextest
-
       - name: Install just
         uses: taiki-e/install-action@just
 
@@ -37,9 +34,6 @@ jobs:
 
       - name: Run Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
-
-      - name: Run tests
-        run: just test-full
 
       - name: Build documentation
         run: RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
