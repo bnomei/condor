@@ -1,5 +1,6 @@
 [package]
 name = "condor-pathfinding-geometry"
+description = "Continuous polygonal pathfinding algorithms and geometry primitives for Condor."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

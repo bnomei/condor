@@ -1,5 +1,6 @@
 [package]
 name = "condor-pathfinding-core"
+description = "Neutral cross-domain pathfinding primitives shared by Condor algorithm crates."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
