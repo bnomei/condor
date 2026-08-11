@@ -2,7 +2,6 @@
 
 [![Crates.io Version](https://img.shields.io/crates/v/condor-for-games)](https://crates.io/crates/condor-for-games)
 [![CI](https://img.shields.io/github/actions/workflow/status/bnomei/condor/ci.yml?branch=main)](https://github.com/bnomei/condor/actions/workflows/ci.yml)
-[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json&style=flat)](https://codspeed.io/bnomei/condor?utm_source=badge)
 [![Crates.io Downloads](https://img.shields.io/crates/d/condor-for-games)](https://crates.io/crates/condor-for-games)
 [![License](https://img.shields.io/github/license/bnomei/condor)](https://github.com/bnomei/condor/blob/main/LICENSE)
 [![Discord](https://flat.badgen.net/badge/discord/bnomei?color=7289da&icon=discord&label)](https://discordapp.com/users/bnomei)
