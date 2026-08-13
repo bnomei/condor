@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+step() {
+    local label="$1"
+    shift
+    printf '\n[%s] %s\n' "$(date -u +%H:%M:%S)" "$label"
+    time "$@"
+}
+
+missing_packages=()
+for package in build-essential ca-certificates curl git pkg-config; do
+    if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -Fq 'install ok installed'; then
+        missing_packages+=("$package")
+    fi
+done
+
+if ((${#missing_packages[@]})); then
+    step "Refresh apt metadata" sudo -n apt-get update
+    step "Install system packages: ${missing_packages[*]}" \
+        sudo -n apt-get install -y --no-install-recommends "${missing_packages[@]}"
+else
+    printf '[%s] System packages already installed\n' "$(date -u +%H:%M:%S)"
+fi
+
+profile_marker="# Condor orb development tools"
+if ! grep -Fqx "$profile_marker" "$HOME/.bash_profile" 2>/dev/null; then
+    cat >>"$HOME/.bash_profile" <<'EOF'
+
+# Condor orb development tools
+case ":$PATH:" in
+    *":$HOME/.cargo/bin:"*) ;;
+    *) export PATH="$HOME/.cargo/bin:$PATH" ;;
+esac
+case ":$PATH:" in
+    *":$HOME/.local/bin:"*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+EOF
+fi
+
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
+
+if ! command -v rustup >/dev/null 2>&1; then
+    rustup_installer="$(mktemp)"
+    trap 'rm -f "$rustup_installer"' EXIT
+    step "Download rustup installer" \
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o "$rustup_installer"
+    step "Install the stable Rust toolchain" \
+        sh "$rustup_installer" -y --profile minimal --default-toolchain stable --no-modify-path
+    rm -f "$rustup_installer"
+    trap - EXIT
+else
+    printf '[%s] rustup already installed\n' "$(date -u +%H:%M:%S)"
+fi
+
+if ! rustup toolchain list | grep -Eq '^stable(-[^ ]+)?[ (]'; then
+    step "Install the stable Rust toolchain" rustup toolchain install stable --profile minimal
+fi
+
+for component in rustfmt clippy; do
+    if ! rustup component list --toolchain stable | grep -Eq "^${component}-.* \(installed\)$"; then
+        step "Install Rust component: $component" rustup component add "$component" --toolchain stable
+    fi
+done
+
+if ! command -v just >/dev/null 2>&1 || ! cargo nextest --version >/dev/null 2>&1; then
+    if ! command -v cargo-binstall >/dev/null 2>&1; then
+        binstall_installer="$(mktemp)"
+        trap 'rm -f "$binstall_installer"' EXIT
+        step "Download cargo-binstall installer" \
+            curl --proto '=https' --tlsv1.2 -sSfL \
+            https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh \
+            -o "$binstall_installer"
+        step "Install cargo-binstall" bash "$binstall_installer"
+        rm -f "$binstall_installer"
+        trap - EXIT
+    fi
+
+    if ! command -v just >/dev/null 2>&1; then
+        step "Install just" cargo binstall --no-confirm just
+    fi
+    if ! cargo nextest --version >/dev/null 2>&1; then
+        step "Install cargo-nextest" cargo binstall --no-confirm cargo-nextest
+    fi
+fi
+
+if ! command -v uv >/dev/null 2>&1; then
+    uv_installer="$(mktemp)"
+    trap 'rm -f "$uv_installer"' EXIT
+    step "Download uv installer" \
+        curl --proto '=https' --tlsv1.2 -sSfL https://astral.sh/uv/install.sh -o "$uv_installer"
+    step "Install uv" env UV_INSTALL_DIR="$HOME/.local/bin" UV_NO_MODIFY_PATH=1 sh "$uv_installer"
+    rm -f "$uv_installer"
+    trap - EXIT
+fi
+
+step "Fetch locked Cargo dependencies" cargo fetch --locked
+
+printf '\nOrb setup complete: %s; %s; %s; %s\n' \
+    "$(rustc --version)" "$(just --version)" "$(cargo nextest --version)" "$(uv --version)"
