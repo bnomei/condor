@@ -25,6 +25,9 @@ target/condor/
 .frigg
 .orchid
 
+# Generated Amp orb portal metadata
+.amp/portals/*
+
 # Local design notebook. Durable project guidance belongs in the root README,
 # ARCHITECTURE.md, CONTRIBUTING.md, or the owning code.
 /docs/

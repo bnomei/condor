@@ -57,15 +57,8 @@ else
     printf '[%s] rustup already installed\n' "$(date -u +%H:%M:%S)"
 fi
 
-if ! rustup toolchain list | grep -Eq '^stable(-[^ ]+)?[ (]'; then
-    step "Install the stable Rust toolchain" rustup toolchain install stable --profile minimal
-fi
-
-for component in rustfmt clippy; do
-    if ! rustup component list --toolchain stable | grep -Eq "^${component}-.* \(installed\)$"; then
-        step "Install Rust component: $component" rustup component add "$component" --toolchain stable
-    fi
-done
+step "Reconcile the stable Rust toolchain" \
+    rustup toolchain install stable --profile minimal --component clippy --component rustfmt
 
 if ! command -v just >/dev/null 2>&1 || ! cargo nextest --version >/dev/null 2>&1; then
     if ! command -v cargo-binstall >/dev/null 2>&1; then

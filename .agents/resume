@@ -6,7 +6,7 @@ cd "$repo_root"
 
 export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 
-for command in cargo rustc rustfmt cargo-clippy just uv; do
+for command in cargo rustc rustup rustfmt cargo-clippy just uv; do
     if ! command -v "$command" >/dev/null 2>&1; then
         printf 'Missing required command after orb resume: %s (rerun .agents/setup)\n' "$command" >&2
         exit 1
