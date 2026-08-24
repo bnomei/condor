@@ -269,11 +269,17 @@ test-continuous-governance:
 clippy-continuous-governance:
     CARGO_BUILD_JOBS=2 cargo clippy -p condor-bench --test continuous_governance --all-features -- -D warnings
 
-# Final non-ignored test tier. Doctests remain a separate Cargo command because
-# cargo-nextest does not support them on stable Rust.
+# Fail-fast legacy guards. A workspace-wide run includes benchmark-capture and
+# stress binaries and can take hours or days. Validation must always use the
+# owning package/target recipes above, plus one explicitly named oracle or
+# stress route only when that evidence is required.
 test-full:
-    scripts/with-any-angle-test-lock.sh scripts/with-continuous-capture-lock.sh env CARGO_BUILD_JOBS=2 NEXTEST_TEST_THREADS=2 cargo nextest run --profile ci --workspace --all-targets --all-features
-    cargo test --workspace --doc --all-features
+    @echo "ERROR: broad test suites are disabled because they can run for hours or days." >&2
+    @echo "Use scoped testing at all times: just test-fast <target>, a package-specific test recipe, or one explicitly named oracle/stress route." >&2
+    @exit 1
+
+# Common alternate spelling retained only to reject the same unsafe request.
+test-all: test-full
 
 # Exact oracle differential evidence: one ignored test at a time, with no
 # competing test processes. Example:
@@ -315,8 +321,9 @@ bench-any-angle-promotion *criterion_args:
 bench-prepared-any-angle-promotion *criterion_args:
     CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench prepared_any_angle_promotion {{criterion_args}}
 
-# CI-equivalent quality gate. Avoid this in the normal edit loop.
-ci: format-check clippy-full test-full bench-compile
+# The former aggregate CI entrypoint is also guarded; invoke only the scoped
+# format, Clippy, test, and benchmark-compile routes that own a change.
+ci: test-full
 
 clippy-full:
     CARGO_BUILD_JOBS=2 cargo clippy --workspace --all-targets --all-features -- -D warnings

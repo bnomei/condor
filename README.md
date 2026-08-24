@@ -567,7 +567,9 @@ graphical playback.
 ## Useful Commands
 
 - Fast focused test: `just test-fast <target>`
-- Full non-ignored tests plus doctests: `just test-full`
+- Broad `just test-all`, `just test-full`, and `just ci` entrypoints are
+  intentionally disabled because workspace-wide capture/stress binaries can
+  run for hours or days; use scoped package/target recipes at all times.
 - Exact oracle differential (explicit, serial): `just test-oracle <test-name>`
 - Story stress evidence (explicit, serial): `just test-story-stress`
 - `cargo fmt --all`

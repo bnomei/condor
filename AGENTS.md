@@ -121,8 +121,11 @@ every edit.
   `navmesh_oracles` route. Keep new tests in the narrowest matching owner
   target rather than adding an auto-discovered root. Stress evidence is opt-in:
   `just test-story-stress`.
-- `cargo nextest` does not run doctests. `just test-full` and `just ci` retain
-  `cargo test --doc` as the full CI/final-validation tier.
+- `just test-all`, `just test-full`, and `just ci` exist only as fail-fast guard
+  entrypoints. Never call them: a workspace-wide run includes benchmark capture
+  and stress binaries and can run for hours or days. Always select the owning
+  package, integration-test target, or one named oracle/stress route. When
+  doctests are relevant, run only the owning package's checked-in docs recipe.
 
 ## Background-agent validation protocol
 
@@ -146,9 +149,11 @@ domain. Prepared-graph promotion slices and dense graph-growth evidence are
 opt-in through `test-any-angle-prepared-growth` and
 `test-prepared-any-angle-promotion-parity`.
 
-Do not run any of the following unless the task prompt explicitly requires it:
+Never run any of the following, even when a task asks for a “full” or “all”
+test suite; translate that request to the complete set of scoped owner routes:
 
-- `just test-full` or `just ci`;
+- `just test-all`, `just test-full`, or `just ci` (all fail immediately with
+  this warning);
 - a whole domain target other than the declared owning target;
 - `cargo test` or `cargo nextest run` without a target and filter;
 - benchmark-capture integration tests;
