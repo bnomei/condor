@@ -5,6 +5,7 @@
 
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use ratatui::widgets::{Block, BorderType, Borders};
 
 /// Fixed palette for borders, titles, labels, keys, and selection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -21,16 +22,22 @@ pub struct CondorTuiPalette {
     pub selected_bg: Color,
     /// Focused selection foreground.
     pub selected_fg: Color,
+    /// Unfocused selection background.
+    pub inactive_selected_bg: Color,
+    /// Unfocused selection foreground.
+    pub inactive_selected_fg: Color,
 }
 
 /// Process-wide default palette for Condor lab tools.
 pub const PALETTE: CondorTuiPalette = CondorTuiPalette {
     border: Color::DarkGray,
-    title: Color::Yellow,
+    title: Color::LightBlue,
     label: Color::DarkGray,
     key: Color::LightBlue,
-    selected_bg: Color::Cyan,
+    selected_bg: Color::Gray,
     selected_fg: Color::Black,
+    inactive_selected_bg: Color::DarkGray,
+    inactive_selected_fg: Color::White,
 };
 
 /// Semantic severity/role for status lines and value chips.
@@ -53,15 +60,15 @@ pub enum Tone {
 }
 
 impl Tone {
-    /// Maps tone to Condor chrome colors (Green/Red contracts for Success/Error).
+    /// Maps tones to the shared named ANSI semantic colors.
     pub const fn color(self) -> Color {
         match self {
             Self::Neutral => Color::White,
             Self::Muted => Color::DarkGray,
             Self::Accent => Color::LightCyan,
-            Self::Success => Color::Green,
+            Self::Success => Color::LightGreen,
             Self::Warning => Color::LightYellow,
-            Self::Error => Color::Red,
+            Self::Error => Color::LightRed,
             Self::Reference => Color::LightBlue,
         }
     }
@@ -167,15 +174,35 @@ pub fn mixed_line(items: Vec<(&'static str, String, Color)>) -> Line<'static> {
     Line::from(spans)
 }
 
-/// Lab list/table selection: black on cyan, bold.
+/// Active list/table selection: black on a pale neutral background, bold.
 ///
-/// Path Lab solver rows must not use this over Green/Red compatibility colors;
-/// use a mark/`BOLD` only for selection there.
+/// Semantic state remains visible through dedicated markers rather than using
+/// the selection background itself as success/error color.
 pub fn selection_style() -> Style {
     Style::default()
         .fg(PALETTE.selected_fg)
         .bg(PALETTE.selected_bg)
         .add_modifier(Modifier::BOLD)
+}
+
+/// Unfocused list/table selection using the quieter inactive background.
+pub fn inactive_selection_style() -> Style {
+    Style::default()
+        .fg(PALETTE.inactive_selected_fg)
+        .bg(PALETTE.inactive_selected_bg)
+}
+
+/// Builds a titled panel whose focus is conveyed by weight, not a new color.
+pub fn panel_block(title: impl Into<String>, focused: bool) -> Block<'static> {
+    let mut style = Style::default().fg(PALETTE.border);
+    let mut title_style = Style::default().fg(PALETTE.title);
+    let mut block = Block::default().borders(Borders::ALL).title(title.into());
+    if focused {
+        style = style.add_modifier(Modifier::BOLD);
+        title_style = title_style.add_modifier(Modifier::BOLD);
+        block = block.border_type(BorderType::Thick);
+    }
+    block.border_style(style).title_style(title_style)
 }
 
 /// Style for a solver (or similar) name under a compatibility tone.
@@ -190,17 +217,45 @@ pub fn tone_name_style(tone: Tone, selected: bool) -> Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};
 
     #[test]
-    fn success_and_error_map_to_path_lab_color_contract() {
-        assert_eq!(Tone::Success.color(), Color::Green);
-        assert_eq!(Tone::Error.color(), Color::Red);
+    fn semantic_tones_use_light_named_ansi_colors() {
+        assert_eq!(Tone::Success.color(), Color::LightGreen);
+        assert_eq!(Tone::Warning.color(), Color::LightYellow);
+        assert_eq!(Tone::Error.color(), Color::LightRed);
     }
 
     #[test]
-    fn selection_style_is_black_on_cyan() {
+    fn selection_style_is_black_on_pale_neutral() {
         let style = selection_style();
         assert_eq!(style.fg, Some(Color::Black));
-        assert_eq!(style.bg, Some(Color::Cyan));
+        assert_eq!(style.bg, Some(Color::Gray));
+    }
+
+    #[test]
+    fn inactive_selection_has_a_distinct_neutral_background() {
+        let style = inactive_selection_style();
+        assert_eq!(style.fg, Some(Color::White));
+        assert_eq!(style.bg, Some(Color::DarkGray));
+        assert_ne!(style.bg, selection_style().bg);
+    }
+
+    #[test]
+    fn focused_panel_uses_weight_for_focus() {
+        let idle = panel_block("Map", false);
+        let focused = panel_block("Map", true);
+        let area = Rect::new(0, 0, 8, 3);
+        let mut idle_buffer = Buffer::empty(area);
+        let mut focused_buffer = Buffer::empty(area);
+        idle.render(area, &mut idle_buffer);
+        focused.render(area, &mut focused_buffer);
+
+        assert_eq!(idle_buffer[(0, 0)].symbol(), "┌");
+        assert_eq!(focused_buffer[(0, 0)].symbol(), "┏");
+        assert!(!idle_buffer[(0, 0)].modifier.contains(Modifier::BOLD));
+        assert!(focused_buffer[(0, 0)].modifier.contains(Modifier::BOLD));
+        assert!(focused_buffer[(1, 0)].modifier.contains(Modifier::BOLD));
+        assert_eq!(idle_buffer[(0, 0)].fg, focused_buffer[(0, 0)].fg);
     }
 }

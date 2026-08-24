@@ -3,7 +3,7 @@
 //! Visible bindings contribute footer metadata; hidden aliases match the same
 //! command without duplicating labels.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyEventKind};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::text::Line;
@@ -71,17 +71,38 @@ pub enum KeyMatch {
     Code(KeyCode),
     /// Press only; ignores key-repeat (Windows correctness).
     Press(KeyCode),
+    /// Press or repeat with the exact modifier set.
+    ModifiedCode(KeyCode, KeyModifiers),
+    /// Press only with the exact modifier set.
+    ModifiedPress(KeyCode, KeyModifiers),
 }
 
 impl KeyMatch {
     fn matches(self, key: KeyEvent) -> bool {
         match self {
             Self::Code(code) => {
-                key.code == code && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+                key.code == code
+                    && plain_modifiers(key)
+                    && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
             }
-            Self::Press(code) => key.code == code && key.kind == KeyEventKind::Press,
+            Self::Press(code) => {
+                key.code == code && plain_modifiers(key) && key.kind == KeyEventKind::Press
+            }
+            Self::ModifiedCode(code, modifiers) => {
+                key.code == code
+                    && key.modifiers == modifiers
+                    && matches!(key.kind, KeyEventKind::Press | KeyEventKind::Repeat)
+            }
+            Self::ModifiedPress(code, modifiers) => {
+                key.code == code && key.modifiers == modifiers && key.kind == KeyEventKind::Press
+            }
         }
     }
+}
+
+fn plain_modifiers(key: KeyEvent) -> bool {
+    key.modifiers.is_empty()
+        || matches!(key.code, KeyCode::Char(_)) && key.modifiers == KeyModifiers::SHIFT
 }
 
 /// Maps a UI command variant to a key matcher and optional footer metadata.
@@ -210,5 +231,32 @@ mod tests {
         let mut repeat = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE);
         repeat.kind = KeyEventKind::Repeat;
         assert_eq!(KeyBinding::command_for(BINDINGS, repeat), None);
+    }
+
+    #[test]
+    fn plain_and_modified_bindings_do_not_overlap() {
+        const MODIFIED: &[KeyBinding<Demo>] = &[
+            KeyBinding::visible(
+                Demo::Quit,
+                "quit",
+                "Quit",
+                "q",
+                KeyMatch::Press(KeyCode::Char('q')),
+            ),
+            KeyBinding::visible(
+                Demo::Down,
+                "control-down",
+                "Control down",
+                "Ctrl-j",
+                KeyMatch::ModifiedCode(KeyCode::Char('j'), KeyModifiers::CONTROL),
+            ),
+        ];
+        let control_q = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL);
+        assert_eq!(KeyBinding::command_for(MODIFIED, control_q), None);
+        let control_j = KeyEvent::new(KeyCode::Char('j'), KeyModifiers::CONTROL);
+        assert_eq!(
+            KeyBinding::command_for(MODIFIED, control_j),
+            Some(Demo::Down)
+        );
     }
 }

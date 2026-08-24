@@ -92,7 +92,7 @@ impl RouteTimeline {
         }
     }
 
-    /// Position of an agent at `turn`, holding at final endpoint when shorter.
+    /// Position of an agent at `turn`, holding only complete routes at their goal.
     pub fn position_at(&self, agent_iid: &str, turn: usize) -> Option<RoutePoint> {
         let agent = self.agents.iter().find(|a| a.agent_iid == agent_iid)?;
         if agent.points.is_empty() {
@@ -101,14 +101,14 @@ impl RouteTimeline {
         if let Some(point) = agent.points.iter().find(|p| p.turn() == turn) {
             return Some(*point);
         }
-        // Hold at last available point when turn exceeds route length.
-        agent.points.last().copied()
+        let last = agent.points.last().copied()?;
+        (agent.hold_at_goal && turn > last.turn()).then_some(last)
     }
 
     /// Snapshot of every Agent position at `turn`, keyed by Agent iid.
     ///
-    /// Agents with empty routes are omitted; others hold at their last sample
-    /// when `turn` exceeds that Agent's path length.
+    /// Agents with empty routes are omitted. Complete routes hold at the goal;
+    /// partial and fallback routes disappear after their final returned sample.
     pub fn positions_at(&self, turn: usize) -> BTreeMap<String, RoutePoint> {
         let mut out = BTreeMap::new();
         for agent in &self.agents {
@@ -129,7 +129,7 @@ pub enum TurnClock {
     Playing,
 }
 
-/// Session playback controls: loaded timeline, current turn, speed, and focus.
+/// Session playback controls: loaded timeline, current turn, and speed.
 ///
 /// Speed multiplies the base 4 turns/second rate used by [`tick`](Self::tick).
 /// Loading or clearing a timeline always pauses and resets the turn to 0.
@@ -143,8 +143,6 @@ pub struct PlaybackState {
     pub clock: TurnClock,
     /// Playback speed multiplier (1.0 = nominal 4 turns/second).
     pub speed: f32,
-    /// When true, keyboard focus is on the timeline scrubber chrome.
-    pub timeline_focused: bool,
     /// Accumulated wall-time milliseconds toward the next turn step.
     pub accum_ms: f64,
 }
@@ -156,7 +154,6 @@ impl Default for PlaybackState {
             turn: 0,
             clock: TurnClock::Paused,
             speed: 1.0,
-            timeline_focused: false,
             accum_ms: 0.0,
         }
     }
@@ -264,5 +261,37 @@ impl PlaybackState {
             }
             self.turn += 1;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_found_routes_hold_after_their_last_sample() {
+        let timeline = RouteTimeline {
+            agents: vec![
+                AgentRoute {
+                    agent_iid: "found".into(),
+                    points: vec![RoutePoint::grid(0, 1, 2)],
+                    quality: RouteQuality::Found,
+                    hold_at_goal: true,
+                },
+                AgentRoute {
+                    agent_iid: "partial".into(),
+                    points: vec![RoutePoint::grid(0, 3, 4)],
+                    quality: RouteQuality::Partial,
+                    hold_at_goal: false,
+                },
+            ],
+            final_turn: 2,
+            ..RouteTimeline::default()
+        };
+        assert_eq!(
+            timeline.position_at("found", 2),
+            Some(RoutePoint::grid(0, 1, 2))
+        );
+        assert_eq!(timeline.position_at("partial", 2), None);
     }
 }

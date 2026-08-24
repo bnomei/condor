@@ -305,33 +305,42 @@ there is no CLI level filter on the interactive path.
 
 ### Layout surfaces
 
-One shell, always the same regions:
+One responsive shell. Wide terminals show the canvas beside the browser and
+detail panes; compact terminals show the focused pane full-body. The focus
+cycle contains only currently available panes, including Timeline only after a
+result exists.
 
 | Surface | Role |
 | --- | --- |
-| **Title** | Project file, active level id, dirty flag, selected solver name (green = runnable on this surface, red = incompatible), mode label, playback speed |
+| **Title** | Project file, active level id, dirty flag, selected solver (✓/green = runnable, ×/red = incompatible), base mode, focus, playback speed |
 | **Canvas** | Top-down heat-tinted view of the active level: IntGrid terrain, entities, optional numeric overlay, returned routes when a report exists |
-| **Inspector** | Contextual readouts for the cursor cell, selected entity, Agent→Goal assignments, last solve result, and soft benchmark-catalog labels for the selected solver |
-| **Footer** | Mode-sensitive short hints, or a **playback bar** once a route timeline exists |
-| **Status** | Operation message plus assignment summary; colon-command buffer while typing |
+| **Browser** | Stable-ID tree for levels, terrain, entities/fields, cases/assignments, every solver/setting, and result Agents/paths |
+| **Detail** | Context for the selected browser row; returned paths materialize only their visible step window |
+| **Timeline** | Returned-route scrubber and metrics; remains separate from the contextual footer |
+| **Footer** | Focus- and mode-sensitive hints generated from the same typed binding metadata as dispatch and help |
+| **Status** | Toned operation message and assignment summary; active editor text while an overlay owns input |
 
-Help mode replaces the inspector with the in-app binding/reference panel. That
-panel is authoritative for shortcuts; do not restate it here.
+Help, search, pickers, command entry, and value editors are modal overlays.
+Below `50×12` they use the whole terminal. The in-app help panel is
+authoritative for shortcuts; do not restate it here.
 
-### Modes (capabilities)
+### Modes and interaction layers
 
-Modes change what the session is allowed to do; they are not separate apps.
+Only Normal and Edit are persistent capabilities. Temporary interactions are
+overlays so closing one restores the invoking base mode and pane focus.
 
 | Mode | Capability |
 | --- | --- |
-| **Normal** | Browse the active level: move cursor/camera, switch levels, open picker/help/commands, trigger a solve with the current selection |
+| **Normal** | Browse the active level and stable project/result tree, open mnemonic pickers/help/commands, and run the selected solver |
 | **Edit** | Author supported LDtk values in place: IntGrid paint/toggle, session-only terrain remaps, entity select/move, scalar and point-array fields, Agent→Goal linking |
-| **Picker** | Browse the full public planar solver registry; every entry is listed; green/red name shows compatibility with the active surface and case selection; confirm runs that solver |
-| **Run** | Own returned-route playback: play/pause, step, jump ends, speed, reset, re-resolve |
-| **Command** | Colon commands for save/quit/discard, goal reroll, session identifier remaps, and solver settings |
-| **Help** | Read-only overlay of bindings and `:set` names; does not mutate the document |
+| **Overlays** | Help, picker/filter, browser search, command, field edit, and terrain mapping route input before base commands; `Esc` pops exactly one layer |
+| **Timeline focus** | Play/pause, step, jump, seek, speed, and rerun without introducing a separate Run mode |
 
-### What the canvas and inspector make visible
+Base-mode `Esc` leaves Edit or is a no-op in Normal; `q` is the explicit quit
+command. Selection is preserved by stable domain identity rather than row
+index across filter, expansion, level, and result projections.
+
+### What the canvas, browser, and detail panes make visible
 
 - **Terrain** from the projected IntGrid: blocked vs walkable (height/cost),
   unmapped values, and session manual overrides (not written to LDtk).
@@ -343,7 +352,7 @@ Modes change what the session is allowed to do; they are not separate apps.
   makespan / failure notes, budget-unavailable disclosure when a setting cannot
   be enforced by that public adapter.
 - **Routes**: after a successful/partial solve, polylines on the canvas and a
-  timeline the Run mode can scrub. Heat is presentation only — never written
+  focused timeline the operator can scrub. Heat is presentation only — never written
   back into the document as algorithm state.
 
 ### Session-only vs durable document
@@ -361,8 +370,8 @@ Modes change what the session is allowed to do; they are not separate apps.
   MAPF starter, polygon, navmesh — see `all_descriptors`).
 - Compatibility join considers projection, cost model, execution mode / case
   selection, endpoint space, and lifecycle prerequisites.
-- Incompatible solvers stay selectable so the human can see *why* (status +
-  red chrome); a run is refused until the surface matches.
+- Incompatible solvers stay selectable so the human can see *why* (status,
+  × marker, and error tone); a run is refused until the surface matches.
 - One active level at a time; switching levels invalidates the last report and
   playback.
 

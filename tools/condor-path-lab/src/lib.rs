@@ -38,4 +38,5 @@ pub use solver::{
     RunReport, SelectionIntent, SolverDescriptor, SolverId, SolverRegistry, SolverSession,
     all_descriptors, default_case_selection, ensure_legal_case_selection,
 };
+pub use tui::state::{BrowserNodeId, Overlay, PathFocus, PickerKind};
 pub use tui::{handle_key, render, run_tui};

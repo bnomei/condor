@@ -17,6 +17,8 @@ pub enum Command {
     Discard,
     /// Reroll Agent→Goal assignment seed for the active level.
     RerollGoals,
+    /// Suspend the TUI and open the active LDtk project in the configured editor.
+    ExternalEdit,
     /// Session-only identifier or solver-setting update: `:set <name> <value>`.
     Set { name: String, value: String },
     /// Show the in-TUI help overlay.
@@ -36,6 +38,7 @@ pub fn parse_command(input: &str) -> Command {
         "wq" | "x" => Command::WriteQuit,
         "e!" | "discard" => Command::Discard,
         "reroll-goals" => Command::RerollGoals,
+        "edit" | "external-edit" => Command::ExternalEdit,
         command if command.starts_with("set ") => {
             let mut parts = command[4..].splitn(2, char::is_whitespace);
             let Some(name) = parts.next().filter(|part| !part.is_empty()) else {
@@ -63,6 +66,7 @@ mod tests {
         assert_eq!(parse_command(":w"), Command::Write);
         assert_eq!(parse_command("reroll-goals"), Command::RerollGoals);
         assert_eq!(parse_command(":wq"), Command::WriteQuit);
+        assert_eq!(parse_command(":external-edit"), Command::ExternalEdit);
         assert_eq!(
             parse_command(":set budget 12"),
             Command::Set {

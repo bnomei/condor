@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use condor_path_lab::{
-    App, Mode,
+    App, BrowserNodeId, Mode, Overlay, PathFocus,
     command::{Command, parse_command},
     document::{DocumentPatch, TerrainKind},
     handle_key, render,
@@ -44,6 +44,21 @@ fn copied_fixture_app() -> (App, PathBuf) {
     )
 }
 
+fn rendered_text(app: &mut App, width: u16, height: u16) -> String {
+    let backend = TestBackend::new(width, height);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    terminal.draw(|frame| render(frame, app)).expect("draw");
+    let buffer = terminal.backend().buffer();
+    let mut rendered = String::new();
+    for y in 0..buffer.area().height {
+        for x in 0..buffer.area().width {
+            rendered.push_str(buffer.cell((x, y)).expect("cell").symbol());
+        }
+        rendered.push('\n');
+    }
+    rendered
+}
+
 #[test]
 fn command_parser_covers_handoff_verbs() {
     assert_eq!(parse_command(":reroll-goals"), Command::RerollGoals);
@@ -52,7 +67,7 @@ fn command_parser_covers_handoff_verbs() {
 }
 
 #[test]
-fn dirty_quit_is_refused_in_normal_run_and_command_modes() {
+fn dirty_quit_is_refused_in_normal_timeline_and_command_contexts() {
     let mut app = sample_app();
     app.enter_edit();
     handle_key(
@@ -66,14 +81,13 @@ fn dirty_quit_is_refused_in_normal_run_and_command_modes() {
         KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE)
     ));
     assert!(app.workspace.status.contains("unsaved changes"));
-    app.enter_run();
+    app.focus_timeline();
     assert!(!handle_key(
         &mut app,
         KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE)
     ));
     app.open_command();
-    app.workspace.command_buffer = "q".into();
-    assert!(!app.execute_command());
+    assert!(!app.execute_command_text("q"));
     assert!(app.world.is_dirty());
 }
 
@@ -91,8 +105,7 @@ fn failed_write_quit_keeps_dirty_memory_and_refuses_exit() {
     let mut bytes = std::fs::read(&source).expect("read external level");
     bytes.push(b' ');
     std::fs::write(&source, bytes).expect("external edit");
-    app.workspace.command_buffer = "wq".into();
-    assert!(!app.execute_command());
+    assert!(!app.execute_command_text("wq"));
     assert!(app.world.is_dirty());
     assert!(app.workspace.status.contains("save failed"));
     let _ = std::fs::remove_dir_all(dir);
@@ -157,8 +170,7 @@ fn session_commands_mutate_all_public_setting_families_and_identifier_routes() {
         "set nav-cell MeshCell",
         "set nav-portal MeshPortal",
     ] {
-        app.workspace.command_buffer = command.into();
-        assert!(!app.execute_command(), "{command}");
+        assert!(!app.execute_command_text(command), "{command}");
     }
     assert_eq!(app.solver.settings.budget_expansions, Some(17));
     assert_eq!(app.solver.settings.hpa_cluster_size, 4);
@@ -189,16 +201,17 @@ fn normal_mode_navigation_and_mode_switches() {
     assert_eq!(app.workspace.mode, Mode::Normal);
     handle_key(
         &mut app,
-        KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE),
+        KeyEvent::new(KeyCode::Char('S'), KeyModifiers::SHIFT),
     );
-    assert_eq!(app.workspace.mode, Mode::Picker);
+    assert!(matches!(app.workspace.overlay, Some(Overlay::Picker(_))));
 }
 
 #[test]
-fn run_mode_playback_controls() {
+fn timeline_focus_playback_controls() {
     let mut app = sample_app();
     app.run_selected_solver();
-    assert_eq!(app.workspace.mode, Mode::Run);
+    assert_eq!(app.workspace.mode, Mode::Normal);
+    assert_eq!(app.workspace.focus.current(), Some(&PathFocus::Timeline));
     assert!(app.solver.last_report.is_some());
     let final_turn = app.playback.final_turn();
     handle_key(
@@ -225,8 +238,7 @@ fn reroll_goals_invalidates_results_without_dirtying() {
     assert!(app.solver.last_report.is_some());
     assert!(!app.world.is_dirty());
     let seed = app.world.assignment.seed;
-    app.workspace.command_buffer = "reroll-goals".into();
-    let quit = app.execute_command();
+    let quit = app.execute_command_text("reroll-goals");
     assert!(!quit);
     assert_ne!(app.world.assignment.seed, seed);
     assert!(app.solver.last_report.is_none());
@@ -235,11 +247,13 @@ fn reroll_goals_invalidates_results_without_dirtying() {
 
 #[test]
 fn renders_on_narrow_and_wide_backends() {
-    let app = sample_app();
+    let mut app = sample_app();
     for (w, h) in [(40u16, 12u16), (120u16, 40u16)] {
         let backend = TestBackend::new(w, h);
         let mut terminal = Terminal::new(backend).expect("terminal");
-        terminal.draw(|frame| render(frame, &app)).expect("draw");
+        terminal
+            .draw(|frame| render(frame, &mut app))
+            .expect("draw");
     }
 }
 
@@ -255,7 +269,9 @@ fn unavailable_budget_disclosure_is_visible_in_rendered_result() {
 
     let backend = TestBackend::new(160, 50);
     let mut terminal = Terminal::new(backend).expect("terminal");
-    terminal.draw(|frame| render(frame, &app)).expect("draw");
+    terminal
+        .draw(|frame| render(frame, &mut app))
+        .expect("draw");
     let buffer = terminal.backend().buffer();
     let mut rendered = String::new();
     for y in 0..buffer.area().height {
@@ -296,7 +312,9 @@ fn playback_replaces_moving_agents_authored_start_glyph() {
 
     let backend = TestBackend::new(120, 40);
     let mut terminal = Terminal::new(backend).expect("terminal");
-    terminal.draw(|frame| render(frame, &app)).expect("draw");
+    terminal
+        .draw(|frame| render(frame, &mut app))
+        .expect("draw");
     let start_cell = terminal
         .backend()
         .buffer()
@@ -321,25 +339,26 @@ fn registry_exposed_in_picker() {
 }
 
 #[test]
-fn cycle_solver_steps_one_entry_without_skipping() {
-    // Picker browses the full registry; incompatible entries stay selectable
-    // (green/red chrome + status reason) instead of being skipped.
+fn solver_picker_keeps_draft_separate_until_apply() {
     let mut app = sample_app();
-    let n = all_descriptors().len();
     app.open_picker();
     let start = app.solver.selected;
-    for step in 1..=n {
+    for _ in 0..3 {
         handle_key(
             &mut app,
             KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
         );
-        assert_eq!(
-            app.solver.selected,
-            (start + step) % n,
-            "cycle must advance by exactly one entry each keypress"
-        );
     }
     assert_eq!(app.solver.selected, start);
+    let Some(Overlay::Picker(picker)) = &app.workspace.overlay else {
+        panic!("solver picker");
+    };
+    assert_eq!(
+        picker.selected_id.as_deref(),
+        Some(all_descriptors()[start + 3].id.0)
+    );
+    handle_key(&mut app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    assert_eq!(app.solver.selected, start + 3);
 }
 
 #[test]
@@ -361,7 +380,6 @@ fn incompatible_solver_stays_selected_with_status_reason() {
         .set_manual_int_grid_mapping(walkable_value, TerrainKind::Walkable { height: 0, cost: 3 })
         .expect("weighted mapping");
 
-    let n = all_descriptors().len();
     let bfs_idx = all_descriptors()
         .iter()
         .position(|d| d.id.0 == "grid-bfs")
@@ -384,12 +402,12 @@ fn incompatible_solver_stays_selected_with_status_reason() {
         app.workspace.status
     );
 
-    // j/k must not auto-skip away from the incompatible pick.
+    // j/k moves a draft and must not mutate the applied solver until Enter.
     handle_key(
         &mut app,
         KeyEvent::new(KeyCode::Char('k'), KeyModifiers::NONE),
     );
-    assert_eq!(app.solver.selected, (bfs_idx + n - 1) % n);
+    assert_eq!(app.solver.selected, bfs_idx);
     handle_key(
         &mut app,
         KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
@@ -398,9 +416,11 @@ fn incompatible_solver_stays_selected_with_status_reason() {
 
     let backend = TestBackend::new(120, 40);
     let mut terminal = Terminal::new(backend).expect("terminal");
-    terminal.draw(|frame| render(frame, &app)).expect("draw");
+    terminal
+        .draw(|frame| render(frame, &mut app))
+        .expect("draw");
     assert!(
-        buffer_has_fg(&terminal, app.solver.descriptor().title, Color::Red),
+        buffer_has_fg(&terminal, app.solver.descriptor().title, Color::LightRed),
         "incompatible solver name should render red (title was {})",
         app.solver.descriptor().title
     );
@@ -423,9 +443,11 @@ fn compatible_solver_title_renders_green() {
 
     let backend = TestBackend::new(120, 40);
     let mut terminal = Terminal::new(backend).expect("terminal");
-    terminal.draw(|frame| render(frame, &app)).expect("draw");
+    terminal
+        .draw(|frame| render(frame, &mut app))
+        .expect("draw");
     assert!(
-        buffer_has_fg(&terminal, app.solver.descriptor().title, Color::Green),
+        buffer_has_fg(&terminal, app.solver.descriptor().title, Color::LightGreen),
         "compatible solver name should render green (title was {})",
         app.solver.descriptor().title
     );
@@ -477,19 +499,13 @@ fn cursor_selects_specific_agent_then_links_goal_under_cursor() {
     let agent = surface.agents(&app.world.assignment.config)[0];
     let goal = surface.goals(&app.world.assignment.config)[1];
     app.workspace.cursor = agent.grid;
-    handle_key(
-        &mut app,
-        KeyEvent::new(KeyCode::Char('v'), KeyModifiers::NONE),
-    );
+    handle_key(&mut app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     assert_eq!(
         app.workspace.selected_entity.as_deref(),
         Some(agent.iid.as_str())
     );
     app.workspace.cursor = goal.grid;
-    handle_key(
-        &mut app,
-        KeyEvent::new(KeyCode::Char('g'), KeyModifiers::NONE),
-    );
+    app.apply_picker_selection(condor_path_lab::PickerKind::Goal, &goal.iid);
     assert!(app.world.is_dirty());
     assert!(matches!(
         app.world.assignment.resolved.get(&agent.iid),
@@ -498,15 +514,28 @@ fn cursor_selects_specific_agent_then_links_goal_under_cursor() {
 }
 
 #[test]
+fn goal_picker_stays_open_when_no_agent_is_selected() {
+    let mut app = sample_app();
+    let goal_iid = app
+        .world
+        .active_surface()
+        .expect("surface")
+        .goals(&app.world.assignment.config)[0]
+        .iid
+        .clone();
+    app.open_picker_kind(condor_path_lab::PickerKind::Goal);
+    app.apply_picker_selection(condor_path_lab::PickerKind::Goal, &goal_iid);
+    assert!(matches!(app.workspace.overlay, Some(Overlay::Picker(_))));
+    assert!(app.workspace.status.contains("select an Agent"));
+}
+
+#[test]
 fn edit_mode_moves_selected_entity_and_relative_seeks_are_usable() {
     let mut app = sample_app();
     let surface = app.world.active_surface().expect("surface");
     let agent = surface.agents(&app.world.assignment.config)[0];
     app.workspace.cursor = agent.grid;
-    handle_key(
-        &mut app,
-        KeyEvent::new(KeyCode::Char('v'), KeyModifiers::NONE),
-    );
+    handle_key(&mut app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     handle_key(
         &mut app,
         KeyEvent::new(KeyCode::Char('e'), KeyModifiers::NONE),
@@ -535,10 +564,7 @@ fn edit_mode_moves_selected_entity_and_relative_seeks_are_usable() {
 #[test]
 fn external_editor_request_is_deferred_to_terminal_owner() {
     let mut app = sample_app();
-    handle_key(
-        &mut app,
-        KeyEvent::new(KeyCode::Char('E'), KeyModifiers::NONE),
-    );
+    app.execute_command_text("external-edit");
     assert!(app.take_external_editor_request());
     assert!(!app.take_external_editor_request());
 }
@@ -554,7 +580,13 @@ fn edit_mode_manual_intgrid_mapping_is_session_only_and_clearable() {
         &mut app,
         KeyEvent::new(KeyCode::Char('m'), KeyModifiers::NONE),
     );
-    app.workspace.mapping_edit_buffer = Some("walkable 2 3".into());
+    let Some(Overlay::MappingEdit(edit)) = &mut app.workspace.overlay else {
+        panic!("mapping editor");
+    };
+    edit.edit.clear();
+    for character in "walkable 2 3".chars() {
+        edit.edit.insert(character);
+    }
     handle_key(&mut app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
     let surface = app.world.active_surface().expect("surface");
     let value = surface.int_grid_csv[0];
@@ -568,4 +600,201 @@ fn edit_mode_manual_intgrid_mapping_is_session_only_and_clearable() {
         KeyEvent::new(KeyCode::Char('M'), KeyModifiers::NONE),
     );
     assert!(!app.world.manual_int_grid_mapping.contains_key(&value));
+}
+
+#[test]
+fn escape_pops_exactly_one_interaction_layer() {
+    let mut app = sample_app();
+    app.enter_edit();
+    app.open_picker();
+    handle_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert!(app.workspace.overlay.is_none());
+    assert_eq!(app.workspace.mode, Mode::Edit);
+
+    handle_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert_eq!(app.workspace.mode, Mode::Normal);
+    handle_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert_eq!(app.workspace.mode, Mode::Normal);
+}
+
+#[test]
+fn picker_filter_escape_returns_to_picker_before_closing_it() {
+    let mut app = sample_app();
+    app.open_picker();
+    for _ in 0..3 {
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
+        );
+    }
+    let Some(Overlay::Picker(picker)) = &app.workspace.overlay else {
+        panic!("picker open");
+    };
+    let original_selection = picker.selected_id.clone();
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('/'), KeyModifiers::NONE),
+    );
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('z'), KeyModifiers::NONE),
+    );
+    handle_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    let Some(Overlay::Picker(picker)) = &app.workspace.overlay else {
+        panic!("picker remains open");
+    };
+    assert!(picker.filter_edit.is_none());
+    assert!(picker.query.is_empty());
+    assert_eq!(picker.selected_id, original_selection);
+    handle_key(&mut app, KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert!(app.workspace.overlay.is_none());
+}
+
+#[test]
+fn command_overlay_returns_to_the_invoking_edit_mode() {
+    let mut app = sample_app();
+    app.enter_edit();
+    app.open_command();
+    for character in "set budget 23".chars() {
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char(character), KeyModifiers::NONE),
+        );
+    }
+    handle_key(&mut app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    assert!(app.workspace.overlay.is_none());
+    assert_eq!(app.workspace.mode, Mode::Edit);
+    assert_eq!(app.solver.settings.budget_expansions, Some(23));
+}
+
+#[test]
+fn invalid_mapping_keeps_the_editor_and_draft_visible() {
+    let mut app = sample_app();
+    app.enter_edit();
+    app.begin_mapping_edit();
+    let Some(Overlay::MappingEdit(edit)) = &mut app.workspace.overlay else {
+        panic!("mapping editor");
+    };
+    edit.edit.clear();
+    for character in "bogus".chars() {
+        edit.edit.insert(character);
+    }
+    app.apply_mapping_edit();
+    let Some(Overlay::MappingEdit(edit)) = &app.workspace.overlay else {
+        panic!("invalid editor retained");
+    };
+    assert_eq!(edit.edit.text(), "bogus");
+    assert!(app.workspace.status.contains("blocked") || app.workspace.status.contains("walkable"));
+    let rendered = rendered_text(&mut app, 40, 10);
+    assert!(rendered.contains("bogus"));
+    assert!(rendered.contains("blocked") || rendered.contains("walkable"));
+}
+
+#[test]
+fn responsive_size_matrix_and_compact_focus_are_reachable() {
+    let mut app = sample_app();
+    for (width, height) in [(20, 6), (40, 10), (80, 24), (120, 40)] {
+        let rendered = rendered_text(&mut app, width, height);
+        assert!(!rendered.is_empty());
+    }
+    handle_key(&mut app, KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+    assert_eq!(app.workspace.focus.current(), Some(&PathFocus::Browser));
+    let rendered = rendered_text(&mut app, 40, 10);
+    assert!(rendered.contains("Browser"));
+}
+
+#[test]
+fn browser_filter_preserves_an_excluded_stable_selection_until_navigation() {
+    let mut app = sample_app();
+    let selected = BrowserNodeId::Solver("grid-astar".into());
+    app.workspace.browser.selected = Some(selected.clone());
+    app.workspace.focus.next_focus();
+
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('/'), KeyModifiers::NONE),
+    );
+    for character in "latest result".chars() {
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char(character), KeyModifiers::NONE),
+        );
+    }
+    handle_key(&mut app, KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+    assert_eq!(app.workspace.browser.selected, Some(selected.clone()));
+
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('c'), KeyModifiers::NONE),
+    );
+    assert_eq!(app.workspace.browser.selected, Some(selected));
+}
+
+#[test]
+fn complete_help_and_all_solver_picker_entries_are_keyboard_reachable() {
+    let mut app = sample_app();
+    app.open_help();
+    let help = rendered_text(&mut app, 120, 100);
+    for label in [
+        "Global",
+        "Pickers",
+        "Canvas",
+        "Browser",
+        "Timeline",
+        ":external-edit",
+    ] {
+        assert!(help.contains(label), "missing help label {label}");
+    }
+    app.workspace.overlay = None;
+    app.open_picker();
+    let picker = rendered_text(&mut app, 80, 24);
+    assert!(picker.contains("/ filter"));
+    handle_key(&mut app, KeyEvent::new(KeyCode::End, KeyModifiers::NONE));
+    let Some(Overlay::Picker(picker)) = &app.workspace.overlay else {
+        panic!("solver picker");
+    };
+    assert_eq!(
+        picker.selected_id.as_deref(),
+        all_descriptors().last().map(|descriptor| descriptor.id.0)
+    );
+}
+
+#[test]
+fn cursor_auto_scrolls_inside_the_rendered_canvas_viewport() {
+    let mut app = sample_app();
+    rendered_text(&mut app, 20, 6);
+    for _ in 0..100 {
+        app.move_cursor(1, 1);
+    }
+    let (camera_x, camera_y) = app.workspace.camera;
+    let (width, height) = app.workspace.canvas_viewport;
+    assert!(app.workspace.cursor.0 >= camera_x);
+    assert!(app.workspace.cursor.0 < camera_x + width as i64);
+    assert!(app.workspace.cursor.1 >= camera_y);
+    assert!(app.workspace.cursor.1 < camera_y + height as i64);
+}
+
+#[test]
+fn selecting_a_path_step_seeks_playback_and_centers_the_cursor() {
+    let mut app = sample_app();
+    app.run_selected_solver();
+    let (agent, expected_turn) = app
+        .solver
+        .last_report
+        .as_ref()
+        .and_then(|report| {
+            report.agents.iter().find_map(|(agent, outcome)| {
+                outcome
+                    .route()
+                    .and_then(|route| route.get(1))
+                    .map(|point| (agent.clone(), point.turn()))
+            })
+        })
+        .expect("fixture route with a second step");
+    app.workspace.browser.selected_path_agent = Some(agent.clone());
+    app.workspace.browser.selected = Some(BrowserNodeId::ResultPath(agent));
+    app.workspace.browser.path_step_nav.set_page_len(4);
+    app.move_path_step(1);
+    assert_eq!(app.workspace.browser.path_step_nav.selected(), 1);
+    assert_eq!(app.playback.turn, expected_turn);
 }

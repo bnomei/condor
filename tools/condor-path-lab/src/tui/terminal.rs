@@ -25,7 +25,9 @@ pub fn run_tui(mut app: App) -> Result<(), Box<dyn Error>> {
         last = now;
         app.playback.tick(dt);
 
-        session.terminal_mut().draw(|frame| render(frame, &app))?;
+        session
+            .terminal_mut()
+            .draw(|frame| render(frame, &mut app))?;
 
         if event::poll(Duration::from_millis(33))?
             && let Event::Key(key) = event::read()?

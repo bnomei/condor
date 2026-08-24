@@ -1,8 +1,8 @@
 //! MAPF starter planner adapter.
 //!
 //! Joint multi-Agent batch on the projected occupancy grid. Partial plans keep
-//! first-arrival routes and hold unplanned Agents at authored starts for
-//! playback.
+//! first-arrival routes; unplanned Agents expose their authored start only at
+//! turn zero without inventing a route or goal hold.
 
 use std::collections::BTreeMap;
 
@@ -149,8 +149,8 @@ pub fn run_mapf(
                 );
             }
         } else {
-            // The returned partial plan contains no route for this Agent. It
-            // still remains visible at its authored start for the full replay.
+            // The returned partial plan contains no route for this Agent. Keep
+            // its authored start as the turn-zero error sample only.
             let start = problem
                 .agents
                 .iter()
@@ -214,7 +214,7 @@ mod tests {
     use condor_grid::{GridBuilder, Point};
 
     #[test]
-    fn partial_plan_uses_first_arrival_metrics_and_holds_unplanned_start() {
+    fn partial_plan_uses_first_arrival_metrics_without_inventing_a_hold() {
         let projection = GridProjection {
             grid: GridBuilder::new(3, 1).build().expect("grid"),
             width: 3,
@@ -259,9 +259,6 @@ mod tests {
         );
         let timeline = report.to_timeline();
         assert_eq!(timeline.final_turn, 1);
-        assert_eq!(
-            timeline.position_at("agent-b", 1),
-            Some(RoutePoint::grid(0, 2, 0))
-        );
+        assert_eq!(timeline.position_at("agent-b", 1), None);
     }
 }

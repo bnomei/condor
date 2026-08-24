@@ -1,14 +1,21 @@
 //! Path Lab terminal UI: input, render, and terminal lifecycle.
 //!
-//! Routes keys by [`crate::app::Mode`], paints the heat-tinted canvas plus
-//! inspector chrome, and owns the Ratatui alternate-screen session. Domain
-//! mutation stays in the app/document layers; this module only translates input
-//! and draws the current session snapshot.
+//! Routes overlays before focused-pane commands, paints the heat-tinted canvas
+//! plus stable project/result browser, and owns the Ratatui alternate-screen
+//! session. Domain mutation stays in the app/document layers.
 
-/// Mode-local keyboard handlers.
+/// Typed command metadata shared by dispatch, footer, and help.
+mod bindings;
+/// Stable project/result browser and picker projections.
+mod browser;
+/// Modal-first and focused-pane keyboard handlers.
 mod input;
-/// Canvas / inspector / status frame composition.
+/// Responsive pane geometry.
+mod layout;
+/// Canvas / browser / detail / timeline frame composition.
 mod render;
+/// Stable interaction state for the redesigned Path Lab panes and overlays.
+pub mod state;
 /// Raw-mode alternate-screen lifecycle and event loop.
 mod terminal;
 

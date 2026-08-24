@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use condor_tui::{FocusCycle, Tone};
 use serde_json::{Value, json};
 
 use crate::command::{Command, parse_command};
@@ -20,74 +21,75 @@ use crate::solver::{
     SolverSession, all_descriptors, descriptor_compatibility_with_case,
     ensure_legal_case_selection, run_solver_in_session,
 };
+use crate::tui::state::{
+    BrowserNodeId, BrowserState, FieldEditState, LineEdit, MappingEditState, Overlay, PathFocus,
+    PickerKind, PickerState,
+};
 
-/// Path Lab interaction mode: routes keys and status chrome across browse,
-/// Edit mode authoring, Run mode playback, colon commands, help, and solver pick.
+/// Persistent Path Lab interaction mode.
+///
+/// Help, pickers, searches, commands, and value editors are temporary
+/// [`Overlay`] values so closing them returns to the invoking base mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     /// Browse the active LDtk level without mutating authored data.
     Normal,
     /// Author IntGrid cells, entities, fields, and session terrain mappings.
     Edit,
-    /// Playback and step returned solver routes on the canvas.
-    Run,
-    /// Colon-command entry (`:w`, `:reroll-goals`, …).
-    Command,
-    /// Overlay help text; does not mutate the document.
-    Help,
-    /// Cycle among planar solvers for the active projection.
-    Picker,
 }
 
-/// Transient TUI workspace: mode, cursor, selection, edit buffers, and status.
+/// Transient TUI workspace: base mode, focused pane, browser, overlays, and status.
 ///
 /// Survives only for the process lifetime; never written into LDtk or sidecars.
 #[derive(Debug, Clone)]
 pub struct WorkspaceState {
-    /// Current interaction mode (routes keys and chrome).
+    /// Persistent browse/edit capability mode.
     pub mode: Mode,
+    /// One visible modal interaction layered over the base mode.
+    pub overlay: Option<Overlay>,
+    /// Keyboard focus across panes available in the current responsive layout.
+    pub focus: FocusCycle<PathFocus>,
+    /// Stable tree selection, expansion, filters, and viewports.
+    pub browser: BrowserState,
     /// Cell under the editing cursor.
     pub cursor: (i64, i64),
     /// Top-left cell of the canvas viewport (camera).
     pub camera: (i64, i64),
+    /// Last rendered canvas viewport in cells, used to keep the cursor visible.
+    pub canvas_viewport: (usize, usize),
     /// Selected entity iid when focusing Agent/Obstacle/Nav* entities.
     pub selected_entity: Option<String>,
     /// Status-line message for the current operation.
     pub status: String,
-    /// Colon-command entry buffer (Mode::Command).
-    pub command_buffer: String,
+    /// Semantic presentation tone for [`Self::status`].
+    pub status_tone: Tone,
     /// When true, IntGrid cells show numeric values over glyphs.
     pub show_numeric_overlay: bool,
     /// Per-cell authored value to restore after an `x` block toggle.
     pub prior_walkable: BTreeMap<(String, usize), i32>,
     /// Index into the selected entity's supported scalar fields.
     pub selected_field: usize,
-    /// Present only while an Edit-mode field value is being typed.
-    pub field_edit_buffer: Option<String>,
     /// Selected point inside an `Array<Point>` field.
     pub selected_point: usize,
-    /// Point-array item currently being edited through `field_edit_buffer`.
-    pub editing_point: Option<usize>,
-    /// Present only while an Edit-mode manual IntGrid mapping is being typed.
-    pub mapping_edit_buffer: Option<String>,
 }
 
 impl Default for WorkspaceState {
     fn default() -> Self {
         Self {
             mode: Mode::Normal,
+            overlay: None,
+            focus: FocusCycle::new([PathFocus::Canvas, PathFocus::Browser, PathFocus::Detail]),
+            browser: BrowserState::default(),
             cursor: (0, 0),
             camera: (0, 0),
+            canvas_viewport: (1, 1),
             selected_entity: None,
             status: "ready".into(),
-            command_buffer: String::new(),
+            status_tone: Tone::Neutral,
             show_numeric_overlay: false,
             prior_walkable: BTreeMap::new(),
             selected_field: 0,
-            field_edit_buffer: None,
             selected_point: 0,
-            editing_point: None,
-            mapping_edit_buffer: None,
         }
     }
 }
@@ -136,16 +138,11 @@ impl App {
         let mode = match self.workspace.mode {
             Mode::Normal => "NORMAL",
             Mode::Edit => "EDIT",
-            Mode::Run => {
-                if self.playback.clock == TurnClock::Playing {
-                    "PLAY"
-                } else {
-                    "RUN"
-                }
-            }
-            Mode::Command => "COMMAND",
-            Mode::Help => "HELP",
-            Mode::Picker => "SOLVER",
+        };
+        let mode = if self.playback.clock == TurnClock::Playing {
+            "PLAY"
+        } else {
+            mode
         };
         let solver = self.solver.descriptor().title;
         format!(
@@ -164,39 +161,41 @@ impl App {
     /// overrides.
     pub fn enter_edit(&mut self) {
         self.workspace.mode = Mode::Edit;
+        self.workspace.overlay = None;
         self.workspace.status =
             "edit: +/− cycle walkable · x toggle blocked · u/U undo/redo".into();
+        self.workspace.status_tone = Tone::Accent;
     }
 
-    /// Returns to Normal mode and clears command / field / mapping edit
-    /// buffers.
+    /// Returns to Normal mode and closes the current overlay.
     pub fn enter_normal(&mut self) {
         self.workspace.mode = Mode::Normal;
-        self.workspace.command_buffer.clear();
-        self.workspace.field_edit_buffer = None;
-        self.workspace.editing_point = None;
-        self.workspace.mapping_edit_buffer = None;
+        self.workspace.overlay = None;
     }
 
-    /// Enters Run mode for playback of the current solver session timeline.
-    pub fn enter_run(&mut self) {
-        self.workspace.mode = Mode::Run;
+    /// Focuses route playback without introducing another persistent mode.
+    pub fn focus_timeline(&mut self) {
+        self.workspace.overlay = None;
+        self.workspace.focus.set_visible([
+            PathFocus::Canvas,
+            PathFocus::Browser,
+            PathFocus::Detail,
+            PathFocus::Timeline,
+        ]);
+        self.workspace.focus.focus(&PathFocus::Timeline);
         self.workspace.status =
-            "run: Space play/pause · ,/. step · 0/$ jump · [/] speed · r reset · R resolve".into();
+            "timeline: Space play/pause · h/l step · 0/$ jump · [/] speed · r rerun".into();
+        self.workspace.status_tone = Tone::Accent;
     }
 
-    /// Opens colon-command entry with an empty buffer.
+    /// Opens colon-command entry over the current base mode.
     pub fn open_command(&mut self) {
-        self.workspace.mode = Mode::Command;
-        self.workspace.command_buffer.clear();
+        self.workspace.overlay = Some(Overlay::Command(LineEdit::default()));
     }
 
-    /// Opens the solver picker for the active projection.
-    ///
-    /// Every registry entry is selectable; compatibility is shown via chrome
-    /// (green/red solver name, status-line reason) rather than filtering.
+    /// Opens the solver picker without changing the applied selection.
     pub fn open_picker(&mut self) {
-        self.workspace.mode = Mode::Picker;
+        self.open_picker_kind(PickerKind::Solver);
         self.workspace.status = match self.selected_solver_disabled_reason() {
             Some(reason) => format!(
                 "solver {}/{}: {} · disabled: {reason}",
@@ -213,6 +212,326 @@ impl App {
         };
     }
 
+    /// Opens a stable-ID picker for one Path Lab domain.
+    pub fn open_picker_kind(&mut self, kind: PickerKind) {
+        let mut picker = PickerState::new(kind);
+        picker.selected_id = self.picker_applied_id(kind);
+        self.workspace.overlay = Some(Overlay::Picker(picker));
+        self.workspace.status = format!("{} picker", picker_kind_label(kind));
+        self.workspace.status_tone = Tone::Reference;
+    }
+
+    /// Opens scrollable in-app help over the current base mode.
+    pub fn open_help(&mut self) {
+        self.workspace.overlay = Some(Overlay::Help { scroll: 0 });
+    }
+
+    fn picker_applied_id(&self, kind: PickerKind) -> Option<String> {
+        match kind {
+            PickerKind::Level => Some(self.world.active_handle().iid.clone()),
+            PickerKind::Terrain => self
+                .world
+                .active_surface()
+                .ok()
+                .map(|surface| self.cursor_int_grid_value(&surface).to_string()),
+            PickerKind::Entity | PickerKind::Assignment => self.workspace.selected_entity.clone(),
+            PickerKind::Goal => self
+                .workspace
+                .selected_entity
+                .as_ref()
+                .and_then(|agent| self.world.assignment.resolved.get(agent))
+                .and_then(crate::document::ResolvedGoal::goal_iid)
+                .map(str::to_owned),
+            PickerKind::Case => match &self.solver.case_selection {
+                crate::solver::CaseSelection::One(id) => Some(id.clone()),
+                crate::solver::CaseSelection::AllIndependent => Some("__all__".into()),
+            },
+            PickerKind::Solver => Some(self.solver.descriptor().id.to_string()),
+            PickerKind::ResultAgent => {
+                self.workspace
+                    .browser
+                    .selected_path_agent
+                    .clone()
+                    .or_else(|| {
+                        self.solver
+                            .last_report
+                            .as_ref()
+                            .and_then(|report| report.agents.keys().next().cloned())
+                    })
+            }
+        }
+    }
+
+    /// Applies one stable picker item and closes the picker on success.
+    pub fn apply_picker_selection(&mut self, kind: PickerKind, id: &str) {
+        let previous_status = self.workspace.status.clone();
+        let applied = match kind {
+            PickerKind::Level => self
+                .world
+                .levels
+                .iter()
+                .position(|level| level.iid == id)
+                .is_some_and(|index| self.select_level(index)),
+            PickerKind::Terrain => id
+                .parse::<i32>()
+                .ok()
+                .is_some_and(|value| self.select_terrain_value(value)),
+            PickerKind::Entity | PickerKind::Assignment => self.select_entity_by_iid(id),
+            PickerKind::Case => {
+                self.solver.case_selection = if id == "__all__" {
+                    crate::solver::CaseSelection::AllIndependent
+                } else {
+                    crate::solver::CaseSelection::One(id.to_owned())
+                };
+                self.invalidate_results();
+                self.workspace.browser.selected = Some(BrowserNodeId::Case(id.to_owned()));
+                self.workspace.status = format!("case {id}");
+                self.workspace.status_tone = Tone::Reference;
+                true
+            }
+            PickerKind::Solver => {
+                let selected = all_descriptors()
+                    .iter()
+                    .position(|descriptor| descriptor.id.0 == id);
+                if let Some(selected) = selected {
+                    self.solver.selected = selected;
+                    self.workspace.browser.selected_path_agent = None;
+                    self.workspace.browser.path_step_nav.reset();
+                    self.workspace.browser.selected = Some(BrowserNodeId::Solver(id.to_owned()));
+                    self.workspace.status = self.selected_solver_disabled_reason().map_or_else(
+                        || format!("solver {} ✓ compatible", self.solver.descriptor().title),
+                        |reason| format!("solver {} × {reason}", self.solver.descriptor().title),
+                    );
+                    self.workspace.status_tone = if self.selected_solver_compatible() {
+                        Tone::Success
+                    } else {
+                        Tone::Error
+                    };
+                    true
+                } else {
+                    false
+                }
+            }
+            PickerKind::ResultAgent => self.select_result_agent(id),
+            PickerKind::Goal => self.link_selected_agent_to_goal(id),
+        };
+        if applied {
+            self.workspace.overlay = None;
+        } else if self.workspace.status == previous_status {
+            self.workspace.status =
+                format!("{} item is no longer available", picker_kind_label(kind));
+            self.workspace.status_tone = Tone::Error;
+        }
+    }
+
+    fn select_level(&mut self, index: usize) -> bool {
+        match self.world.select_level(index) {
+            Ok(()) => {
+                self.reset_level_workspace();
+                if let Ok(surface) = self.world.active_surface() {
+                    self.sync_case_selection(&surface);
+                }
+                self.invalidate_results();
+                self.workspace.browser.selected =
+                    Some(BrowserNodeId::Level(self.world.active_handle().iid.clone()));
+                self.workspace.status = format!("level {}", self.world.active_handle().identifier);
+                self.workspace.status_tone = Tone::Reference;
+                true
+            }
+            Err(err) => {
+                self.workspace.status = err.to_string();
+                self.workspace.status_tone = Tone::Error;
+                false
+            }
+        }
+    }
+
+    fn select_terrain_value(&mut self, value: i32) -> bool {
+        let position = self.world.active_surface().ok().and_then(|surface| {
+            surface
+                .int_grid_csv
+                .iter()
+                .position(|candidate| *candidate == value)
+                .map(|index| {
+                    (
+                        index as i64 % surface.grid_width,
+                        index as i64 / surface.grid_width,
+                    )
+                })
+        });
+        let Some(position) = position else {
+            return false;
+        };
+        self.workspace.cursor = position;
+        self.workspace.browser.selected_path_agent = None;
+        self.workspace.browser.path_step_nav.reset();
+        self.workspace.browser.selected = Some(BrowserNodeId::TerrainValue(value));
+        if let Ok(surface) = self.world.active_surface() {
+            self.ensure_cursor_visible(&surface);
+        }
+        self.workspace.focus.focus(&PathFocus::Canvas);
+        self.workspace.status = format!("terrain value {value} at {},{}", position.0, position.1);
+        self.workspace.status_tone = Tone::Reference;
+        true
+    }
+
+    fn select_entity_by_iid(&mut self, iid: &str) -> bool {
+        let position = self.world.active_surface().ok().and_then(|surface| {
+            surface
+                .entities
+                .iter()
+                .find(|entity| entity.iid == iid)
+                .map(|entity| entity.grid)
+        });
+        let Some(position) = position else {
+            return false;
+        };
+        self.workspace.selected_entity = Some(iid.to_owned());
+        self.workspace.selected_field = 0;
+        self.workspace.selected_point = 0;
+        self.workspace.cursor = position;
+        self.workspace.browser.selected_path_agent = None;
+        self.workspace.browser.path_step_nav.reset();
+        self.workspace.browser.selected = Some(BrowserNodeId::Entity(iid.to_owned()));
+        if let Ok(surface) = self.world.active_surface() {
+            self.ensure_cursor_visible(&surface);
+        }
+        self.workspace.status = format!("selected entity {iid}");
+        self.workspace.status_tone = Tone::Reference;
+        true
+    }
+
+    fn select_result_agent(&mut self, iid: &str) -> bool {
+        let has_route = self
+            .solver
+            .last_report
+            .as_ref()
+            .and_then(|report| report.agents.get(iid))
+            .map(|outcome| outcome.route().is_some());
+        let Some(has_route) = has_route else {
+            return false;
+        };
+        self.workspace.browser.selected_path_agent = has_route.then(|| iid.to_owned());
+        self.workspace.browser.path_step_nav.reset();
+        self.workspace.browser.selected = Some(if has_route {
+            BrowserNodeId::ResultPath(iid.to_owned())
+        } else {
+            BrowserNodeId::ResultAgent(iid.to_owned())
+        });
+        self.workspace.status = format!("result agent {iid}");
+        self.workspace.status_tone = Tone::Reference;
+        true
+    }
+
+    /// Applies the default action for a selected browser leaf.
+    pub fn activate_browser_node(&mut self, id: &BrowserNodeId) {
+        self.workspace.browser.selected = Some(id.clone());
+        match id {
+            BrowserNodeId::Level(iid) => self.apply_picker_selection(PickerKind::Level, iid),
+            BrowserNodeId::TerrainValue(value) => {
+                self.apply_picker_selection(PickerKind::Terrain, &value.to_string());
+            }
+            BrowserNodeId::Entity(iid) | BrowserNodeId::Assignment(iid) => {
+                self.apply_picker_selection(PickerKind::Entity, iid);
+            }
+            BrowserNodeId::Solver(id) => self.apply_picker_selection(PickerKind::Solver, id),
+            BrowserNodeId::ResultAgent(iid) | BrowserNodeId::ResultPath(iid) => {
+                if self.select_result_agent(iid) {
+                    self.workspace.focus.focus(&PathFocus::Detail);
+                    if matches!(
+                        self.workspace.browser.selected.as_ref(),
+                        Some(BrowserNodeId::ResultPath(_))
+                    ) {
+                        self.move_path_step(0);
+                    }
+                }
+            }
+            BrowserNodeId::Field {
+                entity_iid,
+                def_uid,
+            } => {
+                let editable_index = self.world.active_surface().ok().and_then(|surface| {
+                    surface
+                        .entities
+                        .iter()
+                        .find(|entity| &entity.iid == entity_iid)
+                        .and_then(|entity| {
+                            editable_fields(entity)
+                                .iter()
+                                .position(|field| field.def_uid == *def_uid)
+                        })
+                });
+                self.select_entity_by_iid(entity_iid);
+                self.workspace.browser.selected = Some(id.clone());
+                if let Some(index) = editable_index {
+                    self.workspace.selected_field = index;
+                    self.workspace.status = "editable field selected · i edits".into();
+                    self.workspace.status_tone = Tone::Accent;
+                } else {
+                    self.workspace.status = "field is read-only in Path Lab".into();
+                    self.workspace.status_tone = Tone::Muted;
+                }
+            }
+            BrowserNodeId::Case(case) => {
+                self.apply_picker_selection(PickerKind::Case, case);
+            }
+            BrowserNodeId::TopLevel(_)
+            | BrowserNodeId::Category(_)
+            | BrowserNodeId::ResultSummary => {}
+        }
+    }
+
+    /// Moves the selected returned-path sample, seeks playback, and centers the canvas cursor.
+    pub fn move_path_step(&mut self, delta: isize) {
+        let Some(agent) = self.workspace.browser.selected_path_agent.clone() else {
+            self.workspace.browser.detail_scroll = if delta.is_negative() {
+                self.workspace
+                    .browser
+                    .detail_scroll
+                    .saturating_sub(delta.unsigned_abs())
+            } else {
+                self.workspace
+                    .browser
+                    .detail_scroll
+                    .saturating_add(delta as usize)
+            };
+            return;
+        };
+        let route = self
+            .solver
+            .last_report
+            .as_ref()
+            .and_then(|report| report.agents.get(&agent))
+            .and_then(crate::solver::AgentOutcome::route);
+        let Some(route) = route else {
+            return;
+        };
+        self.workspace
+            .browser
+            .path_step_nav
+            .move_by(route.len(), delta);
+        let Some(point) = route
+            .get(self.workspace.browser.path_step_nav.selected())
+            .copied()
+        else {
+            return;
+        };
+        self.playback.seek(point.turn());
+        if let Ok(surface) = self.world.active_surface()
+            && let Some((x, y)) =
+                point.as_grid_cell_in_layer(surface.grid_size, surface.layer_offset)
+        {
+            self.workspace.cursor = (x as i64, y as i64);
+            self.ensure_cursor_visible(&surface);
+        }
+        self.workspace.status = format!(
+            "path {agent} step {} · turn {}",
+            self.workspace.browser.path_step_nav.selected(),
+            point.turn()
+        );
+        self.workspace.status_tone = Tone::Accent;
+    }
+
     /// Moves the grid cursor within the active level bounds (no-op without a
     /// surface).
     pub fn move_cursor(&mut self, dx: i64, dy: i64) {
@@ -221,61 +540,45 @@ impl App {
                 (self.workspace.cursor.0 + dx).clamp(0, surface.grid_width.saturating_sub(1));
             self.workspace.cursor.1 =
                 (self.workspace.cursor.1 + dy).clamp(0, surface.grid_height.saturating_sub(1));
+            self.ensure_cursor_visible(&surface);
         }
     }
 
-    /// Pans the canvas camera (top-left cell) within the active level bounds.
-    pub fn pan_camera(&mut self, dx: i64, dy: i64) {
+    /// Records the rendered canvas viewport and keeps the cursor inside it.
+    pub fn set_canvas_viewport(&mut self, width: usize, height: usize) {
+        self.workspace.canvas_viewport = (width.max(1), height.max(1));
         if let Ok(surface) = self.world.active_surface() {
-            let max_x = surface.grid_width.saturating_sub(1);
-            let max_y = surface.grid_height.saturating_sub(1);
-            self.workspace.camera.0 = (self.workspace.camera.0 + dx).clamp(0, max_x);
-            self.workspace.camera.1 = (self.workspace.camera.1 + dy).clamp(0, max_y);
-            self.workspace.status = format!(
-                "camera ({}, {})",
-                self.workspace.camera.0, self.workspace.camera.1
-            );
+            self.ensure_cursor_visible(&surface);
         }
     }
 
-    /// Resets camera to the level origin (used on level switch).
-    pub fn reset_camera(&mut self) {
+    fn ensure_cursor_visible(&mut self, surface: &crate::document::ActiveSurface) {
+        let (width, height) = self.workspace.canvas_viewport;
+        let (cursor_x, cursor_y) = self.workspace.cursor;
+        let (mut camera_x, mut camera_y) = self.workspace.camera;
+        if cursor_x < camera_x {
+            camera_x = cursor_x;
+        } else if cursor_x >= camera_x + width as i64 {
+            camera_x = cursor_x + 1 - width as i64;
+        }
+        if cursor_y < camera_y {
+            camera_y = cursor_y;
+        } else if cursor_y >= camera_y + height as i64 {
+            camera_y = cursor_y + 1 - height as i64;
+        }
+        let max_x = surface.grid_width.saturating_sub(width as i64).max(0);
+        let max_y = surface.grid_height.saturating_sub(height as i64).max(0);
+        self.workspace.camera = (camera_x.clamp(0, max_x), camera_y.clamp(0, max_y));
+    }
+
+    fn reset_level_workspace(&mut self) {
+        self.workspace.cursor = (0, 0);
         self.workspace.camera = (0, 0);
-    }
-
-    /// Advances to the next LDtk level and invalidates solver/playback
-    /// results.
-    pub fn next_level(&mut self) {
-        let next = (self.world.active_level + 1) % self.world.levels.len();
-        match self.world.select_level(next) {
-            Ok(()) => {
-                self.reset_camera();
-                if let Ok(surface) = self.world.active_surface() {
-                    self.sync_case_selection(&surface);
-                }
-                self.invalidate_results();
-                self.workspace.status = format!("level {}", self.world.active_handle().identifier);
-            }
-            Err(err) => self.workspace.status = err.to_string(),
-        }
-    }
-
-    /// Steps to the previous LDtk level and invalidates solver/playback
-    /// results.
-    pub fn prev_level(&mut self) {
-        let n = self.world.levels.len();
-        let prev = (self.world.active_level + n - 1) % n;
-        match self.world.select_level(prev) {
-            Ok(()) => {
-                self.reset_camera();
-                if let Ok(surface) = self.world.active_surface() {
-                    self.sync_case_selection(&surface);
-                }
-                self.invalidate_results();
-                self.workspace.status = format!("level {}", self.world.active_handle().identifier);
-            }
-            Err(err) => self.workspace.status = err.to_string(),
-        }
+        self.workspace.selected_entity = None;
+        self.workspace.selected_field = 0;
+        self.workspace.selected_point = 0;
+        self.workspace.browser.selected_path_agent = None;
+        self.workspace.browser.path_step_nav.reset();
     }
 
     /// Drops the last solver report and clears playback after authored or
@@ -283,6 +586,8 @@ impl App {
     pub fn invalidate_results(&mut self) {
         self.solver.last_report = None;
         self.playback.clear();
+        self.workspace.browser.selected_path_agent = None;
+        self.workspace.browser.path_step_nav.reset();
     }
 
     /// Sync session case selection to a legal value for the active surface.
@@ -294,8 +599,8 @@ impl App {
         );
     }
 
-    /// Runs the selected planar solver, loads the route timeline, and enters
-    /// Run mode.
+    /// Runs the selected planar solver, loads the route timeline, and focuses
+    /// its playback pane.
     ///
     /// Refuses incompatible descriptors (projection / identifier remaps)
     /// without mutating playback.
@@ -316,6 +621,7 @@ impl App {
             &self.solver.case_selection,
         ) {
             self.workspace.status = format!("{} disabled: {reason}", desc.title);
+            self.workspace.status_tone = Tone::Error;
             return;
         }
         let report = run_solver_in_session(
@@ -326,13 +632,23 @@ impl App {
             self.world.surface_key(),
         );
         let timeline = report.to_timeline();
+        self.playback.load(timeline);
+        self.solver.last_report = Some(report);
+        self.focus_timeline();
+        let report = self
+            .solver
+            .last_report
+            .as_ref()
+            .expect("report just stored");
         self.workspace.status = format!(
             "{} · {:?} · solve {:.2} ms (instrumented)",
             report.solver, report.outcome, report.solve_ms
         );
-        self.playback.load(timeline);
-        self.solver.last_report = Some(report);
-        self.enter_run();
+        self.workspace.status_tone = match report.outcome {
+            crate::solver::BatchRunOutcome::AllFound => Tone::Success,
+            crate::solver::BatchRunOutcome::Mixed => Tone::Warning,
+            crate::solver::BatchRunOutcome::AllFailed => Tone::Error,
+        };
     }
 
     /// Advances the session Agent→Goal seed and re-resolves assignments
@@ -345,6 +661,7 @@ impl App {
             "rerolled goals · seed {:x} · rev {}",
             self.world.assignment.seed, self.world.assignment.revision
         );
+        self.workspace.status_tone = Tone::Accent;
     }
 
     /// Writes dirty LDtk documents. Returns `true` only when the save
@@ -353,10 +670,12 @@ impl App {
         match self.world.save() {
             Ok(()) => {
                 self.workspace.status = "saved".into();
+                self.workspace.status_tone = Tone::Success;
                 true
             }
             Err(err) => {
                 self.workspace.status = format!("save failed; changes remain dirty: {err}");
+                self.workspace.status_tone = Tone::Error;
                 false
             }
         }
@@ -367,6 +686,7 @@ impl App {
     pub fn request_quit(&mut self) -> bool {
         if self.world.is_dirty() {
             self.workspace.status = "unsaved changes; use :w then :q, or :e! to discard".into();
+            self.workspace.status_tone = Tone::Warning;
             false
         } else {
             true
@@ -379,20 +699,33 @@ impl App {
         match self.world.discard() {
             Ok(()) => {
                 self.invalidate_results();
+                self.reset_level_workspace();
                 self.workspace.status = "discarded".into();
+                self.workspace.status_tone = Tone::Success;
             }
-            Err(err) => self.workspace.status = err.to_string(),
+            Err(err) => {
+                self.workspace.status = err.to_string();
+                self.workspace.status_tone = Tone::Error;
+            }
         }
     }
 
-    /// Parses and runs the colon-command buffer, then returns to Normal mode.
+    /// Parses and runs the active colon-command editor.
     ///
     /// Returns `true` only when the TUI should quit (`:q` / successful
     /// `:wq`).
     pub fn execute_command(&mut self) -> bool {
-        let cmd = parse_command(&self.workspace.command_buffer);
-        self.workspace.command_buffer.clear();
-        self.enter_normal();
+        let input = match &self.workspace.overlay {
+            Some(Overlay::Command(edit)) => edit.text().to_owned(),
+            _ => String::new(),
+        };
+        self.execute_command_text(&input)
+    }
+
+    /// Parses and executes `input`, preserving the invoking base mode.
+    pub fn execute_command_text(&mut self, input: &str) -> bool {
+        let cmd = parse_command(input);
+        self.workspace.overlay = None;
         match cmd {
             Command::Write => {
                 self.save();
@@ -408,16 +741,22 @@ impl App {
                 self.reroll_goals();
                 false
             }
+            Command::ExternalEdit => {
+                self.request_external_editor();
+                false
+            }
             Command::Set { name, value } => {
                 self.apply_session_setting(&name, &value);
                 false
             }
             Command::Help => {
-                self.workspace.mode = Mode::Help;
+                self.open_help();
                 false
             }
             Command::Unknown(other) => {
                 self.workspace.status = format!("unknown command: {other}");
+                self.workspace.status_tone = Tone::Error;
+                self.workspace.overlay = Some(Overlay::Command(LineEdit::new(input)));
                 false
             }
         }
@@ -552,36 +891,43 @@ impl App {
                 None => "walkable 0 1".to_string(),
             },
         };
-        self.workspace.mapping_edit_buffer = Some(default);
+        self.workspace.overlay = Some(Overlay::MappingEdit(MappingEditState {
+            value,
+            edit: LineEdit::new(default),
+        }));
         self.workspace.status = format!(
             "map IntGrid value {value}: blocked | walkable <height> <positive-cost>; Enter applies"
         );
+        self.workspace.status_tone = Tone::Accent;
     }
 
-    /// Commits the mapping edit buffer as a session IntGrid override and
+    /// Commits the mapping editor as a session IntGrid override and
     /// invalidates results.
     pub fn apply_mapping_edit(&mut self) {
-        let Some(input) = self.workspace.mapping_edit_buffer.take() else {
+        let Some(Overlay::MappingEdit(edit)) = self.workspace.overlay.clone() else {
             return;
         };
-        let kind = match parse_terrain_mapping(&input) {
+        let kind = match parse_terrain_mapping(edit.edit.text()) {
             Ok(kind) => kind,
             Err(err) => {
                 self.workspace.status = err;
+                self.workspace.status_tone = Tone::Error;
                 return;
             }
         };
-        let Ok(surface) = self.world.active_surface() else {
-            return;
-        };
-        let value = self.cursor_int_grid_value(&surface);
+        let value = edit.value;
         match self.world.set_manual_int_grid_mapping(value, kind.clone()) {
             Ok(()) => {
+                self.workspace.overlay = None;
                 self.invalidate_results();
                 self.workspace.status =
                     format!("manual mapping {value} = {}", terrain_label(&kind));
+                self.workspace.status_tone = Tone::Success;
             }
-            Err(err) => self.workspace.status = err.to_string(),
+            Err(err) => {
+                self.workspace.status = err.to_string();
+                self.workspace.status_tone = Tone::Error;
+            }
         }
     }
 
@@ -633,14 +979,18 @@ impl App {
         self.workspace.selected_entity = Some(entity.iid.clone());
         self.workspace.selected_field = 0;
         self.workspace.selected_point = 0;
+        self.workspace.browser.selected_path_agent = None;
+        self.workspace.browser.path_step_nav.reset();
+        self.workspace.browser.selected = Some(BrowserNodeId::Entity(entity.iid.clone()));
         self.workspace.status = format!("selected {} {}", entity.identifier, entity.iid);
+        self.workspace.status_tone = Tone::Reference;
     }
 
     /// Moves the selected entity by grid deltas, clamps to the level, dirties
     /// LDtk, and invalidates results.
     pub fn move_selected_entity(&mut self, dx: i64, dy: i64) {
         let Some(entity_iid) = self.workspace.selected_entity.clone() else {
-            self.workspace.status = "select an entity with v before moving it".into();
+            self.workspace.status = "select an entity before moving it".into();
             return;
         };
         let Ok(surface) = self.world.active_surface() else {
@@ -676,103 +1026,125 @@ impl App {
         }
     }
 
-    /// Advances the selected entity's editable scalar / `Array<Point>` field
-    /// index.
-    pub fn cycle_selected_field(&mut self) {
-        let Some(entity_iid) = self.workspace.selected_entity.as_deref() else {
-            self.workspace.status = "select an entity with v before choosing a field".into();
-            return;
-        };
-        let Ok(surface) = self.world.active_surface() else {
-            return;
-        };
-        let Some(entity) = surface
-            .entities
-            .iter()
-            .find(|entity| entity.iid == entity_iid)
-        else {
-            return;
-        };
-        let fields = editable_fields(entity);
-        if fields.is_empty() {
-            self.workspace.status = "selected entity has no supported scalar fields".into();
-            return;
-        }
-        self.workspace.selected_field = (self.workspace.selected_field + 1) % fields.len();
-        self.workspace.status = format!(
-            "field: {} ({})",
-            fields[self.workspace.selected_field].identifier,
-            fields[self.workspace.selected_field].type_name
-        );
-    }
-
     /// Opens the field edit buffer for the selected scalar field or selected
     /// `Array<Point>` item.
     pub fn begin_field_edit(&mut self) {
-        let Some((field_id, type_name, value, _)) = self.selected_editable_field() else {
+        let Some((field_id, type_name, value, can_be_null)) = self.selected_editable_field() else {
             self.workspace.status = "select an entity and supported field first".into();
+            self.workspace.status_tone = Tone::Warning;
+            return;
+        };
+        let Some(entity_iid) = self.workspace.selected_entity.clone() else {
             return;
         };
         if type_name == "Array<Point>" {
             let points = value.as_array().cloned().unwrap_or_default();
             if points.is_empty() {
                 self.workspace.status = "point array is empty; a adds a point at the cursor".into();
+                self.workspace.status_tone = Tone::Warning;
                 return;
             }
             self.workspace.selected_point = self.workspace.selected_point.min(points.len() - 1);
-            self.workspace.editing_point = Some(self.workspace.selected_point);
-            self.workspace.field_edit_buffer = Some(field_value_text(
-                "Point",
-                &points[self.workspace.selected_point],
-            ));
+            self.workspace.overlay = Some(Overlay::FieldEdit(FieldEditState {
+                entity_iid,
+                field_id: field_id.clone(),
+                field_type: type_name,
+                nullable: can_be_null,
+                point_index: Some(self.workspace.selected_point),
+                edit: LineEdit::new(field_value_text(
+                    "Point",
+                    &points[self.workspace.selected_point],
+                )),
+            }));
             self.workspace.status = format!(
                 "editing {field_id}[{}]; Enter applies, Esc cancels",
                 self.workspace.selected_point
             );
+            self.workspace.status_tone = Tone::Accent;
             return;
         }
-        self.workspace.field_edit_buffer = Some(field_value_text(&type_name, &value));
+        self.workspace.overlay = Some(Overlay::FieldEdit(FieldEditState {
+            entity_iid,
+            field_id: field_id.clone(),
+            field_type: type_name.clone(),
+            nullable: can_be_null,
+            point_index: None,
+            edit: LineEdit::new(field_value_text(&type_name, &value)),
+        }));
         self.workspace.status =
             format!("editing {field_id} ({type_name}); Enter applies, Esc cancels");
+        self.workspace.status_tone = Tone::Accent;
     }
 
-    /// Applies the field edit buffer to LDtk entity data and invalidates solver
+    /// Applies the field editor to LDtk entity data and invalidates solver
     /// results.
     pub fn apply_field_edit(&mut self) {
-        let Some(input) = self.workspace.field_edit_buffer.take() else {
+        let Some(Overlay::FieldEdit(edit)) = self.workspace.overlay.clone() else {
             return;
         };
-        if let Some(point_index) = self.workspace.editing_point.take() {
-            self.apply_point_array_item(point_index, &input);
-            return;
-        }
-        let Some((field_id, type_name, old_value, can_be_null)) = self.selected_editable_field()
-        else {
-            self.workspace.status = "selected field is no longer available".into();
-            return;
-        };
-        let Some(entity_iid) = self.workspace.selected_entity.clone() else {
-            return;
-        };
-        let value = match if input.trim().is_empty() && can_be_null {
+        let value = match if let Some(point_index) = edit.point_index {
+            self.edited_point_array(&edit, point_index)
+        } else if edit.edit.text().trim().is_empty() && edit.nullable {
             Ok(Value::Null)
         } else {
-            parse_field_value(&type_name, &input)
+            parse_field_value(&edit.field_type, edit.edit.text())
         } {
             Ok(value) => value,
             Err(err) => {
                 self.workspace.status = err;
+                self.workspace.status_tone = Tone::Error;
                 return;
             }
         };
-        let _ = old_value;
-        match self.world.set_entity_field(&entity_iid, &field_id, value) {
+        match self
+            .world
+            .set_entity_field(&edit.entity_iid, &edit.field_id, value)
+        {
             Ok(()) => {
+                self.workspace.overlay = None;
                 self.invalidate_results();
-                self.workspace.status = format!("updated {field_id}");
+                self.workspace.status = format!("updated {}", edit.field_id);
+                self.workspace.status_tone = Tone::Success;
             }
-            Err(err) => self.workspace.status = err.to_string(),
+            Err(err) => {
+                self.workspace.status = err.to_string();
+                self.workspace.status_tone = Tone::Error;
+            }
         }
+    }
+
+    fn edited_point_array(
+        &self,
+        edit: &FieldEditState,
+        point_index: usize,
+    ) -> Result<Value, String> {
+        let point = parse_field_value("Point", edit.edit.text())?;
+        let surface = self.world.active_surface().map_err(|err| err.to_string())?;
+        let field = surface
+            .entities
+            .iter()
+            .find(|entity| entity.iid == edit.entity_iid)
+            .and_then(|entity| {
+                entity
+                    .fields
+                    .iter()
+                    .find(|field| field.identifier == edit.field_id)
+            })
+            .ok_or_else(|| "selected field is no longer available".to_string())?;
+        if field.type_name != "Array<Point>" {
+            return Err("selected field is no longer Array<Point>".into());
+        }
+        let mut points = field
+            .value
+            .as_ref()
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let Some(slot) = points.get_mut(point_index) else {
+            return Err("selected point is no longer available".into());
+        };
+        *slot = point;
+        Ok(Value::Array(points))
     }
 
     fn selected_editable_field(&self) -> Option<(String, String, Value, bool)> {
@@ -875,31 +1247,6 @@ impl App {
         }
     }
 
-    fn apply_point_array_item(&mut self, point_index: usize, input: &str) {
-        let point = match parse_field_value("Point", input) {
-            Ok(value) => value,
-            Err(err) => {
-                self.workspace.status = err;
-                return;
-            }
-        };
-        let Some((_, type_name, value, _)) = self.selected_editable_field() else {
-            return;
-        };
-        if type_name != "Array<Point>" {
-            self.workspace.status = "selected field is no longer Array<Point>".into();
-            return;
-        }
-        let mut points = value.as_array().cloned().unwrap_or_default();
-        if point_index >= points.len() {
-            self.workspace.status = "selected point is no longer available".into();
-            return;
-        }
-        points[point_index] = point;
-        self.workspace.selected_point = point_index;
-        self.apply_point_array(points);
-    }
-
     fn apply_point_array(&mut self, points: Vec<Value>) {
         let Some((field_id, type_name, old_value, _)) = self.selected_editable_field() else {
             return;
@@ -923,19 +1270,15 @@ impl App {
         }
     }
 
-    /// Explicit Agent→Goal link: selected Agent to the Goal under the cursor.
-    ///
-    /// Session assignment only; advances query revision and invalidates
-    /// results.
-    pub fn link_selected_agent(&mut self) {
-        // A selected Agent links to the Goal under the current cursor.
-        let Ok(surface) = self.world.active_surface() else {
-            return;
+    /// Explicitly links the selected Agent to a stable Goal iid.
+    pub fn link_selected_agent_to_goal(&mut self, goal_iid: &str) -> bool {
+        let Some(agent_iid) = self.workspace.selected_entity.clone() else {
+            self.workspace.status = "select an Agent before linking".into();
+            self.workspace.status_tone = Tone::Warning;
+            return false;
         };
-        let agent_iid = self.workspace.selected_entity.clone();
-        let Some(agent_iid) = agent_iid else {
-            self.workspace.status = "select an Agent with v before linking".into();
-            return;
+        let Ok(surface) = self.world.active_surface() else {
+            return false;
         };
         if !surface
             .agents(&self.world.assignment.config)
@@ -943,26 +1286,32 @@ impl App {
             .any(|agent| agent.iid == agent_iid)
         {
             self.workspace.status = "selected entity is not an Agent".into();
-            return;
+            self.workspace.status_tone = Tone::Warning;
+            return false;
         }
-        let cursor = self.workspace.cursor;
-        let goal_iid = surface
+        if !surface
             .goals(&self.world.assignment.config)
             .iter()
-            .find(|goal| goal.grid == cursor)
-            .map(|g| g.iid.clone());
-        if goal_iid.is_none() {
-            self.workspace.status = "move cursor to the Goal to link".into();
-            return;
+            .any(|goal| goal.iid == goal_iid)
+        {
+            self.workspace.status = "selected Goal is no longer available".into();
+            self.workspace.status_tone = Tone::Error;
+            return false;
         }
-        match self.world.set_goal_link(&agent_iid, goal_iid.as_deref()) {
+        match self.world.set_goal_link(&agent_iid, Some(goal_iid)) {
             Ok(()) => {
                 self.solver
                     .advance_query_revision(self.world.case_revision());
                 self.invalidate_results();
-                self.workspace.status = format!("linked {agent_iid} → {goal_iid:?}");
+                self.workspace.status = format!("linked {agent_iid} → {goal_iid}");
+                self.workspace.status_tone = Tone::Success;
+                true
             }
-            Err(err) => self.workspace.status = err.to_string(),
+            Err(err) => {
+                self.workspace.status = err.to_string();
+                self.workspace.status_tone = Tone::Error;
+                false
+            }
         }
     }
 
@@ -974,7 +1323,7 @@ impl App {
         };
         let agent_iid = self.workspace.selected_entity.clone();
         let Some(agent_iid) = agent_iid else {
-            self.workspace.status = "select an Agent with v before unlinking".into();
+            self.workspace.status = "select an Agent before unlinking".into();
             return;
         };
         if !surface
@@ -1001,6 +1350,7 @@ impl App {
     pub fn request_external_editor(&mut self) {
         if self.world.is_dirty() {
             self.workspace.status = "save or discard before opening the external editor".into();
+            self.workspace.status_tone = Tone::Warning;
             return;
         }
         self.external_editor_requested = true;
@@ -1017,9 +1367,17 @@ impl App {
         match self.world.open_in_external_editor() {
             Ok(()) => {
                 self.invalidate_results();
+                self.reset_level_workspace();
+                if let Ok(surface) = self.world.active_surface() {
+                    self.sync_case_selection(&surface);
+                }
                 self.workspace.status = "reloaded after external editor".into();
+                self.workspace.status_tone = Tone::Success;
             }
-            Err(err) => self.workspace.status = err.to_string(),
+            Err(err) => {
+                self.workspace.status = err.to_string();
+                self.workspace.status_tone = Tone::Error;
+            }
         }
     }
 
@@ -1202,34 +1560,6 @@ impl App {
     pub fn selected_solver_compatible(&self) -> bool {
         self.selected_solver_disabled_reason().is_none()
     }
-
-    /// Steps the solver session by one registry entry (does not skip
-    /// incompatible descriptors).
-    ///
-    /// Incompatible selections stay selected so the operator can browse the
-    /// full list; status and chrome report whether the pick can run.
-    pub fn cycle_solver(&mut self, forward: bool) {
-        if forward {
-            self.solver.next();
-        } else {
-            self.solver.prev();
-        }
-        self.workspace.status = match self.selected_solver_disabled_reason() {
-            Some(reason) => format!(
-                "solver {}/{}: {} · disabled: {reason}",
-                self.solver.selected + 1,
-                all_descriptors().len(),
-                self.solver.descriptor().id
-            ),
-            None => format!(
-                "solver {}/{}: {} ({})",
-                self.solver.selected + 1,
-                all_descriptors().len(),
-                self.solver.descriptor().title,
-                self.solver.descriptor().id
-            ),
-        };
-    }
 }
 
 fn editable_fields(entity: &crate::document::EntityView) -> Vec<&crate::document::FieldView> {
@@ -1268,6 +1598,19 @@ fn parse_positive(value: &str, label: &str) -> Result<usize, String> {
     match value.parse::<usize>() {
         Ok(value) if value > 0 => Ok(value),
         _ => Err(format!("expected a positive {label}")),
+    }
+}
+
+fn picker_kind_label(kind: PickerKind) -> &'static str {
+    match kind {
+        PickerKind::Level => "level",
+        PickerKind::Terrain => "terrain",
+        PickerKind::Entity => "entity",
+        PickerKind::Assignment => "assignment",
+        PickerKind::Case => "case",
+        PickerKind::Solver => "solver",
+        PickerKind::ResultAgent => "result agent",
+        PickerKind::Goal => "goal",
     }
 }
 

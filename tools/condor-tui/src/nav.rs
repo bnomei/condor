@@ -6,6 +6,77 @@
 
 use std::ops::Range;
 
+/// Cycles focus through an ordered set of panes that are currently visible.
+///
+/// Updating visibility preserves the focused pane when possible. Otherwise,
+/// focus moves to the first visible pane; an empty set has no current focus.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FocusCycle<T> {
+    visible: Vec<T>,
+    current: Option<usize>,
+}
+
+impl<T: Clone + Eq> FocusCycle<T> {
+    /// Creates a focus cycle from panes in navigation order.
+    pub fn new(visible: impl IntoIterator<Item = T>) -> Self {
+        let mut cycle = Self {
+            visible: Vec::new(),
+            current: None,
+        };
+        cycle.set_visible(visible);
+        cycle
+    }
+
+    /// Replaces the ordered visible panes, ignoring duplicate entries.
+    pub fn set_visible(&mut self, visible: impl IntoIterator<Item = T>) {
+        let focused = self.current().cloned();
+        self.visible.clear();
+        for pane in visible {
+            if !self.visible.contains(&pane) {
+                self.visible.push(pane);
+            }
+        }
+        self.current = focused
+            .and_then(|pane| self.visible.iter().position(|candidate| candidate == &pane))
+            .or((!self.visible.is_empty()).then_some(0));
+    }
+
+    /// Returns the currently focused pane, if one is visible.
+    pub fn current(&self) -> Option<&T> {
+        self.current.and_then(|index| self.visible.get(index))
+    }
+
+    /// Focuses `pane` when it is currently visible.
+    ///
+    /// Returns whether the requested pane was found.
+    pub fn focus(&mut self, pane: &T) -> bool {
+        let Some(index) = self.visible.iter().position(|candidate| candidate == pane) else {
+            return false;
+        };
+        self.current = Some(index);
+        true
+    }
+
+    /// Advances focus, wrapping to the first visible pane.
+    pub fn next_focus(&mut self) -> Option<&T> {
+        self.current = self.current.map(|index| (index + 1) % self.visible.len());
+        self.current()
+    }
+
+    /// Moves focus backward, wrapping to the last visible pane.
+    pub fn previous_focus(&mut self) -> Option<&T> {
+        self.current = self
+            .current
+            .map(|index| (index + self.visible.len() - 1) % self.visible.len());
+        self.current()
+    }
+
+    /// Returns visible panes in focus traversal order.
+    pub fn visible(&self) -> &[T] {
+        &self.visible
+    }
+}
+
 /// Selection index, scroll offset, and page length for a single list viewport.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ListNav {
@@ -101,7 +172,52 @@ impl ListNav {
 
 #[cfg(test)]
 mod tests {
-    use super::ListNav;
+    use super::{FocusCycle, ListNav};
+
+    #[test]
+    fn focus_cycle_preserves_visible_focus() {
+        let mut focus = FocusCycle::new(['a', 'b', 'c']);
+        focus.next_focus();
+        focus.set_visible(['c', 'b']);
+        assert_eq!(focus.current(), Some(&'b'));
+        assert_eq!(focus.visible(), &['c', 'b']);
+    }
+
+    #[test]
+    fn focus_cycle_clamps_to_first_after_focused_pane_is_hidden() {
+        let mut focus = FocusCycle::new(['a', 'b', 'c']);
+        focus.next_focus();
+        focus.set_visible(['c', 'a']);
+        assert_eq!(focus.current(), Some(&'c'));
+    }
+
+    #[test]
+    fn focus_cycle_wraps_in_both_directions() {
+        let mut focus = FocusCycle::new(['a', 'b', 'c']);
+        assert_eq!(focus.previous_focus(), Some(&'c'));
+        assert_eq!(focus.next_focus(), Some(&'a'));
+    }
+
+    #[test]
+    fn focus_cycle_selects_a_visible_pane_by_identity() {
+        let mut focus = FocusCycle::new(['a', 'b', 'c']);
+        assert!(focus.focus(&'c'));
+        assert_eq!(focus.current(), Some(&'c'));
+        assert!(!focus.focus(&'x'));
+        assert_eq!(focus.current(), Some(&'c'));
+    }
+
+    #[test]
+    fn focus_cycle_safely_handles_empty_visibility() {
+        let mut focus = FocusCycle::<char>::new([]);
+        assert_eq!(focus.current(), None);
+        assert_eq!(focus.next_focus(), None);
+        assert_eq!(focus.previous_focus(), None);
+        focus.set_visible(['a']);
+        assert_eq!(focus.current(), Some(&'a'));
+        focus.set_visible([]);
+        assert_eq!(focus.current(), None);
+    }
 
     #[test]
     fn move_by_scrolls_to_keep_selection_visible() {
