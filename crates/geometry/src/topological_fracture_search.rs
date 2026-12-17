@@ -305,18 +305,18 @@ fn fracture_node(
             .or_insert_with(|| scene.segment_is_walkable(a, b))
     };
 
-    for start_vertex_index in 0..vertices.len() {
-        let branch_start = vertices[start_vertex_index];
+    let mut exits = None;
+    for (start_vertex_index, &branch_start) in vertices.iter().enumerate() {
         if segment_collides_obstacle(scene, start, branch_start, obstacle) {
             continue;
         }
 
-        for goal_vertex_index in 0..vertices.len() {
-            let branch_goal = vertices[goal_vertex_index];
-            if segment_collides_obstacle(scene, branch_goal, goal, obstacle) {
-                continue;
-            }
-
+        let exits = exits.get_or_insert_with(|| {
+            (0..vertices.len())
+                .filter(|&i| !segment_collides_obstacle(scene, vertices[i], goal, obstacle))
+                .collect::<Vec<_>>()
+        });
+        for &goal_vertex_index in exits.iter() {
             for forward in [true, false] {
                 let mut anchors = Vec::with_capacity(node.taut_path.len() + vertices.len());
                 anchors.extend_from_slice(&node.taut_path()[..=segment_index]);
