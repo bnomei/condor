@@ -9,7 +9,7 @@
 //! cells or portals and does not re-plan the corridor—only tautens the seed
 //! polyline inside the existing channel.
 
-use super::corridor::NavmeshCorridor;
+use super::{corridor::NavmeshCorridor, points_equal};
 use crate::{Navmesh, Point2};
 
 /// Tautens `initial_points` inside `corridor` using navmesh segment walkability.
@@ -24,34 +24,37 @@ pub fn pull_string(
     corridor: &NavmeshCorridor,
     initial_points: Vec<Point2>,
 ) -> Vec<Point2> {
-    let mut deduped = Vec::with_capacity(initial_points.len() + 2);
-    deduped.push(corridor.start);
-    for point in initial_points {
-        if deduped
-            .last()
-            .is_some_and(|last| points_equal(*last, point))
-        {
+    pull_seed(navmesh, corridor, initial_points.into_iter()).0
+}
+
+pub(crate) fn pull_walkable_seed(
+    navmesh: &Navmesh,
+    corridor: &NavmeshCorridor,
+    seed: impl ExactSizeIterator<Item = Point2>,
+) -> Option<Vec<Point2>> {
+    let (points, direct_checked) = pull_seed(navmesh, corridor, seed);
+    (direct_checked || points.len() < 2 || navmesh.path_is_walkable(&points)).then_some(points)
+}
+
+fn pull_seed(
+    navmesh: &Navmesh,
+    corridor: &NavmeshCorridor,
+    seed: impl ExactSizeIterator<Item = Point2>,
+) -> (Vec<Point2>, bool) {
+    let mut taut = Vec::with_capacity(seed.len() + 2);
+    taut.push(corridor.start);
+    let mut direct_checked = false;
+    for point in seed.chain([corridor.goal]) {
+        if taut.last().is_some_and(|&last| points_equal(last, point)) {
             continue;
         }
-        deduped.push(point);
-    }
-    if deduped
-        .last()
-        .is_none_or(|last| !points_equal(*last, corridor.goal))
-    {
-        deduped.push(corridor.goal);
-    }
-
-    let mut taut = Vec::with_capacity(deduped.len());
-    for point in deduped {
+        direct_checked = false;
         while taut.len() >= 2 && navmesh.segment_is_walkable(taut[taut.len() - 2], point) {
             taut.pop();
+            // Popping the final intermediate point proves the entire two-point path.
+            direct_checked = taut.len() == 1;
         }
         taut.push(point);
     }
-    taut
-}
-
-fn points_equal(a: Point2, b: Point2) -> bool {
-    (a.x - b.x).abs() <= 1e-9 && (a.y - b.y).abs() <= 1e-9
+    (taut, direct_checked)
 }

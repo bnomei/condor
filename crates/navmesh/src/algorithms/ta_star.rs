@@ -91,10 +91,11 @@ pub(super) fn search_refined_corridor(
     mut seed: Vec<Point2>,
     visited_nodes: usize,
 ) -> NavmeshSearchResult {
-    let mut points = crate::navmesh::funnel::pull_string(navmesh, corridor, seed.clone());
-    if points.len() >= 2 && !navmesh.path_is_walkable(&points) {
+    let Some(mut points) =
+        crate::navmesh::funnel::pull_walkable_seed(navmesh, corridor, seed.iter().copied())
+    else {
         return crate::navmesh::search_not_found(visited_nodes);
-    }
+    };
 
     if refine_query_locally(navmesh, corridor, &mut seed) {
         let refined_points = crate::navmesh::funnel::pull_string(navmesh, corridor, seed);

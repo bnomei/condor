@@ -75,17 +75,12 @@ impl NavmeshPathfinder for ChannelSearch {
             return crate::navmesh::search_not_found(visited_nodes);
         };
 
-        let initial_points = corridor
-            .portals
-            .iter()
-            .map(portal_midpoint)
-            .collect::<Vec<_>>();
-        let adapted_points =
-            crate::navmesh::funnel::pull_string(navmesh, &corridor, initial_points);
-
-        if adapted_points.len() >= 2 && !navmesh.path_is_walkable(&adapted_points) {
+        let initial_points = corridor.portals.iter().map(portal_midpoint);
+        let Some(adapted_points) =
+            crate::navmesh::funnel::pull_walkable_seed(navmesh, &corridor, initial_points)
+        else {
             return crate::navmesh::search_not_found(visited_nodes);
-        }
+        };
 
         crate::navmesh::search_found(
             PolygonPath::from_points(adapted_points)
