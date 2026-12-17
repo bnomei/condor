@@ -250,16 +250,19 @@ impl RoomDecomposition {
     fn new(grid: &Grid) -> Self {
         let mut room_by_index = vec![UNSEEN; grid.cell_count()];
         let mut side_mask_by_index = vec![0u8; grid.cell_count()];
-        let mut rooms = Vec::new();
+        let mut rooms: Vec<Room> = Vec::new();
 
         for y in 0..grid.height() {
-            for x in 0..grid.width() {
-                let point = Point::new(x, y);
-                let Some(index) = grid.index_of(point) else {
+            let mut x = 0;
+            while x < grid.width() {
+                let assigned = room_by_index[y * grid.width() + x];
+                if assigned != UNSEEN {
+                    x = rooms[assigned].x2 + 1;
                     continue;
-                };
-
-                if room_by_index[index] != UNSEEN || !grid.is_walkable(point) {
+                }
+                let point = Point::new(x, y);
+                if !grid.is_walkable(point) {
+                    x += 1;
                     continue;
                 }
 
@@ -295,6 +298,7 @@ impl RoomDecomposition {
                 }
 
                 rooms.push(room);
+                x += width;
             }
         }
 
