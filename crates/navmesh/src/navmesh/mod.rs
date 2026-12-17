@@ -1246,6 +1246,22 @@ fn append_intersection_parameters(
     b_end: Point2,
     parameters: &mut Vec<f64>,
 ) {
+    let o1 = orientation(a_start, a_end, b_start);
+    let o2 = orientation(a_start, a_end, b_end);
+    let o3 = orientation(b_start, b_end, a_start);
+    let o4 = orientation(b_start, b_end, a_end);
+    if [o1, o2, o3, o4].iter().all(|o| o.abs() > EPSILON) {
+        // No endpoint lies on the opposite line. Only a strict crossing can contribute.
+        if o1.is_sign_positive() != o2.is_sign_positive()
+            && o3.is_sign_positive() != o4.is_sign_positive()
+        {
+            parameters.extend(proper_intersection_parameter(
+                a_start, a_end, b_start, b_end,
+            ));
+        }
+        return;
+    }
+
     let mut hits = [0.0; 4];
     let mut count = 0;
     for point in [a_start, a_end, b_start, b_end] {
@@ -1256,9 +1272,6 @@ fn append_intersection_parameters(
     }
 
     if count == 0 {
-        parameters.extend(proper_intersection_parameter(
-            a_start, a_end, b_start, b_end,
-        ));
         return;
     }
 
@@ -1294,17 +1307,6 @@ fn proper_intersection_parameter(
     b_start: Point2,
     b_end: Point2,
 ) -> Option<f64> {
-    let o1 = orientation(a_start, a_end, b_start);
-    let o2 = orientation(a_start, a_end, b_end);
-    let o3 = orientation(b_start, b_end, a_start);
-    let o4 = orientation(b_start, b_end, a_end);
-
-    let properly_crosses = (o1 > EPSILON && o2 < -EPSILON || o1 < -EPSILON && o2 > EPSILON)
-        && (o3 > EPSILON && o4 < -EPSILON || o3 < -EPSILON && o4 > EPSILON);
-    if !properly_crosses {
-        return None;
-    }
-
     let a_dx = a_end.x - a_start.x;
     let a_dy = a_end.y - a_start.y;
     let b_dx = b_end.x - b_start.x;
