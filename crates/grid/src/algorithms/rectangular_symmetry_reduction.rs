@@ -132,12 +132,11 @@ impl Pathfinder for RectangularSymmetryReduction {
                 return Err(crate::search::budget_error(reason));
             }
 
-            let current = grid.point_from_index(entry.index);
             for_each_successor(
                 grid,
                 &decomposition,
-                current,
                 entry.index,
+                parents[entry.index],
                 endpoints,
                 adapters,
                 |target_index, edge_cost| {
@@ -538,12 +537,13 @@ fn interior_node_count(width: usize, height: usize) -> usize {
 fn for_each_successor(
     grid: &Grid,
     decomposition: &RoomDecomposition,
-    current: Point,
     current_index: usize,
+    parent_index: Option<usize>,
     endpoints: SearchEndpoints,
     adapters: EndpointAdapters<'_>,
     mut f: impl FnMut(usize, usize),
 ) {
+    let current = grid.point_from_index(current_index);
     let room_id = decomposition
         .room_id(current_index)
         .expect("walkable search nodes must belong to a room");
@@ -574,8 +574,15 @@ fn for_each_successor(
         adapter.for_each_forward_edge(&mut f);
     }
 
-    let side_mask = decomposition.side_mask(current_index);
+    let mut side_mask = decomposition.side_mask(current_index);
     if side_mask != 0 {
+        // A parent on the same side already offered every opposite target at
+        // equal or lower cost. At corners the other side can still improve it.
+        if let Some(parent) = parent_index
+            && decomposition.room_id(parent) == Some(room_id)
+        {
+            side_mask &= !decomposition.side_mask(parent);
+        }
         room.emit_macro_edges(current, grid.width(), side_mask, &mut f);
 
         if let Some(adapter) = adapters.start {
