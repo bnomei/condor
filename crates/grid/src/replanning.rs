@@ -772,6 +772,29 @@ fn interpolated_segment_cost_cell_length_weighted_v0(
         return Some(0.0);
     }
 
+    // Center-to-center axis edges cross one cell per interval. Keep the
+    // original parameter arithmetic for rounding, and fall through if even
+    // a half-cell interval could be merged by the epsilon rule.
+    if (grid.width().max(grid.height()) as f64) * INTERPOLATED_EPSILON < 0.25
+        && (start.x == end.x || start.y == end.y)
+        && start == interpolated_cell_center(from)
+        && end == interpolated_cell_center(to)
+    {
+        let dx = to.x.cmp(&from.x) as isize;
+        let dy = to.y.cmp(&from.y) as isize;
+        let mut cell = from;
+        let mut cost = 0.0;
+        let mut start_t = 0.0;
+        for i in 0..from.x.abs_diff(to.x) + from.y.abs_diff(to.y) {
+            let end_t = (i as f64 + 0.5) / total_length;
+            cost += total_length * (end_t - start_t) * grid.traversal_cost(cell)? as f64;
+            start_t = end_t;
+            cell.x = cell.x.wrapping_add_signed(dx);
+            cell.y = cell.y.wrapping_add_signed(dy);
+        }
+        return Some(cost + total_length * (1.0 - start_t) * grid.traversal_cost(to)? as f64);
+    }
+
     // Most candidate edges follow a single row or column. Only merge the
     // two ordered streams when the segment crosses both kinds of boundary.
     let xs = axis_crossings(start.x, end.x, from.x, to.x);
@@ -986,6 +1009,23 @@ mod tests {
     };
 
     const EPSILON: f64 = 1e-9;
+
+    #[test]
+    fn center_edges_keep_the_same_rounding_as_parallel_segments() {
+        let mut grid = Grid::new(2, 6).unwrap();
+        for (y, weight) in [1, 6, 3, 9, 12, 1].into_iter().enumerate() {
+            grid.set_traversal_cost(Point::new(1, y), weight).unwrap();
+        }
+        let model = InterpolatedTraversalCostModel::CellLengthWeightedV0;
+        for (a, b) in [(0.5, 5.5), (5.5, 0.5)] {
+            let cost = |x| {
+                interpolated_segment_cost(&grid, Point2::new(x, a), Point2::new(x, b), model)
+                    .unwrap()
+            };
+            assert!((cost(1.5) - 31.0).abs() < EPSILON);
+            assert_eq!(cost(1.5).to_bits(), cost(1.25).to_bits());
+        }
+    }
 
     #[test]
     fn weighted_segment_interleaves_row_and_column_crossings_in_both_directions() {
