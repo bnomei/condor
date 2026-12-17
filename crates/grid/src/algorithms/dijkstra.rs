@@ -16,7 +16,7 @@
 //! assert!(result.is_found());
 //! assert_eq!(result.cost(), Some(4));
 //! ```
-use std::{cmp::Ordering, collections::BinaryHeap};
+use std::{cmp::Reverse, collections::BinaryHeap};
 
 use super::bfs::{Parent, append_ancestors};
 use crate::{
@@ -63,23 +63,24 @@ impl Pathfinder for Dijkstra {
             );
         }
 
-        let mut frontier = BinaryHeap::from([FrontierEntry {
-            cost_so_far: 0,
-            index: start_index,
-        }]);
+        let mut cost = 0usize;
+        let mut index = start_index;
+        let mut current = Vec::new();
+        let mut next = Vec::new();
+        let mut later = BinaryHeap::new();
         let mut parents = vec![Parent::Unseen; grid.cell_count()];
         parents[start_index] = Parent::Root;
         let mut visited_nodes = 0usize;
         let watch = BudgetWatch::start(request.budget);
 
-        while let Some(entry) = frontier.pop() {
+        loop {
             visited_nodes += 1;
-            if entry.index == goal_index {
+            if index == goal_index {
                 let mut steps = vec![request.goal];
                 append_ancestors(grid, &parents, goal_index, &mut steps);
                 steps.reverse();
                 return crate::search::found(
-                    Path::from_steps_with_cost(steps, entry.cost_so_far)
+                    Path::from_steps_with_cost(steps, cost)
                         .expect("path contains at least one point"),
                     visited_nodes,
                 );
@@ -100,57 +101,61 @@ impl Pathfinder for Dijkstra {
                 let Some(edge_cost) = grid.traversal_cost(neighbor) else {
                     return;
                 };
-                let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
+                let Some(next_cost) = cost.checked_add(edge_cost) else {
                     return;
                 };
 
                 parents[neighbor_index] = backstep;
-                frontier.push(FrontierEntry {
-                    cost_so_far: next_cost,
-                    index: neighbor_index,
-                });
+                if edge_cost == 1 {
+                    next.push(neighbor_index);
+                } else {
+                    later.push(Reverse((next_cost, neighbor_index)));
+                }
             };
-            let Point { x, y } = grid.point_from_index(entry.index);
+            let Point { x, y } = grid.point_from_index(index);
             if x > 0 {
-                visit(Point::new(x - 1, y), entry.index - 1, Parent::Right);
+                visit(Point::new(x - 1, y), index - 1, Parent::Right);
             }
             if x + 1 < grid.width() {
-                visit(Point::new(x + 1, y), entry.index + 1, Parent::Left);
+                visit(Point::new(x + 1, y), index + 1, Parent::Left);
             }
             if y > 0 {
-                visit(
-                    Point::new(x, y - 1),
-                    entry.index - grid.width(),
-                    Parent::Down,
-                );
+                visit(Point::new(x, y - 1), index - grid.width(), Parent::Down);
             }
             if y + 1 < grid.height() {
-                visit(Point::new(x, y + 1), entry.index + grid.width(), Parent::Up);
+                visit(Point::new(x, y + 1), index + grid.width(), Parent::Up);
             }
+
+            if let Some(cell) = current.pop() {
+                index = cell;
+                continue;
+            }
+
+            // A heap-only layer is already ordered. Drain its remaining ties
+            // before advancing to any unit steps discovered while visiting it.
+            if next.is_empty() || later.peek().is_some_and(|&Reverse((d, _))| d == cost) {
+                let Some(Reverse(entry)) = later.pop() else {
+                    break;
+                };
+                (cost, index) = entry;
+                continue;
+            }
+
+            // Positive costs make the next layer complete now. Include the
+            // heap's ties so popping the sorted indices keeps row-major order.
+            cost += 1;
+            while let Some(&Reverse((distance, cell))) = later.peek()
+                && distance == cost
+            {
+                later.pop();
+                next.push(cell);
+            }
+            next.sort_unstable_by(|a, b| b.cmp(a));
+            std::mem::swap(&mut current, &mut next);
+            index = current.pop().expect("at least one unit step");
         }
 
         crate::search::not_found(visited_nodes)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FrontierEntry {
-    cost_so_far: usize,
-    index: usize,
-}
-
-impl Ord for FrontierEntry {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .cost_so_far
-            .cmp(&self.cost_so_far)
-            .then_with(|| other.index.cmp(&self.index))
-    }
-}
-
-impl PartialOrd for FrontierEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
     }
 }
 
@@ -245,6 +250,23 @@ mod tests {
             path.steps().contains(&Point::new(0, 0)) || path.steps().contains(&Point::new(0, 2))
         );
         assert_eq!(path.cost(), 6);
+    }
+
+    #[test]
+    fn breaks_ties_by_cell_index_across_different_step_costs() {
+        let grid = Grid::try_from_rows([".3.", "..."]).expect("valid grid");
+        let start = Point::new(0, 0);
+        let goal = Point::new(2, 0);
+        let result = Dijkstra
+            .search(&grid, SearchRequest::new(start, goal))
+            .expect("valid request");
+
+        // Both neighbors of the goal cost three to reach. The top one wins
+        // even though the last move into the bottom one costs only one.
+        let path = result.path().expect("reachable goal");
+        assert_eq!(path.steps(), &[start, Point::new(1, 0), goal]);
+        assert_eq!(path.cost(), 4);
+        assert_eq!(result.stats().visited_nodes, 6);
     }
 
     #[test]
