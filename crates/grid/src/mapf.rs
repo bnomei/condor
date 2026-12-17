@@ -7,7 +7,7 @@
 //! [`crate::flow_field`] when agents merely share a goal and do not need collision
 //! resolution. The harness owns corpus and conformance evidence for this lane.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
@@ -192,10 +192,22 @@ impl MapfStarterPlanner {
             point: agent.start,
             parent: 0,
         }];
-        let mut seen = BTreeSet::new();
-        if reservations.departures.is_empty() {
-            seen.insert(agent.start);
-        }
+        // No move within this horizon can leave the square around the start.
+        let left = agent.start.x.saturating_sub(self.max_timesteps);
+        let top = agent.start.y.saturating_sub(self.max_timesteps);
+        let width = problem
+            .grid
+            .width()
+            .min(agent.start.x + self.max_timesteps + 1)
+            - left;
+        let height = problem
+            .grid
+            .height()
+            .min(agent.start.y + self.max_timesteps + 1)
+            - top;
+        let slot = |p: Point| (p.y - top) * width + (p.x - left);
+        let mut seen = vec![false; width * height];
+        seen[slot(agent.start)] = true;
         let mut first = 0;
         for timestep in 0..=self.max_timesteps {
             let end = states.len();
@@ -205,7 +217,9 @@ impl MapfStarterPlanner {
             // Once all earlier agents hold their goals, an earlier visit to
             // the same cell can take every remaining route at least as soon.
             if timestep < reservations.departures.len() {
-                seen.clear();
+                for node in &states[first..end] {
+                    seen[slot(node.point)] = false;
+                }
             }
             for index in first..end {
                 let point = states[index].point;
@@ -220,10 +234,10 @@ impl MapfStarterPlanner {
                 for next in ordered_mapf_moves(&problem.grid, point, agent.goal) {
                     // A cardinal move can close at most one unit of distance.
                     if manhattan_distance(next, agent.goal) <= remaining
-                        && !seen.contains(&next)
+                        && !seen[slot(next)]
                         && reservations.transition_allowed(timestep, point, next)
                     {
-                        seen.insert(next);
+                        seen[slot(next)] = true;
                         states.push(SearchNode {
                             point: next,
                             parent: index,
