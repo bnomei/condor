@@ -118,8 +118,12 @@ impl PolygonShortestPathMapBuilder for ContinuousShortestPathMap {
         scene.validate_source(source)?;
 
         let nodes = collect_nodes(scene, source);
-        let adjacency = build_visibility_edges(scene, &nodes);
-        let (distances, predecessors) = shortest_paths_from_source(&adjacency, 0);
+        let (distances, predecessors) = if nodes.len() == 1 {
+            (vec![0.0], vec![None])
+        } else {
+            let adjacency = build_visibility_edges(scene, &nodes);
+            shortest_paths_from_source(&adjacency, 0)
+        };
 
         Ok(PreparedContinuousShortestPathMap {
             scene: scene.clone(),
