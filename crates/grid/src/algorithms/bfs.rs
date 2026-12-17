@@ -5,8 +5,6 @@
 //! is ignored, so BFS is optimal only when hop count is the intended metric. Prefer
 //! [`super::astar::AStar`] or [`super::dijkstra::Dijkstra`] when cell costs vary.
 
-use std::collections::VecDeque;
-
 use super::UNSEEN;
 use crate::{
     grid::Grid,
@@ -50,35 +48,40 @@ impl Pathfinder for Bfs {
             );
         }
 
-        let mut frontier = VecDeque::from([start_index]);
+        let mut frontier = vec![start_index];
+        let mut next = Vec::new();
         let mut parents = vec![UNSEEN; grid.cell_count()];
         parents[start_index] = start_index;
         let mut visited_nodes = 0;
         let watch = BudgetWatch::start(request.budget);
 
-        while let Some(current_index) = frontier.pop_front() {
-            visited_nodes += 1;
+        while !frontier.is_empty() {
+            next.clear();
+            for &current_index in &frontier {
+                visited_nodes += 1;
 
-            if current_index == goal_index {
-                return crate::search::found(
-                    reconstruct_path(grid, &parents, start_index, goal_index),
-                    visited_nodes,
-                );
-            }
-
-            if watch.has_limits()
-                && let Err(reason) = watch.check(visited_nodes)
-            {
-                return Err(crate::search::budget_error(reason));
-            }
-
-            let current = grid.point_from_index(current_index);
-            grid.for_each_neighbor4(current, |_, neighbor_index| {
-                if parents[neighbor_index] == UNSEEN {
-                    parents[neighbor_index] = current_index;
-                    frontier.push_back(neighbor_index);
+                if current_index == goal_index {
+                    return crate::search::found(
+                        reconstruct_path(grid, &parents, start_index, goal_index),
+                        visited_nodes,
+                    );
                 }
-            });
+
+                if watch.has_limits()
+                    && let Err(reason) = watch.check(visited_nodes)
+                {
+                    return Err(crate::search::budget_error(reason));
+                }
+
+                let current = grid.point_from_index(current_index);
+                grid.for_each_neighbor4(current, |_, neighbor_index| {
+                    if parents[neighbor_index] == UNSEEN {
+                        parents[neighbor_index] = current_index;
+                        next.push(neighbor_index);
+                    }
+                });
+            }
+            std::mem::swap(&mut frontier, &mut next);
         }
 
         crate::search::not_found(visited_nodes)
