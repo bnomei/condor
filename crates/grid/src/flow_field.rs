@@ -190,10 +190,7 @@ impl PreparedFlowField {
     /// Returns [`GridSearchError::InvalidStart`] when `start` is blocked or
     /// outside the prepared grid.
     pub fn sample_path(&self, start: Point) -> SearchResult {
-        self.sample_path_limited(
-            start,
-            self.grid.width().saturating_mul(self.grid.height()).max(1),
-        )
+        self.sample_path_limited(start, self.grid.cell_count())
     }
 
     /// Samples at most `max_steps` flow edges.
@@ -204,56 +201,44 @@ impl PreparedFlowField {
     /// outside the prepared grid. [`GridSearchError::StepLimitReached`] reports
     /// a reachable sample truncated by `max_steps`.
     pub fn sample_path_limited(&self, start: Point, max_steps: usize) -> SearchResult {
-        if !self.grid.is_walkable(start) {
-            return Err(GridSearchError::InvalidStart { point: start });
-        }
-        if self.integration_at(start).is_none() {
-            return crate::search::not_found(0);
-        }
         if start == self.goal {
             return crate::search::found(
                 Path::from_steps(vec![start]).expect("flow paths always contain their start"),
                 1,
             );
         }
+        if !self.grid.is_walkable(start) {
+            return Err(GridSearchError::InvalidStart { point: start });
+        }
+        let Some(distance) = self.integration_at(start) else {
+            return crate::search::not_found(0);
+        };
 
-        let mut steps = vec![start];
+        // Every stored edge descends one layer in this immutable field. A
+        // truncated walk only needs the reached cell, not the path prefix.
+        let distance = distance as usize;
+        let mut steps = (distance <= max_steps).then(|| Vec::with_capacity(distance + 1));
         let mut current = start;
-        let mut visited = 1usize;
-
-        for _ in 0..max_steps {
-            let dir = self.direction_at(current);
-            let Some((dx, dy)) = dir.delta() else {
-                break;
-            };
-            let nx = current.x as isize + dx;
-            let ny = current.y as isize + dy;
-            if nx < 0 || ny < 0 {
-                break;
+        for _ in 0..distance.min(max_steps) {
+            if let Some(steps) = &mut steps {
+                steps.push(current);
             }
-            let next = Point::new(nx as usize, ny as usize);
-            if !self.grid.contains(next) || !self.grid.is_walkable(next) {
-                break;
-            }
-            // Stop if the field would bounce between two cells.
-            if steps.len() >= 2 && steps[steps.len() - 2] == next {
-                break;
-            }
-            steps.push(next);
-            visited += 1;
-            current = next;
-            if current == self.goal {
-                return crate::search::found(
-                    Path::from_steps(steps).expect("flow paths always contain their start"),
-                    visited,
-                );
+            match self.direction_at(current) {
+                FlowDirection::Left => current.x -= 1,
+                FlowDirection::Right => current.x += 1,
+                FlowDirection::Up => current.y -= 1,
+                FlowDirection::Down => current.y += 1,
+                FlowDirection::None => break,
             }
         }
 
-        if current == self.goal {
+        if let Some(mut steps) = steps
+            && current == self.goal
+        {
+            steps.push(current);
             crate::search::found(
                 Path::from_steps(steps).expect("flow paths always contain their start"),
-                visited,
+                distance + 1,
             )
         } else {
             Err(GridSearchError::StepLimitReached {
