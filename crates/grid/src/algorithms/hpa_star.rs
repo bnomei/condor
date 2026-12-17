@@ -62,9 +62,26 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
         ensure_uniform_traversal_costs(grid)?;
 
         let mut abstract_graph = AbstractGraph::new();
-        let mut ids = BTreeMap::new();
         let width = grid.width();
         let height = grid.height();
+        let mut ids = Vec::new();
+        let mut add_crossing = |a, b| {
+            if !grid.is_walkable(a) || !grid.is_walkable(b) {
+                return;
+            }
+            if ids.is_empty() {
+                ids.resize(grid.cell_count(), UNSEEN);
+            }
+            let [from, to] = [a, b].map(|p| {
+                // Column-major traversal below preserves Point's (x, y) tie order.
+                let id = &mut ids[p.x * height + p.y];
+                if *id == UNSEEN {
+                    *id = abstract_graph.add_node(p);
+                }
+                *id
+            });
+            abstract_graph.add_edge(from, to, 1, None);
+        };
 
         // Keep every walkable crossing. Sampling long openings loses shortest
         // paths through warehouse aisles and across open fields.
@@ -76,24 +93,21 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                     for row in y..bottom {
                         let a = Point::new(right - 1, row);
                         let b = Point::new(right, row);
-                        if grid.is_walkable(a) && grid.is_walkable(b) {
-                            abstract_graph.add_crossing(&mut ids, a, b);
-                        }
+                        add_crossing(a, b);
                     }
                 }
                 if bottom < height {
                     for col in x..right {
                         let a = Point::new(col, bottom - 1);
                         let b = Point::new(col, bottom);
-                        if grid.is_walkable(a) && grid.is_walkable(b) {
-                            abstract_graph.add_crossing(&mut ids, a, b);
-                        }
+                        add_crossing(a, b);
                     }
                 }
             }
         }
 
-        let entrances_by_cluster = index_entrances_by_cluster(&ids, self.cluster_size);
+        let entrances_by_cluster =
+            index_entrances_by_cluster(ids, &abstract_graph.points, self.cluster_size);
         let mut scratch = ClusterSearch::default();
         for (&(cx, cy), entrances) in &entrances_by_cluster {
             if entrances.len() < 2 {
@@ -134,7 +148,6 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             grid: grid.clone(),
             cluster_size: self.cluster_size,
             abstract_graph,
-            ids,
             entrances_by_cluster,
             metadata: metadata_for_grid(
                 grid,
@@ -182,8 +195,7 @@ pub struct PreparedHPAStar {
     grid: Grid,
     cluster_size: usize,
     abstract_graph: AbstractGraph,
-    ids: BTreeMap<Point, usize>,
-    /// Cluster key `(cx, cy)` → entrance nodes in that cluster (query attach points).
+    /// Cluster key `(cx, cy)` → entrance IDs sorted by point.
     entrances_by_cluster: BTreeMap<(usize, usize), Vec<usize>>,
     metadata: PreprocessedGridMetadata,
 }
@@ -209,29 +221,32 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
         // Only the endpoints may lack permanent IDs. Assign the first two
         // local slots to them and join the other entrances directly by ID.
         let n = self.abstract_graph.points.len();
-        let mut global = vec![
-            self.ids.get(&request.start).copied().unwrap_or(n),
-            self.ids.get(&request.goal).copied().unwrap_or(n + 1),
-        ];
+        let clusters = [request.start, request.goal]
+            .map(|p| (p.x / self.cluster_size, p.y / self.cluster_size));
+        let mut global = vec![n, n + 1];
         let mut local = vec![UNSEEN; n + 2];
         let mut temp_edges = AbstractGraph::new();
         let mut scratch = ClusterSearch::default();
         let mut targets = Vec::new();
         let start = temp_edges.add_node(request.start);
         let goal = temp_edges.add_node(request.goal);
-        local[global[start]] = start;
-        local[global[goal]] = goal;
 
         for id in [start, goal] {
-            let p = temp_edges.points[id];
-            let cx = p.x / self.cluster_size;
-            let cy = p.y / self.cluster_size;
-            if let Some(entrances) = self.entrances_by_cluster.get(&(cx, cy)) {
+            if let Some(entrances) = self.entrances_by_cluster.get(&clusters[id]) {
                 targets.clear();
                 targets.extend(entrances.iter().map(|&e| {
                     if local[e] == UNSEEN {
-                        local[e] = temp_edges.add_node(self.abstract_graph.points[e]);
-                        global.push(e);
+                        let point = self.abstract_graph.points[e];
+                        local[e] = if point == request.start {
+                            global[start] = e;
+                            start
+                        } else if point == request.goal {
+                            global[goal] = e;
+                            goal
+                        } else {
+                            global.push(e);
+                            temp_edges.add_node(point)
+                        };
                     }
                     local[e]
                 }));
@@ -243,11 +258,10 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
                     &mut scratch,
                 );
             }
+            local[global[id]] = id;
         }
 
-        if request.start.x / self.cluster_size == request.goal.x / self.cluster_size
-            && request.start.y / self.cluster_size == request.goal.y / self.cluster_size
-        {
+        if clusters[start] == clusters[goal] {
             temp_edges.connect_cluster(&self.grid, self.cluster_size, start, &[goal], &mut scratch);
         }
 
@@ -305,12 +319,6 @@ impl AbstractGraph {
         self.points.push(point);
         self.edges.push(Vec::new());
         self.edges.len() - 1
-    }
-
-    fn add_crossing(&mut self, ids: &mut BTreeMap<Point, usize>, a: Point, b: Point) {
-        let from = *ids.entry(a).or_insert_with(|| self.add_node(a));
-        let to = *ids.entry(b).or_insert_with(|| self.add_node(b));
-        self.add_edge(from, to, 1, None);
     }
 
     fn add_edge(&mut self, from: usize, to: usize, cost: usize, path_end: Option<NonZeroUsize>) {
@@ -401,11 +409,13 @@ impl AbstractGraph {
 }
 
 fn index_entrances_by_cluster(
-    ids: &BTreeMap<Point, usize>,
+    ids: Vec<usize>,
+    points: &[Point],
     cluster_size: usize,
 ) -> BTreeMap<(usize, usize), Vec<usize>> {
     let mut by_cluster: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
-    for (&p, &id) in ids {
+    for id in ids.into_iter().filter(|&id| id != UNSEEN) {
+        let p = points[id];
         by_cluster
             .entry((p.x / cluster_size, p.y / cluster_size))
             .or_default()
