@@ -263,7 +263,7 @@ struct AbstractGraph {
 struct AbstractEdge {
     to: usize,
     cost: usize,
-    // Exclusive end of a BFS path. Crossings and open clusters need no stored steps.
+    // Exclusive end of a BFS path. Omit steps for a clear bend at the larger x.
     path_end: Option<NonZeroUsize>,
 }
 
@@ -330,32 +330,46 @@ impl AbstractGraph {
         let height = cluster_size.min(grid.height() - y);
         let local = |p: Point| (p.y - y) * width + (p.x - x);
         let ClusterSearch { frontier, parents } = scratch;
-        frontier.clear();
-        frontier.push_back(start);
         parents.clear();
-        parents.resize(width * height, None);
-        parents[local(start)] = Some(start);
 
-        while let Some(curr) = frontier.pop_front() {
-            if goals.len() == 1 && self.points[goals[0]] == curr {
-                break;
-            }
-
-            grid.for_each_neighbor4(curr, |next, _| {
-                if (x..x + width).contains(&next.x)
-                    && (y..y + height).contains(&next.y)
-                    && parents[local(next)].is_none()
-                {
-                    parents[local(next)] = Some(curr);
-                    frontier.push_back(next);
-                }
-            });
-        }
-        // End every parent chain at the root and omit its zero-cost self edge.
-        parents[local(start)] = None;
         // Insert in entrance order to retain the abstract heap's tie breaks.
         for &to in goals {
+            if from == to {
+                continue;
+            }
             let goal = self.points[to];
+            // A clear horizontal-first path wins BFS ties even in a partially
+            // blocked cluster. Temporary edges can start on the right instead.
+            if start.x <= goal.x
+                && (start.x + 1..=goal.x).all(|x| grid.is_walkable(Point::new(x, start.y)))
+                && (start.y.min(goal.y) + 1..start.y.max(goal.y))
+                    .all(|y| grid.is_walkable(Point::new(goal.x, y)))
+            {
+                self.add_edge(from, to, goal.x - start.x + start.y.abs_diff(goal.y), None);
+                continue;
+            }
+            // Build the shared tree only when a destination needs it.
+            if parents.is_empty() {
+                frontier.clear();
+                frontier.push_back(start);
+                parents.resize(width * height, None);
+                parents[local(start)] = Some(start);
+                while let Some(curr) = frontier.pop_front() {
+                    if goals.len() == 1 && curr == goal {
+                        break;
+                    }
+                    grid.for_each_neighbor4(curr, |next, _| {
+                        if (x..x + width).contains(&next.x)
+                            && (y..y + height).contains(&next.y)
+                            && parents[local(next)].is_none()
+                        {
+                            parents[local(next)] = Some(curr);
+                            frontier.push_back(next);
+                        }
+                    });
+                }
+                parents[local(start)] = None;
+            }
             if parents[local(goal)].is_none() {
                 continue;
             }
@@ -463,13 +477,14 @@ fn abstract_search(
     let mut curr = goal;
     while curr != start {
         let prev = parents[curr];
+        let b = if prev == start {
+            request.start
+        } else {
+            graph.points[prev]
+        };
         if distances[curr] - distances[prev] == 1 {
             // A crossing has only one possible witness, regardless of the graph.
-            steps.push(if prev == start {
-                request.start
-            } else {
-                graph.points[prev]
-            });
+            steps.push(b);
         } else if let Some(path) = temp
             .stored_path(local[prev], local[curr])
             .or_else(|| graph.stored_path(prev, curr))
@@ -483,8 +498,7 @@ fn abstract_search(
             // Entrances are sorted by x, then y. BFS from the lesser one
             // moves horizontally first, so the bend is at the larger x in
             // either direction.
-            let a = graph.points[curr];
-            let b = graph.points[prev];
+            let a = *steps.last().expect("refinement starts at the goal");
             steps.extend((a.x + 1..=b.x).map(|x| Point::new(x, a.y)));
             let x = a.x.max(b.x);
             if a.y < b.y {
