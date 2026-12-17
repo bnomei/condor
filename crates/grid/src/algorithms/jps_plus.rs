@@ -50,49 +50,56 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
         let cell_count = grid.cell_count();
         let mut jumps = vec![None; cell_count * 4];
 
-        // Sweep toward increasing indices for left/up, then decreasing indices
-        // for right/down. The next cell's jump is ready before we extend it.
-        let mut fill = |index: usize, forward: bool| {
+        for index in 0..cell_count {
             let point = grid.point_from_index(index);
             let Some(weight) = grid.traversal_cost(point) else {
-                return;
+                continue;
             };
             let [left, right, up, down] = walkable_neighbor_mask(grid, point);
             let straight = (left && right && !up && !down) || (up && down && !left && !right);
-            // Write the incoming jumps, sharing this destination's weight and mask.
-            let mut incoming = |from: usize, direction: Direction| {
-                let slot = direction as usize;
-                jumps[from * 4 + slot] = if straight {
-                    jumps[index * 4 + slot].and_then(|tail: JumpEdge| tail.prepend(weight))
-                } else {
-                    Some(JumpEdge {
-                        target_index: index,
-                        edge_cost: NonZeroUsize::MIN,
-                        edge_weight: weight,
-                    })
-                };
+            let step = JumpEdge {
+                target_index: index,
+                edge_cost: NonZeroUsize::MIN,
+                edge_weight: weight,
             };
-            if forward {
-                if right {
-                    incoming(index + 1, Direction::Left);
-                }
-                if down {
-                    incoming(index + grid.width(), Direction::Up);
-                }
-            } else {
-                if left {
-                    incoming(index - 1, Direction::Right);
-                }
-                if up {
-                    incoming(index - grid.width(), Direction::Down);
-                }
+            // Left/up tails are already final. A straight cell's vacant right/down
+            // slot holds its own entry cost until we reach the far stop.
+            if straight {
+                let (back, ahead, stride) = if right {
+                    (Direction::Left, Direction::Right, 1)
+                } else {
+                    (Direction::Up, Direction::Down, grid.width())
+                };
+                jumps[index * 4 + ahead as usize] = Some(step);
+                jumps[(index + stride) * 4 + back as usize] =
+                    jumps[index * 4 + back as usize].and_then(|tail| tail.prepend(weight));
+                continue;
             }
-        };
-        for index in 0..cell_count {
-            fill(index, true);
-        }
-        for index in (0..cell_count).rev() {
-            fill(index, false);
+            if right {
+                jumps[(index + 1) * 4 + Direction::Left as usize] = Some(step);
+            }
+            if down {
+                jumps[(index + grid.width()) * 4 + Direction::Up as usize] = Some(step);
+            }
+            // Finish each corridor once, back to and including its near stop.
+            let mut finish = |direction: Direction, stride: usize| {
+                let mut edge = Some(step);
+                let mut from = index;
+                loop {
+                    from -= stride;
+                    let slot = &mut jumps[from * 4 + direction as usize];
+                    let Some(pending) = std::mem::replace(slot, edge) else {
+                        break;
+                    };
+                    edge = edge.and_then(|tail| tail.prepend(pending.edge_weight));
+                }
+            };
+            if left {
+                finish(Direction::Right, 1);
+            }
+            if up {
+                finish(Direction::Down, grid.width());
+            }
         }
 
         Ok(PreparedJpsPlus {
@@ -320,7 +327,7 @@ mod tests {
     use crate::{AStar, JumpPointSearch, Pathfinder, SearchRequest};
 
     #[test]
-    fn both_sweeps_charge_each_entered_cell_once_at_a_turn() {
+    fn both_directions_charge_each_entered_cell_once_at_a_turn() {
         let grid = Grid::try_from_rows(["345", "2##", "7##"]).unwrap();
         let prepared = JpsPlusBuilder.preprocess(&grid).unwrap();
         let a = Point::new(0, 2);
