@@ -730,7 +730,11 @@ fn validate_agent_path(
 }
 
 fn vertex_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
-    let mut occupancy: BTreeMap<(usize, Point), Vec<String>> = BTreeMap::new();
+    let mut conflicts = Vec::new();
+    if plan.agent_paths.len() < 2 {
+        return conflicts;
+    }
+    let mut occupancy = Vec::with_capacity(plan.agent_paths.len());
     let horizon = plan
         .agent_paths
         .iter()
@@ -738,32 +742,26 @@ fn vertex_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
         .max()
         .unwrap_or(0);
 
-    for path in &plan.agent_paths {
-        for timestep in 0..horizon {
-            let Some(point) = path_position_at_or_after(path, timestep) else {
-                continue;
-            };
-            occupancy
-                .entry((timestep, point))
-                .or_default()
-                .push(path.agent_id.clone());
+    for timestep in 0..horizon {
+        occupancy.clear();
+        for path in &plan.agent_paths {
+            if let Some(point) = path_position_at_or_after(path, timestep) {
+                occupancy.push((point, &path.agent_id));
+            }
+        }
+        // Preserve report order by point, then agent id within each collision.
+        occupancy.sort_unstable();
+        for group in occupancy.chunk_by(|a, b| a.0 == b.0) {
+            if group.len() > 1 {
+                conflicts.push(MapfConflict::Vertex {
+                    timestep,
+                    point: group[0].0,
+                    agent_ids: group.iter().map(|&(_, id)| id.clone()).collect(),
+                });
+            }
         }
     }
-
-    occupancy
-        .into_iter()
-        .filter_map(|((timestep, point), mut agent_ids)| {
-            if agent_ids.len() < 2 {
-                return None;
-            }
-            agent_ids.sort();
-            Some(MapfConflict::Vertex {
-                timestep,
-                point,
-                agent_ids,
-            })
-        })
-        .collect()
+    conflicts
 }
 
 fn edge_swap_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
@@ -862,6 +860,43 @@ impl<'de> Deserialize<'de> for MapfObjective {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vertex_conflicts_include_short_paths_holding_their_goals_in_sorted_order() {
+        let left = Point::new(0, 0);
+        let right = Point::new(1, 0);
+        let problem = MapfProblem {
+            problem_id: "held-goals".into(),
+            grid: Grid::new(2, 1).unwrap(),
+            agents: vec![
+                MapfAgent::new("z", right, right),
+                MapfAgent::new("b", left, left),
+                MapfAgent::new("y", right, right),
+                MapfAgent::new("a", left, left),
+            ],
+            objective: MapfObjective::Makespan,
+        };
+        let plan = MapfPlan::new(vec![
+            MapfAgentPath::new("z", vec![right]),
+            MapfAgentPath::new("b", vec![left]),
+            MapfAgentPath::new("y", vec![right, right]),
+            MapfAgentPath::new("a", vec![left]),
+        ]);
+        let collision = |timestep, point, ids: [&str; 2]| MapfConflict::Vertex {
+            timestep,
+            point,
+            agent_ids: ids.map(String::from).into(),
+        };
+        assert_eq!(
+            problem.validate_plan(&plan).conflicts,
+            [
+                collision(0, left, ["a", "b"]),
+                collision(0, right, ["y", "z"]),
+                collision(1, left, ["a", "b"]),
+                collision(1, right, ["y", "z"]),
+            ]
+        );
+    }
 
     #[test]
     fn starter_planner_reports_explicit_bounded_failure() {
