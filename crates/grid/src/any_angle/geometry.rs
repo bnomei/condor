@@ -593,62 +593,31 @@ fn reference_segment_hits_cell_open_interior(start: Point2, end: Point2, cx: i32
 
 /// Stream candidate cells so a blocked interior can stop the ray immediately.
 fn dda_traverse_cells(start: Point2, end: Point2) -> impl Iterator<Item = (i32, i32)> {
-    let cx = start.x.floor() as i32;
-    let cy = start.y.floor() as i32;
-    let end_cx = end.x.floor() as i32;
-    let end_cy = end.y.floor() as i32;
+    let (cx, cy) = (start.x as i32, start.y as i32);
+    let (end_cx, end_cy) = (end.x as i32, end.y as i32);
+    let step_x = (end_cx - cx).signum();
+    let step_y = (end_cy - cy).signum();
+    let dx = i64::from(cx.abs_diff(end_cx));
+    let dy = i64::from(cy.abs_diff(end_cy));
 
-    let dx = end.x - start.x;
-    let dy = end.y - start.y;
-    let step_x = if dx >= 0.0 { 1 } else { -1 };
-    let step_y = if dy >= 0.0 { 1 } else { -1 };
-
-    let t_delta_x = if dx.abs() <= 1e-15 {
-        f64::INFINITY
-    } else {
-        (step_x as f64) / dx
-    };
-    let t_delta_y = if dy.abs() <= 1e-15 {
-        f64::INFINITY
-    } else {
-        (step_y as f64) / dy
-    };
-
-    let mut t_max_x = if dx.abs() <= 1e-15 {
-        f64::INFINITY
-    } else if dx > 0.0 {
-        ((cx + 1) as f64 - start.x) / dx
-    } else {
-        (start.x - cx as f64) / -dx
-    };
-    let mut t_max_y = if dy.abs() <= 1e-15 {
-        f64::INFINITY
-    } else if dy > 0.0 {
-        ((cy + 1) as f64 - start.y) / dy
-    } else {
-        (start.y - cy as f64) / -dy
-    };
+    // Compare the next crossing times scaled by dx * dy. From an integer
+    // vertex a negative step crosses its first boundary at time zero.
+    let mut error = i64::from(step_x > 0) * dy - i64::from(step_y > 0) * dx;
 
     std::iter::successors(Some((cx, cy)), move |&(mut cx, mut cy)| {
         if cx == end_cx && cy == end_cy {
             return None;
         }
 
-        // Never step past a finished axis: each step reduces Manhattan distance.
-        if cx == end_cx {
-            t_max_y += t_delta_y.abs();
-            cy += step_y;
-        } else if cy == end_cy || t_max_x < t_max_y {
-            t_max_x += t_delta_x.abs();
+        let advance_x = cx != end_cx && error <= 0;
+        let advance_y = cy != end_cy && error >= 0;
+        if advance_x {
             cx += step_x;
-        } else if t_max_y < t_max_x {
-            t_max_y += t_delta_y.abs();
+            error += dy;
+        }
+        if advance_y {
             cy += step_y;
-        } else {
-            t_max_x += t_delta_x.abs();
-            t_max_y += t_delta_y.abs();
-            cx += step_x;
-            cy += step_y;
+            error -= dx;
         }
         Some((cx, cy))
     })
@@ -706,6 +675,8 @@ mod tests {
             block(&mut grid, &[(x, 1)]);
             assert_eq!(segment_is_legal(&grid, a, b), visible);
             assert_eq!(segment_is_legal(&grid, b, a), visible);
+            assert_eq!(sampling_segment_is_legal(&grid, a, b), visible);
+            assert_eq!(sampling_segment_is_legal(&grid, b, a), visible);
         }
     }
 
