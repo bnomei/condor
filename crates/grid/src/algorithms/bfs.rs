@@ -66,7 +66,9 @@ impl Pathfinder for Bfs {
                 );
             }
 
-            if let Err(reason) = watch.check(visited_nodes) {
+            if watch.has_limits()
+                && let Err(reason) = watch.check(visited_nodes)
+            {
                 return Err(crate::search::budget_error(reason));
             }
 
