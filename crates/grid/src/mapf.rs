@@ -766,34 +766,17 @@ fn vertex_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
 
 fn edge_swap_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
     let mut conflicts = Vec::new();
-    let horizon = plan
-        .agent_paths
-        .iter()
-        .map(|path| path.positions.len())
-        .max()
-        .unwrap_or(0);
 
     for (left_index, left) in plan.agent_paths.iter().enumerate() {
         for right in plan.agent_paths.iter().skip(left_index + 1) {
-            for timestep in 1..horizon {
-                let Some(left_from) = path_position_at_or_after(left, timestep - 1) else {
-                    continue;
-                };
-                let Some(left_to) = path_position_at_or_after(left, timestep) else {
-                    continue;
-                };
-                let Some(right_from) = path_position_at_or_after(right, timestep - 1) else {
-                    continue;
-                };
-                let Some(right_to) = path_position_at_or_after(right, timestep) else {
-                    continue;
-                };
-
-                if left_from == right_to && left_to == right_from && left_from != left_to {
+            // Holding the last cell can cause a vertex conflict, never a swap.
+            let moves = left.positions.windows(2).zip(right.positions.windows(2));
+            for (index, (a, b)) in moves.enumerate() {
+                if a[0] == b[1] && a[1] == b[0] && a[0] != a[1] {
                     conflicts.push(MapfConflict::EdgeSwap {
-                        timestep,
-                        from: left_from,
-                        to: left_to,
+                        timestep: index + 1,
+                        from: a[0],
+                        to: a[1],
                         agent_a: left.agent_id.clone(),
                         agent_b: right.agent_id.clone(),
                     });
