@@ -227,11 +227,17 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                     _ => diagnostics.jump_length_5_plus_stops += 1,
                 }
 
-                match scan_stop.reason {
-                    StopReason::Goal => diagnostics.goal_stops += 1,
-                    StopReason::Branch => diagnostics.branch_stops += 1,
-                    StopReason::ElbowTurn => diagnostics.elbow_turn_stops += 1,
-                    StopReason::DeadEnd => diagnostics.dead_end_stops += 1,
+                if scan_stop.target_index == goal_index {
+                    diagnostics.goal_stops += 1;
+                } else {
+                    match classify_point_kind(grid, scan_stop.target) {
+                        PointKind::Branch => diagnostics.branch_stops += 1,
+                        PointKind::ElbowTurn => diagnostics.elbow_turn_stops += 1,
+                        PointKind::DeadEnd => diagnostics.dead_end_stops += 1,
+                        PointKind::StraightCorridor => {
+                            unreachable!("rays cross straight corridors")
+                        }
+                    }
                 }
                 diagnostics.relaxation_attempts += 1;
             }
@@ -247,8 +253,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 
             best_costs[scan_stop.target_index] = next_cost;
             parents[scan_stop.target_index] = entry.index;
-            let target = grid.point_from_index(scan_stop.target_index);
-            let heuristic_cost = manhattan_distance(target, request.goal);
+            let heuristic_cost = manhattan_distance(scan_stop.target, request.goal);
             frontier.push(FrontierEntry {
                 estimated_total_cost: next_cost.saturating_add(heuristic_cost),
                 heuristic_cost,
@@ -282,18 +287,10 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ScanStop {
+    target: Point,
     target_index: usize,
     edge_cost: usize,
     edge_weight: usize,
-    reason: StopReason,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum StopReason {
-    Goal,
-    Branch,
-    ElbowTurn,
-    DeadEnd,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -333,37 +330,34 @@ fn jump_in_direction(
     let mut edge_cost = 0usize;
     let mut edge_weight = 0usize;
 
-    loop {
-        let (next_point, next_index) = step(grid, point, index, direction)?;
+    while let Some((next_point, next_index)) = step(grid, point, index, direction) {
         point = next_point;
         index = next_index;
         edge_cost = edge_cost.checked_add(1)?;
         edge_weight = edge_weight.checked_add(grid.traversal_cost(point).unwrap_or(1))?;
 
-        if index == goal_index {
-            return Some(ScanStop {
-                target_index: index,
-                edge_cost,
-                edge_weight,
-                reason: StopReason::Goal,
-            });
-        }
-
-        let point_kind = classify_point_kind(grid, point);
-        if point_kind != PointKind::StraightCorridor {
-            return Some(ScanStop {
-                target_index: index,
-                edge_cost,
-                edge_weight,
-                reason: match point_kind {
-                    PointKind::StraightCorridor => unreachable!("straight corridor handled above"),
-                    PointKind::Branch => StopReason::Branch,
-                    PointKind::ElbowTurn => StopReason::ElbowTurn,
-                    PointKind::DeadEnd => StopReason::DeadEnd,
-                },
-            });
+        // The cell behind is open. With no side exit, the next step either
+        // continues a straight corridor or leaves us at its dead end.
+        let side_exit = match direction {
+            Direction::Left | Direction::Right => {
+                grid.is_walkable(Point::new(point.x, point.y.wrapping_sub(1)))
+                    || grid.is_walkable(Point::new(point.x, point.y + 1))
+            }
+            Direction::Up | Direction::Down => {
+                grid.is_walkable(Point::new(point.x.wrapping_sub(1), point.y))
+                    || grid.is_walkable(Point::new(point.x + 1, point.y))
+            }
+        };
+        if index == goal_index || side_exit {
+            break;
         }
     }
+    (edge_cost != 0).then_some(ScanStop {
+        target: point,
+        target_index: index,
+        edge_cost,
+        edge_weight,
+    })
 }
 
 #[cfg(test)]
