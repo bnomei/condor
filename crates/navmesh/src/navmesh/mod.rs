@@ -368,7 +368,9 @@ impl Navmesh {
     /// Prefer [`Self::locate_cells`] when multi-membership matters (connectivity BFS).
     #[must_use]
     pub fn locate_point(&self, point: Point2) -> Option<usize> {
-        self.locate_cells(point).into_iter().next()
+        self.cells
+            .iter()
+            .position(|cell| cell.contains_point_inclusive(point))
     }
 
     /// All cell indices whose polygons contain `point` (inclusive boundary).
@@ -485,7 +487,7 @@ impl Navmesh {
     /// Whether `point` lies in at least one cell (inclusive boundary).
     #[must_use]
     pub fn is_walkable(&self, point: Point2) -> bool {
-        !self.locate_cells(point).is_empty()
+        self.locate_point(point).is_some()
     }
 
     /// Whether the open segment from `start` to `end` stays on walkable cells.
