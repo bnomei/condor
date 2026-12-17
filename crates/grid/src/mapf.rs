@@ -647,22 +647,20 @@ fn manhattan_distance(from: Point, to: Point) -> usize {
 
 fn validate_mapf_plan(problem: &MapfProblem, plan: &MapfPlan) -> MapfValidationReport {
     let mut conflicts = validate_problem(problem);
-    let agent_by_id = problem
+    let mut paths_by_agent = problem
         .agents
         .iter()
-        .map(|agent| (agent.agent_id.as_str(), agent))
+        .map(|agent| (agent.agent_id.as_str(), None))
         .collect::<BTreeMap<_, _>>();
-    let mut paths_by_agent: BTreeMap<&str, &MapfAgentPath> = BTreeMap::new();
 
     for agent_path in &plan.agent_paths {
-        let agent_id = agent_path.agent_id.as_str();
-        if !agent_by_id.contains_key(agent_id) {
+        let Some(slot) = paths_by_agent.get_mut(agent_path.agent_id.as_str()) else {
             conflicts.push(MapfConflict::UnknownAgentPath {
                 agent_id: agent_path.agent_id.clone(),
             });
             continue;
-        }
-        if paths_by_agent.insert(agent_id, agent_path).is_some() {
+        };
+        if slot.replace(agent_path).is_some() {
             conflicts.push(MapfConflict::DuplicateAgentPath {
                 agent_id: agent_path.agent_id.clone(),
             });
@@ -674,7 +672,7 @@ fn validate_mapf_plan(problem: &MapfProblem, plan: &MapfPlan) -> MapfValidationR
         sum_of_costs: 0,
     };
     for agent in &problem.agents {
-        let Some(path) = paths_by_agent.get(agent.agent_id.as_str()) else {
+        let Some(path) = paths_by_agent[agent.agent_id.as_str()] else {
             conflicts.push(MapfConflict::MissingAgentPath {
                 agent_id: agent.agent_id.clone(),
             });
