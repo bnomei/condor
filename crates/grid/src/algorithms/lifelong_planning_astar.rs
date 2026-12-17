@@ -105,10 +105,9 @@ impl LifelongPlanningAStar {
                 .grid
                 .traversal_cost(p)
                 .expect("walkable point has cost") as f64;
-            for pred in self.grid.neighbors4(p) {
-                let pred_idx = self.grid.index_of(pred).unwrap();
+            self.grid.for_each_neighbor4(p, |_, pred_idx| {
                 min_rhs = min_rhs.min(self.g_costs[pred_idx] + cost);
-            }
+            });
             self.rhs_costs[idx] = min_rhs;
         }
 
@@ -240,14 +239,14 @@ impl LifelongPlanningAStar {
             let step_cost_raw = self.grid.traversal_cost(current)?;
             let step_cost = step_cost_raw as f64;
 
-            for neighbor in self.grid.neighbors4(current) {
-                let neighbor_idx = self.grid.index_of(neighbor).unwrap();
-                let candidate_cost = self.g_costs[neighbor_idx] + step_cost;
-                if candidate_cost < min_candidate_cost {
-                    min_candidate_cost = candidate_cost;
-                    best_neighbor = Some(neighbor);
-                }
-            }
+            self.grid
+                .for_each_neighbor4(current, |neighbor, neighbor_idx| {
+                    let candidate_cost = self.g_costs[neighbor_idx] + step_cost;
+                    if candidate_cost < min_candidate_cost {
+                        min_candidate_cost = candidate_cost;
+                        best_neighbor = Some(neighbor);
+                    }
+                });
 
             let next = best_neighbor?;
             if !seen.insert(next) {
