@@ -102,63 +102,63 @@ pub(crate) fn search_cell_corridor(
     goal_cell: usize,
     budget: condor_core::SearchBudget,
 ) -> Result<(Option<Vec<usize>>, usize), crate::NavmeshSearchError> {
-    let cell_count = navmesh.cells().len();
-    if start_cell >= cell_count || goal_cell >= cell_count {
-        return Ok((None, 0));
+    corridor_bfs(
+        navmesh.cells().len(),
+        start_cell,
+        goal_cell,
+        budget,
+        |cell| navmesh.neighbor_indices(cell),
+    )
+}
+
+pub(super) fn corridor_bfs<I: Iterator<Item = usize>>(
+    cell_count: usize,
+    start_cell: usize,
+    goal_cell: usize,
+    budget: condor_core::SearchBudget,
+    neighbors: impl Fn(usize) -> I,
+) -> Result<(Option<Vec<usize>>, usize), crate::NavmeshSearchError> {
+    if start_cell == goal_cell {
+        return Ok((Some(vec![start_cell]), 1));
     }
 
-    let mut seen = vec![false; cell_count];
-    let mut parents = vec![None; cell_count];
+    const UNSEEN: usize = usize::MAX;
+    let mut parents = vec![UNSEEN; cell_count];
+    parents[start_cell] = start_cell;
     let mut frontier = VecDeque::from([start_cell]);
+    let mut adjacent = Vec::new();
     let mut visited_nodes = 0;
     let watch = condor_core::BudgetWatch::start(budget);
-
-    seen[start_cell] = true;
-    parents[start_cell] = Some(start_cell);
 
     while let Some(cell_index) = frontier.pop_front() {
         visited_nodes += 1;
         if cell_index == goal_cell {
-            return Ok((
-                reconstruct_cell_path(&parents, start_cell, goal_cell),
-                visited_nodes,
-            ));
+            let mut cells = vec![goal_cell];
+            let mut current = goal_cell;
+            while current != start_cell {
+                current = parents[current];
+                cells.push(current);
+            }
+            cells.reverse();
+            return Ok((Some(cells), visited_nodes));
         }
 
         watch.check(visited_nodes)?;
 
-        let mut neighbors = navmesh.neighbors(cell_index);
-        neighbors.sort_unstable();
-        for neighbor in neighbors {
-            if neighbor >= seen.len() || seen[neighbor] {
+        adjacent.clear();
+        adjacent.extend(neighbors(cell_index));
+        adjacent.sort_unstable();
+        for &neighbor in &adjacent {
+            if neighbor >= cell_count || parents[neighbor] != UNSEEN {
                 continue;
             }
 
-            seen[neighbor] = true;
-            parents[neighbor] = Some(cell_index);
+            parents[neighbor] = cell_index;
             frontier.push_back(neighbor);
         }
     }
 
     Ok((None, visited_nodes))
-}
-
-fn reconstruct_cell_path(
-    parents: &[Option<usize>],
-    start_cell: usize,
-    goal_cell: usize,
-) -> Option<Vec<usize>> {
-    let mut cells = vec![goal_cell];
-    let mut current = goal_cell;
-
-    while current != start_cell {
-        let parent = parents[current]?;
-        cells.push(parent);
-        current = parent;
-    }
-
-    cells.reverse();
-    Some(cells)
 }
 
 /// Midpoint of a portal segment used as the default funnel seed.

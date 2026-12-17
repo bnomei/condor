@@ -2173,8 +2173,13 @@ fn search_with_midpoint_seed(
         );
     }
 
-    let (Some(cells), visited_nodes) =
-        search_prepared_cell_corridor(prepared, start_cell, goal_cell, query.budget)?
+    let (Some(cells), visited_nodes) = super::channel_search::corridor_bfs(
+        prepared.navmesh().cells().len(),
+        start_cell,
+        goal_cell,
+        query.budget,
+        |cell| prepared.neighbors(cell).unwrap_or_default().iter().copied(),
+    )?
     else {
         return crate::navmesh::search_not_found(0);
     };
@@ -2201,75 +2206,6 @@ fn default_midpoint_seed(
         .iter()
         .map(crate::algorithms::channel_search::portal_midpoint)
         .collect()
-}
-
-fn search_prepared_cell_corridor(
-    prepared: &impl PreparedNavmesh,
-    start_cell: usize,
-    goal_cell: usize,
-    budget: condor_core::SearchBudget,
-) -> Result<(Option<Vec<usize>>, usize), crate::NavmeshSearchError> {
-    let cell_count = prepared.navmesh().cells().len();
-    if start_cell >= cell_count || goal_cell >= cell_count {
-        return Ok((None, 0));
-    }
-
-    let mut seen = vec![false; cell_count];
-    let mut parents = vec![None; cell_count];
-    let mut frontier = std::collections::VecDeque::from([start_cell]);
-    let mut visited_nodes = 0;
-    let watch = condor_core::BudgetWatch::start(budget);
-
-    seen[start_cell] = true;
-    parents[start_cell] = Some(start_cell);
-
-    while let Some(cell_index) = frontier.pop_front() {
-        visited_nodes += 1;
-        if cell_index == goal_cell {
-            return Ok((
-                reconstruct_cell_path(&parents, start_cell, goal_cell),
-                visited_nodes,
-            ));
-        }
-
-        watch.check(visited_nodes)?;
-
-        let Some(prepared_neighbors) = prepared.neighbors(cell_index) else {
-            continue;
-        };
-        let mut neighbors = prepared_neighbors.to_vec();
-        neighbors.sort_unstable();
-
-        for neighbor in neighbors {
-            if neighbor >= seen.len() || seen[neighbor] {
-                continue;
-            }
-
-            seen[neighbor] = true;
-            parents[neighbor] = Some(cell_index);
-            frontier.push_back(neighbor);
-        }
-    }
-
-    Ok((None, visited_nodes))
-}
-
-fn reconstruct_cell_path(
-    parents: &[Option<usize>],
-    start_cell: usize,
-    goal_cell: usize,
-) -> Option<Vec<usize>> {
-    let mut cells = vec![goal_cell];
-    let mut current = goal_cell;
-
-    while current != start_cell {
-        let parent = parents[current]?;
-        cells.push(parent);
-        current = parent;
-    }
-
-    cells.reverse();
-    Some(cells)
 }
 
 fn segment_cost(a: Point2, b: Point2) -> f64 {
