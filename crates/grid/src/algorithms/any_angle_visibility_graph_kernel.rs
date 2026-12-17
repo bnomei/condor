@@ -79,11 +79,26 @@ pub(crate) struct DijkstraSearchStats {
     pub frontier_peak: usize,
 }
 
+/// Without obstacle boundaries every vertex pair is visible. The outer sides
+/// of blocked cells on the grid border also count as boundaries.
+pub(crate) fn build_corner_adjacency(
+    grid: &Grid,
+    nodes: &[Point2],
+    boundary_edges: usize,
+    stats: &mut VisibilityGraphBuildStats,
+) -> Vec<Vec<(usize, f64)>> {
+    if boundary_edges == 0 {
+        build_visibility_adjacency(grid, nodes, |_, _, _| true, stats)
+    } else {
+        build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats)
+    }
+}
+
 /// Builds an adjacency list and counts visibility tests for the given node set.
 pub(crate) fn build_visibility_adjacency(
     grid: &Grid,
     nodes: &[Point2],
-    segment_legal: fn(&Grid, Point2, Point2) -> bool,
+    segment_legal: impl Fn(&Grid, Point2, Point2) -> bool,
     stats: &mut VisibilityGraphBuildStats,
 ) -> Vec<Vec<(usize, f64)>> {
     let node_count = nodes.len();
@@ -124,16 +139,6 @@ pub(crate) fn adjacency_to_csr(adjacency: &[Vec<(usize, f64)>]) -> VisibilityGra
         neighbors,
         weights,
     }
-}
-
-/// Builds CSR adjacency for all legal pairs among `nodes`.
-pub(crate) fn build_visibility_csr(
-    grid: &Grid,
-    nodes: &[Point2],
-    stats: &mut VisibilityGraphBuildStats,
-) -> VisibilityGraphCsr {
-    let adjacency = build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
-    adjacency_to_csr(&adjacency)
 }
 
 /// Runs Dijkstra on a prepared CSR plus sparse per-node overlay edges.
