@@ -505,9 +505,7 @@ impl Navmesh {
         let mut parameters = vec![0.0, 1.0];
         for cell in &self.cells {
             for (edge_start, edge_end) in polygon_edges(cell.vertices()) {
-                parameters.extend(segment_intersection_parameters(
-                    start, end, edge_start, edge_end,
-                ));
+                append_intersection_parameters(start, end, edge_start, edge_end, &mut parameters);
             }
         }
 
@@ -1250,29 +1248,41 @@ fn interpolate_segment(start: Point2, end: Point2, parameter: f64) -> Point2 {
     )
 }
 
-fn segment_intersection_parameters(
+fn append_intersection_parameters(
     a_start: Point2,
     a_end: Point2,
     b_start: Point2,
     b_end: Point2,
-) -> Vec<f64> {
-    let mut parameters = Vec::with_capacity(2);
+    parameters: &mut Vec<f64>,
+) {
+    let mut hits = [0.0; 4];
+    let mut count = 0;
     for point in [a_start, a_end, b_start, b_end] {
         if point_on_segment(point, a_start, a_end) && point_on_segment(point, b_start, b_end) {
-            parameters.push(segment_parameter(point, a_start, a_end));
+            hits[count] = segment_parameter(point, a_start, a_end);
+            count += 1;
         }
     }
 
-    if !parameters.is_empty() {
-        sort_and_dedup_parameters(&mut parameters);
-        return parameters;
+    if count == 0 {
+        parameters.extend(proper_intersection_parameter(
+            a_start, a_end, b_start, b_end,
+        ));
+        return;
     }
 
-    if let Some(parameter) = proper_intersection_parameter(a_start, a_end, b_start, b_end) {
-        parameters.push(parameter);
+    // Epsilon equality isn't transitive: merge this edge's hits before the global merge.
+    let hits = &mut hits[..count];
+    hits.sort_unstable_by(f64::total_cmp);
+    let mut last = hits[0];
+    parameters.push(last);
+    for &hit in &hits[1..] {
+        if (hit - last).abs() <= EPSILON {
+            continue;
+        }
+        parameters.push(hit);
+        last = hit;
     }
-
-    parameters
 }
 
 fn segment_parameter(point: Point2, start: Point2, end: Point2) -> f64 {
