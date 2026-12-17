@@ -151,13 +151,9 @@ fn expand_frontier(
         }
 
         let current = grid.point_from_index(current_index);
-        for neighbor in grid.neighbors4(current) {
-            let neighbor_index = grid
-                .index_of(neighbor)
-                .expect("walkable neighbors must exist inside the grid");
-
+        grid.for_each_neighbor4(current, |_, neighbor_index| {
             if distances[neighbor_index].is_some() {
-                continue;
+                return;
             }
 
             let next_distance = current_distance + 1;
@@ -172,7 +168,7 @@ fn expand_frontier(
                     next_distance + other_distance,
                 );
             }
-        }
+        });
     }
 
     best_meeting.map(|candidate| candidate.index)

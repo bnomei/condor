@@ -69,19 +69,15 @@ impl Pathfinder for Bfs {
             }
 
             let current = grid.point_from_index(current_index);
-            for neighbor in grid.neighbors4(current) {
-                let neighbor_index = grid
-                    .index_of(neighbor)
-                    .expect("walkable neighbors must exist inside the grid");
-
+            grid.for_each_neighbor4(current, |_, neighbor_index| {
                 if discovered[neighbor_index] {
-                    continue;
+                    return;
                 }
 
                 discovered[neighbor_index] = true;
                 parents[neighbor_index] = Some(current_index);
                 frontier.push_back(neighbor_index);
-            }
+            });
         }
 
         if !discovered[goal_index] {

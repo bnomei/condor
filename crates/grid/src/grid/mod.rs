@@ -535,36 +535,31 @@ impl Grid {
     #[must_use]
     pub fn neighbors4(&self, point: Point) -> Vec<Point> {
         let mut neighbors = Vec::with_capacity(4);
+        self.for_each_neighbor4(point, |neighbor, _| neighbors.push(neighbor));
+        neighbors
+    }
+
+    pub(crate) fn for_each_neighbor4(&self, point: Point, mut visit: impl FnMut(Point, usize)) {
+        let mut try_visit = |candidate| {
+            if let Some(index) = self.index_of(candidate)
+                && self.cells[index] == Cell::Open
+            {
+                visit(candidate, index);
+            }
+        };
 
         if point.x > 0 {
-            let candidate = Point::new(point.x - 1, point.y);
-            if self.is_walkable(candidate) {
-                neighbors.push(candidate);
-            }
+            try_visit(Point::new(point.x - 1, point.y));
         }
-
         if point.x + 1 < self.width {
-            let candidate = Point::new(point.x + 1, point.y);
-            if self.is_walkable(candidate) {
-                neighbors.push(candidate);
-            }
+            try_visit(Point::new(point.x + 1, point.y));
         }
-
         if point.y > 0 {
-            let candidate = Point::new(point.x, point.y - 1);
-            if self.is_walkable(candidate) {
-                neighbors.push(candidate);
-            }
+            try_visit(Point::new(point.x, point.y - 1));
         }
-
         if point.y + 1 < self.height {
-            let candidate = Point::new(point.x, point.y + 1);
-            if self.is_walkable(candidate) {
-                neighbors.push(candidate);
-            }
+            try_visit(Point::new(point.x, point.y + 1));
         }
-
-        neighbors
     }
 
     /// Dense row-major cell index (`y * width + x`), or `None` when out of bounds.

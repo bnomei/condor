@@ -87,19 +87,16 @@ impl Pathfinder for Dijkstra {
             }
 
             let current = grid.point_from_index(entry.index);
-            for neighbor in grid.neighbors4(current) {
-                let neighbor_index = grid
-                    .index_of(neighbor)
-                    .expect("walkable neighbors must exist inside the grid");
+            grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
                 let edge_cost = grid
                     .traversal_cost(neighbor)
                     .expect("walkable neighbors must have a traversal cost");
                 let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
-                    continue;
+                    return;
                 };
 
                 if best_costs[neighbor_index].is_some_and(|best_cost| next_cost >= best_cost) {
-                    continue;
+                    return;
                 }
 
                 best_costs[neighbor_index] = Some(next_cost);
@@ -108,7 +105,7 @@ impl Pathfinder for Dijkstra {
                     cost_so_far: next_cost,
                     index: neighbor_index,
                 });
-            }
+            });
         }
 
         let Some(goal_cost) = best_costs[goal_index] else {
