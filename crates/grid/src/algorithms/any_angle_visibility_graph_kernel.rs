@@ -135,9 +135,10 @@ pub(crate) fn build_visibility_adjacency(
 /// Converts an adjacency list into CSR form with deterministic neighbor order.
 pub(crate) fn adjacency_to_csr(adjacency: &[Vec<(usize, f64)>]) -> VisibilityGraphCsr {
     let node_count = adjacency.len();
+    let edge_count = adjacency.iter().map(Vec::len).sum();
     let mut offsets = Vec::with_capacity(node_count + 1);
-    let mut neighbors = Vec::new();
-    let mut weights = Vec::new();
+    let mut neighbors = Vec::with_capacity(edge_count);
+    let mut weights = Vec::with_capacity(edge_count);
     offsets.push(0);
 
     for edges in adjacency {
