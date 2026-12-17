@@ -297,10 +297,10 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             };
         }
 
-        for neighbor in ordered_neighbors4(grid, current, request.goal)
-            .into_iter()
-            .flatten()
-        {
+        for neighbor in ordered_neighbors4(current, request.goal) {
+            let Some(edge_cost) = grid.traversal_cost(neighbor) else {
+                continue;
+            };
             let after_goal_discovery =
                 TRACK_DIAGNOSTICS && diagnostics.goal_first_discovery_path_cost.is_some();
 
@@ -314,9 +314,6 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let neighbor_index = grid
                 .index_of(neighbor)
                 .expect("walkable neighbors must exist inside the grid");
-            let edge_cost = grid
-                .traversal_cost(neighbor)
-                .expect("walkable neighbors must have a traversal cost");
             let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
                 continue;
             };
@@ -558,59 +555,31 @@ fn manhattan_distance(from: Point, to: Point) -> usize {
     from.x.abs_diff(to.x) + from.y.abs_diff(to.y)
 }
 
-fn ordered_neighbors4(grid: &Grid, current: Point, goal: Point) -> [Option<Point>; 4] {
-    let mut ordered = [None; 4];
-    let mut count = 0;
-
-    let mut push_direction = |direction| {
-        if let Some(candidate) = step(current, direction)
-            && grid.is_walkable(candidate)
-            && !ordered[..count]
-                .iter()
-                .flatten()
-                .any(|point| *point == candidate)
-        {
-            ordered[count] = Some(candidate);
-            count += 1;
-        }
+fn ordered_neighbors4(current: Point, goal: Point) -> [Point; 4] {
+    // A step past zero wraps out of bounds, which traversal_cost rejects.
+    let right = Point::new(current.x + 1, current.y);
+    let left = Point::new(current.x.wrapping_sub(1), current.y);
+    let down = Point::new(current.x, current.y + 1);
+    let up = Point::new(current.x, current.y.wrapping_sub(1));
+    let (near_x, far_x) = if current.x > goal.x {
+        (left, right)
+    } else {
+        (right, left)
+    };
+    let (near_y, far_y) = if current.y > goal.y {
+        (up, down)
+    } else {
+        (down, up)
     };
 
-    match current.x.cmp(&goal.x) {
-        Ordering::Less => push_direction(Direction::Right),
-        Ordering::Greater => push_direction(Direction::Left),
-        Ordering::Equal => {}
+    // Try moves toward the goal first, then the remaining right/left/down/up moves.
+    if current.y == goal.y {
+        [near_x, far_x, down, up]
+    } else if current.x == goal.x {
+        [near_y, right, left, far_y]
+    } else {
+        [near_x, near_y, far_x, far_y]
     }
-
-    match current.y.cmp(&goal.y) {
-        Ordering::Less => push_direction(Direction::Down),
-        Ordering::Greater => push_direction(Direction::Up),
-        Ordering::Equal => {}
-    }
-
-    push_direction(Direction::Right);
-    push_direction(Direction::Left);
-    push_direction(Direction::Down);
-    push_direction(Direction::Up);
-
-    ordered
-}
-
-fn step(point: Point, direction: Direction) -> Option<Point> {
-    match direction {
-        Direction::Left if point.x > 0 => Some(Point::new(point.x - 1, point.y)),
-        Direction::Right => Some(Point::new(point.x + 1, point.y)),
-        Direction::Up if point.y > 0 => Some(Point::new(point.x, point.y - 1)),
-        Direction::Down => Some(Point::new(point.x, point.y + 1)),
-        _ => None,
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Direction {
-    Left,
-    Right,
-    Up,
-    Down,
 }
 
 #[cfg(test)]
