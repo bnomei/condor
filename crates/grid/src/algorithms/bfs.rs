@@ -75,12 +75,7 @@ impl Pathfinder for Bfs {
                     return Err(crate::search::budget_error(reason));
                 }
 
-                grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
-                    if parents[neighbor_index] == Parent::Unseen {
-                        parents[neighbor_index] = Parent::toward(neighbor, current);
-                        next.push(neighbor);
-                    }
-                });
+                discover_neighbors(grid, current, &mut parents, &mut next);
             }
             std::mem::swap(&mut frontier, &mut next);
         }
@@ -100,7 +95,7 @@ pub(super) enum Parent {
 }
 
 impl Parent {
-    pub(super) fn toward(child: Point, parent: Point) -> Self {
+    fn toward(child: Point, parent: Point) -> Self {
         if parent.x < child.x {
             Self::Left
         } else if parent.x > child.x {
@@ -122,6 +117,21 @@ impl Parent {
             Self::Down => Some(child + width),
         }
     }
+}
+
+#[inline]
+pub(super) fn discover_neighbors(
+    grid: &Grid,
+    current: Point,
+    parents: &mut [Parent],
+    next: &mut Vec<Point>,
+) {
+    grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
+        if parents[neighbor_index] == Parent::Unseen {
+            parents[neighbor_index] = Parent::toward(neighbor, current);
+            next.push(neighbor);
+        }
+    });
 }
 
 fn reconstruct_path(grid: &Grid, parents: &[Parent], goal_index: usize, path_len: usize) -> Path {

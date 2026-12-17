@@ -6,10 +6,11 @@
 //! [`super::bfs::Bfs`] for the simpler one-frontier unweighted baseline, or
 //! [`super::astar::AStar`] when cell costs vary.
 
-use super::bfs::{Parent, append_ancestors};
+use super::bfs::{Parent, append_ancestors, discover_neighbors};
 use crate::{
     grid::Grid,
     path::Path,
+    point::Point,
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
@@ -49,8 +50,8 @@ impl Pathfinder for BidirectionalBfs {
             );
         }
 
-        let mut start_frontier = vec![start_index];
-        let mut goal_frontier = vec![goal_index];
+        let mut start_frontier = vec![request.start];
+        let mut goal_frontier = vec![request.goal];
         let mut next = Vec::new();
         let mut parents_from_start = vec![Parent::Unseen; grid.cell_count()];
         let mut parents_from_goal = vec![Parent::Unseen; grid.cell_count()];
@@ -109,8 +110,8 @@ impl Pathfinder for BidirectionalBfs {
 
 fn expand_frontier(
     grid: &Grid,
-    frontier: &mut Vec<usize>,
-    next: &mut Vec<usize>,
+    frontier: &mut Vec<Point>,
+    next: &mut Vec<Point>,
     parents: &mut [Parent],
     other_parents: &[Parent],
     visited_nodes: &mut usize,
@@ -119,14 +120,8 @@ fn expand_frontier(
     *visited_nodes += frontier.len();
 
     next.clear();
-    for &current_index in frontier.iter() {
-        let current = grid.point_from_index(current_index);
-        grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
-            if parents[neighbor_index] == Parent::Unseen {
-                parents[neighbor_index] = Parent::toward(neighbor, current);
-                next.push(neighbor_index);
-            }
-        });
+    for &current in frontier.iter() {
+        discover_neighbors(grid, current, parents, next);
     }
     std::mem::swap(frontier, next);
 
@@ -134,7 +129,7 @@ fn expand_frontier(
     // layer earlier. All meetings hit the same opposite layer and tie.
     frontier
         .iter()
-        .copied()
+        .map(|point| point.y * grid.width() + point.x)
         .filter(|&i| other_parents[i] != Parent::Unseen)
         .min()
 }
