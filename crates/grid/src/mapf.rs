@@ -193,13 +193,20 @@ impl MapfStarterPlanner {
             parent: 0,
         }];
         let mut seen = BTreeSet::new();
+        if reservations.departures.is_empty() {
+            seen.insert(agent.start);
+        }
         let mut first = 0;
         for timestep in 0..=self.max_timesteps {
             let end = states.len();
             if first == end {
                 break;
             }
-            seen.clear();
+            // Once all earlier agents hold their goals, an earlier visit to
+            // the same cell can take every remaining route at least as soon.
+            if timestep < reservations.departures.len() {
+                seen.clear();
+            }
             for index in first..end {
                 let point = states[index].point;
                 if point == agent.goal && reservations.vertex_available_from(timestep, agent.goal) {
