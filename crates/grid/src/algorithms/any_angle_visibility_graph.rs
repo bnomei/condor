@@ -14,8 +14,8 @@ use crate::{
     },
     any_angle::geometry::{
         approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
-        retained_visibility_vertices, sampling_segment_is_legal, segment_is_legal,
-        validated_any_angle_path,
+        retained_visibility_vertices, sampling_segment_is_legal, validated_any_angle_path,
+        vertex_segment_is_legal,
     },
     any_angle::{
         AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
@@ -147,7 +147,7 @@ impl AnyAngleVisibilityGraphOracle {
 
         let mut build_stats = VisibilityGraphBuildStats::default();
         let adjacency =
-            build_visibility_adjacency(grid, &nodes, segment_is_legal, &mut build_stats);
+            build_visibility_adjacency(grid, &nodes, vertex_segment_is_legal, &mut build_stats);
         diagnostics.absorb_build(build_stats);
 
         let start_index = node_index(&nodes, request.start).expect("start node should exist");

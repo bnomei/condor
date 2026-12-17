@@ -10,7 +10,7 @@ use std::collections::BinaryHeap;
 use crate::{
     Grid,
     any_angle::AnyAngleSearchRequest,
-    any_angle::geometry::{approximately_equal, segment_is_legal},
+    any_angle::geometry::{approximately_equal, segment_is_legal, vertex_segment_is_legal},
 };
 use condor_core::{BudgetExhausted, BudgetWatch, Point2};
 
@@ -132,7 +132,7 @@ pub(crate) fn build_visibility_csr(
     nodes: &[Point2],
     stats: &mut VisibilityGraphBuildStats,
 ) -> VisibilityGraphCsr {
-    let adjacency = build_visibility_adjacency(grid, nodes, segment_is_legal, stats);
+    let adjacency = build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
     adjacency_to_csr(&adjacency)
 }
 
