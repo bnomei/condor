@@ -300,27 +300,9 @@ struct Room {
     x2: usize,
     y2: usize,
     trivial: bool,
-    left_side: Vec<SideEntry>,
-    right_side: Vec<SideEntry>,
-    top_side: Vec<SideEntry>,
-    bottom_side: Vec<SideEntry>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct SideEntry {
-    index: usize,
-    coordinate: usize,
 }
 
 impl Room {
-    fn width(&self) -> usize {
-        self.x2 - self.x1 + 1
-    }
-
-    fn height(&self) -> usize {
-        self.y2 - self.y1 + 1
-    }
-
     fn is_trivial(&self) -> bool {
         self.trivial
     }
@@ -357,10 +339,10 @@ impl Room {
         }
     }
 
-    fn emit_materialized_macro_edges(
+    fn emit_macro_edges(
         &self,
         point: Point,
-        point_index: usize,
+        stride: usize,
         side_mask: u8,
         mut f: impl FnMut(usize, usize),
     ) {
@@ -368,55 +350,30 @@ impl Room {
             return;
         }
 
-        if side_mask & SIDE_LEFT != 0 {
-            let base_cost = self.width() - 1;
-            for entry in &self.right_side {
-                if entry.index != point_index {
-                    f(entry.index, base_cost + point.y.abs_diff(entry.coordinate));
-                }
+        let opposite_x = if side_mask & SIDE_LEFT != 0 {
+            Some(self.x2)
+        } else if side_mask & SIDE_RIGHT != 0 {
+            Some(self.x1)
+        } else {
+            None
+        };
+        if let Some(x) = opposite_x {
+            for y in self.y1..=self.y2 {
+                f(y * stride + x, self.x2 - self.x1 + point.y.abs_diff(y));
             }
         }
 
-        if side_mask & SIDE_RIGHT != 0 {
-            let base_cost = self.width() - 1;
-            for entry in &self.left_side {
-                if entry.index != point_index {
-                    f(entry.index, base_cost + point.y.abs_diff(entry.coordinate));
-                }
-            }
-        }
-
-        if side_mask & SIDE_TOP != 0 {
-            let skipped_coordinate = if side_mask & SIDE_LEFT != 0 {
-                Some(self.x2)
-            } else if side_mask & SIDE_RIGHT != 0 {
-                Some(self.x1)
-            } else {
-                None
-            };
-            let base_cost = self.height() - 1;
-            for entry in &self.bottom_side {
-                if Some(entry.coordinate) == skipped_coordinate || entry.index == point_index {
-                    continue;
-                }
-                f(entry.index, base_cost + point.x.abs_diff(entry.coordinate));
-            }
-        }
-
-        if side_mask & SIDE_BOTTOM != 0 {
-            let skipped_coordinate = if side_mask & SIDE_LEFT != 0 {
-                Some(self.x2)
-            } else if side_mask & SIDE_RIGHT != 0 {
-                Some(self.x1)
-            } else {
-                None
-            };
-            let base_cost = self.height() - 1;
-            for entry in &self.top_side {
-                if Some(entry.coordinate) == skipped_coordinate || entry.index == point_index {
-                    continue;
-                }
-                f(entry.index, base_cost + point.x.abs_diff(entry.coordinate));
+        let y = if side_mask & SIDE_TOP != 0 {
+            self.y2
+        } else if side_mask & SIDE_BOTTOM != 0 {
+            self.y1
+        } else {
+            return;
+        };
+        for x in self.x1..=self.x2 {
+            // At a corner, the opposite column already emitted the diagonal corner.
+            if Some(x) != opposite_x {
+                f(y * stride + x, self.y2 - self.y1 + point.x.abs_diff(x));
             }
         }
     }
@@ -458,20 +415,12 @@ impl RoomDecomposition {
                 let x2 = x + width - 1;
                 let y2 = y + height - 1;
                 let trivial = width <= 2 || height <= 2;
-                let mut left_side = Vec::new();
-                let mut right_side = Vec::new();
-                let mut top_side = Vec::new();
-                let mut bottom_side = Vec::new();
                 let room = Room {
                     x1: x,
                     y1: y,
                     x2,
                     y2,
                     trivial,
-                    left_side: Vec::new(),
-                    right_side: Vec::new(),
-                    top_side: Vec::new(),
-                    bottom_side: Vec::new(),
                 };
                 let room_id = rooms.len();
 
@@ -502,43 +451,10 @@ impl RoomDecomposition {
                             search_node_by_index[member_index] = true;
                         }
                         side_mask_by_index[member_index] = side_mask;
-
-                        if !trivial {
-                            if side_mask & SIDE_LEFT != 0 {
-                                left_side.push(SideEntry {
-                                    index: member_index,
-                                    coordinate: yy,
-                                });
-                            }
-                            if side_mask & SIDE_RIGHT != 0 {
-                                right_side.push(SideEntry {
-                                    index: member_index,
-                                    coordinate: yy,
-                                });
-                            }
-                            if side_mask & SIDE_TOP != 0 {
-                                top_side.push(SideEntry {
-                                    index: member_index,
-                                    coordinate: xx,
-                                });
-                            }
-                            if side_mask & SIDE_BOTTOM != 0 {
-                                bottom_side.push(SideEntry {
-                                    index: member_index,
-                                    coordinate: xx,
-                                });
-                            }
-                        }
                     }
                 }
 
-                rooms.push(Room {
-                    left_side,
-                    right_side,
-                    top_side,
-                    bottom_side,
-                    ..room
-                });
+                rooms.push(room);
             }
         }
 
@@ -661,7 +577,7 @@ fn for_each_successor(
 
     let side_mask = decomposition.side_mask(current_index);
     if side_mask != 0 {
-        room.emit_materialized_macro_edges(current, current_index, side_mask, &mut f);
+        room.emit_macro_edges(current, grid.width(), side_mask, &mut f);
 
         if let Some(adapter) = adapters.start {
             adapter.maybe_emit_back_edge(room_id, current_index, current, &mut f);
@@ -971,15 +887,23 @@ mod tests {
 
     #[test]
     fn materializes_non_trivial_room_perimeter_metadata() {
-        let grid = Grid::new(4, 4).expect("grid dimensions are valid");
+        let grid = Grid::new(4, 3).expect("grid dimensions are valid");
         let decomposition = super::RoomDecomposition::new(&grid);
         let room = decomposition.room(0);
 
         assert!(!room.is_trivial());
-        assert_eq!(room.left_side.len(), 4);
-        assert_eq!(room.right_side.len(), 4);
-        assert_eq!(room.top_side.len(), 4);
-        assert_eq!(room.bottom_side.len(), 4);
+        let edges = |index| {
+            let mut edges = Vec::new();
+            room.emit_macro_edges(
+                grid.point_from_index(index),
+                grid.width(),
+                decomposition.side_mask(index),
+                |target, cost| edges.push((target, cost)),
+            );
+            edges
+        };
+        assert_eq!(edges(0), [(3, 3), (7, 4), (11, 5), (8, 2), (9, 3), (10, 4)]);
+        assert_eq!(edges(11), [(0, 5), (4, 4), (8, 3), (1, 4), (2, 3), (3, 2)]);
 
         let top_left = grid
             .index_of(Point::new(0, 0))
@@ -1003,10 +927,6 @@ mod tests {
         let room = decomposition.room(0);
 
         assert!(room.is_trivial());
-        assert!(room.left_side.is_empty());
-        assert!(room.right_side.is_empty());
-        assert!(room.top_side.is_empty());
-        assert!(room.bottom_side.is_empty());
 
         for y in 0..grid.height() {
             for x in 0..grid.width() {
@@ -1014,6 +934,12 @@ mod tests {
                     .index_of(Point::new(x, y))
                     .expect("grid point should exist");
                 assert!(decomposition.search_node_by_index[index]);
+                room.emit_macro_edges(
+                    Point::new(x, y),
+                    grid.width(),
+                    decomposition.side_mask(index),
+                    |_, _| panic!("trivial rooms only have cardinal edges"),
+                );
             }
         }
     }
