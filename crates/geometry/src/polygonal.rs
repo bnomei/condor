@@ -354,10 +354,13 @@ impl PolygonScene {
     /// legality predicate; cost is always Euclidean length of accepted segments.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
-        if !point_is_traversable(self, start) || !point_is_traversable(self, end) {
-            return false;
-        }
+        point_is_traversable(self, start)
+            && point_is_traversable(self, end)
+            && self.segment_interior_is_walkable(start, end)
+    }
 
+    // Both endpoints must already be traversable, including the sealed-edge check.
+    pub(crate) fn segment_interior_is_walkable(&self, start: Point2, end: Point2) -> bool {
         let parameters = segment_parameters(start, end, &self.obstacles);
 
         for parameter in &parameters {
@@ -568,7 +571,7 @@ fn polygons_intersect_or_overlap(left: &Polygon, right: &Polygon) -> bool {
             .any(|vertex| left.contains_point_strict(vertex))
 }
 
-fn point_is_traversable(scene: &PolygonScene, point: Point2) -> bool {
+pub(crate) fn point_is_traversable(scene: &PolygonScene, point: Point2) -> bool {
     scene.world_bounds.contains(point)
         && !scene
             .obstacles

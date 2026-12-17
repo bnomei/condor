@@ -40,7 +40,7 @@ use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
-use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest};
+use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest, point_is_traversable};
 
 const EPSILON: f64 = 1e-9;
 
@@ -122,19 +122,26 @@ fn collect_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -> Vec<Poi
     nodes
 }
 
-fn build_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(usize, f64)>> {
+pub(crate) fn build_visibility_edges(
+    scene: &PolygonScene,
+    nodes: &[Point2],
+) -> Vec<Vec<(usize, f64)>> {
     let mut adjacency = vec![Vec::new(); nodes.len()];
+    let mut traversable = Vec::<usize>::with_capacity(nodes.len());
 
-    for left_index in 0..nodes.len() {
-        for right_index in (left_index + 1)..nodes.len() {
+    for (right_index, &end) in nodes.iter().enumerate() {
+        if !point_is_traversable(scene, end) {
+            continue;
+        }
+        for &left_index in &traversable {
             let start = nodes[left_index];
-            let end = nodes[right_index];
-            if scene.segment_is_walkable(start, end) {
+            if scene.segment_interior_is_walkable(start, end) {
                 let cost = start.distance_to(end);
                 adjacency[left_index].push((right_index, cost));
                 adjacency[right_index].push((left_index, cost));
             }
         }
+        traversable.push(right_index);
     }
 
     adjacency

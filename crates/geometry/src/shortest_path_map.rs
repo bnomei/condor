@@ -21,6 +21,7 @@ use std::{cmp::Ordering, collections::BinaryHeap};
 
 use crate::continuous::{PolygonPath, PolygonSearchResult};
 use crate::polygonal::{Point2, PolygonScene, PolygonValidationError};
+use crate::visibility_graph::build_visibility_edges;
 
 const EPSILON: f64 = 1e-9;
 
@@ -203,24 +204,6 @@ fn collect_nodes(scene: &PolygonScene, source: Point2) -> Vec<Point2> {
         }
     }
     nodes
-}
-
-fn build_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(usize, f64)>> {
-    let mut adjacency = vec![Vec::new(); nodes.len()];
-
-    for left_index in 0..nodes.len() {
-        for right_index in (left_index + 1)..nodes.len() {
-            let start = nodes[left_index];
-            let end = nodes[right_index];
-            if scene.segment_is_walkable(start, end) {
-                let cost = start.distance_to(end);
-                adjacency[left_index].push((right_index, cost));
-                adjacency[right_index].push((left_index, cost));
-            }
-        }
-    }
-
-    adjacency
 }
 
 fn shortest_paths_from_source(
