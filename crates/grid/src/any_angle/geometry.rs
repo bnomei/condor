@@ -381,11 +381,25 @@ pub fn validated_any_angle_path(
 }
 
 fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
-    let min_cx = start.x.min(end.x).floor() as i32;
-    let max_cx = start.x.max(end.x).ceil() as i32;
-    let min_cy = start.y.min(end.y).floor() as i32;
-    let max_cy = start.y.max(end.y).ceil() as i32;
-    for cy in min_cy..max_cy {
+    if start.x == end.x || start.y == end.y {
+        return false;
+    }
+
+    // Bound each row by the segment's entry and exit, keeping x scaled by dy
+    // so a crossing exactly on a corner never rounds into the next cell.
+    let (top, bottom) = if start.y < end.y {
+        (start, end)
+    } else {
+        (end, start)
+    };
+    let dy = bottom.y as i64 - top.y as i64;
+    let dx = bottom.x as i64 - top.x as i64;
+    let mut x = top.x as i64 * dy;
+    for cy in top.y as i32..bottom.y as i32 {
+        let next_x = x + dx;
+        let min_cx = (x.min(next_x) / dy).min(i32::MAX as i64) as i32;
+        let max_cx = ((x.max(next_x) + dy - 1) / dy).min(i32::MAX as i64) as i32;
+        x = next_x;
         for cx in min_cx..max_cx {
             if !cell_is_blocked(grid, cx, cy) {
                 continue;
@@ -775,6 +789,19 @@ mod tests {
             Point2::new(0.0, 0.0),
             Point2::new(4.0, 4.0)
         ));
+    }
+
+    #[test]
+    fn sloped_segment_checks_both_partial_cells_in_a_row() {
+        let a = Point2::new(7.0, 0.0);
+        let b = Point2::new(0.0, 3.0);
+        // The middle row runs from x = 14/3 to x = 7/3.
+        for (x, visible) in [(1, true), (2, false), (4, false), (5, true)] {
+            let mut grid = Grid::new(7, 3).unwrap();
+            block(&mut grid, &[(x, 1)]);
+            assert_eq!(segment_is_legal(&grid, a, b), visible);
+            assert_eq!(segment_is_legal(&grid, b, a), visible);
+        }
     }
 
     #[test]
