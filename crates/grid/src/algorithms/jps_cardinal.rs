@@ -104,38 +104,7 @@ pub(crate) fn manhattan_distance(from: Point, to: Point) -> usize {
     from.x.abs_diff(to.x) + from.y.abs_diff(to.y)
 }
 
-/// Intermediate cells of an axis-aligned jump from `from` exclusive through `to` inclusive.
-///
-/// Assumes a cardinal (no diagonal) jump already validated by the caller.
-pub(crate) fn straight_segment(from: Point, to: Point) -> Vec<Point> {
-    let mut points = Vec::with_capacity(manhattan_distance(from, to));
-    let mut current = from;
-
-    while current.x != to.x {
-        current = if current.x < to.x {
-            Point::new(current.x + 1, current.y)
-        } else {
-            Point::new(current.x - 1, current.y)
-        };
-        points.push(current);
-    }
-
-    while current.y != to.y {
-        current = if current.y < to.y {
-            Point::new(current.x, current.y + 1)
-        } else {
-            Point::new(current.x, current.y - 1)
-        };
-        points.push(current);
-    }
-
-    points
-}
-
 /// Expands jump-parent indices into a dense cell path with the settled `goal_cost`.
-///
-/// Each parent edge is an axis-aligned jump; intermediate corridor cells are filled via
-/// [`straight_segment`] so the returned [`Path`] is a contiguous 4-connected walk.
 pub(crate) fn reconstruct_jump_path(
     grid: &Grid,
     parents: &[Option<usize>],
@@ -143,20 +112,34 @@ pub(crate) fn reconstruct_jump_path(
     goal_index: usize,
     goal_cost: usize,
 ) -> Path {
-    let mut segments = Vec::new();
+    let start = grid.point_from_index(start_index);
+    let mut current = grid.point_from_index(goal_index);
+    let mut steps = Vec::with_capacity(manhattan_distance(start, current) + 1);
+    steps.push(current);
     let mut current_index = goal_index;
 
     while let Some(parent_index) = parents[current_index] {
         let parent = grid.point_from_index(parent_index);
-        let current = grid.point_from_index(current_index);
-        segments.push(straight_segment(parent, current));
+        // Jump edges are axis-aligned, so we can expand them directly in reverse.
+        while current.x != parent.x {
+            if current.x < parent.x {
+                current.x += 1;
+            } else {
+                current.x -= 1;
+            }
+            steps.push(current);
+        }
+        while current.y != parent.y {
+            if current.y < parent.y {
+                current.y += 1;
+            } else {
+                current.y -= 1;
+            }
+            steps.push(current);
+        }
         current_index = parent_index;
     }
 
-    let mut steps = vec![grid.point_from_index(start_index)];
-    for segment in segments.iter().rev() {
-        steps.extend(segment.iter().copied());
-    }
-
+    steps.reverse();
     Path::from_steps_with_cost(steps, goal_cost).expect("path contains at least one point")
 }
