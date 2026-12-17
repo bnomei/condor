@@ -13,7 +13,7 @@ use super::UNSEEN;
 use crate::{
     Grid, Path, Point,
     algorithms::jps_cardinal::{
-        Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
+        Direction, manhattan_distance, reconstruct_jump_path, step, walkable_neighbor_mask,
     },
     preprocessed_grid::{
         PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
@@ -49,14 +49,49 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
         let cell_count = grid.cell_count();
         let mut jumps = vec![None; cell_count * 4];
 
-        for index in 0..cell_count {
+        // Sweep toward increasing indices for left/up, then decreasing indices
+        // for right/down. The next cell's jump is ready before we extend it.
+        let mut fill = |index: usize, forward: bool| {
             let point = grid.point_from_index(index);
-            if !grid.is_walkable(point) {
-                continue;
+            let Some(weight) = grid.traversal_cost(point) else {
+                return;
+            };
+            let [left, right, up, down] = walkable_neighbor_mask(grid, point);
+            let straight = (left && right && !up && !down) || (up && down && !left && !right);
+            // Write the incoming jumps, sharing this destination's weight and mask.
+            let mut incoming = |from: usize, direction: Direction| {
+                let slot = direction as usize;
+                jumps[from * 4 + slot] = if straight {
+                    jumps[index * 4 + slot].and_then(|tail: JumpEdge| tail.prepend(weight))
+                } else {
+                    Some(JumpEdge {
+                        target_index: index,
+                        edge_cost: 1,
+                        edge_weight: weight,
+                    })
+                };
+            };
+            if forward {
+                if right {
+                    incoming(index + 1, Direction::Left);
+                }
+                if down {
+                    incoming(index + grid.width(), Direction::Up);
+                }
+            } else {
+                if left {
+                    incoming(index - 1, Direction::Right);
+                }
+                if up {
+                    incoming(index - grid.width(), Direction::Down);
+                }
             }
-            for (dir_i, direction) in Direction::ALL.iter().enumerate() {
-                jumps[index * 4 + dir_i] = precompute_jump(grid, point, index, *direction);
-            }
+        };
+        for index in 0..cell_count {
+            fill(index, true);
+        }
+        for index in (0..cell_count).rev() {
+            fill(index, false);
         }
 
         Ok(PreparedJpsPlus {
@@ -113,32 +148,13 @@ struct JumpEdge {
     edge_weight: usize,
 }
 
-fn precompute_jump(
-    grid: &Grid,
-    start: Point,
-    start_index: usize,
-    direction: Direction,
-) -> Option<JumpEdge> {
-    let mut point = start;
-    let mut index = start_index;
-    let mut edge_cost = 0usize;
-    let mut edge_weight = 0usize;
-
-    loop {
-        let (next_point, next_index) = step(grid, point, index, direction)?;
-        point = next_point;
-        index = next_index;
-        edge_cost = edge_cost.checked_add(1)?;
-        edge_weight = edge_weight.checked_add(grid.traversal_cost(point).unwrap_or(1))?;
-
-        let point_kind = classify_point_kind(grid, point);
-        if point_kind != PointKind::StraightCorridor {
-            return Some(JumpEdge {
-                target_index: index,
-                edge_cost,
-                edge_weight,
-            });
-        }
+impl JumpEdge {
+    fn prepend(self, weight: usize) -> Option<Self> {
+        Some(Self {
+            target_index: self.target_index,
+            edge_cost: self.edge_cost + 1,
+            edge_weight: weight.checked_add(self.edge_weight)?,
+        })
     }
 }
 
@@ -192,13 +208,13 @@ fn search_with_tables(
             return Err(crate::search::budget_error(reason));
         }
 
-        for (dir_i, direction) in Direction::ALL.iter().enumerate() {
+        for direction in Direction::ALL {
             // A cardinal ray cannot reach the goal before its Manhattan distance.
             // A missing jump may still have a valid prefix if the full cost overflowed.
-            let edge = match jumps[entry.index * 4 + dir_i] {
+            let edge = match jumps[entry.index * 4 + direction as usize] {
                 Some(edge) if edge.edge_cost <= entry.heuristic_cost => Some(edge),
                 precomputed => {
-                    jump_toward_goal(grid, entry.index, *direction, request.goal, goal_index)
+                    jump_toward_goal(grid, entry.index, direction, request.goal, goal_index)
                         .or(precomputed)
                 }
             };
@@ -300,6 +316,19 @@ impl PartialOrd for FrontierEntry {
 mod tests {
     use super::*;
     use crate::{AStar, JumpPointSearch, Pathfinder, SearchRequest};
+
+    #[test]
+    fn both_sweeps_charge_each_entered_cell_once_at_a_turn() {
+        let grid = Grid::try_from_rows(["345", "2##", "7##"]).unwrap();
+        let prepared = JpsPlusBuilder.preprocess(&grid).unwrap();
+        let a = Point::new(0, 2);
+        let b = Point::new(2, 0);
+        for (start, goal, cost) in [(a, b, 14), (b, a, 16)] {
+            let result = prepared.search(SearchRequest::new(start, goal)).unwrap();
+            assert_eq!(result.cost(), Some(cost));
+            assert_eq!(result.stats().visited_nodes, 3);
+        }
+    }
 
     #[test]
     fn stops_at_a_weighted_goal_before_the_end_of_the_ray() {
