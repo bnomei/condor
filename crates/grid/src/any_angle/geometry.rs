@@ -677,11 +677,10 @@ fn reference_segment_hits_cell_open_interior(start: Point2, end: Point2, cx: i32
     x > min_x && x < max_x && y > min_y && y < max_y
 }
 
-/// Grid DDA traversal: every cell the open segment may intersect.
-fn dda_traverse_cells(start: Point2, end: Point2) -> Vec<(i32, i32)> {
-    let mut cells = Vec::new();
-    let mut cx = start.x.floor() as i32;
-    let mut cy = start.y.floor() as i32;
+/// Stream candidate cells so a blocked interior can stop the ray immediately.
+fn dda_traverse_cells(start: Point2, end: Point2) -> impl Iterator<Item = (i32, i32)> {
+    let cx = start.x.floor() as i32;
+    let cy = start.y.floor() as i32;
     let end_cx = end.x.floor() as i32;
     let end_cy = end.y.floor() as i32;
 
@@ -716,19 +715,12 @@ fn dda_traverse_cells(start: Point2, end: Point2) -> Vec<(i32, i32)> {
         (start.y - cy as f64) / -dy
     };
 
-    cells.push((cx, cy));
-    let max_steps = (cx - end_cx).unsigned_abs() + (cy - end_cy).unsigned_abs() + 1;
-    let mut steps = 0_u32;
-    while cx != end_cx || cy != end_cy {
-        steps += 1;
-        debug_assert!(
-            steps <= max_steps,
-            "grid DDA failed to terminate between ({cx},{cy}) and ({end_cx},{end_cy})"
-        );
-        if steps > max_steps {
-            break;
+    std::iter::successors(Some((cx, cy)), move |&(mut cx, mut cy)| {
+        if cx == end_cx && cy == end_cy {
+            return None;
         }
 
+        // Never step past a finished axis: each step reduces Manhattan distance.
         if cx == end_cx {
             t_max_y += t_delta_y.abs();
             cy += step_y;
@@ -744,9 +736,8 @@ fn dda_traverse_cells(start: Point2, end: Point2) -> Vec<(i32, i32)> {
             cx += step_x;
             cy += step_y;
         }
-        cells.push((cx, cy));
-    }
-    cells
+        Some((cx, cy))
+    })
 }
 
 fn gcd_i32(mut a: i32, mut b: i32) -> i32 {
@@ -865,24 +856,22 @@ mod tests {
 
     #[test]
     fn dda_traversal_terminates_on_all_vertex_pairs() {
-        for height in 2..=3 {
-            for width in 2..=3 {
+        for height in 2usize..=3 {
+            for width in 2usize..=3 {
                 for sy in 0..=height {
                     for sx in 0..=width {
                         for gy in 0..=height {
                             for gx in 0..=width {
                                 let start = Point2::new(sx as f64, sy as f64);
                                 let end = Point2::new(gx as f64, gy as f64);
-                                let cells = dda_traverse_cells(start, end);
-                                assert!(
-                                    !cells.is_empty(),
-                                    "DDA returned no cells for ({sx},{sy})->({gx},{gy})"
-                                );
+                                let mut cells = dda_traverse_cells(start, end);
+                                let bound = sx.abs_diff(gx) + sy.abs_diff(gy) + 1;
                                 assert_eq!(
-                                    *cells.last().expect("terminal cell"),
-                                    (end.x.floor() as i32, end.y.floor() as i32),
+                                    cells.by_ref().take(bound).last(),
+                                    Some((gx as i32, gy as i32)),
                                     "DDA missed terminal cell for ({sx},{sy})->({gx},{gy})"
                                 );
+                                assert_eq!(cells.next(), None);
                             }
                         }
                     }
