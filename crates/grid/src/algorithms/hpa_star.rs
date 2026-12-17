@@ -92,9 +92,16 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
         }
 
         let entrances_by_cluster = index_entrances_by_cluster(&abstract_graph, self.cluster_size);
+        let mut scratch = ClusterSearch::default();
         for entrances in entrances_by_cluster.values() {
             for (i, &start) in entrances.iter().enumerate() {
-                abstract_graph.connect_cluster(grid, self.cluster_size, start, &entrances[i + 1..]);
+                abstract_graph.connect_cluster(
+                    grid,
+                    self.cluster_size,
+                    start,
+                    &entrances[i + 1..],
+                    &mut scratch,
+                );
             }
         }
 
@@ -174,6 +181,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
 
         // Query attaches start/goal with per-request edges only (no abstract-graph clone).
         let mut temp_edges = AbstractGraph::new();
+        let mut scratch = ClusterSearch::default();
 
         for &p in &[request.start, request.goal] {
             let cx = p.x / self.cluster_size;
@@ -184,7 +192,13 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
                 .map(Vec::as_slice)
                 .unwrap_or(&[]);
 
-            temp_edges.connect_cluster(&self.grid, self.cluster_size, p, cluster_entrances);
+            temp_edges.connect_cluster(
+                &self.grid,
+                self.cluster_size,
+                p,
+                cluster_entrances,
+                &mut scratch,
+            );
         }
 
         if request.start.x / self.cluster_size == request.goal.x / self.cluster_size
@@ -195,6 +209,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
                 self.cluster_size,
                 request.start,
                 &[request.goal],
+                &mut scratch,
             );
         }
 
@@ -230,6 +245,12 @@ struct AbstractEdge {
     to: usize,
     cost: usize,
     offset: usize,
+}
+
+#[derive(Default)]
+struct ClusterSearch {
+    frontier: VecDeque<Point>,
+    parents: Vec<Option<Point>>,
 }
 
 impl AbstractGraph {
@@ -270,7 +291,14 @@ impl AbstractGraph {
             .map(|e| &self.steps[e.offset..=e.offset + e.cost])
     }
 
-    fn connect_cluster(&mut self, grid: &Grid, cluster_size: usize, start: Point, goals: &[Point]) {
+    fn connect_cluster(
+        &mut self,
+        grid: &Grid,
+        cluster_size: usize,
+        start: Point,
+        goals: &[Point],
+        scratch: &mut ClusterSearch,
+    ) {
         if goals.is_empty() {
             return;
         }
@@ -279,34 +307,37 @@ impl AbstractGraph {
         let width = cluster_size.min(grid.width() - x);
         let height = cluster_size.min(grid.height() - y);
         let local = |p: Point| (p.y - y) * width + (p.x - x);
-        let start_index = grid.index_of(start).expect("in-bounds entrance");
-        let mut frontier = VecDeque::from([(start, start_index)]);
-        let mut parents = vec![UNSEEN; width * height];
-        parents[local(start)] = start_index;
+        let ClusterSearch { frontier, parents } = scratch;
+        frontier.clear();
+        frontier.push_back(start);
+        parents.clear();
+        parents.resize(width * height, None);
+        parents[local(start)] = Some(start);
 
-        while let Some((curr, index)) = frontier.pop_front() {
+        while let Some(curr) = frontier.pop_front() {
             if goals == [curr] {
                 break;
             }
 
-            grid.for_each_neighbor4(curr, |next, next_index| {
+            grid.for_each_neighbor4(curr, |next, _| {
                 if (x..x + width).contains(&next.x)
                     && (y..y + height).contains(&next.y)
-                    && parents[local(next)] == UNSEEN
+                    && parents[local(next)].is_none()
                 {
-                    parents[local(next)] = index;
-                    frontier.push_back((next, next_index));
+                    parents[local(next)] = Some(curr);
+                    frontier.push_back(next);
                 }
             });
         }
-        // Every destination shares the same BFS tree. Insert in entrance order,
-        // not discovery order, to retain the abstract heap's tie breaks.
+        // End every parent chain at the root and omit its zero-cost self edge.
+        parents[local(start)] = None;
+        // Insert in entrance order to retain the abstract heap's tie breaks.
         for &goal in goals {
-            if parents[local(goal)] == UNSEEN {
+            if parents[local(goal)].is_none() {
                 continue;
             }
             self.add_edge(std::iter::successors(Some(goal), |&current| {
-                (current != start).then(|| grid.point_from_index(parents[local(current)]))
+                parents[local(current)]
             }));
         }
     }
