@@ -306,7 +306,7 @@ struct AbstractGraph {
 struct AbstractEdge {
     to: usize,
     cost: usize,
-    // Exclusive end of a BFS path. Omit steps for a clear bend at the larger x.
+    // Exclusive end of a BFS path. Omit steps for a clear horizontal-first bend.
     path_end: Option<NonZeroUsize>,
 }
 
@@ -378,21 +378,29 @@ impl ClusterSearch {
         } = self;
         parents.clear();
 
+        // All horizontal-first paths share their first row. Check each open
+        // cell on it once, extending only as far as the destinations require.
+        let mut left = start.x;
+        let mut right = start.x;
         // Insert in entrance order to retain the abstract heap's tie breaks.
         for (to, goal) in goals {
             if start == goal {
                 continue;
             }
-            // A clear horizontal-first path wins BFS ties even in a partially
-            // blocked cluster. Temporary edges can start on the right instead.
-            if start.x <= goal.x
-                && (start.x + 1..=goal.x).all(|x| grid.is_walkable(Point::new(x, start.y)))
+            // Both horizontal directions precede vertical moves in BFS.
+            while left > goal.x && grid.is_walkable(Point::new(left - 1, start.y)) {
+                left -= 1;
+            }
+            while right < goal.x && grid.is_walkable(Point::new(right + 1, start.y)) {
+                right += 1;
+            }
+            if (left..=right).contains(&goal.x)
                 && (start.y.min(goal.y) + 1..start.y.max(goal.y))
                     .all(|y| grid.is_walkable(Point::new(goal.x, y)))
             {
                 connect(AbstractEdge::clear(
                     to,
-                    goal.x - start.x + start.y.abs_diff(goal.y),
+                    goal.x.abs_diff(start.x) + start.y.abs_diff(goal.y),
                 ));
                 continue;
             }
@@ -519,24 +527,25 @@ fn abstract_search(
     if distances[goal] == UNSEEN {
         return crate::search::not_found(visited_nodes);
     }
-    let stored_path = |from: usize, to| {
+    let connection = |from: usize, to, a: Point, b: Point| {
         // The first temporary connection takes precedence for a direct hop.
+        // It bends at the entrance, since BFS runs from the endpoint.
         if from == start
             && let Some(edge) = outgoing.iter().find(|e| e.to == to)
         {
-            return edge.stored_path(temp_steps);
+            return (edge.stored_path(temp_steps), a.x);
         }
         if to == goal
             && let Some(edge) = to_goal[from]
         {
-            return edge.stored_path(temp_steps);
+            return (edge.stored_path(temp_steps), b.x);
         }
-        graph
-            .edges
-            .get(from)?
+        // Permanent edges run from the lesser entrance in (x, y) order.
+        let edge = graph.edges[from]
             .iter()
-            .find(|e| e.to == to)?
-            .stored_path(&graph.steps)
+            .find(|e| e.to == to)
+            .expect("parent is connected");
+        (edge.stored_path(&graph.steps), a.x.max(b.x))
     };
     let mut steps = Vec::with_capacity(distances[goal] + 1);
     steps.push(request.goal);
@@ -551,25 +560,36 @@ fn abstract_search(
         if distances[curr] - distances[prev] == 1 {
             // A crossing has only one possible witness, regardless of the graph.
             steps.push(b);
-        } else if let Some(path) = stored_path(prev, curr) {
-            if steps.last() == path.first() {
+            curr = prev;
+            continue;
+        }
+        let a = *steps.last().expect("refinement starts at the goal");
+        let (path, x) = connection(prev, curr, a, b);
+        if let Some(path) = path {
+            if path.first() == Some(&a) {
                 steps.extend_from_slice(&path[1..]);
             } else {
                 steps.extend(path.iter().rev().skip(1));
             }
         } else {
-            // Entrances are sorted by x, then y. BFS from the lesser one
-            // moves horizontally first, so the bend is at the larger x in
-            // either direction.
-            let a = *steps.last().expect("refinement starts at the goal");
-            steps.extend((a.x + 1..=b.x).map(|x| Point::new(x, a.y)));
-            let x = a.x.max(b.x);
+            let horizontal = |steps: &mut Vec<Point>, y| {
+                if a.x < b.x {
+                    steps.extend((a.x + 1..=b.x).map(|x| Point::new(x, y)));
+                } else {
+                    steps.extend((b.x..a.x).rev().map(|x| Point::new(x, y)));
+                }
+            };
+            if a.x != x {
+                horizontal(&mut steps, a.y);
+            }
             if a.y < b.y {
                 steps.extend((a.y + 1..=b.y).map(|y| Point::new(x, y)));
             } else {
                 steps.extend((b.y..a.y).rev().map(|y| Point::new(x, y)));
             }
-            steps.extend((b.x..a.x).rev().map(|x| Point::new(x, b.y)));
+            if b.x != x {
+                horizontal(&mut steps, b.y);
+            }
         }
         curr = prev;
     }
