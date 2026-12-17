@@ -362,7 +362,8 @@ impl PolygonScene {
 
         for parameter in &parameters {
             let point = interpolate_segment(start, end, *parameter);
-            if !point_is_traversable(self, point) {
+            // Interpolation can round away from the endpoint even at t = 1.
+            if point != start && point != end && !point_is_traversable(self, point) {
                 return false;
             }
         }
