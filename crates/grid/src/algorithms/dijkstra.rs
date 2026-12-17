@@ -18,6 +18,7 @@
 //! ```
 use std::{cmp::Ordering, collections::BinaryHeap};
 
+use super::UNSEEN;
 use crate::{
     grid::Grid,
     path::Path,
@@ -65,21 +66,18 @@ impl Pathfinder for Dijkstra {
             cost_so_far: 0,
             index: start_index,
         }]);
-        let mut best_costs = vec![None; grid.cell_count()];
-        let mut parents = vec![None; grid.cell_count()];
+        let mut parents = vec![UNSEEN; grid.cell_count()];
+        parents[start_index] = start_index;
         let mut visited_nodes = 0usize;
         let watch = BudgetWatch::start(request.budget);
 
-        best_costs[start_index] = Some(0);
-
         while let Some(entry) = frontier.pop() {
-            if best_costs[entry.index] != Some(entry.cost_so_far) {
-                continue;
-            }
-
             visited_nodes += 1;
             if entry.index == goal_index {
-                break;
+                return crate::search::found(
+                    reconstruct_path(grid, &parents, start_index, goal_index, entry.cost_so_far),
+                    visited_nodes,
+                );
             }
 
             if let Err(reason) = watch.check(visited_nodes) {
@@ -88,6 +86,11 @@ impl Pathfinder for Dijkstra {
 
             let current = grid.point_from_index(entry.index);
             grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
+                // All incoming edges charge the same destination cost. The first
+                // predecessor popped is the cheapest, so no later one can improve it.
+                if parents[neighbor_index] != UNSEEN {
+                    return;
+                }
                 let edge_cost = grid
                     .traversal_cost(neighbor)
                     .expect("walkable neighbors must have a traversal cost");
@@ -95,12 +98,7 @@ impl Pathfinder for Dijkstra {
                     return;
                 };
 
-                if best_costs[neighbor_index].is_some_and(|best_cost| next_cost >= best_cost) {
-                    return;
-                }
-
-                best_costs[neighbor_index] = Some(next_cost);
-                parents[neighbor_index] = Some(entry.index);
+                parents[neighbor_index] = entry.index;
                 frontier.push(FrontierEntry {
                     cost_so_far: next_cost,
                     index: neighbor_index,
@@ -108,14 +106,7 @@ impl Pathfinder for Dijkstra {
             });
         }
 
-        let Some(goal_cost) = best_costs[goal_index] else {
-            return crate::search::not_found(visited_nodes);
-        };
-
-        crate::search::found(
-            reconstruct_path(grid, &parents, start_index, goal_index, goal_cost),
-            visited_nodes,
-        )
+        crate::search::not_found(visited_nodes)
     }
 }
 
@@ -142,7 +133,7 @@ impl PartialOrd for FrontierEntry {
 
 fn reconstruct_path(
     grid: &Grid,
-    parents: &[Option<usize>],
+    parents: &[usize],
     start_index: usize,
     goal_index: usize,
     total_cost: usize,
@@ -150,13 +141,12 @@ fn reconstruct_path(
     let mut current_index = goal_index;
     let mut steps = vec![grid.point_from_index(goal_index)];
 
-    while let Some(parent_index) = parents[current_index] {
-        steps.push(grid.point_from_index(parent_index));
-        current_index = parent_index;
+    while current_index != start_index {
+        current_index = parents[current_index];
+        steps.push(grid.point_from_index(current_index));
     }
 
     steps.reverse();
-    debug_assert_eq!(current_index, start_index);
     Path::from_steps_with_cost(steps, total_cost).expect("path contains at least one point")
 }
 
