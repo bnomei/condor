@@ -191,10 +191,12 @@ impl MapfStarterPlanner {
             max_timesteps: self.max_timesteps,
         };
         // Even an earlier arrival cannot hold a shared goal through the horizon.
-        if manhattan_distance(agent.start, agent.goal) > self.max_timesteps
-            || reservations.held_from.contains_key(&agent.goal)
-        {
+        let distance = manhattan_distance(agent.start, agent.goal);
+        if distance > self.max_timesteps || reservations.held_from.contains_key(&agent.goal) {
             return Err(no_path());
+        }
+        if let Some(path) = preferred_shortest_path(&problem.grid, agent, reservations, distance) {
+            return Ok(path);
         }
 
         // Each breadth-first layer is one timestep. Append the next layer in
@@ -577,6 +579,37 @@ impl ReservationTable {
     }
 }
 
+// A route that always takes the first legal distance-reducing move is the
+// first path in each BFS layer. If it reaches a safe goal in Manhattan time,
+// no other path can arrive earlier or win the tie.
+fn preferred_shortest_path(
+    grid: &Grid,
+    agent: &MapfAgent,
+    reservations: &ReservationTable,
+    distance: usize,
+) -> Option<Vec<Point>> {
+    if reservations.has_departure_from(distance, agent.goal) {
+        return None;
+    }
+    let mut path = Vec::with_capacity(distance + 1);
+    let mut point = agent.start;
+    path.push(point);
+    for timestep in 0..distance {
+        let mut best = None;
+        grid.for_each_neighbor4(point, |next, _| {
+            if manhattan_distance(next, agent.goal) < distance - timestep
+                && best.is_none_or(|prior| next < prior)
+                && reservations.transition_allowed(timestep, point, next)
+            {
+                best = Some(next);
+            }
+        });
+        point = best?;
+        path.push(point);
+    }
+    Some(path)
+}
+
 /// Cardinal neighbors plus a wait-in-place move, ordered by Manhattan-to-goal.
 fn ordered_mapf_moves(grid: &Grid, current: Point, goal: Point) -> impl Iterator<Item = Point> {
     let mut candidates = [current; 5];
@@ -903,6 +936,45 @@ mod tests {
                 collision(0, right, ["y", "z"]),
                 collision(1, left, ["a", "b"]),
                 collision(1, right, ["y", "z"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn starter_planner_breaks_ties_by_point_and_reconsiders_dead_ends() {
+        let start = Point::new(0, 0);
+        let goal = Point::new(2, 2);
+        let mut problem = MapfProblem {
+            problem_id: "tied-routes".into(),
+            grid: Grid::new(3, 3).unwrap(),
+            agents: vec![MapfAgent::new("alpha", start, goal)],
+            objective: MapfObjective::Makespan,
+        };
+        let planner = MapfStarterPlanner::new(4);
+        let result = planner.plan(&problem);
+        assert_eq!(
+            result.solved_plan().unwrap().agent_paths[0].positions,
+            [
+                start,
+                Point::new(0, 1),
+                Point::new(0, 2),
+                Point::new(1, 2),
+                goal
+            ]
+        );
+
+        for cell in [Point::new(0, 2), Point::new(1, 1)] {
+            problem.grid.set_cell(cell, Cell::Blocked).unwrap();
+        }
+        let result = planner.plan(&problem);
+        assert_eq!(
+            result.solved_plan().unwrap().agent_paths[0].positions,
+            [
+                start,
+                Point::new(1, 0),
+                Point::new(2, 0),
+                Point::new(2, 1),
+                goal
             ]
         );
     }
