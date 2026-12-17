@@ -686,8 +686,10 @@ fn validate_mapf_plan(problem: &MapfProblem, plan: &MapfPlan) -> MapfValidationR
         metrics.sum_of_costs += arrival;
     }
 
-    conflicts.extend(vertex_conflicts(plan));
-    conflicts.extend(edge_swap_conflicts(plan));
+    // Only structurally valid paths are known to hold still after arrival.
+    let settled_at = conflicts.is_empty().then_some(metrics.makespan);
+    conflicts.extend(vertex_conflicts(plan, settled_at));
+    conflicts.extend(edge_swap_conflicts(plan, settled_at));
 
     let valid = conflicts.is_empty();
     MapfValidationReport {
@@ -792,7 +794,7 @@ fn validate_agent_path(
     first_arrival
 }
 
-fn vertex_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
+fn vertex_conflicts(plan: &MapfPlan, settled_at: Option<usize>) -> Vec<MapfConflict> {
     let mut conflicts = Vec::new();
     if plan.agent_paths.len() < 2 {
         return conflicts;
@@ -823,18 +825,22 @@ fn vertex_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
                 });
             }
         }
+        // A shared final cell still needs a conflict for each padded timestep.
+        if Some(timestep) == settled_at && conflicts.is_empty() {
+            break;
+        }
     }
     conflicts
 }
 
-fn edge_swap_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
+fn edge_swap_conflicts(plan: &MapfPlan, settled_at: Option<usize>) -> Vec<MapfConflict> {
     let mut conflicts = Vec::new();
 
     for (left_index, left) in plan.agent_paths.iter().enumerate() {
         for right in plan.agent_paths.iter().skip(left_index + 1) {
             // Holding the last cell can cause a vertex conflict, never a swap.
             let moves = left.positions.windows(2).zip(right.positions.windows(2));
-            for (index, (a, b)) in moves.enumerate() {
+            for (index, (a, b)) in moves.take(settled_at.unwrap_or(usize::MAX)).enumerate() {
                 if a[0] == b[1] && a[1] == b[0] && a[0] != a[1] {
                     conflicts.push(MapfConflict::EdgeSwap {
                         timestep: index + 1,
