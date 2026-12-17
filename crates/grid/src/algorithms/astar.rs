@@ -179,12 +179,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 
     let initial_heuristic = manhattan_distance(request.start, request.goal);
-    let mut frontier = BinaryHeap::from([FrontierEntry {
-        heuristic_cost: initial_heuristic,
-        estimated_total_cost: initial_heuristic,
-        cost_so_far: 0,
-        index: start_index,
-    }]);
+    let mut frontier = AStarFrontier::new(start_index, initial_heuristic);
     let mut best_costs = vec![0; grid.cell_count()];
     let mut parents = vec![Parent::Unseen; grid.cell_count()];
     parents[start_index] = Parent::Root;
@@ -326,19 +321,13 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             }
 
             let heuristic_cost = manhattan_distance(neighbor, request.goal);
-            let estimated_total_cost = next_cost.saturating_add(heuristic_cost);
 
             best_costs[neighbor_index] = next_cost;
             parents[neighbor_index] = backstep;
             let first_goal_discovery = TRACK_DIAGNOSTICS
                 && neighbor_index == goal_index
                 && diagnostics.goal_first_discovery_visited_nodes.is_none();
-            frontier.push(FrontierEntry {
-                heuristic_cost,
-                estimated_total_cost,
-                cost_so_far: next_cost,
-                index: neighbor_index,
-            });
+            frontier.push_successor(entry, neighbor_index, next_cost, heuristic_cost);
             if first_goal_discovery {
                 diagnostics.goal_first_discovery_visited_nodes = Some(visited_nodes);
                 diagnostics.goal_first_discovery_path_cost = Some(next_cost);
@@ -425,12 +414,63 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 }
 
+pub(super) struct AStarFrontier {
+    heap: BinaryHeap<FrontierEntry>,
+    preferred: Option<FrontierEntry>,
+}
+
+impl AStarFrontier {
+    pub(super) fn new(start: usize, heuristic: usize) -> Self {
+        Self {
+            heap: BinaryHeap::new(),
+            preferred: Some(FrontierEntry {
+                estimated_total_cost: heuristic,
+                heuristic_cost: heuristic,
+                cost_so_far: 0,
+                index: start,
+            }),
+        }
+    }
+
+    pub(super) fn len(&self) -> usize {
+        self.heap.len() + usize::from(self.preferred.is_some())
+    }
+
+    pub(super) fn pop(&mut self) -> Option<FrontierEntry> {
+        self.preferred.take().or_else(|| self.heap.pop())
+    }
+
+    pub(super) fn push_successor(
+        &mut self,
+        parent: FrontierEntry,
+        index: usize,
+        cost_so_far: usize,
+        heuristic_cost: usize,
+    ) {
+        let candidate = FrontierEntry {
+            estimated_total_cost: cost_so_far.saturating_add(heuristic_cost),
+            heuristic_cost,
+            cost_so_far,
+            index,
+        };
+        // A successor outranking the last pop also beats the old heap. Keep the
+        // best such successor aside until the next pop, including in inspections.
+        if candidate > parent && self.preferred.is_none_or(|best| candidate > best) {
+            if let Some(displaced) = self.preferred.replace(candidate) {
+                self.heap.push(displaced);
+            }
+        } else {
+            self.heap.push(candidate);
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FrontierEntry {
-    heuristic_cost: usize,
+pub(super) struct FrontierEntry {
     estimated_total_cost: usize,
-    cost_so_far: usize,
-    index: usize,
+    pub(super) heuristic_cost: usize,
+    pub(super) cost_so_far: usize,
+    pub(super) index: usize,
 }
 
 impl Ord for FrontierEntry {
@@ -504,14 +544,14 @@ fn reverse_cost_map_from_goal(grid: &Grid, goal: Point) -> Vec<Option<usize>> {
 }
 
 fn frontier_goal_cost_band_counts(
-    frontier: &BinaryHeap<FrontierEntry>,
+    frontier: &AStarFrontier,
     goal_cost: usize,
 ) -> (usize, usize, usize) {
     let mut below = 0usize;
     let mut at = 0usize;
     let mut above = 0usize;
 
-    for entry in frontier {
+    for entry in frontier.heap.iter().chain(&frontier.preferred) {
         increment_goal_cost_band(
             entry.estimated_total_cost,
             goal_cost,
@@ -689,6 +729,22 @@ mod tests {
                 .cost(),
             usize::MAX
         );
+    }
+
+    #[test]
+    fn tied_successors_keep_index_order_and_both_count_at_goal_discovery() {
+        let grid = Grid::new(2, 2).unwrap();
+        let request = SearchRequest::new(Point::new(0, 1), Point::new(1, 0));
+        let inspection = AStar.inspect(&grid, request);
+        assert_eq!(inspection.result, AStar.search(&grid, request));
+        let result = inspection.result.unwrap();
+        assert_eq!(
+            result.path().unwrap().steps(),
+            &[request.start, Point::new(0, 0), request.goal]
+        );
+        let stats = inspection.diagnostics;
+        assert_eq!(stats.goal_first_discovery_frontier_len, Some(2));
+        assert_eq!(stats.goal_first_discovery_frontier_at_goal_cost, Some(2));
     }
 
     #[test]

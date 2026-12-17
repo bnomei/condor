@@ -6,11 +6,9 @@
 //! with a Manhattan heuristic. Prefer it for a static repeated-query map; use
 //! [`super::jump_point_search::JumpPointSearch`] for one-shot or changing maps.
 
-use std::cmp::Ordering;
-use std::collections::BinaryHeap;
 use std::num::NonZeroUsize;
 
-use super::UNSEEN;
+use super::{UNSEEN, astar::AStarFrontier};
 use crate::{
     Grid, Path, Point,
     algorithms::jps_cardinal::{
@@ -192,20 +190,14 @@ fn search_with_tables(
     }
 
     let initial_heuristic = manhattan_distance(request.start, request.goal);
-    let mut frontier = BinaryHeap::new();
-    let mut preferred = Some(FrontierEntry {
-        estimated_total_cost: initial_heuristic,
-        heuristic_cost: initial_heuristic,
-        cost_so_far: 0,
-        index: start_index,
-    });
+    let mut frontier = AStarFrontier::new(start_index, initial_heuristic);
     let mut best_costs = vec![0; grid.cell_count()];
     let mut parents = vec![UNSEEN; grid.cell_count()];
     parents[start_index] = start_index;
     let mut visited_nodes = 0usize;
     let watch = crate::search::BudgetWatch::start(request.budget);
 
-    while let Some(entry) = preferred.take().or_else(|| frontier.pop()) {
+    while let Some(entry) = frontier.pop() {
         if best_costs[entry.index] != entry.cost_so_far {
             continue;
         }
@@ -241,21 +233,7 @@ fn search_with_tables(
             parents[edge.target_index] = entry.index;
             let target = grid.point_from_index(edge.target_index);
             let heuristic_cost = manhattan_distance(target, request.goal);
-            let candidate = FrontierEntry {
-                estimated_total_cost: next_cost.saturating_add(heuristic_cost),
-                heuristic_cost,
-                cost_so_far: next_cost,
-                index: edge.target_index,
-            };
-            // A successor outranking the popped entry also beats the old heap.
-            // Keep the best such successor out of the heap for the next pop.
-            if candidate > entry && preferred.is_none_or(|best| candidate > best) {
-                if let Some(displaced) = preferred.replace(candidate) {
-                    frontier.push(displaced);
-                }
-            } else {
-                frontier.push(candidate);
-            }
+            frontier.push_successor(entry, edge.target_index, next_cost, heuristic_cost);
         }
     }
 
@@ -303,31 +281,6 @@ fn jump_toward_goal(
                 edge_weight,
             });
         }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FrontierEntry {
-    estimated_total_cost: usize,
-    heuristic_cost: usize,
-    cost_so_far: usize,
-    index: usize,
-}
-
-impl Ord for FrontierEntry {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .estimated_total_cost
-            .cmp(&self.estimated_total_cost)
-            .then_with(|| other.heuristic_cost.cmp(&self.heuristic_cost))
-            .then_with(|| self.cost_so_far.cmp(&other.cost_so_far))
-            .then_with(|| other.index.cmp(&self.index))
-    }
-}
-
-impl PartialOrd for FrontierEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
     }
 }
 
