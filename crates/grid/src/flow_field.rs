@@ -87,54 +87,27 @@ impl FlowFieldBuilder {
         while let Some(index) = queue.pop_front() {
             let cost = integration[index].expect("enqueued cells have integration");
             let point = grid.point_from_index(index);
-            for next in grid.neighbors4(point) {
-                let Some(next_index) = grid.index_of(next) else {
-                    continue;
-                };
-                if integration[next_index].is_some() {
-                    continue;
-                }
-                integration[next_index] = Some(cost + 1);
-                queue.push_back(next_index);
-            }
-        }
-
-        for index in 0..cell_count {
-            let point = grid.point_from_index(index);
-            if !grid.is_walkable(point) {
-                continue;
-            }
-            let Some(here) = integration[index] else {
-                continue;
-            };
-            if point == goal {
-                directions[index] = FlowDirection::None;
-                continue;
-            }
-
+            // The previous layer is complete at dequeue. Pick its first neighbor
+            // in this cell's axis order, which can differ from the BFS parent.
             let mut best_dir = FlowDirection::None;
-            let mut best_cost = here;
-            for neighbor in grid.neighbors4(point) {
-                let Some(n_index) = grid.index_of(neighbor) else {
-                    continue;
-                };
-                let Some(n_cost) = integration[n_index] else {
-                    continue;
-                };
-                if n_cost >= best_cost {
-                    continue;
-                }
-                best_cost = n_cost;
-                best_dir = if neighbor.x + 1 == point.x {
-                    FlowDirection::Left
-                } else if neighbor.x == point.x + 1 {
-                    FlowDirection::Right
-                } else if neighbor.y + 1 == point.y {
-                    FlowDirection::Up
+            grid.for_each_neighbor4(point, |next, next_index| {
+                if let Some(other) = integration[next_index] {
+                    if other < cost && best_dir == FlowDirection::None {
+                        best_dir = if next.x < point.x {
+                            FlowDirection::Left
+                        } else if next.x > point.x {
+                            FlowDirection::Right
+                        } else if next.y < point.y {
+                            FlowDirection::Up
+                        } else {
+                            FlowDirection::Down
+                        };
+                    }
                 } else {
-                    FlowDirection::Down
-                };
-            }
+                    integration[next_index] = Some(cost + 1);
+                    queue.push_back(next_index);
+                }
+            });
             directions[index] = best_dir;
         }
 
