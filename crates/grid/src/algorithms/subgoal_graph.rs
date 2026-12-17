@@ -129,73 +129,34 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
 
 /// Walkable cells that sit at free-space corners relative to obstacles.
 fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
-    let mut subgoals = Vec::new();
     let width = grid.width();
-    let height = grid.height();
-
-    for y in 0..height {
-        for x in 0..width {
-            let point = Point::new(x, y);
-            if grid.is_walkable(point) && is_free_space_corner(grid, point) {
-                subgoals.push(point);
+    let mut corners = vec![false; grid.cell_count()];
+    // A corner is opposite the only wall in a 2×2 square. Slide the two
+    // columns across each row pair, reusing the previous right column.
+    for y in 1..grid.height() {
+        let column = |x| {
+            (u8::from(grid.is_walkable(Point::new(x, y - 1))) << 1)
+                | u8::from(grid.is_walkable(Point::new(x, y)))
+        };
+        let mut mask = column(0);
+        for x in 1..width {
+            mask = ((mask & 3) << 2) | column(x);
+            let i = y * width + x;
+            match mask {
+                0b0111 => corners[i] = true,
+                0b1011 => corners[i - width] = true,
+                0b1101 => corners[i - 1] = true,
+                0b1110 => corners[i - width - 1] = true,
+                _ => {}
             }
         }
     }
-
-    subgoals
-}
-
-fn is_free_space_corner(grid: &Grid, point: Point) -> bool {
-    // 8-neighbor corner pattern: two consecutive cardinals free and the
-    // intervening diagonal blocked (or out of bounds).
-    let dirs = [
-        (1isize, 0isize),
-        (1, 1),
-        (0, 1),
-        (-1, 1),
-        (-1, 0),
-        (-1, -1),
-        (0, -1),
-        (1, -1),
-    ];
-
-    for i in (0..8).step_by(2) {
-        let (c1x, c1y) = dirs[i];
-        let (dx, dy) = dirs[(i + 1) % 8];
-        let (c2x, c2y) = dirs[(i + 2) % 8];
-        let cardinal_a = offset_point(point, c1x, c1y);
-        let diagonal = offset_point(point, dx, dy);
-        let cardinal_b = offset_point(point, c2x, c2y);
-
-        if is_free(grid, cardinal_a)
-            && is_free(grid, cardinal_b)
-            && is_blocked_or_oob(grid, diagonal)
-        {
-            return true;
-        }
-    }
-
-    false
-}
-
-fn offset_point(point: Point, dx: isize, dy: isize) -> Option<Point> {
-    let x = point.x as isize + dx;
-    let y = point.y as isize + dy;
-    if x < 0 || y < 0 {
-        return None;
-    }
-    Some(Point::new(x as usize, y as usize))
-}
-
-fn is_free(grid: &Grid, point: Option<Point>) -> bool {
-    point.is_some_and(|p| grid.index_of(p).is_some() && grid.is_walkable(p))
-}
-
-fn is_blocked_or_oob(grid: &Grid, point: Option<Point>) -> bool {
-    match point {
-        None => true,
-        Some(p) => grid.index_of(p).is_none() || !grid.is_walkable(p),
-    }
+    corners
+        .into_iter()
+        .enumerate()
+        .filter(|&(_, corner)| corner)
+        .map(|(i, _)| grid.point_from_index(i))
+        .collect()
 }
 
 fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), PreprocessedGridBuildError> {
