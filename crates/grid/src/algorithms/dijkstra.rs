@@ -18,7 +18,10 @@
 //! ```
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use super::bfs::{Parent, append_ancestors};
+use super::{
+    bfs::{Parent, append_ancestors},
+    jps_cardinal::manhattan_distance,
+};
 use crate::{
     grid::Grid,
     path::Path,
@@ -76,7 +79,9 @@ impl Pathfinder for Dijkstra {
         loop {
             visited_nodes += 1;
             if index == goal_index {
-                let mut steps = vec![request.goal];
+                let mut steps =
+                    Vec::with_capacity(manhattan_distance(request.start, request.goal) + 1);
+                steps.push(request.goal);
                 append_ancestors(grid, &parents, goal_index, &mut steps);
                 steps.reverse();
                 return crate::search::found(
