@@ -299,7 +299,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             };
         }
 
-        for (neighbor, backstep) in ordered_neighbors4(current, request.goal) {
+        for (neighbor, backstep) in ordered_neighbors4::<TRACK_DIAGNOSTICS>(current, request.goal) {
             let Some(edge_cost) = grid.traversal_cost(neighbor) else {
                 continue;
             };
@@ -542,7 +542,10 @@ fn manhattan_distance(from: Point, to: Point) -> usize {
     from.x.abs_diff(to.x) + from.y.abs_diff(to.y)
 }
 
-fn ordered_neighbors4(current: Point, goal: Point) -> [(Point, Parent); 4] {
+fn ordered_neighbors4<const TRACK_DIAGNOSTICS: bool>(
+    current: Point,
+    goal: Point,
+) -> [(Point, Parent); 4] {
     // A step past zero wraps out of bounds, which traversal_cost rejects.
     let right = (Point::new(current.x + 1, current.y), Parent::Left);
     let left = (
@@ -554,25 +557,13 @@ fn ordered_neighbors4(current: Point, goal: Point) -> [(Point, Parent); 4] {
         Point::new(current.x, current.y.wrapping_sub(1)),
         Parent::Down,
     );
-    let (near_x, far_x) = if current.x > goal.x {
-        (left, right)
-    } else {
-        (right, left)
-    };
-    let (near_y, far_y) = if current.y > goal.y {
-        (up, down)
-    } else {
-        (down, up)
-    };
-
-    // Try moves toward the goal first, then the remaining right/left/down/up moves.
-    if current.y == goal.y {
-        [near_x, far_x, down, up]
-    } else if current.x == goal.x {
-        [near_y, right, left, far_y]
-    } else {
-        [near_x, near_y, far_x, far_y]
+    let mut neighbors = [right, left, down, up];
+    // FrontierEntry breaks ties by index. Only inspection needs the goal
+    // first, so it snapshots the frontier before the other neighbors enter.
+    if TRACK_DIAGNOSTICS && let Some(i) = neighbors.iter().position(|&(p, _)| p == goal) {
+        neighbors.swap(0, i);
     }
+    neighbors
 }
 
 #[cfg(test)]
