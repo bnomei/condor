@@ -289,7 +289,8 @@ pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
 
 /// Visibility graph nodes are already canonical, in-bounds grid vertices.
 pub(crate) fn vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
-    if approximately_equal(start.x, end.x) && approximately_equal(start.y, end.y) {
+    // Grid lines follow cell boundaries and never cross a diagonal pinch.
+    if start.x == end.x || start.y == end.y {
         return true;
     }
 
@@ -321,7 +322,7 @@ pub fn sampling_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> boo
 
 /// DDA visibility for canonical, in-bounds grid vertices.
 pub(crate) fn sampling_vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
-    if approximately_equal(start.x, end.x) && approximately_equal(start.y, end.y) {
+    if start.x == end.x || start.y == end.y {
         return true;
     }
     if reference_segment_crosses_blocked_interior(grid, start, end) {
@@ -386,10 +387,6 @@ pub fn validated_any_angle_path(
 }
 
 fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
-    if start.x == end.x || start.y == end.y {
-        return false;
-    }
-
     // Bound each row by the segment's entry and exit, keeping x scaled by dy
     // so a crossing exactly on a corner never rounds into the next cell.
     let (top, bottom) = if start.y < end.y {
@@ -483,65 +480,15 @@ fn point_in_open_rectangle(point: Point2, min_x: f64, min_y: f64, max_x: f64, ma
 }
 
 fn segment_has_interior_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
-    let (x0, y0) = (start.x.round() as i32, start.y.round() as i32);
-    let (x1, y1) = (end.x.round() as i32, end.y.round() as i32);
-    let dx = x1 - x0;
-    let dy = y1 - y0;
-
-    let gcd = gcd_i32(dx.abs(), dy.abs()).max(1);
-    let step_x = dx / gcd;
-    let step_y = dy / gcd;
-
-    let mut vx = x0;
-    let mut vy = y0;
-    for step in 0..=gcd {
-        if step != 0 && step != gcd && pinch_violation_at_vertex(grid, vx, vy, dx, dy) {
-            return true;
-        }
-        if step < gcd {
-            vx += step_x;
-            vy += step_y;
-        }
+    let (x, y) = (start.x as i32, start.y as i32);
+    let dx = end.x as i32 - x;
+    let dy = end.y as i32 - y;
+    let gcd = gcd_i32(dx.abs(), dy.abs());
+    if gcd <= 1 || dx == 0 || dy == 0 {
+        return false;
     }
-    false
-}
-
-fn pinch_violation_at_vertex(grid: &Grid, vx: i32, vy: i32, dx: i32, dy: i32) -> bool {
-    let mask = quadrant_occupancy(grid, vx, vy);
-    if dx != 0 && dy != 0 {
-        return mask.has_forbidden_pinch_mask();
-    }
-    if dy == 0 && dx != 0 {
-        if axis_aligned_horizontal_boundary_following(grid, vx, vy) {
-            return false;
-        }
-        return mask.southwest && mask.southeast;
-    }
-    if dx == 0 && dy != 0 {
-        if axis_aligned_vertical_boundary_following(grid, vx, vy) {
-            return false;
-        }
-        return mask.southwest && mask.northwest;
-    }
-    false
-}
-
-/// Whether a horizontal segment at `y = vy` is following blocked-cell boundaries.
-fn axis_aligned_horizontal_boundary_following(grid: &Grid, vx: i32, vy: i32) -> bool {
-    let south_boundary =
-        quadrant_cell_is_blocked(grid, vx - 1, vy) && quadrant_cell_is_blocked(grid, vx, vy);
-    let north_boundary = quadrant_cell_is_blocked(grid, vx - 1, vy - 1)
-        && quadrant_cell_is_blocked(grid, vx, vy - 1);
-    south_boundary || north_boundary
-}
-
-/// Whether a vertical segment at `x = vx` is following blocked-cell boundaries.
-fn axis_aligned_vertical_boundary_following(grid: &Grid, vx: i32, vy: i32) -> bool {
-    let west_boundary =
-        quadrant_cell_is_blocked(grid, vx, vy - 1) && quadrant_cell_is_blocked(grid, vx, vy);
-    let east_boundary = quadrant_cell_is_blocked(grid, vx - 1, vy - 1)
-        && quadrant_cell_is_blocked(grid, vx - 1, vy);
-    west_boundary || east_boundary
+    let (sx, sy) = (dx / gcd, dy / gcd);
+    (1..gcd).any(|i| quadrant_occupancy(grid, x + i * sx, y + i * sy).has_forbidden_pinch_mask())
 }
 
 fn reference_quadrant_cell_is_blocked(grid: &Grid, cx: i32, cy: i32) -> bool {
@@ -564,61 +511,23 @@ fn reference_quadrant_occupancy(grid: &Grid, vx: i32, vy: i32) -> QuadrantOccupa
     }
 }
 
-fn reference_axis_aligned_horizontal_boundary_following(grid: &Grid, vx: i32, vy: i32) -> bool {
-    let south_boundary = reference_quadrant_cell_is_blocked(grid, vx - 1, vy)
-        && reference_quadrant_cell_is_blocked(grid, vx, vy);
-    let north_boundary = reference_quadrant_cell_is_blocked(grid, vx - 1, vy - 1)
-        && reference_quadrant_cell_is_blocked(grid, vx, vy - 1);
-    south_boundary || north_boundary
-}
-
-fn reference_axis_aligned_vertical_boundary_following(grid: &Grid, vx: i32, vy: i32) -> bool {
-    let west_boundary = reference_quadrant_cell_is_blocked(grid, vx, vy - 1)
-        && reference_quadrant_cell_is_blocked(grid, vx, vy);
-    let east_boundary = reference_quadrant_cell_is_blocked(grid, vx - 1, vy - 1)
-        && reference_quadrant_cell_is_blocked(grid, vx - 1, vy);
-    west_boundary || east_boundary
-}
-
-fn reference_pinch_violation_at_vertex(grid: &Grid, vx: i32, vy: i32, dx: i32, dy: i32) -> bool {
-    let mask = reference_quadrant_occupancy(grid, vx, vy);
-    if dx != 0 && dy != 0 {
-        return mask.has_forbidden_pinch_mask();
-    }
-    if dy == 0 && dx != 0 {
-        if reference_axis_aligned_horizontal_boundary_following(grid, vx, vy) {
-            return false;
-        }
-        return mask.southwest && mask.southeast;
-    }
-    if dx == 0 && dy != 0 {
-        if reference_axis_aligned_vertical_boundary_following(grid, vx, vy) {
-            return false;
-        }
-        return mask.southwest && mask.northwest;
-    }
-    false
-}
-
 fn reference_segment_has_interior_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
-    let (x0, y0) = (start.x.round() as i32, start.y.round() as i32);
-    let (x1, y1) = (end.x.round() as i32, end.y.round() as i32);
-    let dx = x1 - x0;
-    let dy = y1 - y0;
+    let (mut vx, mut vy) = (start.x as i32, start.y as i32);
+    let dx = end.x as i32 - vx;
+    let dy = end.y as i32 - vy;
 
-    let gcd = gcd_i32(dx.abs(), dy.abs()).max(1);
+    let gcd = gcd_i32(dx.abs(), dy.abs());
+    if gcd <= 1 || dx == 0 || dy == 0 {
+        return false;
+    }
     let step_x = dx / gcd;
     let step_y = dy / gcd;
 
-    let mut vx = x0;
-    let mut vy = y0;
-    for step in 0..=gcd {
-        if step != 0 && step != gcd && reference_pinch_violation_at_vertex(grid, vx, vy, dx, dy) {
+    for _ in 1..gcd {
+        vx += step_x;
+        vy += step_y;
+        if reference_quadrant_occupancy(grid, vx, vy).has_forbidden_pinch_mask() {
             return true;
-        }
-        if step < gcd {
-            vx += step_x;
-            vy += step_y;
         }
     }
     false
