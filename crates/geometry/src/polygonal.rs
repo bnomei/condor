@@ -428,10 +428,9 @@ impl PolygonScene {
 
 fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> + '_ {
     vertices
-        .iter()
-        .copied()
-        .zip(vertices.iter().copied().cycle().skip(1))
-        .take(vertices.len())
+        .windows(2)
+        .map(|pair| (pair[0], pair[1]))
+        .chain(vertices.last().copied().zip(vertices.first().copied()))
 }
 
 pub(crate) fn segment_parameters(start: Point2, end: Point2, obstacles: &[Polygon]) -> Vec<f64> {
