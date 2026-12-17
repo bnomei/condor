@@ -8,6 +8,7 @@
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
+use super::UNSEEN;
 use crate::{
     algorithms::jps_cardinal::{
         Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
@@ -165,12 +166,11 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         cost_so_far: 0,
         index: start_index,
     }]);
-    let mut best_costs = vec![None; grid.cell_count()];
-    let mut parents = vec![None; grid.cell_count()];
+    let mut best_costs = vec![0; grid.cell_count()];
+    let mut parents = vec![UNSEEN; grid.cell_count()];
+    parents[start_index] = start_index;
     let mut visited_nodes = 0usize;
     let watch = crate::search::BudgetWatch::start(request.budget);
-
-    best_costs[start_index] = Some(0);
 
     if TRACK_DIAGNOSTICS {
         diagnostics.frontier_pushes = 1;
@@ -182,7 +182,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             diagnostics.frontier_pops += 1;
         }
 
-        if best_costs[entry.index] != Some(entry.cost_so_far) {
+        if best_costs[entry.index] != entry.cost_so_far {
             if TRACK_DIAGNOSTICS {
                 diagnostics.stale_pops_skipped += 1;
             }
@@ -239,12 +239,14 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let Some(next_cost) = entry.cost_so_far.checked_add(scan_stop.edge_weight) else {
                 continue;
             };
-            if best_costs[scan_stop.target_index].is_some_and(|best_cost| next_cost >= best_cost) {
+            if parents[scan_stop.target_index] != UNSEEN
+                && next_cost >= best_costs[scan_stop.target_index]
+            {
                 continue;
             }
 
-            best_costs[scan_stop.target_index] = Some(next_cost);
-            parents[scan_stop.target_index] = Some(entry.index);
+            best_costs[scan_stop.target_index] = next_cost;
+            parents[scan_stop.target_index] = entry.index;
             let target = grid.point_from_index(scan_stop.target_index);
             let heuristic_cost = manhattan_distance(target, request.goal);
             frontier.push(FrontierEntry {
@@ -262,7 +264,8 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         }
     }
 
-    let result = if let Some(goal_cost) = best_costs[goal_index] {
+    let result = if parents[goal_index] != UNSEEN {
+        let goal_cost = best_costs[goal_index];
         crate::search::found(
             reconstruct_jump_path(grid, &parents, start_index, goal_index, goal_cost),
             visited_nodes,

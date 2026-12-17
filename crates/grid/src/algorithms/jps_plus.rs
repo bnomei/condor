@@ -9,6 +9,7 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
+use super::UNSEEN;
 use crate::{
     Grid, Path, Point,
     algorithms::jps_cardinal::{
@@ -172,14 +173,14 @@ fn search_with_tables(
         cost_so_far: 0,
         index: start_index,
     }]);
-    let mut best_costs = vec![None; grid.cell_count()];
-    let mut parents = vec![None; grid.cell_count()];
+    let mut best_costs = vec![0; grid.cell_count()];
+    let mut parents = vec![UNSEEN; grid.cell_count()];
+    parents[start_index] = start_index;
     let mut visited_nodes = 0usize;
     let watch = crate::search::BudgetWatch::start(request.budget);
-    best_costs[start_index] = Some(0);
 
     while let Some(entry) = frontier.pop() {
-        if best_costs[entry.index] != Some(entry.cost_so_far) {
+        if best_costs[entry.index] != entry.cost_so_far {
             continue;
         }
         visited_nodes += 1;
@@ -207,11 +208,11 @@ fn search_with_tables(
             let Some(next_cost) = entry.cost_so_far.checked_add(edge.edge_weight) else {
                 continue;
             };
-            if best_costs[edge.target_index].is_some_and(|best| next_cost >= best) {
+            if parents[edge.target_index] != UNSEEN && next_cost >= best_costs[edge.target_index] {
                 continue;
             }
-            best_costs[edge.target_index] = Some(next_cost);
-            parents[edge.target_index] = Some(entry.index);
+            best_costs[edge.target_index] = next_cost;
+            parents[edge.target_index] = entry.index;
             let target = grid.point_from_index(edge.target_index);
             let heuristic_cost = manhattan_distance(target, request.goal);
             frontier.push(FrontierEntry {
@@ -223,7 +224,8 @@ fn search_with_tables(
         }
     }
 
-    if let Some(goal_cost) = best_costs[goal_index] {
+    if parents[goal_index] != UNSEEN {
+        let goal_cost = best_costs[goal_index];
         crate::search::found(
             reconstruct_jump_path(grid, &parents, start_index, goal_index, goal_cost),
             visited_nodes,

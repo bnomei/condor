@@ -107,7 +107,7 @@ pub(crate) fn manhattan_distance(from: Point, to: Point) -> usize {
 /// Expands jump-parent indices into a dense cell path with the settled `goal_cost`.
 pub(crate) fn reconstruct_jump_path(
     grid: &Grid,
-    parents: &[Option<usize>],
+    parents: &[usize],
     start_index: usize,
     goal_index: usize,
     goal_cost: usize,
@@ -118,7 +118,8 @@ pub(crate) fn reconstruct_jump_path(
     steps.push(current);
     let mut current_index = goal_index;
 
-    while let Some(parent_index) = parents[current_index] {
+    while current_index != start_index {
+        let parent_index = parents[current_index];
         let parent = grid.point_from_index(parent_index);
         // Jump edges are axis-aligned, so we can expand them directly in reverse.
         while current.x != parent.x {
