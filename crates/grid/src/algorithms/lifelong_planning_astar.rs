@@ -134,7 +134,9 @@ impl LifelongPlanningAStar {
 
             let g = self.g_costs[u_idx];
             let rhs = self.rhs_costs[u_idx];
-            if g == rhs || entry.key != priority_key(u, self.request.goal, g.min(rhs)) {
+            // The goal is fixed until the queue is cleared. Only min(g, rhs)
+            // can change either component of a queued vertex's key.
+            if g == rhs || entry.key[1] != g.min(rhs) {
                 continue;
             }
 
