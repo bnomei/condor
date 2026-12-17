@@ -389,18 +389,19 @@ impl Navmesh {
     /// produce duplicate entries.
     #[must_use]
     pub fn neighbors(&self, cell_index: usize) -> Vec<usize> {
-        self.portals
-            .iter()
-            .filter_map(|portal| {
-                if portal.left_cell == cell_index {
-                    Some(portal.right_cell)
-                } else if portal.right_cell == cell_index {
-                    Some(portal.left_cell)
-                } else {
-                    None
-                }
-            })
-            .collect()
+        self.neighbor_indices(cell_index).collect()
+    }
+
+    pub(crate) fn neighbor_indices(&self, cell_index: usize) -> impl Iterator<Item = usize> {
+        self.portals.iter().filter_map(move |portal| {
+            if portal.left_cell == cell_index {
+                Some(portal.right_cell)
+            } else if portal.right_cell == cell_index {
+                Some(portal.left_cell)
+            } else {
+                None
+            }
+        })
     }
 
     /// Portals incident to `cell_index`, in mesh portal order.
@@ -423,63 +424,67 @@ impl Navmesh {
     /// `NoPath` indices when disconnected.
     #[must_use]
     pub fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
-        // First located cell wins when start/goal overlap multiple polygons.
-        let start_cells = self.locate_cells(query.start);
-        let Some(&start_cell) = start_cells.first() else {
+        let mut start_cells = self.containing_cells(query.start).peekable();
+        let Some(&start_cell) = start_cells.peek() else {
             return NavmeshQueryResult::InvalidStart;
         };
-        let goal_cells = self.locate_cells(query.goal);
-        let Some(&goal_cell) = goal_cells.first() else {
+        let mut goal_cells = self.containing_cells(query.goal).peekable();
+        let Some(&goal_cell) = goal_cells.peek() else {
             return NavmeshQueryResult::InvalidGoal;
         };
 
-        if let Some((start_cell, goal_cell)) = self.connected_cell_pair(&start_cells, &goal_cells) {
-            NavmeshQueryResult::Connected {
+        if start_cell == goal_cell {
+            return NavmeshQueryResult::Connected {
                 start_cell,
                 goal_cell,
-            }
-        } else {
-            NavmeshQueryResult::NoPath {
-                start_cell,
-                goal_cell,
-            }
+            };
         }
-    }
 
-    fn connected_cell_pair(
-        &self,
-        start_cells: &[usize],
-        goal_cells: &[usize],
-    ) -> Option<(usize, usize)> {
-        let goal_set: BTreeSet<usize> = goal_cells.iter().copied().collect();
-        let mut seen = vec![false; self.cells.len()];
+        #[derive(Clone, Copy)]
+        enum Mark {
+            Unseen,
+            Goal,
+            Seen,
+        }
+        let mut marks = vec![Mark::Unseen; self.cells.len()];
+        for goal in goal_cells {
+            marks[goal] = Mark::Goal;
+        }
+
         let mut frontier = VecDeque::new();
-
-        for &start_cell in start_cells {
-            if start_cell >= seen.len() || seen[start_cell] {
-                continue;
+        for start in start_cells {
+            if matches!(marks[start], Mark::Goal) {
+                return NavmeshQueryResult::Connected {
+                    start_cell: start,
+                    goal_cell: start,
+                };
             }
-            if goal_set.contains(&start_cell) {
-                return Some((start_cell, start_cell));
-            }
-            seen[start_cell] = true;
-            frontier.push_back((start_cell, start_cell));
+            marks[start] = Mark::Seen;
+            frontier.push_back((start, start));
         }
 
         while let Some((cell_index, source_start_cell)) = frontier.pop_front() {
-            for neighbor in self.neighbors(cell_index) {
-                if neighbor >= seen.len() || seen[neighbor] {
-                    continue;
+            for neighbor in self.neighbor_indices(cell_index) {
+                match marks.get(neighbor) {
+                    Some(Mark::Goal) => {
+                        return NavmeshQueryResult::Connected {
+                            start_cell: source_start_cell,
+                            goal_cell: neighbor,
+                        };
+                    }
+                    Some(Mark::Unseen) => {
+                        marks[neighbor] = Mark::Seen;
+                        frontier.push_back((neighbor, source_start_cell));
+                    }
+                    Some(Mark::Seen) | None => {}
                 }
-                if goal_set.contains(&neighbor) {
-                    return Some((source_start_cell, neighbor));
-                }
-                seen[neighbor] = true;
-                frontier.push_back((neighbor, source_start_cell));
             }
         }
 
-        None
+        NavmeshQueryResult::NoPath {
+            start_cell,
+            goal_cell,
+        }
     }
 
     /// Whether `point` lies in at least one cell (inclusive boundary).
