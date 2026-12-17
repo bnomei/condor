@@ -738,7 +738,18 @@ fn validate_agent_path(
         });
     }
 
-    for (timestep, &point) in path.positions.iter().enumerate() {
+    // Keep the arrival step, but skip repeated waits on an open goal. A
+    // blocked or out-of-bounds goal still needs a report for every timestep.
+    let mut positions = path.positions.as_slice();
+    if problem.grid.is_walkable(agent.goal) {
+        let hold_start = positions
+            .iter()
+            .rposition(|&point| point != agent.goal)
+            .map_or(0, |index| index + 1);
+        positions = &positions[..positions.len().min(hold_start + 1)];
+    }
+
+    for (timestep, &point) in positions.iter().enumerate() {
         match problem.grid.cell(point) {
             Some(Cell::Open) => {}
             Some(Cell::Blocked) => conflicts.push(MapfConflict::BlockedCell {
@@ -754,7 +765,7 @@ fn validate_agent_path(
         }
     }
 
-    for (transition_index, pair) in path.positions.windows(2).enumerate() {
+    for (transition_index, pair) in positions.windows(2).enumerate() {
         if !problem.grid.segment_is_walkable(pair[0], pair[1]) {
             conflicts.push(MapfConflict::IllegalTransition {
                 agent_id: agent.agent_id.clone(),
@@ -765,7 +776,7 @@ fn validate_agent_path(
         }
     }
 
-    let Some(first_arrival) = path.positions.iter().position(|&point| point == agent.goal) else {
+    let Some(first_arrival) = positions.iter().position(|&point| point == agent.goal) else {
         conflicts.push(MapfConflict::GoalNotReached {
             agent_id: agent.agent_id.clone(),
             expected: agent.goal,
@@ -777,7 +788,7 @@ fn validate_agent_path(
         return path.positions.len() - 1;
     };
 
-    if let Some((offset, &actual)) = path.positions[first_arrival + 1..]
+    if let Some((offset, &actual)) = positions[first_arrival + 1..]
         .iter()
         .enumerate()
         .find(|(_, point)| **point != agent.goal)
