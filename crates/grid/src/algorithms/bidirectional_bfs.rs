@@ -6,7 +6,7 @@
 //! [`super::bfs::Bfs`] for the simpler one-frontier unweighted baseline, or
 //! [`super::astar::AStar`] when cell costs vary.
 
-use super::UNSEEN;
+use super::bfs::{Parent, append_ancestors};
 use crate::{
     grid::Grid,
     path::Path,
@@ -52,10 +52,10 @@ impl Pathfinder for BidirectionalBfs {
         let mut start_frontier = vec![start_index];
         let mut goal_frontier = vec![goal_index];
         let mut next = Vec::new();
-        let mut parents_from_start = vec![UNSEEN; grid.cell_count()];
-        let mut parents_from_goal = vec![UNSEEN; grid.cell_count()];
-        parents_from_start[start_index] = start_index;
-        parents_from_goal[goal_index] = goal_index;
+        let mut parents_from_start = vec![Parent::Unseen; grid.cell_count()];
+        let mut parents_from_goal = vec![Parent::Unseen; grid.cell_count()];
+        parents_from_start[start_index] = Parent::Root;
+        parents_from_goal[goal_index] = Parent::Root;
         let mut visited_nodes = 0;
         let mut expand_from_start = true;
         let watch = BudgetWatch::start(request.budget);
@@ -83,14 +83,7 @@ impl Pathfinder for BidirectionalBfs {
 
             if let Some(meeting_index) = meeting {
                 return crate::search::found(
-                    reconstruct_path(
-                        grid,
-                        &parents_from_start,
-                        &parents_from_goal,
-                        start_index,
-                        goal_index,
-                        meeting_index,
-                    ),
+                    reconstruct_path(grid, &parents_from_start, &parents_from_goal, meeting_index),
                     visited_nodes,
                 );
             }
@@ -110,59 +103,44 @@ fn expand_frontier(
     grid: &Grid,
     frontier: &mut Vec<usize>,
     next: &mut Vec<usize>,
-    parents: &mut [usize],
-    other_parents: &[usize],
+    parents: &mut [Parent],
+    other_parents: &[Parent],
     visited_nodes: &mut usize,
 ) -> Option<usize> {
     // The two discovered sets are disjoint until the first meeting layer.
     *visited_nodes += frontier.len();
-    let mut best_meeting = UNSEEN;
 
     next.clear();
     for &current_index in frontier.iter() {
         let current = grid.point_from_index(current_index);
-        grid.for_each_neighbor4(current, |_, neighbor_index| {
-            if parents[neighbor_index] != UNSEEN {
-                return;
-            }
-
-            parents[neighbor_index] = current_index;
-            next.push(neighbor_index);
-
-            // An already expanded opposite node would have discovered `current`
-            // earlier. All meetings therefore hit the same opposite layer and tie.
-            if other_parents[neighbor_index] != UNSEEN {
-                best_meeting = best_meeting.min(neighbor_index);
+        grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
+            if parents[neighbor_index] == Parent::Unseen {
+                parents[neighbor_index] = Parent::toward(neighbor, current);
+                next.push(neighbor_index);
             }
         });
     }
     std::mem::swap(frontier, next);
 
-    (best_meeting != UNSEEN).then_some(best_meeting)
+    // An already expanded opposite node would have discovered our previous
+    // layer earlier. All meetings hit the same opposite layer and tie.
+    frontier
+        .iter()
+        .copied()
+        .filter(|&i| other_parents[i] != Parent::Unseen)
+        .min()
 }
 
 fn reconstruct_path(
     grid: &Grid,
-    parents_from_start: &[usize],
-    parents_from_goal: &[usize],
-    start_index: usize,
-    goal_index: usize,
+    parents_from_start: &[Parent],
+    parents_from_goal: &[Parent],
     meeting_index: usize,
 ) -> Path {
     let mut steps = vec![grid.point_from_index(meeting_index)];
-
-    let mut current_index = meeting_index;
-    while current_index != start_index {
-        current_index = parents_from_start[current_index];
-        steps.push(grid.point_from_index(current_index));
-    }
+    append_ancestors(grid, parents_from_start, meeting_index, &mut steps);
     steps.reverse();
-
-    current_index = meeting_index;
-    while current_index != goal_index {
-        current_index = parents_from_goal[current_index];
-        steps.push(grid.point_from_index(current_index));
-    }
+    append_ancestors(grid, parents_from_goal, meeting_index, &mut steps);
 
     Path::from_steps(steps).expect("path contains at least one point")
 }

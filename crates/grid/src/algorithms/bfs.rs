@@ -89,7 +89,7 @@ impl Pathfinder for Bfs {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Parent {
+pub(super) enum Parent {
     Unseen,
     Root,
     Left,
@@ -99,7 +99,7 @@ enum Parent {
 }
 
 impl Parent {
-    fn toward(child: Point, parent: Point) -> Self {
+    pub(super) fn toward(child: Point, parent: Point) -> Self {
         if parent.x < child.x {
             Self::Left
         } else if parent.x > child.x {
@@ -124,16 +124,22 @@ impl Parent {
 }
 
 fn reconstruct_path(grid: &Grid, parents: &[Parent], goal_index: usize) -> Path {
-    let mut current_index = goal_index;
     let mut steps = vec![grid.point_from_index(goal_index)];
+    append_ancestors(grid, parents, goal_index, &mut steps);
+    steps.reverse();
+    Path::from_steps(steps).expect("path contains at least one point")
+}
 
+pub(super) fn append_ancestors(
+    grid: &Grid,
+    parents: &[Parent],
+    mut current_index: usize,
+    steps: &mut Vec<Point>,
+) {
     while let Some(parent) = parents[current_index].index(current_index, grid.width()) {
         current_index = parent;
         steps.push(grid.point_from_index(current_index));
     }
-
-    steps.reverse();
-    Path::from_steps(steps).expect("path contains at least one point")
 }
 
 #[cfg(test)]
