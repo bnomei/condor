@@ -206,7 +206,12 @@ impl MapfStarterPlanner {
                 continue;
             }
 
+            let remaining = self.max_timesteps - state.timestep - 1;
             for next_point in ordered_mapf_moves(&problem.grid, state.point, agent.goal) {
+                // A cardinal move can close at most one unit of distance.
+                if manhattan_distance(next_point, agent.goal) > remaining {
+                    continue;
+                }
                 let next_state = TimedPoint {
                     timestep: state.timestep + 1,
                     point: next_point,
