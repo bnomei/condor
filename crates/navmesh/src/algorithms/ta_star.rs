@@ -91,8 +91,8 @@ impl NavmeshPathfinder for TAStar {
         let refined_points = crate::navmesh::funnel::pull_string(navmesh, &corridor, refined_seed);
 
         let chosen_points = if refined_points.len() >= 2
-            && navmesh.path_is_walkable(&refined_points)
             && path_cost(&refined_points) + EPSILON < path_cost(&baseline_points)
+            && navmesh.path_is_walkable(&refined_points)
         {
             refined_points
         } else {
@@ -141,14 +141,11 @@ fn refine_query_locally(
             let mut best_point = current;
             let mut best_cost = current_cost;
             for candidate in [portal.start, portal.end] {
-                if !navmesh.segment_is_walkable(prev, candidate)
-                    || !navmesh.segment_is_walkable(candidate, next)
-                {
-                    continue;
-                }
-
                 let candidate_cost = local_turn_cost(prev, candidate, next);
-                if candidate_cost + EPSILON < best_cost {
+                if candidate_cost + EPSILON < best_cost
+                    && navmesh.segment_is_walkable(prev, candidate)
+                    && navmesh.segment_is_walkable(candidate, next)
+                {
                     best_point = candidate;
                     best_cost = candidate_cost;
                 }
