@@ -94,18 +94,23 @@ pub(crate) fn build_corner_adjacency(
     // Each row is complete. Fill it sequentially rather than growing every
     // other row as we encounter the reverse edge of each pair.
     let mut adjacency = Vec::with_capacity(nodes.len());
-    for (i, &from) in nodes.iter().enumerate() {
+    for i in 0..nodes.len() {
         let mut edges = Vec::with_capacity(nodes.len() - 1);
-        for (j, &to) in nodes.iter().enumerate() {
-            if i != j {
-                edges.push((j, from.distance_to(to)));
-            }
-        }
+        edges.extend(complete_row(nodes, i));
         stats.visibility_checks += i;
         stats.accepted_undirected_edges += i;
         adjacency.push(edges);
     }
     adjacency
+}
+
+fn complete_row(nodes: &[Point2], i: usize) -> impl Iterator<Item = (usize, f64)> + '_ {
+    let from = nodes[i];
+    nodes
+        .iter()
+        .enumerate()
+        .filter(move |&(j, _)| i != j)
+        .map(move |(j, &to)| (j, from.distance_to(to)))
 }
 
 /// Builds an adjacency list and counts visibility tests for the given node set.
@@ -132,17 +137,37 @@ pub(crate) fn build_visibility_adjacency(
     adjacency
 }
 
-/// Converts an adjacency list into CSR form with deterministic neighbor order.
-pub(crate) fn adjacency_to_csr(adjacency: &[Vec<(usize, f64)>]) -> VisibilityGraphCsr {
-    let node_count = adjacency.len();
+/// Build a preflighted graph without materializing a second copy of a complete graph.
+pub(crate) fn build_corner_csr(
+    grid: &Grid,
+    nodes: &[Point2],
+    boundary_edges: usize,
+    stats: &mut VisibilityGraphBuildStats,
+) -> VisibilityGraphCsr {
+    if boundary_edges == 0 {
+        let edge_count = nodes.len() * (nodes.len() - 1);
+        stats.visibility_checks += edge_count / 2;
+        stats.accepted_undirected_edges += edge_count / 2;
+        let rows = (0..nodes.len()).map(|i| complete_row(nodes, i));
+        return pack_csr(rows, edge_count);
+    }
+
+    let adjacency = build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
     let edge_count = adjacency.iter().map(Vec::len).sum();
-    let mut offsets = Vec::with_capacity(node_count + 1);
+    pack_csr(adjacency.into_iter(), edge_count)
+}
+
+fn pack_csr(
+    rows: impl ExactSizeIterator<Item = impl IntoIterator<Item = (usize, f64)>>,
+    edge_count: usize,
+) -> VisibilityGraphCsr {
+    let mut offsets = Vec::with_capacity(rows.len() + 1);
     let mut neighbors = Vec::with_capacity(edge_count);
     let mut weights = Vec::with_capacity(edge_count);
     offsets.push(0);
 
-    for edges in adjacency {
-        for &(neighbor, weight) in edges {
+    for edges in rows {
+        for (neighbor, weight) in edges {
             neighbors.push(neighbor as u32);
             weights.push(weight);
         }

@@ -11,8 +11,8 @@ use crate::{
     Grid,
     algorithms::any_angle_visibility_graph_kernel::{
         DijkstraSearchStats, VisibilityGraphBuildStats, VisibilityGraphCsr, add_undirected_edge,
-        adjacency_to_csr, build_corner_adjacency, elide_collinear_points, node_index,
-        path_endpoints_match_request, run_dijkstra_csr_with_overlay,
+        build_corner_csr, elide_collinear_points, node_index, path_endpoints_match_request,
+        run_dijkstra_csr_with_overlay,
     },
     any_angle::geometry::{
         approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
@@ -302,8 +302,7 @@ impl PreparedAnyAngleGrid {
         preflight_build_limits(nodes.len())?;
 
         let mut build_stats = VisibilityGraphBuildStats::default();
-        let adjacency = build_corner_adjacency(grid, &nodes, boundary_edges, &mut build_stats);
-        let csr = adjacency_to_csr(&adjacency);
+        let csr = build_corner_csr(grid, &nodes, boundary_edges, &mut build_stats);
         let node_bytes = nodes.len() * size_of::<Point2>();
         let build_diagnostics = PreparedAnyAngleBuildDiagnostics {
             boundary_edges,
