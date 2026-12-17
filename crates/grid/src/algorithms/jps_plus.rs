@@ -45,58 +45,60 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
     }
 
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, PreprocessedGridBuildError> {
-        let cell_count = grid.cell_count();
-        let mut jumps = vec![None; cell_count * 4];
+        let mut jumps = vec![None; grid.cell_count() * 4];
 
-        for index in 0..cell_count {
-            let point = grid.point_from_index(index);
-            let Some(weight) = grid.traversal_cost(point) else {
-                continue;
-            };
-            let [left, right, up, down] = walkable_neighbor_mask(grid, point);
-            let straight = (left && right && !up && !down) || (up && down && !left && !right);
-            let step = JumpEdge {
-                target_index: index,
-                edge_cost: NonZeroUsize::MIN,
-                edge_weight: weight,
-            };
-            // Left/up tails are already final. A straight cell's vacant right/down
-            // slot holds its own entry cost until we reach the far stop.
-            if straight {
-                let (back, ahead, stride) = if right {
-                    (Direction::Left, Direction::Right, 1)
-                } else {
-                    (Direction::Up, Direction::Down, grid.width())
+        for y in 0..grid.height() {
+            for x in 0..grid.width() {
+                let index = y * grid.width() + x;
+                let point = Point::new(x, y);
+                let Some(weight) = grid.traversal_cost(point) else {
+                    continue;
                 };
-                jumps[index * 4 + ahead as usize] = Some(step);
-                jumps[(index + stride) * 4 + back as usize] =
-                    jumps[index * 4 + back as usize].and_then(|tail| tail.prepend(weight));
-                continue;
-            }
-            if right {
-                jumps[(index + 1) * 4 + Direction::Left as usize] = Some(step);
-            }
-            if down {
-                jumps[(index + grid.width()) * 4 + Direction::Up as usize] = Some(step);
-            }
-            // Finish each corridor once, back to and including its near stop.
-            let mut finish = |direction: Direction, stride: usize| {
-                let mut edge = Some(step);
-                let mut from = index;
-                loop {
-                    from -= stride;
-                    let slot = &mut jumps[from * 4 + direction as usize];
-                    let Some(pending) = std::mem::replace(slot, edge) else {
-                        break;
+                let [left, right, up, down] = walkable_neighbor_mask(grid, point);
+                let straight = (left && right && !up && !down) || (up && down && !left && !right);
+                let step = JumpEdge {
+                    target_index: index,
+                    edge_cost: NonZeroUsize::MIN,
+                    edge_weight: weight,
+                };
+                // Left/up tails are already final. A straight cell's vacant right/down
+                // slot holds its own entry cost until we reach the far stop.
+                if straight {
+                    let (back, ahead, stride) = if right {
+                        (Direction::Left, Direction::Right, 1)
+                    } else {
+                        (Direction::Up, Direction::Down, grid.width())
                     };
-                    edge = edge.and_then(|tail| tail.prepend(pending.edge_weight));
+                    jumps[index * 4 + ahead as usize] = Some(step);
+                    jumps[(index + stride) * 4 + back as usize] =
+                        jumps[index * 4 + back as usize].and_then(|tail| tail.prepend(weight));
+                    continue;
                 }
-            };
-            if left {
-                finish(Direction::Right, 1);
-            }
-            if up {
-                finish(Direction::Down, grid.width());
+                if right {
+                    jumps[(index + 1) * 4 + Direction::Left as usize] = Some(step);
+                }
+                if down {
+                    jumps[(index + grid.width()) * 4 + Direction::Up as usize] = Some(step);
+                }
+                // Finish each corridor once, back to and including its near stop.
+                let mut finish = |direction: Direction, stride: usize| {
+                    let mut edge = Some(step);
+                    let mut from = index;
+                    loop {
+                        from -= stride;
+                        let slot = &mut jumps[from * 4 + direction as usize];
+                        let Some(pending) = std::mem::replace(slot, edge) else {
+                            break;
+                        };
+                        edge = edge.and_then(|tail| tail.prepend(pending.edge_weight));
+                    }
+                };
+                if left {
+                    finish(Direction::Right, 1);
+                }
+                if up {
+                    finish(Direction::Down, grid.width());
+                }
             }
         }
 
