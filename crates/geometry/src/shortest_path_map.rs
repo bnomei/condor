@@ -20,7 +20,7 @@
 use std::{cmp::Ordering, collections::BinaryHeap};
 
 use crate::continuous::{PolygonPath, PolygonSearchResult};
-use crate::polygonal::{Point2, PolygonScene, PolygonValidationError};
+use crate::polygonal::{Point2, PolygonScene, PolygonValidationError, point_is_traversable};
 use crate::visibility_graph::build_visibility_edges;
 
 const EPSILON: f64 = 1e-9;
@@ -149,7 +149,8 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
             );
         }
 
-        if self.scene.validate_goal(goal).is_err() {
+        // Preprocessing validated the immutable scene and every reachable node.
+        if !point_is_traversable(&self.scene, goal) {
             return Err(crate::continuous::PolygonSearchError::InvalidGoal { point: goal });
         }
 
@@ -161,7 +162,7 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
             visited_nodes += 1;
 
             if !self.distances[node_index].is_finite()
-                || !self.scene.segment_is_walkable(node, goal)
+                || !self.scene.segment_interior_is_walkable(node, goal)
             {
                 continue;
             }
