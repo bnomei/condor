@@ -8,6 +8,7 @@
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
+use std::num::NonZeroUsize;
 
 use super::UNSEEN;
 use crate::{
@@ -66,7 +67,7 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
                 } else {
                     Some(JumpEdge {
                         target_index: index,
-                        edge_cost: 1,
+                        edge_cost: NonZeroUsize::MIN,
                         edge_weight: weight,
                     })
                 };
@@ -144,7 +145,8 @@ impl PreparedGridSearch for PreparedJpsPlus {
 #[derive(Debug, Clone, Copy)]
 struct JumpEdge {
     target_index: usize,
-    edge_cost: usize,
+    // A jump always moves, leaving zero for a missing table entry.
+    edge_cost: NonZeroUsize,
     edge_weight: usize,
 }
 
@@ -152,7 +154,7 @@ impl JumpEdge {
     fn prepend(self, weight: usize) -> Option<Self> {
         Some(Self {
             target_index: self.target_index,
-            edge_cost: self.edge_cost + 1,
+            edge_cost: self.edge_cost.checked_add(1)?,
             edge_weight: weight.checked_add(self.edge_weight)?,
         })
     }
@@ -212,7 +214,7 @@ fn search_with_tables(
             // A cardinal ray cannot reach the goal before its Manhattan distance.
             // A missing jump may still have a valid prefix if the full cost overflowed.
             let edge = match jumps[entry.index * 4 + direction as usize] {
-                Some(edge) if edge.edge_cost <= entry.heuristic_cost => Some(edge),
+                Some(edge) if edge.edge_cost.get() <= entry.heuristic_cost => Some(edge),
                 precomputed => {
                     jump_toward_goal(grid, entry.index, direction, request.goal, goal_index)
                         .or(precomputed)
@@ -280,7 +282,7 @@ fn jump_toward_goal(
         if index == goal_index {
             return Some(JumpEdge {
                 target_index: index,
-                edge_cost,
+                edge_cost: NonZeroUsize::new(edge_cost)?,
                 edge_weight,
             });
         }
