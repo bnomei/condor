@@ -184,7 +184,7 @@ fn add_entrances(
         } else {
             (Point::new(r, coord1), Point::new(r, coord2))
         };
-        graph.add_edge(p1, p2, 1, vec![p1, p2]);
+        graph.add_edge([p1, p2]);
     }
 }
 
@@ -289,13 +289,12 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
                 .get_edge_path(u, v)
                 .or_else(|| self.abstract_graph.get_edge_path(u, v))
                 .expect("abstract parent edge must exist in base or temp edges");
-            // Each stored edge path includes both endpoints; skip the join vertex.
-            let skip = if concrete_steps.last() == Some(&edge_path[0]) {
-                1
+            // The two directions share a single path, including both endpoints.
+            if edge_path[0] == u {
+                concrete_steps.extend_from_slice(&edge_path[1..]);
             } else {
-                0
-            };
-            concrete_steps.extend(edge_path.iter().skip(skip));
+                concrete_steps.extend(edge_path.iter().rev().skip(1));
+            }
         }
 
         crate::search::found(
@@ -323,37 +322,39 @@ impl PreparedGridSearch for PreparedHPAStar {
     }
 }
 
-#[derive(Clone)]
 struct AbstractGraph {
     nodes: BTreeMap<Point, Vec<AbstractEdge>>,
+    steps: Vec<Point>,
 }
 
-#[derive(Clone)]
 struct AbstractEdge {
     to: Point,
     cost: usize,
-    path: Vec<Point>,
+    offset: usize,
 }
 
 impl AbstractGraph {
     fn new() -> Self {
         Self {
             nodes: BTreeMap::new(),
+            steps: Vec::new(),
         }
     }
 
-    fn add_edge(&mut self, from: Point, to: Point, cost: usize, path: Vec<Point>) {
-        self.nodes.entry(from).or_default().push(AbstractEdge {
-            to,
-            cost,
-            path: path.clone(),
-        });
-        let mut rev_path = path;
-        rev_path.reverse();
+    fn add_edge(&mut self, path: impl IntoIterator<Item = Point>) {
+        let offset = self.steps.len();
+        self.steps.extend(path);
+        let cost = self.steps.len() - offset - 1;
+        let from = self.steps[offset];
+        let to = self.steps[offset + cost];
+        self.nodes
+            .entry(from)
+            .or_default()
+            .push(AbstractEdge { to, cost, offset });
         self.nodes.entry(to).or_default().push(AbstractEdge {
             to: from,
             cost,
-            path: rev_path,
+            offset,
         });
     }
 
@@ -362,7 +363,7 @@ impl AbstractGraph {
             .get(&from)?
             .iter()
             .find(|e| e.to == to)
-            .map(|e| e.path.as_slice())
+            .map(|e| &self.steps[e.offset..=e.offset + e.cost])
     }
 
     fn connect_cluster(&mut self, grid: &Grid, cluster_size: usize, start: Point, goals: &[Point]) {
@@ -400,14 +401,9 @@ impl AbstractGraph {
             if parents[local(goal)] == UNSEEN {
                 continue;
             }
-            let mut steps = vec![goal];
-            let mut current = goal;
-            while current != start {
-                current = grid.point_from_index(parents[local(current)]);
-                steps.push(current);
-            }
-            steps.reverse();
-            self.add_edge(start, goal, steps.len() - 1, steps);
+            self.add_edge(std::iter::successors(Some(goal), |&current| {
+                (current != start).then(|| grid.point_from_index(parents[local(current)]))
+            }));
         }
     }
 }
