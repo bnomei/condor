@@ -207,9 +207,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                 diagnostics.scan_attempts += 1;
             }
 
-            let Some(scan_stop) =
-                jump_in_direction(grid, current, entry.index, direction, goal_index)
-            else {
+            let Some(scan_stop) = jump_in_direction(grid, current, direction, request.goal) else {
                 if TRACK_DIAGNOSTICS {
                     diagnostics.blocked_scans += 1;
                 }
@@ -321,20 +319,17 @@ impl PartialOrd for FrontierEntry {
 fn jump_in_direction(
     grid: &Grid,
     start: Point,
-    start_index: usize,
     direction: Direction,
-    goal_index: usize,
+    goal: Point,
 ) -> Option<ScanStop> {
     let mut point = start;
-    let mut index = start_index;
     let mut edge_cost = 0usize;
     let mut edge_weight = 0usize;
 
-    while let Some((next_point, next_index)) = step(grid, point, index, direction) {
+    while let Some((next_point, weight)) = step(grid, point, direction) {
         point = next_point;
-        index = next_index;
         edge_cost = edge_cost.checked_add(1)?;
-        edge_weight = edge_weight.checked_add(grid.traversal_cost(point).unwrap_or(1))?;
+        edge_weight = edge_weight.checked_add(weight)?;
 
         // The cell behind is open. With no side exit, the next step either
         // continues a straight corridor or leaves us at its dead end.
@@ -348,13 +343,13 @@ fn jump_in_direction(
                     || grid.is_walkable(Point::new(point.x + 1, point.y))
             }
         };
-        if index == goal_index || side_exit {
+        if point == goal || side_exit {
             break;
         }
     }
     (edge_cost != 0).then_some(ScanStop {
         target: point,
-        target_index: index,
+        target_index: grid.index_of(point)?,
         edge_cost,
         edge_weight,
     })

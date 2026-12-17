@@ -270,18 +270,16 @@ fn jump_toward_goal(
     }
 
     let mut point = start;
-    let mut index = start_index;
     let mut edge_cost = 0usize;
     let mut edge_weight = 0usize;
     loop {
-        let (next_point, next_index) = step(grid, point, index, direction)?;
+        let (next_point, weight) = step(grid, point, direction)?;
         point = next_point;
-        index = next_index;
         edge_cost = edge_cost.checked_add(1)?;
-        edge_weight = edge_weight.checked_add(grid.traversal_cost(point).unwrap_or(1))?;
-        if index == goal_index {
+        edge_weight = edge_weight.checked_add(weight)?;
+        if point == goal {
             return Some(JumpEdge {
-                target_index: index,
+                target_index: goal_index,
                 edge_cost: NonZeroUsize::new(edge_cost)?,
                 edge_weight,
             });

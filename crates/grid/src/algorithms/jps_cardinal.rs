@@ -39,34 +39,16 @@ pub(crate) enum PointKind {
     DeadEnd,
 }
 
-/// One walkable cardinal step from `point`/`index`, or `None` at a wall/boundary.
-pub(crate) fn step(
-    grid: &Grid,
-    point: Point,
-    index: usize,
-    direction: Direction,
-) -> Option<(Point, usize)> {
-    match direction {
-        Direction::Left if point.x > 0 => {
-            let next = Point::new(point.x - 1, point.y);
-            grid.is_walkable(next).then_some((next, index - 1))
-        }
-        Direction::Right if point.x + 1 < grid.width() => {
-            let next = Point::new(point.x + 1, point.y);
-            grid.is_walkable(next).then_some((next, index + 1))
-        }
-        Direction::Up if point.y > 0 => {
-            let next = Point::new(point.x, point.y - 1);
-            grid.is_walkable(next)
-                .then_some((next, index - grid.width()))
-        }
-        Direction::Down if point.y + 1 < grid.height() => {
-            let next = Point::new(point.x, point.y + 1);
-            grid.is_walkable(next)
-                .then_some((next, index + grid.width()))
-        }
-        _ => None,
-    }
+/// Next point and its entry cost, or `None` at a wall or boundary.
+pub(crate) fn step(grid: &Grid, point: Point, direction: Direction) -> Option<(Point, usize)> {
+    // A step past zero wraps out of bounds, which traversal_cost rejects.
+    let next = match direction {
+        Direction::Left => Point::new(point.x.wrapping_sub(1), point.y),
+        Direction::Right => Point::new(point.x + 1, point.y),
+        Direction::Up => Point::new(point.x, point.y.wrapping_sub(1)),
+        Direction::Down => Point::new(point.x, point.y + 1),
+    };
+    Some((next, grid.traversal_cost(next)?))
 }
 
 /// Classifies a free cell as corridor, branch, elbow, or dead-end from its neighbor mask.
