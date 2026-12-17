@@ -110,22 +110,23 @@ impl FlowFieldBuilder {
                 // The previous layer is complete at dequeue. Pick its first neighbor
                 // in this cell's axis order, which can differ from the BFS parent.
                 let mut best_dir = FlowDirection::None;
+                let mut best_cost = cost;
                 grid.for_each_neighbor4(point, |next, next_index| {
-                    if let Some(other) = integration[next_index] {
-                        if other < cost && best_dir == FlowDirection::None {
-                            best_dir = if next.x < point.x {
-                                FlowDirection::Left
-                            } else if next.x > point.x {
-                                FlowDirection::Right
-                            } else if next.y < point.y {
-                                FlowDirection::Up
-                            } else {
-                                FlowDirection::Down
-                            };
-                        }
-                    } else {
-                        integration[next_index] = Some(cost + 1);
+                    let other = *integration[next_index].get_or_insert_with(|| {
                         queue.push_back(next_index);
+                        cost + 1
+                    });
+                    if other < best_cost {
+                        best_cost = other;
+                        best_dir = if next.x < point.x {
+                            FlowDirection::Left
+                        } else if next.x > point.x {
+                            FlowDirection::Right
+                        } else if next.y < point.y {
+                            FlowDirection::Up
+                        } else {
+                            FlowDirection::Down
+                        };
                     }
                 });
                 directions[index] = best_dir;
