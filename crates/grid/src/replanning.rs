@@ -697,6 +697,29 @@ pub fn best_partial_interpolated_path(
         return Ok(None);
     }
 
+    partial_path_from_cell(grid, request, start_cell, cost_model)
+}
+
+/// The connectivity probe has already validated the endpoints and ruled out a full path.
+pub(crate) fn disconnected_interpolated_outcome(
+    grid: &Grid,
+    request: InterpolatedSearchRequest,
+    start_cell: Point,
+    cost_model: InterpolatedTraversalCostModel,
+) -> InterpolatedSearchResult {
+    match partial_path_from_cell(grid, request, start_cell, cost_model)? {
+        Some(path) if path.points().len() == 1 => interpolated_fallback(path, 0),
+        Some(path) => interpolated_partial(path, 0),
+        None => interpolated_not_found(0),
+    }
+}
+
+fn partial_path_from_cell(
+    grid: &Grid,
+    request: InterpolatedSearchRequest,
+    start_cell: Point,
+    cost_model: InterpolatedTraversalCostModel,
+) -> Result<Option<InterpolatedPath>, InterpolatedSearchError> {
     let (parents, distances) = reachable_interpolated_cells(grid, start_cell);
     let Some(target) = select_partial_target(grid, request, &distances) else {
         return Ok(None);

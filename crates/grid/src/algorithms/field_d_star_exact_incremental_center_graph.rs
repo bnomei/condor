@@ -20,8 +20,8 @@ use crate::{
     point::Point,
     replanning::{
         InterpolatedGridReplanner, InterpolatedQueryResult, InterpolatedSearchRequest,
-        InterpolatedSearchResult, InterpolatedTraversalCostModel, best_fallback_interpolated_path,
-        best_partial_interpolated_path, query_interpolated_grid,
+        InterpolatedSearchResult, InterpolatedTraversalCostModel,
+        disconnected_interpolated_outcome, query_interpolated_grid,
     },
 };
 /// Exact center-graph recompute oracle for the Field D* family.
@@ -65,15 +65,8 @@ impl FieldDStarExactIncrementalCenterGraph {
                     point: request.goal,
                 })
             }
-            InterpolatedQueryResult::NoPath { .. } => {
-                if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)?
-                {
-                    return crate::replanning::interpolated_fallback(path, 0);
-                }
-                match best_partial_interpolated_path(grid, request, self.cost_model)? {
-                    Some(path) => crate::replanning::interpolated_partial(path, 0),
-                    None => crate::replanning::interpolated_not_found(0),
-                }
+            InterpolatedQueryResult::NoPath { start_cell, .. } => {
+                disconnected_interpolated_outcome(grid, request, start_cell, self.cost_model)
             }
             InterpolatedQueryResult::Connected { .. } => {
                 // Exact center-graph path via FieldDStar public surface (oracle).

@@ -32,8 +32,8 @@ use crate::{
     replanning::{
         InterpolatedGridReplanner, InterpolatedMovingGoalReplanner, InterpolatedPath,
         InterpolatedQueryResult, InterpolatedSearchRequest, InterpolatedSearchResult,
-        InterpolatedTraversalCostModel, best_fallback_interpolated_path,
-        best_partial_interpolated_path, interpolated_segment_cost, query_interpolated_grid,
+        InterpolatedTraversalCostModel, disconnected_interpolated_outcome,
+        interpolated_segment_cost, query_interpolated_grid,
     },
 };
 use condor_core::Point2;
@@ -83,15 +83,8 @@ impl FieldDStar {
                     point: request.goal,
                 })
             }
-            InterpolatedQueryResult::NoPath { .. } => {
-                if let Some(path) = best_fallback_interpolated_path(grid, request, self.cost_model)?
-                {
-                    return crate::replanning::interpolated_fallback(path, 0);
-                }
-                match best_partial_interpolated_path(grid, request, self.cost_model)? {
-                    Some(path) => crate::replanning::interpolated_partial(path, 0),
-                    None => crate::replanning::interpolated_not_found(0),
-                }
+            InterpolatedQueryResult::NoPath { start_cell, .. } => {
+                disconnected_interpolated_outcome(grid, request, start_cell, self.cost_model)
             }
             InterpolatedQueryResult::Connected { .. } => {
                 let Some((path, visited_nodes)) =
