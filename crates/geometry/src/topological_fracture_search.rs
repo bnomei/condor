@@ -174,7 +174,7 @@ fn search_impl<const TRACK: bool>(
 
     if TRACK {
         diagnostics.peak_frontier_len = frontier.len();
-        diagnostics.max_anchors = frontier.peek().map(|node| node.anchors.len()).unwrap_or(0);
+        diagnostics.max_anchors = frontier.peek().map(|node| node.anchor_count).unwrap_or(0);
         diagnostics.max_taut_len = frontier
             .peek()
             .map(|node| node.taut_path.len())
@@ -185,7 +185,7 @@ fn search_impl<const TRACK: bool>(
         visited_nodes += 1;
         if TRACK {
             diagnostics.visited_nodes = visited_nodes;
-            diagnostics.max_anchors = diagnostics.max_anchors.max(node.anchors.len());
+            diagnostics.max_anchors = diagnostics.max_anchors.max(node.anchor_count);
             diagnostics.max_taut_len = diagnostics.max_taut_len.max(node.taut_path.len());
         }
 
@@ -195,7 +195,7 @@ fn search_impl<const TRACK: bool>(
             }
             return SearchExecution {
                 result: crate::continuous::found(
-                    PolygonPath::from_points_with_cost(node.taut_path().to_vec(), node.cost)
+                    PolygonPath::from_points_with_cost(node.taut_path, node.cost)
                         .expect("polygon path contains at least one point"),
                     visited_nodes,
                 ),
@@ -223,7 +223,7 @@ fn search_impl<const TRACK: bool>(
             if visited.insert(child_key) {
                 if TRACK {
                     diagnostics.children_admitted += 1;
-                    diagnostics.max_anchors = diagnostics.max_anchors.max(child.anchors.len());
+                    diagnostics.max_anchors = diagnostics.max_anchors.max(child.anchor_count);
                     diagnostics.max_taut_len = diagnostics.max_taut_len.max(child.taut_path.len());
                 }
                 frontier.push(child);
@@ -247,17 +247,18 @@ fn search_impl<const TRACK: bool>(
 
 #[derive(Debug, Clone, PartialEq)]
 struct FractureNode {
-    anchors: Vec<Point2>,
+    anchor_count: usize,
     taut_path: Vec<Point2>,
     cost: f64,
 }
 
 impl FractureNode {
     fn new(scene: &PolygonScene, anchors: Vec<Point2>) -> Self {
-        let taut_path = tauten_path(scene, &anchors);
+        let anchor_count = anchors.len();
+        let taut_path = tauten_path(scene, anchors);
         let cost = polyline_length(&taut_path);
         Self {
-            anchors,
+            anchor_count,
             taut_path,
             cost,
         }
@@ -275,7 +276,7 @@ impl Ord for FractureNode {
         other
             .cost
             .total_cmp(&self.cost)
-            .then_with(|| other.anchors.len().cmp(&self.anchors.len()))
+            .then_with(|| other.anchor_count.cmp(&self.anchor_count))
     }
 }
 
@@ -309,12 +310,16 @@ fn fracture_node(
                 continue;
             }
 
-            for chain in boundary_chains(vertices, start_vertex_index, goal_vertex_index) {
-                let mut anchors = Vec::new();
+            for forward in [true, false] {
+                let mut anchors = Vec::with_capacity(node.taut_path.len() + vertices.len());
                 anchors.extend_from_slice(&node.taut_path()[..=segment_index]);
-                for point in chain {
-                    push_unique_point(&mut anchors, point);
-                }
+                append_chain(
+                    &mut anchors,
+                    vertices,
+                    start_vertex_index,
+                    goal_vertex_index,
+                    forward,
+                );
                 for &point in &node.taut_path()[(segment_index + 1)..] {
                     push_unique_point(&mut anchors, point);
                 }
@@ -327,15 +332,14 @@ fn fracture_node(
     children
 }
 
-fn tauten_path(scene: &PolygonScene, anchors: &[Point2]) -> Vec<Point2> {
-    let anchors = dedup_points(anchors);
+fn tauten_path(scene: &PolygonScene, mut anchors: Vec<Point2>) -> Vec<Point2> {
+    anchors.dedup_by(|a, b| points_equal(*a, *b));
     if anchors.len() <= 2 {
         return anchors;
     }
 
-    let mut taut_path = Vec::with_capacity(anchors.len());
     let mut index = 0usize;
-    taut_path.push(anchors[index]);
+    let mut kept = 1;
 
     while index < anchors.len() - 1 {
         let mut next = anchors.len() - 1;
@@ -343,11 +347,14 @@ fn tauten_path(scene: &PolygonScene, anchors: &[Point2]) -> Vec<Point2> {
             next -= 1;
         }
 
-        taut_path.push(anchors[next]);
+        // The output prefix never overtakes the next unread anchor.
+        anchors[kept] = anchors[next];
+        kept += 1;
         index = next;
     }
 
-    taut_path
+    anchors.truncate(kept);
+    anchors
 }
 
 fn first_collision(scene: &PolygonScene, path: &[Point2]) -> Option<(usize, usize)> {
@@ -366,25 +373,15 @@ fn first_collision(scene: &PolygonScene, path: &[Point2]) -> Option<(usize, usiz
     None
 }
 
-fn boundary_chains(
-    vertices: &[Point2],
-    start_vertex_index: usize,
-    goal_vertex_index: usize,
-) -> [Vec<Point2>; 2] {
-    [
-        walk_chain(vertices, start_vertex_index, goal_vertex_index, true),
-        walk_chain(vertices, start_vertex_index, goal_vertex_index, false),
-    ]
-}
-
-fn walk_chain(
+fn append_chain(
+    anchors: &mut Vec<Point2>,
     vertices: &[Point2],
     start_vertex_index: usize,
     goal_vertex_index: usize,
     forward: bool,
-) -> Vec<Point2> {
+) {
     let mut index = start_vertex_index;
-    let mut chain = vec![vertices[index]];
+    push_unique_point(anchors, vertices[index]);
 
     while index != goal_vertex_index {
         index = if forward {
@@ -394,10 +391,8 @@ fn walk_chain(
         } else {
             index - 1
         };
-        chain.push(vertices[index]);
+        push_unique_point(anchors, vertices[index]);
     }
-
-    chain
 }
 
 fn segment_collides_obstacle(
@@ -433,14 +428,6 @@ fn polyline_length(path: &[Point2]) -> f64 {
     path.windows(2)
         .map(|pair| pair[0].distance_to(pair[1]))
         .sum()
-}
-
-fn dedup_points(points: &[Point2]) -> Vec<Point2> {
-    let mut deduped = Vec::with_capacity(points.len());
-    for &point in points {
-        push_unique_point(&mut deduped, point);
-    }
-    deduped
 }
 
 fn push_unique_point(points: &mut Vec<Point2>, point: Point2) {
