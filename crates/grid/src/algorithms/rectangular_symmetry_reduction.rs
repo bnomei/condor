@@ -8,7 +8,7 @@
 
 use std::{cmp::Ordering, collections::BinaryHeap};
 
-use super::dijkstra::Dijkstra;
+use super::{UNSEEN, dijkstra::Dijkstra};
 use crate::{
     grid::Grid,
     path::Path,
@@ -387,16 +387,13 @@ const SIDE_BOTTOM: u8 = 1 << 3;
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RoomDecomposition {
     rooms: Vec<Room>,
-    room_by_index: Vec<Option<usize>>,
-    search_node_by_index: Vec<bool>,
+    room_by_index: Vec<usize>,
     side_mask_by_index: Vec<u8>,
 }
 
 impl RoomDecomposition {
     fn new(grid: &Grid) -> Self {
-        let mut assigned = vec![false; grid.cell_count()];
-        let mut room_by_index = vec![None; grid.cell_count()];
-        let mut search_node_by_index = vec![false; grid.cell_count()];
+        let mut room_by_index = vec![UNSEEN; grid.cell_count()];
         let mut side_mask_by_index = vec![0u8; grid.cell_count()];
         let mut rooms = Vec::new();
 
@@ -407,11 +404,11 @@ impl RoomDecomposition {
                     continue;
                 };
 
-                if assigned[index] || !grid.is_walkable(point) {
+                if room_by_index[index] != UNSEEN || !grid.is_walkable(point) {
                     continue;
                 }
 
-                let (width, height) = best_room_from(grid, &assigned, point);
+                let (width, height) = best_room_from(grid, &room_by_index, point);
                 let x2 = x + width - 1;
                 let y2 = y + height - 1;
                 let trivial = width <= 2 || height <= 2;
@@ -430,8 +427,7 @@ impl RoomDecomposition {
                         let member_index = grid
                             .index_of(member)
                             .expect("room members must exist inside the grid");
-                        assigned[member_index] = true;
-                        room_by_index[member_index] = Some(room_id);
+                        room_by_index[member_index] = room_id;
 
                         let mut side_mask = 0u8;
                         if xx == room.x1 {
@@ -447,9 +443,6 @@ impl RoomDecomposition {
                             side_mask |= SIDE_BOTTOM;
                         }
 
-                        if trivial || side_mask != 0 {
-                            search_node_by_index[member_index] = true;
-                        }
                         side_mask_by_index[member_index] = side_mask;
                     }
                 }
@@ -461,13 +454,13 @@ impl RoomDecomposition {
         Self {
             rooms,
             room_by_index,
-            search_node_by_index,
             side_mask_by_index,
         }
     }
 
     fn room_id(&self, index: usize) -> Option<usize> {
-        self.room_by_index[index]
+        let id = self.room_by_index[index];
+        (id != UNSEEN).then_some(id)
     }
 
     fn room(&self, room_id: usize) -> &Room {
@@ -475,7 +468,8 @@ impl RoomDecomposition {
     }
 
     fn is_search_node(&self, index: usize, start_index: usize, goal_index: usize) -> bool {
-        index == start_index || index == goal_index || self.search_node_by_index[index]
+        // Rooms at most two cells wide or tall consist entirely of perimeter cells.
+        index == start_index || index == goal_index || self.side_mask(index) != 0
     }
 
     fn side_mask(&self, index: usize) -> u8 {
@@ -483,7 +477,7 @@ impl RoomDecomposition {
     }
 }
 
-fn best_room_from(grid: &Grid, assigned: &[bool], origin: Point) -> (usize, usize) {
+fn best_room_from(grid: &Grid, room_by_index: &[usize], origin: Point) -> (usize, usize) {
     let mut best_width = 1;
     let mut best_height = 1;
     let mut best_interior = 0usize;
@@ -491,7 +485,7 @@ fn best_room_from(grid: &Grid, assigned: &[bool], origin: Point) -> (usize, usiz
     let mut min_width = usize::MAX;
 
     for y in origin.y..grid.height() {
-        let row_width = contiguous_unassigned_width(grid, assigned, origin.x, y);
+        let row_width = contiguous_unassigned_width(grid, room_by_index, origin.x, y);
         if row_width == 0 {
             break;
         }
@@ -512,7 +506,12 @@ fn best_room_from(grid: &Grid, assigned: &[bool], origin: Point) -> (usize, usiz
     (best_width, best_height)
 }
 
-fn contiguous_unassigned_width(grid: &Grid, assigned: &[bool], start_x: usize, y: usize) -> usize {
+fn contiguous_unassigned_width(
+    grid: &Grid,
+    room_by_index: &[usize],
+    start_x: usize,
+    y: usize,
+) -> usize {
     let mut width = 0;
     for x in start_x..grid.width() {
         let point = Point::new(x, y);
@@ -523,7 +522,7 @@ fn contiguous_unassigned_width(grid: &Grid, assigned: &[bool], start_x: usize, y
         let index = grid
             .index_of(point)
             .expect("walkable points must exist inside the grid");
-        if assigned[index] {
+        if room_by_index[index] != UNSEEN {
             break;
         }
 
@@ -916,8 +915,9 @@ mod tests {
             decomposition.side_mask(top_left),
             super::SIDE_LEFT | super::SIDE_TOP
         );
-        assert!(decomposition.search_node_by_index[top_left]);
-        assert!(!decomposition.search_node_by_index[center]);
+        assert!(decomposition.is_search_node(top_left, 1, 2));
+        assert!(!decomposition.is_search_node(center, 1, 2));
+        assert!(decomposition.is_search_node(center, 1, center));
     }
 
     #[test]
@@ -933,7 +933,7 @@ mod tests {
                 let index = grid
                     .index_of(Point::new(x, y))
                     .expect("grid point should exist");
-                assert!(decomposition.search_node_by_index[index]);
+                assert_ne!(decomposition.side_mask(index), 0);
                 room.emit_macro_edges(
                     Point::new(x, y),
                     grid.width(),
