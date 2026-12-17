@@ -373,11 +373,14 @@ impl Navmesh {
     /// Order follows cell list order. Overlapping or boundary-sharing cells all appear.
     #[must_use]
     pub fn locate_cells(&self, point: Point2) -> Vec<usize> {
+        self.containing_cells(point).collect()
+    }
+
+    fn containing_cells(&self, point: Point2) -> impl Iterator<Item = usize> {
         self.cells
             .iter()
             .enumerate()
-            .filter_map(|(index, cell)| cell.contains_point_inclusive(point).then_some(index))
-            .collect()
+            .filter_map(move |(index, cell)| cell.contains_point_inclusive(point).then_some(index))
     }
 
     /// Cell indices reachable in one portal hop from `cell_index` (unsorted, portal order).
@@ -513,39 +516,31 @@ impl Navmesh {
             }
         }
 
-        let mut interval_cells = Vec::new();
+        let mut previous = Vec::new();
+        let mut current = Vec::new();
         for interval in parameters.windows(2) {
             let start_parameter = interval[0];
             let end_parameter = interval[1];
-            if end_parameter - start_parameter <= EPSILON {
-                continue;
-            }
-
             let midpoint = interpolate_segment(start, end, (start_parameter + end_parameter) / 2.0);
-            let cells = self.locate_cells(midpoint);
-            if cells.is_empty() {
+            if parameters.len() == 2 {
+                return self.is_walkable(midpoint);
+            }
+            current.clear();
+            current.extend(self.containing_cells(midpoint));
+            if current.is_empty() {
                 return false;
             }
-            interval_cells.push(cells);
-        }
-
-        for (index, boundary_parameter) in parameters
-            .iter()
-            .copied()
-            .enumerate()
-            .skip(1)
-            .take(interval_cells.len().saturating_sub(1))
-        {
-            let left_cells = &interval_cells[index - 1];
-            let right_cells = &interval_cells[index];
-            if shares_any_cell(left_cells, right_cells) {
-                continue;
-            }
-
-            let boundary_point = interpolate_segment(start, end, boundary_parameter);
-            if !self.portal_transition_allowed(left_cells, right_cells, boundary_point) {
+            if !previous.is_empty()
+                && !shares_any_cell(&previous, &current)
+                && !self.portal_transition_allowed(
+                    &previous,
+                    &current,
+                    interpolate_segment(start, end, start_parameter),
+                )
+            {
                 return false;
             }
+            std::mem::swap(&mut previous, &mut current);
         }
 
         true
