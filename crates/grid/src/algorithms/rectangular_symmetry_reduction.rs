@@ -419,29 +419,21 @@ impl RoomDecomposition {
                 let room_id = rooms.len();
 
                 for yy in room.y1..=room.y2 {
-                    for xx in room.x1..=room.x2 {
-                        let member = Point::new(xx, yy);
-                        let member_index = grid
-                            .index_of(member)
-                            .expect("room members must exist inside the grid");
-                        room_by_index[member_index] = room_id;
-
-                        let mut side_mask = 0u8;
-                        if xx == room.x1 {
-                            side_mask |= SIDE_LEFT;
-                        }
-                        if xx == room.x2 {
-                            side_mask |= SIDE_RIGHT;
-                        }
-                        if yy == room.y1 {
-                            side_mask |= SIDE_TOP;
-                        }
-                        if yy == room.y2 {
-                            side_mask |= SIDE_BOTTOM;
-                        }
-
-                        side_mask_by_index[member_index] = side_mask;
+                    let left = yy * grid.width() + x;
+                    let right = left + width - 1;
+                    room_by_index[left..=right].fill(room_id);
+                    let sides = &mut side_mask_by_index[left..=right];
+                    if yy == room.y1 {
+                        sides.fill(if height == 1 {
+                            SIDE_TOP | SIDE_BOTTOM
+                        } else {
+                            SIDE_TOP
+                        });
+                    } else if yy == room.y2 {
+                        sides.fill(SIDE_BOTTOM);
                     }
+                    sides[0] |= SIDE_LEFT;
+                    sides[width - 1] |= SIDE_RIGHT;
                 }
 
                 rooms.push(room);
