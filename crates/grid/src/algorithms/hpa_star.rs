@@ -255,52 +255,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             );
         }
 
-        let watch = crate::search::BudgetWatch::start(request.budget);
-        let (dist, parent_map) = match abstract_search(
-            &self.abstract_graph,
-            &temp_edges,
-            request.start,
-            request.goal,
-            &watch,
-        ) {
-            Ok(outcome) => outcome,
-            Err(reason) => return Err(crate::search::budget_error(reason)),
-        };
-
-        if dist == f64::INFINITY {
-            return crate::search::not_found(parent_map.len());
-        }
-
-        let visited_nodes = parent_map.len();
-
-        let mut abstract_path = Vec::new();
-        let mut curr = request.goal;
-        while curr != request.start {
-            let prev = parent_map[&curr];
-            abstract_path.push((prev, curr));
-            curr = prev;
-        }
-        abstract_path.reverse();
-
-        let mut concrete_steps = Vec::new();
-        concrete_steps.push(request.start);
-        for (u, v) in abstract_path {
-            let edge_path = temp_edges
-                .get_edge_path(u, v)
-                .or_else(|| self.abstract_graph.get_edge_path(u, v))
-                .expect("abstract parent edge must exist in base or temp edges");
-            // The two directions share a single path, including both endpoints.
-            if edge_path[0] == u {
-                concrete_steps.extend_from_slice(&edge_path[1..]);
-            } else {
-                concrete_steps.extend(edge_path.iter().rev().skip(1));
-            }
-        }
-
-        crate::search::found(
-            Path::from_steps(concrete_steps).expect("path contains at least one point"),
-            visited_nodes,
-        )
+        abstract_search(&self.abstract_graph, &temp_edges, request)
     }
 }
 
@@ -323,12 +278,13 @@ impl PreparedGridSearch for PreparedHPAStar {
 }
 
 struct AbstractGraph {
-    nodes: BTreeMap<Point, Vec<AbstractEdge>>,
+    ids: BTreeMap<Point, usize>,
+    edges: Vec<Vec<AbstractEdge>>,
     steps: Vec<Point>,
 }
 
 struct AbstractEdge {
-    to: Point,
+    to: usize,
     cost: usize,
     offset: usize,
 }
@@ -336,31 +292,36 @@ struct AbstractEdge {
 impl AbstractGraph {
     fn new() -> Self {
         Self {
-            nodes: BTreeMap::new(),
+            ids: BTreeMap::new(),
+            edges: Vec::new(),
             steps: Vec::new(),
         }
+    }
+
+    fn node(&mut self, point: Point) -> usize {
+        *self.ids.entry(point).or_insert_with(|| {
+            self.edges.push(Vec::new());
+            self.edges.len() - 1
+        })
     }
 
     fn add_edge(&mut self, path: impl IntoIterator<Item = Point>) {
         let offset = self.steps.len();
         self.steps.extend(path);
         let cost = self.steps.len() - offset - 1;
-        let from = self.steps[offset];
-        let to = self.steps[offset + cost];
-        self.nodes
-            .entry(from)
-            .or_default()
-            .push(AbstractEdge { to, cost, offset });
-        self.nodes.entry(to).or_default().push(AbstractEdge {
+        let from = self.node(self.steps[offset]);
+        let to = self.node(self.steps[offset + cost]);
+        self.edges[from].push(AbstractEdge { to, cost, offset });
+        self.edges[to].push(AbstractEdge {
             to: from,
             cost,
             offset,
         });
     }
 
-    fn get_edge_path(&self, from: Point, to: Point) -> Option<&[Point]> {
-        self.nodes
-            .get(&from)?
+    fn get_edge_path(&self, from: usize, to: usize) -> Option<&[Point]> {
+        self.edges
+            .get(from)?
             .iter()
             .find(|e| e.to == to)
             .map(|e| &self.steps[e.offset..=e.offset + e.cost])
@@ -413,7 +374,7 @@ fn index_entrances_by_cluster(
     cluster_size: usize,
 ) -> BTreeMap<(usize, usize), Vec<Point>> {
     let mut by_cluster: BTreeMap<(usize, usize), Vec<Point>> = BTreeMap::new();
-    for &p in graph.nodes.keys() {
+    for &p in graph.ids.keys() {
         by_cluster
             .entry((p.x / cluster_size, p.y / cluster_size))
             .or_default()
@@ -424,74 +385,110 @@ fn index_entrances_by_cluster(
 
 fn abstract_search(
     graph: &AbstractGraph,
-    temp_edges: &AbstractGraph,
-    start: Point,
-    goal: Point,
-    watch: &crate::search::BudgetWatch,
-) -> Result<(f64, BTreeMap<Point, Point>), crate::search::BudgetExhausted> {
-    let mut distances = BTreeMap::new();
-    let mut parents = BTreeMap::new();
-    let mut frontier = BinaryHeap::new();
-    let mut expansions = 0usize;
+    temp: &AbstractGraph,
+    request: SearchRequest,
+) -> SearchResult {
+    // Only the endpoints may lack permanent IDs. Join the small query graph
+    // once so relaxations need no point lookups or grid-sized scratch space.
+    let n = graph.edges.len();
+    let start = graph.ids.get(&request.start).copied().unwrap_or(n);
+    let goal = graph.ids.get(&request.goal).copied().unwrap_or(n + 1);
+    let mut local = vec![UNSEEN; n + 2];
+    let mut global = vec![UNSEEN; temp.edges.len()];
+    for (&point, &id) in &temp.ids {
+        let index = if point == request.start {
+            start
+        } else if point == request.goal {
+            goal
+        } else {
+            graph.ids[&point]
+        };
+        local[index] = id;
+        global[id] = index;
+    }
 
-    distances.insert(start, 0.0);
-    frontier.push(AbstractHeapEntry {
-        point: start,
-        cost: 0.0,
-    });
+    let watch = crate::search::BudgetWatch::start(request.budget);
+    let mut distances = vec![UNSEEN; n + 2];
+    let mut parents = vec![UNSEEN; n + 2];
+    let mut frontier = BinaryHeap::from([AbstractHeapEntry {
+        index: start,
+        cost: 0,
+    }]);
+    let mut expansions = 0usize;
+    let mut visited_nodes = 0;
+    distances[start] = 0;
 
     while let Some(entry) = frontier.pop() {
-        if entry.point == goal {
-            return Ok((entry.cost, parents));
+        if entry.index == goal {
+            break;
         }
-
-        if entry.cost > *distances.get(&entry.point).unwrap_or(&f64::INFINITY) {
+        if entry.cost > distances[entry.index] {
             continue;
         }
 
         expansions += 1;
-        watch.check(expansions)?;
-
-        let base = graph
-            .nodes
-            .get(&entry.point)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        let temp = temp_edges
-            .nodes
-            .get(&entry.point)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        for edge in base.iter().chain(temp.iter()) {
-            let next_dist = entry.cost + edge.cost as f64;
-            if next_dist < *distances.get(&edge.to).unwrap_or(&f64::INFINITY) {
-                distances.insert(edge.to, next_dist);
-                parents.insert(edge.to, entry.point);
+        watch
+            .check(expansions)
+            .map_err(crate::search::budget_error)?;
+        let mut relax = |to: usize, cost: usize| {
+            let next = entry.cost + cost;
+            if next < distances[to] {
+                visited_nodes += usize::from(distances[to] == UNSEEN);
+                distances[to] = next;
+                parents[to] = entry.index;
                 frontier.push(AbstractHeapEntry {
-                    point: edge.to,
-                    cost: next_dist,
+                    index: to,
+                    cost: next,
                 });
+            }
+        };
+        if let Some(edges) = graph.edges.get(entry.index) {
+            for edge in edges {
+                relax(edge.to, edge.cost);
+            }
+        }
+        if let Some(edges) = temp.edges.get(local[entry.index]) {
+            for edge in edges {
+                relax(global[edge.to], edge.cost);
             }
         }
     }
 
-    Ok((f64::INFINITY, parents))
+    if distances[goal] == UNSEEN {
+        return crate::search::not_found(visited_nodes);
+    }
+    let mut steps = Vec::with_capacity(distances[goal] + 1);
+    steps.push(request.goal);
+    let mut curr = goal;
+    while curr != start {
+        let prev = parents[curr];
+        let path = temp
+            .get_edge_path(local[prev], local[curr])
+            .or_else(|| graph.get_edge_path(prev, curr))
+            .expect("abstract parent edge must exist in base or temp edges");
+        if steps.last() == path.first() {
+            steps.extend_from_slice(&path[1..]);
+        } else {
+            steps.extend(path.iter().rev().skip(1));
+        }
+        curr = prev;
+    }
+    steps.reverse();
+    crate::search::found(
+        Path::from_steps(steps).expect("non-empty path"),
+        visited_nodes,
+    )
 }
 
-#[derive(PartialEq)]
+#[derive(PartialEq, Eq)]
 struct AbstractHeapEntry {
-    point: Point,
-    cost: f64,
+    index: usize,
+    cost: usize,
 }
-
-impl Eq for AbstractHeapEntry {}
 
 impl Ord for AbstractHeapEntry {
     fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .cost
-            .partial_cmp(&self.cost)
-            .unwrap_or(Ordering::Equal)
+        other.cost.cmp(&self.cost)
     }
 }
 
@@ -505,6 +502,39 @@ impl PartialOrd for AbstractHeapEntry {
 mod tests {
     use super::*;
     use crate::{AStar, Cell, Pathfinder, PreparedGridSearch, PreprocessedGridBuilder};
+
+    #[test]
+    fn endpoints_on_entrances_share_visits_and_refine_in_both_directions() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let grid = Grid::new(7, 1).unwrap();
+        let prepared =
+            PreprocessedGridBuilder::preprocess(&HPAStarBuilder::new(3).unwrap(), &grid).unwrap();
+        // Cross 2–3, traverse the middle cluster (3–5), then cross 5–6.
+        let mut steps: Vec<_> = (2..=6).map(|x| Point::new(x, 0)).collect();
+        for _ in 0..2 {
+            let request = SearchRequest::new(steps[0], steps[4]);
+            let search = |limit| {
+                PreparedGridSearch::search(
+                    &prepared,
+                    request.with_budget(SearchBudget::max_expansions(limit)),
+                )
+            };
+            assert_eq!(
+                search(3),
+                Err(GridSearchError::BudgetExhausted(
+                    BudgetExhausted::Expansions {
+                        limit: 3,
+                        expansions: 3
+                    },
+                ))
+            );
+            let result = search(4).unwrap();
+            assert_eq!(result.stats().visited_nodes, 3);
+            assert_eq!(result.path().unwrap().steps(), steps);
+            steps.reverse();
+        }
+    }
 
     #[test]
     fn neutral_adapter_preprocesses_through_the_preprocessed_contract() {
