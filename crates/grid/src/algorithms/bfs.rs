@@ -7,6 +7,7 @@
 
 use std::collections::VecDeque;
 
+use super::UNSEEN;
 use crate::{
     grid::Grid,
     path::Path,
@@ -50,18 +51,19 @@ impl Pathfinder for Bfs {
         }
 
         let mut frontier = VecDeque::from([start_index]);
-        let mut discovered = vec![false; grid.cell_count()];
-        let mut parents = vec![None; grid.cell_count()];
+        let mut parents = vec![UNSEEN; grid.cell_count()];
+        parents[start_index] = start_index;
         let mut visited_nodes = 0;
         let watch = BudgetWatch::start(request.budget);
-
-        discovered[start_index] = true;
 
         while let Some(current_index) = frontier.pop_front() {
             visited_nodes += 1;
 
             if current_index == goal_index {
-                break;
+                return crate::search::found(
+                    reconstruct_path(grid, &parents, start_index, goal_index),
+                    visited_nodes,
+                );
             }
 
             if let Err(reason) = watch.check(visited_nodes) {
@@ -70,39 +72,23 @@ impl Pathfinder for Bfs {
 
             let current = grid.point_from_index(current_index);
             grid.for_each_neighbor4(current, |_, neighbor_index| {
-                if discovered[neighbor_index] {
-                    return;
+                if parents[neighbor_index] == UNSEEN {
+                    parents[neighbor_index] = current_index;
+                    frontier.push_back(neighbor_index);
                 }
-
-                discovered[neighbor_index] = true;
-                parents[neighbor_index] = Some(current_index);
-                frontier.push_back(neighbor_index);
             });
         }
 
-        if !discovered[goal_index] {
-            return crate::search::not_found(visited_nodes);
-        }
-
-        crate::search::found(
-            reconstruct_path(grid, &parents, start_index, goal_index),
-            visited_nodes,
-        )
+        crate::search::not_found(visited_nodes)
     }
 }
 
-fn reconstruct_path(
-    grid: &Grid,
-    parents: &[Option<usize>],
-    start_index: usize,
-    goal_index: usize,
-) -> Path {
+fn reconstruct_path(grid: &Grid, parents: &[usize], start_index: usize, goal_index: usize) -> Path {
     let mut current_index = goal_index;
     let mut steps = vec![grid.point_from_index(goal_index)];
 
     while current_index != start_index {
-        current_index =
-            parents[current_index].expect("a discovered goal must have a complete parent chain");
+        current_index = parents[current_index];
         steps.push(grid.point_from_index(current_index));
     }
 

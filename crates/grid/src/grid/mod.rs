@@ -539,6 +539,7 @@ impl Grid {
         neighbors
     }
 
+    #[inline(always)]
     pub(crate) fn for_each_neighbor4(&self, point: Point, mut visit: impl FnMut(Point, usize)) {
         let mut try_visit = |candidate| {
             if let Some(index) = self.index_of(candidate)

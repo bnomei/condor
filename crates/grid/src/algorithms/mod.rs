@@ -19,6 +19,9 @@
 //! - [`any_angle_visibility_graph_kernel`] — CSR storage and Euclidean Dijkstra
 //! - [`astar_bounded`] / [`dijkstra_index_hotpath`] — crate-private hotpath helpers
 
+// No backing vector can have this cell index. Costs, in contrast, can reach usize::MAX.
+const UNSEEN: usize = usize::MAX;
+
 /// Anya exact any-angle interval search on grids.
 pub mod anya;
 /// Classical A* for 4-connected discrete grids.

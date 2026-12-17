@@ -8,6 +8,7 @@
 
 use std::collections::VecDeque;
 
+use super::UNSEEN;
 use crate::{
     grid::Grid,
     path::Path,
@@ -20,8 +21,6 @@ use crate::{
 /// large uniform open fields; same metric as BFS when both terminate correctly.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct BidirectionalBfs;
-
-const UNSEEN: usize = usize::MAX;
 
 impl Pathfinder for BidirectionalBfs {
     fn name(&self) -> &'static str {
