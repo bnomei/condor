@@ -101,37 +101,32 @@ impl AnyAnglePathfinder for ThetaStar {
                 return Err(crate::any_angle::budget_error(reason));
             }
 
+            let parent_idx = parents[current_idx].unwrap();
+            let parent = vertex_from_index(parent_idx, width).to_point2();
             for neighbor_v in neighbors(grid, current_v) {
                 let neighbor_idx = vertex_index(neighbor_v, width);
-                let parent_idx = parents[current_idx].unwrap();
-                let parent_v = vertex_from_index(parent_idx, width);
+                let neighbor = neighbor_v.to_point2();
+                let best = g_costs[neighbor_idx];
+                let shortcut_g = g_costs[parent_idx] + parent.distance_to(neighbor);
+                let edge_g = g_costs[current_idx] + current_v.to_point2().distance_to(neighbor);
+                // Test both rounded costs before tracing a ray, even on collinear moves.
+                if shortcut_g >= best && edge_g >= best {
+                    continue;
+                }
 
-                if sampling_vertex_segment_is_legal(
-                    grid,
-                    parent_v.to_point2(),
-                    neighbor_v.to_point2(),
-                ) {
-                    let new_g = g_costs[parent_idx]
-                        + parent_v.to_point2().distance_to(neighbor_v.to_point2());
-                    if new_g < g_costs[neighbor_idx] {
-                        g_costs[neighbor_idx] = new_g;
-                        parents[neighbor_idx] = Some(parent_idx);
-                        frontier.push(FrontierEntry {
-                            vertex: neighbor_v,
-                            f_cost: new_g + neighbor_v.to_point2().distance_to(goal),
-                        });
-                    }
-                } else {
-                    let new_g = g_costs[current_idx]
-                        + current_v.to_point2().distance_to(neighbor_v.to_point2());
-                    if new_g < g_costs[neighbor_idx] {
-                        g_costs[neighbor_idx] = new_g;
-                        parents[neighbor_idx] = Some(current_idx);
-                        frontier.push(FrontierEntry {
-                            vertex: neighbor_v,
-                            f_cost: new_g + neighbor_v.to_point2().distance_to(goal),
-                        });
-                    }
+                let (new_g, predecessor) =
+                    if sampling_vertex_segment_is_legal(grid, parent, neighbor) {
+                        (shortcut_g, parent_idx)
+                    } else {
+                        (edge_g, current_idx)
+                    };
+                if new_g < best {
+                    g_costs[neighbor_idx] = new_g;
+                    parents[neighbor_idx] = Some(predecessor);
+                    frontier.push(FrontierEntry {
+                        vertex: neighbor_v,
+                        f_cost: new_g + neighbor.distance_to(goal),
+                    });
                 }
             }
         }
