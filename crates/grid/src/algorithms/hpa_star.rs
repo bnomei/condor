@@ -104,6 +104,11 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                 (x..(x + self.cluster_size).min(width))
                     .all(|col| grid.is_walkable(Point::new(col, row)))
             });
+            if open {
+                for &id in entrances {
+                    abstract_graph.edges[id].reserve_exact(entrances.len() - 1);
+                }
+            }
             for (i, &from) in entrances.iter().enumerate() {
                 if open {
                     let start = abstract_graph.points[from];
