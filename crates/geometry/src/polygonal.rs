@@ -347,16 +347,7 @@ impl PolygonScene {
             return false;
         }
 
-        let mut parameters = vec![0.0, 1.0];
-        for obstacle in &self.obstacles {
-            for (edge_start, edge_end) in polygon_edges(obstacle.vertices()) {
-                parameters.extend(segment_intersection_parameters(
-                    start, end, edge_start, edge_end,
-                ));
-            }
-        }
-
-        sort_and_dedup_parameters(&mut parameters);
+        let parameters = segment_parameters(start, end, &self.obstacles);
 
         for parameter in &parameters {
             let point = interpolate_segment(start, end, *parameter);
@@ -443,41 +434,61 @@ fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> 
         .take(vertices.len())
 }
 
-fn sort_and_dedup_parameters(parameters: &mut Vec<f64>) {
+pub(crate) fn segment_parameters(start: Point2, end: Point2, obstacles: &[Polygon]) -> Vec<f64> {
+    let mut parameters = vec![0.0, 1.0];
+    for obstacle in obstacles {
+        for (edge_start, edge_end) in polygon_edges(obstacle.vertices()) {
+            append_intersection_parameters(start, end, edge_start, edge_end, &mut parameters);
+        }
+    }
     parameters.sort_by(f64::total_cmp);
     parameters.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
+    parameters
 }
 
-fn interpolate_segment(start: Point2, end: Point2, parameter: f64) -> Point2 {
+pub(crate) fn interpolate_segment(start: Point2, end: Point2, parameter: f64) -> Point2 {
     Point2::new(
         start.x + ((end.x - start.x) * parameter),
         start.y + ((end.y - start.y) * parameter),
     )
 }
 
-fn segment_intersection_parameters(
+fn append_intersection_parameters(
     a_start: Point2,
     a_end: Point2,
     b_start: Point2,
     b_end: Point2,
-) -> Vec<f64> {
-    let mut parameters = Vec::with_capacity(2);
+    parameters: &mut Vec<f64>,
+) {
+    let mut hits = [0.0; 4];
+    let mut count = 0;
     for point in [a_start, a_end, b_start, b_end] {
         if point_on_segment(point, a_start, a_end) && point_on_segment(point, b_start, b_end) {
-            parameters.push(segment_parameter(point, a_start, a_end));
+            hits[count] = segment_parameter(point, a_start, a_end);
+            count += 1;
         }
     }
 
-    if !parameters.is_empty() {
-        sort_and_dedup_parameters(&mut parameters);
-        return parameters;
+    if count == 0 {
+        parameters.extend(proper_intersection_parameter(
+            a_start, a_end, b_start, b_end,
+        ));
+        return;
     }
 
-    if let Some(parameter) = proper_intersection_parameter(a_start, a_end, b_start, b_end) {
-        parameters.push(parameter);
+    // Epsilon equality is nontransitive. Merge this edge's hits before the global merge.
+    let hits = &mut hits[..count];
+    hits.sort_unstable_by(f64::total_cmp);
+    let mut last = None;
+    for &hit in hits.iter() {
+        if last.is_some_and(|previous: f64| (hit - previous).abs() <= EPSILON) {
+            continue;
+        }
+        last = Some(hit);
+        if hit != 0.0 && hit != 1.0 {
+            parameters.push(hit);
+        }
     }
-
-    parameters
 }
 
 fn segment_parameter(point: Point2, start: Point2, end: Point2) -> f64 {

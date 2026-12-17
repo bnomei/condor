@@ -26,7 +26,10 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashSet};
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
-use crate::polygonal::{Point2, Polygon, PolygonScene, PolygonSearchRequest, WorldBounds};
+use crate::polygonal::{
+    Point2, Polygon, PolygonScene, PolygonSearchRequest, WorldBounds, interpolate_segment,
+    segment_parameters,
+};
 
 const EPSILON: f64 = 1e-9;
 
@@ -404,14 +407,7 @@ fn segment_collides_obstacle(
     end: Point2,
     obstacle: &Polygon,
 ) -> bool {
-    let mut parameters = vec![0.0, 1.0];
-    for (edge_start, edge_end) in polygon_edges(obstacle.vertices()) {
-        parameters.extend(segment_intersection_parameters(
-            start, end, edge_start, edge_end,
-        ));
-    }
-
-    sort_and_dedup_parameters(&mut parameters);
+    let parameters = segment_parameters(start, end, std::slice::from_ref(obstacle));
 
     for parameter in &parameters {
         let point = interpolate_segment(start, end, *parameter);
@@ -482,86 +478,6 @@ fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> 
         .take(vertices.len())
 }
 
-fn sort_and_dedup_parameters(parameters: &mut Vec<f64>) {
-    parameters.sort_by(f64::total_cmp);
-    parameters.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
-}
-
-fn interpolate_segment(start: Point2, end: Point2, parameter: f64) -> Point2 {
-    Point2::new(
-        start.x + ((end.x - start.x) * parameter),
-        start.y + ((end.y - start.y) * parameter),
-    )
-}
-
-fn segment_intersection_parameters(
-    a_start: Point2,
-    a_end: Point2,
-    b_start: Point2,
-    b_end: Point2,
-) -> Vec<f64> {
-    let mut parameters = Vec::with_capacity(2);
-    for point in [a_start, a_end, b_start, b_end] {
-        if point_on_segment(point, a_start, a_end) && point_on_segment(point, b_start, b_end) {
-            parameters.push(segment_parameter(point, a_start, a_end));
-        }
-    }
-
-    if !parameters.is_empty() {
-        sort_and_dedup_parameters(&mut parameters);
-        return parameters;
-    }
-
-    if let Some(parameter) = proper_intersection_parameter(a_start, a_end, b_start, b_end) {
-        parameters.push(parameter);
-    }
-
-    parameters
-}
-
-fn segment_parameter(point: Point2, start: Point2, end: Point2) -> f64 {
-    let dx = end.x - start.x;
-    let dy = end.y - start.y;
-    if dx.abs() >= dy.abs() && dx.abs() > EPSILON {
-        ((point.x - start.x) / dx).clamp(0.0, 1.0)
-    } else if dy.abs() > EPSILON {
-        ((point.y - start.y) / dy).clamp(0.0, 1.0)
-    } else {
-        0.0
-    }
-}
-
-fn proper_intersection_parameter(
-    a_start: Point2,
-    a_end: Point2,
-    b_start: Point2,
-    b_end: Point2,
-) -> Option<f64> {
-    let o1 = orientation(a_start, a_end, b_start);
-    let o2 = orientation(a_start, a_end, b_end);
-    let o3 = orientation(b_start, b_end, a_start);
-    let o4 = orientation(b_start, b_end, a_end);
-
-    let properly_crosses = (o1 > EPSILON && o2 < -EPSILON || o1 < -EPSILON && o2 > EPSILON)
-        && (o3 > EPSILON && o4 < -EPSILON || o3 < -EPSILON && o4 > EPSILON);
-    if !properly_crosses {
-        return None;
-    }
-
-    let a_dx = a_end.x - a_start.x;
-    let a_dy = a_end.y - a_start.y;
-    let b_dx = b_end.x - b_start.x;
-    let b_dy = b_end.y - b_start.y;
-    let denominator = cross(a_dx, a_dy, b_dx, b_dy);
-    if denominator.abs() <= EPSILON {
-        return None;
-    }
-
-    let offset_x = b_start.x - a_start.x;
-    let offset_y = b_start.y - a_start.y;
-    Some((cross(offset_x, offset_y, b_dx, b_dy) / denominator).clamp(0.0, 1.0))
-}
-
 fn edge_lies_on_world_boundary(start: Point2, end: Point2, bounds: WorldBounds) -> bool {
     ((start.x - bounds.min.x).abs() <= EPSILON && (end.x - bounds.min.x).abs() <= EPSILON)
         || ((start.x - bounds.max.x).abs() <= EPSILON && (end.x - bounds.max.x).abs() <= EPSILON)
@@ -584,14 +500,6 @@ fn point_on_segment(point: Point2, start: Point2, end: Point2) -> bool {
     let length_sq =
         ((end.x - start.x) * (end.x - start.x)) + ((end.y - start.y) * (end.y - start.y));
     dot <= length_sq + EPSILON
-}
-
-fn orientation(start: Point2, end: Point2, point: Point2) -> f64 {
-    ((end.x - start.x) * (point.y - start.y)) - ((end.y - start.y) * (point.x - start.x))
-}
-
-fn cross(ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
-    (ax * by) - (ay * bx)
 }
 
 fn points_equal(left: Point2, right: Point2) -> bool {
