@@ -154,21 +154,15 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
             return Err(crate::continuous::PolygonSearchError::InvalidGoal { point: goal });
         }
 
-        let mut visited_nodes = 0usize;
+        let visited_nodes = self.nodes.len();
         let mut best_terminal = None;
         let mut best_cost = f64::INFINITY;
 
         for (node_index, &node) in self.nodes.iter().enumerate() {
-            visited_nodes += 1;
-
-            if !self.distances[node_index].is_finite()
-                || !self.scene.segment_interior_is_walkable(node, goal)
-            {
-                continue;
-            }
-
             let candidate_cost = self.distances[node_index] + node.distance_to(goal);
-            if candidate_cost + EPSILON < best_cost {
+            if candidate_cost + EPSILON < best_cost
+                && self.scene.segment_interior_is_walkable(node, goal)
+            {
                 best_cost = candidate_cost;
                 best_terminal = Some(node_index);
             }
