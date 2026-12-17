@@ -192,19 +192,20 @@ fn search_with_tables(
     }
 
     let initial_heuristic = manhattan_distance(request.start, request.goal);
-    let mut frontier = BinaryHeap::from([FrontierEntry {
+    let mut frontier = BinaryHeap::new();
+    let mut preferred = Some(FrontierEntry {
         estimated_total_cost: initial_heuristic,
         heuristic_cost: initial_heuristic,
         cost_so_far: 0,
         index: start_index,
-    }]);
+    });
     let mut best_costs = vec![0; grid.cell_count()];
     let mut parents = vec![UNSEEN; grid.cell_count()];
     parents[start_index] = start_index;
     let mut visited_nodes = 0usize;
     let watch = crate::search::BudgetWatch::start(request.budget);
 
-    while let Some(entry) = frontier.pop() {
+    while let Some(entry) = preferred.take().or_else(|| frontier.pop()) {
         if best_costs[entry.index] != entry.cost_so_far {
             continue;
         }
@@ -240,12 +241,21 @@ fn search_with_tables(
             parents[edge.target_index] = entry.index;
             let target = grid.point_from_index(edge.target_index);
             let heuristic_cost = manhattan_distance(target, request.goal);
-            frontier.push(FrontierEntry {
+            let candidate = FrontierEntry {
                 estimated_total_cost: next_cost.saturating_add(heuristic_cost),
                 heuristic_cost,
                 cost_so_far: next_cost,
                 index: edge.target_index,
-            });
+            };
+            // A successor outranking the popped entry also beats the old heap.
+            // Keep the best such successor out of the heap for the next pop.
+            if candidate > entry && preferred.is_none_or(|best| candidate > best) {
+                if let Some(displaced) = preferred.replace(candidate) {
+                    frontier.push(displaced);
+                }
+            } else {
+                frontier.push(candidate);
+            }
         }
     }
 
