@@ -148,11 +148,12 @@ fn shortest_interpolated_path(
     cost_model: InterpolatedTraversalCostModel,
 ) -> Option<(InterpolatedPath, usize)> {
     let nodes = candidate_nodes(grid, request);
+    let start_index = 0;
     let goal_index = 1;
 
-    let mut parents = vec![None; nodes.len()];
+    let mut parents = vec![start_index; nodes.len()];
     let mut pending: Vec<_> = (1..nodes.len()).map(|i| (i, f64::INFINITY)).collect();
-    let (mut current, mut current_cost) = (0, 0.0);
+    let (mut current, mut current_cost) = (start_index, 0.0);
     while current != goal_index {
         for (neighbor, distance) in &mut pending {
             let Some(step_cost) = candidate_step_cost(grid, &nodes, current, *neighbor, cost_model)
@@ -162,7 +163,7 @@ fn shortest_interpolated_path(
             let candidate_cost = current_cost + step_cost;
             if candidate_cost + EPSILON < *distance {
                 *distance = candidate_cost;
-                parents[*neighbor] = Some(current);
+                parents[*neighbor] = current;
             }
         }
 
@@ -179,10 +180,12 @@ fn shortest_interpolated_path(
     }
     let visited_nodes = nodes.len() - pending.len();
 
+    // Only a finite distance can settle a node, so each non-start node
+    // on this chain already has a parent.
     let mut path_points = vec![nodes[goal_index]];
     let mut cursor = goal_index;
-    while let Some(parent) = parents[cursor] {
-        cursor = parent;
+    while cursor != start_index {
+        cursor = parents[cursor];
         path_points.push(nodes[cursor]);
     }
     path_points.reverse();
