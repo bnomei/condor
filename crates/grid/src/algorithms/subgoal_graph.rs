@@ -6,10 +6,11 @@
 //! abstractions fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
 //! one-shot route, or [`super::jps_plus::JpsPlusBuilder`] for a durable jump-table lane.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 
+use super::{UNSEEN, reconstruct_path};
 use crate::{
-    AStar, Grid, Path, Pathfinder, Point,
+    AStar, Grid, Pathfinder, Point,
     preprocessed_grid::{
         PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
         PreprocessedGridMetadata, metadata_for_grid,
@@ -105,22 +106,22 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
         // Start has exact BFS edges to every reachable corner and the goal.
         // No route via another corner can strictly improve those distances.
         // Corners win ties with Goal, even when they coincide with an endpoint.
-        let distances = bfs_distances(&self.grid, request.start);
-        let goal_cost = distances.get(&request.goal).copied().unwrap_or(usize::MAX);
-        for corner in &self.subgoals {
-            if distances.get(corner).is_some_and(|&cost| cost <= goal_cost) {
+        let start = self.grid.index_of(request.start).expect("validated start");
+        let goal = self.grid.index_of(request.goal).expect("validated goal");
+        let (parents, depth) = bfs_to_goal_layer(&self.grid, start, goal);
+        for &corner in &self.subgoals {
+            if parents[self.grid.index_of(corner).expect("in-bounds corner")] != UNSEEN {
                 visited_nodes += 1;
                 watch
                     .check(visited_nodes)
                     .map_err(crate::search::budget_error)?;
             }
         }
-        if goal_cost == usize::MAX {
+        if parents[goal] == UNSEEN {
             return AStar.search(&self.grid, request);
         }
-        let steps = bfs_path(&self.grid, request.start, request.goal).expect("reachable goal");
         crate::search::found(
-            Path::from_steps(steps).expect("non-empty path"),
+            reconstruct_path(&self.grid, &parents, start, goal, depth),
             visited_nodes + 1,
         )
     }
@@ -215,80 +216,26 @@ fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), PreprocessedGridBui
     Ok(())
 }
 
-fn bfs_distances(grid: &Grid, start: Point) -> HashMap<Point, usize> {
-    let mut distances = HashMap::new();
-    if !grid.is_walkable(start) {
-        return distances;
-    }
+/// Finish the layer that discovers the goal so all tied corners have parents,
+/// but no more distant corner does. An unreachable goal exhausts the component.
+fn bfs_to_goal_layer(grid: &Grid, start: usize, goal: usize) -> (Vec<usize>, usize) {
+    let mut parents = vec![UNSEEN; grid.cell_count()];
+    parents[start] = start;
     let mut queue = VecDeque::from([start]);
-    distances.insert(start, 0usize);
-
-    while let Some(current) = queue.pop_front() {
-        let current_cost = distances[&current];
-        for neighbor in four_neighbors(current) {
-            if grid.index_of(neighbor).is_none() || !grid.is_walkable(neighbor) {
-                continue;
-            }
-            if distances.contains_key(&neighbor) {
-                continue;
-            }
-            distances.insert(neighbor, current_cost + 1);
-            queue.push_back(neighbor);
+    let mut depth = 0;
+    while !queue.is_empty() && parents[goal] == UNSEEN {
+        depth += 1;
+        for _ in 0..queue.len() {
+            let current = queue.pop_front().expect("current BFS layer");
+            grid.for_each_neighbor4(grid.point_from_index(current), |_, next| {
+                if parents[next] == UNSEEN {
+                    parents[next] = current;
+                    queue.push_back(next);
+                }
+            });
         }
     }
-
-    distances
-}
-
-fn bfs_path(grid: &Grid, start: Point, goal: Point) -> Option<Vec<Point>> {
-    if start == goal {
-        return Some(vec![start]);
-    }
-    if !grid.is_walkable(start) || !grid.is_walkable(goal) {
-        return None;
-    }
-
-    let mut parent: HashMap<Point, Point> = HashMap::new();
-    let mut queue = VecDeque::from([start]);
-    parent.insert(start, start);
-
-    while let Some(current) = queue.pop_front() {
-        if current == goal {
-            break;
-        }
-        for neighbor in four_neighbors(current) {
-            if grid.index_of(neighbor).is_none() || !grid.is_walkable(neighbor) {
-                continue;
-            }
-            if parent.contains_key(&neighbor) {
-                continue;
-            }
-            parent.insert(neighbor, current);
-            queue.push_back(neighbor);
-        }
-    }
-
-    if !parent.contains_key(&goal) {
-        return None;
-    }
-
-    let mut path = vec![goal];
-    let mut cursor = goal;
-    while cursor != start {
-        cursor = parent[&cursor];
-        path.push(cursor);
-    }
-    path.reverse();
-    Some(path)
-}
-
-fn four_neighbors(point: Point) -> [Point; 4] {
-    [
-        Point::new(point.x.wrapping_sub(1), point.y),
-        Point::new(point.x + 1, point.y),
-        Point::new(point.x, point.y.wrapping_sub(1)),
-        Point::new(point.x, point.y + 1),
-    ]
+    (parents, depth)
 }
 
 #[cfg(test)]
