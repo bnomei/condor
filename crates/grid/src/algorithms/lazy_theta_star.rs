@@ -9,7 +9,10 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
-use super::theta_star::{Vertex, is_vertex_valid, neighbors, vertex_from_index, vertex_index};
+use super::UNSEEN;
+use super::theta_star::{
+    Vertex, VertexState, is_vertex_valid, neighbors, vertex_from_index, vertex_index,
+};
 use crate::{
     Grid,
     any_angle::geometry::{canonicalize_grid_vertex, sampling_vertex_segment_is_legal},
@@ -66,8 +69,7 @@ impl AnyAnglePathfinder for LazyThetaStar {
 
         let width = grid.width() + 1;
         let height = grid.height() + 1;
-        let mut g_costs = vec![f64::INFINITY; width * height];
-        let mut parents = vec![None; width * height];
+        let mut states = vec![VertexState::UNREACHED; width * height];
         let mut closed = vec![false; width * height];
         let mut visited_nodes = 0;
         let watch = crate::search::BudgetWatch::start(request.budget);
@@ -75,8 +77,10 @@ impl AnyAnglePathfinder for LazyThetaStar {
         let start_idx = vertex_index(start_v, width);
         let goal_idx = vertex_index(goal_v, width);
 
-        g_costs[start_idx] = 0.0;
-        parents[start_idx] = Some(start_idx);
+        states[start_idx] = VertexState {
+            g: 0.0,
+            parent: start_idx,
+        };
 
         let mut frontier = BinaryHeap::new();
         frontier.push(FrontierEntry {
@@ -93,21 +97,13 @@ impl AnyAnglePathfinder for LazyThetaStar {
             }
 
             if current_entry.f_cost
-                > g_costs[current_idx] + current_v.to_point2().distance_to(goal) + EPSILON
+                > states[current_idx].g + current_v.to_point2().distance_to(goal) + EPSILON
             {
                 continue;
             }
 
-            set_vertex(
-                grid,
-                current_v,
-                current_idx,
-                width,
-                &mut g_costs,
-                &mut parents,
-                &closed,
-            );
-            if g_costs[current_idx].is_infinite() {
+            set_vertex(grid, current_v, current_idx, width, &mut states, &closed);
+            if states[current_idx].g.is_infinite() {
                 continue;
             }
 
@@ -122,21 +118,19 @@ impl AnyAnglePathfinder for LazyThetaStar {
             }
 
             closed[current_idx] = true;
-
+            let current_parent_idx = states[current_idx].parent;
+            let current_parent_v = vertex_from_index(current_parent_idx, width);
             for neighbor_v in neighbors(grid, current_v) {
                 let neighbor_idx = vertex_index(neighbor_v, width);
                 if closed[neighbor_idx] {
                     continue;
                 }
 
-                let current_parent_idx = parents[current_idx].unwrap_or(current_idx);
-                let current_parent_v = vertex_from_index(current_parent_idx, width);
-
-                let shortcut_g = g_costs[current_parent_idx]
+                let shortcut_g = states[current_parent_idx].g
                     + current_parent_v
                         .to_point2()
                         .distance_to(neighbor_v.to_point2());
-                let edge_g = g_costs[current_idx]
+                let edge_g = states[current_idx].g
                     + current_v.to_point2().distance_to(neighbor_v.to_point2());
 
                 let (candidate_g, candidate_parent_idx) = if shortcut_g < edge_g {
@@ -145,9 +139,11 @@ impl AnyAnglePathfinder for LazyThetaStar {
                     (edge_g, current_idx)
                 };
 
-                if candidate_g + EPSILON < g_costs[neighbor_idx] {
-                    g_costs[neighbor_idx] = candidate_g;
-                    parents[neighbor_idx] = Some(candidate_parent_idx);
+                if candidate_g + EPSILON < states[neighbor_idx].g {
+                    states[neighbor_idx] = VertexState {
+                        g: candidate_g,
+                        parent: candidate_parent_idx,
+                    };
                     frontier.push(FrontierEntry {
                         vertex: neighbor_v,
                         f_cost: candidate_g + neighbor_v.to_point2().distance_to(goal),
@@ -156,14 +152,14 @@ impl AnyAnglePathfinder for LazyThetaStar {
             }
         }
 
-        if g_costs[goal_idx] == f64::INFINITY {
+        if states[goal_idx].g == f64::INFINITY {
             return crate::any_angle::not_found(visited_nodes);
         }
 
         let mut points = vec![goal];
         let mut current_idx = goal_idx;
         while current_idx != start_idx {
-            let next_idx = parents[current_idx].unwrap();
+            let next_idx = states[current_idx].parent;
             if next_idx == current_idx {
                 break;
             }
@@ -196,14 +192,11 @@ fn set_vertex(
     current_v: Vertex,
     current_idx: usize,
     width: usize,
-    g_costs: &mut [f64],
-    parents: &mut [Option<usize>],
+    states: &mut [VertexState],
     closed: &[bool],
 ) {
-    let Some(parent_idx) = parents[current_idx] else {
-        return;
-    };
-    if parent_idx == current_idx {
+    let parent_idx = states[current_idx].parent;
+    if parent_idx == UNSEEN || parent_idx == current_idx {
         return;
     }
 
@@ -212,8 +205,7 @@ fn set_vertex(
         return;
     }
 
-    let mut best_parent = None;
-    let mut best_g = f64::INFINITY;
+    let mut best = VertexState::UNREACHED;
     for neighbor_v in neighbors(grid, current_v) {
         let neighbor_idx = vertex_index(neighbor_v, width);
         if !closed[neighbor_idx] {
@@ -221,20 +213,16 @@ fn set_vertex(
         }
 
         let candidate_g =
-            g_costs[neighbor_idx] + neighbor_v.to_point2().distance_to(current_v.to_point2());
-        if candidate_g < best_g {
-            best_g = candidate_g;
-            best_parent = Some(neighbor_idx);
+            states[neighbor_idx].g + neighbor_v.to_point2().distance_to(current_v.to_point2());
+        if candidate_g < best.g {
+            best = VertexState {
+                g: candidate_g,
+                parent: neighbor_idx,
+            };
         }
     }
 
-    if let Some(best_parent_idx) = best_parent {
-        g_costs[current_idx] = best_g;
-        parents[current_idx] = Some(best_parent_idx);
-    } else {
-        g_costs[current_idx] = f64::INFINITY;
-        parents[current_idx] = None;
-    }
+    states[current_idx] = best;
 }
 
 #[derive(Debug, PartialEq)]

@@ -9,6 +9,7 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
+use super::UNSEEN;
 use crate::{
     Grid, Point,
     any_angle::geometry::{canonicalize_grid_vertex, sampling_vertex_segment_is_legal},
@@ -64,16 +65,17 @@ impl AnyAnglePathfinder for ThetaStar {
 
         let width = grid.width() + 1;
         let height = grid.height() + 1;
-        let mut g_costs = vec![f64::INFINITY; width * height];
-        let mut parents = vec![None; width * height];
+        let mut states = vec![VertexState::UNREACHED; width * height];
         let mut visited_nodes = 0;
         let watch = crate::search::BudgetWatch::start(request.budget);
 
         let start_idx = vertex_index(start_v, width);
         let goal_idx = vertex_index(goal_v, width);
 
-        g_costs[start_idx] = 0.0;
-        parents[start_idx] = Some(start_idx);
+        states[start_idx] = VertexState {
+            g: 0.0,
+            parent: start_idx,
+        };
 
         let mut frontier = BinaryHeap::new();
         frontier.push(FrontierEntry {
@@ -86,7 +88,7 @@ impl AnyAnglePathfinder for ThetaStar {
             let current_idx = vertex_index(current_v, width);
 
             if current_entry.f_cost
-                > g_costs[current_idx] + current_v.to_point2().distance_to(goal) + 1e-9
+                > states[current_idx].g + current_v.to_point2().distance_to(goal) + 1e-9
             {
                 continue;
             }
@@ -101,14 +103,14 @@ impl AnyAnglePathfinder for ThetaStar {
                 return Err(crate::any_angle::budget_error(reason));
             }
 
-            let parent_idx = parents[current_idx].unwrap();
+            let parent_idx = states[current_idx].parent;
             let parent = vertex_from_index(parent_idx, width).to_point2();
             for neighbor_v in neighbors(grid, current_v) {
                 let neighbor_idx = vertex_index(neighbor_v, width);
                 let neighbor = neighbor_v.to_point2();
-                let best = g_costs[neighbor_idx];
-                let shortcut_g = g_costs[parent_idx] + parent.distance_to(neighbor);
-                let edge_g = g_costs[current_idx] + current_v.to_point2().distance_to(neighbor);
+                let best = states[neighbor_idx].g;
+                let shortcut_g = states[parent_idx].g + parent.distance_to(neighbor);
+                let edge_g = states[current_idx].g + current_v.to_point2().distance_to(neighbor);
                 // Test both rounded costs before tracing a ray, even on collinear moves.
                 if shortcut_g >= best && edge_g >= best {
                     continue;
@@ -121,8 +123,10 @@ impl AnyAnglePathfinder for ThetaStar {
                         (edge_g, current_idx)
                     };
                 if new_g < best {
-                    g_costs[neighbor_idx] = new_g;
-                    parents[neighbor_idx] = Some(predecessor);
+                    states[neighbor_idx] = VertexState {
+                        g: new_g,
+                        parent: predecessor,
+                    };
                     frontier.push(FrontierEntry {
                         vertex: neighbor_v,
                         f_cost: new_g + neighbor.distance_to(goal),
@@ -131,14 +135,14 @@ impl AnyAnglePathfinder for ThetaStar {
             }
         }
 
-        if g_costs[goal_idx] == f64::INFINITY {
+        if states[goal_idx].g == f64::INFINITY {
             return crate::any_angle::not_found(visited_nodes);
         }
 
         let mut points = vec![goal];
         let mut curr_idx = goal_idx;
         while curr_idx != start_idx {
-            let next_idx = parents[curr_idx].unwrap();
+            let next_idx = states[curr_idx].parent;
             if next_idx == curr_idx {
                 break;
             }
@@ -164,6 +168,19 @@ impl AnyAnglePathfinder for ThetaStar {
             visited_nodes,
         )
     }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct VertexState {
+    pub(super) g: f64,
+    pub(super) parent: usize,
+}
+
+impl VertexState {
+    pub(super) const UNREACHED: Self = Self {
+        g: f64::INFINITY,
+        parent: UNSEEN,
+    };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
