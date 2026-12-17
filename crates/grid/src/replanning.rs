@@ -741,56 +741,64 @@ fn interpolated_segment_cost_cell_length_weighted_v0(
     start: Point2,
     end: Point2,
 ) -> Option<f64> {
-    interpolated_point_to_cell(grid, start)?;
-    interpolated_point_to_cell(grid, end)?;
+    let from = interpolated_point_to_cell(grid, start)?;
+    let to = interpolated_point_to_cell(grid, end)?;
 
     let total_length = start.distance_to(end);
     if total_length <= INTERPOLATED_EPSILON {
         return Some(0.0);
     }
 
-    let dx = end.x - start.x;
-    let dy = end.y - start.y;
-    let mut parameters = vec![0.0, 1.0];
-
-    if dx.abs() > INTERPOLATED_EPSILON {
-        for boundary in 1..grid.width() {
-            let boundary = boundary as f64;
-            let t = (boundary - start.x) / dx;
-            if t > INTERPOLATED_EPSILON && t < 1.0 - INTERPOLATED_EPSILON {
-                parameters.push(t);
-            }
-        }
-    }
-
-    if dy.abs() > INTERPOLATED_EPSILON {
-        for boundary in 1..grid.height() {
-            let boundary = boundary as f64;
-            let t = (boundary - start.y) / dy;
-            if t > INTERPOLATED_EPSILON && t < 1.0 - INTERPOLATED_EPSILON {
-                parameters.push(t);
-            }
-        }
-    }
-
-    parameters.sort_by(|left, right| left.total_cmp(right));
-    parameters.dedup_by(|left, right| (*left - *right).abs() <= INTERPOLATED_EPSILON);
-
+    // Most candidate edges follow a single row or column. Only merge the
+    // two ordered streams when the segment crosses both kinds of boundary.
+    let xs = axis_crossings(start.x, end.x, from.x, to.x);
+    let ys = axis_crossings(start.y, end.y, from.y, to.y);
+    let mut start_t = 0.0;
     let mut cost = 0.0;
-    for interval in parameters.windows(2) {
-        let start_t = interval[0];
-        let end_t = interval[1];
-        if end_t - start_t <= INTERPOLATED_EPSILON {
-            continue;
+    let mut add_interval = |end_t: f64| {
+        // Keep the first parameter in each epsilon group, including corners.
+        if end_t - start_t > INTERPOLATED_EPSILON {
+            let midpoint = interpolate_segment(start, end, (start_t + end_t) / 2.0);
+            // Validated endpoints bound the midpoint to nonnegative coordinates.
+            let cell = Point::new(midpoint.x as usize, midpoint.y as usize);
+            let traversal_cost = grid.traversal_cost(cell)? as f64;
+            cost += total_length * (end_t - start_t) * traversal_cost;
+            start_t = end_t;
         }
-
-        let midpoint = interpolate_segment(start, end, (start_t + end_t) / 2.0);
-        let cell = interpolated_point_to_cell(grid, midpoint)?;
-        let traversal_cost = grid.traversal_cost(cell)? as f64;
-        cost += total_length * (end_t - start_t) * traversal_cost;
+        Some(())
+    };
+    if from.x == to.x || from.y == to.y {
+        xs.chain(ys).try_for_each(&mut add_interval)?;
+    } else {
+        let mut xs = xs.peekable();
+        let mut ys = ys.peekable();
+        while let (Some(&tx), Some(&ty)) = (xs.peek(), ys.peek()) {
+            add_interval(tx.min(ty))?;
+            if tx <= ty {
+                xs.next();
+            }
+            if ty <= tx {
+                ys.next();
+            }
+        }
+        xs.chain(ys).try_for_each(&mut add_interval)?;
     }
-
+    add_interval(1.0)?;
     Some(cost)
+}
+
+fn axis_crossings(start: f64, end: f64, from: usize, to: usize) -> impl Iterator<Item = f64> {
+    let delta = end - start;
+    let count = if delta.abs() > INTERPOLATED_EPSILON {
+        from.abs_diff(to)
+    } else {
+        0
+    };
+    (0..count).filter_map(move |i| {
+        let boundary = if from < to { from + i + 1 } else { from - i };
+        let t = (boundary as f64 - start) / delta;
+        (t > INTERPOLATED_EPSILON && t < 1.0 - INTERPOLATED_EPSILON).then_some(t)
+    })
 }
 
 fn interpolated_point_to_cell(grid: &Grid, point: Point2) -> Option<Point> {
@@ -965,6 +973,22 @@ mod tests {
     };
 
     const EPSILON: f64 = 1e-9;
+
+    #[test]
+    fn weighted_segment_interleaves_row_and_column_crossings_in_both_directions() {
+        let mut grid = Grid::new(4, 3).unwrap();
+        grid.set_traversal_cost(Point::new(2, 0), 4).unwrap();
+        grid.set_traversal_cost(Point::new(1, 1), 3).unwrap();
+        let a = Point2::new(3.5, 0.5);
+        let b = Point2::new(0.5, 2.5);
+        // The segment spends 1/12 of its length in (2, 0) and 1/4 in (1, 1).
+        let expected = 13_f64.sqrt() * (1.0 + 3.0 / 12.0 + 2.0 / 4.0);
+        let model = InterpolatedTraversalCostModel::CellLengthWeightedV0;
+        for (start, end) in [(a, b), (b, a)] {
+            let cost = interpolated_segment_cost(&grid, start, end, model).unwrap();
+            assert!((cost - expected).abs() < EPSILON);
+        }
+    }
 
     #[test]
     fn on_grid_path_build_reports_precise_validation_variants() {
