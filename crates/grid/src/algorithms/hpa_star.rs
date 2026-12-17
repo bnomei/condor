@@ -9,6 +9,7 @@
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap, VecDeque};
+use std::num::NonZeroUsize;
 
 use super::UNSEEN;
 use crate::{
@@ -105,21 +106,11 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             });
             for (i, &from) in entrances.iter().enumerate() {
                 if open {
-                    // Entrances are ordered by x, then y. In an empty cluster,
-                    // left/right/up/down BFS takes every horizontal step first.
                     let start = abstract_graph.points[from];
                     for &to in &entrances[i + 1..] {
                         let goal = abstract_graph.points[to];
-                        let across = (start.x..goal.x).map(|x| Point::new(x, start.y));
-                        let vertical = (0..=start.y.abs_diff(goal.y)).map(|dy| {
-                            let y = if start.y <= goal.y {
-                                start.y + dy
-                            } else {
-                                start.y - dy
-                            };
-                            Point::new(goal.x, y)
-                        });
-                        abstract_graph.add_edge(from, to, across.chain(vertical));
+                        let cost = start.x.abs_diff(goal.x) + start.y.abs_diff(goal.y);
+                        abstract_graph.add_edge(from, to, cost, None);
                     }
                     continue;
                 }
@@ -267,7 +258,8 @@ struct AbstractGraph {
 struct AbstractEdge {
     to: usize,
     cost: usize,
-    offset: usize,
+    // Exclusive end of a BFS path. Crossings and open clusters need no stored steps.
+    path_end: Option<NonZeroUsize>,
 }
 
 #[derive(Default)]
@@ -297,27 +289,22 @@ impl AbstractGraph {
     fn add_crossing(&mut self, a: Point, b: Point) {
         let from = self.node(a);
         let to = self.node(b);
-        self.add_edge(from, to, [a, b]);
+        self.add_edge(from, to, 1, None);
     }
 
-    fn add_edge(&mut self, from: usize, to: usize, path: impl IntoIterator<Item = Point>) {
-        let offset = self.steps.len();
-        self.steps.extend(path);
-        let cost = self.steps.len() - offset - 1;
-        self.edges[from].push(AbstractEdge { to, cost, offset });
+    fn add_edge(&mut self, from: usize, to: usize, cost: usize, path_end: Option<NonZeroUsize>) {
+        self.edges[from].push(AbstractEdge { to, cost, path_end });
         self.edges[to].push(AbstractEdge {
             to: from,
             cost,
-            offset,
+            path_end,
         });
     }
 
-    fn get_edge_path(&self, from: usize, to: usize) -> Option<&[Point]> {
-        self.edges
-            .get(from)?
-            .iter()
-            .find(|e| e.to == to)
-            .map(|e| &self.steps[e.offset..=e.offset + e.cost])
+    fn stored_path(&self, from: usize, to: usize) -> Option<&[Point]> {
+        let edge = self.edges.get(from)?.iter().find(|e| e.to == to)?;
+        let end = edge.path_end?.get();
+        Some(&self.steps[end - edge.cost - 1..end])
     }
 
     fn connect_cluster(
@@ -367,11 +354,13 @@ impl AbstractGraph {
             if parents[local(goal)].is_none() {
                 continue;
             }
-            self.add_edge(
-                from,
-                to,
-                std::iter::successors(Some(goal), |&current| parents[local(current)]),
-            );
+            let offset = self.steps.len();
+            self.steps
+                .extend(std::iter::successors(Some(goal), |&current| {
+                    parents[local(current)]
+                }));
+            let end = self.steps.len();
+            self.add_edge(from, to, end - offset - 1, NonZeroUsize::new(end));
         }
     }
 }
@@ -469,14 +458,36 @@ fn abstract_search(
     let mut curr = goal;
     while curr != start {
         let prev = parents[curr];
-        let path = temp
-            .get_edge_path(local[prev], local[curr])
-            .or_else(|| graph.get_edge_path(prev, curr))
-            .expect("abstract parent edge must exist in base or temp edges");
-        if steps.last() == path.first() {
-            steps.extend_from_slice(&path[1..]);
+        if distances[curr] - distances[prev] == 1 {
+            // A crossing has only one possible witness, regardless of the graph.
+            steps.push(if prev == start {
+                request.start
+            } else {
+                graph.points[prev]
+            });
+        } else if let Some(path) = temp
+            .stored_path(local[prev], local[curr])
+            .or_else(|| graph.stored_path(prev, curr))
+        {
+            if steps.last() == path.first() {
+                steps.extend_from_slice(&path[1..]);
+            } else {
+                steps.extend(path.iter().rev().skip(1));
+            }
         } else {
-            steps.extend(path.iter().rev().skip(1));
+            // Entrances are sorted by x, then y. BFS from the lesser one
+            // moves horizontally first, so the bend is at the larger x in
+            // either direction.
+            let a = graph.points[curr];
+            let b = graph.points[prev];
+            steps.extend((a.x + 1..=b.x).map(|x| Point::new(x, a.y)));
+            let x = a.x.max(b.x);
+            if a.y < b.y {
+                steps.extend((a.y + 1..=b.y).map(|y| Point::new(x, y)));
+            } else {
+                steps.extend((b.y..a.y).rev().map(|y| Point::new(x, y)));
+            }
+            steps.extend((b.x..a.x).rev().map(|x| Point::new(x, b.y)));
         }
         curr = prev;
     }
