@@ -81,45 +81,44 @@ impl NavmeshPathfinder for TAStar {
             .iter()
             .map(portal_midpoint)
             .collect::<Vec<_>>();
-        let baseline_points =
-            crate::navmesh::funnel::pull_string(navmesh, &corridor, midpoint_seed.clone());
-        if baseline_points.len() >= 2 && !navmesh.path_is_walkable(&baseline_points) {
-            return crate::navmesh::search_not_found(visited_nodes);
-        }
+        search_refined_corridor(navmesh, &corridor, midpoint_seed, visited_nodes)
+    }
+}
 
-        let refined_seed = refine_query_locally(navmesh, &corridor, midpoint_seed);
-        let refined_points = crate::navmesh::funnel::pull_string(navmesh, &corridor, refined_seed);
+pub(super) fn search_refined_corridor(
+    navmesh: &Navmesh,
+    corridor: &crate::navmesh::corridor::NavmeshCorridor,
+    mut seed: Vec<Point2>,
+    visited_nodes: usize,
+) -> NavmeshSearchResult {
+    let mut points = crate::navmesh::funnel::pull_string(navmesh, corridor, seed.clone());
+    if points.len() >= 2 && !navmesh.path_is_walkable(&points) {
+        return crate::navmesh::search_not_found(visited_nodes);
+    }
 
-        let chosen_points = if refined_points.len() >= 2
-            && path_cost(&refined_points) + EPSILON < path_cost(&baseline_points)
+    if refine_query_locally(navmesh, corridor, &mut seed) {
+        let refined_points = crate::navmesh::funnel::pull_string(navmesh, corridor, seed);
+        if refined_points.len() >= 2
+            && path_cost(&refined_points) + EPSILON < path_cost(&points)
             && navmesh.path_is_walkable(&refined_points)
         {
-            refined_points
-        } else {
-            baseline_points
-        };
-
-        crate::navmesh::search_found(
-            PolygonPath::from_points(chosen_points)
-                .expect("polygon path contains at least one point"),
-            visited_nodes,
-        )
+            points = refined_points;
+        }
     }
+
+    crate::navmesh::search_found(
+        PolygonPath::from_points(points).expect("polygon path contains at least one point"),
+        visited_nodes,
+    )
 }
 
 fn refine_query_locally(
     navmesh: &Navmesh,
     corridor: &crate::navmesh::corridor::NavmeshCorridor,
-    seed_points: Vec<Point2>,
-) -> Vec<Point2> {
-    if seed_points.is_empty() {
-        return seed_points;
-    }
-
-    let mut refined = seed_points;
-    let max_passes = corridor.portals.len().max(1);
-
-    for _ in 0..max_passes {
+    refined: &mut [Point2],
+) -> bool {
+    let mut changed = false;
+    for _ in 0..corridor.portals.len() {
         let mut improved = false;
 
         for index in 0..corridor.portals.len() {
@@ -160,9 +159,10 @@ fn refine_query_locally(
         if !improved {
             break;
         }
+        changed = true;
     }
 
-    refined
+    changed
 }
 
 fn local_turn_cost(prev: Point2, current: Point2, next: Point2) -> f64 {

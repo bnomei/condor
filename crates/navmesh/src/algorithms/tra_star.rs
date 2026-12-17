@@ -78,7 +78,6 @@ use crate::{
     StaticPreparedNavmeshBuilder,
 };
 
-const EPSILON: f64 = 1e-9;
 const ADAPTIVE_LRU_CAPACITY: usize = 256;
 const COST_AWARE_EVICTION_WEIGHT: f64 = 0.35;
 const FIXED_ADMISSION_COST_THRESHOLD: f64 = 2.5;
@@ -2185,27 +2184,10 @@ fn search_with_midpoint_seed(
     };
 
     let midpoint_seed = midpoint_seed_builder(&corridor, &cells);
-    let baseline_points =
-        crate::navmesh::funnel::pull_string(prepared.navmesh(), &corridor, midpoint_seed.clone());
-    if baseline_points.len() >= 2 && !prepared.navmesh().path_is_walkable(&baseline_points) {
-        return crate::navmesh::search_not_found(visited_nodes);
-    }
-
-    let refined_seed = refine_query_locally(prepared.navmesh(), &corridor, midpoint_seed);
-    let refined_points =
-        crate::navmesh::funnel::pull_string(prepared.navmesh(), &corridor, refined_seed);
-
-    let chosen_points = if refined_points.len() >= 2
-        && path_cost(&refined_points) + EPSILON < path_cost(&baseline_points)
-        && prepared.navmesh().path_is_walkable(&refined_points)
-    {
-        refined_points
-    } else {
-        baseline_points
-    };
-
-    crate::navmesh::search_found(
-        PolygonPath::from_points(chosen_points).expect("polygon path contains at least one point"),
+    super::ta_star::search_refined_corridor(
+        prepared.navmesh(),
+        &corridor,
+        midpoint_seed,
         visited_nodes,
     )
 }
@@ -2288,75 +2270,6 @@ fn reconstruct_cell_path(
 
     cells.reverse();
     Some(cells)
-}
-
-fn refine_query_locally(
-    navmesh: &Navmesh,
-    corridor: &crate::navmesh::corridor::NavmeshCorridor,
-    seed_points: Vec<Point2>,
-) -> Vec<Point2> {
-    if seed_points.is_empty() {
-        return seed_points;
-    }
-
-    let mut refined = seed_points;
-    let max_passes = corridor.portals.len().max(1);
-
-    for _ in 0..max_passes {
-        let mut improved = false;
-
-        for index in 0..corridor.portals.len() {
-            let portal = corridor.portals[index];
-            let prev = if index == 0 {
-                corridor.start
-            } else {
-                refined[index - 1]
-            };
-            let next = if index + 1 == refined.len() {
-                corridor.goal
-            } else {
-                refined[index + 1]
-            };
-
-            let current = refined[index];
-            let current_cost = local_turn_cost(prev, current, next);
-
-            let mut best_point = current;
-            let mut best_cost = current_cost;
-            for candidate in [portal.start, portal.end] {
-                let candidate_cost = local_turn_cost(prev, candidate, next);
-                if candidate_cost + EPSILON < best_cost
-                    && navmesh.segment_is_walkable(prev, candidate)
-                    && navmesh.segment_is_walkable(candidate, next)
-                {
-                    best_point = candidate;
-                    best_cost = candidate_cost;
-                }
-            }
-
-            if !points_equal(best_point, current) {
-                refined[index] = best_point;
-                improved = true;
-            }
-        }
-
-        if !improved {
-            break;
-        }
-    }
-
-    refined
-}
-
-fn local_turn_cost(prev: Point2, current: Point2, next: Point2) -> f64 {
-    segment_cost(prev, current) + segment_cost(current, next)
-}
-
-fn path_cost(points: &[Point2]) -> f64 {
-    points
-        .windows(2)
-        .map(|segment| segment_cost(segment[0], segment[1]))
-        .sum()
 }
 
 fn segment_cost(a: Point2, b: Point2) -> f64 {
