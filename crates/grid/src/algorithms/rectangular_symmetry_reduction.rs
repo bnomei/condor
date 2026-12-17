@@ -6,7 +6,7 @@
 //! over path steps. Prefer [`super::astar::AStar`] as the general default; use RSR
 //! only when the grid’s rectangular free space is the relevant structure.
 
-use std::{cmp::Ordering, collections::BinaryHeap};
+use std::{cmp::Reverse, collections::BinaryHeap};
 
 use super::{UNSEEN, dijkstra::Dijkstra};
 use crate::{
@@ -79,11 +79,11 @@ impl Pathfinder for RectangularSymmetryReduction {
             index: goal_index,
             interior_room: (decomposition.side_mask(goal_index) == 0).then_some(goal_room_id),
         };
-        let mut frontier = BinaryHeap::from([FrontierEntry {
-            estimated_total_cost: manhattan_distance(request.start, request.goal),
-            cost_so_far: 0,
-            index: start_index,
-        }]);
+        let mut estimate = manhattan_distance(request.start, request.goal);
+        let mut cost = 0;
+        let mut current = vec![start_index];
+        let mut next = Vec::new();
+        let mut later = BinaryHeap::new();
         let mut best_costs = vec![usize::MAX; grid.cell_count()];
         let mut parents = vec![UNSEEN; grid.cell_count()];
         let mut visited_nodes = 0;
@@ -91,43 +91,71 @@ impl Pathfinder for RectangularSymmetryReduction {
 
         best_costs[start_index] = 0;
 
-        while let Some(entry) = frontier.pop() {
-            if entry.cost_so_far != best_costs[entry.index] {
-                continue;
+        'search: loop {
+            next.clear();
+            for &index in &current {
+                if cost != best_costs[index] {
+                    continue;
+                }
+
+                visited_nodes += 1;
+                if index == goal_index {
+                    break 'search;
+                }
+
+                if let Err(reason) = watch.check(visited_nodes) {
+                    return Err(crate::search::budget_error(reason));
+                }
+
+                for_each_successor(
+                    grid,
+                    &decomposition,
+                    index,
+                    parents[index],
+                    goal,
+                    |target_index, edge_cost| {
+                        let next_cost = cost + edge_cost;
+                        if next_cost >= best_costs[target_index] {
+                            return;
+                        }
+
+                        best_costs[target_index] = next_cost;
+                        parents[target_index] = index;
+
+                        let target = grid.point_from_index(target_index);
+                        let estimated_total_cost =
+                            next_cost + manhattan_distance(target, request.goal);
+                        if edge_cost == 1 && estimated_total_cost == estimate {
+                            next.push(target_index);
+                        } else {
+                            later.push(Reverse((estimated_total_cost, next_cost, target_index)));
+                        }
+                    },
+                );
             }
 
-            visited_nodes += 1;
-            if entry.index == goal_index {
-                break;
+            // Manhattan edges cannot decrease the estimate. A unit step that
+            // preserves it belongs to the very next (estimate, cost) group.
+            let heap_only = next.is_empty();
+            if heap_only {
+                let Some(&Reverse((total, distance, _))) = later.peek() else {
+                    break;
+                };
+                estimate = total;
+                cost = distance;
+            } else {
+                cost += 1;
             }
-
-            if let Err(reason) = watch.check(visited_nodes) {
-                return Err(crate::search::budget_error(reason));
+            while let Some(&Reverse((total, distance, index))) = later.peek()
+                && (total, distance) == (estimate, cost)
+            {
+                next.push(index);
+                later.pop();
             }
-
-            for_each_successor(
-                grid,
-                &decomposition,
-                entry.index,
-                parents[entry.index],
-                goal,
-                |target_index, edge_cost| {
-                    let next_cost = entry.cost_so_far + edge_cost;
-                    if next_cost >= best_costs[target_index] {
-                        return;
-                    }
-
-                    best_costs[target_index] = next_cost;
-                    parents[target_index] = entry.index;
-
-                    let target = grid.point_from_index(target_index);
-                    frontier.push(FrontierEntry {
-                        estimated_total_cost: next_cost + manhattan_distance(target, request.goal),
-                        cost_so_far: next_cost,
-                        index: target_index,
-                    });
-                },
-            );
+            if !heap_only {
+                next.sort_unstable();
+            }
+            std::mem::swap(&mut current, &mut next);
         }
 
         if best_costs[goal_index] == usize::MAX {
@@ -142,33 +170,10 @@ impl Pathfinder for RectangularSymmetryReduction {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FrontierEntry {
-    estimated_total_cost: usize,
-    cost_so_far: usize,
-    index: usize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct SearchGoal {
     point: Point,
     index: usize,
     interior_room: Option<usize>,
-}
-
-impl Ord for FrontierEntry {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .estimated_total_cost
-            .cmp(&self.estimated_total_cost)
-            .then_with(|| other.cost_so_far.cmp(&self.cost_so_far))
-            .then_with(|| other.index.cmp(&self.index))
-    }
-}
-
-impl PartialOrd for FrontierEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -605,6 +610,24 @@ mod tests {
         assert_eq!(path.start(), Point::new(0, 0));
         assert_eq!(path.goal(), Point::new(4, 4));
         assert!(path.steps().contains(&Point::new(2, 2)));
+    }
+
+    #[test]
+    fn breaks_equal_estimate_and_distance_ties_by_cell_index() {
+        let grid = Grid::try_from_rows(["....", "..##"]).expect("valid grid");
+        let start = Point::new(0, 1);
+        let goal = Point::new(2, 0);
+        let result = RectangularSymmetryReduction
+            .search(&grid, SearchRequest::new(start, goal))
+            .expect("valid request");
+
+        // The right neighbor is generated first, but the upper one wins the tie.
+        let path = result.path().expect("reachable goal");
+        assert_eq!(
+            path.steps(),
+            &[start, Point::new(0, 0), Point::new(1, 0), goal]
+        );
+        assert_eq!(result.stats().visited_nodes, 5);
     }
 
     #[test]
