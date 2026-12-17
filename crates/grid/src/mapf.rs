@@ -669,6 +669,10 @@ fn validate_mapf_plan(problem: &MapfProblem, plan: &MapfPlan) -> MapfValidationR
         }
     }
 
+    let mut metrics = MapfPlanMetrics {
+        makespan: 0,
+        sum_of_costs: 0,
+    };
     for agent in &problem.agents {
         let Some(path) = paths_by_agent.get(agent.agent_id.as_str()) else {
             conflicts.push(MapfConflict::MissingAgentPath {
@@ -677,13 +681,14 @@ fn validate_mapf_plan(problem: &MapfProblem, plan: &MapfPlan) -> MapfValidationR
             continue;
         };
 
-        validate_agent_path(problem, agent, path, &mut conflicts);
+        let arrival = validate_agent_path(problem, agent, path, &mut conflicts);
+        metrics.makespan = metrics.makespan.max(arrival);
+        metrics.sum_of_costs += arrival;
     }
 
     conflicts.extend(vertex_conflicts(plan));
     conflicts.extend(edge_swap_conflicts(plan));
 
-    let metrics = metrics_for(problem, &paths_by_agent);
     let valid = conflicts.is_empty();
     MapfValidationReport {
         valid,
@@ -711,17 +716,18 @@ fn validate_problem(problem: &MapfProblem) -> Vec<MapfConflict> {
     conflicts
 }
 
+// Metrics use the last timestep for paths that never reach the goal.
 fn validate_agent_path(
     problem: &MapfProblem,
     agent: &MapfAgent,
     path: &MapfAgentPath,
     conflicts: &mut Vec<MapfConflict>,
-) {
+) -> usize {
     let Some(first) = path.positions.first().copied() else {
         conflicts.push(MapfConflict::EmptyAgentPath {
             agent_id: agent.agent_id.clone(),
         });
-        return;
+        return 0;
     };
 
     if first != agent.start {
@@ -768,7 +774,7 @@ fn validate_agent_path(
                 .last()
                 .expect("non-empty path should still have a last point"),
         });
-        return;
+        return path.positions.len() - 1;
     };
 
     if let Some((offset, &actual)) = path.positions[first_arrival + 1..]
@@ -783,6 +789,7 @@ fn validate_agent_path(
             actual,
         });
     }
+    first_arrival
 }
 
 fn vertex_conflicts(plan: &MapfPlan) -> Vec<MapfConflict> {
@@ -848,36 +855,6 @@ fn path_position_at_or_after(path: &MapfAgentPath, timestep: usize) -> Option<Po
         .get(timestep)
         .copied()
         .or_else(|| path.positions.last().copied())
-}
-
-fn metrics_for(
-    problem: &MapfProblem,
-    paths_by_agent: &BTreeMap<&str, &MapfAgentPath>,
-) -> MapfPlanMetrics {
-    let mut makespan = 0usize;
-    let mut sum_of_costs = 0usize;
-
-    for agent in &problem.agents {
-        let Some(path) = paths_by_agent.get(agent.agent_id.as_str()) else {
-            continue;
-        };
-        if path.positions.is_empty() {
-            continue;
-        }
-
-        let first_arrival = path
-            .positions
-            .iter()
-            .position(|&point| point == agent.goal)
-            .unwrap_or_else(|| path.positions.len() - 1);
-        makespan = makespan.max(first_arrival);
-        sum_of_costs += first_arrival;
-    }
-
-    MapfPlanMetrics {
-        makespan,
-        sum_of_costs,
-    }
 }
 
 impl<'de> Deserialize<'de> for MapfObjective {
