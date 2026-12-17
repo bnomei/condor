@@ -511,7 +511,8 @@ impl Navmesh {
 
         for parameter in &parameters {
             let point = interpolate_segment(start, end, *parameter);
-            if !self.is_walkable(point) {
+            // Interpolation can round away from an endpoint. Only reuse exact matches.
+            if point != start && point != end && !self.is_walkable(point) {
                 return false;
             }
         }
