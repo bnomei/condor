@@ -9,12 +9,12 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
+use super::theta_star::{Vertex, is_vertex_valid, neighbors, vertex_from_index, vertex_index};
 use crate::{
-    Grid, Point,
+    Grid,
     any_angle::geometry::{canonicalize_grid_vertex, sampling_vertex_segment_is_legal},
     any_angle::{AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult},
 };
-use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 
@@ -234,125 +234,6 @@ fn set_vertex(
     } else {
         g_costs[current_idx] = f64::INFINITY;
         parents[current_idx] = None;
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Vertex {
-    x: usize,
-    y: usize,
-}
-
-impl Vertex {
-    fn from_point2(point: Point2) -> Option<Self> {
-        if point.x < 0.0
-            || point.y < 0.0
-            || !is_grid_vertex_coordinate(point.x)
-            || !is_grid_vertex_coordinate(point.y)
-        {
-            return None;
-        }
-
-        Some(Self {
-            x: point.x.round() as usize,
-            y: point.y.round() as usize,
-        })
-    }
-
-    fn to_point2(self) -> Point2 {
-        Point2::new(self.x as f64, self.y as f64)
-    }
-}
-
-fn is_grid_vertex_coordinate(value: f64) -> bool {
-    (value - value.round()).abs() <= EPSILON
-}
-
-fn vertex_index(vertex: Vertex, width: usize) -> usize {
-    vertex.y * width + vertex.x
-}
-
-fn vertex_from_index(index: usize, width: usize) -> Vertex {
-    Vertex {
-        x: index % width,
-        y: index / width,
-    }
-}
-
-fn is_vertex_valid(grid: &Grid, vertex: Vertex) -> bool {
-    vertex.x <= grid.width() && vertex.y <= grid.height()
-}
-
-fn neighbors(grid: &Grid, vertex: Vertex) -> Vec<Vertex> {
-    let mut neighbors = Vec::with_capacity(8);
-    let x = vertex.x as i64;
-    let y = vertex.y as i64;
-
-    for dx in -1..=1 {
-        for dy in -1..=1 {
-            if dx == 0 && dy == 0 {
-                continue;
-            }
-
-            let nx = x + dx;
-            let ny = y + dy;
-
-            if nx < 0 || nx > grid.width() as i64 || ny < 0 || ny > grid.height() as i64 {
-                continue;
-            }
-
-            let neighbor = Vertex {
-                x: nx as usize,
-                y: ny as usize,
-            };
-
-            if is_move_legal(grid, vertex, neighbor) {
-                neighbors.push(neighbor);
-            }
-        }
-    }
-
-    neighbors
-}
-
-fn is_move_legal(grid: &Grid, from: Vertex, to: Vertex) -> bool {
-    let x_min = from.x.min(to.x);
-    let x_max = from.x.max(to.x);
-    let y_min = from.y.min(to.y);
-    let y_max = from.y.max(to.y);
-
-    if x_min == x_max {
-        let x = x_min;
-        let y = y_min;
-        let left_open = if x > 0 {
-            grid.is_walkable(Point::new(x - 1, y))
-        } else {
-            false
-        };
-        let right_open = if x < grid.width() {
-            grid.is_walkable(Point::new(x, y))
-        } else {
-            false
-        };
-        left_open || right_open
-    } else if y_min == y_max {
-        let x = x_min;
-        let y = y_min;
-        let above_open = if y > 0 {
-            grid.is_walkable(Point::new(x, y - 1))
-        } else {
-            false
-        };
-        let below_open = if y < grid.height() {
-            grid.is_walkable(Point::new(x, y))
-        } else {
-            false
-        };
-        above_open || below_open
-    } else {
-        let cell_x = if to.x > from.x { from.x } else { from.x - 1 };
-        let cell_y = if to.y > from.y { from.y } else { from.y - 1 };
-        grid.is_walkable(Point::new(cell_x, cell_y))
     }
 }
 

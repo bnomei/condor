@@ -167,13 +167,13 @@ impl AnyAnglePathfinder for ThetaStar {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Vertex {
+pub(super) struct Vertex {
     x: usize,
     y: usize,
 }
 
 impl Vertex {
-    fn from_point2(p: Point2) -> Option<Self> {
+    pub(super) fn from_point2(p: Point2) -> Option<Self> {
         if p.x < 0.0
             || p.y < 0.0
             || !is_grid_vertex_coordinate(p.x)
@@ -188,7 +188,7 @@ impl Vertex {
         })
     }
 
-    fn to_point2(self) -> Point2 {
+    pub(super) fn to_point2(self) -> Point2 {
         Point2::new(self.x as f64, self.y as f64)
     }
 }
@@ -197,96 +197,44 @@ fn is_grid_vertex_coordinate(value: f64) -> bool {
     (value - value.round()).abs() <= 1e-9
 }
 
-fn vertex_index(v: Vertex, width: usize) -> usize {
+pub(super) fn vertex_index(v: Vertex, width: usize) -> usize {
     v.y * width + v.x
 }
 
-fn vertex_from_index(idx: usize, width: usize) -> Vertex {
+pub(super) fn vertex_from_index(idx: usize, width: usize) -> Vertex {
     Vertex {
         x: idx % width,
         y: idx / width,
     }
 }
 
-fn is_vertex_valid(grid: &Grid, v: Vertex) -> bool {
+pub(super) fn is_vertex_valid(grid: &Grid, v: Vertex) -> bool {
     v.x <= grid.width() && v.y <= grid.height()
 }
 
-fn neighbors(grid: &Grid, v: Vertex) -> Vec<Vertex> {
-    let mut neighbors = Vec::with_capacity(8);
-    let x = v.x as i64;
-    let y = v.y as i64;
+/// A diagonal crosses one incident cell; a cardinal edge needs either side open.
+/// Preserve x-major order for frontier ties and Lazy Theta* parent repairs.
+pub(super) fn neighbors(grid: &Grid, Vertex { x, y }: Vertex) -> impl Iterator<Item = Vertex> {
+    // Wrapped coordinates are out of bounds, so is_walkable rejects the exterior.
+    let west = x.wrapping_sub(1);
+    let north = y.wrapping_sub(1);
+    let nw = grid.is_walkable(Point::new(west, north));
+    let sw = grid.is_walkable(Point::new(west, y));
+    let ne = grid.is_walkable(Point::new(x, north));
+    let se = grid.is_walkable(Point::new(x, y));
 
-    for dx in -1..=1 {
-        for dy in -1..=1 {
-            if dx == 0 && dy == 0 {
-                continue;
-            }
-            let nx = x + dx;
-            let ny = y + dy;
-
-            if nx < 0 || nx > grid.width() as i64 || ny < 0 || ny > grid.height() as i64 {
-                continue;
-            }
-
-            let nv = Vertex {
-                x: nx as usize,
-                y: ny as usize,
-            };
-
-            if is_move_legal(grid, v, nv) {
-                neighbors.push(nv);
-            }
-        }
-    }
-    neighbors
-}
-
-/// No-corner-cut vertex adjacency on the dual of blocked cells.
-///
-/// Cardinal steps need either adjacent cell open along the shared edge.
-/// Diagonal steps require the single cell the diagonal crosses to be open
-/// (the cell whose lower-left corner is `min` of the two vertices in each axis).
-fn is_move_legal(grid: &Grid, v1: Vertex, v2: Vertex) -> bool {
-    let x_min = v1.x.min(v2.x);
-    let x_max = v1.x.max(v2.x);
-    let y_min = v1.y.min(v2.y);
-    let y_max = v1.y.max(v2.y);
-
-    if x_min == x_max {
-        let x = x_min;
-        let y = y_min;
-        let left_open = if x > 0 {
-            grid.is_walkable(Point::new(x - 1, y))
-        } else {
-            false
-        };
-        let right_open = if x < grid.width() {
-            grid.is_walkable(Point::new(x, y))
-        } else {
-            false
-        };
-        left_open || right_open
-    } else if y_min == y_max {
-        let x = x_min;
-        let y = y_min;
-        let above_open = if y > 0 {
-            grid.is_walkable(Point::new(x, y - 1))
-        } else {
-            false
-        };
-        let below_open = if y < grid.height() {
-            grid.is_walkable(Point::new(x, y))
-        } else {
-            false
-        };
-        above_open || below_open
-    } else {
-        let cx = if v2.x > v1.x { v1.x } else { v1.x - 1 };
-        let cy = if v2.y > v1.y { v1.y } else { v1.y - 1 };
-
-        grid.is_walkable(Point::new(cx, cy))
-    }
+    [
+        (nw, west, north),
+        (nw || sw, west, y),
+        (sw, west, y + 1),
+        (nw || ne, x, north),
+        (sw || se, x, y + 1),
+        (ne, x + 1, north),
+        (ne || se, x + 1, y),
+        (se, x + 1, y + 1),
+    ]
+    .into_iter()
+    .filter_map(|(open, x, y)| open.then_some(Vertex { x, y }))
 }
 
 #[derive(Debug, PartialEq)]
