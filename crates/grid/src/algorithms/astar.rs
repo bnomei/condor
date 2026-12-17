@@ -23,6 +23,7 @@ use std::{
     collections::{BTreeMap, BinaryHeap},
 };
 
+use super::{UNSEEN, reconstruct_path};
 use crate::{
     grid::Grid,
     path::Path,
@@ -184,8 +185,9 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         cost_so_far: 0,
         index: start_index,
     }]);
-    let mut best_costs = vec![None; grid.cell_count()];
-    let mut parents = vec![None; grid.cell_count()];
+    let mut best_costs = vec![0; grid.cell_count()];
+    let mut parents = vec![UNSEEN; grid.cell_count()];
+    parents[start_index] = start_index;
     let mut visited_nodes = 0;
     let mut last_popped_estimated_total_cost = None;
     let mut current_equal_f_pop_run = 0usize;
@@ -193,8 +195,6 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     let goal_distance_map =
         TRACK_DIAGNOSTICS.then(|| reverse_cost_map_from_goal(grid, request.goal));
     let watch = BudgetWatch::start(request.budget);
-
-    best_costs[start_index] = Some(0);
 
     if TRACK_DIAGNOSTICS {
         diagnostics.frontier_pushes = 1;
@@ -206,7 +206,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             diagnostics.frontier_pops += 1;
         }
 
-        if best_costs[entry.index] != Some(entry.cost_so_far) {
+        if best_costs[entry.index] != entry.cost_so_far {
             if TRACK_DIAGNOSTICS {
                 diagnostics.stale_pops_skipped += 1;
                 if let Some(goal_cost) = diagnostics.goal_first_discovery_path_cost {
@@ -317,17 +317,17 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
                 continue;
             };
-            let was_unseen = best_costs[neighbor_index].is_none();
+            let was_unseen = parents[neighbor_index] == UNSEEN;
 
-            if best_costs[neighbor_index].is_some_and(|best_cost| next_cost >= best_cost) {
+            if !was_unseen && next_cost >= best_costs[neighbor_index] {
                 continue;
             }
 
             let heuristic_cost = manhattan_distance(neighbor, request.goal);
             let estimated_total_cost = next_cost.saturating_add(heuristic_cost);
 
-            best_costs[neighbor_index] = Some(next_cost);
-            parents[neighbor_index] = Some(entry.index);
+            best_costs[neighbor_index] = next_cost;
+            parents[neighbor_index] = entry.index;
             let first_goal_discovery = TRACK_DIAGNOSTICS
                 && neighbor_index == goal_index
                 && diagnostics.goal_first_discovery_visited_nodes.is_none();
@@ -399,7 +399,8 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         }
     }
 
-    let result = if let Some(goal_cost) = best_costs[goal_index] {
+    let result = if parents[goal_index] != UNSEEN {
+        let goal_cost = best_costs[goal_index];
         if let Some(histogram) = popped_by_estimated_total_cost {
             diagnostics.goal_cost_plateau_pops = histogram.get(&goal_cost).copied().unwrap_or(0);
         }
@@ -441,26 +442,6 @@ impl PartialOrd for FrontierEntry {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
-}
-
-fn reconstruct_path(
-    grid: &Grid,
-    parents: &[Option<usize>],
-    start_index: usize,
-    goal_index: usize,
-    total_cost: usize,
-) -> Path {
-    let mut current_index = goal_index;
-    let mut steps = vec![grid.point_from_index(goal_index)];
-
-    while current_index != start_index {
-        current_index =
-            parents[current_index].expect("a discovered goal must have a complete parent chain");
-        steps.push(grid.point_from_index(current_index));
-    }
-
-    steps.reverse();
-    Path::from_steps_with_cost(steps, total_cost).expect("path contains at least one point")
 }
 
 fn reverse_cost_map_from_goal(grid: &Grid, goal: Point) -> Vec<Option<usize>> {

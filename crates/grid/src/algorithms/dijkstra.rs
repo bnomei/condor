@@ -18,7 +18,7 @@
 //! ```
 use std::{cmp::Ordering, collections::BinaryHeap};
 
-use super::UNSEEN;
+use super::{UNSEEN, reconstruct_path};
 use crate::{
     grid::Grid,
     path::Path,
@@ -129,25 +129,6 @@ impl PartialOrd for FrontierEntry {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
-}
-
-fn reconstruct_path(
-    grid: &Grid,
-    parents: &[usize],
-    start_index: usize,
-    goal_index: usize,
-    total_cost: usize,
-) -> Path {
-    let mut current_index = goal_index;
-    let mut steps = vec![grid.point_from_index(goal_index)];
-
-    while current_index != start_index {
-        current_index = parents[current_index];
-        steps.push(grid.point_from_index(current_index));
-    }
-
-    steps.reverse();
-    Path::from_steps_with_cost(steps, total_cost).expect("path contains at least one point")
 }
 
 #[cfg(test)]
