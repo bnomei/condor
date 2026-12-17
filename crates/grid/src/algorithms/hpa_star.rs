@@ -115,30 +115,12 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
         }
 
-        for cy in 0..=((height - 1) / self.cluster_size) {
-            for cx in 0..=((width - 1) / self.cluster_size) {
-                let cluster_entrances: Vec<Point> = abstract_graph
-                    .nodes
-                    .keys()
-                    .filter(|p| p.x / self.cluster_size == cx && p.y / self.cluster_size == cy)
-                    .copied()
-                    .collect();
-
-                for i in 0..cluster_entrances.len() {
-                    for j in (i + 1)..cluster_entrances.len() {
-                        let start = cluster_entrances[i];
-                        let end = cluster_entrances[j];
-                        if let Some(path) =
-                            intra_cluster_search(grid, start, end, self.cluster_size)
-                        {
-                            abstract_graph.add_edge(start, end, path.cost(), path.steps().to_vec());
-                        }
-                    }
-                }
+        let entrances_by_cluster = index_entrances_by_cluster(&abstract_graph, self.cluster_size);
+        for entrances in entrances_by_cluster.values() {
+            for (i, &start) in entrances.iter().enumerate() {
+                abstract_graph.connect_cluster(grid, self.cluster_size, start, &entrances[i + 1..]);
             }
         }
-
-        let entrances_by_cluster = index_entrances_by_cluster(&abstract_graph, self.cluster_size);
 
         Ok(PreparedHPAStar {
             grid: grid.clone(),
@@ -247,7 +229,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
         }
 
         // Query attaches start/goal with per-request edges only (no abstract-graph clone).
-        let mut temp_edges: BTreeMap<Point, Vec<AbstractEdge>> = BTreeMap::new();
+        let mut temp_edges = AbstractGraph::new();
 
         for &p in &[request.start, request.goal] {
             let cx = p.x / self.cluster_size;
@@ -258,31 +240,17 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
                 .map(Vec::as_slice)
                 .unwrap_or(&[]);
 
-            for &entrance in cluster_entrances {
-                if let Some(path) = intra_cluster_search(&self.grid, p, entrance, self.cluster_size)
-                {
-                    add_temp_edge(
-                        &mut temp_edges,
-                        p,
-                        entrance,
-                        path.cost(),
-                        path.steps().to_vec(),
-                    );
-                }
-            }
+            temp_edges.connect_cluster(&self.grid, self.cluster_size, p, cluster_entrances);
         }
 
         if request.start.x / self.cluster_size == request.goal.x / self.cluster_size
             && request.start.y / self.cluster_size == request.goal.y / self.cluster_size
-            && let Some(path) =
-                intra_cluster_search(&self.grid, request.start, request.goal, self.cluster_size)
         {
-            add_temp_edge(
-                &mut temp_edges,
+            temp_edges.connect_cluster(
+                &self.grid,
+                self.cluster_size,
                 request.start,
-                request.goal,
-                path.cost(),
-                path.steps().to_vec(),
+                &[request.goal],
             );
         }
 
@@ -316,7 +284,8 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
         let mut concrete_steps = Vec::new();
         concrete_steps.push(request.start);
         for (u, v) in abstract_path {
-            let edge_path = temp_edge_path(&temp_edges, u, v)
+            let edge_path = temp_edges
+                .get_edge_path(u, v)
                 .or_else(|| self.abstract_graph.get_edge_path(u, v))
                 .expect("abstract parent edge must exist in base or temp edges");
             // Each stored edge path includes both endpoints; skip the join vertex.
@@ -394,43 +363,48 @@ impl AbstractGraph {
             .find(|e| e.to == to)
             .map(|e| e.path.as_slice())
     }
-}
 
-fn intra_cluster_search(
-    grid: &Grid,
-    start: Point,
-    goal: Point,
-    cluster_size: usize,
-) -> Option<Path> {
-    let cx = start.x / cluster_size;
-    let cy = start.y / cluster_size;
+    fn connect_cluster(&mut self, grid: &Grid, cluster_size: usize, start: Point, goals: &[Point]) {
+        if goals.is_empty() {
+            return;
+        }
+        let cx = start.x / cluster_size;
+        let cy = start.y / cluster_size;
 
-    let mut frontier = VecDeque::from([start]);
-    let mut parents = BTreeMap::from([(start, None)]);
+        let mut frontier = VecDeque::from([start]);
+        let mut parents = BTreeMap::from([(start, None)]);
 
-    while let Some(curr) = frontier.pop_front() {
-        if curr == goal {
-            let mut steps = Vec::new();
-            let mut c = Some(curr);
-            while let Some(p) = c {
-                steps.push(p);
-                c = parents[&p];
+        while let Some(curr) = frontier.pop_front() {
+            if goals == [curr] {
+                break;
+            }
+
+            for next in grid.neighbors4(curr) {
+                if next.x / cluster_size == cx
+                    && next.y / cluster_size == cy
+                    && let std::collections::btree_map::Entry::Vacant(e) = parents.entry(next)
+                {
+                    e.insert(Some(curr));
+                    frontier.push_back(next);
+                }
+            }
+        }
+        // Every destination shares the same BFS tree. Insert in entrance order,
+        // not discovery order, to retain the abstract heap's tie breaks.
+        for &goal in goals {
+            if !parents.contains_key(&goal) {
+                continue;
+            }
+            let mut steps = vec![goal];
+            let mut current = goal;
+            while let Some(parent) = parents[&current] {
+                steps.push(parent);
+                current = parent;
             }
             steps.reverse();
-            return Some(Path::from_steps(steps).expect("path contains at least one point"));
-        }
-
-        for next in grid.neighbors4(curr) {
-            if next.x / cluster_size == cx
-                && next.y / cluster_size == cy
-                && let std::collections::btree_map::Entry::Vacant(e) = parents.entry(next)
-            {
-                e.insert(Some(curr));
-                frontier.push_back(next);
-            }
+            self.add_edge(start, goal, steps.len() - 1, steps);
         }
     }
-    None
 }
 
 fn index_entrances_by_cluster(
@@ -447,42 +421,9 @@ fn index_entrances_by_cluster(
     by_cluster
 }
 
-fn add_temp_edge(
-    temp_edges: &mut BTreeMap<Point, Vec<AbstractEdge>>,
-    from: Point,
-    to: Point,
-    cost: usize,
-    path: Vec<Point>,
-) {
-    temp_edges.entry(from).or_default().push(AbstractEdge {
-        to,
-        cost,
-        path: path.clone(),
-    });
-    let mut rev_path = path;
-    rev_path.reverse();
-    temp_edges.entry(to).or_default().push(AbstractEdge {
-        to: from,
-        cost,
-        path: rev_path,
-    });
-}
-
-fn temp_edge_path(
-    temp_edges: &BTreeMap<Point, Vec<AbstractEdge>>,
-    from: Point,
-    to: Point,
-) -> Option<&[Point]> {
-    temp_edges
-        .get(&from)?
-        .iter()
-        .find(|e| e.to == to)
-        .map(|e| e.path.as_slice())
-}
-
 fn abstract_search(
     graph: &AbstractGraph,
-    temp_edges: &BTreeMap<Point, Vec<AbstractEdge>>,
+    temp_edges: &AbstractGraph,
     start: Point,
     goal: Point,
     watch: &crate::search::BudgetWatch,
@@ -516,6 +457,7 @@ fn abstract_search(
             .map(Vec::as_slice)
             .unwrap_or(&[]);
         let temp = temp_edges
+            .nodes
             .get(&entry.point)
             .map(Vec::as_slice)
             .unwrap_or(&[]);
