@@ -18,10 +18,11 @@
 //! ```
 use std::{cmp::Ordering, collections::BinaryHeap};
 
-use super::{UNSEEN, reconstruct_path};
+use super::bfs::{Parent, append_ancestors};
 use crate::{
     grid::Grid,
     path::Path,
+    point::Point,
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
@@ -66,16 +67,20 @@ impl Pathfinder for Dijkstra {
             cost_so_far: 0,
             index: start_index,
         }]);
-        let mut parents = vec![UNSEEN; grid.cell_count()];
-        parents[start_index] = start_index;
+        let mut parents = vec![Parent::Unseen; grid.cell_count()];
+        parents[start_index] = Parent::Root;
         let mut visited_nodes = 0usize;
         let watch = BudgetWatch::start(request.budget);
 
         while let Some(entry) = frontier.pop() {
             visited_nodes += 1;
             if entry.index == goal_index {
+                let mut steps = vec![request.goal];
+                append_ancestors(grid, &parents, goal_index, &mut steps);
+                steps.reverse();
                 return crate::search::found(
-                    reconstruct_path(grid, &parents, start_index, goal_index, entry.cost_so_far),
+                    Path::from_steps_with_cost(steps, entry.cost_so_far)
+                        .expect("path contains at least one point"),
                     visited_nodes,
                 );
             }
@@ -86,26 +91,42 @@ impl Pathfinder for Dijkstra {
                 return Err(crate::search::budget_error(reason));
             }
 
-            let current = grid.point_from_index(entry.index);
-            grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
+            let mut visit = |neighbor, neighbor_index: usize, backstep| {
                 // All incoming edges charge the same destination cost. The first
                 // predecessor popped is the cheapest, so no later one can improve it.
-                if parents[neighbor_index] != UNSEEN {
+                if parents[neighbor_index] != Parent::Unseen {
                     return;
                 }
-                let edge_cost = grid
-                    .traversal_cost(neighbor)
-                    .expect("walkable neighbors must have a traversal cost");
+                let Some(edge_cost) = grid.traversal_cost(neighbor) else {
+                    return;
+                };
                 let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
                     return;
                 };
 
-                parents[neighbor_index] = entry.index;
+                parents[neighbor_index] = backstep;
                 frontier.push(FrontierEntry {
                     cost_so_far: next_cost,
                     index: neighbor_index,
                 });
-            });
+            };
+            let Point { x, y } = grid.point_from_index(entry.index);
+            if x > 0 {
+                visit(Point::new(x - 1, y), entry.index - 1, Parent::Right);
+            }
+            if x + 1 < grid.width() {
+                visit(Point::new(x + 1, y), entry.index + 1, Parent::Left);
+            }
+            if y > 0 {
+                visit(
+                    Point::new(x, y - 1),
+                    entry.index - grid.width(),
+                    Parent::Down,
+                );
+            }
+            if y + 1 < grid.height() {
+                visit(Point::new(x, y + 1), entry.index + grid.width(), Parent::Up);
+            }
         }
 
         crate::search::not_found(visited_nodes)
