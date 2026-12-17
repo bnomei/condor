@@ -227,28 +227,23 @@ impl NavmeshCell {
     /// Inclusive membership: interior points and boundary edges (including vertices) count.
     #[must_use]
     pub fn contains_point_inclusive(&self, point: Point2) -> bool {
-        if polygon_edges(&self.vertices).any(|(start, end)| point_on_segment(point, start, end)) {
-            return true;
-        }
-
+        let mut inside = true;
         let mut reference_sign = 0.0_f64;
         for (start, end) in polygon_edges(&self.vertices) {
             let sign = orientation(start, end, point);
             if sign.abs() <= EPSILON {
-                continue;
-            }
-
-            if reference_sign.abs() <= EPSILON {
+                if in_segment_bounds(point, start, end) {
+                    return true;
+                }
+            } else if reference_sign == 0.0 {
                 reference_sign = sign;
-                continue;
-            }
-
-            if sign.signum() != reference_sign.signum() {
-                return false;
+            } else if sign.signum() != reference_sign.signum() {
+                // A later edge can still contain the point within boundary tolerance.
+                inside = false;
             }
         }
 
-        true
+        inside
     }
 
     /// Whether both endpoints of a portal segment lie on a single cell boundary edge.
@@ -1329,8 +1324,11 @@ fn proper_intersection_parameter(
 }
 
 fn point_on_segment(point: Point2, start: Point2, end: Point2) -> bool {
-    orientation(start, end, point).abs() <= EPSILON
-        && point.x >= start.x.min(end.x) - EPSILON
+    orientation(start, end, point).abs() <= EPSILON && in_segment_bounds(point, start, end)
+}
+
+fn in_segment_bounds(point: Point2, start: Point2, end: Point2) -> bool {
+    point.x >= start.x.min(end.x) - EPSILON
         && point.x <= start.x.max(end.x) + EPSILON
         && point.y >= start.y.min(end.y) - EPSILON
         && point.y <= start.y.max(end.y) + EPSILON
@@ -1424,6 +1422,10 @@ mod tests {
             }],
         );
         navmesh.validate().expect("valid mesh");
+        // The right edge excludes both points, but the top edge includes the nearer one.
+        let left = &navmesh.cells()[0];
+        assert!(left.contains_point_inclusive(Point2::new(2.0 + 0.75e-9, 2.0)));
+        assert!(!left.contains_point_inclusive(Point2::new(2.0 + 2e-9, 2.0)));
         assert!(matches!(
             navmesh.query(NavmeshQuery::new(
                 Point2::new(1.0, 1.0),
