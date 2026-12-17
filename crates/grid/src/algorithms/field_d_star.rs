@@ -150,47 +150,34 @@ fn shortest_interpolated_path(
     let nodes = candidate_nodes(grid, request);
     let goal_index = 1;
 
-    let mut distances = vec![f64::INFINITY; nodes.len()];
     let mut parents = vec![None; nodes.len()];
-    let mut visited = vec![false; nodes.len()];
-    let mut visited_nodes = 0;
-
-    distances[0] = 0.0;
-
-    loop {
-        let current = next_unvisited_node(&distances, &visited)?;
-        if !distances[current].is_finite() {
-            break;
-        }
-
-        visited[current] = true;
-        visited_nodes += 1;
-
-        if current == goal_index {
-            break;
-        }
-
-        for neighbor in 0..nodes.len() {
-            if neighbor == current || visited[neighbor] {
-                continue;
-            }
-
-            let Some(step_cost) = candidate_step_cost(grid, &nodes, current, neighbor, cost_model)
+    let mut pending: Vec<_> = (1..nodes.len()).map(|i| (i, f64::INFINITY)).collect();
+    let (mut current, mut current_cost) = (0, 0.0);
+    while current != goal_index {
+        for (neighbor, distance) in &mut pending {
+            let Some(step_cost) = candidate_step_cost(grid, &nodes, current, *neighbor, cost_model)
             else {
                 continue;
             };
-
-            let candidate_cost = distances[current] + step_cost;
-            if candidate_cost + EPSILON < distances[neighbor] {
-                distances[neighbor] = candidate_cost;
-                parents[neighbor] = Some(current);
+            let candidate_cost = current_cost + step_cost;
+            if candidate_cost + EPSILON < *distance {
+                *distance = candidate_cost;
+                parents[*neighbor] = Some(current);
             }
         }
-    }
 
-    if !distances[goal_index].is_finite() {
-        return None;
+        // Keep the remaining nodes in index order for epsilon ties.
+        let mut next = None;
+        let mut best_cost = f64::INFINITY;
+        for (index, &(_, cost)) in pending.iter().enumerate() {
+            if cost + EPSILON < best_cost {
+                next = Some(index);
+                best_cost = cost;
+            }
+        }
+        (current, current_cost) = pending.remove(next?);
     }
+    let visited_nodes = nodes.len() - pending.len();
 
     let mut path_points = vec![nodes[goal_index]];
     let mut cursor = goal_index;
@@ -252,21 +239,6 @@ fn edge_anchors_endpoint_to_its_cell(
 
 fn containing_cell_center(point: Point2) -> Point2 {
     Point2::new(point.x.floor() + 0.5, point.y.floor() + 0.5)
-}
-
-fn next_unvisited_node(distances: &[f64], visited: &[bool]) -> Option<usize> {
-    let mut best_index = None;
-    let mut best_cost = f64::INFINITY;
-
-    for (index, cost) in distances.iter().copied().enumerate() {
-        if visited[index] || cost + EPSILON >= best_cost {
-            continue;
-        }
-        best_cost = cost;
-        best_index = Some(index);
-    }
-
-    best_index
 }
 
 fn candidate_nodes(grid: &Grid, request: InterpolatedSearchRequest) -> Vec<Point2> {
