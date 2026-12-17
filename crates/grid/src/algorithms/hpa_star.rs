@@ -64,53 +64,28 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
         let width = grid.width();
         let height = grid.height();
 
+        // Keep every walkable crossing. Sampling long openings loses shortest
+        // paths through warehouse aisles and across open fields.
         for y in (0..height).step_by(self.cluster_size) {
             for x in (0..width).step_by(self.cluster_size) {
-                if x + self.cluster_size < width {
-                    let x_left = x + self.cluster_size - 1;
-                    let x_right = x + self.cluster_size;
-                    let y_max = (y + self.cluster_size).min(height);
-
-                    let mut current_run = Vec::new();
-                    for yi in y..y_max {
-                        let p_left = Point::new(x_left, yi);
-                        let p_right = Point::new(x_right, yi);
-                        if grid.is_walkable(p_left) && grid.is_walkable(p_right) {
-                            current_run.push(yi);
-                        } else if !current_run.is_empty() {
-                            add_entrances(&mut abstract_graph, x_left, x_right, &current_run, true);
-                            current_run.clear();
+                let right = (x + self.cluster_size).min(width);
+                let bottom = (y + self.cluster_size).min(height);
+                if right < width {
+                    for row in y..bottom {
+                        let a = Point::new(right - 1, row);
+                        let b = Point::new(right, row);
+                        if grid.is_walkable(a) && grid.is_walkable(b) {
+                            abstract_graph.add_edge([a, b]);
                         }
-                    }
-                    if !current_run.is_empty() {
-                        add_entrances(&mut abstract_graph, x_left, x_right, &current_run, true);
                     }
                 }
-
-                if y + self.cluster_size < height {
-                    let y_top = y + self.cluster_size - 1;
-                    let y_bottom = y + self.cluster_size;
-                    let x_max = (x + self.cluster_size).min(width);
-
-                    let mut current_run = Vec::new();
-                    for xi in x..x_max {
-                        let p_top = Point::new(xi, y_top);
-                        let p_bottom = Point::new(xi, y_bottom);
-                        if grid.is_walkable(p_top) && grid.is_walkable(p_bottom) {
-                            current_run.push(xi);
-                        } else if !current_run.is_empty() {
-                            add_entrances(
-                                &mut abstract_graph,
-                                y_top,
-                                y_bottom,
-                                &current_run,
-                                false,
-                            );
-                            current_run.clear();
+                if bottom < height {
+                    for col in x..right {
+                        let a = Point::new(col, bottom - 1);
+                        let b = Point::new(col, bottom);
+                        if grid.is_walkable(a) && grid.is_walkable(b) {
+                            abstract_graph.add_edge([a, b]);
                         }
-                    }
-                    if !current_run.is_empty() {
-                        add_entrances(&mut abstract_graph, y_top, y_bottom, &current_run, false);
                     }
                 }
             }
@@ -163,38 +138,6 @@ fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), HierarchicalGridBui
     }
 
     Ok(())
-}
-
-fn add_entrances(
-    graph: &mut AbstractGraph,
-    coord1: usize,
-    coord2: usize,
-    run: &[usize],
-    vertical: bool,
-) {
-    if run.is_empty() {
-        return;
-    }
-
-    let points = entrance_sample_indices(run);
-
-    for r in points {
-        let (p1, p2) = if vertical {
-            (Point::new(coord1, r), Point::new(coord2, r))
-        } else {
-            (Point::new(r, coord1), Point::new(r, coord2))
-        };
-        graph.add_edge([p1, p2]);
-    }
-}
-
-/// Sample entrance positions along an opening run (values already sorted).
-///
-/// Condor's unit-cost 4-way HPA\* v0 materializes **all** border cells of each
-/// contiguous opening. Sparse sampling (ends-only / every-k) caused multi-hop
-/// suboptimality on warehouse aisles and open-field-128 story maps.
-fn entrance_sample_indices(run: &[usize]) -> Vec<usize> {
-    run.to_vec()
 }
 
 /// Prepared HPA* map implementing hierarchical and preprocessed search contracts.
