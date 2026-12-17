@@ -21,6 +21,8 @@ use crate::{
 #[derive(Debug, Default, Clone, Copy)]
 pub struct BidirectionalBfs;
 
+const UNSEEN: usize = usize::MAX;
+
 impl Pathfinder for BidirectionalBfs {
     fn name(&self) -> &'static str {
         "bidirectional-bfs"
@@ -52,37 +54,29 @@ impl Pathfinder for BidirectionalBfs {
 
         let mut start_frontier = VecDeque::from([start_index]);
         let mut goal_frontier = VecDeque::from([goal_index]);
-        let mut distances_from_start = vec![None; grid.cell_count()];
-        let mut distances_from_goal = vec![None; grid.cell_count()];
-        let mut parents_from_start = vec![None; grid.cell_count()];
-        let mut parents_from_goal = vec![None; grid.cell_count()];
-        let mut settled_any = vec![false; grid.cell_count()];
+        let mut parents_from_start = vec![UNSEEN; grid.cell_count()];
+        let mut parents_from_goal = vec![UNSEEN; grid.cell_count()];
+        parents_from_start[start_index] = start_index;
+        parents_from_goal[goal_index] = goal_index;
         let mut visited_nodes = 0;
         let mut expand_from_start = true;
         let watch = BudgetWatch::start(request.budget);
-
-        distances_from_start[start_index] = Some(0);
-        distances_from_goal[goal_index] = Some(0);
 
         while !start_frontier.is_empty() && !goal_frontier.is_empty() {
             let meeting = if expand_from_start {
                 expand_frontier(
                     grid,
                     &mut start_frontier,
-                    &mut distances_from_start,
-                    &distances_from_goal,
                     &mut parents_from_start,
-                    &mut settled_any,
+                    &parents_from_goal,
                     &mut visited_nodes,
                 )
             } else {
                 expand_frontier(
                     grid,
                     &mut goal_frontier,
-                    &mut distances_from_goal,
-                    &distances_from_start,
                     &mut parents_from_goal,
-                    &mut settled_any,
+                    &parents_from_start,
                     &mut visited_nodes,
                 )
             };
@@ -112,85 +106,47 @@ impl Pathfinder for BidirectionalBfs {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct MeetingCandidate {
-    index: usize,
-    total_cost: usize,
-}
-
 fn expand_frontier(
     grid: &Grid,
     frontier: &mut VecDeque<usize>,
-    distances: &mut [Option<usize>],
-    other_distances: &[Option<usize>],
-    parents: &mut [Option<usize>],
-    settled_any: &mut [bool],
+    parents: &mut [usize],
+    other_parents: &[usize],
     visited_nodes: &mut usize,
 ) -> Option<usize> {
+    // The two discovered sets are disjoint until the first meeting layer.
     let layer_len = frontier.len();
-    let mut best_meeting = None;
+    *visited_nodes += layer_len;
+    let mut best_meeting = UNSEEN;
 
     for _ in 0..layer_len {
         let current_index = frontier
             .pop_front()
             .expect("frontier layer length must match queued entries");
 
-        if !settled_any[current_index] {
-            settled_any[current_index] = true;
-            *visited_nodes += 1;
-        }
-
-        let current_distance =
-            distances[current_index].expect("queued nodes must have a known distance");
-        if let Some(other_distance) = other_distances[current_index] {
-            update_meeting_candidate(
-                &mut best_meeting,
-                current_index,
-                current_distance + other_distance,
-            );
-        }
-
         let current = grid.point_from_index(current_index);
         grid.for_each_neighbor4(current, |_, neighbor_index| {
-            if distances[neighbor_index].is_some() {
+            if parents[neighbor_index] != UNSEEN {
                 return;
             }
 
-            let next_distance = current_distance + 1;
-            distances[neighbor_index] = Some(next_distance);
-            parents[neighbor_index] = Some(current_index);
+            parents[neighbor_index] = current_index;
             frontier.push_back(neighbor_index);
 
-            if let Some(other_distance) = other_distances[neighbor_index] {
-                update_meeting_candidate(
-                    &mut best_meeting,
-                    neighbor_index,
-                    next_distance + other_distance,
-                );
+            // An already expanded opposite node would have discovered `current`
+            // earlier. All meetings therefore hit the same opposite layer and tie.
+            if other_parents[neighbor_index] != UNSEEN {
+                best_meeting = best_meeting.min(neighbor_index);
             }
         });
     }
 
-    best_meeting.map(|candidate| candidate.index)
-}
-
-fn update_meeting_candidate(
-    best_meeting: &mut Option<MeetingCandidate>,
-    index: usize,
-    total_cost: usize,
-) {
-    let should_replace = best_meeting
-        .is_none_or(|current| (total_cost, index) < (current.total_cost, current.index));
-
-    if should_replace {
-        *best_meeting = Some(MeetingCandidate { index, total_cost });
-    }
+    (best_meeting != UNSEEN).then_some(best_meeting)
 }
 
 fn reconstruct_path(
     grid: &Grid,
-    parents_from_start: &[Option<usize>],
-    parents_from_goal: &[Option<usize>],
+    parents_from_start: &[usize],
+    parents_from_goal: &[usize],
     start_index: usize,
     goal_index: usize,
     meeting_index: usize,
@@ -199,16 +155,14 @@ fn reconstruct_path(
 
     let mut current_index = meeting_index;
     while current_index != start_index {
-        current_index = parents_from_start[current_index]
-            .expect("meeting node must have a complete start-side parent chain");
+        current_index = parents_from_start[current_index];
         steps.push(grid.point_from_index(current_index));
     }
     steps.reverse();
 
     current_index = meeting_index;
     while current_index != goal_index {
-        current_index = parents_from_goal[current_index]
-            .expect("meeting node must have a complete goal-side parent chain");
+        current_index = parents_from_goal[current_index];
         steps.push(grid.point_from_index(current_index));
     }
 
@@ -223,6 +177,17 @@ mod tests {
         point::Point,
         search::{Pathfinder, SearchRequest},
     };
+
+    #[test]
+    fn finishes_the_meeting_layer_and_breaks_ties_by_index() {
+        let grid = Grid::new(3, 3).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
+        let result = BidirectionalBfs.search(&grid, request).unwrap();
+
+        // The goal side encounters (0, 2) first and (2, 0) last.
+        assert_eq!(result.path().unwrap().steps()[2], Point::new(2, 0));
+        assert_eq!(result.stats().visited_nodes, 6);
+    }
 
     #[test]
     fn finds_a_shortest_path_through_the_only_gap() {
