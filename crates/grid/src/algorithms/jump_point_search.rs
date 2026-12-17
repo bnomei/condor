@@ -194,7 +194,9 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             break;
         }
 
-        if let Err(reason) = watch.check(visited_nodes) {
+        if watch.has_limits()
+            && let Err(reason) = watch.check(visited_nodes)
+        {
             return SearchExecution {
                 result: Err(crate::search::budget_error(reason)),
                 diagnostics,
