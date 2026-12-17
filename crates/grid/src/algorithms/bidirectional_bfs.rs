@@ -6,8 +6,6 @@
 //! [`super::bfs::Bfs`] for the simpler one-frontier unweighted baseline, or
 //! [`super::astar::AStar`] when cell costs vary.
 
-use std::collections::VecDeque;
-
 use super::UNSEEN;
 use crate::{
     grid::Grid,
@@ -51,8 +49,9 @@ impl Pathfinder for BidirectionalBfs {
             );
         }
 
-        let mut start_frontier = VecDeque::from([start_index]);
-        let mut goal_frontier = VecDeque::from([goal_index]);
+        let mut start_frontier = vec![start_index];
+        let mut goal_frontier = vec![goal_index];
+        let mut next = Vec::new();
         let mut parents_from_start = vec![UNSEEN; grid.cell_count()];
         let mut parents_from_goal = vec![UNSEEN; grid.cell_count()];
         parents_from_start[start_index] = start_index;
@@ -66,6 +65,7 @@ impl Pathfinder for BidirectionalBfs {
                 expand_frontier(
                     grid,
                     &mut start_frontier,
+                    &mut next,
                     &mut parents_from_start,
                     &parents_from_goal,
                     &mut visited_nodes,
@@ -74,6 +74,7 @@ impl Pathfinder for BidirectionalBfs {
                 expand_frontier(
                     grid,
                     &mut goal_frontier,
+                    &mut next,
                     &mut parents_from_goal,
                     &parents_from_start,
                     &mut visited_nodes,
@@ -107,21 +108,18 @@ impl Pathfinder for BidirectionalBfs {
 
 fn expand_frontier(
     grid: &Grid,
-    frontier: &mut VecDeque<usize>,
+    frontier: &mut Vec<usize>,
+    next: &mut Vec<usize>,
     parents: &mut [usize],
     other_parents: &[usize],
     visited_nodes: &mut usize,
 ) -> Option<usize> {
     // The two discovered sets are disjoint until the first meeting layer.
-    let layer_len = frontier.len();
-    *visited_nodes += layer_len;
+    *visited_nodes += frontier.len();
     let mut best_meeting = UNSEEN;
 
-    for _ in 0..layer_len {
-        let current_index = frontier
-            .pop_front()
-            .expect("frontier layer length must match queued entries");
-
+    next.clear();
+    for &current_index in frontier.iter() {
         let current = grid.point_from_index(current_index);
         grid.for_each_neighbor4(current, |_, neighbor_index| {
             if parents[neighbor_index] != UNSEEN {
@@ -129,7 +127,7 @@ fn expand_frontier(
             }
 
             parents[neighbor_index] = current_index;
-            frontier.push_back(neighbor_index);
+            next.push(neighbor_index);
 
             // An already expanded opposite node would have discovered `current`
             // earlier. All meetings therefore hit the same opposite layer and tie.
@@ -138,6 +136,7 @@ fn expand_frontier(
             }
         });
     }
+    std::mem::swap(frontier, next);
 
     (best_meeting != UNSEEN).then_some(best_meeting)
 }
