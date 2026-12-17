@@ -470,6 +470,15 @@ fn append_intersection_parameters(
     b_end: Point2,
     parameters: &mut Vec<f64>,
 ) {
+    if let Some(crosses) = strict_crossing(a_start, a_end, b_start, b_end) {
+        if crosses {
+            parameters.extend(proper_intersection_parameter(
+                a_start, a_end, b_start, b_end,
+            ));
+        }
+        return;
+    }
+
     let mut hits = [0.0; 4];
     let mut count = 0;
     for point in [a_start, a_end, b_start, b_end] {
@@ -477,13 +486,6 @@ fn append_intersection_parameters(
             hits[count] = segment_parameter(point, a_start, a_end);
             count += 1;
         }
-    }
-
-    if count == 0 {
-        parameters.extend(proper_intersection_parameter(
-            a_start, a_end, b_start, b_end,
-        ));
-        return;
     }
 
     // Epsilon equality is nontransitive. Merge this edge's hits before the global merge.
@@ -519,17 +521,6 @@ fn proper_intersection_parameter(
     b_start: Point2,
     b_end: Point2,
 ) -> Option<f64> {
-    let o1 = orientation(a_start, a_end, b_start);
-    let o2 = orientation(a_start, a_end, b_end);
-    let o3 = orientation(b_start, b_end, a_start);
-    let o4 = orientation(b_start, b_end, a_end);
-
-    let properly_crosses = (o1 > EPSILON && o2 < -EPSILON || o1 < -EPSILON && o2 > EPSILON)
-        && (o3 > EPSILON && o4 < -EPSILON || o3 < -EPSILON && o4 > EPSILON);
-    if !properly_crosses {
-        return None;
-    }
-
     let a_dx = a_end.x - a_start.x;
     let a_dy = a_end.y - a_start.y;
     let b_dx = b_end.x - b_start.x;
@@ -650,21 +641,28 @@ fn edges_are_adjacent(first_index: usize, second_index: usize, edge_count: usize
 }
 
 fn segments_intersect(a_start: Point2, a_end: Point2, b_start: Point2, b_end: Point2) -> bool {
-    let a_start_on_b = point_on_segment(a_start, b_start, b_end);
-    let a_end_on_b = point_on_segment(a_end, b_start, b_end);
-    let b_start_on_a = point_on_segment(b_start, a_start, a_end);
-    let b_end_on_a = point_on_segment(b_end, a_start, a_end);
-    if a_start_on_b || a_end_on_b || b_start_on_a || b_end_on_a {
-        return true;
-    }
+    strict_crossing(a_start, a_end, b_start, b_end).unwrap_or_else(|| {
+        point_on_segment(a_start, b_start, b_end)
+            || point_on_segment(a_end, b_start, b_end)
+            || point_on_segment(b_start, a_start, a_end)
+            || point_on_segment(b_end, a_start, a_end)
+    })
+}
 
+// Near-collinear endpoints need the full contact test, including segment bounds.
+fn strict_crossing(a_start: Point2, a_end: Point2, b_start: Point2, b_end: Point2) -> Option<bool> {
     let o1 = orientation(a_start, a_end, b_start);
     let o2 = orientation(a_start, a_end, b_end);
     let o3 = orientation(b_start, b_end, a_start);
     let o4 = orientation(b_start, b_end, a_end);
 
-    (o1 > EPSILON && o2 < -EPSILON || o1 < -EPSILON && o2 > EPSILON)
-        && (o3 > EPSILON && o4 < -EPSILON || o3 < -EPSILON && o4 > EPSILON)
+    [o1, o2, o3, o4]
+        .iter()
+        .all(|o| o.abs() > EPSILON)
+        .then_some(
+            o1.is_sign_positive() != o2.is_sign_positive()
+                && o3.is_sign_positive() != o4.is_sign_positive(),
+        )
 }
 
 fn orientation(start: Point2, end: Point2, point: Point2) -> f64 {
