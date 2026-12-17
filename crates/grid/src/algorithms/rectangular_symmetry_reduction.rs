@@ -61,8 +61,6 @@ impl Pathfinder for RectangularSymmetryReduction {
         let Some(goal_room_id) = decomposition.room_id(goal_index) else {
             return crate::search::not_found(0);
         };
-        let start_room = decomposition.room(start_room_id);
-        let goal_room = decomposition.room(goal_room_id);
 
         if start_room_id == goal_room_id {
             let steps = direct_room_path(request.start, request.goal);
@@ -76,33 +74,10 @@ impl Pathfinder for RectangularSymmetryReduction {
             );
         }
 
-        let start_is_inserted = !start_room.is_kept(request.start);
-        let goal_is_inserted = !goal_room.is_kept(request.goal);
-        let endpoints = SearchEndpoints {
-            start: request.start,
-            start_index,
-            start_is_inserted,
-            goal: request.goal,
-            goal_index,
-            goal_is_inserted,
-        };
-        let start_adapter = SpecialAdapter::new(
-            grid,
-            &decomposition,
-            endpoints.start,
-            endpoints.start_index,
-            endpoints.start_is_inserted,
-        );
-        let goal_adapter = SpecialAdapter::new(
-            grid,
-            &decomposition,
-            endpoints.goal,
-            endpoints.goal_index,
-            endpoints.goal_is_inserted,
-        );
-        let adapters = EndpointAdapters {
-            start: start_adapter.as_ref(),
-            goal: goal_adapter.as_ref(),
+        let goal = SearchGoal {
+            point: request.goal,
+            index: goal_index,
+            interior_room: (decomposition.side_mask(goal_index) == 0).then_some(goal_room_id),
         };
         let mut frontier = BinaryHeap::from([FrontierEntry {
             estimated_total_cost: manhattan_distance(request.start, request.goal),
@@ -135,8 +110,7 @@ impl Pathfinder for RectangularSymmetryReduction {
                 &decomposition,
                 entry.index,
                 parents[entry.index],
-                endpoints,
-                adapters,
+                goal,
                 |target_index, edge_cost| {
                     let next_cost = entry.cost_so_far + edge_cost;
                     if next_cost >= best_costs[target_index] {
@@ -175,103 +149,10 @@ struct FrontierEntry {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct SearchEndpoints {
-    start: Point,
-    start_index: usize,
-    start_is_inserted: bool,
-    goal: Point,
-    goal_index: usize,
-    goal_is_inserted: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct EndpointAdapters<'a> {
-    start: Option<&'a SpecialAdapter>,
-    goal: Option<&'a SpecialAdapter>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct SpecialAdapter {
-    room_id: usize,
-    special: Point,
-    special_index: usize,
-    forward_targets: [(usize, usize); 4],
-    forward_len: usize,
-    back_connectors: [usize; 4],
-    back_len: usize,
-}
-
-impl SpecialAdapter {
-    fn new(
-        grid: &Grid,
-        decomposition: &RoomDecomposition,
-        special: Point,
-        special_index: usize,
-        is_inserted: bool,
-    ) -> Option<Self> {
-        if !is_inserted {
-            return None;
-        }
-
-        let room_id = decomposition
-            .room_id(special_index)
-            .expect("inserted special nodes must belong to a room");
-        let room = decomposition.room(room_id);
-        let mut forward_targets = [(0usize, 0usize); 4];
-        let mut back_connectors = [0usize; 4];
-        let mut forward_len = 0usize;
-        let mut back_len = 0usize;
-
-        room.for_each_connection_point(special, |target| {
-            let target_index = grid
-                .index_of(target)
-                .expect("room connection points must exist inside the grid");
-            forward_targets[forward_len] = (target_index, manhattan_distance(special, target));
-            back_connectors[back_len] = target_index;
-            forward_len += 1;
-            back_len += 1;
-        });
-
-        Some(Self {
-            room_id,
-            special,
-            special_index,
-            forward_targets,
-            forward_len,
-            back_connectors,
-            back_len,
-        })
-    }
-
-    fn for_each_forward_edge(&self, mut f: impl FnMut(usize, usize)) {
-        for (target_index, edge_cost) in self.forward_targets[..self.forward_len].iter().copied() {
-            f(target_index, edge_cost);
-        }
-    }
-
-    fn maybe_emit_back_edge(
-        &self,
-        current_room_id: usize,
-        current_index: usize,
-        current: Point,
-        mut f: impl FnMut(usize, usize),
-    ) {
-        if current_room_id != self.room_id {
-            return;
-        }
-
-        if self.back_connectors[..self.back_len]
-            .iter()
-            .all(|connector| *connector != current_index)
-        {
-            return;
-        }
-
-        f(
-            self.special_index,
-            manhattan_distance(current, self.special),
-        );
-    }
+struct SearchGoal {
+    point: Point,
+    index: usize,
+    interior_room: Option<usize>,
 }
 
 impl Ord for FrontierEntry {
@@ -304,36 +185,13 @@ impl Room {
         self.trivial
     }
 
-    fn is_perimeter(&self, point: Point) -> bool {
-        point.x == self.x1 || point.x == self.x2 || point.y == self.y1 || point.y == self.y2
-    }
-
-    fn is_kept(&self, point: Point) -> bool {
-        self.is_trivial() || self.is_perimeter(point)
-    }
-
-    fn for_each_connection_point(&self, point: Point, mut f: impl FnMut(Point)) {
-        let mut seen = [None; 4];
-        let mut seen_len = 0usize;
-
-        for candidate in [
+    fn connections(&self, point: Point) -> [Point; 4] {
+        [
             Point::new(self.x1, point.y),
             Point::new(self.x2, point.y),
             Point::new(point.x, self.y1),
             Point::new(point.x, self.y2),
-        ] {
-            if seen[..seen_len]
-                .iter()
-                .flatten()
-                .any(|prior| *prior == candidate)
-            {
-                continue;
-            }
-
-            seen[seen_len] = Some(candidate);
-            seen_len += 1;
-            f(candidate);
-        }
+        ]
     }
 
     fn emit_macro_edges(
@@ -456,11 +314,6 @@ impl RoomDecomposition {
         &self.rooms[room_id]
     }
 
-    fn is_search_node(&self, index: usize, start_index: usize, goal_index: usize) -> bool {
-        // Rooms at most two cells wide or tall consist entirely of perimeter cells.
-        index == start_index || index == goal_index || self.side_mask(index) != 0
-    }
-
     fn side_mask(&self, index: usize) -> u8 {
         self.side_mask_by_index[index]
     }
@@ -529,8 +382,7 @@ fn for_each_successor(
     decomposition: &RoomDecomposition,
     current_index: usize,
     parent_index: usize,
-    endpoints: SearchEndpoints,
-    adapters: EndpointAdapters<'_>,
+    goal: SearchGoal,
     mut f: impl FnMut(usize, usize),
 ) {
     let current = grid.point_from_index(current_index);
@@ -539,47 +391,35 @@ fn for_each_successor(
         .expect("walkable search nodes must belong to a room");
     let room = decomposition.room(room_id);
 
-    for_each_cardinal_successor(
-        grid,
-        decomposition,
-        current,
-        current_index,
-        endpoints,
-        &mut f,
-    );
+    let side_mask = decomposition.side_mask(current_index);
+    if side_mask == 0 {
+        // Only an interior start is expanded. Its four projections include
+        // any adjacent perimeter cells; no edge can improve the start cost.
+        for target in room.connections(current) {
+            f(
+                target.y * grid.width() + target.x,
+                manhattan_distance(current, target),
+            );
+        }
+        return;
+    }
 
+    for_each_cardinal_successor(grid, decomposition, current, current_index, &mut f);
     if room.is_trivial() {
         return;
     }
 
-    if current_index == endpoints.start_index
-        && let Some(adapter) = adapters.start
-    {
-        adapter.for_each_forward_edge(&mut f);
+    // Only the first node in a room needs to cross it. A parent on this
+    // side already offered the opposite targets. From anywhere else in
+    // the room, going to this side and back is strictly longer.
+    if parent_index == UNSEEN || decomposition.room_id(parent_index) != Some(room_id) {
+        room.emit_macro_edges(current, grid.width(), side_mask, &mut f);
     }
 
-    if current_index == endpoints.goal_index
-        && let Some(adapter) = adapters.goal
+    if goal.interior_room == Some(room_id)
+        && (current.x == goal.point.x || current.y == goal.point.y)
     {
-        adapter.for_each_forward_edge(&mut f);
-    }
-
-    let side_mask = decomposition.side_mask(current_index);
-    if side_mask != 0 {
-        // Only the first node in a room needs to cross it. A parent on this
-        // side already offered the opposite targets. From anywhere else in
-        // the room, going to this side and back is strictly longer.
-        if parent_index == UNSEEN || decomposition.room_id(parent_index) != Some(room_id) {
-            room.emit_macro_edges(current, grid.width(), side_mask, &mut f);
-        }
-
-        if let Some(adapter) = adapters.start {
-            adapter.maybe_emit_back_edge(room_id, current_index, current, &mut f);
-        }
-
-        if let Some(adapter) = adapters.goal {
-            adapter.maybe_emit_back_edge(room_id, current_index, current, &mut f);
-        }
+        f(goal.index, manhattan_distance(current, goal.point));
     }
 }
 
@@ -588,33 +428,32 @@ fn for_each_cardinal_successor(
     decomposition: &RoomDecomposition,
     current: Point,
     current_index: usize,
-    endpoints: SearchEndpoints,
     mut f: impl FnMut(usize, usize),
 ) {
     if current.x > 0 {
         let target_index = current_index - 1;
-        if decomposition.is_search_node(target_index, endpoints.start_index, endpoints.goal_index) {
+        if decomposition.side_mask(target_index) != 0 {
             f(target_index, 1);
         }
     }
 
     if current.x + 1 < grid.width() {
         let target_index = current_index + 1;
-        if decomposition.is_search_node(target_index, endpoints.start_index, endpoints.goal_index) {
+        if decomposition.side_mask(target_index) != 0 {
             f(target_index, 1);
         }
     }
 
     if current.y > 0 {
         let target_index = current_index - grid.width();
-        if decomposition.is_search_node(target_index, endpoints.start_index, endpoints.goal_index) {
+        if decomposition.side_mask(target_index) != 0 {
             f(target_index, 1);
         }
     }
 
     if current.y + 1 < grid.height() {
         let target_index = current_index + grid.width();
-        if decomposition.is_search_node(target_index, endpoints.start_index, endpoints.goal_index) {
+        if decomposition.side_mask(target_index) != 0 {
             f(target_index, 1);
         }
     }
@@ -906,9 +745,17 @@ mod tests {
             decomposition.side_mask(top_left),
             super::SIDE_LEFT | super::SIDE_TOP
         );
-        assert!(decomposition.is_search_node(top_left, 1, 2));
-        assert!(!decomposition.is_search_node(center, 1, 2));
-        assert!(decomposition.is_search_node(center, 1, center));
+        assert_eq!(decomposition.side_mask(center), 0);
+        let goal = super::SearchGoal {
+            point: grid.point_from_index(center),
+            index: center,
+            interior_room: Some(0),
+        };
+        let mut targets = Vec::new();
+        super::for_each_successor(&grid, &decomposition, 1, 0, goal, |i, cost| {
+            targets.push((i, cost))
+        });
+        assert_eq!(targets, [(top_left, 1), (2, 1), (center, 1)]);
     }
 
     #[test]
