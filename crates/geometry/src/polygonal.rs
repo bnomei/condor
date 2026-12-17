@@ -363,14 +363,7 @@ impl PolygonScene {
     pub(crate) fn segment_interior_is_walkable(&self, start: Point2, end: Point2) -> bool {
         let parameters = segment_parameters(start, end, &self.obstacles);
 
-        for parameter in &parameters {
-            let point = interpolate_segment(start, end, *parameter);
-            // Interpolation can round away from the endpoint even at t = 1.
-            if point != start && point != end && !point_is_traversable(self, point) {
-                return false;
-            }
-        }
-
+        // A crossing usually fails on an interior interval, not on its boundary.
         for interval in parameters.windows(2) {
             let start_parameter = interval[0];
             let end_parameter = interval[1];
@@ -380,6 +373,14 @@ impl PolygonScene {
 
             let midpoint = interpolate_segment(start, end, (start_parameter + end_parameter) / 2.0);
             if !point_is_traversable(self, midpoint) {
+                return false;
+            }
+        }
+
+        for parameter in &parameters {
+            let point = interpolate_segment(start, end, *parameter);
+            // Interpolation can round away from the endpoint even at t = 1.
+            if point != start && point != end && !point_is_traversable(self, point) {
                 return false;
             }
         }
