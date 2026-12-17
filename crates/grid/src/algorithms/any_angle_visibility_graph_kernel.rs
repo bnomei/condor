@@ -87,11 +87,25 @@ pub(crate) fn build_corner_adjacency(
     boundary_edges: usize,
     stats: &mut VisibilityGraphBuildStats,
 ) -> Vec<Vec<(usize, f64)>> {
-    if boundary_edges == 0 {
-        build_visibility_adjacency(grid, nodes, |_, _, _| true, stats)
-    } else {
-        build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats)
+    if boundary_edges != 0 {
+        return build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
     }
+
+    // Each row is complete. Fill it sequentially rather than growing every
+    // other row as we encounter the reverse edge of each pair.
+    let mut adjacency = Vec::with_capacity(nodes.len());
+    for (i, &from) in nodes.iter().enumerate() {
+        let mut edges = Vec::with_capacity(nodes.len() - 1);
+        for (j, &to) in nodes.iter().enumerate() {
+            if i != j {
+                edges.push((j, from.distance_to(to)));
+            }
+        }
+        stats.visibility_checks += i;
+        stats.accepted_undirected_edges += i;
+        adjacency.push(edges);
+    }
+    adjacency
 }
 
 /// Builds an adjacency list and counts visibility tests for the given node set.
