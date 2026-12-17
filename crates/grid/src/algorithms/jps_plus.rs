@@ -192,19 +192,17 @@ fn search_with_tables(
             return Err(crate::search::budget_error(reason));
         }
 
-        let current = grid.point_from_index(entry.index);
         for (dir_i, direction) in Direction::ALL.iter().enumerate() {
-            let Some(edge) = resolve_jump(
-                grid,
-                jumps,
-                current,
-                entry.index,
-                *direction,
-                dir_i,
-                goal_index,
-            ) else {
-                continue;
+            // A cardinal ray cannot reach the goal before its Manhattan distance.
+            // A missing jump may still have a valid prefix if the full cost overflowed.
+            let edge = match jumps[entry.index * 4 + dir_i] {
+                Some(edge) if edge.edge_cost <= entry.heuristic_cost => Some(edge),
+                precomputed => {
+                    jump_toward_goal(grid, entry.index, *direction, request.goal, goal_index)
+                        .or(precomputed)
+                }
             };
+            let Some(edge) = edge else { continue };
             let Some(next_cost) = entry.cost_so_far.checked_add(edge.edge_weight) else {
                 continue;
             };
@@ -235,37 +233,14 @@ fn search_with_tables(
     }
 }
 
-/// Use precomputed jump, but stop at the goal if it lies on the ray first.
-fn resolve_jump(
-    grid: &Grid,
-    jumps: &[Option<JumpEdge>],
-    start: Point,
-    start_index: usize,
-    direction: Direction,
-    dir_i: usize,
-    goal_index: usize,
-) -> Option<JumpEdge> {
-    // Prefer a shorter on-ray goal jump over the precomputed primary stop.
-    if let Some(to_goal) = jump_toward_goal(grid, start, start_index, direction, goal_index) {
-        if let Some(pre) = jumps[start_index * 4 + dir_i] {
-            if to_goal.edge_cost <= pre.edge_cost {
-                return Some(to_goal);
-            }
-            return Some(pre);
-        }
-        return Some(to_goal);
-    }
-    jumps[start_index * 4 + dir_i]
-}
-
 fn jump_toward_goal(
     grid: &Grid,
-    start: Point,
     start_index: usize,
     direction: Direction,
+    goal: Point,
     goal_index: usize,
 ) -> Option<JumpEdge> {
-    let goal = grid.point_from_index(goal_index);
+    let start = grid.point_from_index(start_index);
     let aligned = match direction {
         Direction::Left => start.y == goal.y && goal.x < start.x,
         Direction::Right => start.y == goal.y && goal.x > start.x,
@@ -325,6 +300,19 @@ impl PartialOrd for FrontierEntry {
 mod tests {
     use super::*;
     use crate::{AStar, JumpPointSearch, Pathfinder, SearchRequest};
+
+    #[test]
+    fn stops_at_a_weighted_goal_before_the_end_of_the_ray() {
+        let mut grid = Grid::new(4, 1).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        for cost in [7, usize::MAX - 1] {
+            grid.set_traversal_cost(request.goal, cost).unwrap();
+            let prepared = JpsPlusBuilder.preprocess(&grid).unwrap();
+            let result = prepared.search(request).unwrap();
+            assert_eq!(result.cost(), Some(cost + 1));
+            assert_eq!(result.stats().visited_nodes, 2);
+        }
+    }
 
     #[test]
     fn jps_plus_matches_astar_and_online_jps_on_open_field() {
