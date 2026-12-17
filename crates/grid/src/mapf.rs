@@ -572,12 +572,15 @@ impl ReservationTable {
 }
 
 /// Cardinal neighbors plus a wait-in-place move, ordered by Manhattan-to-goal.
-fn ordered_mapf_moves(grid: &Grid, current: Point, goal: Point) -> Vec<Point> {
-    let mut candidates = Vec::with_capacity(5);
-    candidates.push(current);
-    candidates.extend(grid.neighbors4(current));
-    candidates.sort_by_key(|point| (manhattan_distance(*point, goal), *point));
-    candidates
+fn ordered_mapf_moves(grid: &Grid, current: Point, goal: Point) -> impl Iterator<Item = Point> {
+    let mut candidates = [current; 5];
+    let mut len = 1;
+    grid.for_each_neighbor4(current, |point, _| {
+        candidates[len] = point;
+        len += 1;
+    });
+    candidates[..len].sort_unstable_by_key(|&point| (manhattan_distance(point, goal), point));
+    candidates.into_iter().take(len)
 }
 
 fn reconstruct_timed_path(states: &[SearchNode], mut index: usize, timestep: usize) -> Vec<Point> {
