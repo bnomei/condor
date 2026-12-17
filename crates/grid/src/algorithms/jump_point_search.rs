@@ -318,6 +318,8 @@ impl PartialOrd for FrontierEntry {
     }
 }
 
+// Most rays stop after one step. Keep the scan result local to the relaxation loop.
+#[inline(always)]
 fn jump_in_direction(
     grid: &Grid,
     start: Point,
