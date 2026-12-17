@@ -501,10 +501,12 @@ fn abstract_search(
             continue;
         }
 
-        expansions += 1;
-        watch
-            .check(expansions)
-            .map_err(crate::search::budget_error)?;
+        if watch.has_limits() {
+            expansions += 1;
+            watch
+                .check(expansions)
+                .map_err(crate::search::budget_error)?;
+        }
         let parent = parents[entry.index];
         let mut relax = |to: usize, cost: usize| {
             let next = entry.cost + cost;
