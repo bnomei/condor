@@ -93,8 +93,34 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
 
         let entrances_by_cluster = index_entrances_by_cluster(&abstract_graph, self.cluster_size);
         let mut scratch = ClusterSearch::default();
-        for entrances in entrances_by_cluster.values() {
+        for (&(cx, cy), entrances) in &entrances_by_cluster {
+            if entrances.len() < 2 {
+                continue;
+            }
+            let x = cx * self.cluster_size;
+            let y = cy * self.cluster_size;
+            let open = (y..(y + self.cluster_size).min(height)).all(|row| {
+                (x..(x + self.cluster_size).min(width))
+                    .all(|col| grid.is_walkable(Point::new(col, row)))
+            });
             for (i, &start) in entrances.iter().enumerate() {
+                if open {
+                    // Entrances are ordered by x, then y. In an empty cluster,
+                    // left/right/up/down BFS takes every horizontal step first.
+                    for &goal in &entrances[i + 1..] {
+                        let across = (start.x..goal.x).map(|x| Point::new(x, start.y));
+                        let vertical = (0..=start.y.abs_diff(goal.y)).map(|dy| {
+                            let y = if start.y <= goal.y {
+                                start.y + dy
+                            } else {
+                                start.y - dy
+                            };
+                            Point::new(goal.x, y)
+                        });
+                        abstract_graph.add_edge(across.chain(vertical));
+                    }
+                    continue;
+                }
                 abstract_graph.connect_cluster(
                     grid,
                     self.cluster_size,
@@ -481,13 +507,13 @@ mod tests {
     fn endpoints_on_entrances_share_visits_and_refine_in_both_directions() {
         use crate::{BudgetExhausted, GridSearchError, SearchBudget};
 
-        let grid = Grid::new(7, 1).unwrap();
+        let grid = Grid::try_from_rows(["..#....", "..#...#", "......#"]).unwrap();
         let prepared =
             PreprocessedGridBuilder::preprocess(&HPAStarBuilder::new(3).unwrap(), &grid).unwrap();
-        // Cross 2–3, traverse the middle cluster (3–5), then cross 5–6.
-        let mut steps: Vec<_> = (2..=6).map(|x| Point::new(x, 0)).collect();
+        // The open middle cluster breaks shortest-path ties horizontally first.
+        let mut steps = [(2, 2), (3, 2), (4, 2), (5, 2), (5, 1), (5, 0), (6, 0)].map(Point::from);
         for _ in 0..2 {
-            let request = SearchRequest::new(steps[0], steps[4]);
+            let request = SearchRequest::new(steps[0], steps[6]);
             let search = |limit| {
                 PreparedGridSearch::search(
                     &prepared,
