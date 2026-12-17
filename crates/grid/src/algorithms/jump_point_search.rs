@@ -6,9 +6,7 @@
 //! Prefer [`super::astar::AStar`] as the general weighted default, or
 //! [`super::jps_plus::JpsPlusBuilder`] when a static map justifies preprocessing.
 
-use std::{cmp::Ordering, collections::BinaryHeap};
-
-use super::UNSEEN;
+use super::{UNSEEN, astar::AStarFrontier};
 use crate::{
     algorithms::jps_cardinal::{
         Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
@@ -160,12 +158,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 
     let initial_heuristic = manhattan_distance(request.start, request.goal);
-    let mut frontier = BinaryHeap::from([FrontierEntry {
-        estimated_total_cost: initial_heuristic,
-        heuristic_cost: initial_heuristic,
-        cost_so_far: 0,
-        index: start_index,
-    }]);
+    let mut frontier = AStarFrontier::new(start_index, initial_heuristic);
     let mut best_costs = vec![0; grid.cell_count()];
     let mut parents = vec![UNSEEN; grid.cell_count()];
     parents[start_index] = start_index;
@@ -254,12 +247,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             best_costs[scan_stop.target_index] = next_cost;
             parents[scan_stop.target_index] = entry.index;
             let heuristic_cost = manhattan_distance(scan_stop.target, request.goal);
-            frontier.push(FrontierEntry {
-                estimated_total_cost: next_cost.saturating_add(heuristic_cost),
-                heuristic_cost,
-                cost_so_far: next_cost,
-                index: scan_stop.target_index,
-            });
+            frontier.push_successor(entry, scan_stop.target_index, next_cost, heuristic_cost);
 
             if TRACK_DIAGNOSTICS {
                 diagnostics.relaxations_accepted += 1;
@@ -291,31 +279,6 @@ struct ScanStop {
     target_index: usize,
     edge_cost: usize,
     edge_weight: usize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FrontierEntry {
-    estimated_total_cost: usize,
-    heuristic_cost: usize,
-    cost_so_far: usize,
-    index: usize,
-}
-
-impl Ord for FrontierEntry {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .estimated_total_cost
-            .cmp(&self.estimated_total_cost)
-            .then_with(|| other.heuristic_cost.cmp(&self.heuristic_cost))
-            .then_with(|| self.cost_so_far.cmp(&other.cost_so_far))
-            .then_with(|| other.index.cmp(&self.index))
-    }
-}
-
-impl PartialOrd for FrontierEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
 }
 
 // Most rays stop after one step. Keep the scan result local to the relaxation loop.
