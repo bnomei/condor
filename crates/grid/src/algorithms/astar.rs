@@ -23,7 +23,7 @@ use std::{
     collections::{BTreeMap, BinaryHeap},
 };
 
-use super::{UNSEEN, reconstruct_path};
+use super::bfs::{Parent, append_ancestors};
 use crate::{
     grid::Grid,
     path::Path,
@@ -186,8 +186,8 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         index: start_index,
     }]);
     let mut best_costs = vec![0; grid.cell_count()];
-    let mut parents = vec![UNSEEN; grid.cell_count()];
-    parents[start_index] = start_index;
+    let mut parents = vec![Parent::Unseen; grid.cell_count()];
+    parents[start_index] = Parent::Root;
     let mut visited_nodes = 0;
     let mut last_popped_estimated_total_cost = None;
     let mut current_equal_f_pop_run = 0usize;
@@ -299,7 +299,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             };
         }
 
-        for neighbor in ordered_neighbors4(current, request.goal) {
+        for (neighbor, backstep) in ordered_neighbors4(current, request.goal) {
             let Some(edge_cost) = grid.traversal_cost(neighbor) else {
                 continue;
             };
@@ -319,7 +319,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
                 continue;
             };
-            let was_unseen = parents[neighbor_index] == UNSEEN;
+            let was_unseen = parents[neighbor_index] == Parent::Unseen;
 
             if !was_unseen && next_cost >= best_costs[neighbor_index] {
                 continue;
@@ -329,7 +329,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let estimated_total_cost = next_cost.saturating_add(heuristic_cost);
 
             best_costs[neighbor_index] = next_cost;
-            parents[neighbor_index] = entry.index;
+            parents[neighbor_index] = backstep;
             let first_goal_discovery = TRACK_DIAGNOSTICS
                 && neighbor_index == goal_index
                 && diagnostics.goal_first_discovery_visited_nodes.is_none();
@@ -401,14 +401,18 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         }
     }
 
-    let result = if parents[goal_index] != UNSEEN {
+    let result = if parents[goal_index] != Parent::Unseen {
         let goal_cost = best_costs[goal_index];
         if let Some(histogram) = popped_by_estimated_total_cost {
             diagnostics.goal_cost_plateau_pops = histogram.get(&goal_cost).copied().unwrap_or(0);
         }
 
+        let mut steps = Vec::with_capacity(initial_heuristic + 1);
+        steps.push(request.goal);
+        append_ancestors(grid, &parents, goal_index, &mut steps);
+        steps.reverse();
         crate::search::found(
-            reconstruct_path(grid, &parents, start_index, goal_index, goal_cost),
+            Path::from_steps_with_cost(steps, goal_cost).expect("path contains at least one point"),
             visited_nodes,
         )
     } else {
@@ -538,12 +542,18 @@ fn manhattan_distance(from: Point, to: Point) -> usize {
     from.x.abs_diff(to.x) + from.y.abs_diff(to.y)
 }
 
-fn ordered_neighbors4(current: Point, goal: Point) -> [Point; 4] {
+fn ordered_neighbors4(current: Point, goal: Point) -> [(Point, Parent); 4] {
     // A step past zero wraps out of bounds, which traversal_cost rejects.
-    let right = Point::new(current.x + 1, current.y);
-    let left = Point::new(current.x.wrapping_sub(1), current.y);
-    let down = Point::new(current.x, current.y + 1);
-    let up = Point::new(current.x, current.y.wrapping_sub(1));
+    let right = (Point::new(current.x + 1, current.y), Parent::Left);
+    let left = (
+        Point::new(current.x.wrapping_sub(1), current.y),
+        Parent::Right,
+    );
+    let down = (Point::new(current.x, current.y + 1), Parent::Up);
+    let up = (
+        Point::new(current.x, current.y.wrapping_sub(1)),
+        Parent::Down,
+    );
     let (near_x, far_x) = if current.x > goal.x {
         (left, right)
     } else {
