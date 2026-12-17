@@ -413,9 +413,10 @@ fn segment_collides_obstacle(
     end: Point2,
     obstacle: &Polygon,
 ) -> bool {
-    let parameters = segment_parameters(start, end, std::slice::from_ref(obstacle));
+    let mut scratch = Vec::new();
+    let parameters = segment_parameters(start, end, std::slice::from_ref(obstacle), &mut scratch);
 
-    for parameter in &parameters {
+    for parameter in parameters {
         let point = interpolate_segment(start, end, *parameter);
         if obstacle.blocks_point(point, Some(scene.world_bounds)) {
             return true;

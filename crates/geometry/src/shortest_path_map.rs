@@ -157,11 +157,14 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         let visited_nodes = self.nodes.len();
         let mut best_terminal = None;
         let mut best_cost = f64::INFINITY;
+        let mut parameters = Vec::new();
 
         for (node_index, &node) in self.nodes.iter().enumerate() {
             let candidate_cost = self.distances[node_index] + node.distance_to(goal);
             if candidate_cost + EPSILON < best_cost
-                && self.scene.segment_interior_is_walkable(node, goal)
+                && self
+                    .scene
+                    .segment_interior_is_walkable(node, goal, &mut parameters)
             {
                 best_cost = candidate_cost;
                 best_terminal = Some(node_index);

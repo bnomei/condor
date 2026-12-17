@@ -356,12 +356,17 @@ impl PolygonScene {
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
         point_is_traversable(self, start)
             && point_is_traversable(self, end)
-            && self.segment_interior_is_walkable(start, end)
+            && self.segment_interior_is_walkable(start, end, &mut Vec::new())
     }
 
     // Both endpoints must already be traversable, including the sealed-edge check.
-    pub(crate) fn segment_interior_is_walkable(&self, start: Point2, end: Point2) -> bool {
-        let parameters = segment_parameters(start, end, &self.obstacles);
+    pub(crate) fn segment_interior_is_walkable(
+        &self,
+        start: Point2,
+        end: Point2,
+        scratch: &mut Vec<f64>,
+    ) -> bool {
+        let parameters = segment_parameters(start, end, &self.obstacles, scratch);
 
         // A crossing usually fails on an interior interval, not on its boundary.
         for interval in parameters.windows(2) {
@@ -377,7 +382,7 @@ impl PolygonScene {
             }
         }
 
-        for parameter in &parameters {
+        for parameter in parameters {
             let point = interpolate_segment(start, end, *parameter);
             // Interpolation can round away from the endpoint even at t = 1.
             if point != start && point != end && !point_is_traversable(self, point) {
@@ -449,13 +454,22 @@ fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> 
         .chain(vertices.last().copied().zip(vertices.first().copied()))
 }
 
-pub(crate) fn segment_parameters(start: Point2, end: Point2, obstacles: &[Polygon]) -> Vec<f64> {
-    let mut parameters = vec![0.0, 1.0];
+pub(crate) fn segment_parameters<'a>(
+    start: Point2,
+    end: Point2,
+    obstacles: &[Polygon],
+    parameters: &'a mut Vec<f64>,
+) -> &'a [f64] {
+    parameters.clear();
     for obstacle in obstacles {
         for (edge_start, edge_end) in polygon_edges(obstacle.vertices()) {
-            append_intersection_parameters(start, end, edge_start, edge_end, &mut parameters);
+            append_intersection_parameters(start, end, edge_start, edge_end, parameters);
         }
     }
+    if parameters.is_empty() {
+        return &[0.0, 1.0];
+    }
+    parameters.extend([0.0, 1.0]);
     parameters.sort_by(f64::total_cmp);
     parameters.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
     parameters

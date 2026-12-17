@@ -128,6 +128,7 @@ pub(crate) fn build_visibility_edges(
 ) -> Vec<Vec<(usize, f64)>> {
     let mut adjacency = vec![Vec::new(); nodes.len()];
     let mut traversable = Vec::<usize>::with_capacity(nodes.len());
+    let mut parameters = Vec::new();
 
     for (right_index, &end) in nodes.iter().enumerate() {
         if !point_is_traversable(scene, end) {
@@ -135,7 +136,7 @@ pub(crate) fn build_visibility_edges(
         }
         for &left_index in &traversable {
             let start = nodes[left_index];
-            if scene.segment_interior_is_walkable(start, end) {
+            if scene.segment_interior_is_walkable(start, end, &mut parameters) {
                 let cost = start.distance_to(end);
                 adjacency[left_index].push((right_index, cost));
                 adjacency[right_index].push((left_index, cost));
