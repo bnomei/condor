@@ -14,7 +14,7 @@
 //! from a non-converged state.
 
 use std::cmp::Ordering;
-use std::collections::{BTreeSet, BinaryHeap};
+use std::collections::BinaryHeap;
 
 use crate::{
     grid::{Cell, Grid, GridEditError},
@@ -234,11 +234,9 @@ impl LifelongPlanningAStar {
             return None;
         }
 
-        let mut steps = Vec::new();
         let mut current = self.request.goal;
-        steps.push(current);
-        let mut seen = BTreeSet::from([current]);
-
+        let mut steps = vec![current];
+        let mut checkpoint = current;
         let mut total_cost: usize = 0;
 
         while current != self.request.start {
@@ -257,12 +255,17 @@ impl LifelongPlanningAStar {
                 });
 
             let next = best_neighbor?;
-            if !seen.insert(next) {
+            // The predecessor is deterministic, even when f64 rounding ties
+            // large costs. Brent's doubling windows catch cycles without a set.
+            if next == checkpoint {
                 return None;
             }
             total_cost = total_cost.saturating_add(step_cost_raw);
             current = next;
             steps.push(current);
+            if steps.len().is_power_of_two() {
+                checkpoint = current;
+            }
         }
         steps.reverse();
         Some(
