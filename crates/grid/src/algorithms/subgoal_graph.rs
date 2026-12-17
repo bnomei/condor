@@ -1,15 +1,12 @@
 //! Prepared-grid sparse subgoal graph over free-space corners.
 //!
 //! [`SubgoalGraphBuilder`] selects subgoals on a uniform-cost grid; each
-//! [`PreparedSubgoalGraph`] query runs abstract A* with lazy BFS edge costs and
+//! [`PreparedSubgoalGraph`] query settles the abstract nodes by BFS distance and
 //! returns the standard invalid/found/no-path outcome. Empty, oversized, or failed
 //! abstractions fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
 //! one-shot route, or [`super::jps_plus::JpsPlusBuilder`] for a durable jump-table lane.
 
-use std::{
-    cmp::Ordering,
-    collections::{BinaryHeap, HashMap, VecDeque},
-};
+use std::collections::{HashMap, VecDeque};
 
 use crate::{
     AStar, Grid, Path, Pathfinder, Point,
@@ -99,173 +96,33 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
             return AStar.search(&self.grid, request);
         }
 
-        abstract_search(self, request).unwrap_or_else(|| AStar.search(&self.grid, request))
-    }
-}
+        let watch = crate::search::BudgetWatch::start(request.budget);
+        let mut visited_nodes = 1;
+        watch
+            .check(visited_nodes)
+            .map_err(crate::search::budget_error)?;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum AbstractNode {
-    Start,
-    Goal,
-    Subgoal(usize),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct HeapEntry {
-    cost: usize,
-    node: AbstractNode,
-}
-
-impl Ord for HeapEntry {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .cost
-            .cmp(&self.cost)
-            .then_with(|| node_rank(self.node).cmp(&node_rank(other.node)))
-    }
-}
-
-impl PartialOrd for HeapEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-fn node_rank(node: AbstractNode) -> u8 {
-    match node {
-        AbstractNode::Start => 0,
-        AbstractNode::Goal => 1,
-        AbstractNode::Subgoal(_) => 2,
-    }
-}
-
-fn abstract_search(map: &PreparedSubgoalGraph, request: SearchRequest) -> Option<SearchResult> {
-    let mut distances_from: HashMap<Point, HashMap<Point, usize>> = HashMap::new();
-    let mut best = HashMap::new();
-    let mut parent: HashMap<AbstractNode, AbstractNode> = HashMap::new();
-    let mut heap = BinaryHeap::new();
-
-    best.insert(AbstractNode::Start, 0usize);
-    heap.push(HeapEntry {
-        cost: 0,
-        node: AbstractNode::Start,
-    });
-
-    let mut visited_nodes = 0usize;
-    let watch = crate::search::BudgetWatch::start(request.budget);
-
-    while let Some(HeapEntry { cost, node }) = heap.pop() {
-        if best.get(&node).is_some_and(|&known| cost > known) {
-            continue;
-        }
-        visited_nodes += 1;
-
-        if matches!(node, AbstractNode::Goal) {
-            let points = reconstruct_path(map, request, &parent)?;
-            let path = Path::from_steps(points).ok()?;
-            return Some(crate::search::found(path, visited_nodes));
-        }
-
-        if let Err(reason) = watch.check(visited_nodes) {
-            return Some(Err(crate::search::budget_error(reason)));
-        }
-
-        for (next, step_cost) in outgoing_edges(map, node, request, &mut distances_from) {
-            let next_cost = cost.saturating_add(step_cost);
-            if best.get(&next).is_some_and(|&known| next_cost >= known) {
-                continue;
+        // Start has exact BFS edges to every reachable corner and the goal.
+        // No route via another corner can strictly improve those distances.
+        // Corners win ties with Goal, even when they coincide with an endpoint.
+        let distances = bfs_distances(&self.grid, request.start);
+        let goal_cost = distances.get(&request.goal).copied().unwrap_or(usize::MAX);
+        for corner in &self.subgoals {
+            if distances.get(corner).is_some_and(|&cost| cost <= goal_cost) {
+                visited_nodes += 1;
+                watch
+                    .check(visited_nodes)
+                    .map_err(crate::search::budget_error)?;
             }
-            best.insert(next, next_cost);
-            parent.insert(next, node);
-            heap.push(HeapEntry {
-                cost: next_cost,
-                node: next,
-            });
         }
-    }
-
-    None
-}
-
-fn outgoing_edges(
-    map: &PreparedSubgoalGraph,
-    node: AbstractNode,
-    request: SearchRequest,
-    distances_from: &mut HashMap<Point, HashMap<Point, usize>>,
-) -> Vec<(AbstractNode, usize)> {
-    let from = match node_point(map, node, request) {
-        Some(point) => point,
-        None => return Vec::new(),
-    };
-
-    let distances = distances_from
-        .entry(from)
-        .or_insert_with(|| bfs_distances(&map.grid, from));
-
-    let mut targets: Vec<(AbstractNode, Point)> = Vec::new();
-    match node {
-        AbstractNode::Start => {
-            for (index, &subgoal) in map.subgoals.iter().enumerate() {
-                targets.push((AbstractNode::Subgoal(index), subgoal));
-            }
-            targets.push((AbstractNode::Goal, request.goal));
+        if goal_cost == usize::MAX {
+            return AStar.search(&self.grid, request);
         }
-        AbstractNode::Subgoal(index) => {
-            for (j, &subgoal) in map.subgoals.iter().enumerate() {
-                if j != index {
-                    targets.push((AbstractNode::Subgoal(j), subgoal));
-                }
-            }
-            targets.push((AbstractNode::Goal, request.goal));
-        }
-        AbstractNode::Goal => return Vec::new(),
-    }
-
-    let mut out = Vec::new();
-    for (next, to) in targets {
-        if let Some(cost) = distances.get(&to).copied() {
-            out.push((next, cost));
-        }
-    }
-    out
-}
-
-fn reconstruct_path(
-    map: &PreparedSubgoalGraph,
-    request: SearchRequest,
-    parent: &HashMap<AbstractNode, AbstractNode>,
-) -> Option<Vec<Point>> {
-    let mut chain = vec![AbstractNode::Goal];
-    let mut current = AbstractNode::Goal;
-    while !matches!(current, AbstractNode::Start) {
-        current = *parent.get(&current)?;
-        chain.push(current);
-    }
-    chain.reverse();
-
-    let mut points = Vec::new();
-    for window in chain.windows(2) {
-        let from = node_point(map, window[0], request)?;
-        let to = node_point(map, window[1], request)?;
-        let segment = bfs_path(&map.grid, from, to)?;
-        if points.is_empty() {
-            points = segment;
-        } else {
-            points.extend(segment.into_iter().skip(1));
-        }
-    }
-    Some(points)
-}
-
-fn node_point(
-    map: &PreparedSubgoalGraph,
-    node: AbstractNode,
-    request: SearchRequest,
-) -> Option<Point> {
-    match node {
-        AbstractNode::Start => Some(request.start),
-        AbstractNode::Goal => Some(request.goal),
-        AbstractNode::Subgoal(index) => map.subgoals.get(index).copied(),
+        let steps = bfs_path(&self.grid, request.start, request.goal).expect("reachable goal");
+        crate::search::found(
+            Path::from_steps(steps).expect("non-empty path"),
+            visited_nodes + 1,
+        )
     }
 }
 
@@ -438,6 +295,31 @@ fn four_neighbors(point: Point) -> [Point; 4] {
 mod tests {
     use super::*;
     use crate::{Cell, SearchRequest};
+
+    #[test]
+    fn subgoals_at_the_goal_distance_expand_before_the_goal() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let mut grid = Grid::new(3, 3).unwrap();
+        grid.set_cell(Point::new(1, 1), Cell::Blocked).unwrap();
+        let prepared = SubgoalGraphBuilder.preprocess(&grid).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        // Start, its coincident corner, and both corners two hops away expand.
+        assert_eq!(
+            prepared.search(request.with_budget(SearchBudget::max_expansions(4))),
+            Err(GridSearchError::BudgetExhausted(
+                BudgetExhausted::Expansions {
+                    limit: 4,
+                    expansions: 4,
+                }
+            ))
+        );
+        let result = prepared
+            .search(request.with_budget(SearchBudget::max_expansions(5)))
+            .unwrap();
+        assert_eq!(result.stats().visited_nodes, 5);
+        assert_eq!(result.cost(), Some(2));
+    }
 
     #[test]
     fn subgoal_graph_matches_astar_on_simple_gap() {
