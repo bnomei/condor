@@ -57,11 +57,11 @@ impl Pathfinder for BidirectionalBfs {
         parents_from_start[start_index] = Parent::Root;
         parents_from_goal[goal_index] = Parent::Root;
         let mut visited_nodes = 0;
-        let mut expand_from_start = true;
+        let mut distance = 0usize;
         let watch = BudgetWatch::start(request.budget);
 
         while !start_frontier.is_empty() && !goal_frontier.is_empty() {
-            let meeting = if expand_from_start {
+            let meeting = if distance.is_multiple_of(2) {
                 expand_frontier(
                     grid,
                     &mut start_frontier,
@@ -81,9 +81,17 @@ impl Pathfinder for BidirectionalBfs {
                 )
             };
 
+            // Each completed layer adds one hop to the combined search depth.
+            distance += 1;
             if let Some(meeting_index) = meeting {
                 return crate::search::found(
-                    reconstruct_path(grid, &parents_from_start, &parents_from_goal, meeting_index),
+                    reconstruct_path(
+                        grid,
+                        &parents_from_start,
+                        &parents_from_goal,
+                        meeting_index,
+                        distance + 1,
+                    ),
                     visited_nodes,
                 );
             }
@@ -93,8 +101,6 @@ impl Pathfinder for BidirectionalBfs {
             {
                 return Err(crate::search::budget_error(reason));
             }
-
-            expand_from_start = !expand_from_start;
         }
 
         crate::search::not_found(visited_nodes)
@@ -138,8 +144,10 @@ fn reconstruct_path(
     parents_from_start: &[Parent],
     parents_from_goal: &[Parent],
     meeting_index: usize,
+    path_len: usize,
 ) -> Path {
-    let mut steps = vec![grid.point_from_index(meeting_index)];
+    let mut steps = Vec::with_capacity(path_len);
+    steps.push(grid.point_from_index(meeting_index));
     append_ancestors(grid, parents_from_start, meeting_index, &mut steps);
     steps.reverse();
     append_ancestors(grid, parents_from_goal, meeting_index, &mut steps);

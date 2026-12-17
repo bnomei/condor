@@ -53,16 +53,18 @@ impl Pathfinder for Bfs {
         let mut parents = vec![Parent::Unseen; grid.cell_count()];
         parents[start_index] = Parent::Root;
         let mut visited_nodes = 0;
+        let mut path_len = 0;
         let watch = BudgetWatch::start(request.budget);
 
         while !frontier.is_empty() {
+            path_len += 1;
             next.clear();
             for &current_index in &frontier {
                 visited_nodes += 1;
 
                 if current_index == goal_index {
                     return crate::search::found(
-                        reconstruct_path(grid, &parents, goal_index),
+                        reconstruct_path(grid, &parents, goal_index, path_len),
                         visited_nodes,
                     );
                 }
@@ -123,8 +125,9 @@ impl Parent {
     }
 }
 
-fn reconstruct_path(grid: &Grid, parents: &[Parent], goal_index: usize) -> Path {
-    let mut steps = vec![grid.point_from_index(goal_index)];
+fn reconstruct_path(grid: &Grid, parents: &[Parent], goal_index: usize, path_len: usize) -> Path {
+    let mut steps = Vec::with_capacity(path_len);
+    steps.push(grid.point_from_index(goal_index));
     append_ancestors(grid, parents, goal_index, &mut steps);
     steps.reverse();
     Path::from_steps(steps).expect("path contains at least one point")
