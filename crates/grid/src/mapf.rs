@@ -7,7 +7,7 @@
 //! [`crate::flow_field`] when agents merely share a goal and do not need collision
 //! resolution. The harness owns corpus and conformance evidence for this lane.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 
 use serde::Deserialize;
 
@@ -132,7 +132,7 @@ impl MapfStarterPlanner {
         let mut reservations = ReservationTable::default();
         let mut planned_paths = Vec::with_capacity(problem.agents.len());
 
-        for agent in &problem.agents {
+        for (index, agent) in problem.agents.iter().enumerate() {
             let path = match self.plan_agent_path(problem, agent, &reservations) {
                 Ok(path) => path,
                 Err(reason) => {
@@ -140,7 +140,9 @@ impl MapfStarterPlanner {
                 }
             };
 
-            reservations.reserve_path(&path, self.max_timesteps);
+            if index + 1 < problem.agents.len() {
+                reservations.reserve_path(&path);
+            }
             planned_paths.push(MapfAgentPath::new(
                 agent.agent_id.clone(),
                 pad_path_to_horizon(path, self.max_timesteps),
@@ -193,11 +195,7 @@ impl MapfStarterPlanner {
 
         while let Some(state) = frontier.pop_front() {
             if state.point == agent.goal
-                && reservations.vertex_available_from(
-                    state.timestep,
-                    agent.goal,
-                    self.max_timesteps,
-                )
+                && reservations.vertex_available_from(state.timestep, agent.goal)
             {
                 return Ok(reconstruct_timed_path(state, &parents));
             }
@@ -217,7 +215,7 @@ impl MapfStarterPlanner {
                     point: next_point,
                 };
                 if parents.contains_key(&next_state)
-                    || !reservations.transition_allowed(state.timestep + 1, state.point, next_point)
+                    || !reservations.transition_allowed(state.timestep, state.point, next_point)
                 {
                     continue;
                 }
@@ -505,44 +503,49 @@ struct TimedPoint {
     point: Point,
 }
 
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Default)]
 struct ReservationTable {
-    vertices: BTreeSet<(usize, Point)>,
-    edges: BTreeSet<(usize, Point, Point)>,
+    // Each occupied cell has exactly one outgoing move until the final hold.
+    departures: Vec<BTreeMap<Point, Point>>,
+    held_from: BTreeMap<Point, usize>,
 }
 
 impl ReservationTable {
-    fn reserve_path(&mut self, path: &[Point], max_timesteps: usize) {
-        let Some(&last) = path.last() else {
-            return;
-        };
-
-        for timestep in 0..=max_timesteps {
-            let point = path.get(timestep).copied().unwrap_or(last);
-            self.vertices.insert((timestep, point));
-
-            if timestep > 0 {
-                let previous = path.get(timestep - 1).copied().unwrap_or(last);
-                self.edges.insert((timestep, previous, point));
-            }
+    fn reserve_path(&mut self, path: &[Point]) {
+        let arrival = path.len() - 1;
+        if arrival > self.departures.len() {
+            self.departures.resize_with(arrival, BTreeMap::new);
         }
+        for (moves, pair) in self.departures.iter_mut().zip(path.windows(2)) {
+            moves.insert(pair[0], pair[1]);
+        }
+        self.held_from.insert(path[arrival], arrival);
     }
 
     fn vertex_reserved(&self, timestep: usize, point: Point) -> bool {
-        self.vertices.contains(&(timestep, point))
+        self.held_from.get(&point).is_some_and(|&t| t <= timestep)
+            || self
+                .departures
+                .get(timestep)
+                .is_some_and(|moves| moves.contains_key(&point))
     }
 
-    fn vertex_available_from(
-        &self,
-        start_timestep: usize,
-        point: Point,
-        max_timestep: usize,
-    ) -> bool {
-        (start_timestep..=max_timestep).all(|timestep| !self.vertex_reserved(timestep, point))
+    fn vertex_available_from(&self, timestep: usize, point: Point) -> bool {
+        !self.held_from.contains_key(&point)
+            && self
+                .departures
+                .iter()
+                .skip(timestep)
+                .all(|moves| !moves.contains_key(&point))
     }
 
     fn transition_allowed(&self, timestep: usize, from: Point, to: Point) -> bool {
-        !self.vertex_reserved(timestep, to) && !self.edges.contains(&(timestep, to, from))
+        !self.vertex_reserved(timestep + 1, to)
+            && self
+                .departures
+                .get(timestep)
+                .and_then(|moves| moves.get(&to))
+                != Some(&from)
     }
 }
 
