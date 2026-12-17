@@ -84,36 +84,37 @@ impl LifelongPlanningAStar {
         self.g_costs.len() == cell_count && self.rhs_costs.len() == cell_count
     }
 
-    fn update_vertex(&mut self, p: Point) {
+    fn update_neighborhood(&mut self, point: Point) {
         if !self.search_state_is_ready() {
             return;
         }
-        let Some(idx) = self.grid.index_of(p) else {
-            return;
+        let mut refresh = |p: Point, idx: usize| {
+            let rhs = match self.grid.traversal_cost(p) {
+                None => f64::INFINITY,
+                Some(_) if p == self.request.start => 0.0,
+                Some(cost) => {
+                    let mut best = f64::INFINITY;
+                    self.grid.for_each_neighbor4(p, |_, pred_idx| {
+                        best = best.min(self.g_costs[pred_idx] + cost as f64);
+                    });
+                    best
+                }
+            };
+            self.rhs_costs[idx] = rhs;
+            enqueue_if_inconsistent(
+                &mut self.queue,
+                p,
+                self.request.goal,
+                self.g_costs[idx],
+                rhs,
+            );
         };
-        if !self.grid.is_walkable(p) {
-            self.rhs_costs[idx] = f64::INFINITY;
-        } else if p == self.request.start {
-            self.rhs_costs[idx] = 0.0;
-        } else {
-            let mut min_rhs = f64::INFINITY;
-            let cost = self
-                .grid
-                .traversal_cost(p)
-                .expect("walkable point has cost") as f64;
-            self.grid.for_each_neighbor4(p, |_, pred_idx| {
-                min_rhs = min_rhs.min(self.g_costs[pred_idx] + cost);
-            });
-            self.rhs_costs[idx] = min_rhs;
-        }
 
-        enqueue_if_inconsistent(
-            &mut self.queue,
-            p,
-            self.request.goal,
-            self.g_costs[idx],
-            self.rhs_costs[idx],
+        refresh(
+            point,
+            self.grid.index_of(point).expect("valid updated cell"),
         );
+        self.grid.for_each_neighbor4(point, refresh);
     }
 
     fn search_converged(&self) -> bool {
@@ -189,10 +190,7 @@ impl LifelongPlanningAStar {
             } else {
                 // Underconsistent: g ← ∞, then re-evaluate u and successors.
                 self.g_costs[u_idx] = f64::INFINITY;
-                self.update_vertex(u);
-                for s in self.grid.neighbors4(u) {
-                    self.update_vertex(s);
-                }
+                self.update_neighborhood(u);
             }
         }
 
@@ -320,18 +318,12 @@ impl GridReplanner for LifelongPlanningAStar {
         if self.grid.set_cell(point, cell).is_err() {
             return;
         }
-        self.update_vertex(point);
-        for neighbor in self.grid.neighbors4(point) {
-            self.update_vertex(neighbor);
-        }
+        self.update_neighborhood(point);
     }
 
     fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError> {
         self.grid.set_traversal_cost(point, cost)?;
-        self.update_vertex(point);
-        for neighbor in self.grid.neighbors4(point) {
-            self.update_vertex(neighbor);
-        }
+        self.update_neighborhood(point);
         Ok(())
     }
 
