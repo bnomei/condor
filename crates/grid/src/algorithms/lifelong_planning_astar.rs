@@ -70,15 +70,6 @@ impl LifelongPlanningAStar {
         }
     }
 
-    fn calculate_key(&self, p: Point) -> [f64; 2] {
-        let idx = self.grid.index_of(p).unwrap();
-        priority_key(
-            p,
-            self.request.goal,
-            self.g_costs[idx].min(self.rhs_costs[idx]),
-        )
-    }
-
     fn search_state_is_ready(&self) -> bool {
         let cell_count = self.grid.cell_count();
         self.g_costs.len() == cell_count && self.rhs_costs.len() == cell_count
@@ -117,20 +108,10 @@ impl LifelongPlanningAStar {
         self.grid.for_each_neighbor4(point, refresh);
     }
 
-    fn search_converged(&self) -> bool {
-        if !self.search_state_is_ready() {
-            return false;
-        }
-        let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
-            return false;
-        };
-        if self.g_costs[goal_idx] != self.rhs_costs[goal_idx] {
-            return false;
-        }
-        match self.queue.peek() {
-            None => true,
-            Some(top) => top.key >= self.calculate_key(self.request.goal),
-        }
+    fn search_converged(&self, goal_idx: usize) -> bool {
+        // At a consistent goal both key components equal g: its heuristic is zero.
+        let g = self.g_costs[goal_idx];
+        self.rhs_costs[goal_idx] == g && self.queue.peek().is_none_or(|top| top.key >= [g, g])
     }
 
     fn compute_shortest_path(&mut self) -> ComputeOutcome {
@@ -144,22 +125,16 @@ impl LifelongPlanningAStar {
         let max_iterations = self.grid.cell_count().saturating_mul(64).max(4_096);
         let mut iterations = 0usize;
 
-        while let Some(top) = self.queue.peek() {
-            let top_key = top.key;
-            let goal_key = self.calculate_key(self.request.goal);
-
-            if top_key >= goal_key && self.rhs_costs[goal_idx] == self.g_costs[goal_idx] {
-                return ComputeOutcome::Converged;
-            }
-
-            let entry = self.queue.pop().unwrap();
+        while !self.search_converged(goal_idx) {
+            let Some(entry) = self.queue.pop() else {
+                break;
+            };
             let u = entry.point;
             let u_idx = self.grid.index_of(u).unwrap();
 
-            if entry.key != self.calculate_key(u) {
-                continue;
-            }
-            if self.g_costs[u_idx] == self.rhs_costs[u_idx] {
+            let g = self.g_costs[u_idx];
+            let rhs = self.rhs_costs[u_idx];
+            if g == rhs || entry.key != priority_key(u, self.request.goal, g.min(rhs)) {
                 continue;
             }
 
@@ -170,21 +145,20 @@ impl LifelongPlanningAStar {
 
             self.visited_nodes += 1;
 
-            if self.g_costs[u_idx] > self.rhs_costs[u_idx] {
+            if g > rhs {
                 // Only u got cheaper. Its edge is the only one that can lower
                 // a successor's lookahead; the start's zero remains minimal.
-                let cost = self.rhs_costs[u_idx];
-                self.g_costs[u_idx] = cost;
+                self.g_costs[u_idx] = rhs;
                 self.grid.for_each_neighbor4(u, |s, idx| {
                     let step = self.grid.traversal_cost(s).expect("walkable neighbor") as f64;
-                    let rhs = &mut self.rhs_costs[idx];
-                    *rhs = rhs.min(cost + step);
+                    let successor_rhs = &mut self.rhs_costs[idx];
+                    *successor_rhs = successor_rhs.min(rhs + step);
                     enqueue_if_inconsistent(
                         &mut self.queue,
                         s,
                         self.request.goal,
                         self.g_costs[idx],
-                        *rhs,
+                        *successor_rhs,
                     );
                 });
             } else {
@@ -209,7 +183,7 @@ impl LifelongPlanningAStar {
             return crate::search::not_found(self.visited_nodes);
         }
 
-        if outcome == ComputeOutcome::HitIterationCap || !self.search_converged() {
+        if outcome == ComputeOutcome::HitIterationCap || !self.search_converged(goal_idx) {
             return crate::search::not_found(self.visited_nodes);
         }
 
@@ -307,7 +281,7 @@ impl GridReplanner for LifelongPlanningAStar {
 
         self.queue.push(PriorityEntry {
             point: request.start,
-            key: self.calculate_key(request.start),
+            key: priority_key(request.start, request.goal, 0.0),
         });
 
         let outcome = self.compute_shortest_path();
