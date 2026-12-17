@@ -23,7 +23,7 @@
 //! (keep/revert); plain [`PolygonPathfinder::search`] stays lean.
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
 use crate::polygonal::{
@@ -166,7 +166,7 @@ fn search_impl<const TRACK: bool>(
         };
     }
 
-    let root = FractureNode::new(scene, vec![request.start, request.goal]);
+    let root = FractureNode::new(2, vec![request.start, request.goal]);
     let mut frontier = BinaryHeap::from([root]);
     let mut visited = HashSet::from([path_key(frontier.peek().expect("root node").taut_path())]);
     let mut visited_nodes = 0usize;
@@ -253,9 +253,7 @@ struct FractureNode {
 }
 
 impl FractureNode {
-    fn new(scene: &PolygonScene, anchors: Vec<Point2>) -> Self {
-        let anchor_count = anchors.len();
-        let taut_path = tauten_path(scene, anchors);
+    fn new(anchor_count: usize, taut_path: Vec<Point2>) -> Self {
         let cost = polyline_length(&taut_path);
         Self {
             anchor_count,
@@ -297,6 +295,15 @@ fn fracture_node(
     let obstacle = &scene.obstacles[obstacle_index];
     let vertices = obstacle.vertices();
     let mut children = Vec::new();
+    // Siblings try the same shortcuts. Keep direction and exact coordinates:
+    // reversing a segment can round its intersection samples differently.
+    let mut visibility = HashMap::new();
+    let mut visible = |a: Point2, b: Point2| {
+        let key = [a.x.to_bits(), a.y.to_bits(), b.x.to_bits(), b.y.to_bits()];
+        *visibility
+            .entry(key)
+            .or_insert_with(|| scene.segment_is_walkable(a, b))
+    };
 
     for start_vertex_index in 0..vertices.len() {
         let branch_start = vertices[start_vertex_index];
@@ -324,7 +331,9 @@ fn fracture_node(
                     push_unique_point(&mut anchors, point);
                 }
 
-                children.push(FractureNode::new(scene, anchors));
+                let anchor_count = anchors.len();
+                let taut_path = tauten_path(anchors, &mut visible);
+                children.push(FractureNode::new(anchor_count, taut_path));
             }
         }
     }
@@ -332,7 +341,10 @@ fn fracture_node(
     children
 }
 
-fn tauten_path(scene: &PolygonScene, mut anchors: Vec<Point2>) -> Vec<Point2> {
+fn tauten_path(
+    mut anchors: Vec<Point2>,
+    visible: &mut impl FnMut(Point2, Point2) -> bool,
+) -> Vec<Point2> {
     anchors.dedup_by(|a, b| points_equal(*a, *b));
     if anchors.len() <= 2 {
         return anchors;
@@ -343,7 +355,7 @@ fn tauten_path(scene: &PolygonScene, mut anchors: Vec<Point2>) -> Vec<Point2> {
 
     while index < anchors.len() - 1 {
         let mut next = anchors.len() - 1;
-        while next > index + 1 && !scene.segment_is_walkable(anchors[index], anchors[next]) {
+        while next > index + 1 && !visible(anchors[index], anchors[next]) {
             next -= 1;
         }
 
