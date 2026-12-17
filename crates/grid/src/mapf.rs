@@ -186,6 +186,17 @@ impl MapfStarterPlanner {
             });
         }
 
+        let no_path = || MapfStarterPlannerFailure::NoPathWithinHorizon {
+            agent_id: agent.agent_id.clone(),
+            max_timesteps: self.max_timesteps,
+        };
+        // Even an earlier arrival cannot hold a shared goal through the horizon.
+        if manhattan_distance(agent.start, agent.goal) > self.max_timesteps
+            || reservations.held_from.contains_key(&agent.goal)
+        {
+            return Err(no_path());
+        }
+
         // Each breadth-first layer is one timestep. Append the next layer in
         // move order and keep earlier entries as stable parent links.
         let mut states = vec![SearchNode {
@@ -223,7 +234,7 @@ impl MapfStarterPlanner {
             }
             for index in first..end {
                 let point = states[index].point;
-                if point == agent.goal && reservations.vertex_available_from(timestep, agent.goal) {
+                if point == agent.goal && !reservations.has_departure_from(timestep, point) {
                     return Ok(reconstruct_timed_path(&states, index, timestep));
                 }
                 if timestep == self.max_timesteps {
@@ -248,10 +259,7 @@ impl MapfStarterPlanner {
             first = end;
         }
 
-        Err(MapfStarterPlannerFailure::NoPathWithinHorizon {
-            agent_id: agent.agent_id.clone(),
-            max_timesteps: self.max_timesteps,
-        })
+        Err(no_path())
     }
 }
 
@@ -552,13 +560,11 @@ impl ReservationTable {
                 .is_some_and(|moves| moves.contains_key(&point))
     }
 
-    fn vertex_available_from(&self, timestep: usize, point: Point) -> bool {
-        !self.held_from.contains_key(&point)
-            && self
-                .departures
-                .iter()
-                .skip(timestep)
-                .all(|moves| !moves.contains_key(&point))
+    fn has_departure_from(&self, timestep: usize, point: Point) -> bool {
+        self.departures
+            .iter()
+            .skip(timestep)
+            .any(|moves| moves.contains_key(&point))
     }
 
     fn transition_allowed(&self, timestep: usize, from: Point, to: Point) -> bool {
@@ -935,6 +941,29 @@ mod tests {
             }
             other => panic!("expected bounded no-path failure, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn shared_goal_fails_even_when_the_second_agent_can_arrive_first() {
+        let goal = Point::new(2, 0);
+        let problem = MapfProblem {
+            problem_id: "shared-goal".into(),
+            grid: Grid::new(4, 1).unwrap(),
+            agents: vec![
+                MapfAgent::new("alpha", Point::new(0, 0), goal),
+                MapfAgent::new("bravo", Point::new(3, 0), goal),
+            ],
+            objective: MapfObjective::Makespan,
+        };
+        let result = MapfStarterPlanner::new(3).plan(&problem);
+        assert_eq!(result.partial_plan().unwrap().agent_paths.len(), 1);
+        assert!(matches!(
+            result.outcome,
+            MapfStarterPlannerOutcome::Failed {
+                reason: MapfStarterPlannerFailure::NoPathWithinHorizon { .. },
+                ..
+            }
+        ));
     }
 
     #[test]
