@@ -30,6 +30,7 @@ impl GridReachabilityIndex {
         let height = grid.height();
         let mut components = vec![None; width * height];
         let mut component_count = 0;
+        let mut queue = VecDeque::new();
 
         for y in 0..height {
             for x in 0..width {
@@ -40,18 +41,16 @@ impl GridReachabilityIndex {
                     let component_id = component_count;
                     component_count += 1;
 
-                    let mut queue = VecDeque::new();
                     queue.push_back(point);
                     components[index] = Some(component_id);
 
                     while let Some(current) = queue.pop_front() {
-                        for neighbor in grid.neighbors4(current) {
-                            let neighbor_index = grid.index_of(neighbor).unwrap();
+                        grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
                             if components[neighbor_index].is_none() {
                                 components[neighbor_index] = Some(component_id);
                                 queue.push_back(neighbor);
                             }
-                        }
+                        });
                     }
                 }
             }
