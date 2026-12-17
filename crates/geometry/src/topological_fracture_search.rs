@@ -214,21 +214,25 @@ fn search_impl<const TRACK: bool>(
             diagnostics.fractures += 1;
         }
 
-        let children = fracture_node(scene, &node, segment_index, obstacle_index);
-        if TRACK {
-            diagnostics.children_generated += children.len();
-        }
-        for child in children {
-            let child_key = path_key(child.taut_path());
-            if visited.insert(child_key) {
+        fracture_node(
+            scene,
+            &node,
+            segment_index,
+            obstacle_index,
+            |anchor_count, taut_path| {
                 if TRACK {
-                    diagnostics.children_admitted += 1;
-                    diagnostics.max_anchors = diagnostics.max_anchors.max(child.anchor_count);
-                    diagnostics.max_taut_len = diagnostics.max_taut_len.max(child.taut_path.len());
+                    diagnostics.children_generated += 1;
                 }
-                frontier.push(child);
-            }
-        }
+                if visited.insert(path_key(taut_path)) {
+                    if TRACK {
+                        diagnostics.children_admitted += 1;
+                        diagnostics.max_anchors = diagnostics.max_anchors.max(anchor_count);
+                        diagnostics.max_taut_len = diagnostics.max_taut_len.max(taut_path.len());
+                    }
+                    frontier.push(FractureNode::new(anchor_count, taut_path.to_vec()));
+                }
+            },
+        );
         if TRACK {
             diagnostics.peak_frontier_len = diagnostics.peak_frontier_len.max(frontier.len());
         }
@@ -289,12 +293,13 @@ fn fracture_node(
     node: &FractureNode,
     segment_index: usize,
     obstacle_index: usize,
-) -> Vec<FractureNode> {
+    mut emit: impl FnMut(usize, &[Point2]),
+) {
     let start = node.taut_path()[segment_index];
     let goal = node.taut_path()[segment_index + 1];
     let obstacle = &scene.obstacles[obstacle_index];
     let vertices = obstacle.vertices();
-    let mut children = Vec::new();
+
     // Siblings try the same shortcuts. Keep direction and exact coordinates:
     // reversing a segment can round its intersection samples differently.
     let mut visibility = HashMap::new();
@@ -306,6 +311,7 @@ fn fracture_node(
     };
 
     let mut exits = None;
+    let mut anchors = Vec::new();
     for (start_vertex_index, &branch_start) in vertices.iter().enumerate() {
         if segment_collides_obstacle(scene, start, branch_start, obstacle) {
             continue;
@@ -318,7 +324,8 @@ fn fracture_node(
         });
         for &goal_vertex_index in exits.iter() {
             for forward in [true, false] {
-                let mut anchors = Vec::with_capacity(node.taut_path.len() + vertices.len());
+                anchors.clear();
+                anchors.reserve(node.taut_path.len() + vertices.len());
                 anchors.extend_from_slice(&node.taut_path()[..=segment_index]);
                 append_chain(
                     &mut anchors,
@@ -332,22 +339,17 @@ fn fracture_node(
                 }
 
                 let anchor_count = anchors.len();
-                let taut_path = tauten_path(anchors, &mut visible);
-                children.push(FractureNode::new(anchor_count, taut_path));
+                tauten_path(&mut anchors, &mut visible);
+                emit(anchor_count, &anchors);
             }
         }
     }
-
-    children
 }
 
-fn tauten_path(
-    mut anchors: Vec<Point2>,
-    visible: &mut impl FnMut(Point2, Point2) -> bool,
-) -> Vec<Point2> {
+fn tauten_path(anchors: &mut Vec<Point2>, visible: &mut impl FnMut(Point2, Point2) -> bool) {
     anchors.dedup_by(|a, b| points_equal(*a, *b));
     if anchors.len() <= 2 {
-        return anchors;
+        return;
     }
 
     let mut index = 0usize;
@@ -366,7 +368,6 @@ fn tauten_path(
     }
 
     anchors.truncate(kept);
-    anchors
 }
 
 fn first_collision(scene: &PolygonScene, path: &[Point2]) -> Option<(usize, usize)> {
