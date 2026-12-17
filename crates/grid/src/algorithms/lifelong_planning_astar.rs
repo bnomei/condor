@@ -72,15 +72,11 @@ impl LifelongPlanningAStar {
 
     fn calculate_key(&self, p: Point) -> [f64; 2] {
         let idx = self.grid.index_of(p).unwrap();
-        let g = self.g_costs[idx];
-        let rhs = self.rhs_costs[idx];
-        let min = g.min(rhs);
-        [min + self.heuristic(p), min]
-    }
-
-    fn heuristic(&self, p: Point) -> f64 {
-        (p.x as f64 - self.request.goal.x as f64).abs()
-            + (p.y as f64 - self.request.goal.y as f64).abs()
+        priority_key(
+            p,
+            self.request.goal,
+            self.g_costs[idx].min(self.rhs_costs[idx]),
+        )
     }
 
     fn search_state_is_ready(&self) -> bool {
@@ -111,12 +107,13 @@ impl LifelongPlanningAStar {
             self.rhs_costs[idx] = min_rhs;
         }
 
-        if self.g_costs[idx] != self.rhs_costs[idx] {
-            self.queue.push(PriorityEntry {
-                point: p,
-                key: self.calculate_key(p),
-            });
-        }
+        enqueue_if_inconsistent(
+            &mut self.queue,
+            p,
+            self.request.goal,
+            self.g_costs[idx],
+            self.rhs_costs[idx],
+        );
     }
 
     fn search_converged(&self) -> bool {
@@ -173,11 +170,22 @@ impl LifelongPlanningAStar {
             self.visited_nodes += 1;
 
             if self.g_costs[u_idx] > self.rhs_costs[u_idx] {
-                // Overconsistent: g ← rhs, then refresh successors.
-                self.g_costs[u_idx] = self.rhs_costs[u_idx];
-                for s in self.grid.neighbors4(u) {
-                    self.update_vertex(s);
-                }
+                // Only u got cheaper. Its edge is the only one that can lower
+                // a successor's lookahead; the start's zero remains minimal.
+                let cost = self.rhs_costs[u_idx];
+                self.g_costs[u_idx] = cost;
+                self.grid.for_each_neighbor4(u, |s, idx| {
+                    let step = self.grid.traversal_cost(s).expect("walkable neighbor") as f64;
+                    let rhs = &mut self.rhs_costs[idx];
+                    *rhs = rhs.min(cost + step);
+                    enqueue_if_inconsistent(
+                        &mut self.queue,
+                        s,
+                        self.request.goal,
+                        self.g_costs[idx],
+                        *rhs,
+                    );
+                });
             } else {
                 // Underconsistent: g ← ∞, then re-evaluate u and successors.
                 self.g_costs[u_idx] = f64::INFINITY;
@@ -345,6 +353,26 @@ impl GridReplanner for LifelongPlanningAStar {
 struct PriorityEntry {
     point: Point,
     key: [f64; 2],
+}
+
+fn priority_key(p: Point, goal: Point, min: f64) -> [f64; 2] {
+    let heuristic = (p.x as f64 - goal.x as f64).abs() + (p.y as f64 - goal.y as f64).abs();
+    [min + heuristic, min]
+}
+
+fn enqueue_if_inconsistent(
+    queue: &mut BinaryHeap<PriorityEntry>,
+    point: Point,
+    goal: Point,
+    g: f64,
+    rhs: f64,
+) {
+    if g != rhs {
+        queue.push(PriorityEntry {
+            point,
+            key: priority_key(point, goal, g.min(rhs)),
+        });
+    }
 }
 
 impl PartialEq for PriorityEntry {
