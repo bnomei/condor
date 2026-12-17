@@ -11,11 +11,8 @@ use std::collections::BinaryHeap;
 
 use crate::{
     Grid, Point,
-    any_angle::geometry::canonicalize_grid_vertex,
-    any_angle::{
-        AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult,
-        has_line_of_sight,
-    },
+    any_angle::geometry::{canonicalize_grid_vertex, sampling_vertex_segment_is_legal},
+    any_angle::{AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult},
 };
 use condor_core::Point2;
 
@@ -211,7 +208,7 @@ fn set_vertex(
     }
 
     let parent_v = vertex_from_index(parent_idx, width);
-    if has_line_of_sight(grid, parent_v.to_point2(), current_v.to_point2()) {
+    if sampling_vertex_segment_is_legal(grid, parent_v.to_point2(), current_v.to_point2()) {
         return;
     }
 

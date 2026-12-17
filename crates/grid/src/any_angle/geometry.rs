@@ -316,6 +316,11 @@ pub fn sampling_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> boo
     if !is_endpoint_valid(grid, start) || !is_endpoint_valid(grid, end) {
         return false;
     }
+    sampling_vertex_segment_is_legal(grid, start, end)
+}
+
+/// DDA visibility for canonical, in-bounds grid vertices.
+pub(crate) fn sampling_vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     if approximately_equal(start.x, end.x) && approximately_equal(start.y, end.y) {
         return true;
     }

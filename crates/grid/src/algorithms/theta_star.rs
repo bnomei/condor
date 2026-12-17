@@ -1,7 +1,7 @@
 //! Any-angle [`AnyAnglePathfinder`]: online Theta*.
 //!
 //! Each grid-aligned-vertex query is independent; no-corner-cut neighbor moves and
-//! parent shortcuts use [`has_line_of_sight`]. Euclidean
+//! parent shortcuts follow [`crate::has_line_of_sight`]. Euclidean
 //! segment length is the path cost, with the usual invalid/found/no-path any-angle
 //! outcome. Prefer [`crate::PreparedAnyAngleGrid`] for repeated exact static queries,
 //! or [`super::anya::Anya`] for the curated any-angle entrypoint.
@@ -11,11 +11,8 @@ use std::collections::BinaryHeap;
 
 use crate::{
     Grid, Point,
-    any_angle::geometry::canonicalize_grid_vertex,
-    any_angle::{
-        AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult,
-        has_line_of_sight,
-    },
+    any_angle::geometry::{canonicalize_grid_vertex, sampling_vertex_segment_is_legal},
+    any_angle::{AnyAnglePath, AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult},
 };
 use condor_core::Point2;
 
@@ -109,7 +106,11 @@ impl AnyAnglePathfinder for ThetaStar {
                 let parent_idx = parents[current_idx].unwrap();
                 let parent_v = vertex_from_index(parent_idx, width);
 
-                if has_line_of_sight(grid, parent_v.to_point2(), neighbor_v.to_point2()) {
+                if sampling_vertex_segment_is_legal(
+                    grid,
+                    parent_v.to_point2(),
+                    neighbor_v.to_point2(),
+                ) {
                     let new_g = g_costs[parent_idx]
                         + parent_v.to_point2().distance_to(neighbor_v.to_point2());
                     if new_g < g_costs[neighbor_idx] {
