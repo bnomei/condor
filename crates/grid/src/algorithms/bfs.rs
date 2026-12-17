@@ -5,10 +5,10 @@
 //! is ignored, so BFS is optimal only when hop count is the intended metric. Prefer
 //! [`super::astar::AStar`] or [`super::dijkstra::Dijkstra`] when cell costs vary.
 
-use super::UNSEEN;
 use crate::{
     grid::Grid,
     path::Path,
+    point::Point,
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
@@ -50,8 +50,8 @@ impl Pathfinder for Bfs {
 
         let mut frontier = vec![start_index];
         let mut next = Vec::new();
-        let mut parents = vec![UNSEEN; grid.cell_count()];
-        parents[start_index] = start_index;
+        let mut parents = vec![Parent::Unseen; grid.cell_count()];
+        parents[start_index] = Parent::Root;
         let mut visited_nodes = 0;
         let watch = BudgetWatch::start(request.budget);
 
@@ -62,7 +62,7 @@ impl Pathfinder for Bfs {
 
                 if current_index == goal_index {
                     return crate::search::found(
-                        reconstruct_path(grid, &parents, start_index, goal_index),
+                        reconstruct_path(grid, &parents, goal_index),
                         visited_nodes,
                     );
                 }
@@ -74,9 +74,9 @@ impl Pathfinder for Bfs {
                 }
 
                 let current = grid.point_from_index(current_index);
-                grid.for_each_neighbor4(current, |_, neighbor_index| {
-                    if parents[neighbor_index] == UNSEEN {
-                        parents[neighbor_index] = current_index;
+                grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
+                    if parents[neighbor_index] == Parent::Unseen {
+                        parents[neighbor_index] = Parent::toward(neighbor, current);
                         next.push(neighbor_index);
                     }
                 });
@@ -88,12 +88,47 @@ impl Pathfinder for Bfs {
     }
 }
 
-fn reconstruct_path(grid: &Grid, parents: &[usize], start_index: usize, goal_index: usize) -> Path {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Parent {
+    Unseen,
+    Root,
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+impl Parent {
+    fn toward(child: Point, parent: Point) -> Self {
+        if parent.x < child.x {
+            Self::Left
+        } else if parent.x > child.x {
+            Self::Right
+        } else if parent.y < child.y {
+            Self::Up
+        } else {
+            Self::Down
+        }
+    }
+
+    fn index(self, child: usize, width: usize) -> Option<usize> {
+        match self {
+            Self::Unseen => unreachable!("only discovered cells have a path"),
+            Self::Root => None,
+            Self::Left => Some(child - 1),
+            Self::Right => Some(child + 1),
+            Self::Up => Some(child - width),
+            Self::Down => Some(child + width),
+        }
+    }
+}
+
+fn reconstruct_path(grid: &Grid, parents: &[Parent], goal_index: usize) -> Path {
     let mut current_index = goal_index;
     let mut steps = vec![grid.point_from_index(goal_index)];
 
-    while current_index != start_index {
-        current_index = parents[current_index];
+    while let Some(parent) = parents[current_index].index(current_index, grid.width()) {
+        current_index = parent;
         steps.push(grid.point_from_index(current_index));
     }
 
