@@ -195,12 +195,23 @@ impl Polygon {
     /// space unless the edge is sealed against the world boundary).
     #[must_use]
     pub fn contains_point_strict(&self, point: Point2) -> bool {
-        if polygon_edges(self.vertices()).any(|(start, end)| point_on_segment(point, start, end)) {
-            return false;
-        }
+        self.blocks_point(point, None)
+    }
 
+    pub(crate) fn blocks_point(&self, point: Point2, bounds: Option<WorldBounds>) -> bool {
         let mut inside = false;
-        for (start, end) in polygon_edges(self.vertices()) {
+        let mut edges = polygon_edges(self.vertices());
+        while let Some((start, end)) = edges.next() {
+            if point_on_segment(point, start, end) {
+                // A vertex on a free edge can also belong to a later sealed edge.
+                return bounds.is_some_and(|bounds| {
+                    edge_lies_on_world_boundary(start, end, bounds)
+                        || edges.any(|(a, b)| {
+                            point_on_segment(point, a, b)
+                                && edge_lies_on_world_boundary(a, b, bounds)
+                        })
+                });
+            }
             let crosses = ((start.y > point.y) != (end.y > point.y))
                 && (point.x
                     < ((end.x - start.x) * (point.y - start.y) / (end.y - start.y)) + start.x);
@@ -570,8 +581,7 @@ fn point_is_traversable(scene: &PolygonScene, point: Point2) -> bool {
         && !scene
             .obstacles
             .iter()
-            .any(|obstacle| obstacle.contains_point_strict(point))
-        && !point_on_sealed_boundary(scene, point)
+            .any(|obstacle| obstacle.blocks_point(point, Some(scene.world_bounds)))
 }
 
 fn validate_traversable_endpoint(
@@ -584,15 +594,6 @@ fn validate_traversable_endpoint(
     }
 
     Ok(())
-}
-
-fn point_on_sealed_boundary(scene: &PolygonScene, point: Point2) -> bool {
-    scene.obstacles.iter().any(|obstacle| {
-        polygon_edges(obstacle.vertices()).any(|(start, end)| {
-            point_on_segment(point, start, end)
-                && edge_lies_on_world_boundary(start, end, scene.world_bounds)
-        })
-    })
 }
 
 fn edge_lies_on_world_boundary(start: Point2, end: Point2, bounds: WorldBounds) -> bool {
@@ -786,13 +787,18 @@ mod tests {
 
     #[test]
     fn rejects_sources_that_start_on_a_sealed_boundary_edge() {
-        assert_eq!(
-            sealed_boundary_scene().validate_source(Point2::new(5.0, 0.0)),
-            Err(PolygonValidationError::EndpointNotTraversable {
-                endpoint: PolygonEndpoint::Source,
-                point: Point2::new(5.0, 0.0),
-            })
-        );
+        let scene = sealed_boundary_scene();
+        // The upper right corner meets the free right edge before the sealed top edge.
+        for point in [Point2::new(5.0, 0.0), Point2::new(6.0, 10.0)] {
+            assert!(scene.is_walkable(point));
+            assert_eq!(
+                scene.validate_source(point),
+                Err(PolygonValidationError::EndpointNotTraversable {
+                    endpoint: PolygonEndpoint::Source,
+                    point,
+                })
+            );
+        }
     }
 
     #[test]

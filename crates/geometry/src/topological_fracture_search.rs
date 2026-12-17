@@ -27,8 +27,7 @@ use std::collections::{BinaryHeap, HashSet};
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
 use crate::polygonal::{
-    Point2, Polygon, PolygonScene, PolygonSearchRequest, WorldBounds, interpolate_segment,
-    segment_parameters,
+    Point2, Polygon, PolygonScene, PolygonSearchRequest, interpolate_segment, segment_parameters,
 };
 
 const EPSILON: f64 = 1e-9;
@@ -411,9 +410,7 @@ fn segment_collides_obstacle(
 
     for parameter in &parameters {
         let point = interpolate_segment(start, end, *parameter);
-        if obstacle.contains_point_strict(point)
-            || point_on_sealed_obstacle_boundary(scene.world_bounds, obstacle, point)
-        {
+        if obstacle.blocks_point(point, Some(scene.world_bounds)) {
             return true;
         }
     }
@@ -424,24 +421,12 @@ fn segment_collides_obstacle(
         }
 
         let midpoint = interpolate_segment(start, end, (interval[0] + interval[1]) / 2.0);
-        if obstacle.contains_point_strict(midpoint)
-            || point_on_sealed_obstacle_boundary(scene.world_bounds, obstacle, midpoint)
-        {
+        if obstacle.blocks_point(midpoint, Some(scene.world_bounds)) {
             return true;
         }
     }
 
     false
-}
-
-fn point_on_sealed_obstacle_boundary(
-    world_bounds: WorldBounds,
-    obstacle: &Polygon,
-    point: Point2,
-) -> bool {
-    polygon_edges(obstacle.vertices()).any(|(start, end)| {
-        point_on_segment(point, start, end) && edge_lies_on_world_boundary(start, end, world_bounds)
-    })
 }
 
 fn polyline_length(path: &[Point2]) -> f64 {
@@ -468,38 +453,6 @@ fn path_key(path: &[Point2]) -> Vec<(u64, u64)> {
     path.iter()
         .map(|point| (point.x.to_bits(), point.y.to_bits()))
         .collect()
-}
-
-fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> + '_ {
-    vertices
-        .iter()
-        .copied()
-        .zip(vertices.iter().copied().cycle().skip(1))
-        .take(vertices.len())
-}
-
-fn edge_lies_on_world_boundary(start: Point2, end: Point2, bounds: WorldBounds) -> bool {
-    ((start.x - bounds.min.x).abs() <= EPSILON && (end.x - bounds.min.x).abs() <= EPSILON)
-        || ((start.x - bounds.max.x).abs() <= EPSILON && (end.x - bounds.max.x).abs() <= EPSILON)
-        || ((start.y - bounds.min.y).abs() <= EPSILON && (end.y - bounds.min.y).abs() <= EPSILON)
-        || ((start.y - bounds.max.y).abs() <= EPSILON && (end.y - bounds.max.y).abs() <= EPSILON)
-}
-
-fn point_on_segment(point: Point2, start: Point2, end: Point2) -> bool {
-    let cross =
-        ((point.y - start.y) * (end.x - start.x)) - ((point.x - start.x) * (end.y - start.y));
-    if cross.abs() > EPSILON {
-        return false;
-    }
-
-    let dot = ((point.x - start.x) * (end.x - start.x)) + ((point.y - start.y) * (end.y - start.y));
-    if dot < -EPSILON {
-        return false;
-    }
-
-    let length_sq =
-        ((end.x - start.x) * (end.x - start.x)) + ((end.y - start.y) * (end.y - start.y));
-    dot <= length_sq + EPSILON
 }
 
 fn points_equal(left: Point2, right: Point2) -> bool {
