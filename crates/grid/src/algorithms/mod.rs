@@ -22,25 +22,6 @@
 // No backing vector can have this cell index. Costs, in contrast, can reach usize::MAX.
 const UNSEEN: usize = usize::MAX;
 
-fn reconstruct_path(
-    grid: &crate::Grid,
-    parents: &[usize],
-    start_index: usize,
-    goal_index: usize,
-    total_cost: usize,
-) -> crate::Path {
-    let mut current_index = goal_index;
-    let mut steps = vec![grid.point_from_index(goal_index)];
-
-    while current_index != start_index {
-        current_index = parents[current_index];
-        steps.push(grid.point_from_index(current_index));
-    }
-
-    steps.reverse();
-    crate::Path::from_steps_with_cost(steps, total_cost).expect("path contains at least one point")
-}
-
 /// Anya exact any-angle interval search on grids.
 pub mod anya;
 /// Classical A* for 4-connected discrete grids.

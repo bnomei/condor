@@ -6,9 +6,7 @@
 //! abstractions fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
 //! one-shot route, or [`super::jps_plus::JpsPlusBuilder`] for a durable jump-table lane.
 
-use std::collections::VecDeque;
-
-use super::{UNSEEN, reconstruct_path};
+use super::bfs::{Parent, discover_neighbors, reconstruct_path};
 use crate::{
     AStar, Grid, Pathfinder, Point,
     preprocessed_grid::{
@@ -106,22 +104,21 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
         // Start has exact BFS edges to every reachable corner and the goal.
         // No route via another corner can strictly improve those distances.
         // Corners win ties with Goal, even when they coincide with an endpoint.
-        let start = self.grid.index_of(request.start).expect("validated start");
         let goal = self.grid.index_of(request.goal).expect("validated goal");
-        let (parents, depth) = bfs_to_goal_layer(&self.grid, start, goal);
+        let (parents, depth) = bfs_to_goal_layer(&self.grid, request.start, goal);
         for &corner in &self.subgoals {
-            if parents[self.grid.index_of(corner).expect("in-bounds corner")] != UNSEEN {
+            if parents[self.grid.index_of(corner).expect("in-bounds corner")] != Parent::Unseen {
                 visited_nodes += 1;
                 watch
                     .check(visited_nodes)
                     .map_err(crate::search::budget_error)?;
             }
         }
-        if parents[goal] == UNSEEN {
+        if parents[goal] == Parent::Unseen {
             return AStar.search(&self.grid, request);
         }
         crate::search::found(
-            reconstruct_path(&self.grid, &parents, start, goal, depth),
+            reconstruct_path(&self.grid, &parents, goal, depth + 1),
             visited_nodes + 1,
         )
     }
@@ -179,22 +176,19 @@ fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), PreprocessedGridBui
 
 /// Finish the layer that discovers the goal so all tied corners have parents,
 /// but no more distant corner does. An unreachable goal exhausts the component.
-fn bfs_to_goal_layer(grid: &Grid, start: usize, goal: usize) -> (Vec<usize>, usize) {
-    let mut parents = vec![UNSEEN; grid.cell_count()];
-    parents[start] = start;
-    let mut queue = VecDeque::from([start]);
+fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, usize) {
+    let mut parents = vec![Parent::Unseen; grid.cell_count()];
+    parents[grid.index_of(start).expect("validated start")] = Parent::Root;
+    let mut frontier = vec![start];
+    let mut next = Vec::new();
     let mut depth = 0;
-    while !queue.is_empty() && parents[goal] == UNSEEN {
+    while !frontier.is_empty() && parents[goal] == Parent::Unseen {
         depth += 1;
-        for _ in 0..queue.len() {
-            let current = queue.pop_front().expect("current BFS layer");
-            grid.for_each_neighbor4(grid.point_from_index(current), |_, next| {
-                if parents[next] == UNSEEN {
-                    parents[next] = current;
-                    queue.push_back(next);
-                }
-            });
+        next.clear();
+        for &current in &frontier {
+            discover_neighbors(grid, current, &mut parents, &mut next);
         }
+        std::mem::swap(&mut frontier, &mut next);
     }
     (parents, depth)
 }

@@ -134,7 +134,12 @@ pub(super) fn discover_neighbors(
     });
 }
 
-fn reconstruct_path(grid: &Grid, parents: &[Parent], goal_index: usize, path_len: usize) -> Path {
+pub(super) fn reconstruct_path(
+    grid: &Grid,
+    parents: &[Parent],
+    goal_index: usize,
+    path_len: usize,
+) -> Path {
     let mut steps = Vec::with_capacity(path_len);
     steps.push(grid.point_from_index(goal_index));
     append_ancestors(grid, parents, goal_index, &mut steps);
