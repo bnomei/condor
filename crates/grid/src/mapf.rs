@@ -7,7 +7,7 @@
 //! [`crate::flow_field`] when agents merely share a goal and do not need collision
 //! resolution. The harness owns corpus and conformance evidence for this lane.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 
@@ -186,43 +186,45 @@ impl MapfStarterPlanner {
             });
         }
 
-        let start_state = TimedPoint {
-            timestep: 0,
+        // Each breadth-first layer is one timestep. Append the next layer in
+        // move order and keep earlier entries as stable parent links.
+        let mut states = vec![SearchNode {
             point: agent.start,
-        };
-        let mut frontier = VecDeque::from([start_state]);
-        let mut parents = BTreeMap::from([(start_state, None)]);
-
-        while let Some(state) = frontier.pop_front() {
-            if state.point == agent.goal
-                && reservations.vertex_available_from(state.timestep, agent.goal)
-            {
-                return Ok(reconstruct_timed_path(state, &parents));
+            parent: 0,
+        }];
+        let mut seen = BTreeSet::new();
+        let mut first = 0;
+        for timestep in 0..=self.max_timesteps {
+            let end = states.len();
+            if first == end {
+                break;
             }
-
-            if state.timestep >= self.max_timesteps {
-                continue;
-            }
-
-            let remaining = self.max_timesteps - state.timestep - 1;
-            for next_point in ordered_mapf_moves(&problem.grid, state.point, agent.goal) {
-                // A cardinal move can close at most one unit of distance.
-                if manhattan_distance(next_point, agent.goal) > remaining {
-                    continue;
+            seen.clear();
+            for index in first..end {
+                let point = states[index].point;
+                if point == agent.goal && reservations.vertex_available_from(timestep, agent.goal) {
+                    return Ok(reconstruct_timed_path(&states, index, timestep));
                 }
-                let next_state = TimedPoint {
-                    timestep: state.timestep + 1,
-                    point: next_point,
-                };
-                if parents.contains_key(&next_state)
-                    || !reservations.transition_allowed(state.timestep, state.point, next_point)
-                {
+                if timestep == self.max_timesteps {
                     continue;
                 }
 
-                parents.insert(next_state, Some(state));
-                frontier.push_back(next_state);
+                let remaining = self.max_timesteps - timestep - 1;
+                for next in ordered_mapf_moves(&problem.grid, point, agent.goal) {
+                    // A cardinal move can close at most one unit of distance.
+                    if manhattan_distance(next, agent.goal) <= remaining
+                        && !seen.contains(&next)
+                        && reservations.transition_allowed(timestep, point, next)
+                    {
+                        seen.insert(next);
+                        states.push(SearchNode {
+                            point: next,
+                            parent: index,
+                        });
+                    }
+                }
             }
+            first = end;
         }
 
         Err(MapfStarterPlannerFailure::NoPathWithinHorizon {
@@ -497,10 +499,9 @@ pub struct MapfValidationReport {
     pub metrics: MapfPlanMetrics,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct TimedPoint {
-    timestep: usize,
+struct SearchNode {
     point: Point,
+    parent: usize,
 }
 
 #[derive(Default)]
@@ -558,23 +559,15 @@ fn ordered_mapf_moves(grid: &Grid, current: Point, goal: Point) -> Vec<Point> {
     candidates
 }
 
-fn reconstruct_timed_path(
-    end_state: TimedPoint,
-    parents: &BTreeMap<TimedPoint, Option<TimedPoint>>,
-) -> Vec<Point> {
-    let mut states = vec![end_state];
-    let mut current = end_state;
-
-    while let Some(parent) = parents
-        .get(&current)
-        .expect("timed path reconstruction requires known states")
-    {
-        states.push(*parent);
-        current = *parent;
+fn reconstruct_timed_path(states: &[SearchNode], mut index: usize, timestep: usize) -> Vec<Point> {
+    let mut path = Vec::with_capacity(timestep + 1);
+    while index != 0 {
+        path.push(states[index].point);
+        index = states[index].parent;
     }
-
-    states.reverse();
-    states.into_iter().map(|state| state.point).collect()
+    path.push(states[0].point);
+    path.reverse();
+    path
 }
 
 /// Pads to `max_timesteps + 1` positions (timestep 0 through horizon) by holding the goal.
