@@ -1282,14 +1282,16 @@ fn append_intersection_parameters(
     // Epsilon equality isn't transitive: merge this edge's hits before the global merge.
     let hits = &mut hits[..count];
     hits.sort_unstable_by(f64::total_cmp);
-    let mut last = hits[0];
-    parameters.push(last);
-    for &hit in &hits[1..] {
-        if (hit - last).abs() <= EPSILON {
+    let mut last = None;
+    for &hit in hits.iter() {
+        if last.is_some_and(|previous: f64| (hit - previous).abs() <= EPSILON) {
             continue;
         }
-        parameters.push(hit);
-        last = hit;
+        last = Some(hit);
+        // The segment already contributes both endpoints to the global list.
+        if hit != 0.0 && hit != 1.0 {
+            parameters.push(hit);
+        }
     }
 }
 
