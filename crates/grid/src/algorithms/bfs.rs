@@ -48,7 +48,7 @@ impl Pathfinder for Bfs {
             );
         }
 
-        let mut frontier = vec![start_index];
+        let mut frontier = vec![request.start];
         let mut next = Vec::new();
         let mut parents = vec![Parent::Unseen; grid.cell_count()];
         parents[start_index] = Parent::Root;
@@ -59,10 +59,10 @@ impl Pathfinder for Bfs {
         while !frontier.is_empty() {
             path_len += 1;
             next.clear();
-            for &current_index in &frontier {
+            for &current in &frontier {
                 visited_nodes += 1;
 
-                if current_index == goal_index {
+                if current == request.goal {
                     return crate::search::found(
                         reconstruct_path(grid, &parents, goal_index, path_len),
                         visited_nodes,
@@ -75,11 +75,10 @@ impl Pathfinder for Bfs {
                     return Err(crate::search::budget_error(reason));
                 }
 
-                let current = grid.point_from_index(current_index);
                 grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
                     if parents[neighbor_index] == Parent::Unseen {
                         parents[neighbor_index] = Parent::toward(neighbor, current);
-                        next.push(neighbor_index);
+                        next.push(neighbor);
                     }
                 });
             }
