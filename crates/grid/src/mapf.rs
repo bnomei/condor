@@ -244,7 +244,8 @@ impl MapfStarterPlanner {
                 }
 
                 let remaining = self.max_timesteps - timestep - 1;
-                for next in ordered_mapf_moves(&problem.grid, point, agent.goal) {
+                let begin = states.len();
+                let mut enqueue = |next| {
                     // A cardinal move can close at most one unit of distance.
                     if manhattan_distance(next, agent.goal) <= remaining
                         && !seen[slot(next)]
@@ -256,7 +257,15 @@ impl MapfStarterPlanner {
                             parent: index,
                         });
                     }
-                }
+                };
+                enqueue(point); // Wait in place.
+                problem
+                    .grid
+                    .for_each_neighbor4(point, |next, _| enqueue(next));
+                // Sort only siblings so earlier parents retain priority.
+                states[begin..].sort_unstable_by_key(|node| {
+                    (manhattan_distance(node.point, agent.goal), node.point)
+                });
             }
             first = end;
         }
@@ -608,18 +617,6 @@ fn preferred_shortest_path(
         path.push(point);
     }
     Some(path)
-}
-
-/// Cardinal neighbors plus a wait-in-place move, ordered by Manhattan-to-goal.
-fn ordered_mapf_moves(grid: &Grid, current: Point, goal: Point) -> impl Iterator<Item = Point> {
-    let mut candidates = [current; 5];
-    let mut len = 1;
-    grid.for_each_neighbor4(current, |point, _| {
-        candidates[len] = point;
-        len += 1;
-    });
-    candidates[..len].sort_unstable_by_key(|&point| (manhattan_distance(point, goal), point));
-    candidates.into_iter().take(len)
 }
 
 fn reconstruct_timed_path(states: &[SearchNode], mut index: usize, timestep: usize) -> Vec<Point> {
