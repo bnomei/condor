@@ -574,16 +574,14 @@ fn for_each_successor(
         adapter.for_each_forward_edge(&mut f);
     }
 
-    let mut side_mask = decomposition.side_mask(current_index);
+    let side_mask = decomposition.side_mask(current_index);
     if side_mask != 0 {
-        // A parent on the same side already offered every opposite target at
-        // equal or lower cost. At corners the other side can still improve it.
-        if let Some(parent) = parent_index
-            && decomposition.room_id(parent) == Some(room_id)
-        {
-            side_mask &= !decomposition.side_mask(parent);
+        // Only the first node in a room needs to cross it. A parent on this
+        // side already offered the opposite targets. From anywhere else in
+        // the room, going to this side and back is strictly longer.
+        if parent_index.is_none_or(|parent| decomposition.room_id(parent) != Some(room_id)) {
+            room.emit_macro_edges(current, grid.width(), side_mask, &mut f);
         }
-        room.emit_macro_edges(current, grid.width(), side_mask, &mut f);
 
         if let Some(adapter) = adapters.start {
             adapter.maybe_emit_back_edge(room_id, current_index, current, &mut f);
