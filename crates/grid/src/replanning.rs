@@ -859,21 +859,13 @@ fn reachable_interpolated_cells(
             .index_of(point)
             .expect("reachable point should index into the grid");
         let distance = distances[point_index].expect("reachable cells carry distance");
-        for neighbor in grid.neighbors4(point) {
-            if !grid.is_walkable(neighbor) {
-                continue;
+        grid.for_each_neighbor4(point, |neighbor, neighbor_index| {
+            if distances[neighbor_index].is_none() {
+                parents[neighbor_index] = Some(point);
+                distances[neighbor_index] = Some(distance + 1);
+                queue.push_back(neighbor);
             }
-            let neighbor_index = grid
-                .index_of(neighbor)
-                .expect("neighbor should index into the grid");
-            if distances[neighbor_index].is_some() {
-                continue;
-            }
-
-            parents[neighbor_index] = Some(point);
-            distances[neighbor_index] = Some(distance + 1);
-            queue.push_back(neighbor);
-        }
+        });
     }
 
     (parents, distances)
@@ -966,14 +958,12 @@ fn interpolated_cells_connected(grid: &Grid, start: Point, goal: Point) -> bool 
             return true;
         }
 
-        for neighbor in grid.neighbors4(cell) {
-            let index = (neighbor.y * grid.width()) + neighbor.x;
-            if seen[index] {
-                continue;
+        grid.for_each_neighbor4(cell, |neighbor, index| {
+            if !seen[index] {
+                seen[index] = true;
+                frontier.push_back(neighbor);
             }
-            seen[index] = true;
-            frontier.push_back(neighbor);
-        }
+        });
     }
 
     false
