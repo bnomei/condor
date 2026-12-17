@@ -10,6 +10,7 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BinaryHeap, VecDeque};
 
+use super::UNSEEN;
 use crate::{
     Grid, Path, Point,
     hierarchical::{HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid},
@@ -368,38 +369,42 @@ impl AbstractGraph {
         if goals.is_empty() {
             return;
         }
-        let cx = start.x / cluster_size;
-        let cy = start.y / cluster_size;
+        let x = start.x - start.x % cluster_size;
+        let y = start.y - start.y % cluster_size;
+        let width = cluster_size.min(grid.width() - x);
+        let height = cluster_size.min(grid.height() - y);
+        let local = |p: Point| (p.y - y) * width + (p.x - x);
+        let start_index = grid.index_of(start).expect("in-bounds entrance");
+        let mut frontier = VecDeque::from([(start, start_index)]);
+        let mut parents = vec![UNSEEN; width * height];
+        parents[local(start)] = start_index;
 
-        let mut frontier = VecDeque::from([start]);
-        let mut parents = BTreeMap::from([(start, None)]);
-
-        while let Some(curr) = frontier.pop_front() {
+        while let Some((curr, index)) = frontier.pop_front() {
             if goals == [curr] {
                 break;
             }
 
-            for next in grid.neighbors4(curr) {
-                if next.x / cluster_size == cx
-                    && next.y / cluster_size == cy
-                    && let std::collections::btree_map::Entry::Vacant(e) = parents.entry(next)
+            grid.for_each_neighbor4(curr, |next, next_index| {
+                if (x..x + width).contains(&next.x)
+                    && (y..y + height).contains(&next.y)
+                    && parents[local(next)] == UNSEEN
                 {
-                    e.insert(Some(curr));
-                    frontier.push_back(next);
+                    parents[local(next)] = index;
+                    frontier.push_back((next, next_index));
                 }
-            }
+            });
         }
         // Every destination shares the same BFS tree. Insert in entrance order,
         // not discovery order, to retain the abstract heap's tie breaks.
         for &goal in goals {
-            if !parents.contains_key(&goal) {
+            if parents[local(goal)] == UNSEEN {
                 continue;
             }
             let mut steps = vec![goal];
             let mut current = goal;
-            while let Some(parent) = parents[&current] {
-                steps.push(parent);
-                current = parent;
+            while current != start {
+                current = grid.point_from_index(parents[local(current)]);
+                steps.push(current);
             }
             steps.reverse();
             self.add_edge(start, goal, steps.len() - 1, steps);
