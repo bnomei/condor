@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 
-use super::Grid;
+use super::{Cell, Grid};
 use crate::Point;
 
 /// Maps each walkable cell to a 4-connected component id for cheap reachability.
@@ -32,27 +32,41 @@ impl GridReachabilityIndex {
         let mut component_count = 0;
         let mut queue = VecDeque::new();
 
-        for y in 0..height {
-            for x in 0..width {
-                let point = Point::new(x, y);
-                let index = grid.index_of(point).unwrap();
+        for seed in 0..grid.cell_count() {
+            if components[seed].is_some() || grid.cells[seed] == Cell::Blocked {
+                continue;
+            }
+            let id = component_count;
+            component_count += 1;
 
-                if grid.is_walkable(point) && components[index].is_none() {
-                    let component_id = component_count;
-                    component_count += 1;
-
-                    queue.push_back(point);
-                    components[index] = Some(component_id);
-
-                    while let Some(current) = queue.pop_front() {
-                        grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
-                            if components[neighbor_index].is_none() {
-                                components[neighbor_index] = Some(component_id);
-                                queue.push_back(neighbor);
-                            }
-                        });
+            // Mark whole horizontal runs on discovery. Only overlapping columns
+            // in the adjacent rows can connect two runs by a cardinal step.
+            let mark_run = |index: usize, row: usize, components: &mut [Option<u32>]| {
+                let mut left = index;
+                let mut end = index + 1;
+                while left > row && grid.cells[left - 1] == Cell::Open {
+                    left -= 1;
+                }
+                while end < row + width && grid.cells[end] == Cell::Open {
+                    end += 1;
+                }
+                components[left..end].fill(Some(id));
+                (row, left - row..end - row)
+            };
+            let mut active = Some(mark_run(seed, seed / width * width, &mut components));
+            while let Some((row, span)) = active {
+                for next in [row.wrapping_sub(width), row + width] {
+                    if next >= grid.cell_count() {
+                        continue;
+                    }
+                    for x in span.clone() {
+                        let index = next + x;
+                        if components[index].is_none() && grid.cells[index] == Cell::Open {
+                            queue.push_back(mark_run(index, next, &mut components));
+                        }
                     }
                 }
+                active = queue.pop_front();
             }
         }
 
@@ -110,6 +124,17 @@ mod tests {
         let index = GridReachabilityIndex::from_grid(&grid);
         assert_eq!(index.component_count(), 1);
         assert!(index.is_reachable(Point::new(0, 0), Point::new(9, 9)));
+    }
+
+    #[test]
+    fn overlapping_runs_connect_without_wrapping_or_crossing_diagonals() {
+        let grid = Grid::try_from_rows(["##.#.", "...##", "###..", ".##.#"]).unwrap();
+        let index = GridReachabilityIndex::from_grid(&grid);
+        assert_eq!(index.component_count(), 4);
+        assert_eq!(index.component_id(Point::new(0, 1)), Some(0));
+        assert_eq!(index.component_id(Point::new(4, 0)), Some(1));
+        assert_eq!(index.component_id(Point::new(3, 3)), Some(2));
+        assert_eq!(index.component_id(Point::new(0, 3)), Some(3));
     }
 
     #[test]
