@@ -106,6 +106,12 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
         }
 
+        // Each adjacency list starts with its (at most four) cardinal crossings.
+        abstract_graph.crossings = abstract_graph
+            .edges
+            .iter()
+            .map(|edges| edges.len() as u8)
+            .collect();
         let entrances_by_cluster =
             index_entrances_by_cluster(ids, &abstract_graph.points, self.cluster_size);
         let mut scratch = ClusterSearch::default();
@@ -300,6 +306,7 @@ impl PreparedGridSearch for PreparedHPAStar {
 struct AbstractGraph {
     points: Vec<Point>,
     edges: Vec<Vec<AbstractEdge>>,
+    crossings: Vec<u8>,
     steps: Vec<Point>,
 }
 
@@ -337,6 +344,7 @@ impl AbstractGraph {
         Self {
             points: Vec::new(),
             edges: Vec::new(),
+            crossings: Vec::new(),
             steps: Vec::new(),
         }
     }
@@ -497,6 +505,7 @@ fn abstract_search(
         watch
             .check(expansions)
             .map_err(crate::search::budget_error)?;
+        let parent = parents[entry.index];
         let mut relax = |to: usize, cost: usize| {
             let next = entry.cost + cost;
             if next < distances[to] {
@@ -510,7 +519,18 @@ fn abstract_search(
             }
         };
         if let Some(edges) = graph.edges.get(entry.index) {
-            for edge in edges {
+            let crossings = &edges[..usize::from(graph.crossings[entry.index])];
+            // A parent inside this cluster already relaxed every reachable
+            // entrance at exact distance. Only a crossing can improve a cost.
+            let candidates = if edges.len() == crossings.len()
+                || parent == UNSEEN
+                || crossings.iter().any(|edge| edge.to == parent)
+            {
+                edges.as_slice()
+            } else {
+                crossings
+            };
+            for edge in candidates {
                 relax(edge.to, edge.cost);
             }
         }
