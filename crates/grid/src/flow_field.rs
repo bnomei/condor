@@ -1,6 +1,6 @@
 //! Same-goal flow field for amortizing many independent 4-connected paths.
 //!
-//! [`FlowFieldBuilder::preprocess`] builds a reverse-BFS integration and direction
+//! [`FlowFieldBuilder::preprocess`] builds a shortest-hop integration and direction
 //! field for one walkable goal on a uniform-cost grid; [`PreparedFlowField::sample_path`]
 //! then returns the standard found/no-path [`SearchResult`] for each start. Its unit
 //! hop cost matches BFS distance. This is not collision-aware MAPF: use [`crate::mapf`]
@@ -47,8 +47,8 @@ impl FlowDirection {
 
 /// Builds a [`PreparedFlowField`] for one goal on a uniform-cost 4-connected grid.
 ///
-/// Preprocess is reverse BFS (integration + directions). Rejects non-unit
-/// `traversal_cost`. Prefer when many agents share one static goal without MAPF.
+/// Uses Manhattan distance on open grids and reverse BFS around obstacles.
+/// Rejects non-unit `traversal_cost`. Prefer when many agents share one static goal without MAPF.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FlowFieldBuilder;
 
@@ -71,44 +71,65 @@ impl FlowFieldBuilder {
         grid: &Grid,
         goal: Point,
     ) -> Result<PreparedFlowField, FlowFieldBuildError> {
-        if !grid.contains(goal) || !grid.is_walkable(goal) {
+        if !grid.is_walkable(goal) {
             return Err(FlowFieldBuildError::InvalidGoal { goal });
         }
-        ensure_uniform_costs(grid)?;
+        let open = validate_costs_and_check_open(grid)?;
 
         let cell_count = grid.cell_count();
         let mut integration = vec![None; cell_count];
         let mut directions = vec![FlowDirection::None; cell_count];
-        let goal_index = grid.index_of(goal).expect("goal in bounds");
-
-        let mut queue = VecDeque::from([goal_index]);
-        integration[goal_index] = Some(0u32);
-
-        while let Some(index) = queue.pop_front() {
-            let cost = integration[index].expect("enqueued cells have integration");
-            let point = grid.point_from_index(index);
-            // The previous layer is complete at dequeue. Pick its first neighbor
-            // in this cell's axis order, which can differ from the BFS parent.
-            let mut best_dir = FlowDirection::None;
-            grid.for_each_neighbor4(point, |next, next_index| {
-                if let Some(other) = integration[next_index] {
-                    if other < cost && best_dir == FlowDirection::None {
-                        best_dir = if next.x < point.x {
-                            FlowDirection::Left
-                        } else if next.x > point.x {
-                            FlowDirection::Right
-                        } else if next.y < point.y {
-                            FlowDirection::Up
-                        } else {
-                            FlowDirection::Down
-                        };
-                    }
-                } else {
-                    integration[next_index] = Some(cost + 1);
-                    queue.push_back(next_index);
+        if open && u32::try_from(cell_count).is_ok() {
+            // Horizontal steps win every Manhattan tie in the neighbor order.
+            let rows = integration.chunks_exact_mut(grid.width());
+            for (y, (costs, dirs)) in rows
+                .zip(directions.chunks_exact_mut(grid.width()))
+                .enumerate()
+            {
+                let dy = y.abs_diff(goal.y);
+                for (x, cost) in costs.iter_mut().enumerate() {
+                    *cost = Some((x.abs_diff(goal.x) + dy) as u32);
                 }
-            });
-            directions[index] = best_dir;
+                dirs[..goal.x].fill(FlowDirection::Right);
+                dirs[goal.x + 1..].fill(FlowDirection::Left);
+                dirs[goal.x] = match y.cmp(&goal.y) {
+                    std::cmp::Ordering::Less => FlowDirection::Down,
+                    std::cmp::Ordering::Greater => FlowDirection::Up,
+                    std::cmp::Ordering::Equal => FlowDirection::None,
+                };
+            }
+        } else {
+            let goal_index = grid.index_of(goal).expect("goal in bounds");
+
+            let mut queue = VecDeque::from([goal_index]);
+            integration[goal_index] = Some(0u32);
+
+            while let Some(index) = queue.pop_front() {
+                let cost = integration[index].expect("enqueued cells have integration");
+                let point = grid.point_from_index(index);
+                // The previous layer is complete at dequeue. Pick its first neighbor
+                // in this cell's axis order, which can differ from the BFS parent.
+                let mut best_dir = FlowDirection::None;
+                grid.for_each_neighbor4(point, |next, next_index| {
+                    if let Some(other) = integration[next_index] {
+                        if other < cost && best_dir == FlowDirection::None {
+                            best_dir = if next.x < point.x {
+                                FlowDirection::Left
+                            } else if next.x > point.x {
+                                FlowDirection::Right
+                            } else if next.y < point.y {
+                                FlowDirection::Up
+                            } else {
+                                FlowDirection::Down
+                            };
+                        }
+                    } else {
+                        integration[next_index] = Some(cost + 1);
+                        queue.push_back(next_index);
+                    }
+                });
+                directions[index] = best_dir;
+            }
         }
 
         Ok(PreparedFlowField {
@@ -261,16 +282,17 @@ pub enum FlowFieldBuildError {
     NonUniformCost { point: Point, cost: usize },
 }
 
-fn ensure_uniform_costs(grid: &Grid) -> Result<(), FlowFieldBuildError> {
+fn validate_costs_and_check_open(grid: &Grid) -> Result<bool, FlowFieldBuildError> {
+    let mut open = true;
     for y in 0..grid.height() {
         for x in 0..grid.width() {
-            let p = Point::new(x, y);
-            if let Some(cost) = grid.traversal_cost(p)
-                && cost != 1
-            {
-                return Err(FlowFieldBuildError::NonUniformCost { point: p, cost });
+            let point = Point::new(x, y);
+            match grid.traversal_cost(point) {
+                Some(1) => {}
+                None => open = false,
+                Some(cost) => return Err(FlowFieldBuildError::NonUniformCost { point, cost }),
             }
         }
     }
-    Ok(())
+    Ok(open)
 }
