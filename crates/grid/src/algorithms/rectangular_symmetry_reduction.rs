@@ -110,9 +110,7 @@ impl Pathfinder for RectangularSymmetryReduction {
             index: start_index,
         }]);
         let mut best_costs = vec![usize::MAX; grid.cell_count()];
-        let mut parents = std::iter::repeat_with(|| None)
-            .take(grid.cell_count())
-            .collect::<Vec<Option<usize>>>();
+        let mut parents = vec![UNSEEN; grid.cell_count()];
         let mut visited_nodes = 0;
         let watch = crate::search::BudgetWatch::start(request.budget);
 
@@ -146,7 +144,7 @@ impl Pathfinder for RectangularSymmetryReduction {
                     }
 
                     best_costs[target_index] = next_cost;
-                    parents[target_index] = Some(entry.index);
+                    parents[target_index] = entry.index;
 
                     let target = grid.point_from_index(target_index);
                     frontier.push(FrontierEntry {
@@ -538,7 +536,7 @@ fn for_each_successor(
     grid: &Grid,
     decomposition: &RoomDecomposition,
     current_index: usize,
-    parent_index: Option<usize>,
+    parent_index: usize,
     endpoints: SearchEndpoints,
     adapters: EndpointAdapters<'_>,
     mut f: impl FnMut(usize, usize),
@@ -579,7 +577,7 @@ fn for_each_successor(
         // Only the first node in a room needs to cross it. A parent on this
         // side already offered the opposite targets. From anywhere else in
         // the room, going to this side and back is strictly longer.
-        if parent_index.is_none_or(|parent| decomposition.room_id(parent) != Some(room_id)) {
+        if parent_index == UNSEEN || decomposition.room_id(parent_index) != Some(room_id) {
             room.emit_macro_edges(current, grid.width(), side_mask, &mut f);
         }
 
@@ -661,16 +659,12 @@ fn direct_room_path(start: Point, goal: Point) -> Vec<Point> {
     steps
 }
 
-fn reconstruct_path(
-    grid: &Grid,
-    start: Point,
-    goal_index: usize,
-    parents: &[Option<usize>],
-) -> Path {
+fn reconstruct_path(grid: &Grid, start: Point, goal_index: usize, parents: &[usize]) -> Path {
     let mut segments = Vec::new();
     let mut current_index = goal_index;
 
-    while let Some(parent_index) = parents[current_index] {
+    while parents[current_index] != UNSEEN {
+        let parent_index = parents[current_index];
         let parent = grid.point_from_index(parent_index);
         let current = grid.point_from_index(current_index);
         segments.push(straight_segment(parent, current));
