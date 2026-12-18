@@ -190,7 +190,9 @@ fn search_impl<const TRACK: bool>(
             diagnostics.max_taut_len = diagnostics.max_taut_len.max(node.taut_path.len());
         }
 
-        let Some((segment_index, obstacle_index)) = first_collision(scene, node.taut_path()) else {
+        let Some((segment_index, obstacle_index)) =
+            first_collision(scene, node.taut_path(), &visibility)
+        else {
             if TRACK {
                 diagnostics.memory_proxy = diagnostics.peak_frontier_len + visited.len();
             }
@@ -312,11 +314,9 @@ fn fracture_node(
     if visibility.len() > 32 {
         visibility.clear();
     }
-    // Reversing a segment can round its intersection samples differently.
     let mut visible = |a: Point2, b: Point2| {
-        let key = [a.x.to_bits(), a.y.to_bits(), b.x.to_bits(), b.y.to_bits()];
         *visibility
-            .entry(key)
+            .entry(segment_key(a, b))
             .or_insert_with(|| scene.segment_is_walkable(a, b))
     };
 
@@ -390,9 +390,22 @@ fn tauten_path(
     anchors.truncate(kept);
 }
 
-fn first_collision(scene: &PolygonScene, path: &[Point2]) -> Option<(usize, usize)> {
+// Reversing a segment can round its intersection samples differently.
+fn segment_key(a: Point2, b: Point2) -> [u64; 4] {
+    [a.x.to_bits(), a.y.to_bits(), b.x.to_bits(), b.y.to_bits()]
+}
+
+fn first_collision(
+    scene: &PolygonScene,
+    path: &[Point2],
+    visibility: &HashMap<[u64; 4], bool>,
+) -> Option<(usize, usize)> {
     for (segment_index, pair) in path.windows(2).enumerate() {
-        if scene.segment_is_walkable(pair[0], pair[1]) {
+        if visibility
+            .get(&segment_key(pair[0], pair[1]))
+            .copied()
+            .unwrap_or_else(|| scene.segment_is_walkable(pair[0], pair[1]))
+        {
             continue;
         }
 
