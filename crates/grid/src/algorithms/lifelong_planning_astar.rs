@@ -89,7 +89,7 @@ impl LifelongPlanningAStar {
         }
         self.state = SearchState::Active;
         let mut refresh = |p: Point, idx: usize| {
-            let rhs = match self.grid.traversal_cost(p) {
+            let rhs = match self.grid.traversal_cost_at_index(idx) {
                 None => f64::INFINITY,
                 Some(_) if p == self.request.start => 0.0,
                 Some(cost) => {
@@ -152,7 +152,10 @@ impl LifelongPlanningAStar {
                 self.grid.for_each_neighbor4(u, |s, idx| {
                     let successor = &mut self.costs[idx];
                     if rhs < successor.rhs {
-                        let step = self.grid.traversal_cost(s).expect("walkable neighbor") as f64;
+                        let step = self
+                            .grid
+                            .traversal_cost_at_index(idx)
+                            .expect("walkable neighbor") as f64;
                         successor.rhs = successor.rhs.min(rhs + step);
                     }
                     enqueue_if_inconsistent(&mut self.queue, idx, s, self.request.goal, *successor);
