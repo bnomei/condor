@@ -236,7 +236,9 @@ impl PreparedFlowField {
         if !self.grid.is_walkable(start) {
             return Err(GridSearchError::InvalidStart { point: start });
         }
-        let Some(distance) = self.integration_at(start) else {
+        let width = self.grid.width();
+        let mut index = start.y * width + start.x;
+        let Some(distance) = self.integration[index] else {
             return crate::search::not_found(0);
         };
 
@@ -249,11 +251,23 @@ impl PreparedFlowField {
             if let Some(steps) = &mut steps {
                 steps.push(current);
             }
-            match self.direction_at(current) {
-                FlowDirection::Left => current.x -= 1,
-                FlowDirection::Right => current.x += 1,
-                FlowDirection::Up => current.y -= 1,
-                FlowDirection::Down => current.y += 1,
+            match self.directions[index] {
+                FlowDirection::Left => {
+                    current.x -= 1;
+                    index -= 1;
+                }
+                FlowDirection::Right => {
+                    current.x += 1;
+                    index += 1;
+                }
+                FlowDirection::Up => {
+                    current.y -= 1;
+                    index -= width;
+                }
+                FlowDirection::Down => {
+                    current.y += 1;
+                    index += width;
+                }
                 FlowDirection::None => break,
             }
         }
