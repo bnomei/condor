@@ -314,9 +314,10 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
                 continue;
             };
-            let was_unseen = parents[neighbor_index] == Parent::Unseen;
-
-            if !was_unseen && next_cost >= best_costs[neighbor_index] {
+            // Outside the start, zero means unseen. Its improvement limit wraps
+            // to usize::MAX, allowing a first path with that exact cost.
+            let best = best_costs[neighbor_index];
+            if neighbor_index == start_index || next_cost > best.wrapping_sub(1) {
                 continue;
             }
 
@@ -342,7 +343,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                 diagnostics.relaxations_accepted += 1;
                 if after_goal_discovery {
                     diagnostics.relaxations_accepted_after_goal_discovery += 1;
-                    if was_unseen {
+                    if best == 0 {
                         diagnostics.relaxations_accepted_after_goal_discovery_first_touch += 1;
                         if let Some(goal_distances) = &goal_distance_map
                             && let Some(true_remaining_cost) = goal_distances[neighbor_index]
