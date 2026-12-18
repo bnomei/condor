@@ -136,6 +136,9 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
         drop(ids);
         let mut scratch = ClusterSearch::default();
         let mut reachable = Vec::new();
+        let mut full_perimeter = None;
+        let mut open_clusters = Vec::new();
+        let mut cost_count = 0;
         for (cluster, bounds) in cluster_offsets.windows(2).enumerate() {
             let entrances = &abstract_graph.entrances[bounds[0]..bounds[1]];
             if entrances.len() < 2 {
@@ -148,19 +151,23 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                     .all(|col| grid.is_walkable(Point::new(col, row)))
             });
             if open {
+                // A full square perimeter always has the same (x, y) order.
+                // Its Manhattan costs are independent of the cluster origin.
+                let count = entrances.len();
+                let mut row = cost_count;
+                if count == 4 * (self.cluster_size - 1) {
+                    row = *full_perimeter.get_or_insert(row);
+                }
+                if row == cost_count {
+                    open_clusters.push(entrances);
+                    cost_count += count * count;
+                }
                 for &id in entrances {
-                    let a = abstract_graph.points[id];
-                    let costs = entrances
-                        .iter()
-                        .map(|&to| {
-                            let b = abstract_graph.points[to];
-                            a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
-                        })
-                        .collect();
                     abstract_graph.edges[id] = LocalEdges::Open {
                         first: bounds[0],
-                        costs,
+                        costs: row..row + count,
                     };
+                    row += count;
                 }
                 continue;
             }
@@ -196,6 +203,18 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                     reverse.push(AbstractEdge { to: from, ..*edge });
                 }
                 abstract_graph.edges[from] = LocalEdges::Stored(edges);
+            }
+        }
+        abstract_graph.open_costs.reserve_exact(cost_count);
+        for entrances in open_clusters {
+            for &id in entrances {
+                let a = abstract_graph.points[id];
+                abstract_graph
+                    .open_costs
+                    .extend(entrances.iter().map(|&to| {
+                        let b = abstract_graph.points[to];
+                        a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
+                    }));
             }
         }
         abstract_graph.steps = scratch.steps;
@@ -354,6 +373,7 @@ struct AbstractGraph {
     points: Vec<Point>,
     entrances: Vec<usize>,
     edges: Vec<LocalEdges>,
+    open_costs: Vec<usize>,
     // Unit-cost neighbors in insertion order, padded with UNSEEN.
     crossings: Vec<[usize; 4]>,
     steps: Vec<Direction>,
@@ -361,7 +381,10 @@ struct AbstractGraph {
 
 enum LocalEdges {
     // All rows share the same ordered destinations, including a zero-cost diagonal.
-    Open { first: usize, costs: Box<[usize]> },
+    Open {
+        first: usize,
+        costs: std::ops::Range<usize>,
+    },
     Stored(Vec<AbstractEdge>),
 }
 
@@ -409,6 +432,7 @@ impl AbstractGraph {
             points: Vec::new(),
             entrances: Vec::new(),
             edges: Vec::new(),
+            open_costs: Vec::new(),
             crossings: Vec::new(),
             steps: Vec::new(),
         }
@@ -597,6 +621,7 @@ fn abstract_search(
             if include_local {
                 match &graph.edges[entry.index] {
                     LocalEdges::Open { first, costs } => {
+                        let costs = &graph.open_costs[costs.clone()];
                         for (&to, &cost) in graph.entrances[*first..].iter().zip(costs) {
                             relax(to, cost);
                         }
@@ -732,6 +757,24 @@ impl PartialOrd for AbstractHeapEntry {
 mod tests {
     use super::*;
     use crate::{AStar, Cell, Pathfinder, PreparedGridSearch, PreprocessedGridBuilder};
+
+    #[test]
+    fn open_clusters_with_missing_entrances_keep_their_own_distances() {
+        let mut grid = Grid::new(14, 10).unwrap();
+        // Two open clusters lose opposite entrances. The row below has
+        // complete perimeters, followed by a clipped cluster at the edge.
+        for x in [2, 12] {
+            grid.set_cell(Point::new(x, 4), Cell::Blocked).unwrap();
+        }
+        let map =
+            PreprocessedGridBuilder::preprocess(&HPAStarBuilder::new(3).unwrap(), &grid).unwrap();
+        for (y, cost) in [(4, 15), (7, 13)] {
+            let request = SearchRequest::new(Point::new(0, y), Point::new(13, y));
+            let result = PreparedGridSearch::search(&map, request).unwrap();
+            assert_eq!(result.cost(), Some(cost));
+            assert!(grid.path_is_walkable(result.path().unwrap().steps()));
+        }
+    }
 
     #[test]
     fn direct_hop_uses_the_first_endpoint_connection() {
