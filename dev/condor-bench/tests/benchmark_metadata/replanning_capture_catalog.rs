@@ -93,9 +93,10 @@ fn capture_interpolated_replanning_catalog_writes_json() {
         moving_goal.pack_id,
         "interpolated-moving-goal-replan-trace-pack-v0-alpha"
     );
-    assert!(moving_goal.evidence_id.ends_with(
-        "field-d-star-moving-goal-interpolated-moving-goal-replan-trace-pack-v0-alpha.json"
-    ));
+    assert_eq!(
+        moving_goal.evidence_id,
+        "benchmark-report:field-d-star-moving-goal-interpolated-moving-goal-replan-trace-pack-v0-alpha"
+    );
 
     fs::remove_file(output_path).expect("temporary export should be removable");
 }

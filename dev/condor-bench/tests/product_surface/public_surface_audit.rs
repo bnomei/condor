@@ -75,7 +75,7 @@ fn public_surface_audit_catalog_has_expected_surface_set() {
             "TRAStarWaypointDatabasePolicyProfileBuilder",
             "SolverPortfolio::recommend",
             "SolverPortfolio::catalog",
-            "Solver portfolio integration guide",
+            "Solver selection guide",
             "condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog",
             "condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog",
         ]
