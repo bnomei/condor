@@ -33,11 +33,16 @@ pub struct LifelongPlanningAStar {
     state: SearchState,
     grid: Grid,
     request: SearchRequest,
-    /// g-values as f64 for LPA* keys (typical grid costs stay exact below 2^53).
-    g_costs: Vec<f64>,
-    rhs_costs: Vec<f64>,
+    costs: Vec<VertexCosts>,
     queue: BinaryHeap<PriorityEntry>,
     visited_nodes: usize,
+}
+
+/// Settled cost and one-step lookahead, exact for integer costs below 2^53.
+#[derive(Clone, Copy)]
+struct VertexCosts {
+    g: f64,
+    rhs: f64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -72,8 +77,7 @@ impl LifelongPlanningAStar {
             state: SearchState::Uninitialized,
             grid: Grid::new(1, 1).expect("grid dimensions are valid"),
             request: SearchRequest::new(Point::new(0, 0), Point::new(0, 0)),
-            g_costs: Vec::new(),
-            rhs_costs: Vec::new(),
+            costs: Vec::new(),
             queue: BinaryHeap::new(),
             visited_nodes: 0,
         }
@@ -91,20 +95,13 @@ impl LifelongPlanningAStar {
                 Some(cost) => {
                     let mut best = f64::INFINITY;
                     self.grid.for_each_neighbor4(p, |_, pred_idx| {
-                        best = best.min(self.g_costs[pred_idx] + cost as f64);
+                        best = best.min(self.costs[pred_idx].g + cost as f64);
                     });
                     best
                 }
             };
-            self.rhs_costs[idx] = rhs;
-            enqueue_if_inconsistent(
-                &mut self.queue,
-                idx,
-                p,
-                self.request.goal,
-                self.g_costs[idx],
-                rhs,
-            );
+            self.costs[idx].rhs = rhs;
+            enqueue_if_inconsistent(&mut self.queue, idx, p, self.request.goal, self.costs[idx]);
         };
 
         refresh(
@@ -116,8 +113,8 @@ impl LifelongPlanningAStar {
 
     fn search_converged(&self, goal_idx: usize) -> bool {
         // At a consistent goal both key components equal g: its heuristic is zero.
-        let g = self.g_costs[goal_idx];
-        self.rhs_costs[goal_idx] == g && self.queue.peek().is_none_or(|top| top.key >= [g, g])
+        let VertexCosts { g, rhs } = self.costs[goal_idx];
+        rhs == g && self.queue.peek().is_none_or(|top| top.key >= [g, g])
     }
 
     fn compute_shortest_path(&mut self) -> ComputeOutcome {
@@ -133,8 +130,7 @@ impl LifelongPlanningAStar {
                 break;
             };
             let u_idx = entry.index;
-            let g = self.g_costs[u_idx];
-            let rhs = self.rhs_costs[u_idx];
+            let VertexCosts { g, rhs } = self.costs[u_idx];
             // The goal is fixed until the queue is cleared. Only min(g, rhs)
             // can change either component of a queued vertex's key.
             if g == rhs || entry.key[1] != g.min(rhs) {
@@ -152,25 +148,18 @@ impl LifelongPlanningAStar {
             if g > rhs {
                 // Only u got cheaper. Its edge is the only one that can lower
                 // a successor's lookahead; the start's zero remains minimal.
-                self.g_costs[u_idx] = rhs;
+                self.costs[u_idx].g = rhs;
                 self.grid.for_each_neighbor4(u, |s, idx| {
-                    let successor_rhs = &mut self.rhs_costs[idx];
-                    if rhs < *successor_rhs {
+                    let successor = &mut self.costs[idx];
+                    if rhs < successor.rhs {
                         let step = self.grid.traversal_cost(s).expect("walkable neighbor") as f64;
-                        *successor_rhs = successor_rhs.min(rhs + step);
+                        successor.rhs = successor.rhs.min(rhs + step);
                     }
-                    enqueue_if_inconsistent(
-                        &mut self.queue,
-                        idx,
-                        s,
-                        self.request.goal,
-                        self.g_costs[idx],
-                        *successor_rhs,
-                    );
+                    enqueue_if_inconsistent(&mut self.queue, idx, s, self.request.goal, *successor);
                 });
             } else {
                 // Underconsistent: g ← ∞, then re-evaluate u and successors.
-                self.g_costs[u_idx] = f64::INFINITY;
+                self.costs[u_idx].g = f64::INFINITY;
                 self.update_neighborhood(u);
             }
         }
@@ -188,7 +177,7 @@ impl LifelongPlanningAStar {
             return crate::search::not_found(self.visited_nodes);
         }
 
-        if self.g_costs[goal_idx] == f64::INFINITY {
+        if self.costs[goal_idx].g == f64::INFINITY {
             self.state = SearchState::Disconnected;
             return crate::search::not_found(self.visited_nodes);
         }
@@ -214,7 +203,7 @@ impl LifelongPlanningAStar {
 
             self.grid
                 .for_each_neighbor4(current, |neighbor, neighbor_idx| {
-                    let candidate_cost = self.g_costs[neighbor_idx] + step_cost;
+                    let candidate_cost = self.costs[neighbor_idx].g + step_cost;
                     if candidate_cost < min_candidate_cost {
                         min_candidate_cost = candidate_cost;
                         best_neighbor = Some(neighbor);
@@ -252,17 +241,19 @@ impl LifelongPlanningAStar {
             .index_of(request.start)
             .expect("validated start has a grid index");
         let n = self.grid.cell_count();
-        for costs in [&mut self.g_costs, &mut self.rhs_costs] {
-            if costs.len() == n {
-                costs.fill(f64::INFINITY);
-            } else {
-                *costs = vec![f64::INFINITY; n];
-            }
+        let unreached = VertexCosts {
+            g: f64::INFINITY,
+            rhs: f64::INFINITY,
+        };
+        if self.costs.len() == n {
+            self.costs.fill(unreached);
+        } else {
+            self.costs = vec![unreached; n];
         }
 
-        self.rhs_costs[start_idx] = 0.0;
+        self.costs[start_idx].rhs = 0.0;
         if request.start == request.goal {
-            self.g_costs[start_idx] = 0.0;
+            self.costs[start_idx].g = 0.0;
             return crate::search::found(
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
@@ -337,8 +328,7 @@ fn enqueue_if_inconsistent(
     index: usize,
     point: Point,
     goal: Point,
-    g: f64,
-    rhs: f64,
+    VertexCosts { g, rhs }: VertexCosts,
 ) {
     if g != rhs {
         queue.push(PriorityEntry {
