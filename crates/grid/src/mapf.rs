@@ -196,9 +196,36 @@ impl MapfStarterPlanner {
             return Err(no_path());
         }
         let grid = &problem.grid;
-        if let Some(path) = preferred_shortest_path(grid, agent, reservations, |p| {
-            manhattan_distance(p, agent.goal)
-        }) {
+        // Only two directions can reduce Manhattan distance. In Point order
+        // a step left beats the vertical step, which beats a step right.
+        let direct_step = |point: Point, timestep| {
+            let legal = |next| {
+                grid.is_walkable(next) && reservations.transition_allowed(timestep, point, next)
+            };
+            if point.x > agent.goal.x {
+                let left = Point::new(point.x - 1, point.y);
+                if legal(left) {
+                    return Some(left);
+                }
+            }
+            if point.y != agent.goal.y {
+                let y = if point.y > agent.goal.y {
+                    point.y - 1
+                } else {
+                    point.y + 1
+                };
+                let vertical = Point::new(point.x, y);
+                if legal(vertical) {
+                    return Some(vertical);
+                }
+            }
+            if point.x < agent.goal.x {
+                let right = Point::new(point.x + 1, point.y);
+                return legal(right).then_some(right);
+            }
+            None
+        };
+        if let Some(path) = preferred_shortest_path(agent, reservations, distance, direct_step) {
             return Ok(path);
         }
 
@@ -231,8 +258,21 @@ impl MapfStarterPlanner {
                     }
                 });
             }
-            if let Some(path) =
-                preferred_shortest_path(grid, agent, reservations, |p| hops[slot(p)] as usize)
+            let distance = hops[slot(agent.start)] as usize;
+            let detour_step = |point, timestep| {
+                let mut best = None;
+                grid.for_each_neighbor4(point, |next, _| {
+                    let key = (manhattan_distance(next, agent.goal), next);
+                    if hops[slot(next)] as usize == distance - timestep - 1
+                        && best.is_none_or(|prior| key < prior)
+                        && reservations.transition_allowed(timestep, point, next)
+                    {
+                        best = Some(key);
+                    }
+                });
+                best.map(|(_, next)| next)
+            };
+            if let Some(path) = preferred_shortest_path(agent, reservations, distance, detour_step)
             {
                 return Ok(path);
             }
@@ -615,12 +655,11 @@ impl ReservationTable {
 // Only moves reducing the lower bound by one can attain it. Among those,
 // keep the timed BFS sibling order, even if a wall forces a step away.
 fn preferred_shortest_path(
-    grid: &Grid,
     agent: &MapfAgent,
     reservations: &ReservationTable,
-    remaining: impl Fn(Point) -> usize,
+    distance: usize,
+    step: impl Fn(Point, usize) -> Option<Point>,
 ) -> Option<Vec<Point>> {
-    let distance = remaining(agent.start);
     if reservations.has_departure_from(distance, agent.goal) {
         return None;
     }
@@ -628,17 +667,7 @@ fn preferred_shortest_path(
     let mut point = agent.start;
     path.push(point);
     for timestep in 0..distance {
-        let mut best = None;
-        grid.for_each_neighbor4(point, |next, _| {
-            let key = (manhattan_distance(next, agent.goal), next);
-            if remaining(next) == distance - timestep - 1
-                && best.is_none_or(|prior| key < prior)
-                && reservations.transition_allowed(timestep, point, next)
-            {
-                best = Some(key);
-            }
-        });
-        point = best?.1;
+        point = step(point, timestep)?;
         path.push(point);
     }
     Some(path)
