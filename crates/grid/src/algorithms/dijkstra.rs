@@ -18,7 +18,7 @@
 //! ```
 use std::{
     cmp::{Ordering, Reverse},
-    collections::BinaryHeap,
+    collections::{BinaryHeap, VecDeque},
 };
 
 use super::{
@@ -60,6 +60,10 @@ impl PartialOrd for DistanceEntry {
 }
 
 struct Deferred {
+    // Bucket i and bit i refer to distance cost + i + 1. Grow only for
+    // observed small steps; unit-only and large-step searches need no buckets.
+    buckets: VecDeque<Vec<usize>>,
+    occupied: u64,
     packed: BinaryHeap<Reverse<u64>>,
     full: BinaryHeap<DistanceEntry>,
     packable_grid: bool,
@@ -68,13 +72,24 @@ struct Deferred {
 impl Deferred {
     fn new(cell_count: usize) -> Self {
         Self {
+            buckets: VecDeque::new(),
+            occupied: 0,
             packed: BinaryHeap::new(),
             full: BinaryHeap::new(),
             packable_grid: u32::try_from(cell_count).is_ok(),
         }
     }
 
-    fn push(&mut self, entry: DistanceEntry) {
+    fn push(&mut self, entry: DistanceEntry, step: usize) {
+        if step <= u64::BITS as usize {
+            if step > self.buckets.len() {
+                self.buckets.resize_with(step, Vec::new);
+            }
+            self.buckets[step - 1].push(entry.index);
+            self.occupied |= 1 << (step - 1);
+            return;
+        }
+
         // Use one index width for the whole grid. When both heaps are in
         // use, every full-width distance exceeds every packed distance.
         if self.packable_grid && u32::try_from(entry.distance).is_ok() {
@@ -86,14 +101,34 @@ impl Deferred {
         }
     }
 
-    fn distance(&self) -> Option<usize> {
+    fn advance_buckets(&mut self, cost: usize, next: &mut Vec<usize>) -> Option<usize> {
+        // Stop at an earlier unit or heap visit, including an unfinished
+        // heap-only layer (advance zero). Skip empty distances in one go.
+        let nearest = self.occupied.trailing_zeros() as usize + 1;
+        let mut advance = if next.is_empty() { nearest } else { 1 };
+        if let Some(distance) = self.heap_distance() {
+            advance = advance.min(distance - cost);
+        }
+        self.buckets.rotate_left(advance);
+        self.occupied = self.occupied.checked_shr(advance as u32).unwrap_or(0);
+        if advance < nearest {
+            return None;
+        }
+
+        // The last rotated bucket now sits at the back. Its distance was
+        // checked when queued, so this sum can reach but never exceed MAX.
+        next.append(self.buckets.back_mut().expect("an occupied bucket"));
+        Some(cost + advance)
+    }
+
+    fn heap_distance(&self) -> Option<usize> {
         self.packed
             .peek()
             .map(|Reverse(rank)| (rank >> 32) as usize)
             .or_else(|| self.full.peek().map(|entry| entry.distance))
     }
 
-    fn pop(&mut self) -> Option<DistanceEntry> {
+    fn pop_heap(&mut self) -> Option<DistanceEntry> {
         self.packed
             .pop()
             .map(|Reverse(rank)| DistanceEntry {
@@ -128,7 +163,8 @@ impl Expansion<'_> {
         if edge_cost == 1 {
             self.next.push(index);
         } else if let Some(distance) = self.cost.checked_add(edge_cost) {
-            self.later.push(DistanceEntry { distance, index });
+            self.later
+                .push(DistanceEntry { distance, index }, edge_cost);
         } else {
             return;
         }
@@ -231,26 +267,31 @@ impl Pathfinder for Dijkstra {
                 continue;
             }
 
-            // A heap-only layer is already ordered. Drain its remaining ties
-            // before advancing to any unit steps discovered while visiting it.
-            if next.is_empty() || later.distance() == Some(cost) {
-                let Some(entry) = later.pop() else {
+            if later.occupied != 0
+                && let Some(distance) = later.advance_buckets(cost, &mut next)
+            {
+                cost = distance;
+            } else if next.is_empty() || later.heap_distance() == Some(cost) {
+                // A heap-only layer is already ordered. Drain its remaining
+                // ties before advancing to any newly discovered unit steps.
+                let Some(entry) = later.pop_heap() else {
                     break;
                 };
                 cost = entry.distance;
                 index = entry.index;
                 continue;
+            } else {
+                cost += 1;
             }
 
-            // Positive costs make the next layer complete now. Include the
-            // heap's ties so popping the sorted indices keeps row-major order.
-            cost += 1;
-            while later.distance() == Some(cost) {
-                next.push(later.pop().expect("a deferred tie").index);
+            // Positive costs make the layer complete. Merge all three sources
+            // before ordering ties, including large steps from earlier layers.
+            while later.heap_distance() == Some(cost) {
+                next.push(later.pop_heap().expect("a deferred tie").index);
             }
             order_layer(&mut next);
             std::mem::swap(&mut current, &mut next);
-            index = current.pop().expect("at least one unit step");
+            index = current.pop().expect("at least one unit or bucket step");
         }
 
         crate::search::not_found(visited_nodes)
@@ -446,6 +487,28 @@ mod tests {
         assert_eq!(result.cost(), Some(limit + 1));
         assert_eq!(result.path().unwrap().steps(), &[start, below, goal]);
         assert_eq!(result.stats().visited_nodes, 4);
+    }
+
+    #[test]
+    fn merges_bucket_heap_and_unit_ties_at_the_maximum_distance() {
+        let mut grid = Grid::new(3, 2).unwrap();
+        let start = Point::new(1, 1);
+        let goal = Point::new(1, 0);
+        grid.set_traversal_cost(goal, usize::MAX).unwrap();
+        grid.set_traversal_cost(Point::new(0, 1), usize::MAX - 64)
+            .unwrap();
+        grid.set_traversal_cost(Point::new(0, 0), 64).unwrap();
+        grid.set_traversal_cost(Point::new(2, 1), usize::MAX - 1)
+            .unwrap();
+
+        // All three top cells tie: the bucket on the left precedes the
+        // heap goal, and the unit step on the right must come after it.
+        let result = Dijkstra
+            .search(&grid, SearchRequest::new(start, goal))
+            .unwrap();
+        assert_eq!(result.cost(), Some(usize::MAX));
+        assert_eq!(result.path().unwrap().steps(), &[start, goal]);
+        assert_eq!(result.stats().visited_nodes, 5);
     }
 
     #[test]
