@@ -10,7 +10,7 @@ use crate::{
     grid::{Cell, Grid},
     path::Path,
     point::Point,
-    search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
+    search::{BudgetWatch, GridSearchError, Pathfinder, SearchBudget, SearchRequest, SearchResult},
 };
 
 /// Online [`Pathfinder`]: unweighted 4-connected BFS.
@@ -92,6 +92,7 @@ impl Pathfinder for Bfs {
             );
         }
 
+        check_first_expansion(request.budget)?;
         let mut frontier = initial_frontier(request.start);
         let mut next = Vec::new();
         let mut parents = Parent::for_bfs(grid, request.start.y);
@@ -223,6 +224,17 @@ impl Parent {
             Self::Down => Some(child + width),
         }
     }
+}
+
+// Once a first-layer solution is ruled out, both searches must spend one
+// expansion. A binding cap needs neither frontiers nor grid-sized parents.
+pub(super) fn check_first_expansion(budget: SearchBudget) -> Result<(), GridSearchError> {
+    if budget.max_expansions.is_some_and(|limit| limit <= 1) {
+        BudgetWatch::start(budget)
+            .check(1)
+            .map_err(crate::search::budget_error)?;
+    }
+    Ok(())
 }
 
 #[inline]

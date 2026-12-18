@@ -7,7 +7,8 @@
 //! [`super::astar::AStar`] when cell costs vary.
 
 use super::bfs::{
-    Parent, append_ancestors, discover_layer, initial_frontier, line_layers, line_path,
+    Parent, append_ancestors, check_first_expansion, discover_layer, initial_frontier, line_layers,
+    line_path,
 };
 use super::jps_cardinal::manhattan_distance;
 use crate::{
@@ -92,6 +93,7 @@ impl Pathfinder for BidirectionalBfs {
             );
         }
 
+        check_first_expansion(request.budget)?;
         let mut start_frontier = initial_frontier(request.start);
         let mut goal_frontier = initial_frontier(request.goal);
         let mut next = Vec::new();
