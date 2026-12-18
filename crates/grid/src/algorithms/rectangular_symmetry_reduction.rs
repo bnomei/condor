@@ -73,7 +73,7 @@ impl Pathfinder for RectangularSymmetryReduction {
         let goal = SearchGoal {
             point: request.goal,
             index: goal_index,
-            interior_room: (decomposition.side_mask(goal_index) == 0).then_some(goal_room_id),
+            interior_room: (!decomposition.is_perimeter(goal_index)).then_some(goal_room_id),
         };
         let mut estimate = manhattan_distance(request.start, request.goal);
         let mut cost = 0;
@@ -197,20 +197,14 @@ impl Room {
         ]
     }
 
-    fn emit_macro_edges(
-        &self,
-        point: Point,
-        stride: usize,
-        side_mask: u8,
-        mut f: impl FnMut(usize, usize),
-    ) {
-        if self.is_trivial() || side_mask == 0 {
+    fn emit_macro_edges(&self, point: Point, stride: usize, mut f: impl FnMut(usize, usize)) {
+        if self.is_trivial() {
             return;
         }
 
-        let opposite_x = if side_mask & SIDE_LEFT != 0 {
+        let opposite_x = if point.x == self.x1 {
             Some(self.x2)
-        } else if side_mask & SIDE_RIGHT != 0 {
+        } else if point.x == self.x2 {
             Some(self.x1)
         } else {
             None
@@ -221,9 +215,9 @@ impl Room {
             }
         }
 
-        let y = if side_mask & SIDE_TOP != 0 {
+        let y = if point.y == self.y1 {
             self.y2
-        } else if side_mask & SIDE_BOTTOM != 0 {
+        } else if point.y == self.y2 {
             self.y1
         } else {
             return;
@@ -237,22 +231,15 @@ impl Room {
     }
 }
 
-const SIDE_LEFT: u8 = 1;
-const SIDE_RIGHT: u8 = 1 << 1;
-const SIDE_TOP: u8 = 1 << 2;
-const SIDE_BOTTOM: u8 = 1 << 3;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RoomDecomposition {
     rooms: Vec<Room>,
     room_by_index: Vec<usize>,
-    side_mask_by_index: Vec<u8>,
 }
 
 impl RoomDecomposition {
     fn new(grid: &Grid) -> Self {
         let mut room_by_index = vec![UNSEEN; grid.cell_count()];
-        let mut side_mask_by_index = vec![0u8; grid.cell_count()];
         let mut rooms: Vec<Room> = Vec::new();
 
         for y in 0..grid.height() {
@@ -288,23 +275,12 @@ impl RoomDecomposition {
                     // Both construction scans encounter the left edge before
                     // any interior cell. Only the perimeter needs room IDs.
                     let ids = &mut room_by_index[left..=right];
-                    let sides = &mut side_mask_by_index[left..=right];
-                    if yy == room.y1 {
+                    if yy == room.y1 || yy == room.y2 {
                         ids.fill(room_id);
-                        sides.fill(if height == 1 {
-                            SIDE_TOP | SIDE_BOTTOM
-                        } else {
-                            SIDE_TOP
-                        });
-                    } else if yy == room.y2 {
-                        ids.fill(room_id);
-                        sides.fill(SIDE_BOTTOM);
                     } else {
                         ids[0] = room_id;
                         ids[width - 1] = room_id;
                     }
-                    sides[0] |= SIDE_LEFT;
-                    sides[width - 1] |= SIDE_RIGHT;
                 }
 
                 rooms.push(room);
@@ -315,7 +291,6 @@ impl RoomDecomposition {
         Self {
             rooms,
             room_by_index,
-            side_mask_by_index,
         }
     }
 
@@ -334,8 +309,8 @@ impl RoomDecomposition {
         &self.rooms[room_id]
     }
 
-    fn side_mask(&self, index: usize) -> u8 {
-        self.side_mask_by_index[index]
+    fn is_perimeter(&self, index: usize) -> bool {
+        self.room_by_index[index] != UNSEEN
     }
 }
 
@@ -405,8 +380,7 @@ fn for_each_successor(
     let room_id = decomposition.room_id(current_index);
     let room = decomposition.room(room_id);
 
-    let side_mask = decomposition.side_mask(current_index);
-    if side_mask == 0 {
+    if !decomposition.is_perimeter(current_index) {
         // Only an interior start is expanded. Its four projections include
         // any adjacent perimeter cells; no edge can improve the start cost.
         for target in room.connections(current) {
@@ -427,7 +401,7 @@ fn for_each_successor(
     // side already offered the opposite targets. From anywhere else in
     // the room, going to this side and back is strictly longer.
     if parent_index == UNSEEN || decomposition.room_id(parent_index) != room_id {
-        room.emit_macro_edges(current, grid.width(), side_mask, &mut f);
+        room.emit_macro_edges(current, grid.width(), &mut f);
     }
 
     if goal.interior_room == Some(room_id)
@@ -446,28 +420,28 @@ fn for_each_cardinal_successor(
 ) {
     if current.x > 0 {
         let target_index = current_index - 1;
-        if decomposition.side_mask(target_index) != 0 {
+        if decomposition.is_perimeter(target_index) {
             f(target_index, 1);
         }
     }
 
     if current.x + 1 < grid.width() {
         let target_index = current_index + 1;
-        if decomposition.side_mask(target_index) != 0 {
+        if decomposition.is_perimeter(target_index) {
             f(target_index, 1);
         }
     }
 
     if current.y > 0 {
         let target_index = current_index - grid.width();
-        if decomposition.side_mask(target_index) != 0 {
+        if decomposition.is_perimeter(target_index) {
             f(target_index, 1);
         }
     }
 
     if current.y + 1 < grid.height() {
         let target_index = current_index + grid.width();
-        if decomposition.side_mask(target_index) != 0 {
+        if decomposition.is_perimeter(target_index) {
             f(target_index, 1);
         }
     }
@@ -758,7 +732,6 @@ mod tests {
             room.emit_macro_edges(
                 grid.point_from_index(index),
                 grid.width(),
-                decomposition.side_mask(index),
                 |target, cost| edges.push((target, cost)),
             );
             edges
@@ -773,11 +746,8 @@ mod tests {
             .index_of(Point::new(1, 1))
             .expect("center should exist");
 
-        assert_eq!(
-            decomposition.side_mask(top_left),
-            super::SIDE_LEFT | super::SIDE_TOP
-        );
-        assert_eq!(decomposition.side_mask(center), 0);
+        assert!(decomposition.is_perimeter(top_left));
+        assert!(!decomposition.is_perimeter(center));
         let goal = super::SearchGoal {
             point: grid.point_from_index(center),
             index: center,
@@ -803,13 +773,10 @@ mod tests {
                 let index = grid
                     .index_of(Point::new(x, y))
                     .expect("grid point should exist");
-                assert_ne!(decomposition.side_mask(index), 0);
-                room.emit_macro_edges(
-                    Point::new(x, y),
-                    grid.width(),
-                    decomposition.side_mask(index),
-                    |_, _| panic!("trivial rooms only have cardinal edges"),
-                );
+                assert!(decomposition.is_perimeter(index));
+                room.emit_macro_edges(Point::new(x, y), grid.width(), |_, _| {
+                    panic!("trivial rooms only have cardinal edges")
+                });
             }
         }
     }
