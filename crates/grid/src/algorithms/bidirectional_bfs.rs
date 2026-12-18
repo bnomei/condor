@@ -83,6 +83,15 @@ impl Pathfinder for BidirectionalBfs {
             }
         }
 
+        let mut next_meeting_depth = manhattan_distance(request.start, request.goal);
+        if next_meeting_depth == 1 {
+            // The first expansion meets the goal before the first budget check.
+            return crate::search::found(
+                Path::from_steps(vec![request.start, request.goal]).expect("adjacent endpoints"),
+                1,
+            );
+        }
+
         let mut start_frontier = initial_frontier(request.start);
         let mut goal_frontier = initial_frontier(request.goal);
         let mut next = Vec::new();
@@ -92,7 +101,6 @@ impl Pathfinder for BidirectionalBfs {
         parents_from_goal[goal_index] = Parent::Root;
         let mut visited_nodes = 0;
         let mut distance = 0usize;
-        let mut next_meeting_depth = manhattan_distance(request.start, request.goal);
         let watch = BudgetWatch::start(request.budget);
 
         while !start_frontier.is_empty() && !goal_frontier.is_empty() {
@@ -197,6 +205,19 @@ mod tests {
         let result = BidirectionalBfs.search(&grid, request).unwrap();
         assert!(!result.is_found());
         assert_eq!(result.stats().visited_nodes, 3);
+    }
+
+    #[test]
+    fn adjacent_goal_meets_before_the_first_budget_check() {
+        let grid = Grid::new(3, 3).unwrap();
+        let start = Point::new(1, 1);
+        let goal = Point::new(1, 2);
+        let request =
+            SearchRequest::new(start, goal).with_budget(crate::SearchBudget::max_expansions(0));
+        let result = BidirectionalBfs.search(&grid, request).unwrap();
+
+        assert_eq!(result.stats().visited_nodes, 1);
+        assert_eq!(result.path().unwrap().steps(), &[start, goal]);
     }
 
     #[test]

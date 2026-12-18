@@ -5,6 +5,7 @@
 //! is ignored, so BFS is optimal only when hop count is the intended metric. Prefer
 //! [`super::astar::AStar`] or [`super::dijkstra::Dijkstra`] when cell costs vary.
 
+use super::jps_cardinal::manhattan_distance;
 use crate::{
     grid::{Cell, Grid},
     path::Path,
@@ -67,6 +68,28 @@ impl Pathfinder for Bfs {
                 }
             }
             return crate::search::not_found(visited);
+        }
+
+        if manhattan_distance(request.start, request.goal) == 1 {
+            // Count the start and the open neighbors through the goal in queue order.
+            let watch = BudgetWatch::start(request.budget);
+            let mut visited = 1;
+            let mut found = false;
+            grid.for_each_neighbor4(request.start, |neighbor, _| {
+                if !found {
+                    visited += 1;
+                    found = neighbor == request.goal;
+                }
+            });
+            if watch.has_limits() {
+                for count in 1..visited {
+                    watch.check(count).map_err(crate::search::budget_error)?;
+                }
+            }
+            return crate::search::found(
+                Path::from_steps(vec![request.start, request.goal]).expect("adjacent endpoints"),
+                visited,
+            );
         }
 
         let mut frontier = initial_frontier(request.start);
