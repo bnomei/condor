@@ -83,19 +83,21 @@ impl Pathfinder for RectangularSymmetryReduction {
         let mut current = vec![start_index];
         let mut next = Vec::new();
         let mut later = Deferred::new(grid.cell_count());
-        let mut best_costs = vec![usize::MAX; grid.cell_count()];
-        let mut parents = vec![0; grid.cell_count()];
+        // Complement the hop counts so an untouched zero means usize::MAX.
+        // Both tables can share one zeroed allocation, even on a short search.
+        let mut records = vec![0usize; 2 * grid.cell_count()];
+        let (inverse_costs, parents) = records.split_at_mut(grid.cell_count());
         let mut visited_nodes = 0;
         let watch = crate::search::BudgetWatch::start(request.budget);
 
-        best_costs[start_index] = 0;
+        inverse_costs[start_index] = !cost;
         // Every other queued cell gets its parent during relaxation.
         parents[start_index] = UNSEEN;
 
         'search: loop {
             next.clear();
             for &index in &current {
-                if cost != best_costs[index] {
+                if cost != !inverse_costs[index] {
                     continue;
                 }
 
@@ -118,11 +120,11 @@ impl Pathfinder for RectangularSymmetryReduction {
                     goal,
                     |target_index, edge_cost| {
                         let next_cost = cost + edge_cost;
-                        if next_cost >= best_costs[target_index] {
+                        if next_cost >= !inverse_costs[target_index] {
                             return;
                         }
 
-                        best_costs[target_index] = next_cost;
+                        inverse_costs[target_index] = !next_cost;
                         parents[target_index] = index;
 
                         let target = grid.point_from_index(target_index);
@@ -155,7 +157,7 @@ impl Pathfinder for RectangularSymmetryReduction {
             std::mem::swap(&mut current, &mut next);
         }
 
-        if best_costs[goal_index] == usize::MAX {
+        if inverse_costs[goal_index] == 0 {
             return crate::search::not_found(visited_nodes);
         }
 
