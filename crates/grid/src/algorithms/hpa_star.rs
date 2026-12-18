@@ -148,30 +148,32 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             });
             if open {
                 for &id in entrances {
-                    abstract_graph.edges[id].reserve_exact(entrances.len() - 1);
+                    let a = abstract_graph.points[id];
+                    let costs = entrances
+                        .iter()
+                        .map(|&to| {
+                            let b = abstract_graph.points[to];
+                            a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
+                        })
+                        .collect();
+                    abstract_graph.edges[id] = LocalEdges::Open {
+                        first: bounds[0],
+                        costs,
+                    };
                 }
+                continue;
             }
             for (i, &from) in entrances.iter().enumerate() {
-                if open {
-                    let start = abstract_graph.points[from];
-                    for &to in &entrances[i + 1..] {
-                        let goal = abstract_graph.points[to];
-                        let cost = start.x.abs_diff(goal.x) + start.y.abs_diff(goal.y);
-                        add_edge(
-                            &mut abstract_graph.edges,
-                            from,
-                            AbstractEdge::clear(to, cost),
-                        );
-                    }
-                    continue;
-                }
                 let points = &abstract_graph.points;
                 scratch.connect_cluster(
                     grid,
                     self.cluster_size,
                     points[from],
                     entrances[i + 1..].iter().map(|&id| (id, points[id])),
-                    |edge| add_edge(&mut abstract_graph.edges, from, edge),
+                    |edge| {
+                        abstract_graph.edges[edge.to].push(AbstractEdge { to: from, ..edge });
+                        abstract_graph.edges[from].push(edge);
+                    },
                 );
             }
         }
@@ -330,10 +332,25 @@ impl PreparedGridSearch for PreparedHPAStar {
 struct AbstractGraph {
     points: Vec<Point>,
     entrances: Vec<usize>,
-    edges: Vec<Vec<AbstractEdge>>,
+    edges: Vec<LocalEdges>,
     // Unit-cost neighbors in insertion order, padded with UNSEEN.
     crossings: Vec<[usize; 4]>,
     steps: Vec<Point>,
+}
+
+enum LocalEdges {
+    // All rows share the same ordered destinations, including a zero-cost diagonal.
+    Open { first: usize, costs: Box<[usize]> },
+    Stored(Vec<AbstractEdge>),
+}
+
+impl LocalEdges {
+    fn push(&mut self, edge: AbstractEdge) {
+        let Self::Stored(edges) = self else {
+            unreachable!("open clusters have implicit edges");
+        };
+        edges.push(edge);
+    }
 }
 
 struct AbstractEdge {
@@ -378,15 +395,10 @@ impl AbstractGraph {
 
     fn add_node(&mut self, point: Point) -> usize {
         self.points.push(point);
-        self.edges.push(Vec::new());
+        self.edges.push(LocalEdges::Stored(Vec::new()));
         self.crossings.push([UNSEEN; 4]);
         self.edges.len() - 1
     }
-}
-
-fn add_edge(edges: &mut [Vec<AbstractEdge>], from: usize, edge: AbstractEdge) {
-    edges[edge.to].push(AbstractEdge { to: from, ..edge });
-    edges[from].push(edge);
 }
 
 impl ClusterSearch {
@@ -559,8 +571,17 @@ fn abstract_search(
             // A parent inside this cluster already relaxed every reachable
             // entrance at exact distance. Only a crossing can improve a cost.
             if include_local {
-                for edge in &graph.edges[entry.index] {
-                    relax(edge.to, edge.cost);
+                match &graph.edges[entry.index] {
+                    LocalEdges::Open { first, costs } => {
+                        for (&to, &cost) in graph.entrances[*first..].iter().zip(costs) {
+                            relax(to, cost);
+                        }
+                    }
+                    LocalEdges::Stored(edges) => {
+                        for edge in edges {
+                            relax(edge.to, edge.cost);
+                        }
+                    }
                 }
             }
         }
@@ -591,7 +612,10 @@ fn abstract_search(
             return (edge.stored_path(temp_steps), b.x);
         }
         // Permanent edges run from the lesser entrance in (x, y) order.
-        let edge = graph.edges[from]
+        let LocalEdges::Stored(edges) = &graph.edges[from] else {
+            return (None, a.x.max(b.x));
+        };
+        let edge = edges
             .iter()
             .find(|e| e.to == to)
             .expect("parent is connected");
