@@ -488,9 +488,13 @@ impl AStarFrontier {
             cost_so_far,
             index,
         };
-        // A successor outranking the last pop also beats the old heap. Keep the
-        // best such successor aside until the next pop, including in inspections.
-        if candidate > parent && self.preferred.is_none_or(|best| candidate > best) {
+        // Each step or jump costs at least its Manhattan length, so estimates
+        // never decrease. On a tie a closer successor beats the parent and the
+        // old heap. At saturation equal distances also win by higher cost so far.
+        if candidate.estimated_total_cost == parent.estimated_total_cost
+            && heuristic_cost <= parent.heuristic_cost
+            && self.preferred.is_none_or(|best| candidate > best)
+        {
             let Some(displaced) = self.preferred.replace(candidate) else {
                 return;
             };
@@ -839,6 +843,21 @@ mod tests {
         assert_eq!(result.cost(), Some(usize::MAX));
         assert_eq!(result.stats().visited_nodes, 5);
         assert_eq!(inspection.diagnostics.peak_frontier_len, 3);
+    }
+
+    #[test]
+    fn saturated_step_away_from_goal_waits_for_the_closer_branch() {
+        let mut grid = Grid::try_from_rows(["##.#", "#..#", "#.##", "#..."]).unwrap();
+        let request = SearchRequest::new(Point::new(1, 1), Point::new(3, 3));
+        for neighbor in [Point::new(2, 1), Point::new(1, 2)] {
+            grid.set_traversal_cost(neighbor, usize::MAX - 3).unwrap();
+        }
+
+        // Both branches tie at MAX. The right one wins by index, but its
+        // upward step must not jump ahead of the four remaining path cells.
+        let result = AStar.search(&grid, request).unwrap();
+        assert_eq!(result.cost(), Some(usize::MAX));
+        assert_eq!(result.stats().visited_nodes, 6);
     }
 
     #[cfg(target_pointer_width = "64")]
