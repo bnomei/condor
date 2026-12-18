@@ -356,15 +356,10 @@ impl Eq for PriorityEntry {}
 
 impl Ord for PriorityEntry {
     fn cmp(&self, other: &Self) -> Ordering {
-        for i in 0..2 {
-            if self.key[i] < other.key[i] {
-                return Ordering::Greater;
-            }
-            if self.key[i] > other.key[i] {
-                return Ordering::Less;
-            }
-        }
-        Ordering::Equal
+        // Costs and Manhattan distances are nonnegative, with no NaNs or -0.
+        // Their bit patterns preserve order, including exact ties in both keys.
+        let rank = |[f, g]: [f64; 2]| (u128::from(f.to_bits()) << 64) | u128::from(g.to_bits());
+        rank(other.key).cmp(&rank(self.key))
     }
 }
 
