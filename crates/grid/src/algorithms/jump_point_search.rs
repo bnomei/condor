@@ -158,7 +158,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 
     let initial_heuristic = manhattan_distance(request.start, request.goal);
-    let mut frontier = AStarFrontier::new(start_index, initial_heuristic);
+    let mut frontier = AStarFrontier::new(start_index, initial_heuristic, grid.cell_count());
     let mut best_costs = vec![0; grid.cell_count()];
     let mut parents = vec![UNSEEN; grid.cell_count()];
     parents[start_index] = start_index;

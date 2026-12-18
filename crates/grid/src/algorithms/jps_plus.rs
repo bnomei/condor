@@ -189,7 +189,7 @@ fn search_with_tables(
     }
 
     let initial_heuristic = manhattan_distance(request.start, request.goal);
-    let mut frontier = AStarFrontier::new(start_index, initial_heuristic);
+    let mut frontier = AStarFrontier::new(start_index, initial_heuristic, grid.cell_count());
     let mut best_costs = vec![0; grid.cell_count()];
     let mut parents = vec![0; grid.cell_count()];
     let mut visited_nodes = 0usize;

@@ -19,7 +19,7 @@
 //! assert!(result.is_found());
 //! ```
 use std::{
-    cmp::Ordering,
+    cmp::{Ordering, Reverse},
     collections::{BTreeMap, BinaryHeap},
 };
 
@@ -179,7 +179,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 
     let initial_heuristic = manhattan_distance(request.start, request.goal);
-    let mut frontier = AStarFrontier::new(start_index, initial_heuristic);
+    let mut frontier = AStarFrontier::new(start_index, initial_heuristic, grid.cell_count());
     let mut best_costs = vec![0; grid.cell_count()];
     let mut parents = vec![Parent::Unseen; grid.cell_count()];
     parents[start_index] = Parent::Root;
@@ -421,14 +421,19 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 }
 
 pub(super) struct AStarFrontier {
-    heap: BinaryHeap<FrontierEntry>,
+    packed: BinaryHeap<Reverse<u128>>,
+    full: BinaryHeap<FrontierEntry>,
+    packable_grid: bool,
     preferred: Option<FrontierEntry>,
 }
 
 impl AStarFrontier {
-    pub(super) fn new(start: usize, heuristic: usize) -> Self {
+    pub(super) fn new(start: usize, heuristic: usize, cell_count: usize) -> Self {
         Self {
-            heap: BinaryHeap::new(),
+            packed: BinaryHeap::new(),
+            full: BinaryHeap::new(),
+            // Both the row-major index and Manhattan distance are below the cell count.
+            packable_grid: u32::try_from(cell_count).is_ok(),
             preferred: Some(FrontierEntry {
                 estimated_total_cost: heuristic,
                 heuristic_cost: heuristic,
@@ -439,11 +444,15 @@ impl AStarFrontier {
     }
 
     pub(super) fn len(&self) -> usize {
-        self.heap.len() + usize::from(self.preferred.is_some())
+        self.packed.len() + self.full.len() + usize::from(self.preferred.is_some())
     }
 
     pub(super) fn pop(&mut self) -> Option<FrontierEntry> {
-        self.preferred.take().or_else(|| self.heap.pop())
+        // When both heaps have entries, only maximum estimates are in `full`.
+        self.preferred
+            .take()
+            .or_else(|| self.packed.pop().map(FrontierEntry::unpack))
+            .or_else(|| self.full.pop())
     }
 
     pub(super) fn push_successor(
@@ -453,7 +462,7 @@ impl AStarFrontier {
         cost_so_far: usize,
         heuristic_cost: usize,
     ) {
-        let candidate = FrontierEntry {
+        let mut candidate = FrontierEntry {
             estimated_total_cost: cost_so_far.saturating_add(heuristic_cost),
             heuristic_cost,
             cost_so_far,
@@ -462,11 +471,21 @@ impl AStarFrontier {
         // A successor outranking the last pop also beats the old heap. Keep the
         // best such successor aside until the next pop, including in inspections.
         if candidate > parent && self.preferred.is_none_or(|best| candidate > best) {
-            if let Some(displaced) = self.preferred.replace(candidate) {
-                self.heap.push(displaced);
-            }
+            let Some(displaced) = self.preferred.replace(candidate) else {
+                return;
+            };
+            candidate = displaced;
+        }
+        // Below saturation, equal estimates and heuristics imply equal costs
+        // so far. The three remaining ordering fields fit in a single key.
+        if self.packable_grid && candidate.estimated_total_cost != usize::MAX {
+            self.packed.push(Reverse(
+                ((candidate.estimated_total_cost as u128) << 64)
+                    | ((candidate.heuristic_cost as u128) << 32)
+                    | candidate.index as u128,
+            ));
         } else {
-            self.heap.push(candidate);
+            self.full.push(candidate);
         }
     }
 }
@@ -474,9 +493,22 @@ impl AStarFrontier {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct FrontierEntry {
     estimated_total_cost: usize,
-    pub(super) heuristic_cost: usize,
+    heuristic_cost: usize,
     pub(super) cost_so_far: usize,
     pub(super) index: usize,
+}
+
+impl FrontierEntry {
+    fn unpack(Reverse(rank): Reverse<u128>) -> Self {
+        let estimated_total_cost = (rank >> 64) as usize;
+        let heuristic_cost = (rank >> 32) as u32 as usize;
+        Self {
+            estimated_total_cost,
+            heuristic_cost,
+            cost_so_far: estimated_total_cost - heuristic_cost,
+            index: rank as u32 as usize,
+        }
+    }
 }
 
 impl Ord for FrontierEntry {
@@ -561,7 +593,14 @@ fn frontier_goal_cost_band_counts(
     let mut at = 0usize;
     let mut above = 0usize;
 
-    for entry in frontier.heap.iter().chain(&frontier.preferred) {
+    let entries = frontier
+        .packed
+        .iter()
+        .copied()
+        .map(FrontierEntry::unpack)
+        .chain(frontier.full.iter().copied())
+        .chain(frontier.preferred);
+    for entry in entries {
         increment_goal_cost_band(
             entry.estimated_total_cost,
             goal_cost,
@@ -739,6 +778,28 @@ mod tests {
                 .cost(),
             usize::MAX
         );
+    }
+
+    #[test]
+    fn equal_maximum_estimates_still_prefer_the_larger_cost_so_far() {
+        let mut grid = Grid::new(3, 2).unwrap();
+        let request = SearchRequest::new(Point::new(1, 0), Point::new(2, 1));
+        grid.set_cell(Point::new(0, 1), Cell::Blocked).unwrap();
+        grid.set_traversal_cost(Point::new(0, 0), usize::MAX - 4)
+            .unwrap();
+        grid.set_traversal_cost(Point::new(2, 0), usize::MAX - 1)
+            .unwrap();
+        grid.set_traversal_cost(Point::new(1, 1), usize::MAX)
+            .unwrap();
+
+        // The left dead end ranks first. Of the two remaining ties the lower
+        // cell overflows on its way to the goal, so both must be visited.
+        let inspection = AStar.inspect(&grid, request);
+        assert_eq!(inspection.result, AStar.search(&grid, request));
+        let result = inspection.result.unwrap();
+        assert_eq!(result.cost(), Some(usize::MAX));
+        assert_eq!(result.stats().visited_nodes, 5);
+        assert_eq!(inspection.diagnostics.peak_frontier_len, 3);
     }
 
     #[test]
