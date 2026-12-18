@@ -152,32 +152,47 @@ fn shortest_interpolated_path(
     let start_index = 0;
     let goal_index = 1;
 
-    let mut parents = vec![start_index; nodes.len()];
-    let mut pending: Vec<_> = (1..nodes.len()).map(|i| (i, f64::INFINITY)).collect();
+    let mut labels = vec![(start_index, f64::INFINITY); nodes.len()];
+    let mut pending: Vec<_> = (1..nodes.len()).collect();
+    for &i in &pending {
+        if (i == goal_index || endpoint_edge(request.start, nodes[i]))
+            && let Some(cost) = interpolated_segment_cost(grid, request.start, nodes[i], cost_model)
+        {
+            labels[i].1 = cost;
+        }
+    }
+    let mut columns: Vec<usize> = Vec::new();
+    let sort_depth = nodes.len().ilog2() as usize;
     let mut unit_costs = if distinct_center_crossings(grid) {
         vec![0.0; grid.width().max(grid.height()).min(nodes.len())]
     } else {
         Vec::new()
     };
-    let (mut current, mut current_cost) = (start_index, 0.0);
-    while current != goal_index {
+    let goal_cost = loop {
+        // Keep the remaining nodes in index order for epsilon ties.
+        let mut next = None;
+        let mut current_cost = f64::INFINITY;
+        for (index, &node) in pending.iter().enumerate() {
+            let cost = labels[node].1;
+            if cost + EPSILON < current_cost {
+                next = Some(index);
+                current_cost = cost;
+            }
+        }
+        let current = pending.remove(next?);
+        if current == goal_index {
+            break current_cost;
+        }
+        // A zero label cannot improve and is skipped by later row/column scans.
+        labels[current].1 = 0.0;
         let from = nodes[current];
-        for (neighbor, distance) in &mut pending {
-            let to = nodes[*neighbor];
-            let step = if current == start_index || *neighbor == goal_index {
-                let allowed = if current == start_index {
-                    *neighbor == goal_index || endpoint_edge(from, to)
-                } else {
-                    endpoint_edge(to, from)
-                };
-                if !allowed {
-                    continue;
-                }
-                interpolated_segment_cost(grid, from, to, cost_model)
-            } else if from.x != to.x && from.y != to.y {
-                // Distinct cell centers differ by whole cells on each axis.
-                continue;
-            } else if unit_costs.is_empty() {
+        let mut relax = |neighbor: usize| {
+            let (parent, distance) = &mut labels[neighbor];
+            if *distance == 0.0 {
+                return;
+            }
+            let to = nodes[neighbor];
+            let step = if neighbor == goal_index || unit_costs.is_empty() {
                 interpolated_segment_cost(grid, from, to, cost_model)
             } else {
                 let length = ((from.x - to.x).abs() + (from.y - to.y).abs()) as usize;
@@ -189,7 +204,7 @@ fn shortest_interpolated_path(
                         *minimum = center_segment_cost(length, || Some(1)).expect("unit price");
                     }
                     if current_cost + *minimum + EPSILON >= *distance {
-                        continue;
+                        return;
                     }
                 }
                 axis_center_cost(
@@ -198,25 +213,43 @@ fn shortest_interpolated_path(
                     Point::new(to.x as usize, to.y as usize),
                 )
             };
-            let Some(step_cost) = step else { continue };
+            let Some(step_cost) = step else { return };
             let candidate_cost = current_cost + step_cost;
             if candidate_cost + EPSILON < *distance {
                 *distance = candidate_cost;
-                parents[*neighbor] = current;
+                *parent = current;
             }
+        };
+        if endpoint_edge(request.goal, from) {
+            relax(goal_index);
         }
-
-        // Keep the remaining nodes in index order for epsilon ties.
-        let mut next = None;
-        let mut best_cost = f64::INFINITY;
-        for (index, &(_, cost)) in pending.iter().enumerate() {
-            if cost + EPSILON < best_cost {
-                next = Some(index);
-                best_cost = cost;
+        // Defer the column sort until we've scanned its equivalent work. One
+        // row, one column and two binary searches must beat a pending scan.
+        if pending.len() <= grid.width() + grid.height() + 2 * sort_depth
+            || nodes.len() - pending.len() <= sort_depth
+        {
+            for &i in &pending[1..] {
+                if nodes[i].x == from.x || nodes[i].y == from.y {
+                    relax(i);
+                }
             }
+            continue;
         }
-        (current, current_cost) = pending.remove(next?);
-    }
+        if columns.is_empty() {
+            columns.extend_from_slice(&pending[1..]);
+            columns.sort_unstable_by(|&a, &b| nodes[a].x.total_cmp(&nodes[b].x));
+        }
+        let row = 2 + nodes[2..].partition_point(|p| p.y < from.y);
+        let column = columns.partition_point(|&i| nodes[i].x < from.x);
+        (row..nodes.len())
+            .take_while(|&i| nodes[i].y == from.y)
+            .for_each(&mut relax);
+        columns[column..]
+            .iter()
+            .copied()
+            .take_while(|&i| nodes[i].x == from.x)
+            .for_each(relax);
+    };
     let visited_nodes = nodes.len() - pending.len();
 
     // Only a finite distance can settle a node, so each non-start node
@@ -224,14 +257,14 @@ fn shortest_interpolated_path(
     let mut path_points = vec![nodes[goal_index]];
     let mut cursor = goal_index;
     while cursor != start_index {
-        cursor = parents[cursor];
+        cursor = labels[cursor].0;
         path_points.push(nodes[cursor]);
     }
     path_points.reverse();
 
     // Each parent edge was validated against this grid. The settled cost
     // already sums those segments in start-to-goal order.
-    let path = InterpolatedPath::from_points(path_points, current_cost)
+    let path = InterpolatedPath::from_points(path_points, goal_cost)
         .expect("the path contains at least the goal");
     Some((path, visited_nodes))
 }

@@ -988,33 +988,35 @@ mod tests {
 
     #[test]
     fn field_d_star_improves_a_weighted_label_and_keeps_the_first_equal_detour() {
-        let mut grid = Grid::new(5, 3).unwrap();
+        let mut grid = Grid::new(9, 7).unwrap();
         let request =
-            InterpolatedSearchRequest::new(Point2::new(0.25, 1.25), Point2::new(4.75, 1.75));
+            InterpolatedSearchRequest::new(Point2::new(0.25, 3.25), Point2::new(8.75, 3.75));
         let mut planner = FieldDStar::new();
         let direct = planner.initialize(&grid, request).unwrap();
         assert_eq!(
-            direct.path().unwrap().path().points(),
+            direct.path_outcome().unwrap().path().points(),
             &[request.start, request.goal]
         );
 
-        let middle = Point::new(2, 1);
-        grid.set_traversal_cost(middle, 16).unwrap();
-        planner.update_cost(middle, 16).unwrap();
+        for y in 1..6 {
+            let middle = Point::new(4, y);
+            grid.set_traversal_cost(middle, 16).unwrap();
+            planner.update_cost(middle, 16).unwrap();
+        }
         let result = planner.replan().unwrap();
         let outcome = result.path_outcome().unwrap();
         assert_eq!(
             outcome.path().points(),
             &[
                 request.start,
-                Point2::new(0.5, 1.5),
+                Point2::new(0.5, 3.5),
                 Point2::new(0.5, 0.5),
-                Point2::new(4.5, 0.5),
-                Point2::new(4.5, 1.5),
+                Point2::new(8.5, 0.5),
+                Point2::new(8.5, 3.5),
                 request.goal,
             ]
         );
-        assert!((outcome.path().cost() - (6.0 + 0.5_f64.sqrt())).abs() < EPSILON);
+        assert!((outcome.path().cost() - (14.0 + 0.5_f64.sqrt())).abs() < EPSILON);
         let model = InterpolatedTraversalCostModel::CellLengthWeightedV0;
         assert_eq!(outcome.derived_cost(&grid, model), result.cost());
     }
