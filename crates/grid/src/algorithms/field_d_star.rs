@@ -93,10 +93,17 @@ impl FieldDStar {
                 let path = InterpolatedPath::from_points(vec![request.start, request.goal], 0.0)?;
                 crate::replanning::interpolated_found(path, 2)
             }
-            InterpolatedQueryResult::Connected { .. } => {
-                let Some((path, visited_nodes)) =
-                    shortest_interpolated_path(grid, request, self.cost_model)
-                else {
+            InterpolatedQueryResult::Connected {
+                start_cell,
+                goal_cell,
+            } => {
+                let Some((path, visited_nodes)) = shortest_interpolated_path(
+                    grid,
+                    request,
+                    start_cell,
+                    goal_cell,
+                    self.cost_model,
+                ) else {
                     return crate::replanning::interpolated_not_found(0);
                 };
                 crate::replanning::interpolated_found(path, visited_nodes)
@@ -165,11 +172,20 @@ impl PendingBlock {
 fn shortest_interpolated_path(
     grid: &Grid,
     request: InterpolatedSearchRequest,
+    start_cell: Point,
+    goal_cell: Point,
     cost_model: InterpolatedTraversalCostModel,
 ) -> Option<(InterpolatedPath, usize)> {
-    let nodes = candidate_nodes(grid, request);
+    let nodes = candidate_nodes(grid, request, start_cell, goal_cell);
     let start_index = 0;
     let goal_index = 1;
+    // Only the two endpoints can be off center. Keep exact cell coordinates
+    // for all center-to-center edges and restore fractional positions at the ends.
+    let position = |index: usize| match index {
+        0 => request.start,
+        1 => request.goal,
+        _ => cell_center(nodes[index]),
+    };
 
     let mut labels = vec![(start_index, f64::INFINITY); nodes.len()];
     let mut pending = vec![
@@ -186,24 +202,24 @@ fn shortest_interpolated_path(
     } else {
         Vec::new()
     };
-    let mut unit_price = |from: Point2, to: Point2| {
-        let length = ((from.x - to.x).abs() + (from.y - to.y).abs()) as usize;
+    let mut unit_price = |from: Point, to: Point| {
+        let length = from.x.abs_diff(to.x) + from.y.abs_diff(to.y);
         let cost = unit_costs.get_mut(length)?;
         if *cost == 0.0 {
             *cost = center_segment_cost(length, || Some(1)).expect("unit price");
         }
         Some(*cost)
     };
-    let start_center = request.start.x.fract() == 0.5 && request.start.y.fract() == 0.5;
-    let goal_center = request.goal.x.fract() == 0.5 && request.goal.y.fract() == 0.5;
+    let start_center = request.start == cell_center(start_cell);
+    let goal_center = request.goal == cell_center(goal_cell);
     for i in 1..nodes.len() {
-        if i != goal_index && !endpoint_edge(request.start, nodes[i]) {
+        if i != goal_index && !endpoint_edge(request.start, cell_center(nodes[i])) {
             continue;
         }
         let step = if i != goal_index && open_unit && start_center {
-            unit_price(request.start, nodes[i])
+            unit_price(start_cell, nodes[i])
         } else {
-            interpolated_segment_cost(grid, request.start, nodes[i], cost_model)
+            interpolated_segment_cost(grid, request.start, position(i), cost_model)
         };
         if let Some(cost) = step {
             labels[i].1 = cost;
@@ -254,7 +270,7 @@ fn shortest_interpolated_path(
             }
             let to = nodes[neighbor];
             let step = if !distinct || (neighbor == goal_index && !goal_center) {
-                interpolated_segment_cost(grid, from, to, cost_model)
+                interpolated_segment_cost(grid, cell_center(from), position(neighbor), cost_model)
             } else {
                 let minimum = unit_price(from, to);
                 if let Some(cost) = minimum
@@ -266,11 +282,7 @@ fn shortest_interpolated_path(
                 if open_unit {
                     minimum
                 } else {
-                    axis_center_cost(
-                        grid,
-                        Point::new(from.x as usize, from.y as usize),
-                        Point::new(to.x as usize, to.y as usize),
-                    )
+                    axis_center_cost(grid, from, to)
                 }
             };
             let Some(step_cost) = step else { return };
@@ -281,7 +293,7 @@ fn shortest_interpolated_path(
                 pending[neighbor / 64].offer(neighbor, candidate_cost);
             }
         };
-        if endpoint_edge(request.goal, from) {
+        if endpoint_edge(request.goal, cell_center(from)) {
             relax(goal_index);
         }
         // Defer the column sort until we've scanned its equivalent work. One
@@ -298,7 +310,7 @@ fn shortest_interpolated_path(
         }
         if columns.is_empty() {
             columns.extend(2..nodes.len());
-            columns.sort_unstable_by(|&a, &b| nodes[a].x.total_cmp(&nodes[b].x));
+            columns.sort_unstable_by_key(|&i| nodes[i].x);
         }
         let row = 2 + nodes[2..].partition_point(|p| p.y < from.y);
         let column = columns.partition_point(|&i| nodes[i].x < from.x);
@@ -314,11 +326,11 @@ fn shortest_interpolated_path(
 
     // Only a finite distance can settle a node, so each non-start node
     // on this chain already has a parent.
-    let mut path_points = vec![nodes[goal_index]];
+    let mut path_points = vec![request.goal];
     let mut cursor = goal_index;
     while cursor != start_index {
         cursor = labels[cursor].0;
-        path_points.push(nodes[cursor]);
+        path_points.push(position(cursor));
     }
     path_points.reverse();
 
@@ -338,8 +350,13 @@ fn endpoint_edge(endpoint: Point2, center: Point2) -> bool {
         )
 }
 
-fn candidate_nodes(grid: &Grid, request: InterpolatedSearchRequest) -> Vec<Point2> {
-    let mut nodes = vec![request.start, request.goal];
+fn candidate_nodes(
+    grid: &Grid,
+    request: InterpolatedSearchRequest,
+    start_cell: Point,
+    goal_cell: Point,
+) -> Vec<Point> {
+    let mut nodes = vec![start_cell, goal_cell];
 
     for index in 0..grid.cell_count() {
         let point = grid.point_from_index(index);
@@ -352,7 +369,7 @@ fn candidate_nodes(grid: &Grid, request: InterpolatedSearchRequest) -> Vec<Point
             continue;
         }
 
-        nodes.push(center);
+        nodes.push(point);
     }
 
     nodes
