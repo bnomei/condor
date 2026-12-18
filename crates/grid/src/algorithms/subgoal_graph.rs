@@ -6,7 +6,7 @@
 //! abstractions fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
 //! one-shot route, or [`super::jps_plus::JpsPlusBuilder`] for a durable jump-table lane.
 
-use super::bfs::{Parent, discover_layer, reconstruct_path};
+use super::bfs::{Parent, discover_layer, initial_frontier, reconstruct_path};
 use crate::{
     AStar, Cell, Grid, Pathfinder, Point,
     preprocessed_grid::{
@@ -171,7 +171,7 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
 fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, usize) {
     let mut parents = Parent::for_bfs(grid, start.y);
     parents[grid.index_of(start).expect("validated start")] = Parent::Root;
-    let mut frontier = vec![start];
+    let mut frontier = initial_frontier(start);
     let mut next = Vec::new();
     let mut depth = 0;
     while !frontier.is_empty() && parents[goal] == Parent::Unseen {

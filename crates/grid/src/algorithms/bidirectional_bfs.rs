@@ -6,7 +6,9 @@
 //! [`super::bfs::Bfs`] for the simpler one-frontier unweighted baseline, or
 //! [`super::astar::AStar`] when cell costs vary.
 
-use super::bfs::{Parent, append_ancestors, discover_layer, line_layers, line_path};
+use super::bfs::{
+    Parent, append_ancestors, discover_layer, initial_frontier, line_layers, line_path,
+};
 use super::jps_cardinal::manhattan_distance;
 use crate::{
     grid::Grid,
@@ -81,8 +83,8 @@ impl Pathfinder for BidirectionalBfs {
             }
         }
 
-        let mut start_frontier = vec![request.start];
-        let mut goal_frontier = vec![request.goal];
+        let mut start_frontier = initial_frontier(request.start);
+        let mut goal_frontier = initial_frontier(request.goal);
         let mut next = Vec::new();
         let mut parents_from_start = Parent::for_bfs(grid, request.start.y);
         let mut parents_from_goal = Parent::for_bfs(grid, request.goal.y);

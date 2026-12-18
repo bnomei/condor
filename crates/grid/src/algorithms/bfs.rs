@@ -69,7 +69,7 @@ impl Pathfinder for Bfs {
             return crate::search::not_found(visited);
         }
 
-        let mut frontier = vec![request.start];
+        let mut frontier = initial_frontier(request.start);
         let mut next = Vec::new();
         let mut parents = Parent::for_bfs(grid, request.start.y);
         parents[start_index] = Parent::Root;
@@ -200,6 +200,14 @@ impl Parent {
             Self::Down => Some(child + width),
         }
     }
+}
+
+#[inline]
+pub(super) fn initial_frontier(origin: Point) -> Vec<Point> {
+    // The first expansion reuses this buffer for up to four neighbors.
+    let mut frontier = Vec::with_capacity(4);
+    frontier.push(origin);
+    frontier
 }
 
 pub(super) fn discover_layer(
