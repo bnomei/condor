@@ -99,6 +99,7 @@ impl LifelongPlanningAStar {
             self.rhs_costs[idx] = rhs;
             enqueue_if_inconsistent(
                 &mut self.queue,
+                idx,
                 p,
                 self.request.goal,
                 self.g_costs[idx],
@@ -131,9 +132,7 @@ impl LifelongPlanningAStar {
             let Some(entry) = self.queue.pop() else {
                 break;
             };
-            let u = entry.point;
-            let u_idx = self.grid.index_of(u).unwrap();
-
+            let u_idx = entry.index;
             let g = self.g_costs[u_idx];
             let rhs = self.rhs_costs[u_idx];
             // The goal is fixed until the queue is cleared. Only min(g, rhs)
@@ -148,6 +147,7 @@ impl LifelongPlanningAStar {
             }
 
             self.visited_nodes += 1;
+            let u = self.grid.point_from_index(u_idx);
 
             if g > rhs {
                 // Only u got cheaper. Its edge is the only one that can lower
@@ -161,6 +161,7 @@ impl LifelongPlanningAStar {
                     }
                     enqueue_if_inconsistent(
                         &mut self.queue,
+                        idx,
                         s,
                         self.request.goal,
                         self.g_costs[idx],
@@ -269,7 +270,7 @@ impl LifelongPlanningAStar {
         }
 
         self.queue.push(PriorityEntry {
-            point: request.start,
+            index: start_idx,
             key: priority_key(request.start, request.goal, 0.0),
         });
 
@@ -322,7 +323,7 @@ impl GridReplanner for LifelongPlanningAStar {
 
 #[derive(Debug)]
 struct PriorityEntry {
-    point: Point,
+    index: usize,
     key: [f64; 2],
 }
 
@@ -333,6 +334,7 @@ fn priority_key(p: Point, goal: Point, min: f64) -> [f64; 2] {
 
 fn enqueue_if_inconsistent(
     queue: &mut BinaryHeap<PriorityEntry>,
+    index: usize,
     point: Point,
     goal: Point,
     g: f64,
@@ -340,7 +342,7 @@ fn enqueue_if_inconsistent(
 ) {
     if g != rhs {
         queue.push(PriorityEntry {
-            point,
+            index,
             key: priority_key(point, goal, g.min(rhs)),
         });
     }
