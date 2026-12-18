@@ -305,56 +305,73 @@ impl MapfStarterPlanner {
             parent: 0,
         }];
         let mut seen = vec![false; width * height];
-        seen[slot(agent.start)] = true;
-        let mut first = 0;
-        for timestep in 0..=self.max_timesteps {
-            let end = states.len();
-            if first == end {
-                break;
-            }
-            // Once all earlier agents hold their goals, an earlier visit to
-            // the same cell can take every remaining route at least as soon.
-            if timestep < reservations.departures.len() {
-                for node in &states[first..end] {
-                    seen[slot(node.point)] = false;
+        // First allow a sidestep or one wait per earlier agent. This is
+        // only an estimate: retry with the full horizon if it is too short.
+        let estimate = distance.max(lower_bound as usize) + reservations.held_from.len().max(2);
+        let mut deadline = if estimate < self.max_timesteps
+            && !reservations.departures.is_empty()
+            && !reservations.has_departure_from(estimate, agent.goal)
+        {
+            estimate
+        } else {
+            self.max_timesteps
+        };
+        loop {
+            seen[slot(agent.start)] = true;
+            let mut first = 0;
+            for timestep in 0..=deadline {
+                let end = states.len();
+                if first == end {
+                    break;
                 }
-            }
-            for index in first..end {
-                let point = states[index].point;
-                if point == agent.goal && !reservations.has_departure_from(timestep, point) {
-                    return Ok(reconstruct_timed_path(&states, index, timestep));
-                }
-                if timestep == self.max_timesteps {
-                    continue;
-                }
-
-                let remaining = self.max_timesteps - timestep - 1;
-                let begin = states.len();
-                let mut enqueue = |next| {
-                    if !seen[slot(next)]
-                        && (lower_bound as usize <= remaining
-                            || hops[slot(next)] as usize <= remaining)
-                        && manhattan_distance(next, agent.goal) <= remaining
-                        && reservations.transition_allowed(timestep, point, next)
-                    {
-                        seen[slot(next)] = true;
-                        states.push(SearchNode {
-                            point: next,
-                            parent: index,
-                        });
+                // Once all earlier agents hold their goals, an earlier visit to
+                // the same cell can take every remaining route at least as soon.
+                if timestep < reservations.departures.len() {
+                    for node in &states[first..end] {
+                        seen[slot(node.point)] = false;
                     }
-                };
-                enqueue(point); // Wait in place.
-                grid.for_each_neighbor4(point, |next, _| enqueue(next));
-                // Sort only siblings so earlier parents retain priority.
-                states[begin..].sort_unstable_by_key(|node| {
-                    (manhattan_distance(node.point, agent.goal), node.point)
-                });
-            }
-            first = end;
-        }
+                }
+                for index in first..end {
+                    let point = states[index].point;
+                    if point == agent.goal && !reservations.has_departure_from(timestep, point) {
+                        return Ok(reconstruct_timed_path(&states, index, timestep));
+                    }
+                    if timestep == deadline {
+                        continue;
+                    }
 
-        Err(no_path())
+                    let remaining = deadline - timestep - 1;
+                    let begin = states.len();
+                    let mut enqueue = |next| {
+                        if !seen[slot(next)]
+                            && (lower_bound as usize <= remaining
+                                || hops[slot(next)] as usize <= remaining)
+                            && manhattan_distance(next, agent.goal) <= remaining
+                            && reservations.transition_allowed(timestep, point, next)
+                        {
+                            seen[slot(next)] = true;
+                            states.push(SearchNode {
+                                point: next,
+                                parent: index,
+                            });
+                        }
+                    };
+                    enqueue(point); // Wait in place.
+                    grid.for_each_neighbor4(point, |next, _| enqueue(next));
+                    // Sort only siblings so earlier parents retain priority.
+                    states[begin..].sort_unstable_by_key(|node| {
+                        (manhattan_distance(node.point, agent.goal), node.point)
+                    });
+                }
+                first = end;
+            }
+            if deadline == self.max_timesteps {
+                return Err(no_path());
+            }
+            deadline = self.max_timesteps;
+            states.truncate(1);
+            seen.fill(false);
+        }
     }
 }
 
@@ -1270,6 +1287,30 @@ mod tests {
         let positions = &result.solved_plan().unwrap().agent_paths[3].positions;
         assert_eq!(positions[2], p(1, 1));
         assert_eq!(positions[7], p(2, 5));
+    }
+
+    #[test]
+    fn held_shortcut_can_require_a_longer_detour_within_the_horizon() {
+        let p = Point::new;
+        let mut grid = Grid::new(8, 8).unwrap();
+        for y in [0, 2, 4, 5, 6, 7] {
+            grid.set_cell(p(3, y), Cell::Blocked).unwrap();
+        }
+        let problem = MapfProblem {
+            problem_id: "held-shortcut".into(),
+            grid,
+            agents: vec![
+                MapfAgent::new("first", p(2, 3), p(3, 3)),
+                MapfAgent::new("second", p(1, 3), p(6, 3)),
+            ],
+            objective: MapfObjective::Makespan,
+        };
+        let failed = MapfStarterPlanner::new(8).plan(&problem);
+        assert_eq!(failed.partial_plan().unwrap().agent_paths.len(), 1);
+        let result = MapfStarterPlanner::new(9).plan(&problem);
+        let positions = &result.solved_plan().unwrap().agent_paths[1].positions;
+        assert_eq!(positions[4], p(3, 1));
+        assert_eq!(positions[9], p(6, 3));
     }
 
     #[test]
