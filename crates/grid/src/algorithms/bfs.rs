@@ -93,7 +93,14 @@ impl Pathfinder for Bfs {
 
             next.clear();
             Parent::prepare_layer(grid, &mut parents, request.start.y, path_len);
-            if watch.has_limits() {
+            // Only a deadline or a cap reachable in this layer needs per-node checks.
+            let after_layer = visited_nodes + frontier.len();
+            if request.budget.max_duration.is_some()
+                || request
+                    .budget
+                    .max_expansions
+                    .is_some_and(|limit| after_layer >= limit)
+            {
                 for (offset, &current) in frontier.iter().enumerate() {
                     watch
                         .check(visited_nodes + offset + 1)
@@ -103,7 +110,7 @@ impl Pathfinder for Bfs {
             } else {
                 discover_layer(grid, &frontier, &mut parents, &mut next);
             }
-            visited_nodes += frontier.len();
+            visited_nodes = after_layer;
             std::mem::swap(&mut frontier, &mut next);
         }
 
@@ -320,6 +327,23 @@ mod tests {
         let result = search(4).unwrap();
         assert_eq!(result.stats().visited_nodes, 4);
         assert_eq!(result.cost(), Some(1));
+    }
+
+    #[test]
+    fn stops_at_the_expansion_limit_even_on_the_last_peer_before_the_goal_layer() {
+        let grid = Grid::new(3, 3).unwrap();
+        let request = SearchRequest::new(Point::new(1, 1), Point::new(0, 0));
+        // The four neighbors consume visits 2 through 5. The goal is next.
+        for limit in [3, 5] {
+            let limited = request.with_budget(SearchBudget::max_expansions(limit));
+            assert_eq!(
+                Bfs.search(&grid, limited).unwrap_err(),
+                GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                    limit,
+                    expansions: limit,
+                })
+            );
+        }
     }
 
     #[test]
