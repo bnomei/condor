@@ -59,6 +59,10 @@ impl PartialOrd for DistanceEntry {
     }
 }
 
+/// Weighted visits beyond the current Dijkstra layer. Buckets store short
+/// steps relative to the current cost; heaps store larger steps by absolute
+/// distance. Unit steps stay in the caller's next layer. Visits at the same
+/// distance must merge across all three sources before row-major tie breaking.
 struct Deferred {
     // Bucket i and bit i refer to distance cost + i + 1. Grow only for
     // observed small steps; unit-only and large-step searches need no buckets.

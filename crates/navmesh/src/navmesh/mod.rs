@@ -250,6 +250,8 @@ impl NavmeshCell {
         self.boundary_edge(start, end).is_some()
     }
 
+    /// Returns the first vertex index of the edge supporting the whole opening.
+    /// The final index denotes the closing edge back to vertex zero.
     pub(crate) fn boundary_edge(&self, start: Point2, end: Point2) -> Option<usize> {
         polygon_edges(&self.vertices).position(|(edge_start, edge_end)| {
             point_on_segment(start, edge_start, edge_end)
@@ -465,7 +467,9 @@ impl Navmesh {
         )
     }
 
-    /// Both endpoint iterators must yield containing cells in mesh order.
+    /// Both iterators yield containing cells in mesh order. A connection between
+    /// distinct cells consumes both iterators before BFS, so interval search can
+    /// reuse every match. Invalid endpoints and shared cells can return early.
     pub(crate) fn query_cells<I: Iterator<Item = usize>>(
         &self,
         starts: impl Iterator<Item = usize>,

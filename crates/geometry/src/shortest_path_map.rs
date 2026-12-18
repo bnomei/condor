@@ -92,9 +92,10 @@ pub struct ContinuousShortestPathMap;
 
 /// Precomputed visibility-graph distances from one fixed source.
 ///
-/// Owns a validated [`PolygonScene`] snapshot, distances and predecessors, not
-/// the visibility edges. Concurrent queries share this data but keep their own
-/// segment scratch space. A terminal scan counts every node in `visited_nodes`,
+/// The map keeps the validated [`PolygonScene`] snapshot, distances and
+/// predecessors. It discards the graph edges but retains the obstacle index
+/// when available to check visibility to new goals. Concurrent queries use
+/// separate scratch space. A terminal scan counts every node in `visited_nodes`,
 /// even when its cost rules out a visibility test.
 #[derive(Debug, Clone)]
 pub struct PreparedContinuousShortestPathMap {

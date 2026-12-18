@@ -518,7 +518,9 @@ struct CellWaypointEntry {
 
 /// Prepared TRA* with an eager per-cell portal-midpoint waypoint database.
 ///
-/// All directed midpoints materialize at preprocess; no eviction across queries.
+/// Each cell's midpoints follow its prepared neighbor row. Parallel openings
+/// keep separate entries, and a cell-pair lookup selects the first opening in
+/// mesh order, just like corridor construction. Queries never evict entries.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStarWaypointDatabaseStatic {
     prepared: PreparedTRAStar,

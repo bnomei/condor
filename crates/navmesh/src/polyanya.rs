@@ -24,9 +24,14 @@ use crate::{
 
 /// One-shot Euclidean routing on a validated static [`Navmesh`] (`polyanya` feature).
 ///
-/// Search uses the mesh's `f64` coordinates directly. The budget counts the
-/// initial expansion and each portal interval popped from the queue, including
-/// the goal. Disconnected endpoints return no path before search starts.
+/// Call [`Navmesh::validate`] before searching. For repeated queries on the
+/// same mesh, [`PolyanyaBuilder`] validates once and retains the indexes.
+/// Both solvers search the original `f64` portals, including partial openings.
+///
+/// Endpoint lookup and connectivity run before the budget starts. Disconnected
+/// endpoints return `NoPath` with zero visits. Otherwise the start counts as
+/// one expansion, followed by each interval removed from the queue, including
+/// the goal. A route within one cell needs only the start expansion.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Polyanya;
 
@@ -108,6 +113,10 @@ fn search_online<I: Iterator<Item = (usize, usize)>>(
     )
 }
 
+/// Shared search for online and prepared queries. Connectivity proves that
+/// some pair is reachable, but the cheapest route can use a different pair.
+/// Supply all containing cells in mesh order: source order breaks queue ties
+/// and the goal test uses binary search.
 fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     mesh: &Navmesh,
     query: NavmeshQuery,
@@ -267,6 +276,8 @@ impl NodeId {
     }
 }
 
+/// A visible interval entering `cell` through `portal`. The accumulated cost
+/// ends at `root`; the queue estimate accounts for crossing the interval.
 #[derive(Clone, Copy)]
 struct Node {
     portal: usize,

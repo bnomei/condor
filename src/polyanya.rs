@@ -1,13 +1,9 @@
-//! Native Polyanya navmesh router re-exported from the navmesh owner crate.
+//! Exact shortest paths through the portals of a static navmesh.
 //!
-//! # Facade role
-//!
-//! - **Owner:** `condor-pathfinding-navmesh` (feature `polyanya` on that crate).
-//! - **This module:** feature-gated (`polyanya`, which implies `navmesh` and
-//!   `polygonal`) re-exports of the online and prepared solvers.
-//! - **Recommendation:** for [`crate::SolverUseCase::ExactNavmeshRouting`],
-//!   call `Polyanya.search(&navmesh, query)` via [`crate::NavmeshPathfinder`].
-//!   For repeated queries, use [`PolyanyaBuilder`] via [`crate::PreparedNavmeshBuilder`]
-//!   and call [`PreparedPolyanya::search`] on the snapshot.
+//! For one route, call `Polyanya.search(&mesh, query)` with
+//! [`crate::NavmeshPathfinder`] in scope. For repeated routes, use
+//! [`PolyanyaBuilder`] with [`crate::PreparedNavmeshBuilder`] to index the
+//! mesh once. Call [`PreparedPolyanya::search`] with either endpoint varying.
+//! Rebuild the snapshot when geometry or portal availability changes.
 
 pub use condor_navmesh::{Polyanya, PolyanyaBuilder, PreparedPolyanya};

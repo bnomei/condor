@@ -1,5 +1,6 @@
-//! Immutable Polyanya snapshot. Cell IDs index the cloned mesh, component
-//! labels and portal rows; search labels and budgets stay local to a query.
+//! Immutable Polyanya indexes for a single mesh snapshot. Cell indices address
+//! connectivity labels and portal rows. Portal indices identify both supporting
+//! cell edges, even when several openings connect the same pair of cells.
 
 use condor_geometry::spatial::{BoundsTree, ring_bounds};
 
@@ -12,6 +13,10 @@ use crate::{
 };
 
 /// Validates and indexes a static mesh for repeated exact interval searches.
+///
+/// [`PreparedNavmeshBuilder::preprocess`] clones the mesh and builds a cell
+/// bounds tree, connected components and portal indexes. This trades setup
+/// time and memory for cheaper queries. For one route, use [`super::Polyanya`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PolyanyaBuilder;
 
@@ -63,8 +68,12 @@ impl PreparedNavmeshBuilder for PolyanyaBuilder {
     }
 }
 
-/// Reusable [`super::Polyanya`] search on an owned snapshot. Rebuild after
-/// changing geometry or availability. Concurrent queries share only the indexes.
+/// Reusable [`super::Polyanya`] search on an owned snapshot.
+///
+/// Queries may vary both endpoints and run concurrently. Each search owns its
+/// queue, path history and budget. Changes to the original mesh do not update
+/// this snapshot. Rebuild from the current mesh after geometry or availability
+/// changes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedPolyanya {
     prepared: StaticPreparedNavmesh,
@@ -82,9 +91,15 @@ impl PreparedPolyanya {
         PolyanyaBuilder
     }
 
-    /// Routes with the same portal order, visit counts and expansion budget
-    /// as [`super::Polyanya`]. Invalid endpoints and exhausted budgets return
-    /// errors; disconnected endpoints return `NoPath` without any expansions.
+    /// Routes through the snapshot with the same portal order and expansion
+    /// accounting as [`super::Polyanya`]. A point on a shared edge can belong
+    /// to either cell. Search considers both, even if the connectivity check
+    /// reached only one. Disconnected endpoints return `NoPath` with zero visits.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`crate::NavmeshSearchError`] if an endpoint lies outside the
+    /// mesh or the query exhausts its search budget.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
         let starts = self.endpoint_cells(query.start);
         let goals = self.endpoint_cells(query.goal);

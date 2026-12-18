@@ -5,6 +5,10 @@
 use crate::{Point2, WorldBounds};
 
 /// Bounds a nonempty vertex ring, including the caller's contact tolerance.
+///
+/// # Panics
+///
+/// Panics if `vertices` is empty.
 pub fn ring_bounds(vertices: &[Point2], padding: f64) -> WorldBounds {
     let mut bounds = WorldBounds::new(vertices[0], vertices[0]);
     for &point in &vertices[1..] {
@@ -79,7 +83,8 @@ impl BoundsTree {
         self.append(&mut rows[mid..]);
     }
 
-    /// Visits candidate rows for a closed box, including zero-area point queries.
+    /// Yields original row indices in tree order. Touching boxes count, so a
+    /// point query includes every candidate on a shared edge or corner.
     pub fn overlapping(&self, query: WorldBounds) -> impl Iterator<Item = usize> + '_ {
         let mut cursor = 0;
         std::iter::from_fn(move || {
