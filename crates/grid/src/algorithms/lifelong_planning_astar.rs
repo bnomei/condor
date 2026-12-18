@@ -10,7 +10,7 @@
 //!
 //! Implementation notes: the open set is a **lazy** binary heap (stale keys skipped on pop).
 //! Consistent vertices (`g == rhs`) must not re-enter the underconsistent branch. Incomplete
-//! compute (iteration cap) forces a cold `initialize` on replan—paths are never reconstructed
+//! compute (iteration cap) forces a cold restart on replan. Paths are never reconstructed
 //! from a non-converged state.
 
 use std::cmp::Ordering;
@@ -249,20 +249,9 @@ impl LifelongPlanningAStar {
                 .expect("path contains at least one point"),
         )
     }
-}
 
-impl GridReplanner for LifelongPlanningAStar {
-    fn name(&self) -> &'static str {
-        "lpa-star"
-    }
-
-    fn initialize(&mut self, grid: &Grid, request: SearchRequest) -> SearchResult {
-        crate::search::validate_request(grid, request)?;
-        self.initialized = true;
-        self.grid = grid.clone();
-        self.request = request;
-        self.g_costs.clear();
-        self.rhs_costs.clear();
+    fn cold_start(&mut self) -> SearchResult {
+        let request = self.request;
         self.queue.clear();
         self.visited_nodes = 0;
 
@@ -271,8 +260,13 @@ impl GridReplanner for LifelongPlanningAStar {
             .index_of(request.start)
             .expect("validated start has a grid index");
         let n = self.grid.cell_count();
-        self.g_costs = vec![f64::INFINITY; n];
-        self.rhs_costs = vec![f64::INFINITY; n];
+        for costs in [&mut self.g_costs, &mut self.rhs_costs] {
+            if costs.len() == n {
+                costs.fill(f64::INFINITY);
+            } else {
+                *costs = vec![f64::INFINITY; n];
+            }
+        }
 
         self.rhs_costs[start_idx] = 0.0;
         if request.start == request.goal {
@@ -290,6 +284,20 @@ impl GridReplanner for LifelongPlanningAStar {
 
         let outcome = self.compute_shortest_path();
         self.finish_search(outcome)
+    }
+}
+
+impl GridReplanner for LifelongPlanningAStar {
+    fn name(&self) -> &'static str {
+        "lpa-star"
+    }
+
+    fn initialize(&mut self, grid: &Grid, request: SearchRequest) -> SearchResult {
+        crate::search::validate_request(grid, request)?;
+        self.initialized = true;
+        self.grid = grid.clone();
+        self.request = request;
+        self.cold_start()
     }
 
     fn update_cell(&mut self, point: Point, cell: Cell) {
@@ -311,14 +319,12 @@ impl GridReplanner for LifelongPlanningAStar {
         }
         self.visited_nodes = 0;
         let outcome = self.compute_shortest_path();
-        let result = self.finish_search(outcome);
-        if result.as_ref().is_ok_and(|outcome| outcome.is_found()) {
-            return result;
+        let result = self.finish_search(outcome)?;
+        if result.is_found() {
+            Ok(result)
+        } else {
+            self.cold_start()
         }
-
-        let grid = self.grid.clone();
-        let request = self.request;
-        self.initialize(&grid, request)
     }
 }
 
