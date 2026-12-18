@@ -55,28 +55,54 @@ impl NavmeshPathfinder for Polyanya {
     }
 }
 
+/// Interior points usually have one containing cell. Keep all matches on
+/// boundaries and overlaps, where the BFS witness need not be optimal.
+enum EndpointCells {
+    Empty,
+    One(usize),
+    Many(Vec<usize>),
+}
+
+impl EndpointCells {
+    fn push(&mut self, cell: usize) {
+        match self {
+            Self::Empty => *self = Self::One(cell),
+            Self::One(first) => *self = Self::Many(vec![*first, cell]),
+            Self::Many(cells) => cells.push(cell),
+        }
+    }
+
+    fn as_slice(&self) -> &[usize] {
+        match self {
+            Self::Empty => &[],
+            Self::One(cell) => std::slice::from_ref(cell),
+            Self::Many(cells) => cells,
+        }
+    }
+}
+
 fn search_online<I: Iterator<Item = (usize, usize)>>(
     mesh: &Navmesh,
     query: NavmeshQuery,
     links: impl Fn(usize) -> I,
 ) -> NavmeshSearchResult {
-    // Unless a shared cell ends the query, BFS consumes every start cell.
-    // Retain them in mesh order without allocating for a single source.
-    let mut starts = mesh.containing_cells(query.start);
-    let first = starts.next();
-    let mut extra = Vec::new();
+    // Connectivity consumes both iterators completely whenever we need
+    // interval search. Keep early exits lazy for invalid or shared cells.
+    let mut starts = EndpointCells::Empty;
+    let mut goals = EndpointCells::Empty;
     let connectivity = mesh.query_cells(
-        first
-            .into_iter()
-            .chain(starts.inspect(|&id| extra.push(id))),
-        mesh.containing_cells(query.goal),
+        mesh.containing_cells(query.start)
+            .inspect(|&id| starts.push(id)),
+        mesh.containing_cells(query.goal)
+            .inspect(|&id| goals.push(id)),
         |cell| links(cell).map(|(_, neighbor)| neighbor),
     );
     search_intervals(
         mesh,
         query,
         connectivity,
-        first.into_iter().chain(extra),
+        starts.as_slice(),
+        goals.as_slice(),
         links,
     )
 }
@@ -85,7 +111,8 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     mesh: &Navmesh,
     query: NavmeshQuery,
     connectivity: NavmeshQueryResult,
-    sources: impl Iterator<Item = usize>,
+    sources: &[usize],
+    goals: &[usize],
     links: impl Fn(usize) -> I,
 ) -> NavmeshSearchResult {
     let NavmeshQuery {
@@ -126,8 +153,7 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
         nodes: Vec::new(),
         heads: vec![None; mesh.portals().len()],
     };
-    // Connectivity chooses one reachable pair, which need not be optimal.
-    for source in sources {
+    for &source in sources {
         for (portal, cell) in links(source) {
             frontier.push(Node {
                 portal,
@@ -145,7 +171,7 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
         watch.check(visited)?;
         visited += 1;
         let node = frontier.nodes[index].0;
-        if mesh.cells()[node.cell].contains_point_inclusive(goal) {
+        if goals.binary_search(&node.cell).is_ok() {
             let points = frontier.path(index);
             if frontier.walk_corridor(mesh, index, &points) || mesh.path_is_walkable(&points) {
                 return search_found(

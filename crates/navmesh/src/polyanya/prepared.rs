@@ -3,7 +3,7 @@
 
 use condor_geometry::spatial::{BoundsTree, ring_bounds};
 
-use super::{PortalIndex, search_intervals};
+use super::{EndpointCells, PortalIndex, search_intervals};
 use crate::navmesh::{EPSILON, orientation};
 use crate::{
     Navmesh, NavmeshCell, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult,
@@ -61,24 +61,6 @@ pub struct PreparedPolyanya {
     cells: BoundsTree,
 }
 
-/// Most points have one containing cell. Only overlaps need a sorted buffer
-/// because the bounds tree visits cells in spatial order, not mesh order.
-enum EndpointCells {
-    Empty,
-    One(usize),
-    Many(Vec<usize>),
-}
-
-impl EndpointCells {
-    fn as_slice(&self) -> &[usize] {
-        match self {
-            Self::Empty => &[],
-            Self::One(cell) => std::slice::from_ref(cell),
-            Self::Many(cells) => cells,
-        }
-    }
-}
-
 impl PreparedPolyanya {
     /// Returns the builder for this snapshot type.
     #[must_use]
@@ -96,7 +78,8 @@ impl PreparedPolyanya {
             self.navmesh(),
             query,
             self.connectivity(starts.as_slice(), goals.as_slice()),
-            starts.as_slice().iter().copied(),
+            starts.as_slice(),
+            goals.as_slice(),
             |cell| self.portals.from(cell),
         )
     }
@@ -108,17 +91,15 @@ impl PreparedPolyanya {
     }
 
     fn endpoint_cells(&self, point: Point2) -> EndpointCells {
-        let mut cells = self.containing(point);
-        let Some(first) = cells.next() else {
-            return EndpointCells::Empty;
-        };
-        let Some(second) = cells.next() else {
-            return EndpointCells::One(first);
-        };
-        let mut ids = vec![first, second];
-        ids.extend(cells);
-        ids.sort_unstable();
-        EndpointCells::Many(ids)
+        let mut cells = EndpointCells::Empty;
+        for id in self.containing(point) {
+            cells.push(id);
+        }
+        // The bounds tree visits cells in spatial order, not mesh order.
+        if let EndpointCells::Many(ids) = &mut cells {
+            ids.sort_unstable();
+        }
+        cells
     }
 
     fn connectivity(&self, starts: &[usize], goals: &[usize]) -> NavmeshQueryResult {
