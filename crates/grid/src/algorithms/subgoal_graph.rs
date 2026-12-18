@@ -6,7 +6,9 @@
 //! abstractions fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
 //! one-shot route, or [`super::jps_plus::JpsPlusBuilder`] for a durable jump-table lane.
 
-use super::bfs::{Parent, bfs_index, discover_layer, initial_frontier, reconstruct_path};
+use super::bfs::{
+    Parent, bfs_index, bfs_stride, discover_layer, initial_frontier, reconstruct_path,
+};
 use crate::{
     AStar, Cell, Grid, Pathfinder, Point,
     preprocessed_grid::{
@@ -178,7 +180,7 @@ fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, us
     while !frontier.is_empty() && parents[goal] == Parent::Unseen {
         depth += 1;
         Parent::prepare_layer(grid, &mut parents, start.y, depth);
-        discover_layer(grid, &mut frontier, &mut parents, &mut next);
+        discover_layer(bfs_stride(grid), &mut frontier, &mut parents, &mut next);
     }
     (parents, depth)
 }

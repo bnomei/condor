@@ -166,7 +166,7 @@ impl Pathfinder for Bfs {
                     .is_some_and(|limit| after_layer >= limit)
             {
                 discover_checked_layer(
-                    grid,
+                    bfs_stride(grid),
                     &mut frontier,
                     &mut parents,
                     &mut next,
@@ -174,7 +174,7 @@ impl Pathfinder for Bfs {
                     visited_nodes,
                 )?;
             } else {
-                discover_layer(grid, &mut frontier, &mut parents, &mut next);
+                discover_layer(bfs_stride(grid), &mut frontier, &mut parents, &mut next);
             }
             visited_nodes = after_layer;
         }
@@ -257,6 +257,7 @@ impl Parent {
 
     // A BFS layer can reach at most two new rows. Fold their walls into the
     // parent table before discovery, leaving distant rows alone on short searches.
+    #[inline]
     pub(super) fn prepare_layer(grid: &Grid, parents: &mut [Self], start_y: usize, depth: usize) {
         if depth <= start_y {
             Self::prepare_row(grid, parents, start_y - depth);
@@ -312,7 +313,7 @@ pub(super) fn initial_frontier(origin: usize) -> Vec<usize> {
 }
 
 pub(super) fn discover_layer(
-    grid: &Grid,
+    stride: usize,
     frontier: &mut Vec<usize>,
     parents: &mut [Parent],
     next: &mut Vec<usize>,
@@ -320,12 +321,12 @@ pub(super) fn discover_layer(
     // In a corridor the only current cell can give its slot to its successor.
     if let &[current] = frontier.as_slice() {
         frontier.clear();
-        discover_neighbors(grid, current, parents, frontier);
+        discover_neighbors(stride, current, parents, frontier);
         return;
     }
     next.clear();
     for &current in frontier.iter() {
-        discover_neighbors(grid, current, parents, next);
+        discover_neighbors(stride, current, parents, next);
     }
     std::mem::swap(frontier, next);
 }
@@ -334,7 +335,7 @@ pub(super) fn discover_layer(
 // even when the surrounding search has several fast paths.
 #[inline(never)]
 fn discover_checked_layer(
-    grid: &Grid,
+    stride: usize,
     frontier: &mut Vec<usize>,
     parents: &mut [Parent],
     next: &mut Vec<usize>,
@@ -346,7 +347,7 @@ fn discover_checked_layer(
         watch
             .check(visited + offset + 1)
             .map_err(crate::search::budget_error)?;
-        discover_neighbors(grid, current, parents, next);
+        discover_neighbors(stride, current, parents, next);
     }
     std::mem::swap(frontier, next);
     Ok(())
@@ -354,14 +355,18 @@ fn discover_checked_layer(
 
 // Keep the four parent probes in the layer loop, not behind a call per cell.
 #[inline(always)]
-fn discover_neighbors(grid: &Grid, current: usize, parents: &mut [Parent], next: &mut Vec<usize>) {
+fn discover_neighbors(
+    stride: usize,
+    current: usize,
+    parents: &mut [Parent],
+    next: &mut Vec<usize>,
+) {
     let mut visit = |index: usize, backstep| {
         if let Some(parent @ Parent::Unseen) = parents.get_mut(index) {
             *parent = backstep;
             next.push(index);
         }
     };
-    let stride = bfs_stride(grid);
     visit(current.wrapping_sub(1), Parent::Right);
     visit(current + 1, Parent::Left);
     visit(current.wrapping_sub(stride), Parent::Down);
