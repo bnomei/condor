@@ -51,14 +51,19 @@ impl Pathfinder for Bfs {
         if grid.width() == 1 || grid.height() == 1 {
             let watch = BudgetWatch::start(request.budget);
             let mut visited = 0;
-            let layers = line_layers(grid, start_index);
-            for index in std::iter::once(start_index).chain(layers.flatten().flatten()) {
-                visited += 1;
-                if index == goal_index {
-                    return crate::search::found(line_path(grid, start_index, goal_index), visited);
-                }
-                if watch.has_limits() {
-                    watch.check(visited).map_err(crate::search::budget_error)?;
+            let origin = [Some(start_index), None];
+            for layer in std::iter::once(origin).chain(line_layers(grid, start_index)) {
+                for index in layer.into_iter().flatten() {
+                    visited += 1;
+                    if index == goal_index {
+                        return crate::search::found(
+                            line_path(grid, start_index, goal_index),
+                            visited,
+                        );
+                    }
+                    if watch.has_limits() {
+                        watch.check(visited).map_err(crate::search::budget_error)?;
+                    }
                 }
             }
             return crate::search::not_found(visited);
