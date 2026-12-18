@@ -404,7 +404,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 
         let mut steps = Vec::with_capacity(initial_heuristic + 1);
         steps.push(request.goal);
-        append_ancestors(grid, &parents, goal_index, &mut steps);
+        append_ancestors(grid.width(), &parents, goal_index, &mut steps);
         steps.reverse();
         crate::search::found(
             Path::from_steps_with_cost(steps, goal_cost).expect("path contains at least one point"),

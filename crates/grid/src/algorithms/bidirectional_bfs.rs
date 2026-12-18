@@ -7,8 +7,8 @@
 //! [`super::astar::AStar`] when cell costs vary.
 
 use super::bfs::{
-    Parent, append_ancestors, check_first_expansion, discover_layer, initial_frontier, line_layers,
-    line_path,
+    Parent, append_ancestors, bfs_index, bfs_stride, check_first_expansion, discover_layer,
+    initial_frontier, line_layers, line_path,
 };
 use super::jps_cardinal::manhattan_distance;
 use crate::{
@@ -99,13 +99,15 @@ impl Pathfinder for BidirectionalBfs {
         }
 
         check_first_expansion(request.budget)?;
-        let mut start_frontier = initial_frontier(request.start);
-        let mut goal_frontier = initial_frontier(request.goal);
+        let start = bfs_index(grid, request.start);
+        let goal = bfs_index(grid, request.goal);
+        let mut start_frontier = initial_frontier(start);
+        let mut goal_frontier = initial_frontier(goal);
         let mut next = Vec::new();
         let mut parents_from_start = Parent::for_bfs(grid, request.start.y);
         let mut parents_from_goal = Parent::for_bfs(grid, request.goal.y);
-        parents_from_start[start_index] = Parent::Root;
-        parents_from_goal[goal_index] = Parent::Root;
+        parents_from_start[start] = Parent::Root;
+        parents_from_goal[goal] = Parent::Root;
         let mut visited_nodes = 0;
         let mut distance = 0usize;
         let watch = BudgetWatch::start(request.budget);
@@ -133,7 +135,7 @@ impl Pathfinder for BidirectionalBfs {
             // Each cardinal detour adds pairs of hops to the Manhattan bound.
             distance += 1;
             if distance == next_meeting_depth {
-                if let Some(meeting_index) = meeting_point(grid, frontier, other_parents) {
+                if let Some(meeting_index) = meeting_point(frontier, other_parents) {
                     return crate::search::found(
                         reconstruct_path(
                             grid,
@@ -159,12 +161,12 @@ impl Pathfinder for BidirectionalBfs {
     }
 }
 
-fn meeting_point(grid: &Grid, frontier: &[Point], other_parents: &[Parent]) -> Option<usize> {
+fn meeting_point(frontier: &[usize], other_parents: &[Parent]) -> Option<usize> {
     // An already expanded opposite node would have discovered our previous
     // layer earlier. All meetings hit the same opposite layer and tie.
     frontier
         .iter()
-        .map(|point| point.y * grid.width() + point.x)
+        .copied()
         .filter(|&i| other_parents[i] != Parent::Unseen)
         .min()
 }
@@ -176,11 +178,12 @@ fn reconstruct_path(
     meeting_index: usize,
     path_len: usize,
 ) -> Path {
+    let stride = bfs_stride(grid);
     let mut steps = Vec::with_capacity(path_len);
-    steps.push(grid.point_from_index(meeting_index));
-    append_ancestors(grid, parents_from_start, meeting_index, &mut steps);
+    steps.push(Point::new(meeting_index % stride, meeting_index / stride));
+    append_ancestors(stride, parents_from_start, meeting_index, &mut steps);
     steps.reverse();
-    append_ancestors(grid, parents_from_goal, meeting_index, &mut steps);
+    append_ancestors(stride, parents_from_goal, meeting_index, &mut steps);
 
     Path::from_steps(steps).expect("path contains at least one point")
 }

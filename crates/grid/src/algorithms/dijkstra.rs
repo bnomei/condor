@@ -154,7 +154,7 @@ impl Pathfinder for Dijkstra {
                 let mut steps =
                     Vec::with_capacity(manhattan_distance(request.start, request.goal) + 1);
                 steps.push(request.goal);
-                append_ancestors(grid, &parents, goal_index, &mut steps);
+                append_ancestors(grid.width(), &parents, goal_index, &mut steps);
                 steps.reverse();
                 return crate::search::found(
                     Path::from_steps_with_cost(steps, cost)

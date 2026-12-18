@@ -127,20 +127,22 @@ impl Pathfinder for Bfs {
         }
 
         check_first_expansion(request.budget)?;
-        let mut frontier = initial_frontier(request.start);
+        let start = bfs_index(grid, request.start);
+        let goal = bfs_index(grid, request.goal);
+        let mut frontier = initial_frontier(start);
         let mut next = Vec::new();
         let mut parents = Parent::for_bfs(grid, request.start.y);
-        parents[start_index] = Parent::Root;
+        parents[start] = Parent::Root;
         let mut visited_nodes = 0;
         let mut path_len = 0;
         let watch = BudgetWatch::start(request.budget);
 
         while !frontier.is_empty() {
             path_len += 1;
-            if parents[goal_index] != Parent::Unseen {
+            if parents[goal] != Parent::Unseen {
                 // The goal's parent is final. Count earlier nodes in queue order
                 // without generating a more distant layer we will never visit.
-                for _ in frontier.iter().take_while(|&&p| p != request.goal) {
+                for _ in frontier.iter().take_while(|&&index| index != goal) {
                     visited_nodes += 1;
                     if watch.has_limits() {
                         watch
@@ -149,7 +151,7 @@ impl Pathfinder for Bfs {
                     }
                 }
                 return crate::search::found(
-                    reconstruct_path(grid, &parents, goal_index, path_len),
+                    reconstruct_path(grid, &parents, goal, path_len),
                     visited_nodes + 1,
                 );
             }
@@ -229,9 +231,26 @@ pub(super) enum Parent {
     Down,
 }
 
+// A blocked gap between rows stops horizontal steps from wrapping. This
+// lets the frontier carry only indices, still ordered by row for meeting ties.
+pub(super) fn bfs_stride(grid: &Grid) -> usize {
+    let stride = grid.width() + 1;
+    // A diagonal wave probes bytes a stride ± 1 apart. Keep wide rows an
+    // odd multiple of 32 bytes so those probes don't line up at 4 KiB intervals.
+    if stride >= 2048 {
+        stride.next_multiple_of(32) | 32
+    } else {
+        stride
+    }
+}
+
+pub(super) fn bfs_index(grid: &Grid, point: Point) -> usize {
+    point.y * bfs_stride(grid) + point.x
+}
+
 impl Parent {
     pub(super) fn for_bfs(grid: &Grid, start_y: usize) -> Vec<Self> {
-        let mut parents = vec![Self::Unseen; grid.cell_count()];
+        let mut parents = vec![Self::Unseen; bfs_stride(grid) * grid.height()];
         Self::prepare_row(grid, &mut parents, start_y);
         parents
     }
@@ -248,7 +267,11 @@ impl Parent {
     }
 
     fn prepare_row(grid: &Grid, parents: &mut [Self], y: usize) {
-        let row = &mut parents[y * grid.width()..(y + 1) * grid.width()];
+        let stride = bfs_stride(grid);
+        let row = &mut parents[y * stride..(y + 1) * stride];
+        // Only the two ends of the gap are reachable from real cells.
+        row[grid.width()] = Self::Blocked;
+        row[stride - 1] = Self::Blocked;
         for (parent, cell) in row.iter_mut().zip(grid.row(y)) {
             *parent = match cell {
                 Cell::Open => Self::Unseen,
@@ -281,7 +304,7 @@ pub(super) fn check_first_expansion(budget: SearchBudget) -> Result<(), GridSear
 }
 
 #[inline]
-pub(super) fn initial_frontier(origin: Point) -> Vec<Point> {
+pub(super) fn initial_frontier(origin: usize) -> Vec<usize> {
     // The first expansion reuses this buffer for up to four neighbors.
     let mut frontier = Vec::with_capacity(4);
     frontier.push(origin);
@@ -290,9 +313,9 @@ pub(super) fn initial_frontier(origin: Point) -> Vec<Point> {
 
 pub(super) fn discover_layer(
     grid: &Grid,
-    frontier: &mut Vec<Point>,
+    frontier: &mut Vec<usize>,
     parents: &mut [Parent],
-    next: &mut Vec<Point>,
+    next: &mut Vec<usize>,
 ) {
     // In a corridor the only current cell can give its slot to its successor.
     if let &[current] = frontier.as_slice() {
@@ -312,9 +335,9 @@ pub(super) fn discover_layer(
 #[inline(never)]
 fn discover_checked_layer(
     grid: &Grid,
-    frontier: &mut Vec<Point>,
+    frontier: &mut Vec<usize>,
     parents: &mut [Parent],
-    next: &mut Vec<Point>,
+    next: &mut Vec<usize>,
     watch: &BudgetWatch,
     visited: usize,
 ) -> Result<(), GridSearchError> {
@@ -331,32 +354,18 @@ fn discover_checked_layer(
 
 // Keep the four parent probes in the layer loop, not behind a call per cell.
 #[inline(always)]
-fn discover_neighbors(grid: &Grid, current: Point, parents: &mut [Parent], next: &mut Vec<Point>) {
-    let cells = parents.len();
-    let mut visit = |neighbor, index: usize, backstep| {
-        if parents[index] == Parent::Unseen {
-            parents[index] = backstep;
-            next.push(neighbor);
+fn discover_neighbors(grid: &Grid, current: usize, parents: &mut [Parent], next: &mut Vec<usize>) {
+    let mut visit = |index: usize, backstep| {
+        if let Some(parent @ Parent::Unseen) = parents.get_mut(index) {
+            *parent = backstep;
+            next.push(index);
         }
     };
-    let Point { x, y } = current;
-    let width = grid.width();
-    let index = y * width + x;
-    if x > 0 {
-        visit(Point::new(x - 1, y), index - 1, Parent::Right);
-    }
-    if x + 1 < width {
-        visit(Point::new(x + 1, y), index + 1, Parent::Left);
-    }
-    // A vertical step crosses the grid edge exactly when it leaves the slice.
-    let above = index.wrapping_sub(width);
-    if above < cells {
-        visit(Point::new(x, y - 1), above, Parent::Down);
-    }
-    let below = index + width;
-    if below < cells {
-        visit(Point::new(x, y + 1), below, Parent::Up);
-    }
+    let stride = bfs_stride(grid);
+    visit(current.wrapping_sub(1), Parent::Right);
+    visit(current + 1, Parent::Left);
+    visit(current.wrapping_sub(stride), Parent::Down);
+    visit(current + stride, Parent::Up);
 }
 
 pub(super) fn reconstruct_path(
@@ -365,22 +374,23 @@ pub(super) fn reconstruct_path(
     goal_index: usize,
     path_len: usize,
 ) -> Path {
+    let stride = bfs_stride(grid);
     let mut steps = Vec::with_capacity(path_len);
-    steps.push(grid.point_from_index(goal_index));
-    append_ancestors(grid, parents, goal_index, &mut steps);
+    steps.push(Point::new(goal_index % stride, goal_index / stride));
+    append_ancestors(stride, parents, goal_index, &mut steps);
     steps.reverse();
     Path::from_steps(steps).expect("path contains at least one point")
 }
 
 pub(super) fn append_ancestors(
-    grid: &Grid,
+    stride: usize,
     parents: &[Parent],
     mut current_index: usize,
     steps: &mut Vec<Point>,
 ) {
-    while let Some(parent) = parents[current_index].index(current_index, grid.width()) {
+    while let Some(parent) = parents[current_index].index(current_index, stride) {
         current_index = parent;
-        steps.push(grid.point_from_index(current_index));
+        steps.push(Point::new(parent % stride, parent / stride));
     }
 }
 
@@ -527,6 +537,23 @@ mod tests {
         assert_eq!(path.start(), Point::new(0, 0));
         assert_eq!(path.goal(), Point::new(4, 4));
         assert!(path.steps().contains(&Point::new(2, 2)));
+    }
+
+    #[test]
+    fn row_ends_are_not_neighbors_across_a_vertical_wall() {
+        for width in [5, 2048] {
+            let mut grid = Grid::new(width, 2).unwrap();
+            for y in 0..2 {
+                grid.set_cell(Point::new(2, y), Cell::Blocked).unwrap();
+            }
+            let left = Point::new(0, 1);
+            let right = Point::new(width - 1, 0);
+            for (start, goal, visits) in [(left, right, 4), (right, left, 2 * (width - 3))] {
+                let result = Bfs.search(&grid, SearchRequest::new(start, goal)).unwrap();
+                assert!(!result.is_found());
+                assert_eq!(result.stats().visited_nodes, visits);
+            }
+        }
     }
 
     #[test]

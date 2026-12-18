@@ -6,7 +6,7 @@
 //! abstractions fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
 //! one-shot route, or [`super::jps_plus::JpsPlusBuilder`] for a durable jump-table lane.
 
-use super::bfs::{Parent, discover_layer, initial_frontier, reconstruct_path};
+use super::bfs::{Parent, bfs_index, discover_layer, initial_frontier, reconstruct_path};
 use crate::{
     AStar, Cell, Grid, Pathfinder, Point,
     preprocessed_grid::{
@@ -114,10 +114,10 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
         // Start has exact BFS edges to every reachable corner and the goal.
         // No route via another corner can strictly improve those distances.
         // Corners win ties with Goal, even when they coincide with an endpoint.
-        let goal = self.grid.index_of(request.goal).expect("validated goal");
+        let goal = bfs_index(&self.grid, request.goal);
         let (parents, depth) = bfs_to_goal_layer(&self.grid, request.start, goal);
         for &corner in &self.subgoals {
-            if parents[self.grid.index_of(corner).expect("in-bounds corner")] != Parent::Unseen {
+            if parents[bfs_index(&self.grid, corner)] != Parent::Unseen {
                 visited_nodes += 1;
                 watch
                     .check(visited_nodes)
@@ -170,8 +170,9 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
 /// but no more distant corner does. An unreachable goal exhausts the component.
 fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, usize) {
     let mut parents = Parent::for_bfs(grid, start.y);
-    parents[grid.index_of(start).expect("validated start")] = Parent::Root;
-    let mut frontier = initial_frontier(start);
+    let origin = bfs_index(grid, start);
+    parents[origin] = Parent::Root;
+    let mut frontier = initial_frontier(origin);
     let mut next = Vec::new();
     let mut depth = 0;
     while !frontier.is_empty() && parents[goal] == Parent::Unseen {
