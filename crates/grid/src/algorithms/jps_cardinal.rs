@@ -86,6 +86,22 @@ pub(crate) fn manhattan_distance(from: Point, to: Point) -> usize {
     from.x.abs_diff(to.x) + from.y.abs_diff(to.y)
 }
 
+/// Writes an axis-aligned path in order, using the settled cost rather than the hop count.
+pub(super) fn straight_path(start: Point, goal: Point, cost: usize) -> Path {
+    let row = |x| Point::new(x, start.y);
+    let column = |y| Point::new(start.x, y);
+    let steps = if start.x < goal.x {
+        (start.x..goal.x + 1).map(row).collect()
+    } else if start.x > goal.x {
+        (goal.x..start.x + 1).rev().map(row).collect()
+    } else if start.y < goal.y {
+        (start.y..goal.y + 1).map(column).collect()
+    } else {
+        (goal.y..start.y + 1).rev().map(column).collect()
+    };
+    Path::from_steps_with_cost(steps, cost).expect("path contains at least one point")
+}
+
 /// Expands jump-parent indices into a dense cell path with the settled `goal_cost`.
 pub(crate) fn reconstruct_jump_path(
     grid: &Grid,
@@ -96,21 +112,8 @@ pub(crate) fn reconstruct_jump_path(
 ) -> Path {
     let start = grid.point_from_index(start_index);
     let mut current = grid.point_from_index(goal_index);
-    // A single jump can be written in path order with no reverse pass.
     if parents[goal_index] == start_index {
-        let row = |x| Point::new(x, start.y);
-        let column = |y| Point::new(start.x, y);
-        let steps = if start.x < current.x {
-            (start.x..current.x + 1).map(row).collect()
-        } else if start.x > current.x {
-            (current.x..start.x + 1).rev().map(row).collect()
-        } else if start.y < current.y {
-            (start.y..current.y + 1).map(column).collect()
-        } else {
-            (current.y..start.y + 1).rev().map(column).collect()
-        };
-        return Path::from_steps_with_cost(steps, goal_cost)
-            .expect("path contains at least one point");
+        return straight_path(start, current, goal_cost);
     }
     let mut steps = Vec::with_capacity(manhattan_distance(start, current) + 1);
     steps.push(current);

@@ -19,8 +19,8 @@
 use std::{cmp::Ordering, collections::BinaryHeap};
 
 use super::{
-    bfs::{Parent, append_ancestors},
-    jps_cardinal::manhattan_distance,
+    bfs::{Parent, append_ancestors, line_point},
+    jps_cardinal::{manhattan_distance, straight_path},
 };
 use crate::{
     grid::Grid,
@@ -84,6 +84,10 @@ impl Pathfinder for Dijkstra {
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
             );
+        }
+
+        if grid.width() == 1 || grid.height() == 1 {
+            return search_line(grid, request, start_index, goal_index);
         }
 
         let mut cost = 0usize;
@@ -189,6 +193,36 @@ impl Pathfinder for Dijkstra {
         }
 
         crate::search::not_found(visited_nodes)
+    }
+}
+
+// Each side of the start is a single path with strictly increasing costs.
+// Merge the two scans, breaking ties toward the lower index as in the heap.
+fn search_line(grid: &Grid, request: SearchRequest, start: usize, goal: usize) -> SearchResult {
+    let watch = BudgetWatch::start(request.budget);
+    let step = |cost: &mut usize, index| {
+        *cost = cost.checked_add(grid.traversal_cost(line_point(grid, index))?)?;
+        Some((*cost, index))
+    };
+    let mut lower = (0..start).rev().scan(0, step).peekable();
+    let mut upper = (start + 1..grid.cell_count()).scan(0, step).peekable();
+    let mut visited = 1;
+    loop {
+        if watch.has_limits() {
+            watch.check(visited).map_err(crate::search::budget_error)?;
+        }
+        let next = match (lower.peek(), upper.peek()) {
+            (Some(a), Some(b)) if a.0 <= b.0 => lower.next(),
+            (_, None) => lower.next(),
+            _ => upper.next(),
+        };
+        let Some((cost, index)) = next else {
+            return crate::search::not_found(visited);
+        };
+        visited += 1;
+        if index == goal {
+            return crate::search::found(straight_path(request.start, request.goal, cost), visited);
+        }
     }
 }
 
@@ -319,6 +353,33 @@ mod tests {
         assert_eq!(path.steps(), &[start, Point::new(1, 0), goal]);
         assert_eq!(path.cost(), 4);
         assert_eq!(result.stats().visited_nodes, 6);
+    }
+
+    #[test]
+    fn visits_the_lower_index_first_on_a_weighted_line_tie() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let grid = Grid::try_from_rows([".3..2"]).unwrap();
+        let start = Point::new(2, 0);
+        let goal = Point::new(4, 0);
+        let request = SearchRequest::new(start, goal);
+
+        // The single step left ties the two steps right at cost three.
+        let limited = request.with_budget(SearchBudget::max_expansions(3));
+        assert_eq!(
+            Dijkstra.search(&grid, limited).unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 3,
+                expansions: 3,
+            })
+        );
+        let result = Dijkstra.search(&grid, request).unwrap();
+        assert_eq!(result.stats().visited_nodes, 4);
+        assert_eq!(result.cost(), Some(3));
+        assert_eq!(
+            result.path().unwrap().steps(),
+            &[start, Point::new(3, 0), goal]
+        );
     }
 
     #[test]

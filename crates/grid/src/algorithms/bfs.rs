@@ -123,7 +123,7 @@ pub(super) fn line_layers(grid: &Grid, origin: usize) -> impl Iterator<Item = [O
     })
 }
 
-fn line_point(grid: &Grid, index: usize) -> Point {
+pub(super) fn line_point(grid: &Grid, index: usize) -> Point {
     if grid.width() == 1 {
         Point::new(0, index)
     } else {
