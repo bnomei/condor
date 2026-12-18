@@ -32,12 +32,37 @@ impl NavmeshPathfinder for Polyanya {
     }
 
     fn search(&self, mesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
-        let NavmeshQuery {
-            start,
-            goal,
-            budget,
-        } = query;
-        let same_cell = match mesh.query(query) {
+        // On short corridors two allocations cost more than scanning the
+        // portals. Larger meshes reuse one index for both search phases.
+        if mesh.portals().len() <= 16 {
+            return search_intervals(mesh, query, |cell| {
+                mesh.portals()
+                    .iter()
+                    .enumerate()
+                    .filter_map(move |(id, edge)| {
+                        edge.other_cell(cell).map(|neighbor| (id, neighbor))
+                    })
+            });
+        }
+        let index = std::cell::OnceCell::new();
+        search_intervals(mesh, query, |cell| {
+            index.get_or_init(|| PortalIndex::new(mesh)).from(cell)
+        })
+    }
+}
+
+fn search_intervals<I: Iterator<Item = (usize, usize)>>(
+    mesh: &Navmesh,
+    query: NavmeshQuery,
+    links: impl Fn(usize) -> I,
+) -> NavmeshSearchResult {
+    let NavmeshQuery {
+        start,
+        goal,
+        budget,
+    } = query;
+    let same_cell =
+        match mesh.query_with_neighbors(query, |cell| links(cell).map(|(_, neighbor)| neighbor)) {
             NavmeshQueryResult::InvalidStart => {
                 return Err(NavmeshSearchError::InvalidStart { point: start });
             }
@@ -50,97 +75,127 @@ impl NavmeshPathfinder for Polyanya {
                 goal_cell,
             } => start_cell == goal_cell,
         };
-        let watch = BudgetWatch::start(budget);
-        watch.check(0)?;
-        if same_cell {
-            let points = if points_equal(start, goal) {
-                vec![start]
-            } else {
-                vec![start, goal]
-            };
-            return search_found(
-                PolygonPath::from_points(points).expect("start is present"),
-                1,
-            );
-        }
-
-        let mut frontier = Frontier {
-            goal,
-            queue: BinaryHeap::new(),
-            nodes: Vec::new(),
-            heads: vec![None; mesh.portals().len()],
+    let watch = BudgetWatch::start(budget);
+    watch.check(0)?;
+    if same_cell {
+        let points = if points_equal(start, goal) {
+            vec![start]
+        } else {
+            vec![start, goal]
         };
-        // Connectivity chooses one reachable pair, which need not be optimal.
-        for source in mesh.containing_cells(start) {
-            for (portal, edge) in mesh.portals().iter().enumerate() {
-                if let Some(cell) = edge.other_cell(source) {
-                    frontier.push(Node {
-                        portal,
-                        cell,
-                        root: start,
-                        cost: 0.0,
-                        interval: Interval::full(edge),
-                        parent: None,
-                    });
-                }
+        return search_found(
+            PolygonPath::from_points(points).expect("start is present"),
+            1,
+        );
+    }
+
+    let mut frontier = Frontier {
+        goal,
+        queue: BinaryHeap::new(),
+        nodes: Vec::new(),
+        heads: vec![None; mesh.portals().len()],
+    };
+    // Connectivity chooses one reachable pair, which need not be optimal.
+    for source in mesh.containing_cells(start) {
+        for (portal, cell) in links(source) {
+            frontier.push(Node {
+                portal,
+                cell,
+                root: start,
+                cost: 0.0,
+                interval: Interval::full(&mesh.portals()[portal]),
+                parent: None,
+            });
+        }
+    }
+
+    let mut visited = 1;
+    while let Some(Reverse((_, index))) = frontier.queue.pop() {
+        watch.check(visited)?;
+        visited += 1;
+        let node = frontier.nodes[index].0;
+        if mesh.cells()[node.cell].contains_point_inclusive(goal) {
+            let points = frontier.path(index);
+            if mesh.path_is_walkable(&points) {
+                return search_found(
+                    PolygonPath::from_points(points).expect("start is present"),
+                    visited,
+                );
             }
+            continue;
         }
 
-        let mut visited = 1;
-        while let Some(Reverse((_, index))) = frontier.queue.pop() {
-            watch.check(visited)?;
-            visited += 1;
-            let node = frontier.nodes[index].0;
-            if mesh.cells()[node.cell].contains_point_inclusive(goal) {
-                let points = frontier.path(index);
-                if mesh.path_is_walkable(&points) {
-                    return search_found(
-                        PolygonPath::from_points(points).expect("start is present"),
-                        visited,
-                    );
-                }
+        let entry = &mesh.portals()[node.portal];
+        for (portal, cell) in links(node.cell) {
+            // A return to the previous convex cell can always be shortened.
+            if entry.other_cell(node.cell) == Some(cell) {
                 continue;
             }
-
-            let entry = &mesh.portals()[node.portal];
-            for (portal, exit) in mesh.portals().iter().enumerate() {
-                let Some(cell) = exit.other_cell(node.cell) else {
-                    continue;
-                };
-                // A return to the previous convex cell can always be shortened.
-                if entry.other_cell(node.cell) == Some(cell) {
-                    continue;
-                }
-                let full = Interval::full(exit);
-                let visible = node.interval.project(node.root, full);
-                if let Some(interval) = visible {
-                    frontier.push(Node {
-                        portal,
-                        cell,
-                        interval,
-                        parent: Some(index),
-                        ..node
-                    });
-                }
-                if visible != Some(full) {
-                    // Hidden points require a turn. A projected cut inside an
-                    // opening is not an obstacle corner and cannot force one.
-                    for root in [node.interval.a, node.interval.b] {
-                        if (root == entry.start || root == entry.end) && root != node.root {
-                            frontier.push(Node {
-                                portal,
-                                cell,
-                                interval: full,
-                                root,
-                                cost: node.cost + node.root.distance_to(root),
-                                parent: Some(index),
-                            });
-                        }
+            let full = Interval::full(&mesh.portals()[portal]);
+            let visible = node.interval.project(node.root, full);
+            if let Some(interval) = visible {
+                frontier.push(Node {
+                    portal,
+                    cell,
+                    interval,
+                    parent: Some(index),
+                    ..node
+                });
+            }
+            if visible != Some(full) {
+                // Hidden points require a turn. A projected cut inside an
+                // opening is not an obstacle corner and cannot force one.
+                for root in [node.interval.a, node.interval.b] {
+                    if (root == entry.start || root == entry.end) && root != node.root {
+                        frontier.push(Node {
+                            portal,
+                            cell,
+                            interval: full,
+                            root,
+                            cost: node.cost + node.root.distance_to(root),
+                            parent: Some(index),
+                        });
                     }
                 }
             }
         }
-        search_not_found(visited)
+    }
+    search_not_found(visited)
+}
+
+/// Query-local adjacency shared by connectivity and interval expansion. Rows
+/// preserve mesh order, including parallel openings between the same cells.
+struct PortalIndex {
+    offsets: Vec<usize>,
+    links: Vec<(usize, usize)>,
+}
+
+impl PortalIndex {
+    fn new(mesh: &Navmesh) -> Self {
+        let mut offsets = vec![0; mesh.cells().len() + 1];
+        for portal in mesh.portals() {
+            offsets[portal.left_cell] += 1;
+            offsets[portal.right_cell] += 1;
+        }
+        for cell in 1..offsets.len() {
+            offsets[cell] += offsets[cell - 1];
+        }
+        // Fill backwards so each row's end cursor becomes its start offset.
+        let mut links = vec![(0, 0); 2 * mesh.portals().len()];
+        for (index, portal) in mesh.portals().iter().enumerate().rev() {
+            let (a, b) = (portal.left_cell, portal.right_cell);
+            for (from, to) in [(a, b), (b, a)] {
+                offsets[from] -= 1;
+                links[offsets[from]] = (index, to);
+            }
+        }
+        Self { offsets, links }
+    }
+
+    fn from(&self, cell: usize) -> impl Iterator<Item = (usize, usize)> {
+        self.links[self.offsets[cell]..self.offsets[cell + 1]]
+            .iter()
+            .copied()
     }
 }
 

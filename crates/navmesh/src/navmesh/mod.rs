@@ -427,6 +427,14 @@ impl Navmesh {
     /// This connectivity precheck ignores the route search budget.
     #[must_use]
     pub fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
+        self.query_with_neighbors(query, |cell| self.neighbor_indices(cell))
+    }
+
+    pub(crate) fn query_with_neighbors<I: Iterator<Item = usize>>(
+        &self,
+        query: NavmeshQuery,
+        neighbors: impl Fn(usize) -> I,
+    ) -> NavmeshQueryResult {
         let mut start_cells = self.containing_cells(query.start).peekable();
         let Some(&start_cell) = start_cells.peek() else {
             return NavmeshQueryResult::InvalidStart;
@@ -467,7 +475,7 @@ impl Navmesh {
         }
 
         while let Some((cell_index, source_start_cell)) = frontier.pop_front() {
-            for neighbor in self.neighbor_indices(cell_index) {
+            for neighbor in neighbors(cell_index) {
                 match marks.get(neighbor) {
                     Some(Mark::Goal) => {
                         return NavmeshQueryResult::Connected {

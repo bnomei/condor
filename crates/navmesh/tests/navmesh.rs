@@ -505,7 +505,9 @@ fn polyanya_keeps_the_wall_between_two_openings() {
         end: Point2::new(1.0, 0.625),
         ..lower
     };
-    for portals in [vec![lower, upper], vec![upper, lower]] {
+    // Duplicate openings also exercise the large-mesh adjacency index.
+    let repeated = [lower, upper].repeat(10);
+    for portals in [vec![lower, upper], vec![upper, lower], repeated] {
         let mesh = Navmesh::new(mesh.cells().to_vec(), portals);
         mesh.validate().unwrap();
         for (from, to) in [(0.25, 1.75), (1.75, 0.25)] {
