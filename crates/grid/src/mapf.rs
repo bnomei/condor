@@ -276,9 +276,9 @@ impl MapfStarterPlanner {
                 let point = queue.pop_front().ok_or_else(no_path)?;
                 let next_hops = hops[slot(point)] + 1;
                 grid.for_each_neighbor4(point, |next, _| {
-                    if manhattan_distance(agent.start, next) + next_hops as usize
-                        <= self.max_timesteps
-                        && hops[slot(next)] == u32::MAX
+                    if hops[slot(next)] == u32::MAX
+                        && manhattan_distance(agent.start, next) + next_hops as usize
+                            <= self.max_timesteps
                     {
                         hops[slot(next)] = next_hops;
                         queue.push_back(next);
