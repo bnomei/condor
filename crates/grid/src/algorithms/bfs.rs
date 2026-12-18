@@ -51,6 +51,42 @@ impl Pathfinder for Bfs {
 
         if grid.width() == 1 || grid.height() == 1 {
             let watch = BudgetWatch::start(request.budget);
+            if request.budget.max_duration.is_none() {
+                // Without a deadline we can count the two rays separately.
+                // The start always consumes the first visit, even with a zero cap.
+                let limit = request.budget.max_expansions.unwrap_or(usize::MAX).max(1);
+                let (mut lower, mut upper) = line_rays(grid, start_index);
+                let distance = start_index.abs_diff(goal_index);
+                let going_lower = goal_index < start_index;
+                let steps = distance.min(limit - 1);
+                let toward = if going_lower {
+                    lower.by_ref().take(steps).count()
+                } else {
+                    upper.by_ref().take(steps).count()
+                };
+                let found = toward == distance;
+                // The lower cell wins ties. Count only non-goal visits against
+                // the cap, since the goal succeeds on the last allowed visit.
+                let before_goal = 1 + toward - usize::from(found);
+                let mut remaining = limit - before_goal;
+                if found {
+                    remaining = remaining.min(distance - usize::from(going_lower));
+                }
+                let other = if going_lower {
+                    upper.take(remaining).count()
+                } else {
+                    lower.take(remaining).count()
+                };
+                let visited = before_goal + other;
+                if visited == limit {
+                    watch.check(visited).map_err(crate::search::budget_error)?;
+                }
+                return if found {
+                    crate::search::found(line_path(grid, start_index, goal_index), visited + 1)
+                } else {
+                    crate::search::not_found(visited)
+                };
+            }
             let mut visited = 0;
             let origin = [Some(start_index), None];
             for layer in std::iter::once(origin).chain(line_layers(grid, start_index)) {
@@ -62,9 +98,7 @@ impl Pathfinder for Bfs {
                             visited,
                         );
                     }
-                    if watch.has_limits() {
-                        watch.check(visited).map_err(crate::search::budget_error)?;
-                    }
+                    watch.check(visited).map_err(crate::search::budget_error)?;
                 }
             }
             return crate::search::not_found(visited);
@@ -147,13 +181,22 @@ impl Pathfinder for Bfs {
     }
 }
 
+fn line_rays(
+    grid: &Grid,
+    origin: usize,
+) -> (impl Iterator<Item = usize>, impl Iterator<Item = usize>) {
+    let open = move |&i: &usize| grid.is_walkable(line_point(grid, i));
+    (
+        (0..origin).rev().take_while(open),
+        (origin + 1..grid.cell_count()).take_while(open),
+    )
+}
+
 // On a single row or column each layer after the origin has at most two
 // cells, always in decreasing-side then increasing-side order. A wall ends
 // that side permanently, so neither a queue nor parent storage is needed.
 pub(super) fn line_layers(grid: &Grid, origin: usize) -> impl Iterator<Item = [Option<usize>; 2]> {
-    let open = move |&i: &usize| grid.is_walkable(line_point(grid, i));
-    let mut lower = (0..origin).rev().take_while(open);
-    let mut upper = (origin + 1..grid.cell_count()).take_while(open);
+    let (mut lower, mut upper) = line_rays(grid, origin);
     std::iter::from_fn(move || {
         let layer = [lower.next(), upper.next()];
         (layer != [None, None]).then_some(layer)
@@ -383,6 +426,24 @@ mod tests {
             GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
                 limit: 4,
                 expansions: 4,
+            })
+        );
+    }
+
+    #[test]
+    fn counts_the_entire_opposite_ray_when_a_wall_hides_the_goal() {
+        let grid = Grid::try_from_rows(["..#......"]).unwrap();
+        let request = SearchRequest::new(Point::new(3, 0), Point::new(1, 0));
+        let result = Bfs.search(&grid, request).unwrap();
+        assert!(!result.is_found());
+        assert_eq!(result.stats().visited_nodes, 6);
+
+        let limited = request.with_budget(SearchBudget::max_expansions(6));
+        assert_eq!(
+            Bfs.search(&grid, limited).unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 6,
+                expansions: 6,
             })
         );
     }
