@@ -720,22 +720,19 @@ fn partial_path_from_cell(
     start_cell: Point,
     cost_model: InterpolatedTraversalCostModel,
 ) -> Result<Option<InterpolatedPath>, InterpolatedSearchError> {
-    let (parents, distances) = reachable_interpolated_cells(grid, start_cell);
-    let Some(target) = select_partial_target(grid, request, &distances) else {
-        return Ok(None);
-    };
-    let Some(cell_path) = reconstruct_cell_path(grid, start_cell, target, &parents) else {
+    let (parents, lengths) = reachable_interpolated_cells(grid, start_cell);
+    let Some(mut cursor) = select_partial_target(grid, request, &lengths) else {
         return Ok(None);
     };
 
-    let mut points = vec![request.start];
-    for cell in cell_path.into_iter().skip(1) {
-        let center = interpolated_cell_center(cell);
-        if same_interpolated_point(points[points.len() - 1], center) {
-            continue;
-        }
-        points.push(center);
+    let mut points = Vec::with_capacity(lengths[cursor]);
+    while lengths[cursor] > 1 {
+        points.push(interpolated_cell_center(grid.point_from_index(cursor)));
+        cursor = parents[cursor];
     }
+    points.push(request.start);
+    points.reverse();
+    points.dedup_by(|a, b| same_interpolated_point(*a, *b));
 
     InterpolatedPath::from_points_on_grid(grid, points, cost_model)
         .map(Some)
@@ -877,98 +874,59 @@ fn interpolated_point_to_cell(grid: &Grid, point: Point2) -> Option<Point> {
     grid.is_walkable(cell).then_some(cell)
 }
 
-fn reachable_interpolated_cells(
-    grid: &Grid,
-    start: Point,
-) -> (Vec<Option<Point>>, Vec<Option<usize>>) {
-    let mut parents = vec![None; grid.cell_count()];
-    let mut distances = vec![None; grid.cell_count()];
-    let mut queue = VecDeque::new();
-
+fn reachable_interpolated_cells(grid: &Grid, start: Point) -> (Vec<usize>, Vec<usize>) {
+    let mut parents = vec![0; grid.cell_count()];
+    // Path lengths count the start, so zero marks an undiscovered cell.
+    let mut lengths = vec![0; grid.cell_count()];
+    let mut queue = VecDeque::from([start]);
     let start_index = grid
         .index_of(start)
         .expect("start point should index into the grid");
-    distances[start_index] = Some(0);
-    queue.push_back(start);
+    lengths[start_index] = 1;
 
     while let Some(point) = queue.pop_front() {
         let point_index = grid
             .index_of(point)
             .expect("reachable point should index into the grid");
-        let distance = distances[point_index].expect("reachable cells carry distance");
+        let length = lengths[point_index];
         grid.for_each_neighbor4(point, |neighbor, neighbor_index| {
-            if distances[neighbor_index].is_none() {
-                parents[neighbor_index] = Some(point);
-                distances[neighbor_index] = Some(distance + 1);
+            if lengths[neighbor_index] == 0 {
+                parents[neighbor_index] = point_index;
+                lengths[neighbor_index] = length + 1;
                 queue.push_back(neighbor);
             }
         });
     }
 
-    (parents, distances)
+    (parents, lengths)
 }
 
 fn select_partial_target(
     grid: &Grid,
     request: InterpolatedSearchRequest,
-    distances: &[Option<usize>],
-) -> Option<Point> {
-    let mut best: Option<(Point, f64, usize)> = None;
+    lengths: &[usize],
+) -> Option<usize> {
+    let mut best = None;
+    let mut best_distance = f64::INFINITY;
+    let mut best_length = usize::MAX;
 
-    for (index, distance) in distances
-        .iter()
-        .copied()
-        .enumerate()
-        .take(grid.cell_count())
-    {
-        let Some(distance) = distance else {
+    // BFS only discovers walkable cells. Row-major order breaks equal-length ties.
+    for (index, &length) in lengths.iter().enumerate() {
+        if length == 0 {
             continue;
-        };
+        }
         let point = grid.point_from_index(index);
-        if !grid.is_walkable(point) {
-            continue;
-        }
-
-        let goal_distance = interpolated_cell_center(point).distance_to(request.goal);
-        match best {
-            None => best = Some((point, goal_distance, distance)),
-            Some((current_point, current_goal_distance, current_steps)) => {
-                if goal_distance + INTERPOLATED_EPSILON < current_goal_distance
-                    || ((goal_distance - current_goal_distance).abs() <= INTERPOLATED_EPSILON
-                        && (distance < current_steps
-                            || (distance == current_steps
-                                && (point.y < current_point.y
-                                    || (point.y == current_point.y && point.x < current_point.x)))))
-                {
-                    best = Some((point, goal_distance, distance));
-                }
-            }
+        let distance = interpolated_cell_center(point).distance_to(request.goal);
+        if distance + INTERPOLATED_EPSILON < best_distance
+            || ((distance - best_distance).abs() <= INTERPOLATED_EPSILON && length < best_length)
+        {
+            best = Some(index);
+            best_distance = distance;
+            best_length = length;
         }
     }
 
-    best.map(|(point, _, _)| point)
-}
-
-fn reconstruct_cell_path(
-    grid: &Grid,
-    start: Point,
-    target: Point,
-    parents: &[Option<Point>],
-) -> Option<Vec<Point>> {
-    let mut cursor = target;
-    let mut path = vec![cursor];
-
-    while cursor != start {
-        let cursor_index = grid
-            .index_of(cursor)
-            .expect("path cursor should index into the grid");
-        let parent = parents[cursor_index]?;
-        cursor = parent;
-        path.push(cursor);
-    }
-
-    path.reverse();
-    Some(path)
+    best
 }
 
 fn interpolated_cell_center(point: Point) -> Point2 {
