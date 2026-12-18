@@ -2,8 +2,8 @@
 //!
 //! [`SubgoalGraphBuilder`] selects subgoals on a uniform-cost grid; each
 //! [`PreparedSubgoalGraph`] query settles the abstract nodes by BFS distance and
-//! returns the standard invalid/found/no-path outcome. Empty, oversized, or failed
-//! abstractions fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
+//! returns the standard invalid/found/no-path outcome. Empty or oversized corner
+//! sets fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
 //! one-shot route, or [`super::jps_plus::JpsPlusBuilder`] for a durable jump-table lane.
 
 use super::bfs::{
@@ -21,7 +21,7 @@ use crate::{
 /// [`PreprocessedGridBuilder`] for sparse corner subgoal graphs.
 ///
 /// Uniform hop cost only (`traversal_cost == 1`). Correctness-first foundation with
-/// online A* fallback when the subgoal set is empty, large, or abstract search fails.
+/// online A* fallback for empty or large corner sets and timed no-path searches.
 /// Prefer as a multi-query experiment baseline, not a large-map acceleration claim.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SubgoalGraphBuilder;
@@ -117,7 +117,7 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
         // No route via another corner can strictly improve those distances.
         // Corners win ties with Goal, even when they coincide with an endpoint.
         let goal = bfs_index(&self.grid, request.goal);
-        let (parents, depth) = bfs_to_goal_layer(&self.grid, request.start, goal);
+        let (parents, depth, expanded) = bfs_to_goal_layer(&self.grid, request.start, goal);
         for &corner in &self.subgoals {
             if parents[bfs_index(&self.grid, corner)] != Parent::Unseen {
                 visited_nodes += 1;
@@ -127,7 +127,19 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
             }
         }
         if parents[goal] == Parent::Unseen {
-            return AStar.search(&self.grid, request);
+            if request.budget.max_duration.is_some()
+                || !self.grid.is_reachable(request.start, request.goal)
+            {
+                return AStar.search(&self.grid, request);
+            }
+            // With unit costs and a consistent heuristic, an unsuccessful A*
+            // expands each cell of the exhausted component exactly once.
+            if let Some(limit) = request.budget.max_expansions
+                && limit <= expanded
+            {
+                watch.check(limit).map_err(crate::search::budget_error)?;
+            }
+            return crate::search::not_found(expanded);
         }
         crate::search::found(
             reconstruct_path(&self.grid, &parents, goal, depth + 1),
@@ -170,19 +182,21 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
 
 /// Finish the layer that discovers the goal so all tied corners have parents,
 /// but no more distant corner does. An unreachable goal exhausts the component.
-fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, usize) {
+fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, usize, usize) {
     let mut parents = Parent::for_bfs(grid, start.y);
     let origin = bfs_index(grid, start);
     parents[origin] = Parent::Root;
     let mut frontier = initial_frontier(origin);
     let mut next = Vec::new();
     let mut depth = 0;
+    let mut expanded = 0;
     while !frontier.is_empty() && parents[goal] == Parent::Unseen {
         depth += 1;
+        expanded += frontier.len();
         Parent::prepare_layer(grid, &mut parents, start.y, depth);
         discover_layer(bfs_stride(grid), &mut frontier, &mut parents, &mut next);
     }
-    (parents, depth)
+    (parents, depth, expanded)
 }
 
 #[cfg(test)]
@@ -197,6 +211,34 @@ mod tests {
         assert_eq!(prepared.subgoal_count(), 1);
         let request = SearchRequest::new(Point::new(0, 1), Point::new(2, 1));
         assert_eq!(prepared.search(request).unwrap().stats().visited_nodes, 3);
+    }
+
+    #[test]
+    fn disconnected_search_preserves_corner_and_component_limits() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let mut grid = Grid::try_from_rows(["...#.", ".#.#.", "...#."]).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 0));
+        let search = |grid: &Grid, limit| {
+            SubgoalGraphBuilder
+                .preprocess(grid)
+                .unwrap()
+                .search(request.with_budget(SearchBudget::max_expansions(limit)))
+        };
+        let exhausted = |limit| {
+            Err(GridSearchError::BudgetExhausted(
+                BudgetExhausted::Expansions {
+                    limit,
+                    expansions: limit,
+                },
+            ))
+        };
+        // Four corners plus the start precede the eight-cell fallback.
+        assert_eq!(search(&grid, 8), exhausted(8));
+        assert_eq!(search(&grid, 9), crate::search::not_found(8));
+        grid.index_reachability();
+        assert_eq!(search(&grid, 5), exhausted(5));
+        assert_eq!(search(&grid, 6), crate::search::not_found(0));
     }
 
     #[test]
