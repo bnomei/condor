@@ -2,9 +2,9 @@
 
 use condor_navmesh::{
     ChannelSearch, Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2,
-    Polyanya, PreparedNavmesh, PreparedNavmeshBuilder, StaticPreparedNavmeshBuilder, TAStar,
-    TRAStarBuilder, TRAStarPortalTransitionCacheBuilder, TRAStarWaypointDatabaseAdaptiveLruBuilder,
-    TRAStarWaypointDatabaseCostAwareEvictionBuilder,
+    Polyanya, PolyanyaBuilder, PreparedNavmesh, PreparedNavmeshBuilder,
+    StaticPreparedNavmeshBuilder, TAStar, TRAStarBuilder, TRAStarPortalTransitionCacheBuilder,
+    TRAStarWaypointDatabaseAdaptiveLruBuilder, TRAStarWaypointDatabaseCostAwareEvictionBuilder,
     TRAStarWaypointDatabaseFixedAdmissionThresholdBuilder,
     TRAStarWaypointDatabaseFixedDemotionRuleBuilder,
     TRAStarWaypointDatabaseFixedPromotionRuleBuilder, TRAStarWaypointDatabaseLazyQueryBuilder,
@@ -189,6 +189,7 @@ fn source_prepared_runtime_matches_raw_query_and_rejects_invalid_meshes() {
         Vec::new(),
     );
     assert!(StaticPreparedNavmeshBuilder.preprocess(&invalid).is_err());
+    assert!(PolyanyaBuilder.preprocess(&invalid).is_err());
 
     let (mesh, query) = three_cell_turn_mesh();
     let prepared = StaticPreparedNavmeshBuilder
@@ -451,6 +452,39 @@ fn source_polyanya_routes_the_same_fixture_free_mesh() {
 }
 
 #[test]
+fn prepared_polyanya_preserves_cell_order_connectivity_and_query_budgets() {
+    use condor_core::SearchBudget;
+
+    let (mesh, query) = three_cell_turn_mesh();
+    let p = Point2::new;
+    let mut cells = mesh.cells().to_vec();
+    cells.push(NavmeshCell::new(
+        "thin",
+        vec![p(9., 0.), p(10., 0.), p(10., 0.0001), p(9., 0.0001)],
+    ));
+    let mesh = Navmesh::new(cells, mesh.portals().to_vec());
+    let map = PolyanyaBuilder.preprocess(&mesh).unwrap();
+    assert!(map.cells_connected(0, 2));
+    assert!(!map.cells_connected(0, 3));
+    assert!(!map.cells_connected(4, 4));
+    let corner = p(4., 4.);
+    let near = p(10.000001, 0.00005);
+    assert_eq!(map.locate_cells(corner), vec![0, 1, 2]);
+    assert_eq!(map.locate_point(corner), Some(0));
+    assert_eq!(map.locate_cells(near), vec![3]);
+    for start in [query.start, corner, near, p(-1., 0.)] {
+        for goal in [query.goal, corner, near, p(11., 0.)] {
+            let request = NavmeshQuery::new(start, goal);
+            assert_eq!(map.query(request), mesh.query(request));
+            for limit in [0, 1, 2, 16] {
+                let q = request.with_budget(SearchBudget::max_expansions(limit));
+                assert_eq!(map.search(q), Polyanya.search(&mesh, q));
+            }
+        }
+    }
+}
+
+#[test]
 fn polyanya_prices_routes_from_every_overlapping_endpoint_cell() {
     let (mesh, query) = two_cell_mesh();
     let mut cells = mesh.cells().to_vec();
@@ -468,8 +502,10 @@ fn polyanya_prices_routes_from_every_overlapping_endpoint_cell() {
     };
     let mesh = Navmesh::new(cells, vec![narrow, wide]);
     mesh.validate().unwrap();
+    let prepared = PolyanyaBuilder.preprocess(&mesh).unwrap();
     for query in [query, NavmeshQuery::new(query.goal, query.start)] {
         let result = Polyanya.search(&mesh, query).unwrap();
+        assert_eq!(prepared.search(query).unwrap(), result);
         assert_eq!(result.path().unwrap().points(), &[query.start, query.goal]);
     }
 }
@@ -510,14 +546,16 @@ fn polyanya_keeps_the_wall_between_two_openings() {
     for portals in [vec![lower, upper], vec![upper, lower], repeated] {
         let mesh = Navmesh::new(mesh.cells().to_vec(), portals);
         mesh.validate().unwrap();
+        let prepared = PolyanyaBuilder.preprocess(&mesh).unwrap();
+        assert_eq!(prepared.portal_between(1, 0), Some(mesh.portals()[0]));
         for (from, to) in [(0.25, 1.75), (1.75, 0.25)] {
             for (y, corner) in [(0.4375, lower.end), (0.5625, upper.end)] {
                 let start = Point2::new(from, y);
                 let goal = Point2::new(to, y);
                 assert!(!mesh.segment_is_walkable(start, goal));
-                let result = Polyanya
-                    .search(&mesh, NavmeshQuery::new(start, goal))
-                    .unwrap();
+                let query = NavmeshQuery::new(start, goal);
+                let result = Polyanya.search(&mesh, query).unwrap();
+                assert_eq!(prepared.search(query).unwrap(), result);
                 let path = result.path().expect("either opening provides a route");
                 assert_eq!(path.points(), &[start, corner, goal]);
                 assert!(mesh.path_is_walkable(path.points()));

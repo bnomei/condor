@@ -81,6 +81,8 @@ medians of 21 paired runs on the same machine, with meshes already loaded.
 
 - `Polyanya`: native shortest-path search through the portals of a planar
   mesh of convex cells with non-overlapping interiors
+- `PolyanyaBuilder`: reuse cell bounds, connected components and portal
+  adjacency for exact searches on the same mesh
 - `ChannelSearch`: static corridor-search navmesh competitor
 - `TAStar`: tactical online navmesh route search
 - `TRAStarBuilder`: prepare once for repeated queries on the same mesh. A
@@ -289,6 +291,7 @@ features, enable `polyanya`; it implies `navmesh`, not the other way around.
 ```rust
 use condor::{
     Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2, Polyanya,
+    PolyanyaBuilder, PreparedNavmeshBuilder,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -314,6 +317,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let result = Polyanya.search(&navmesh, query)?;
 
     assert!(result.is_found());
+    // For repeated searches, build once and keep the snapshot until the mesh changes.
+    let prepared = PolyanyaBuilder.preprocess(&navmesh)?;
+    assert_eq!(prepared.search(query)?, result);
+    let back = NavmeshQuery::new(query.goal, query.start);
+    assert!(prepared.search(back)?.is_found());
     println!("navmesh cost: {:?}", result.cost());
     Ok(())
 }
@@ -383,7 +391,7 @@ preferred external entrypoints for their stated problem models:
 - **MAPF validation foundation:** `MapfProblem`, `MapfPlan`, `MapfConflict`, `MapfPlanMetrics`, and `load_mapf_fixture_pack`.
 - **Any-angle grid paths:** `AnyAnglePathfinder`, `ThetaStar`, `LazyThetaStar`, and `Anya`.
 - **Polygonal scenes:** `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`, `VisibilityGraph`, and `ContinuousShortestPathMap`.
-- **Navmesh routing:** `Navmesh`, `NavmeshQuery`, `NavmeshPathfinder`, and `Polyanya` for exact paths; `PreparedNavmeshBuilder` and `TRAStarBuilder` for prepared queries.
+- **Navmesh routing:** `Polyanya` for one exact path, `PolyanyaBuilder` for repeated exact searches, or `TRAStarBuilder` for corridor routing. Both builders use `PreparedNavmeshBuilder`.
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces

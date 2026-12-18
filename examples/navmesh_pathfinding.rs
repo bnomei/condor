@@ -1,7 +1,8 @@
-//! Exact online routing on a caller-owned navmesh with Polyanya.
+//! Exact one-shot and repeated searches on a caller-owned navmesh with Polyanya.
 
 use condor::{
     Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2, Polyanya,
+    PolyanyaBuilder, PreparedNavmeshBuilder,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -9,6 +10,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     navmesh.validate()?;
     let result = Polyanya.search(&navmesh, query)?;
     println!("navmesh cost: {:?}", result.cost());
+    let prepared = PolyanyaBuilder.preprocess(&navmesh)?;
+    assert_eq!(prepared.search(query)?, result);
+    let back = NavmeshQuery::new(query.goal, query.start);
+    println!("return cost: {:?}", prepared.search(back)?.cost());
     Ok(())
 }
 

@@ -148,7 +148,7 @@ pub enum DynamicNavmeshError {
         source: PreparedNavmeshBuildError,
     },
 }
-const EPSILON: f64 = 1e-9;
+pub(crate) const EPSILON: f64 = 1e-9;
 const ENDPOINT_PROBE_PARAMETER: f64 = 1e-6;
 
 /// One convex walkable polygon in a navmesh, keyed by a stable `cell_id`.

@@ -1,0 +1,194 @@
+//! Immutable Polyanya snapshot. Cell IDs index the cloned mesh, component
+//! labels and portal rows; search labels and budgets stay local to a query.
+
+use condor_geometry::spatial::{BoundsTree, ring_bounds};
+
+use super::{PortalIndex, search_intervals};
+use crate::navmesh::{EPSILON, orientation};
+use crate::{
+    Navmesh, NavmeshCell, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult,
+    Point2, PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder,
+    StaticPreparedNavmesh, StaticPreparedNavmeshBuilder, WorldBounds,
+};
+
+/// Validates and indexes a static mesh for repeated exact interval searches.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PolyanyaBuilder;
+
+impl PreparedNavmeshBuilder for PolyanyaBuilder {
+    type Map = PreparedPolyanya;
+
+    fn name(&self) -> &'static str {
+        "prepared-polyanya"
+    }
+
+    fn preprocess(&self, mesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
+        let prepared = StaticPreparedNavmeshBuilder.preprocess(mesh)?;
+        let portals = PortalIndex::new(mesh);
+        let mut component = vec![usize::MAX; mesh.cells().len()];
+        let mut pending = Vec::new();
+        for root in 0..component.len() {
+            if component[root] != usize::MAX {
+                continue;
+            }
+            component[root] = root;
+            pending.push(root);
+            while let Some(cell) = pending.pop() {
+                for (_, next) in portals.from(cell) {
+                    if component[next] == usize::MAX {
+                        component[next] = root;
+                        pending.push(next);
+                    }
+                }
+            }
+        }
+        Ok(PreparedPolyanya {
+            prepared,
+            portals,
+            component,
+            cells: BoundsTree::new(mesh.cells().iter().map(cell_bounds)),
+        })
+    }
+}
+
+/// Reusable [`super::Polyanya`] search on an owned snapshot. Rebuild after
+/// changing geometry or availability. Concurrent queries share only the indexes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreparedPolyanya {
+    prepared: StaticPreparedNavmesh,
+    portals: PortalIndex,
+    component: Vec<usize>,
+    cells: BoundsTree,
+}
+
+impl PreparedPolyanya {
+    /// Returns the builder for this snapshot type.
+    #[must_use]
+    pub fn builder() -> PolyanyaBuilder {
+        PolyanyaBuilder
+    }
+
+    /// Routes with the same portal order, visit counts and expansion budget
+    /// as [`super::Polyanya`]. Invalid endpoints and exhausted budgets return
+    /// errors; disconnected endpoints return `NoPath` without any expansions.
+    pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
+        let starts = self.locate_cells(query.start);
+        search_intervals(
+            self.navmesh(),
+            query,
+            self.connectivity(query, &starts),
+            starts.into_iter(),
+            |cell| self.portals.from(cell),
+        )
+    }
+
+    fn containing(&self, point: Point2) -> impl Iterator<Item = usize> + '_ {
+        self.cells
+            .overlapping(WorldBounds::new(point, point))
+            .filter(move |&id| self.navmesh().cells()[id].contains_point_inclusive(point))
+    }
+
+    fn connectivity(&self, query: NavmeshQuery, starts: &[usize]) -> NavmeshQueryResult {
+        let Some(&start_cell) = starts.first() else {
+            return NavmeshQueryResult::InvalidStart;
+        };
+        let mut goals = self.containing(query.goal);
+        let Some(goal_cell) = goals.next() else {
+            return NavmeshQueryResult::InvalidGoal;
+        };
+        if starts.len() > 1 || goals.next().is_some() {
+            // Component labels alone cannot recover the deterministic BFS
+            // witness when either endpoint lies on multiple cells.
+            return self.navmesh().query_with_neighbors(query, |cell| {
+                self.portals.from(cell).map(|(_, neighbor)| neighbor)
+            });
+        }
+        if self.component[start_cell] == self.component[goal_cell] {
+            NavmeshQueryResult::Connected {
+                start_cell,
+                goal_cell,
+            }
+        } else {
+            NavmeshQueryResult::NoPath {
+                start_cell,
+                goal_cell,
+            }
+        }
+    }
+}
+
+impl PreparedNavmesh for PreparedPolyanya {
+    fn name(&self) -> &'static str {
+        PolyanyaBuilder.name()
+    }
+
+    fn navmesh(&self) -> &Navmesh {
+        self.prepared.navmesh()
+    }
+
+    fn locate_point(&self, point: Point2) -> Option<usize> {
+        self.containing(point).min()
+    }
+
+    fn locate_cells(&self, point: Point2) -> Vec<usize> {
+        let mut cells: Vec<_> = self.containing(point).collect();
+        cells.sort_unstable();
+        cells
+    }
+
+    fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
+        self.connectivity(query, &self.locate_cells(query.start))
+    }
+
+    fn cells_connected(&self, start: usize, goal: usize) -> bool {
+        self.component
+            .get(start)
+            .is_some_and(|label| Some(label) == self.component.get(goal))
+    }
+
+    fn neighbors(&self, cell: usize) -> Option<&[usize]> {
+        self.prepared.neighbors(cell)
+    }
+
+    fn portals_from(&self, cell: usize) -> Option<&[NavmeshPortal]> {
+        self.prepared.portals_from(cell)
+    }
+
+    fn portal_between(&self, left: usize, right: usize) -> Option<NavmeshPortal> {
+        self.prepared.portal_between(left, right)
+    }
+}
+
+/// Membership tolerates an orientation error, not just a coordinate error.
+/// Scaling the cell about an interior point by `1 + tolerance / min_area`
+/// relaxes every supporting half-plane by at least that much signed area.
+/// Never cull rings without a reliable interior point.
+fn cell_bounds(cell: &NavmeshCell) -> WorldBounds {
+    let ring = cell.vertices();
+    let mut center = Point2::new(0.0, 0.0);
+    for v in ring {
+        center.x += v.x;
+        center.y += v.y;
+    }
+    center.x /= ring.len() as f64;
+    center.y /= ring.len() as f64;
+    let bounds = ring_bounds(ring, 0.0);
+    let span = (bounds.max.x - bounds.min.x).max(bounds.max.y - bounds.min.y);
+    let tolerance = EPSILON + 64.0 * f64::EPSILON * span * span;
+    let mut previous = ring[ring.len() - 1];
+    let mut area = orientation(previous, ring[0], center);
+    for &v in ring {
+        let side = orientation(previous, v, center);
+        if !side.is_finite() || side.abs() <= tolerance || side.signum() != area.signum() {
+            return WorldBounds::new(
+                Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
+                Point2::new(f64::INFINITY, f64::INFINITY),
+            );
+        }
+        if side.abs() < area.abs() {
+            area = side;
+        }
+        previous = v;
+    }
+    ring_bounds(ring, EPSILON.max(2.0 * span * tolerance / area.abs()))
+}

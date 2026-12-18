@@ -39,7 +39,7 @@
 //! | `grid` | Grids, static search, any-angle, preprocessed grids, MAPF, replanning |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
-//! | `polyanya` | Native Polyanya for exact online navmesh routing (implies `navmesh`) |
+//! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
 //! | `full` | All of the above (**default**) |
 //!
 //! # Add Condor to an application
@@ -63,8 +63,8 @@
 //!
 //! Choose an endorsed surface for a problem model. The catalog is always
 //! available; calling `Polyanya` requires the `polyanya` feature. For repeated
-//! queries, `TRAStarBuilder` prepares a reusable mesh but does not guarantee
-//! globally shortest paths.
+//! queries, `PolyanyaBuilder` reuses the mesh indexes for exact search.
+//! `TRAStarBuilder` optimizes within a chosen corridor instead.
 //!
 //! ```
 //! use condor::{SolverPortfolio, SolverUseCase};
@@ -261,7 +261,7 @@ pub use path::{Path, PathBuildError};
 #[cfg(feature = "grid")]
 pub use point::Point;
 #[cfg(feature = "polyanya")]
-pub use polyanya::Polyanya;
+pub use polyanya::{Polyanya, PolyanyaBuilder, PreparedPolyanya};
 #[cfg(feature = "polygonal")]
 pub use polygonal::{
     NoPathProof, Point2, Polygon, PolygonEndpoint, PolygonScene, PolygonScenePack,

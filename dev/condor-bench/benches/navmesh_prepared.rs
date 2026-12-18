@@ -1,10 +1,11 @@
-//! Criterion lane: prepared navmesh / TRA* query surfaces.
+//! Criterion lane: prepared Polyanya and TRA* query surfaces.
 
 use std::hint::black_box;
 
 use condor::{
-    PreparedNavmeshBuilder, PreparedTRAStar, PreparedTRAStarPortalTransitionCache,
-    PreparedTRAStarWaypointDatabaseAdaptiveLru, PreparedTRAStarWaypointDatabaseCostAwareEviction,
+    PolyanyaBuilder, PreparedNavmeshBuilder, PreparedPolyanya, PreparedTRAStar,
+    PreparedTRAStarPortalTransitionCache, PreparedTRAStarWaypointDatabaseAdaptiveLru,
+    PreparedTRAStarWaypointDatabaseCostAwareEviction,
     PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold,
     PreparedTRAStarWaypointDatabaseFixedDemotionRule,
     PreparedTRAStarWaypointDatabaseFixedPromotionRule, PreparedTRAStarWaypointDatabaseLazyQuery,
@@ -22,6 +23,7 @@ use criterion::{Criterion, criterion_group, criterion_main};
 
 fn navmesh_prepared(c: &mut Criterion) {
     let pack = load_navmesh_benchmark_pack().expect("navmesh benchmark pack");
+    benchmark(c, &pack.scenarios, PolyanyaBuilder);
     benchmark(c, &pack.scenarios, TRAStarBuilder);
     benchmark(c, &pack.scenarios, TRAStarPortalTransitionCacheBuilder);
     benchmark(c, &pack.scenarios, TRAStarWaypointDatabaseStaticBuilder);
@@ -96,6 +98,7 @@ trait PreparedSearch {
 }
 macro_rules! prepared_search { ($($type:ty),+ $(,)?) => { $(impl PreparedSearch for $type { fn search(&self, query: condor::NavmeshQuery) -> condor::NavmeshSearchResult { self.search(query) } })+ }; }
 prepared_search!(
+    PreparedPolyanya,
     PreparedTRAStar,
     PreparedTRAStarPortalTransitionCache,
     PreparedTRAStarWaypointDatabaseStatic,

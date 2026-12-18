@@ -28,7 +28,7 @@
 //! | Surface | When to use | Entry points |
 //! | --- | --- | --- |
 //! | **Static mesh** | One-shot or caller-owned immutable geometry | [`Navmesh`], [`NavmeshPathfinder`] (`ChannelSearch`, `TAStar`, optional `Polyanya`) |
-//! | **Prepared** | Build once, many neighbor/portal lookups or TRA* queries | [`PreparedNavmeshBuilder`] → [`PreparedNavmesh`] / TRA* prepared maps |
+//! | **Prepared** | Build once for repeated mesh queries | [`PreparedNavmeshBuilder`] → [`PreparedNavmesh`] (TRA* or optional `PolyanyaBuilder`) |
 //! | **Dynamic availability** | Enable/disable cells or portals without carving geometry | [`DynamicNavmeshState`] → [`materialize`](DynamicNavmeshState::materialize) → rebuild prepared (e.g. [`DynamicPreparedNavmeshQuery`]) |
 //!
 //! Prepared maps are **immutable snapshots**. Availability updates never patch a
@@ -114,4 +114,4 @@ pub mod polygonal {
 }
 
 #[cfg(feature = "polyanya")]
-pub use polyanya::Polyanya;
+pub use polyanya::{Polyanya, PolyanyaBuilder, PreparedPolyanya};

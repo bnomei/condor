@@ -340,6 +340,10 @@ fn navmesh_facade_reexports_are_owner_types() {
         TypeId::of::<condor::Polyanya>(),
         TypeId::of::<condor_navmesh::Polyanya>(),
     );
+    assert_eq!(
+        TypeId::of::<condor::PreparedPolyanya>(),
+        TypeId::of::<condor_navmesh::PreparedPolyanya>(),
+    );
 
     fn assert_navmesh_pathfinder<T: condor_navmesh::NavmeshPathfinder>() {}
     fn assert_prepared_builder<T: condor_navmesh::PreparedNavmeshBuilder>() {}
@@ -347,5 +351,6 @@ fn navmesh_facade_reexports_are_owner_types() {
     assert_navmesh_pathfinder::<condor::ChannelSearch>();
     assert_navmesh_pathfinder::<condor::Polyanya>();
     assert_navmesh_pathfinder::<condor::TAStar>();
+    assert_prepared_builder::<condor::PolyanyaBuilder>();
     assert_prepared_builder::<condor::TRAStarBuilder>();
 }

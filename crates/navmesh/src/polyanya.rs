@@ -4,6 +4,10 @@
 //! A root is the start or the last turn on a path. An interval is the part of
 //! one directed portal visible from that root. Portals need not span an edge:
 //! even two openings between the same cells have independent search states.
+//! Use [`PolyanyaBuilder`] to reuse geometry and connectivity across searches.
+
+mod prepared;
+pub use prepared::{PolyanyaBuilder, PreparedPolyanya};
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
@@ -35,7 +39,7 @@ impl NavmeshPathfinder for Polyanya {
         // On short corridors two allocations cost more than scanning the
         // portals. Larger meshes reuse one index for both search phases.
         if mesh.portals().len() <= 16 {
-            return search_intervals(mesh, query, |cell| {
+            return search_online(mesh, query, |cell| {
                 mesh.portals()
                     .iter()
                     .enumerate()
@@ -45,15 +49,33 @@ impl NavmeshPathfinder for Polyanya {
             });
         }
         let index = std::cell::OnceCell::new();
-        search_intervals(mesh, query, |cell| {
+        search_online(mesh, query, |cell| {
             index.get_or_init(|| PortalIndex::new(mesh)).from(cell)
         })
     }
 }
 
+fn search_online<I: Iterator<Item = (usize, usize)>>(
+    mesh: &Navmesh,
+    query: NavmeshQuery,
+    links: impl Fn(usize) -> I,
+) -> NavmeshSearchResult {
+    let connectivity =
+        mesh.query_with_neighbors(query, |cell| links(cell).map(|(_, neighbor)| neighbor));
+    search_intervals(
+        mesh,
+        query,
+        connectivity,
+        mesh.containing_cells(query.start),
+        links,
+    )
+}
+
 fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     mesh: &Navmesh,
     query: NavmeshQuery,
+    connectivity: NavmeshQueryResult,
+    sources: impl Iterator<Item = usize>,
     links: impl Fn(usize) -> I,
 ) -> NavmeshSearchResult {
     let NavmeshQuery {
@@ -61,20 +83,19 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
         goal,
         budget,
     } = query;
-    let same_cell =
-        match mesh.query_with_neighbors(query, |cell| links(cell).map(|(_, neighbor)| neighbor)) {
-            NavmeshQueryResult::InvalidStart => {
-                return Err(NavmeshSearchError::InvalidStart { point: start });
-            }
-            NavmeshQueryResult::InvalidGoal => {
-                return Err(NavmeshSearchError::InvalidGoal { point: goal });
-            }
-            NavmeshQueryResult::NoPath { .. } => return search_not_found(0),
-            NavmeshQueryResult::Connected {
-                start_cell,
-                goal_cell,
-            } => start_cell == goal_cell,
-        };
+    let same_cell = match connectivity {
+        NavmeshQueryResult::InvalidStart => {
+            return Err(NavmeshSearchError::InvalidStart { point: start });
+        }
+        NavmeshQueryResult::InvalidGoal => {
+            return Err(NavmeshSearchError::InvalidGoal { point: goal });
+        }
+        NavmeshQueryResult::NoPath { .. } => return search_not_found(0),
+        NavmeshQueryResult::Connected {
+            start_cell,
+            goal_cell,
+        } => start_cell == goal_cell,
+    };
     let watch = BudgetWatch::start(budget);
     watch.check(0)?;
     if same_cell {
@@ -96,7 +117,7 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
         heads: vec![None; mesh.portals().len()],
     };
     // Connectivity chooses one reachable pair, which need not be optimal.
-    for source in mesh.containing_cells(start) {
+    for source in sources {
         for (portal, cell) in links(source) {
             frontier.push(Node {
                 portal,
@@ -160,8 +181,9 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     search_not_found(visited)
 }
 
-/// Query-local adjacency shared by connectivity and interval expansion. Rows
+/// Portal IDs shared by connectivity and interval expansion. Rows
 /// preserve mesh order, including parallel openings between the same cells.
+#[derive(Debug, Clone, PartialEq)]
 struct PortalIndex {
     offsets: Vec<usize>,
     links: Vec<(usize, usize)>,
