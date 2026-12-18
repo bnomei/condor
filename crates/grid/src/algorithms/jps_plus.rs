@@ -51,14 +51,13 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
             for x in 0..grid.width() {
                 let index = y * grid.width() + x;
                 let point = Point::new(x, y);
-                let Some(weight) = grid.traversal_cost(point) else {
+                let Some(weight) = grid.traversal_cost(point).and_then(NonZeroUsize::new) else {
                     continue;
                 };
                 let [left, right, up, down] = walkable_neighbor_mask(grid, point);
                 let straight = (left && right && !up && !down) || (up && down && !left && !right);
                 let step = JumpEdge {
                     target_index: index,
-                    edge_cost: NonZeroUsize::MIN,
                     edge_weight: weight,
                 };
                 // Left/up tails are already final. A straight cell's vacant right/down
@@ -152,17 +151,15 @@ impl PreparedGridSearch for PreparedJpsPlus {
 #[derive(Debug, Clone, Copy)]
 struct JumpEdge {
     target_index: usize,
-    // A jump always moves, leaving zero for a missing table entry.
-    edge_cost: NonZeroUsize,
-    edge_weight: usize,
+    // All entered cells have positive cost, leaving zero for a missing jump.
+    edge_weight: NonZeroUsize,
 }
 
 impl JumpEdge {
-    fn prepend(self, weight: usize) -> Option<Self> {
+    fn prepend(self, weight: NonZeroUsize) -> Option<Self> {
         Some(Self {
             target_index: self.target_index,
-            edge_cost: self.edge_cost.checked_add(1)?,
-            edge_weight: weight.checked_add(self.edge_weight)?,
+            edge_weight: self.edge_weight.checked_add(weight.get())?,
         })
     }
 }
@@ -213,18 +210,24 @@ fn search_with_tables(
             return Err(crate::search::budget_error(reason));
         }
 
+        let before_goal = entry.index < goal_index;
         for direction in Direction::ALL {
-            // A cardinal ray cannot reach the goal before its Manhattan distance.
+            // Only a jump crossing the goal's row-major index can pass through it.
             // A missing jump may still have a valid prefix if the full cost overflowed.
             let edge = match jumps[entry.index * 4 + direction as usize] {
-                Some(edge) if edge.edge_cost.get() <= entry.heuristic_cost => Some(edge),
+                Some(edge)
+                    if (edge.target_index < goal_index) == before_goal
+                        || edge.target_index == goal_index =>
+                {
+                    Some(edge)
+                }
                 precomputed => {
                     jump_toward_goal(grid, entry.index, direction, request.goal, goal_index)
                         .or(precomputed)
                 }
             };
             let Some(edge) = edge else { continue };
-            let Some(next_cost) = entry.cost_so_far.checked_add(edge.edge_weight) else {
+            let Some(next_cost) = entry.cost_so_far.checked_add(edge.edge_weight.get()) else {
                 continue;
             };
             // Every jump has positive weight. Only the start is reachable at zero cost.
@@ -270,18 +273,15 @@ fn jump_toward_goal(
     }
 
     let mut point = start;
-    let mut edge_cost = 0usize;
     let mut edge_weight = 0usize;
     loop {
         let (next_point, weight) = step(grid, point, direction)?;
         point = next_point;
-        edge_cost = edge_cost.checked_add(1)?;
         edge_weight = edge_weight.checked_add(weight)?;
         if point == goal {
             return Some(JumpEdge {
                 target_index: goal_index,
-                edge_cost: NonZeroUsize::new(edge_cost)?,
-                edge_weight,
+                edge_weight: NonZeroUsize::new(edge_weight)?,
             });
         }
     }
