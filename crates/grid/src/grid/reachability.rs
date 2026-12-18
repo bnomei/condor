@@ -28,6 +28,14 @@ impl GridReachabilityIndex {
     pub fn from_grid(grid: &Grid) -> Self {
         let width = grid.width();
         let height = grid.height();
+        if !grid.cells.contains(&Cell::Blocked) {
+            return Self {
+                width,
+                height,
+                components: vec![Some(0); grid.cell_count()],
+                component_count: 1,
+            };
+        }
         let mut components = vec![None; width * height];
         let mut component_count = 0;
         let mut queue = VecDeque::new();
