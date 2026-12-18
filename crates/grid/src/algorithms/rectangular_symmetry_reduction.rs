@@ -75,7 +75,7 @@ impl Pathfinder for RectangularSymmetryReduction {
         let mut cost = 0;
         let mut current = vec![start_index];
         let mut next = Vec::new();
-        let mut later = BinaryHeap::new();
+        let mut later = Deferred::new(grid.cell_count());
         let mut best_costs = vec![usize::MAX; grid.cell_count()];
         let mut parents = vec![0; grid.cell_count()];
         let mut visited_nodes = 0;
@@ -122,7 +122,7 @@ impl Pathfinder for RectangularSymmetryReduction {
                         if edge_cost == 1 && estimated_total_cost == estimate {
                             next.push(target_index);
                         } else {
-                            later.push(Reverse((estimated_total_cost, next_cost, target_index)));
+                            later.push(estimated_total_cost, next_cost, target_index);
                         }
                     },
                 );
@@ -132,20 +132,14 @@ impl Pathfinder for RectangularSymmetryReduction {
             // preserves it belongs to the very next (estimate, cost) group.
             let heap_only = next.is_empty();
             if heap_only {
-                let Some(&Reverse((total, distance, _))) = later.peek() else {
+                let Some(layer) = later.first_layer() else {
                     break;
                 };
-                estimate = total;
-                cost = distance;
+                (estimate, cost) = layer;
             } else {
                 cost += 1;
             }
-            while let Some(&Reverse((total, distance, index))) = later.peek()
-                && (total, distance) == (estimate, cost)
-            {
-                next.push(index);
-                later.pop();
-            }
+            later.drain_layer(estimate, cost, &mut next);
             if !heap_only {
                 next.sort_unstable();
             }
@@ -166,6 +160,82 @@ impl Pathfinder for RectangularSymmetryReduction {
             room_path(grid, request.goal, cost, ancestors),
             visited_nodes,
         )
+    }
+}
+
+struct Deferred {
+    compact: BinaryHeap<Reverse<u64>>,
+    full: BinaryHeap<Reverse<(usize, usize, usize)>>,
+    compact_limit: usize,
+}
+
+impl Deferred {
+    // Rank by estimate, distance, then row-major cell. Distance never
+    // exceeds the estimate, so one limit covers both 21-bit fields.
+    const COST_BITS: u32 = 21;
+    const INDEX_BITS: u32 = u64::BITS - 2 * Self::COST_BITS;
+    const COST_MASK: usize = (1 << Self::COST_BITS) - 1;
+    const INDEX_MASK: usize = (1 << Self::INDEX_BITS) - 1;
+
+    fn new(cells: usize) -> Self {
+        Self {
+            compact: BinaryHeap::new(),
+            full: BinaryHeap::new(),
+            compact_limit: if cells - 1 <= Self::INDEX_MASK {
+                Self::COST_MASK
+            } else {
+                0
+            },
+        }
+    }
+
+    fn push(&mut self, estimate: usize, cost: usize, index: usize) {
+        if estimate <= self.compact_limit {
+            // A room crossing can enqueue an entire side. Reserve the first
+            // batch lazily so straight corridors still need no heap storage.
+            if self.compact.capacity() == 0 {
+                self.compact.reserve(128);
+            }
+            let layer = ((estimate as u64) << Self::COST_BITS) | cost as u64;
+            self.compact
+                .push(Reverse((layer << Self::INDEX_BITS) | index as u64));
+        } else {
+            self.full.push(Reverse((estimate, cost, index)));
+        }
+    }
+
+    fn first_layer(&self) -> Option<(usize, usize)> {
+        // Every compact estimate precedes every full-width estimate.
+        if let Some(&Reverse(rank)) = self.compact.peek() {
+            let layer = rank >> Self::INDEX_BITS;
+            Some((
+                (layer >> Self::COST_BITS) as usize,
+                layer as usize & Self::COST_MASK,
+            ))
+        } else {
+            self.full
+                .peek()
+                .map(|&Reverse((estimate, cost, _))| (estimate, cost))
+        }
+    }
+
+    fn drain_layer(&mut self, estimate: usize, cost: usize, next: &mut Vec<usize>) {
+        if estimate <= self.compact_limit {
+            let layer = ((estimate as u64) << Self::COST_BITS) | cost as u64;
+            while let Some(&Reverse(rank)) = self.compact.peek()
+                && rank >> Self::INDEX_BITS == layer
+            {
+                next.push(rank as usize & Self::INDEX_MASK);
+                self.compact.pop();
+            }
+        } else {
+            while let Some(&Reverse((total, distance, index))) = self.full.peek()
+                && (total, distance) == (estimate, cost)
+            {
+                next.push(index);
+                self.full.pop();
+            }
+        }
     }
 }
 
@@ -590,6 +660,33 @@ mod tests {
             &[start, Point::new(0, 0), Point::new(1, 0), goal]
         );
         assert_eq!(result.stats().visited_nodes, 5);
+    }
+
+    #[test]
+    fn orders_deferred_layers_across_cost_and_cell_limits() {
+        use super::Deferred;
+
+        let limit = Deferred::COST_MASK;
+        for last in [Deferred::INDEX_MASK, Deferred::INDEX_MASK + 1] {
+            let mut later = Deferred::new(last + 1);
+            later.push(limit + 1, 1, 0);
+            later.push(limit, limit, last);
+            later.push(limit, limit - 1, last - 1);
+            later.push(limit, limit, 2);
+
+            let mut layer = Vec::new();
+            for (total, cost, expected) in [
+                (limit, limit - 1, &[last - 1][..]),
+                (limit, limit, &[2, last]),
+                (limit + 1, 1, &[0]),
+            ] {
+                assert_eq!(later.first_layer(), Some((total, cost)));
+                layer.clear();
+                later.drain_layer(total, cost, &mut layer);
+                assert_eq!(layer, expected);
+            }
+            assert_eq!(later.first_layer(), None);
+        }
     }
 
     #[test]
