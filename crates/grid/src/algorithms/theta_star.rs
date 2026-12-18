@@ -68,6 +68,7 @@ impl AnyAnglePathfinder for ThetaStar {
         let mut states = vec![VertexState::UNREACHED; width * height];
         let mut visited_nodes = 0;
         let watch = crate::search::BudgetWatch::start(request.budget);
+        let clear = clear_region(grid, start_v, goal_v, request.budget);
 
         let start_idx = vertex_index(start_v, width);
         let goal_idx = vertex_index(goal_v, width);
@@ -104,7 +105,9 @@ impl AnyAnglePathfinder for ThetaStar {
             }
 
             let parent_idx = states[current_idx].parent;
-            let parent = vertex_from_index(parent_idx, width).to_point2();
+            let parent_v = vertex_from_index(parent_idx, width);
+            let parent_clear = clear(parent_v);
+            let parent = parent_v.to_point2();
             for neighbor_v in neighbors(grid, current_v) {
                 let neighbor_idx = vertex_index(neighbor_v, width);
                 let neighbor = neighbor_v.to_point2();
@@ -116,12 +119,13 @@ impl AnyAnglePathfinder for ThetaStar {
                     continue;
                 }
 
-                let (new_g, predecessor) =
-                    if sampling_vertex_segment_is_legal(grid, parent, neighbor) {
-                        (shortcut_g, parent_idx)
-                    } else {
-                        (edge_g, current_idx)
-                    };
+                let (new_g, predecessor) = if (parent_clear && clear(neighbor_v))
+                    || sampling_vertex_segment_is_legal(grid, parent, neighbor)
+                {
+                    (shortcut_g, parent_idx)
+                } else {
+                    (edge_g, current_idx)
+                };
                 if new_g < best {
                     states[neighbor_idx] = VertexState {
                         g: new_g,
@@ -227,6 +231,52 @@ pub(super) fn vertex_from_index(idx: usize, width: usize) -> Vertex {
 
 pub(super) fn is_vertex_valid(grid: &Grid, v: Vertex) -> bool {
     v.x <= grid.width() && v.y <= grid.height()
+}
+
+/// Shortcuts within one open rectangle cannot cross a blocked cell or pinch.
+/// Bound the scan by the query span, even for short searches on large maps.
+fn clear_region(
+    grid: &Grid,
+    start: Vertex,
+    goal: Vertex,
+    budget: crate::SearchBudget,
+) -> impl Fn(Vertex) -> bool {
+    // Avoid a scan before the first deadline check. Leave oversized grids
+    // to the sampling predicate's clipped-coordinate path.
+    let radius = if budget.max_duration.is_some() || grid.cell_count() > i32::MAX as usize {
+        0
+    } else {
+        start
+            .x
+            .abs_diff(goal.x)
+            .max(start.y.abs_diff(goal.y))
+            .min(budget.max_expansions.unwrap_or(usize::MAX))
+    };
+    let row = start.y.min(grid.height() - 1);
+    let xs = open_span(start.x, grid.width(), radius, |x| {
+        grid.is_walkable(Point::new(x, row))
+    });
+    let ys = open_span(start.y, grid.height(), radius, |y| {
+        !xs.is_empty() && xs.clone().all(|x| grid.is_walkable(Point::new(x, y)))
+    });
+    // The upper cell bounds are inclusive for vertices.
+    move |v| (xs.start..=xs.end).contains(&v.x) && (ys.start..=ys.end).contains(&v.y)
+}
+
+fn open_span(
+    center: usize,
+    limit: usize,
+    radius: usize,
+    open: impl Fn(usize) -> bool,
+) -> std::ops::Range<usize> {
+    let mut span = center..center;
+    while span.start > center.saturating_sub(radius) && open(span.start - 1) {
+        span.start -= 1;
+    }
+    while span.end < limit.min(center + radius) && open(span.end) {
+        span.end += 1;
+    }
+    span
 }
 
 /// A diagonal crosses one incident cell; a cardinal edge needs either side open.
