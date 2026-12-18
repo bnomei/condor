@@ -475,12 +475,16 @@ pub(super) struct FrontierEntry {
 
 impl Ord for FrontierEntry {
     fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .estimated_total_cost
-            .cmp(&self.estimated_total_cost)
-            .then_with(|| other.heuristic_cost.cmp(&self.heuristic_cost))
-            .then_with(|| self.cost_so_far.cmp(&other.cost_so_far))
-            .then_with(|| other.index.cmp(&self.index))
+        // Compare both costs at once. Saturated estimates can still tie with
+        // different costs so far, so keep that tie-break before the cell index.
+        let rank = |entry: &Self| {
+            ((entry.estimated_total_cost as u128) << usize::BITS) | entry.heuristic_cost as u128
+        };
+        rank(other).cmp(&rank(self)).then_with(|| {
+            self.cost_so_far
+                .cmp(&other.cost_so_far)
+                .then_with(|| other.index.cmp(&self.index))
+        })
     }
 }
 
