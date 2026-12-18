@@ -196,7 +196,9 @@ fn shortest_interpolated_path(
         nodes.len().div_ceil(64)
     ];
     let distinct = distinct_center_crossings(grid);
-    let open_unit = distinct && grid.check_unit_costs_and_open() == Ok(true);
+    let open_unit = distinct
+        && nodes.len() >= grid.cell_count()
+        && grid.check_unit_costs_and_open() == Ok(true);
     let mut unit_costs = if distinct {
         vec![0.0; grid.width().max(grid.height()).min(nodes.len())]
     } else {
@@ -357,19 +359,15 @@ fn candidate_nodes(
     goal_cell: Point,
 ) -> Vec<Point> {
     let mut nodes = vec![start_cell, goal_cell];
-
-    for index in 0..grid.cell_count() {
-        let point = grid.point_from_index(index);
-        if !grid.is_walkable(point) {
-            continue;
+    let start = same_point(cell_center(start_cell), request.start).then_some(start_cell);
+    let goal = same_point(cell_center(goal_cell), request.goal).then_some(goal_cell);
+    for y in 0..grid.height() {
+        for (x, &cell) in grid.row(y).iter().enumerate() {
+            let point = Point::new(x, y);
+            if cell == Cell::Open && Some(point) != start && Some(point) != goal {
+                nodes.push(point);
+            }
         }
-
-        let center = cell_center(point);
-        if same_point(center, request.start) || same_point(center, request.goal) {
-            continue;
-        }
-
-        nodes.push(point);
     }
 
     nodes
