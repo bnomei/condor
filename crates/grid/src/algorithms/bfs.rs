@@ -48,6 +48,22 @@ impl Pathfinder for Bfs {
             );
         }
 
+        if grid.width() == 1 || grid.height() == 1 {
+            let watch = BudgetWatch::start(request.budget);
+            let mut visited = 0;
+            let layers = line_layers(grid, start_index);
+            for index in std::iter::once(start_index).chain(layers.flatten().flatten()) {
+                visited += 1;
+                if index == goal_index {
+                    return crate::search::found(line_path(grid, start_index, goal_index), visited);
+                }
+                if watch.has_limits() {
+                    watch.check(visited).map_err(crate::search::budget_error)?;
+                }
+            }
+            return crate::search::not_found(visited);
+        }
+
         let mut frontier = vec![request.start];
         let mut next = Vec::new();
         let mut parents = Parent::for_bfs(grid, request.start.y);
@@ -92,6 +108,34 @@ impl Pathfinder for Bfs {
 
         crate::search::not_found(visited_nodes)
     }
+}
+
+// On a single row or column each layer after the origin has at most two
+// cells, always in decreasing-side then increasing-side order. A wall ends
+// that side permanently, so neither a queue nor parent storage is needed.
+pub(super) fn line_layers(grid: &Grid, origin: usize) -> impl Iterator<Item = [Option<usize>; 2]> {
+    let open = move |&i: &usize| grid.is_walkable(line_point(grid, i));
+    let mut lower = (0..origin).rev().take_while(open);
+    let mut upper = (origin + 1..grid.cell_count()).take_while(open);
+    std::iter::from_fn(move || {
+        let layer = [lower.next(), upper.next()];
+        (layer != [None, None]).then_some(layer)
+    })
+}
+
+fn line_point(grid: &Grid, index: usize) -> Point {
+    if grid.width() == 1 {
+        Point::new(0, index)
+    } else {
+        Point::new(index, 0)
+    }
+}
+
+pub(super) fn line_path(grid: &Grid, start: usize, goal: usize) -> Path {
+    let steps = (0..=start.abs_diff(goal))
+        .map(|d| line_point(grid, if start < goal { start + d } else { start - d }))
+        .collect();
+    Path::from_steps(steps).expect("path contains at least one point")
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -222,6 +266,26 @@ mod tests {
             GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
                 limit: 2,
                 expansions: 2
+            })
+        );
+    }
+
+    #[test]
+    fn visits_the_lower_index_first_on_a_line() {
+        let grid = Grid::new(5, 1).unwrap();
+        let search = |x| {
+            let request = SearchRequest::new(Point::new(2, 0), Point::new(x, 0))
+                .with_budget(SearchBudget::max_expansions(4));
+            Bfs.search(&grid, request)
+        };
+
+        // Queue order is 2, 1, 3, 0, 4.
+        assert_eq!(search(0).unwrap().stats().visited_nodes, 4);
+        assert_eq!(
+            search(4).unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 4,
+                expansions: 4,
             })
         );
     }

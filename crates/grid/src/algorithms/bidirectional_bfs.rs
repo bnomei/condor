@@ -6,7 +6,7 @@
 //! [`super::bfs::Bfs`] for the simpler one-frontier unweighted baseline, or
 //! [`super::astar::AStar`] when cell costs vary.
 
-use super::bfs::{Parent, append_ancestors, discover_neighbors};
+use super::bfs::{Parent, append_ancestors, discover_neighbors, line_layers, line_path};
 use super::jps_cardinal::manhattan_distance;
 use crate::{
     grid::Grid,
@@ -49,6 +49,36 @@ impl Pathfinder for BidirectionalBfs {
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
                 1,
             );
+        }
+
+        if grid.width() == 1 || grid.height() == 1 {
+            let watch = BudgetWatch::start(request.budget);
+            let mut layers = [
+                line_layers(grid, start_index),
+                line_layers(grid, goal_index),
+            ];
+            let mut fronts = [[Some(start_index), None], [Some(goal_index), None]];
+            let mut visited = 0;
+            let mut side = 0;
+            loop {
+                visited += fronts[side].iter().flatten().count();
+                let next = layers[side].next().unwrap_or_default();
+                if next
+                    .iter()
+                    .flatten()
+                    .any(|&i| fronts[1 - side].contains(&Some(i)))
+                {
+                    return crate::search::found(line_path(grid, start_index, goal_index), visited);
+                }
+                if watch.has_limits() {
+                    watch.check(visited).map_err(crate::search::budget_error)?;
+                }
+                if next == [None, None] {
+                    return crate::search::not_found(visited);
+                }
+                fronts[side] = next;
+                side = 1 - side;
+            }
         }
 
         let mut start_frontier = vec![request.start];
@@ -150,6 +180,26 @@ mod tests {
         point::Point,
         search::{Pathfinder, SearchRequest},
     };
+
+    #[test]
+    fn counts_both_ends_of_a_column_layer_before_checking_the_budget() {
+        let mut grid = Grid::new(1, 6).unwrap();
+        let request = SearchRequest::new(Point::new(0, 4), Point::new(0, 1));
+        let limited = request.with_budget(crate::SearchBudget::max_expansions(3));
+        let result = BidirectionalBfs.search(&grid, limited).unwrap();
+
+        // Expand 4, then 1, then both 3 and 5. The frontiers meet at 2.
+        assert_eq!(result.stats().visited_nodes, 4);
+        assert_eq!(
+            result.path().unwrap().steps(),
+            &[4, 3, 2, 1].map(|y| Point::new(0, y))
+        );
+
+        grid.set_cell(Point::new(0, 3), Cell::Blocked).unwrap();
+        let result = BidirectionalBfs.search(&grid, request).unwrap();
+        assert!(!result.is_found());
+        assert_eq!(result.stats().visited_nodes, 3);
+    }
 
     #[test]
     fn finishes_the_meeting_layer_and_breaks_ties_by_index() {
