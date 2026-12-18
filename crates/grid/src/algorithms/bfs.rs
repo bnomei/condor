@@ -58,25 +58,34 @@ impl Pathfinder for Bfs {
 
         while !frontier.is_empty() {
             path_len += 1;
-            next.clear();
-            for &current in &frontier {
-                visited_nodes += 1;
-
-                if current == request.goal {
-                    return crate::search::found(
-                        reconstruct_path(grid, &parents, goal_index, path_len),
-                        visited_nodes,
-                    );
+            if parents[goal_index] != Parent::Unseen {
+                // The goal's parent is final. Count earlier nodes in queue order
+                // without generating a more distant layer we will never visit.
+                for _ in frontier.iter().take_while(|&&p| p != request.goal) {
+                    visited_nodes += 1;
+                    if watch.has_limits() {
+                        watch
+                            .check(visited_nodes)
+                            .map_err(crate::search::budget_error)?;
+                    }
                 }
+                return crate::search::found(
+                    reconstruct_path(grid, &parents, goal_index, path_len),
+                    visited_nodes + 1,
+                );
+            }
 
+            next.clear();
+            for (offset, &current) in frontier.iter().enumerate() {
                 if watch.has_limits()
-                    && let Err(reason) = watch.check(visited_nodes)
+                    && let Err(reason) = watch.check(visited_nodes + offset + 1)
                 {
                     return Err(crate::search::budget_error(reason));
                 }
 
                 discover_neighbors(grid, current, &mut parents, &mut next);
             }
+            visited_nodes += frontier.len();
             std::mem::swap(&mut frontier, &mut next);
         }
 
@@ -183,6 +192,30 @@ mod tests {
                 expansions: 2
             })
         );
+    }
+
+    #[test]
+    fn counts_earlier_peers_but_accepts_the_goal_at_the_limit() {
+        let grid = Grid::new(3, 3).unwrap();
+        let request = SearchRequest::new(Point::new(1, 1), Point::new(1, 0));
+        let search = |limit| {
+            Bfs.search(
+                &grid,
+                request.with_budget(SearchBudget::max_expansions(limit)),
+            )
+        };
+
+        // Start, left, right, then up. The last peer (down) is never visited.
+        assert_eq!(
+            search(3).unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 3,
+                expansions: 3,
+            })
+        );
+        let result = search(4).unwrap();
+        assert_eq!(result.stats().visited_nodes, 4);
+        assert_eq!(result.cost(), Some(1));
     }
 
     #[test]
