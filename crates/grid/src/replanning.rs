@@ -956,6 +956,10 @@ fn interpolated_cells_connected(grid: &Grid, start: Point, goal: Point) -> bool 
     if start == goal {
         return true;
     }
+    // Without an index is_reachable defaults to true. Only a rejection is final.
+    if !grid.is_reachable(start, goal) {
+        return false;
+    }
 
     // An open row followed by an open column proves four-way connectivity.
     // Walk from the start so even a long blocked corridor can fail early.
