@@ -778,10 +778,13 @@ pub(crate) fn center_segment_cost(
     let total_length = length as f64;
     let mut cost = 0.0;
     let mut start_t = 0.0;
-    for i in 0..length {
-        let end_t = (i as f64 + 0.5) / total_length;
+    // All half-integer crossings are exact within distinct_center_crossings.
+    let mut crossing = 0.5;
+    for _ in 0..length {
+        let end_t = crossing / total_length;
         cost += total_length * (end_t - start_t) * price()? as f64;
         start_t = end_t;
+        crossing += 1.0;
     }
     Some(cost + total_length * (1.0 - start_t) * price()? as f64)
 }
