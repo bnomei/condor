@@ -90,7 +90,19 @@ pub(crate) fn build_corner_adjacency(
     stats: &mut VisibilityGraphBuildStats,
 ) -> Vec<Vec<(usize, f64)>> {
     if boundary_edges != 0 {
-        return build_obstacle_adjacency(grid, nodes, stats);
+        let Some(masks) = visibility_masks(grid, nodes.len(), stats) else {
+            return build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
+        };
+        return masks
+            .chunks_exact(nodes.len().div_ceil(64))
+            .enumerate()
+            .map(|(i, row)| {
+                let degree = row.iter().map(|word| word.count_ones() as usize).sum();
+                let mut edges = Vec::with_capacity(degree);
+                edges.extend(visible_row(nodes, i, row));
+                edges
+            })
+            .collect();
     }
 
     // Each row is complete. Fill it sequentially rather than growing every
@@ -106,46 +118,74 @@ pub(crate) fn build_corner_adjacency(
     adjacency
 }
 
-fn build_obstacle_adjacency(
+/// Stage only one bit per directed pair. The same rows feed exact-sized
+/// adjacency lists or stream straight into CSR in ascending neighbor order.
+fn visibility_masks(
     grid: &Grid,
-    nodes: &[Point2],
+    node_count: usize,
     stats: &mut VisibilityGraphBuildStats,
-) -> Vec<Vec<(usize, f64)>> {
-    let Some(columns) = VisibilityColumns::new(grid) else {
-        return build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
-    };
+) -> Option<Vec<u64>> {
+    let columns = VisibilityColumns::new(grid)?;
     let height = grid.height();
     let stride = height + 1;
-    let mut adjacency = vec![Vec::new(); nodes.len()];
-    stats.visibility_checks += nodes.len() * (nodes.len() - 1) / 2;
-    // Retained nodes are x-major. Visit column pairs, then row pairs in
-    // ascending order so both directions keep the scalar neighbor order.
+    let words = node_count.div_ceil(64);
+    let mut masks = vec![0; node_count * words];
+    stats.visibility_checks += node_count * (node_count - 1) / 2;
+    let mut connect = |a: usize, b: usize| {
+        masks[a * words + b / 64] |= 1 << (b % 64);
+        masks[b * words + a / 64] |= 1 << (a % 64);
+        stats.accepted_undirected_edges += 1;
+    };
     for left in 0..=grid.width() {
-        for right in left..=grid.width() {
-            let mut blocked = [0u64; 2 * u64::BITS as usize + 1];
-            if left != right {
-                for dy in 1..=height {
-                    (blocked[height + dy], blocked[height - dy]) =
-                        columns.obstructions(left, right, dy);
-                }
+        let a = left * stride;
+        for y in 0..stride {
+            for other in y + 1..stride {
+                connect(a + y, a + other);
             }
+        }
+        for right in left + 1..=grid.width() {
+            let b = right * stride;
             for y in 0..stride {
-                let from = left * stride + y;
-                let first = if left == right { y + 1 } else { 0 };
-                for other_y in first..stride {
-                    if y != other_y && blocked[height + other_y - y] & (1 << y.min(other_y)) != 0 {
-                        continue;
-                    }
-                    let to = right * stride + other_y;
-                    let weight = nodes[from].distance_to(nodes[to]);
-                    adjacency[from].push((to, weight));
-                    adjacency[to].push((from, weight));
-                    stats.accepted_undirected_edges += 1;
+                connect(a + y, b + y);
+            }
+            for dy in 1..=height {
+                let (down, up) = columns.obstructions(left, right, dy);
+                let starts = u64::MAX >> (64 - (stride - dy));
+                for y in set_bits(starts & !down) {
+                    connect(a + y, b + y + dy);
+                }
+                for y in set_bits(starts & !up) {
+                    connect(a + y + dy, b + y);
                 }
             }
         }
     }
-    adjacency
+    Some(masks)
+}
+
+fn set_bits(mut word: u64) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || {
+        if word == 0 {
+            return None;
+        }
+        let bit = word.trailing_zeros() as usize;
+        word &= word - 1;
+        Some(bit)
+    })
+}
+
+fn visible_row<'a>(
+    nodes: &'a [Point2],
+    i: usize,
+    row: &'a [u64],
+) -> impl Iterator<Item = (usize, f64)> + 'a {
+    let from = nodes[i];
+    row.iter().enumerate().flat_map(move |(index, &word)| {
+        set_bits(word).map(move |bit| {
+            let j = index * 64 + bit;
+            (j, from.distance_to(nodes[j]))
+        })
+    })
 }
 
 fn complete_row(nodes: &[Point2], i: usize) -> impl Iterator<Item = (usize, f64)> + '_ {
@@ -196,7 +236,14 @@ pub(crate) fn build_corner_csr(
         return pack_csr(rows, edge_count);
     }
 
-    let adjacency = build_obstacle_adjacency(grid, nodes, stats);
+    if let Some(masks) = visibility_masks(grid, nodes.len(), stats) {
+        let rows = masks
+            .chunks_exact(nodes.len().div_ceil(64))
+            .enumerate()
+            .map(|(i, row)| visible_row(nodes, i, row));
+        return pack_csr(rows, 2 * stats.accepted_undirected_edges);
+    }
+    let adjacency = build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
     let edge_count = adjacency.iter().map(Vec::len).sum();
     pack_csr(adjacency.into_iter(), edge_count)
 }
