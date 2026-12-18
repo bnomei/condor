@@ -154,7 +154,7 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
             .direct_corners(request.start, request.goal, &watch)
             .map_err(crate::search::budget_error)?
         {
-            if request.budget.max_duration.is_some() {
+            if watch.budget().max_duration.is_some() {
                 for visited in 2..=corners + 1 {
                     watch.check(visited).map_err(crate::search::budget_error)?;
                 }
@@ -186,14 +186,14 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
             }
         }
         if parents[goal] == Parent::Unseen {
-            if request.budget.max_duration.is_some()
+            if watch.budget().max_duration.is_some()
                 || !self.grid.is_reachable(request.start, request.goal)
             {
                 return AStar.search(&self.grid, request);
             }
             // With unit costs and a consistent heuristic, an unsuccessful A*
             // expands each cell of the exhausted component exactly once.
-            if let Some(limit) = request.budget.max_expansions
+            if let Some(limit) = watch.budget().max_expansions
                 && limit <= expanded
             {
                 watch.check(limit).map_err(crate::search::budget_error)?;
