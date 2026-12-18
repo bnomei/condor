@@ -8,13 +8,15 @@
 use crate::{
     Grid,
     algorithms::any_angle_visibility_graph_kernel::{
-        DijkstraSearchStats, VisibilityGraphBuildStats, build_corner_adjacency,
-        build_visibility_adjacency, elide_collinear_points, elide_collinear_with_predicate,
-        node_index, path_endpoints_match_request, reconstruct_path, run_dijkstra,
+        DijkstraSearchStats, VisibilityGraphBuildStats, build_visibility_adjacency, complete_row,
+        elide_collinear_points, elide_collinear_with_predicate, node_index,
+        path_endpoints_match_request, reconstruct_path, run_dijkstra, visibility_masks,
+        visible_row,
     },
     any_angle::geometry::{
         approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
         retained_visibility_vertices, sampling_segment_is_legal, validated_any_angle_path,
+        vertex_segment_is_legal,
     },
     any_angle::{
         AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
@@ -141,21 +143,50 @@ impl AnyAngleVisibilityGraphOracle {
             ..AnyAngleOracleDiagnostics::default()
         };
 
-        let mut build_stats = VisibilityGraphBuildStats::default();
-        let adjacency = build_corner_adjacency(grid, &nodes, boundary_edges, &mut build_stats);
-        diagnostics.absorb_build(build_stats);
-
         let start_index = node_index(&nodes, request.start).expect("start node should exist");
         let goal_index = node_index(&nodes, request.goal).expect("goal node should exist");
 
+        let mut build_stats = VisibilityGraphBuildStats::default();
         let mut search_stats = DijkstraSearchStats::default();
-        let search = match run_dijkstra(
-            &adjacency,
-            start_index,
-            goal_index,
-            &mut search_stats,
-            &watch,
-        ) {
+        let n = nodes.len();
+        let search = if boundary_edges == 0 {
+            // Border obstacles also contribute boundary edges, so every
+            // pair on this grid is visible without storing the graph.
+            let pairs = (0..n).sum();
+            build_stats.visibility_checks = pairs;
+            build_stats.accepted_undirected_edges = pairs;
+            run_dijkstra(
+                n,
+                |i| complete_row(&nodes, i),
+                start_index,
+                goal_index,
+                &mut search_stats,
+                &watch,
+            )
+        } else if let Some(masks) = visibility_masks(grid, n, &mut build_stats) {
+            let words = n.div_ceil(64);
+            run_dijkstra(
+                n,
+                |i| visible_row(&nodes, i, &masks[i * words..(i + 1) * words]),
+                start_index,
+                goal_index,
+                &mut search_stats,
+                &watch,
+            )
+        } else {
+            let adjacency =
+                build_visibility_adjacency(grid, &nodes, vertex_segment_is_legal, &mut build_stats);
+            run_dijkstra(
+                n,
+                |i| adjacency[i].iter().copied(),
+                start_index,
+                goal_index,
+                &mut search_stats,
+                &watch,
+            )
+        };
+        diagnostics.absorb_build(build_stats);
+        let search = match search {
             Ok(outcome) => outcome,
             Err(reason) => {
                 return (Err(crate::any_angle::budget_error(reason)), diagnostics);
@@ -287,7 +318,8 @@ fn run_vertex_graph_oracle(
 
     let mut search_stats = DijkstraSearchStats::default();
     let search = match run_dijkstra(
-        &adjacency,
+        nodes.len(),
+        |i| adjacency[i].iter().copied(),
         start_index,
         goal_index,
         &mut search_stats,

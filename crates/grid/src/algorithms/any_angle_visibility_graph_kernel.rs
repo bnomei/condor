@@ -81,46 +81,9 @@ pub(crate) struct DijkstraSearchStats {
     pub frontier_peak: usize,
 }
 
-/// Without obstacle boundaries every vertex pair is visible. The outer sides
-/// of blocked cells on the grid border also count as boundaries.
-pub(crate) fn build_corner_adjacency(
-    grid: &Grid,
-    nodes: &[Point2],
-    boundary_edges: usize,
-    stats: &mut VisibilityGraphBuildStats,
-) -> Vec<Vec<(usize, f64)>> {
-    if boundary_edges != 0 {
-        let Some(masks) = visibility_masks(grid, nodes.len(), stats) else {
-            return build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
-        };
-        return masks
-            .chunks_exact(nodes.len().div_ceil(64))
-            .enumerate()
-            .map(|(i, row)| {
-                let degree = row.iter().map(|word| word.count_ones() as usize).sum();
-                let mut edges = Vec::with_capacity(degree);
-                edges.extend(visible_row(nodes, i, row));
-                edges
-            })
-            .collect();
-    }
-
-    // Each row is complete. Fill it sequentially rather than growing every
-    // other row as we encounter the reverse edge of each pair.
-    let mut adjacency = Vec::with_capacity(nodes.len());
-    for i in 0..nodes.len() {
-        let mut edges = Vec::with_capacity(nodes.len() - 1);
-        edges.extend(complete_row(nodes, i));
-        stats.visibility_checks += i;
-        stats.accepted_undirected_edges += i;
-        adjacency.push(edges);
-    }
-    adjacency
-}
-
-/// Stage only one bit per directed pair. The same rows feed exact-sized
-/// adjacency lists or stream straight into CSR in ascending neighbor order.
-fn visibility_masks(
+/// Stage only one bit per directed pair. The same rows feed one-shot
+/// search or stream straight into CSR in ascending neighbor order.
+pub(crate) fn visibility_masks(
     grid: &Grid,
     node_count: usize,
     stats: &mut VisibilityGraphBuildStats,
@@ -174,7 +137,7 @@ fn set_bits(mut word: u64) -> impl Iterator<Item = usize> {
     })
 }
 
-fn visible_row<'a>(
+pub(crate) fn visible_row<'a>(
     nodes: &'a [Point2],
     i: usize,
     row: &'a [u64],
@@ -188,7 +151,7 @@ fn visible_row<'a>(
     })
 }
 
-fn complete_row(nodes: &[Point2], i: usize) -> impl Iterator<Item = (usize, f64)> + '_ {
+pub(crate) fn complete_row(nodes: &[Point2], i: usize) -> impl Iterator<Item = (usize, f64)> + '_ {
     let from = nodes[i];
     nodes
         .iter()
@@ -350,19 +313,19 @@ pub(crate) fn run_dijkstra_csr_with_overlay(
     Ok(None)
 }
 
-/// Runs Dijkstra on a dense adjacency list (one-shot oracle path).
+/// Runs Dijkstra, expanding only the rows that settle before the goal.
 ///
 /// Returns predecessor indices when the goal settles, `Ok(None)` when no path
 /// exists, or [`BudgetExhausted`] when `watch` stops expansion. Costs are
 /// Euclidean edge weights; ties prefer the lower predecessor index.
-pub(crate) fn run_dijkstra(
-    adjacency: &[Vec<(usize, f64)>],
+pub(crate) fn run_dijkstra<I: Iterator<Item = (usize, f64)>>(
+    node_count: usize,
+    neighbors: impl Fn(usize) -> I,
     start_index: usize,
     goal_index: usize,
     stats: &mut DijkstraSearchStats,
     watch: &BudgetWatch,
 ) -> Result<Option<Vec<Option<usize>>>, BudgetExhausted> {
-    let node_count = adjacency.len();
     let mut dist = vec![f64::INFINITY; node_count];
     let mut predecessors = vec![None; node_count];
     let mut settled = vec![false; node_count];
@@ -394,7 +357,7 @@ pub(crate) fn run_dijkstra(
 
         watch.check(stats.settled_nodes)?;
 
-        for &(neighbor, weight) in &adjacency[current.node] {
+        for (neighbor, weight) in neighbors(current.node) {
             relax_edge(
                 current.node,
                 neighbor,
