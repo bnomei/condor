@@ -234,7 +234,17 @@ impl MapfStarterPlanner {
             }
             None
         };
-        if let Some(path) = preferred_shortest_path(agent, reservations, distance, direct_step) {
+        // On one axis, moving whenever possible reaches each cell as early as
+        // any route with just forward steps and waits. Leaving the line costs
+        // at least two extra steps and loses the tie to a legal wait.
+        let waits = if agent.start.x == agent.goal.x || agent.start.y == agent.goal.y {
+            (self.max_timesteps - distance).min(2)
+        } else {
+            0
+        };
+        if let Some(path) =
+            preferred_shortest_path(agent, reservations, distance, waits, direct_step)
+        {
             return Ok(path);
         }
 
@@ -281,7 +291,8 @@ impl MapfStarterPlanner {
                 });
                 best.map(|(_, next)| next)
             };
-            if let Some(path) = preferred_shortest_path(agent, reservations, distance, detour_step)
+            if let Some(path) =
+                preferred_shortest_path(agent, reservations, distance, 0, detour_step)
             {
                 return Ok(path);
             }
@@ -730,22 +741,29 @@ impl ReservationTable {
     }
 }
 
-// Only moves reducing the lower bound by one can attain it. Among those,
-// keep the timed BFS sibling order, even if a wall forces a step away.
+// Keep timed BFS sibling order when choosing a distance-reducing move.
 fn preferred_shortest_path(
     agent: &MapfAgent,
     reservations: &ReservationTable,
     distance: usize,
+    mut waits: usize,
     step: impl Fn(Point, usize) -> Option<Point>,
 ) -> Option<Vec<Point>> {
     if reservations.has_departure_from(distance, agent.goal) {
         return None;
     }
-    let mut path = Vec::with_capacity(distance + 1);
+    let mut path = Vec::with_capacity(distance + waits + 1);
     let mut point = agent.start;
     path.push(point);
-    for timestep in 0..distance {
-        point = step(point, timestep)?;
+    while point != agent.goal {
+        let timestep = path.len() - 1;
+        if let Some(next) = step(point, timestep) {
+            point = next;
+        } else if waits > 0 && reservations.transition_allowed(timestep, point, point) {
+            waits -= 1;
+        } else {
+            return None;
+        }
         path.push(point);
     }
     Some(path)
@@ -1214,6 +1232,44 @@ mod tests {
                 goal
             ]
         );
+    }
+
+    #[test]
+    fn two_waits_win_a_tie_but_a_third_loses_to_a_detour() {
+        let p = Point::new;
+        let mut problem = MapfProblem {
+            problem_id: "crossing-lines".into(),
+            grid: Grid::new(9, 6).unwrap(),
+            agents: vec![
+                MapfAgent::new("a", p(0, 2), p(5, 2)),
+                MapfAgent::new("b", p(6, 3), p(0, 3)),
+                MapfAgent::new("last", p(2, 0), p(2, 5)),
+            ],
+            objective: MapfObjective::Makespan,
+        };
+        assert!(!MapfStarterPlanner::new(6).plan(&problem).is_solved());
+        let result = MapfStarterPlanner::new(7).plan(&problem);
+        assert_eq!(
+            result.solved_plan().unwrap().agent_paths[2].positions,
+            [
+                p(2, 0),
+                p(2, 1),
+                p(2, 1),
+                p(2, 2),
+                p(2, 2),
+                p(2, 3),
+                p(2, 4),
+                p(2, 5)
+            ]
+        );
+
+        problem
+            .agents
+            .insert(2, MapfAgent::new("c", p(8, 4), p(1, 4)));
+        let result = MapfStarterPlanner::new(8).plan(&problem);
+        let positions = &result.solved_plan().unwrap().agent_paths[3].positions;
+        assert_eq!(positions[2], p(1, 1));
+        assert_eq!(positions[7], p(2, 5));
     }
 
     #[test]
