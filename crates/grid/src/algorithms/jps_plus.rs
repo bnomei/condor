@@ -221,18 +221,24 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
         let before_goal = entry.index < goal_index;
         let edges = &jumps[entry.index];
         for (direction, &precomputed) in Direction::ALL.into_iter().zip(edges) {
-            // Only a jump crossing the goal's row-major index can pass through it.
-            // A missing jump may still have a valid prefix if the full cost overflowed.
             let edge = match precomputed {
                 _ if !CORRIDOR_GOAL => precomputed,
-                Some(edge)
-                    if (edge.target_index < goal_index) == before_goal
-                        || edge.target_index == goal_index =>
-                {
+                Some(mut edge) => {
+                    // A crossing jump with the same stop in this direction contains
+                    // the goal. Subtract its tail, which excludes the goal's cost.
+                    if (edge.target_index < goal_index) != before_goal
+                        && let Some(tail) = jumps[goal_index][direction as usize]
+                        && edge.target_index == tail.target_index
+                    {
+                        edge.target_index = goal_index;
+                        edge.edge_weight =
+                            NonZeroUsize::new(edge.edge_weight.get() - tail.edge_weight.get())
+                                .expect("the goal is strictly inside the jump");
+                    }
                     Some(edge)
                 }
-                _ => jump_toward_goal(grid, entry.index, direction, request.goal, goal_index)
-                    .or(precomputed),
+                // An overflowed jump may still have a representable prefix.
+                None => jump_toward_goal(grid, entry.index, direction, request.goal, goal_index),
             };
             let Some(edge) = edge else { continue };
             let Some(next_cost) = entry.cost_so_far.checked_add(edge.edge_weight.get()) else {
@@ -333,6 +339,16 @@ mod tests {
             let result = prepared.search(SearchRequest::new(start, goal)).unwrap();
             assert_eq!(result.cost(), Some(cost));
             assert_eq!(result.stats().visited_nodes, 3);
+        }
+    }
+
+    #[test]
+    fn shared_jump_stop_only_shortens_the_ray_toward_the_goal() {
+        let grid = Grid::try_from_rows(["273849"]).unwrap();
+        let prepared = JpsPlusBuilder.preprocess(&grid).unwrap();
+        for (from, to, cost) in [(1, 4, 3 + 8 + 4), (4, 1, 8 + 3 + 7)] {
+            let request = SearchRequest::new(Point::new(from, 0), Point::new(to, 0));
+            assert_eq!(prepared.search(request).unwrap().cost(), Some(cost));
         }
     }
 
