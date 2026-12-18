@@ -16,7 +16,7 @@
 //! assert!(result.is_found());
 //! assert_eq!(result.cost(), Some(4));
 //! ```
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::{cmp::Ordering, collections::BinaryHeap};
 
 use super::{
     bfs::{Parent, append_ancestors},
@@ -36,6 +36,26 @@ use crate::{
 /// admissible heuristics on the same model.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Dijkstra;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct DistanceEntry {
+    distance: usize,
+    index: usize,
+}
+
+impl Ord for DistanceEntry {
+    fn cmp(&self, other: &Self) -> Ordering {
+        // Compare distance then row-major index without narrowing either.
+        let rank = |e: &Self| ((e.distance as u128) << usize::BITS) | e.index as u128;
+        rank(other).cmp(&rank(self))
+    }
+}
+
+impl PartialOrd for DistanceEntry {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
 
 impl Pathfinder for Dijkstra {
     fn name(&self) -> &'static str {
@@ -114,7 +134,10 @@ impl Pathfinder for Dijkstra {
                 if edge_cost == 1 {
                     next.push(neighbor_index);
                 } else {
-                    later.push(Reverse((next_cost, neighbor_index)));
+                    later.push(DistanceEntry {
+                        distance: next_cost,
+                        index: neighbor_index,
+                    });
                 }
             };
             let Point { x, y } = grid.point_from_index(index);
@@ -138,22 +161,23 @@ impl Pathfinder for Dijkstra {
 
             // A heap-only layer is already ordered. Drain its remaining ties
             // before advancing to any unit steps discovered while visiting it.
-            if next.is_empty() || later.peek().is_some_and(|&Reverse((d, _))| d == cost) {
-                let Some(Reverse(entry)) = later.pop() else {
+            if next.is_empty() || later.peek().is_some_and(|entry| entry.distance == cost) {
+                let Some(entry) = later.pop() else {
                     break;
                 };
-                (cost, index) = entry;
+                cost = entry.distance;
+                index = entry.index;
                 continue;
             }
 
             // Positive costs make the next layer complete now. Include the
             // heap's ties so popping the sorted indices keeps row-major order.
             cost += 1;
-            while let Some(&Reverse((distance, cell))) = later.peek()
-                && distance == cost
+            while let Some(&entry) = later.peek()
+                && entry.distance == cost
             {
                 later.pop();
-                next.push(cell);
+                next.push(entry.index);
             }
             next.sort_unstable_by(|a, b| b.cmp(a));
             std::mem::swap(&mut current, &mut next);
