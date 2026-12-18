@@ -72,7 +72,9 @@ impl FlowFieldBuilder {
         if !grid.is_walkable(goal) {
             return Err(FlowFieldBuildError::InvalidGoal { goal });
         }
-        let open = validate_costs_and_check_open(grid)?;
+        let open = grid
+            .check_unit_costs_and_open()
+            .map_err(|(point, cost)| FlowFieldBuildError::NonUniformCost { point, cost })?;
 
         let cell_count = grid.cell_count();
         let mut integration = vec![None; cell_count];
@@ -283,19 +285,4 @@ pub enum FlowFieldBuildError {
     /// Grid has a non-unit traversal cost (v0 supports uniform cost only).
     #[error("flow field supports only uniform cost; cell {point:?} has cost {cost}")]
     NonUniformCost { point: Point, cost: usize },
-}
-
-fn validate_costs_and_check_open(grid: &Grid) -> Result<bool, FlowFieldBuildError> {
-    let mut open = true;
-    for y in 0..grid.height() {
-        for x in 0..grid.width() {
-            let point = Point::new(x, y);
-            match grid.traversal_cost(point) {
-                Some(1) => {}
-                None => open = false,
-                Some(cost) => return Err(FlowFieldBuildError::NonUniformCost { point, cost }),
-            }
-        }
-    }
-    Ok(open)
 }

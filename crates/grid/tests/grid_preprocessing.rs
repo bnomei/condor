@@ -1,8 +1,8 @@
 //! Fixture-free direct prepared-grid integration smoke.
 
 use condor_grid::{
-    FlowDirection, FlowFieldBuilder, Grid, GridSearchError, Point, PreparedGridSearch,
-    PreprocessedGridBuilder, SearchRequest, StaticPreparedGrid,
+    Cell, FlowDirection, FlowFieldBuildError, FlowFieldBuilder, Grid, GridSearchError, Point,
+    PreparedGridSearch, PreprocessedGridBuilder, SearchRequest, StaticPreparedGrid,
 };
 
 #[test]
@@ -17,6 +17,21 @@ fn static_prepared_grid_answers_a_direct_query() {
 
     assert!(result.is_found());
     assert_eq!(result.path().map(|path| path.cost()), Some(4));
+}
+
+#[test]
+fn flow_field_reports_the_first_visible_weight_in_row_order() {
+    let mut grid = Grid::try_from_rows(["9..3", "2..."]).unwrap();
+    grid.set_cell(Point::new(0, 0), Cell::Blocked).unwrap();
+    assert_eq!(
+        FlowFieldBuilder
+            .preprocess(&grid, Point::new(1, 0))
+            .unwrap_err(),
+        FlowFieldBuildError::NonUniformCost {
+            point: Point::new(3, 0),
+            cost: 3,
+        }
+    );
 }
 
 #[test]

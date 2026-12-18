@@ -505,6 +505,18 @@ impl Grid {
             .then_some(self.traversal_costs[index])
     }
 
+    /// Returns whether the grid is fully open, or the first weighted open cell in row order.
+    pub(crate) fn check_unit_costs_and_open(&self) -> Result<bool, (Point, usize)> {
+        let mut open = true;
+        for (index, (&cell, &cost)) in self.cells.iter().zip(&self.traversal_costs).enumerate() {
+            open &= cell == Cell::Open;
+            if cost != 1 && cell == Cell::Open {
+                return Err((self.point_from_index(index), cost));
+            }
+        }
+        Ok(open)
+    }
+
     /// Sets a positive traversal cost for a walkable cell.
     ///
     /// # Errors
