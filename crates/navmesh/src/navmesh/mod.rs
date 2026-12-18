@@ -525,12 +525,10 @@ impl Navmesh {
 
         sort_and_dedup_parameters(&mut parameters);
 
-        for parameter in &parameters {
-            let point = interpolate_segment(start, end, *parameter);
-            // Interpolation can round away from an endpoint. Only reuse exact matches.
-            if point != start && point != end && !self.is_walkable(point) {
-                return false;
-            }
+        // Interpolation can round away from an endpoint. Only reuse exact matches.
+        let mut boundary = interpolate_segment(start, end, parameters[0]);
+        if boundary != start && !self.is_walkable(boundary) {
+            return false;
         }
 
         let mut previous = None;
@@ -539,7 +537,6 @@ impl Navmesh {
             let end_parameter = interval[1];
             let midpoint = interpolate_segment(start, end, (start_parameter + end_parameter) / 2.0);
             let current = if let Some((before, cell)) = previous {
-                let boundary = interpolate_segment(start, end, start_parameter);
                 // The last match is a hint. Overlapping cells can admit the two
                 // transitions on either side of an interval through different cells.
                 self.transition_cell(cell, boundary, midpoint).or_else(|| {
@@ -553,6 +550,13 @@ impl Navmesh {
             let Some(cell) = current else {
                 return false;
             };
+            boundary = interpolate_segment(start, end, end_parameter);
+            if boundary != end
+                && !self.cells[cell].contains_point_inclusive(boundary)
+                && !self.is_walkable(boundary)
+            {
+                return false;
+            }
             previous = Some((midpoint, cell));
         }
 
