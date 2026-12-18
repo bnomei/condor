@@ -720,6 +720,16 @@ fn partial_path_from_cell(
     start_cell: Point,
     cost_model: InterpolatedTraversalCostModel,
 ) -> Result<Option<InterpolatedPath>, InterpolatedSearchError> {
+    // A sealed start has no other partial target. Keep its fractional position.
+    let mut isolated = true;
+    grid.for_each_neighbor4(start_cell, |_, _| isolated = false);
+    if isolated {
+        return Ok(Some(InterpolatedPath::from_points(
+            vec![request.start],
+            0.0,
+        )?));
+    }
+
     let (parents, lengths) = reachable_interpolated_cells(grid, start_cell);
     let Some(mut cursor) = select_partial_target(grid, request, &lengths) else {
         return Ok(None);
