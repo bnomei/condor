@@ -1,8 +1,8 @@
 //! Prepared exact any-angle search for many queries over one static grid.
 //!
 //! [`PreparedAnyAngleGridBuilder`] snapshots retained visibility vertices and their
-//! Euclidean LOS edges into CSR form. Each [`PreparedAnyAngleGrid::search`] overlays
-//! endpoints without mutating that snapshot and preserves the any-angle invalid/
+//! Euclidean LOS edges into CSR form. Each [`PreparedAnyAngleGrid::search`] uses
+//! endpoints already in that snapshot and preserves the any-angle invalid/
 //! found/no-path contract. Prefer this lane over [`crate::ThetaStar`] or
 //! [`crate::Anya`] only when its explicit node, edge, and retained-byte budgets admit
 //! a repeated-query workload.
@@ -10,9 +10,8 @@
 use crate::{
     Grid,
     algorithms::any_angle_visibility_graph_kernel::{
-        DijkstraSearchStats, VisibilityGraphBuildStats, VisibilityGraphCsr, add_undirected_edge,
-        build_corner_csr, elide_collinear_points, node_index, path_endpoints_match_request,
-        run_dijkstra_csr_with_overlay,
+        DijkstraSearchStats, VisibilityGraphBuildStats, VisibilityGraphCsr, build_corner_csr,
+        elide_collinear_points, path_endpoints_match_request, reconstruct_path, run_dijkstra,
     },
     any_angle::geometry::{
         approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
@@ -104,7 +103,7 @@ impl PreparedAnyAngleGridBuilder {
 /// Immutable prepared visibility graph for repeated exact any-angle queries.
 ///
 /// Holds a grid snapshot, retained vertices, and CSR edges from preprocess. Queries
-/// never mutate durable state; start/goal are attached via local overlay edges.
+/// never mutate durable state; every valid endpoint already has a CSR row.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedAnyAngleGrid {
     grid: Grid,
@@ -226,17 +225,20 @@ impl PreparedAnyAngleGrid {
             );
         }
 
-        let (supplemental_nodes, overlay_edges, start_index, goal_index, overlay_stats) =
-            build_overlay_search_graph(&self.grid, &self.nodes, request.start, request.goal);
-        query_diagnostics.endpoint_visibility_tests += overlay_stats.endpoint_visibility_tests;
-        query_diagnostics.endpoint_accepted_edges += overlay_stats.endpoint_accepted_edges;
+        // The failed direct check also answers the endpoint-edge test. Count
+        // both logical tests without tracing the same segment again.
+        query_diagnostics.endpoint_visibility_tests += 1;
+        // Preflight admits only grids small enough that all integer vertices
+        // are distinct, in the x-major order of retained_visibility_vertices.
+        let index = |p: Point2| p.x as usize * (self.grid.height() + 1) + p.y as usize;
+        let start_index = index(start);
+        let goal_index = index(goal);
 
         let mut search_stats = DijkstraSearchStats::default();
         let watch = crate::search::BudgetWatch::start(request.budget);
-        let search = match run_dijkstra_csr_with_overlay(
-            &self.csr,
+        let search = match run_dijkstra(
             self.nodes.len(),
-            &overlay_edges,
+            |node| self.csr.neighbors_of(node),
             start_index,
             goal_index,
             &mut search_stats,
@@ -263,8 +265,7 @@ impl PreparedAnyAngleGrid {
             );
         };
 
-        let mut path_points =
-            reconstruct_prepared_path(&self.nodes, &supplemental_nodes, &predecessors, goal_index);
+        let mut path_points = reconstruct_path(&self.nodes, &predecessors, goal_index);
         elide_collinear_points(&self.grid, &mut path_points);
         query_diagnostics.path_point_count = path_points.len();
 
@@ -349,6 +350,7 @@ pub struct PreparedAnyAngleBuildDiagnostics {
 /// Per-query diagnostics for prepared any-angle search.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PreparedAnyAngleQueryDiagnostics {
+    /// Logical direct and endpoint-edge tests, including reused LOS results.
     pub endpoint_visibility_tests: usize,
     pub endpoint_accepted_edges: usize,
     pub direct_start_goal_tested: bool,
@@ -439,161 +441,4 @@ fn conservative_retained_bytes_upper_bound(node_count: usize) -> Option<usize> {
         .checked_add(offset_bytes)?
         .checked_add(neighbor_bytes)?
         .checked_add(weight_bytes)
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct OverlayBuildStats {
-    endpoint_visibility_tests: usize,
-    endpoint_accepted_edges: usize,
-}
-
-type OverlaySearchGraph = (
-    Vec<Point2>,
-    Vec<Vec<(usize, f64)>>,
-    usize,
-    usize,
-    OverlayBuildStats,
-);
-
-fn build_overlay_search_graph(
-    grid: &Grid,
-    prepared_nodes: &[Point2],
-    start: Point2,
-    goal: Point2,
-) -> OverlaySearchGraph {
-    let prepared_count = prepared_nodes.len();
-    let mut supplemental_nodes = Vec::new();
-    let mut stats = OverlayBuildStats::default();
-
-    let start_index = resolve_search_node_index(prepared_nodes, &mut supplemental_nodes, start);
-    let goal_index = resolve_search_node_index(prepared_nodes, &mut supplemental_nodes, goal);
-
-    let node_count = prepared_count + supplemental_nodes.len();
-    let mut overlay_edges = vec![Vec::new(); node_count];
-    overlay_endpoint_edges(
-        grid,
-        prepared_nodes,
-        &supplemental_nodes,
-        &mut overlay_edges,
-        prepared_count,
-        start_index,
-        goal_index,
-        start,
-        &mut stats,
-    );
-    overlay_endpoint_edges(
-        grid,
-        prepared_nodes,
-        &supplemental_nodes,
-        &mut overlay_edges,
-        prepared_count,
-        goal_index,
-        start_index,
-        goal,
-        &mut stats,
-    );
-
-    stats.endpoint_visibility_tests += 1;
-    if segment_is_legal(grid, start, goal) {
-        let weight = start.distance_to(goal);
-        add_undirected_edge(&mut overlay_edges, start_index, goal_index, weight);
-        stats.endpoint_accepted_edges += 1;
-    }
-
-    (
-        supplemental_nodes,
-        overlay_edges,
-        start_index,
-        goal_index,
-        stats,
-    )
-}
-
-fn reconstruct_prepared_path(
-    prepared_nodes: &[Point2],
-    supplemental_nodes: &[Point2],
-    predecessors: &[Option<usize>],
-    goal_index: usize,
-) -> Vec<Point2> {
-    let prepared_count = prepared_nodes.len();
-    let point_for = |index: usize| {
-        if index < prepared_count {
-            prepared_nodes[index]
-        } else {
-            supplemental_nodes[index - prepared_count]
-        }
-    };
-
-    let mut path = vec![point_for(goal_index)];
-    let mut current = goal_index;
-    while let Some(previous) = predecessors[current] {
-        path.push(point_for(previous));
-        if previous == current {
-            break;
-        }
-        current = previous;
-    }
-    path.reverse();
-    path
-}
-
-fn resolve_search_node_index(
-    prepared_nodes: &[Point2],
-    supplemental_nodes: &mut Vec<Point2>,
-    point: Point2,
-) -> usize {
-    match node_index(prepared_nodes, point) {
-        Some(index) => index,
-        None => {
-            let index = prepared_nodes.len() + supplemental_nodes.len();
-            supplemental_nodes.push(point);
-            index
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn overlay_endpoint_edges(
-    grid: &Grid,
-    prepared_nodes: &[Point2],
-    supplemental_nodes: &[Point2],
-    overlay_edges: &mut [Vec<(usize, f64)>],
-    prepared_count: usize,
-    endpoint_index: usize,
-    other_endpoint_index: usize,
-    endpoint: Point2,
-    stats: &mut OverlayBuildStats,
-) {
-    if endpoint_index < prepared_count {
-        return;
-    }
-
-    for (node_index, node) in prepared_nodes.iter().enumerate().take(prepared_count) {
-        if node_index == endpoint_index || node_index == other_endpoint_index {
-            continue;
-        }
-        let node = *node;
-        stats.endpoint_visibility_tests += 1;
-        if !segment_is_legal(grid, endpoint, node) {
-            continue;
-        }
-        let weight = endpoint.distance_to(node);
-        add_undirected_edge(overlay_edges, endpoint_index, node_index, weight);
-        stats.endpoint_accepted_edges += 1;
-    }
-
-    for (local_index, node) in supplemental_nodes.iter().enumerate() {
-        let node_index = prepared_count + local_index;
-        if node_index == endpoint_index || node_index == other_endpoint_index {
-            continue;
-        }
-        let node = *node;
-        stats.endpoint_visibility_tests += 1;
-        if !segment_is_legal(grid, endpoint, node) {
-            continue;
-        }
-        let weight = endpoint.distance_to(node);
-        add_undirected_edge(overlay_edges, endpoint_index, node_index, weight);
-        stats.endpoint_accepted_edges += 1;
-    }
 }

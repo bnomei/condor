@@ -1,7 +1,7 @@
 //! Shared visibility-graph storage and deterministic Dijkstra for any-angle oracles.
 //!
 //! CSR adjacency ([`VisibilityGraphCsr`]), all-pairs build helpers, collinear elision,
-//! and overlay-capable Dijkstra used by the one-shot corner oracle and
+//! and row-based Dijkstra used by the one-shot corner oracle and
 //! [`crate::PreparedAnyAngleGrid`]. Not a public consumer entrypoint.
 
 use std::cmp::Ordering;
@@ -250,69 +250,6 @@ fn pack_csr(
     }
 }
 
-/// Runs Dijkstra on a prepared CSR plus sparse per-node overlay edges.
-///
-/// Overlay edges supplement CSR adjacency for prepared nodes and provide the
-/// sole adjacency for query-local nodes appended beyond `prepared_count`.
-pub(crate) fn run_dijkstra_csr_with_overlay(
-    csr: &VisibilityGraphCsr,
-    prepared_count: usize,
-    overlay_edges: &[Vec<(usize, f64)>],
-    start_index: usize,
-    goal_index: usize,
-    stats: &mut DijkstraSearchStats,
-    watch: &BudgetWatch,
-) -> Result<Option<Vec<Option<usize>>>, BudgetExhausted> {
-    let node_count = overlay_edges.len();
-    debug_assert!(prepared_count <= node_count);
-
-    let mut dist = vec![f64::INFINITY; node_count];
-    let mut predecessors = vec![None; node_count];
-    let mut settled = vec![false; node_count];
-    dist[start_index] = 0.0;
-
-    let mut frontier = BinaryHeap::new();
-    frontier.push(QueueEntry {
-        node: start_index,
-        cost: 0.0,
-    });
-    stats.pushes += 1;
-    stats.frontier_peak = stats.frontier_peak.max(frontier.len());
-
-    while let Some(current) = frontier.pop() {
-        if settled[current.node] {
-            stats.stale_pops += 1;
-            continue;
-        }
-        if current.cost > dist[current.node] + 1e-15 {
-            stats.stale_pops += 1;
-            continue;
-        }
-
-        settled[current.node] = true;
-        stats.settled_nodes += 1;
-        if current.node == goal_index {
-            return Ok(Some(predecessors));
-        }
-
-        watch.check(stats.settled_nodes)?;
-
-        relax_neighbors(
-            current.node,
-            csr,
-            prepared_count,
-            overlay_edges,
-            &mut dist,
-            &mut predecessors,
-            &mut settled,
-            &mut frontier,
-            stats,
-        );
-    }
-
-    Ok(None)
-}
-
 /// Runs Dijkstra, expanding only the rows that settle before the goal.
 ///
 /// Returns predecessor indices when the goal settles, `Ok(None)` when no path
@@ -372,47 +309,6 @@ pub(crate) fn run_dijkstra<I: Iterator<Item = (usize, f64)>>(
     }
 
     Ok(None)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn relax_neighbors(
-    node: usize,
-    csr: &VisibilityGraphCsr,
-    prepared_count: usize,
-    overlay_edges: &[Vec<(usize, f64)>],
-    dist: &mut [f64],
-    predecessors: &mut [Option<usize>],
-    settled: &mut [bool],
-    frontier: &mut BinaryHeap<QueueEntry>,
-    stats: &mut DijkstraSearchStats,
-) {
-    if node < prepared_count {
-        for (neighbor, weight) in csr.neighbors_of(node) {
-            relax_edge(
-                node,
-                neighbor,
-                weight,
-                dist,
-                predecessors,
-                settled,
-                frontier,
-                stats,
-            );
-        }
-    }
-
-    for &(neighbor, weight) in &overlay_edges[node] {
-        relax_edge(
-            node,
-            neighbor,
-            weight,
-            dist,
-            predecessors,
-            settled,
-            frontier,
-            stats,
-        );
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -518,30 +414,6 @@ pub(crate) fn path_endpoints_match_request(
     request: AnyAngleSearchRequest,
 ) -> bool {
     path.points().first() == Some(&request.start) && path.points().last() == Some(&request.goal)
-}
-
-/// Inserts a bidirectional edge once; no-ops when `left == right` or the edge exists.
-pub(crate) fn add_undirected_edge(
-    adjacency: &mut [Vec<(usize, f64)>],
-    left: usize,
-    right: usize,
-    weight: f64,
-) {
-    if left == right {
-        return;
-    }
-    if !adjacency[left]
-        .iter()
-        .any(|(neighbor, _)| *neighbor == right)
-    {
-        adjacency[left].push((right, weight));
-    }
-    if !adjacency[right]
-        .iter()
-        .any(|(neighbor, _)| *neighbor == left)
-    {
-        adjacency[right].push((left, weight));
-    }
 }
 
 fn are_collinear(a: Point2, b: Point2, c: Point2) -> bool {
