@@ -54,8 +54,8 @@ impl Pathfinder for BidirectionalBfs {
         let mut start_frontier = vec![request.start];
         let mut goal_frontier = vec![request.goal];
         let mut next = Vec::new();
-        let mut parents_from_start = vec![Parent::Unseen; grid.cell_count()];
-        let mut parents_from_goal = vec![Parent::Unseen; grid.cell_count()];
+        let mut parents_from_start = Parent::for_bfs(grid, request.start.y);
+        let mut parents_from_goal = Parent::for_bfs(grid, request.goal.y);
         parents_from_start[start_index] = Parent::Root;
         parents_from_goal[goal_index] = Parent::Root;
         let mut visited_nodes = 0;
@@ -64,21 +64,24 @@ impl Pathfinder for BidirectionalBfs {
         let watch = BudgetWatch::start(request.budget);
 
         while !start_frontier.is_empty() && !goal_frontier.is_empty() {
-            let (frontier, parents, other_parents) = if distance.is_multiple_of(2) {
+            let (frontier, parents, other_parents, origin) = if distance.is_multiple_of(2) {
                 (
                     &mut start_frontier,
                     &mut parents_from_start,
                     &parents_from_goal,
+                    request.start,
                 )
             } else {
                 (
                     &mut goal_frontier,
                     &mut parents_from_goal,
                     &parents_from_start,
+                    request.goal,
                 )
             };
             visited_nodes += frontier.len();
             next.clear();
+            Parent::prepare_layer(grid, parents, origin.y, distance / 2 + 1);
             for &current in frontier.iter() {
                 discover_neighbors(grid, current, parents, &mut next);
             }

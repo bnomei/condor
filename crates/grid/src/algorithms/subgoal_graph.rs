@@ -169,7 +169,7 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
 /// Finish the layer that discovers the goal so all tied corners have parents,
 /// but no more distant corner does. An unreachable goal exhausts the component.
 fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, usize) {
-    let mut parents = vec![Parent::Unseen; grid.cell_count()];
+    let mut parents = Parent::for_bfs(grid, start.y);
     parents[grid.index_of(start).expect("validated start")] = Parent::Root;
     let mut frontier = vec![start];
     let mut next = Vec::new();
@@ -177,6 +177,7 @@ fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, us
     while !frontier.is_empty() && parents[goal] == Parent::Unseen {
         depth += 1;
         next.clear();
+        Parent::prepare_layer(grid, &mut parents, start.y, depth);
         for &current in &frontier {
             discover_neighbors(grid, current, &mut parents, &mut next);
         }

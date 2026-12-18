@@ -6,7 +6,7 @@
 //! [`super::astar::AStar`] or [`super::dijkstra::Dijkstra`] when cell costs vary.
 
 use crate::{
-    grid::Grid,
+    grid::{Cell, Grid},
     path::Path,
     point::Point,
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
@@ -50,7 +50,7 @@ impl Pathfinder for Bfs {
 
         let mut frontier = vec![request.start];
         let mut next = Vec::new();
-        let mut parents = vec![Parent::Unseen; grid.cell_count()];
+        let mut parents = Parent::for_bfs(grid, request.start.y);
         parents[start_index] = Parent::Root;
         let mut visited_nodes = 0;
         let mut path_len = 0;
@@ -76,6 +76,7 @@ impl Pathfinder for Bfs {
             }
 
             next.clear();
+            Parent::prepare_layer(grid, &mut parents, request.start.y, path_len);
             for (offset, &current) in frontier.iter().enumerate() {
                 if watch.has_limits()
                     && let Err(reason) = watch.check(visited_nodes + offset + 1)
@@ -96,6 +97,7 @@ impl Pathfinder for Bfs {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Parent {
     Unseen,
+    Blocked,
     Root,
     Left,
     Right,
@@ -104,21 +106,36 @@ pub(super) enum Parent {
 }
 
 impl Parent {
-    fn toward(child: Point, parent: Point) -> Self {
-        if parent.x < child.x {
-            Self::Left
-        } else if parent.x > child.x {
-            Self::Right
-        } else if parent.y < child.y {
-            Self::Up
-        } else {
-            Self::Down
+    pub(super) fn for_bfs(grid: &Grid, start_y: usize) -> Vec<Self> {
+        let mut parents = vec![Self::Unseen; grid.cell_count()];
+        Self::prepare_row(grid, &mut parents, start_y);
+        parents
+    }
+
+    // A BFS layer can reach at most two new rows. Fold their walls into the
+    // parent table before discovery, leaving distant rows alone on short searches.
+    pub(super) fn prepare_layer(grid: &Grid, parents: &mut [Self], start_y: usize, depth: usize) {
+        if depth <= start_y {
+            Self::prepare_row(grid, parents, start_y - depth);
+        }
+        if start_y + depth < grid.height() {
+            Self::prepare_row(grid, parents, start_y + depth);
+        }
+    }
+
+    fn prepare_row(grid: &Grid, parents: &mut [Self], y: usize) {
+        let row = &mut parents[y * grid.width()..(y + 1) * grid.width()];
+        for (parent, cell) in row.iter_mut().zip(grid.row(y)) {
+            *parent = match cell {
+                Cell::Open => Self::Unseen,
+                Cell::Blocked => Self::Blocked,
+            };
         }
     }
 
     fn index(self, child: usize, width: usize) -> Option<usize> {
         match self {
-            Self::Unseen => unreachable!("only discovered cells have a path"),
+            Self::Unseen | Self::Blocked => unreachable!("only discovered cells have a path"),
             Self::Root => None,
             Self::Left => Some(child - 1),
             Self::Right => Some(child + 1),
@@ -135,12 +152,27 @@ pub(super) fn discover_neighbors(
     parents: &mut [Parent],
     next: &mut Vec<Point>,
 ) {
-    grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
-        if parents[neighbor_index] == Parent::Unseen {
-            parents[neighbor_index] = Parent::toward(neighbor, current);
+    let mut visit = |neighbor, index: usize, backstep| {
+        if parents[index] == Parent::Unseen {
+            parents[index] = backstep;
             next.push(neighbor);
         }
-    });
+    };
+    let Point { x, y } = current;
+    let width = grid.width();
+    let index = y * width + x;
+    if x > 0 {
+        visit(Point::new(x - 1, y), index - 1, Parent::Right);
+    }
+    if x + 1 < width {
+        visit(Point::new(x + 1, y), index + 1, Parent::Left);
+    }
+    if y > 0 {
+        visit(Point::new(x, y - 1), index - width, Parent::Down);
+    }
+    if y + 1 < grid.height() {
+        visit(Point::new(x, y + 1), index + width, Parent::Up);
+    }
 }
 
 pub(super) fn reconstruct_path(
