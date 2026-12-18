@@ -184,23 +184,23 @@ impl LifelongPlanningAStar {
             return crate::search::not_found(self.visited_nodes);
         }
 
-        let Some(path) = self.reconstruct_path() else {
+        let Some(path) = self.reconstruct_path(goal_idx) else {
             return crate::search::not_found(self.visited_nodes);
         };
 
         crate::search::found(path, self.visited_nodes)
     }
 
-    fn reconstruct_path(&self) -> Option<Path> {
+    fn reconstruct_path(&self, mut current_idx: usize) -> Option<Path> {
         let mut current = self.request.goal;
         let mut steps = vec![current];
-        let mut checkpoint = current;
+        let mut checkpoint = current_idx;
         let mut total_cost: usize = 0;
 
         while current != self.request.start {
             let mut best_neighbor = None;
             let mut min_candidate_cost = f64::INFINITY;
-            let step_cost_raw = self.grid.traversal_cost(current)?;
+            let step_cost_raw = self.grid.traversal_cost_at_index(current_idx)?;
             let step_cost = step_cost_raw as f64;
 
             self.grid
@@ -208,21 +208,20 @@ impl LifelongPlanningAStar {
                     let candidate_cost = self.costs[neighbor_idx].g + step_cost;
                     if candidate_cost < min_candidate_cost {
                         min_candidate_cost = candidate_cost;
-                        best_neighbor = Some(neighbor);
+                        best_neighbor = Some((neighbor, neighbor_idx));
                     }
                 });
 
-            let next = best_neighbor?;
+            (current, current_idx) = best_neighbor?;
             // The predecessor is deterministic, even when f64 rounding ties
             // large costs. Brent's doubling windows catch cycles without a set.
-            if next == checkpoint {
+            if current_idx == checkpoint {
                 return None;
             }
             total_cost = total_cost.saturating_add(step_cost_raw);
-            current = next;
             steps.push(current);
             if steps.len().is_power_of_two() {
-                checkpoint = current;
+                checkpoint = current_idx;
             }
         }
         steps.reverse();
