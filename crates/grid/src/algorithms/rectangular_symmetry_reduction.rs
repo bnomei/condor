@@ -85,11 +85,13 @@ impl Pathfinder for RectangularSymmetryReduction {
         let mut next = Vec::new();
         let mut later = BinaryHeap::new();
         let mut best_costs = vec![usize::MAX; grid.cell_count()];
-        let mut parents = vec![UNSEEN; grid.cell_count()];
+        let mut parents = vec![0; grid.cell_count()];
         let mut visited_nodes = 0;
         let watch = crate::search::BudgetWatch::start(request.budget);
 
         best_costs[start_index] = 0;
+        // Every other queued cell gets its parent during relaxation.
+        parents[start_index] = UNSEEN;
 
         'search: loop {
             next.clear();
