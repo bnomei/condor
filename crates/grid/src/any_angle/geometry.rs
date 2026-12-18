@@ -386,6 +386,8 @@ pub fn validated_any_angle_path(
     AnyAnglePath::from_points(points)
 }
 
+const CLIP_EPS: f64 = 1e-12;
+
 fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
     // Bound each row by the segment's entry and exit, keeping x scaled by dy
     // so a crossing exactly on a corner never rounds into the next cell.
@@ -406,7 +408,13 @@ fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> 
             if !cell_is_blocked(grid, cx, cy) {
                 continue;
             }
-            if segment_intersects_open_cell_interior(start, end, cx, cy) {
+            // Every enumerated cell has a positive crossing. Integer endpoints
+            // put its duration at least 1 / |dx * dy| >= 1 / cell_count.
+            // Clipping trims EPS at both ends, requires another EPS inside,
+            // and needs margin for rounding. Only huge grids need that check.
+            if grid.cell_count() as u64 <= (0.25 / CLIP_EPS) as u64
+                || segment_intersects_open_cell_interior(start, end, cx, cy)
+            {
                 return true;
             }
         }
@@ -446,7 +454,6 @@ fn clip_segment_to_open_rectangle(
     max_x: f64,
     max_y: f64,
 ) -> Option<(f64, f64)> {
-    const EPS: f64 = 1e-12;
     let mut t0 = 0.0_f64;
     let mut t1 = 1.0_f64;
     let dx = end.x - start.x;
@@ -454,22 +461,22 @@ fn clip_segment_to_open_rectangle(
 
     for (p, dp, min, max) in [(start.x, dx, min_x, max_x), (start.y, dy, min_y, max_y)] {
         if dp.abs() <= 1e-15 {
-            if !(p > min + EPS && p < max - EPS) {
+            if !(p > min + CLIP_EPS && p < max - CLIP_EPS) {
                 return None;
             }
         } else if dp > 0.0 {
-            t0 = t0.max((min - p) / dp + EPS);
-            t1 = t1.min((max - p) / dp - EPS);
+            t0 = t0.max((min - p) / dp + CLIP_EPS);
+            t1 = t1.min((max - p) / dp - CLIP_EPS);
         } else {
-            t0 = t0.max((max - p) / dp + EPS);
-            t1 = t1.min((min - p) / dp - EPS);
+            t0 = t0.max((max - p) / dp + CLIP_EPS);
+            t1 = t1.min((min - p) / dp - CLIP_EPS);
         }
         if t0 > t1 {
             return None;
         }
     }
 
-    if t1 - t0 <= EPS {
+    if t1 - t0 <= CLIP_EPS {
         return None;
     }
     Some((t0.max(0.0), t1.min(1.0)))
