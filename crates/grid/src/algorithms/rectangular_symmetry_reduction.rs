@@ -323,10 +323,22 @@ fn best_room_from(grid: &Grid, room_by_index: &[usize], origin: Point) -> (usize
         .zip(&room_by_index[first..])
         .take_while(|&(&cell, &room)| cell == Cell::Open && room == UNSEEN)
         .count();
-    let mut best_width = min_width;
-    let mut best_height = 1;
-    let mut best_interior = 0usize;
-    let mut best_area = min_width;
+    if min_width == 1 {
+        // A single column can only grow taller, never gain an interior.
+        let below = (origin.y + 1..grid.height())
+            .take_while(|&y| grid.row(y)[origin.x] == Cell::Open)
+            .count();
+        return (1, below + 1);
+    }
+    let mut best = (min_width, 1);
+    let mut best_score = (0, min_width);
+    let mut consider = |width, height| {
+        let score = (interior_node_count(width, height), width * height);
+        if score > best_score {
+            best_score = score;
+            best = (width, height);
+        }
+    };
 
     for y in origin.y + 1..grid.height() {
         let row = &grid.row(y)[origin.x..origin.x + min_width];
@@ -342,26 +354,20 @@ fn best_room_from(grid: &Grid, room_by_index: &[usize], origin: Point) -> (usize
             })
             .count()
             * 16;
-        if let Some(wall) = row[clear..].iter().position(|&cell| cell == Cell::Blocked) {
-            min_width = clear + wall;
-        }
+        let Some(wall) = row[clear..].iter().position(|&cell| cell == Cell::Blocked) else {
+            continue;
+        };
+        // At a fixed width the tallest rectangle wins on interior or area.
+        // Score it just before a wall narrows the next row.
+        consider(min_width, y - origin.y);
+        min_width = clear + wall;
         if min_width == 0 {
-            break;
-        }
-
-        let height = y - origin.y + 1;
-        let area = min_width * height;
-        let interior = interior_node_count(min_width, height);
-
-        if (interior, area) > (best_interior, best_area) {
-            best_interior = interior;
-            best_area = area;
-            best_width = min_width;
-            best_height = height;
+            return best;
         }
     }
 
-    (best_width, best_height)
+    consider(min_width, grid.height() - origin.y);
+    best
 }
 
 fn interior_node_count(width: usize, height: usize) -> usize {
