@@ -460,6 +460,8 @@ impl AStarFrontier {
             + usize::from(self.preferred.is_some())
     }
 
+    // Let each search consume the preferred entry without a call per expansion.
+    #[inline]
     pub(super) fn pop(&mut self) -> Option<FrontierEntry> {
         // The heaps cover disjoint estimate ranges, so we never compare heads.
         self.preferred
