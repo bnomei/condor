@@ -120,17 +120,19 @@ impl Pathfinder for Dijkstra {
             let mut visit = |neighbor, neighbor_index: usize, backstep| {
                 // All incoming edges charge the same destination cost. The first
                 // predecessor popped is the cheapest, so no later one can improve it.
-                if parents[neighbor_index] != Parent::Unseen {
+                let parent = &mut parents[neighbor_index];
+                if *parent != Parent::Unseen {
                     return;
                 }
                 let Some(edge_cost) = grid.traversal_cost(neighbor) else {
+                    *parent = Parent::Blocked;
                     return;
                 };
                 let Some(next_cost) = cost.checked_add(edge_cost) else {
                     return;
                 };
 
-                parents[neighbor_index] = backstep;
+                *parent = backstep;
                 if edge_cost == 1 {
                     next.push(neighbor_index);
                 } else {
