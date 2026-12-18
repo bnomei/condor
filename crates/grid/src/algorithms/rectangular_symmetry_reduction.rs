@@ -55,12 +55,8 @@ impl Pathfinder for RectangularSymmetryReduction {
         }
 
         let decomposition = RoomDecomposition::new(grid);
-        let Some(start_room_id) = decomposition.room_id(start_index) else {
-            return crate::search::not_found(0);
-        };
-        let Some(goal_room_id) = decomposition.room_id(goal_index) else {
-            return crate::search::not_found(0);
-        };
+        let start_room_id = decomposition.room_id(start_index);
+        let goal_room_id = decomposition.room_id(goal_index);
 
         if start_room_id == goal_room_id {
             let steps = direct_room_path(request.start, request.goal);
@@ -289,16 +285,23 @@ impl RoomDecomposition {
                 for yy in room.y1..=room.y2 {
                     let left = yy * grid.width() + x;
                     let right = left + width - 1;
-                    room_by_index[left..=right].fill(room_id);
+                    // Both construction scans encounter the left edge before
+                    // any interior cell. Only the perimeter needs room IDs.
+                    let ids = &mut room_by_index[left..=right];
                     let sides = &mut side_mask_by_index[left..=right];
                     if yy == room.y1 {
+                        ids.fill(room_id);
                         sides.fill(if height == 1 {
                             SIDE_TOP | SIDE_BOTTOM
                         } else {
                             SIDE_TOP
                         });
                     } else if yy == room.y2 {
+                        ids.fill(room_id);
                         sides.fill(SIDE_BOTTOM);
+                    } else {
+                        ids[0] = room_id;
+                        ids[width - 1] = room_id;
                     }
                     sides[0] |= SIDE_LEFT;
                     sides[width - 1] |= SIDE_RIGHT;
@@ -316,9 +319,15 @@ impl RoomDecomposition {
         }
     }
 
-    fn room_id(&self, index: usize) -> Option<usize> {
-        let id = self.room_by_index[index];
-        (id != UNSEEN).then_some(id)
+    // All search nodes are walkable. Only an interior endpoint needs to
+    // look left to its room's perimeter; other nodes already have an ID.
+    fn room_id(&self, index: usize) -> usize {
+        self.room_by_index[..=index]
+            .iter()
+            .rev()
+            .copied()
+            .find(|&id| id != UNSEEN)
+            .expect("a walkable cell has a left perimeter")
     }
 
     fn room(&self, room_id: usize) -> &Room {
@@ -393,9 +402,7 @@ fn for_each_successor(
     mut f: impl FnMut(usize, usize),
 ) {
     let current = grid.point_from_index(current_index);
-    let room_id = decomposition
-        .room_id(current_index)
-        .expect("walkable search nodes must belong to a room");
+    let room_id = decomposition.room_id(current_index);
     let room = decomposition.room(room_id);
 
     let side_mask = decomposition.side_mask(current_index);
@@ -419,7 +426,7 @@ fn for_each_successor(
     // Only the first node in a room needs to cross it. A parent on this
     // side already offered the opposite targets. From anywhere else in
     // the room, going to this side and back is strictly longer.
-    if parent_index == UNSEEN || decomposition.room_id(parent_index) != Some(room_id) {
+    if parent_index == UNSEEN || decomposition.room_id(parent_index) != room_id {
         room.emit_macro_edges(current, grid.width(), side_mask, &mut f);
     }
 
