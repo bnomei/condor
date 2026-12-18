@@ -11,7 +11,9 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, VecDeque};
 use std::num::NonZeroUsize;
 
-use super::{UNSEEN, jps_cardinal::Direction};
+use super::{
+    UNSEEN, bfs::check_first_expansion, dijkstra::first_budget_check, jps_cardinal::Direction,
+};
 use crate::{
     Cell, Grid, Path, Point,
     hierarchical::{HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid},
@@ -282,10 +284,6 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
 
     fn search(&self, request: SearchRequest) -> SearchResult {
         crate::search::validate_request(&self.grid, request)?;
-        if !self.grid.is_walkable(request.start) || !self.grid.is_walkable(request.goal) {
-            return crate::search::not_found(0);
-        }
-
         if request.start == request.goal {
             return crate::search::found(
                 Path::from_steps(vec![request.start]).expect("path contains at least one point"),
@@ -293,6 +291,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             );
         }
 
+        check_first_expansion(request.budget)?;
         let graph = &self.abstract_graph;
         let n = graph.points.len();
         let rows = self.grid.height().div_ceil(self.cluster_size);
@@ -570,6 +569,7 @@ fn abstract_search(
     }
 
     let watch = crate::search::BudgetWatch::start(request.budget);
+    let check_at = first_budget_check(request.budget);
     let mut distances = vec![UNSEEN; n + 2];
     let mut parents = vec![UNSEEN; n + 2];
     let mut frontier = BinaryHeap::from([AbstractHeapEntry {
@@ -588,8 +588,8 @@ fn abstract_search(
             continue;
         }
 
-        if watch.has_limits() {
-            expansions += 1;
+        expansions += 1;
+        if expansions >= check_at {
             watch
                 .check(expansions)
                 .map_err(crate::search::budget_error)?;
@@ -794,6 +794,31 @@ mod tests {
         assert_eq!(
             search(Point::new(0, 1)).path().unwrap().steps(),
             [(2, 0), (2, 1), (1, 1), (0, 1)].map(Point::from)
+        );
+    }
+
+    #[test]
+    fn first_expansion_limit_applies_after_validation_and_trivial_paths() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let grid = Grid::try_from_rows(["..#"]).unwrap();
+        let map = PreprocessedGridBuilder::preprocess(&HPAStarBuilder::default(), &grid).unwrap();
+        let search = |goal| {
+            let request = SearchRequest::new(Point::new(0, 0), Point::new(goal, 0))
+                .with_budget(SearchBudget::max_expansions(1));
+            PreparedGridSearch::search(&map, request)
+        };
+        assert_eq!(search(0).unwrap().cost(), Some(0));
+        assert!(matches!(
+            search(2),
+            Err(GridSearchError::InvalidGoal { .. })
+        ));
+        assert_eq!(
+            search(1).unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 1,
+                expansions: 1,
+            })
         );
     }
 
