@@ -179,21 +179,39 @@ fn shortest_interpolated_path(
         };
         nodes.len().div_ceil(64)
     ];
+    let distinct = distinct_center_crossings(grid);
+    let open_unit = distinct && grid.check_unit_costs_and_open() == Ok(true);
+    let mut unit_costs = if distinct {
+        vec![0.0; grid.width().max(grid.height()).min(nodes.len())]
+    } else {
+        Vec::new()
+    };
+    let mut unit_price = |from: Point2, to: Point2| {
+        let length = ((from.x - to.x).abs() + (from.y - to.y).abs()) as usize;
+        let cost = unit_costs.get_mut(length)?;
+        if *cost == 0.0 {
+            *cost = center_segment_cost(length, || Some(1)).expect("unit price");
+        }
+        Some(*cost)
+    };
+    let start_center = request.start.x.fract() == 0.5 && request.start.y.fract() == 0.5;
+    let goal_center = request.goal.x.fract() == 0.5 && request.goal.y.fract() == 0.5;
     for i in 1..nodes.len() {
-        if (i == goal_index || endpoint_edge(request.start, nodes[i]))
-            && let Some(cost) = interpolated_segment_cost(grid, request.start, nodes[i], cost_model)
-        {
+        if i != goal_index && !endpoint_edge(request.start, nodes[i]) {
+            continue;
+        }
+        let step = if i != goal_index && open_unit && start_center {
+            unit_price(request.start, nodes[i])
+        } else {
+            interpolated_segment_cost(grid, request.start, nodes[i], cost_model)
+        };
+        if let Some(cost) = step {
             labels[i].1 = cost;
             pending[i / 64].offer(i, cost);
         }
     }
     let mut columns: Vec<usize> = Vec::new();
     let sort_depth = nodes.len().ilog2() as usize;
-    let mut unit_costs = if distinct_center_crossings(grid) {
-        vec![0.0; grid.width().max(grid.height()).min(nodes.len())]
-    } else {
-        Vec::new()
-    };
     let mut visited_nodes = 1;
     let goal_cost = loop {
         // Only finite labels can win. Keep their original scan order because
@@ -235,26 +253,25 @@ fn shortest_interpolated_path(
                 return;
             }
             let to = nodes[neighbor];
-            let step = if neighbor == goal_index || unit_costs.is_empty() {
+            let step = if !distinct || (neighbor == goal_index && !goal_center) {
                 interpolated_segment_cost(grid, from, to, cost_model)
             } else {
-                let length = ((from.x - to.x).abs() + (from.y - to.y).abs()) as usize;
-                // Unit prices bound the edge with identical interval rounding.
-                if distance.is_finite()
-                    && let Some(minimum) = unit_costs.get_mut(length)
+                let minimum = unit_price(from, to);
+                if let Some(cost) = minimum
+                    && current_cost + cost + EPSILON >= *distance
                 {
-                    if *minimum == 0.0 {
-                        *minimum = center_segment_cost(length, || Some(1)).expect("unit price");
-                    }
-                    if current_cost + *minimum + EPSILON >= *distance {
-                        return;
-                    }
+                    return;
                 }
-                axis_center_cost(
-                    grid,
-                    Point::new(from.x as usize, from.y as usize),
-                    Point::new(to.x as usize, to.y as usize),
-                )
+                // With no walls or weights the rounded bound is the exact price.
+                if open_unit {
+                    minimum
+                } else {
+                    axis_center_cost(
+                        grid,
+                        Point::new(from.x as usize, from.y as usize),
+                        Point::new(to.x as usize, to.y as usize),
+                    )
+                }
             };
             let Some(step_cost) = step else { return };
             let candidate_cost = current_cost + step_cost;
