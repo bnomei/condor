@@ -6,7 +6,7 @@
 //! [`super::bfs::Bfs`] for the simpler one-frontier unweighted baseline, or
 //! [`super::astar::AStar`] when cell costs vary.
 
-use super::bfs::{Parent, append_ancestors, discover_neighbors, line_layers, line_path};
+use super::bfs::{Parent, append_ancestors, discover_layer, line_layers, line_path};
 use super::jps_cardinal::manhattan_distance;
 use crate::{
     grid::Grid,
@@ -112,9 +112,7 @@ impl Pathfinder for BidirectionalBfs {
             visited_nodes += frontier.len();
             next.clear();
             Parent::prepare_layer(grid, parents, origin.y, distance / 2 + 1);
-            for &current in frontier.iter() {
-                discover_neighbors(grid, current, parents, &mut next);
-            }
+            discover_layer(grid, frontier, parents, &mut next);
             std::mem::swap(frontier, &mut next);
 
             // Each cardinal detour adds pairs of hops to the Manhattan bound.

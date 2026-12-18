@@ -93,14 +93,15 @@ impl Pathfinder for Bfs {
 
             next.clear();
             Parent::prepare_layer(grid, &mut parents, request.start.y, path_len);
-            for (offset, &current) in frontier.iter().enumerate() {
-                if watch.has_limits()
-                    && let Err(reason) = watch.check(visited_nodes + offset + 1)
-                {
-                    return Err(crate::search::budget_error(reason));
+            if watch.has_limits() {
+                for (offset, &current) in frontier.iter().enumerate() {
+                    watch
+                        .check(visited_nodes + offset + 1)
+                        .map_err(crate::search::budget_error)?;
+                    discover_neighbors(grid, current, &mut parents, &mut next);
                 }
-
-                discover_neighbors(grid, current, &mut parents, &mut next);
+            } else {
+                discover_layer(grid, &frontier, &mut parents, &mut next);
             }
             visited_nodes += frontier.len();
             std::mem::swap(&mut frontier, &mut next);
@@ -189,13 +190,20 @@ impl Parent {
     }
 }
 
-#[inline]
-pub(super) fn discover_neighbors(
+pub(super) fn discover_layer(
     grid: &Grid,
-    current: Point,
+    frontier: &[Point],
     parents: &mut [Parent],
     next: &mut Vec<Point>,
 ) {
+    for &current in frontier {
+        discover_neighbors(grid, current, parents, next);
+    }
+}
+
+// Keep the four parent probes in the layer loop, not behind a call per cell.
+#[inline(always)]
+fn discover_neighbors(grid: &Grid, current: Point, parents: &mut [Parent], next: &mut Vec<Point>) {
     let mut visit = |neighbor, index: usize, backstep| {
         if parents[index] == Parent::Unseen {
             parents[index] = backstep;
