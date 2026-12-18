@@ -87,6 +87,12 @@ impl FieldDStar {
             InterpolatedQueryResult::NoPath { start_cell, .. } => {
                 disconnected_interpolated_outcome(grid, request, start_cell, self.cost_model)
             }
+            InterpolatedQueryResult::Connected { .. } if request.start == request.goal => {
+                // The zero-cost goal wins the first tie. The graph counts both
+                // endpoints even when their positions coincide.
+                let path = InterpolatedPath::from_points(vec![request.start, request.goal], 0.0)?;
+                crate::replanning::interpolated_found(path, 2)
+            }
             InterpolatedQueryResult::Connected { .. } => {
                 let Some((path, visited_nodes)) =
                     shortest_interpolated_path(grid, request, self.cost_model)

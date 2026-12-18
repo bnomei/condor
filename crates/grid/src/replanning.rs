@@ -1330,5 +1330,15 @@ mod tests {
             InterpolatedPathOutcomeKind::Fallback
         );
         assert_eq!(fallback_outcome.witness_points(), 1);
+
+        replanner.update_goal(fallback_request.start);
+        let coincident = replanner.replan().unwrap();
+        assert_eq!(coincident.expected_kind(), InterpolatedExpectedKind::Found);
+        assert_eq!(coincident.stats().visited_nodes, 2);
+        assert_eq!(coincident.cost(), Some(0.0));
+        assert_eq!(
+            coincident.path_outcome().unwrap().path().points(),
+            &[fallback_request.start; 2]
+        );
     }
 }
