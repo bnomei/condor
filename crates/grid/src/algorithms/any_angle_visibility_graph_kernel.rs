@@ -11,7 +11,8 @@ use crate::{
     Grid,
     any_angle::AnyAngleSearchRequest,
     any_angle::geometry::{
-        VisibilityColumns, approximately_equal, segment_is_legal, vertex_segment_is_legal,
+        RELATIVE_EPSILON, VisibilityColumns, approximately_equal, segment_is_legal,
+        vertex_segment_is_legal,
     },
 };
 use condor_core::{BudgetExhausted, BudgetWatch, Point2};
@@ -250,6 +251,9 @@ fn pack_csr(
     }
 }
 
+// No valid node index is this large. An unset predecessor loses every tie.
+const NO_PREDECESSOR: usize = usize::MAX;
+
 /// Runs Dijkstra, expanding only the rows that settle before the goal.
 ///
 /// Returns predecessor indices when the goal settles, `Ok(None)` when no path
@@ -262,9 +266,9 @@ pub(crate) fn run_dijkstra<I: Iterator<Item = (usize, f64)>>(
     goal_index: usize,
     stats: &mut DijkstraSearchStats,
     watch: &BudgetWatch,
-) -> Result<Option<Vec<Option<usize>>>, BudgetExhausted> {
+) -> Result<Option<Vec<usize>>, BudgetExhausted> {
     let mut dist = vec![f64::INFINITY; node_count];
-    let mut predecessors = vec![None; node_count];
+    let mut predecessors = vec![NO_PREDECESSOR; node_count];
     let mut settled = vec![false; node_count];
     dist[start_index] = 0.0;
 
@@ -317,7 +321,7 @@ fn relax_edge(
     neighbor: usize,
     weight: f64,
     dist: &mut [f64],
-    predecessors: &mut [Option<usize>],
+    predecessors: &mut [usize],
     settled: &[bool],
     frontier: &mut BinaryHeap<QueueEntry>,
     stats: &mut DijkstraSearchStats,
@@ -326,12 +330,14 @@ fn relax_edge(
         return;
     }
     let candidate = dist[node] + weight;
+    // Every edge joins distinct integer vertices, so candidate >= 1. On
+    // the tie branch it is also the larger cost, hence the relative scale.
     let better = candidate < dist[neighbor]
-        || (approximately_equal(candidate, dist[neighbor])
-            && better_predecessor(node, predecessors[neighbor]));
+        || (candidate - dist[neighbor] <= RELATIVE_EPSILON * candidate
+            && node < predecessors[neighbor]);
     if better {
         dist[neighbor] = candidate;
-        predecessors[neighbor] = Some(node);
+        predecessors[neighbor] = node;
         stats.relaxations += 1;
         frontier.push(QueueEntry {
             node: neighbor,
@@ -345,17 +351,14 @@ fn relax_edge(
 /// Walks `predecessors` from `goal_index` back to the start and returns the vertex path.
 pub(crate) fn reconstruct_path(
     nodes: &[Point2],
-    predecessors: &[Option<usize>],
+    predecessors: &[usize],
     goal_index: usize,
 ) -> Vec<Point2> {
     let mut path = vec![nodes[goal_index]];
     let mut current = goal_index;
-    while let Some(previous) = predecessors[current] {
-        path.push(nodes[previous]);
-        if previous == current {
-            break;
-        }
-        current = previous;
+    while predecessors[current] != NO_PREDECESSOR {
+        current = predecessors[current];
+        path.push(nodes[current]);
     }
     path.reverse();
     path
@@ -422,13 +425,6 @@ fn are_collinear(a: Point2, b: Point2, c: Point2) -> bool {
     let bcx = c.x - b.x;
     let bcy = c.y - b.y;
     (abx * bcy - aby * bcx).abs() <= 1e-12
-}
-
-fn better_predecessor(candidate: usize, current: Option<usize>) -> bool {
-    match current {
-        None => true,
-        Some(existing) => candidate < existing,
-    }
 }
 
 #[derive(Debug, PartialEq)]

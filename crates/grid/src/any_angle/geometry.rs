@@ -12,11 +12,13 @@ use crate::{
 };
 use condor_core::Point2;
 
+pub(crate) const RELATIVE_EPSILON: f64 = 1e-12;
+
 /// Scale-aware floating equality for derived geometry values.
 #[must_use]
 pub fn approximately_equal(a: f64, b: f64) -> bool {
     let scale = 1.0_f64.max(a.abs()).max(b.abs());
-    (a - b).abs() <= 1e-12 * scale
+    (a - b).abs() <= RELATIVE_EPSILON * scale
 }
 
 /// Whether `value` is within `1e-9` of a non-negative integer grid coordinate.
