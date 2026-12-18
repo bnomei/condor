@@ -152,9 +152,11 @@ impl LifelongPlanningAStar {
                 // a successor's lookahead; the start's zero remains minimal.
                 self.g_costs[u_idx] = rhs;
                 self.grid.for_each_neighbor4(u, |s, idx| {
-                    let step = self.grid.traversal_cost(s).expect("walkable neighbor") as f64;
                     let successor_rhs = &mut self.rhs_costs[idx];
-                    *successor_rhs = successor_rhs.min(rhs + step);
+                    if rhs < *successor_rhs {
+                        let step = self.grid.traversal_cost(s).expect("walkable neighbor") as f64;
+                        *successor_rhs = successor_rhs.min(rhs + step);
+                    }
                     enqueue_if_inconsistent(
                         &mut self.queue,
                         s,
