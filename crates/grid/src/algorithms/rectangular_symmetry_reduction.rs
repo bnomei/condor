@@ -8,7 +8,12 @@
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use super::{UNSEEN, dijkstra::Dijkstra, jps_cardinal::manhattan_distance};
+use super::{
+    UNSEEN,
+    bfs::check_first_expansion,
+    dijkstra::{Dijkstra, first_budget_check},
+    jps_cardinal::manhattan_distance,
+};
 use crate::{
     grid::{Cell, Grid},
     path::Path,
@@ -67,6 +72,8 @@ impl Pathfinder for RectangularSymmetryReduction {
             return crate::search::found(path, 1);
         }
 
+        check_first_expansion(request.budget)?;
+        let check_at = first_budget_check(request.budget);
         let goal = SearchGoal {
             point: request.goal,
             index: goal_index,
@@ -97,8 +104,10 @@ impl Pathfinder for RectangularSymmetryReduction {
                     break 'search;
                 }
 
-                if let Err(reason) = watch.check(visited_nodes) {
-                    return Err(crate::search::budget_error(reason));
+                if visited_nodes >= check_at {
+                    watch
+                        .check(visited_nodes)
+                        .map_err(crate::search::budget_error)?;
                 }
 
                 for_each_successor(
@@ -660,6 +669,32 @@ mod tests {
             &[start, Point::new(0, 0), Point::new(1, 0), goal]
         );
         assert_eq!(result.stats().visited_nodes, 5);
+    }
+
+    #[test]
+    fn checks_the_first_expansion_only_when_room_search_is_needed() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let grid = Grid::try_from_rows(["..#", "...", "..#"]).unwrap();
+        let request = SearchRequest::new(Point::new(0, 1), Point::new(1, 0))
+            .with_budget(SearchBudget::max_expansions(1));
+        let direct = RectangularSymmetryReduction.search(&grid, request).unwrap();
+        assert_eq!(direct.cost(), Some(2));
+        assert_eq!(direct.stats().visited_nodes, 1);
+
+        let across = SearchRequest {
+            goal: Point::new(2, 1),
+            ..request
+        };
+        assert_eq!(
+            RectangularSymmetryReduction
+                .search(&grid, across)
+                .unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 1,
+                expansions: 1,
+            })
+        );
     }
 
     #[test]

@@ -259,7 +259,7 @@ impl Pathfinder for Dijkstra {
 
 // Only deadlines can expire before the expansion limit. Keep checking them
 // after every non-goal visit, including when both limits are set.
-fn first_budget_check(budget: SearchBudget) -> usize {
+pub(super) fn first_budget_check(budget: SearchBudget) -> usize {
     if budget.max_duration.is_some() {
         1
     } else {
