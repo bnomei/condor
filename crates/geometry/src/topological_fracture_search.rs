@@ -169,6 +169,7 @@ fn search_impl<const TRACK: bool>(
     let root = FractureNode::new(2, vec![request.start, request.goal]);
     let mut frontier = BinaryHeap::from([root]);
     let mut visited = HashSet::from([path_key(frontier.peek().expect("root node").taut_path())]);
+    let mut visibility = HashMap::new();
     let mut visited_nodes = 0usize;
     let watch = condor_core::BudgetWatch::start(request.budget);
 
@@ -219,6 +220,7 @@ fn search_impl<const TRACK: bool>(
             &node,
             segment_index,
             obstacle_index,
+            &mut visibility,
             |anchor_count, taut_path| {
                 if TRACK {
                     diagnostics.children_generated += 1;
@@ -293,6 +295,7 @@ fn fracture_node(
     node: &FractureNode,
     segment_index: usize,
     obstacle_index: usize,
+    visibility: &mut HashMap<[u64; 4], bool>,
     mut emit: impl FnMut(usize, &[Point2]),
 ) {
     let start = node.taut_path()[segment_index];
@@ -300,9 +303,12 @@ fn fracture_node(
     let obstacle = &scene.obstacles[obstacle_index];
     let vertices = obstacle.vertices();
 
-    // Siblings try the same shortcuts. Keep direction and exact coordinates:
-    // reversing a segment can round its intersection samples differently.
-    let mut visibility = HashMap::new();
+    // Keep small shortcut sets across fractures, without accumulating every
+    // segment in the search. Never evict while siblings share the same chain.
+    if visibility.len() > 32 {
+        visibility.clear();
+    }
+    // Reversing a segment can round its intersection samples differently.
     let mut visible = |a: Point2, b: Point2| {
         let key = [a.x.to_bits(), a.y.to_bits(), b.x.to_bits(), b.y.to_bits()];
         *visibility
