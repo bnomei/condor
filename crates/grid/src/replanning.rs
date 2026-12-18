@@ -1058,6 +1058,29 @@ mod tests {
     }
 
     #[test]
+    fn field_d_star_breaks_long_detour_ties_in_row_order() {
+        let mut grid = Grid::new(65, 3).unwrap();
+        for x in 1..64 {
+            grid.set_cell(Point::new(x, 1), Cell::Blocked).unwrap();
+        }
+        let request = InterpolatedSearchRequest::new(Point2::new(0.5, 1.5), Point2::new(64.5, 1.5));
+        let mut planner = FieldDStar::new();
+        let result = planner.initialize(&grid, request).unwrap();
+        let outcome = result.path_outcome().unwrap();
+        assert_eq!(outcome.stats().visited_nodes, 132);
+        assert_eq!(outcome.path().cost(), 66.0);
+        assert_eq!(
+            outcome.path().points(),
+            &[
+                request.start,
+                Point2::new(0.5, 0.5),
+                Point2::new(64.5, 0.5),
+                request.goal,
+            ]
+        );
+    }
+
+    #[test]
     fn center_edges_keep_the_same_rounding_as_parallel_segments() {
         let mut grid = Grid::new(2, 6).unwrap();
         for (y, weight) in [1, 6, 3, 9, 12, 1].into_iter().enumerate() {

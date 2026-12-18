@@ -149,6 +149,19 @@ impl InterpolatedMovingGoalReplanner for FieldDStar {
     }
 }
 
+#[derive(Clone, Copy)]
+struct PendingBlock {
+    bits: u64,
+    lower_bound: f64,
+}
+
+impl PendingBlock {
+    fn offer(&mut self, node: usize, cost: f64) {
+        self.bits |= 1 << (node % 64);
+        self.lower_bound = self.lower_bound.min(cost);
+    }
+}
+
 fn shortest_interpolated_path(
     grid: &Grid,
     request: InterpolatedSearchRequest,
@@ -159,12 +172,19 @@ fn shortest_interpolated_path(
     let goal_index = 1;
 
     let mut labels = vec![(start_index, f64::INFINITY); nodes.len()];
-    let mut pending: Vec<_> = (1..nodes.len()).collect();
-    for &i in &pending {
+    let mut pending = vec![
+        PendingBlock {
+            bits: 0,
+            lower_bound: f64::INFINITY
+        };
+        nodes.len().div_ceil(64)
+    ];
+    for i in 1..nodes.len() {
         if (i == goal_index || endpoint_edge(request.start, nodes[i]))
             && let Some(cost) = interpolated_segment_cost(grid, request.start, nodes[i], cost_model)
         {
             labels[i].1 = cost;
+            pending[i / 64].offer(i, cost);
         }
     }
     let mut columns: Vec<usize> = Vec::new();
@@ -174,18 +194,35 @@ fn shortest_interpolated_path(
     } else {
         Vec::new()
     };
+    let mut visited_nodes = 1;
     let goal_cost = loop {
-        // Keep the remaining nodes in index order for epsilon ties.
+        // Only finite labels can win. Keep their original scan order because
+        // epsilon ties are not transitive.
         let mut next = None;
         let mut current_cost = f64::INFINITY;
-        for (index, &node) in pending.iter().enumerate() {
-            let cost = labels[node].1;
-            if cost + EPSILON < current_cost {
-                next = Some(index);
-                current_cost = cost;
+        for (index, block) in pending.iter_mut().enumerate() {
+            if block.lower_bound + EPSILON >= current_cost {
+                continue;
             }
+            // Removing the winner leaves a valid lower bound. Refresh it on
+            // the next scan instead of walking the same block twice.
+            let mut word = block.bits;
+            let mut minimum = f64::INFINITY;
+            while word != 0 {
+                let node = index * 64 + word.trailing_zeros() as usize;
+                let cost = labels[node].1;
+                minimum = minimum.min(cost);
+                if cost + EPSILON < current_cost {
+                    next = Some(node);
+                    current_cost = cost;
+                }
+                word &= word - 1;
+            }
+            block.lower_bound = minimum;
         }
-        let current = pending.remove(next?);
+        let current = next?;
+        pending[current / 64].bits &= !(1 << (current % 64));
+        visited_nodes += 1;
         if current == goal_index {
             break current_cost;
         }
@@ -224,25 +261,26 @@ fn shortest_interpolated_path(
             if candidate_cost + EPSILON < *distance {
                 *distance = candidate_cost;
                 *parent = current;
+                pending[neighbor / 64].offer(neighbor, candidate_cost);
             }
         };
         if endpoint_edge(request.goal, from) {
             relax(goal_index);
         }
         // Defer the column sort until we've scanned its equivalent work. One
-        // row, one column and two binary searches must beat a pending scan.
-        if pending.len() <= grid.width() + grid.height() + 2 * sort_depth
-            || nodes.len() - pending.len() <= sort_depth
+        // row, one column and two binary searches must beat a center scan.
+        if nodes.len() <= grid.width() + grid.height() + 2 * sort_depth
+            || visited_nodes <= sort_depth
         {
-            for &i in &pending[1..] {
-                if nodes[i].x == from.x || nodes[i].y == from.y {
+            for (i, center) in nodes.iter().enumerate().skip(2) {
+                if center.x == from.x || center.y == from.y {
                     relax(i);
                 }
             }
             continue;
         }
         if columns.is_empty() {
-            columns.extend_from_slice(&pending[1..]);
+            columns.extend(2..nodes.len());
             columns.sort_unstable_by(|&a, &b| nodes[a].x.total_cmp(&nodes[b].x));
         }
         let row = 2 + nodes[2..].partition_point(|p| p.y < from.y);
@@ -256,7 +294,6 @@ fn shortest_interpolated_path(
             .take_while(|&i| nodes[i].x == from.x)
             .for_each(relax);
     };
-    let visited_nodes = nodes.len() - pending.len();
 
     // Only a finite distance can settle a node, so each non-start node
     // on this chain already has a parent.
