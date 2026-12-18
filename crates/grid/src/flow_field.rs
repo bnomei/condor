@@ -7,8 +7,6 @@
 //! when agents must reserve time and avoid one another. The harness owns corpus and
 //! conformance evidence for this lane.
 
-use std::collections::VecDeque;
-
 use crate::{
     Grid, Path, Point,
     search::{GridSearchError, SearchResult},
@@ -100,36 +98,40 @@ impl FlowFieldBuilder {
             }
         } else {
             let goal_index = grid.index_of(goal).expect("goal in bounds");
+            let mut frontier = vec![goal];
+            let mut next_layer = Vec::new();
+            let mut cost = 0u32;
+            integration[goal_index] = Some(cost);
 
-            let mut queue = VecDeque::from([goal_index]);
-            integration[goal_index] = Some(0u32);
-
-            while let Some(index) = queue.pop_front() {
-                let cost = integration[index].expect("enqueued cells have integration");
-                let point = grid.point_from_index(index);
-                // The previous layer is complete at dequeue. Pick its first neighbor
-                // in this cell's axis order, which can differ from the BFS parent.
-                let mut best_dir = FlowDirection::None;
-                let mut best_cost = cost;
-                grid.for_each_neighbor4(point, |next, next_index| {
-                    let other = *integration[next_index].get_or_insert_with(|| {
-                        queue.push_back(next_index);
-                        cost + 1
+            while !frontier.is_empty() {
+                next_layer.clear();
+                for &point in &frontier {
+                    // Choose the first descending neighbor in this cell's axis
+                    // order, which can differ from the reverse BFS parent.
+                    let mut best_dir = FlowDirection::None;
+                    let mut best_cost = cost;
+                    grid.for_each_neighbor4(point, |next, next_index| {
+                        let other = *integration[next_index].get_or_insert_with(|| {
+                            next_layer.push(next);
+                            cost + 1
+                        });
+                        if other < best_cost {
+                            best_cost = other;
+                            best_dir = if next.x < point.x {
+                                FlowDirection::Left
+                            } else if next.x > point.x {
+                                FlowDirection::Right
+                            } else if next.y < point.y {
+                                FlowDirection::Up
+                            } else {
+                                FlowDirection::Down
+                            };
+                        }
                     });
-                    if other < best_cost {
-                        best_cost = other;
-                        best_dir = if next.x < point.x {
-                            FlowDirection::Left
-                        } else if next.x > point.x {
-                            FlowDirection::Right
-                        } else if next.y < point.y {
-                            FlowDirection::Up
-                        } else {
-                            FlowDirection::Down
-                        };
-                    }
-                });
-                directions[index] = best_dir;
+                    directions[point.y * grid.width() + point.x] = best_dir;
+                }
+                std::mem::swap(&mut frontier, &mut next_layer);
+                cost = cost.wrapping_add(1);
             }
         }
 
