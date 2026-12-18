@@ -246,7 +246,9 @@ fn shortest_interpolated_path(
             while word != 0 {
                 let node = index * 64 + word.trailing_zeros() as usize;
                 let cost = labels[node].1;
-                minimum = minimum.min(cost);
+                if cost < minimum {
+                    minimum = cost;
+                }
                 if cost + EPSILON < current_cost {
                     next = Some(node);
                     current_cost = cost;
