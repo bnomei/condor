@@ -7,9 +7,7 @@
 
 use std::{collections::BTreeMap, fmt};
 
-use rand::Rng;
-use rand::SeedableRng;
-use rand_chacha::ChaCha8Rng;
+use rand::{RngExt, SeedableRng, rngs::ChaCha8Rng};
 
 use super::ldtk::EntityView;
 

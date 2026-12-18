@@ -18,9 +18,8 @@ condor-pathfinding-grid = { workspace = true }
 condor-pathfinding-navmesh = { workspace = true, features = ["polyanya"] }
 condor-tui = { path = "../condor-tui" }
 crossterm = "0.29.0"
-jsonschema = { version = "0.33", default-features = false }
-rand = "0.9"
-rand_chacha = "0.9"
+jsonschema = { version = "0.66.1", default-features = false }
+rand = { version = "0.10", default-features = false, features = ["chacha"] }
 ratatui = { version = "0.30.2", default-features = false, features = [
     "crossterm",
     "underline-color",
@@ -28,6 +27,6 @@ ratatui = { version = "0.30.2", default-features = false, features = [
 ] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = { workspace = true, features = ["preserve_order"] }
-sha2 = "0.10"
+sha2 = { version = "0.11", default-features = false }
 shell-words = "1.1"
 thiserror = "2.0.18"

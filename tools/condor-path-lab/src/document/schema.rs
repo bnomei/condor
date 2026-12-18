@@ -117,16 +117,6 @@ fn repaired_level_schema() -> &'static Value {
 
 /// Confirmed 1.5.3 compatibility repairs from the frozen handoff.
 fn apply_compatibility_repairs(schema: &mut Value) {
-    // The vendored export names the draft-07 meta-schema using an HTTPS URI
-    // that jsonschema treats as a remote resource. Normalize only the
-    // meta-schema identifier so validation remains offline and shape-neutral.
-    if let Some(root) = schema.as_object_mut() {
-        root.insert(
-            "$schema".into(),
-            Value::String("http://json-schema.org/draft-07/schema#".into()),
-        );
-    }
-
     // EntityPreview is present in 1.5.3 exports but may be missing from older enum lists.
     if let Some(modes) = schema
         .pointer_mut("/LdtkJsonRoot/definitions/FieldDefinition/properties/editorDisplayMode/enum")
@@ -220,15 +210,15 @@ pub fn validate_level_value(value: &Value) -> Result<(), DocumentError> {
 }
 
 fn validate_with(schema: &Value, instance: &Value) -> Result<(), DocumentError> {
-    let validator = jsonschema::options()
-        .with_draft(jsonschema::Draft::Draft7)
+    let validator = jsonschema::draft7::options()
+        .offline()
         .should_validate_formats(false)
         .build(schema)
         .map_err(|err| DocumentError::Schema(err.to_string()))?;
     let errors: Vec<String> = validator
         .iter_errors(instance)
         .take(8)
-        .map(|err| format!("{}: {}", err.instance_path, err))
+        .map(|err| format!("{}: {}", err.instance_path(), err))
         .collect();
     if errors.is_empty() {
         Ok(())
