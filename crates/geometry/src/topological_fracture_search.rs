@@ -450,13 +450,6 @@ fn segment_collides_obstacle(
     let mut scratch = Vec::new();
     let parameters = segment_parameters(start, end, std::slice::from_ref(obstacle), &mut scratch);
 
-    for parameter in parameters {
-        let point = interpolate_segment(start, end, *parameter);
-        if obstacle.blocks_point(point, Some(scene.world_bounds)) {
-            return true;
-        }
-    }
-
     for interval in parameters.windows(2) {
         if interval[1] - interval[0] <= EPSILON {
             continue;
@@ -464,6 +457,13 @@ fn segment_collides_obstacle(
 
         let midpoint = interpolate_segment(start, end, (interval[0] + interval[1]) / 2.0);
         if obstacle.blocks_point(midpoint, Some(scene.world_bounds)) {
+            return true;
+        }
+    }
+
+    for parameter in parameters {
+        let point = interpolate_segment(start, end, *parameter);
+        if obstacle.blocks_point(point, Some(scene.world_bounds)) {
             return true;
         }
     }
