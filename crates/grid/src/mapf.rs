@@ -248,19 +248,21 @@ impl MapfStarterPlanner {
             return Ok(path);
         }
 
-        // No move within this horizon can leave the square around the start.
-        let left = agent.start.x.saturating_sub(self.max_timesteps);
-        let top = agent.start.y.saturating_sub(self.max_timesteps);
-        let width = grid.width().min(agent.start.x + self.max_timesteps + 1) - left;
-        let height = grid.height().min(agent.start.y + self.max_timesteps + 1) - top;
+        let xs = agent.start.x.min(agent.goal.x)..=agent.start.x.max(agent.goal.x);
+        let mut ys = agent.start.y.min(agent.goal.y)..=agent.start.y.max(agent.goal.y);
+        // Each step outside the endpoint rectangle must be undone. Include
+        // one extra cell for neighbor probes before the horizon check.
+        let margin = (self.max_timesteps - distance) / 2 + 1;
+        let left = xs.start().saturating_sub(margin);
+        let top = ys.start().saturating_sub(margin);
+        let width = grid.width().min(xs.end() + margin + 1) - left;
+        let height = grid.height().min(ys.end() + margin + 1) - top;
         let slot = |p: Point| (p.y - top) * width + (p.x - left);
         // Tiny searches cost less than building a distance field. Cap the
         // optional field at 4 MiB even on maps with a very large horizon.
         let mut hops = Vec::new();
         // In an open rectangle static distances would reproduce the same
         // greedy moves. Go straight to the timed search in that case.
-        let xs = agent.start.x.min(agent.goal.x)..=agent.start.x.max(agent.goal.x);
-        let mut ys = agent.start.y.min(agent.goal.y)..=agent.start.y.max(agent.goal.y);
         if (64..=1 << 20).contains(&(width * height))
             && !ys.all(|y| xs.clone().all(|x| grid.is_walkable(Point::new(x, y))))
         {
@@ -1239,28 +1241,32 @@ mod tests {
 
     #[test]
     fn starter_planner_prefers_late_turns_on_equal_length_detours() {
-        let mut grid = Grid::new(8, 8).unwrap();
-        grid.set_cell(Point::new(4, 3), Cell::Blocked).unwrap();
-        let start = Point::new(1, 3);
-        let goal = Point::new(6, 3);
+        let mut grid = Grid::new(24, 20).unwrap();
+        grid.set_cell(Point::new(10, 9), Cell::Blocked).unwrap();
+        let start = Point::new(7, 9);
+        let goal = Point::new(16, 9);
         let problem = MapfProblem {
             problem_id: "tied-detours".into(),
             grid,
             agents: vec![MapfAgent::new("alpha", start, goal)],
             objective: MapfObjective::Makespan,
         };
-        assert!(!MapfStarterPlanner::new(6).plan(&problem).is_solved());
-        let result = MapfStarterPlanner::new(7).plan(&problem);
+        assert!(!MapfStarterPlanner::new(10).plan(&problem).is_solved());
+        let result = MapfStarterPlanner::new(11).plan(&problem);
         assert_eq!(
             result.solved_plan().unwrap().agent_paths[0].positions,
             [
                 start,
-                Point::new(2, 3),
-                Point::new(3, 3),
-                Point::new(3, 2),
-                Point::new(4, 2),
-                Point::new(5, 2),
-                Point::new(5, 3),
+                Point::new(8, 9),
+                Point::new(9, 9),
+                Point::new(9, 8),
+                Point::new(10, 8),
+                Point::new(11, 8),
+                Point::new(11, 9),
+                Point::new(12, 9),
+                Point::new(13, 9),
+                Point::new(14, 9),
+                Point::new(15, 9),
                 goal
             ]
         );
