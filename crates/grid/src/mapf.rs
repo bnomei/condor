@@ -920,6 +920,7 @@ fn validate_agent_path(
         positions = &positions[..positions.len().min(hold_start + 1)];
     }
 
+    let before_cells = conflicts.len();
     for (timestep, &point) in positions.iter().enumerate() {
         match problem.grid.cell(point) {
             Some(Cell::Open) => {}
@@ -936,8 +937,16 @@ fn validate_agent_path(
         }
     }
 
+    // On open cells only a wait or a cardinal step is legal. If any cell
+    // failed, report every transition touching it after the cell errors.
+    let all_open = conflicts.len() == before_cells;
     for (transition_index, pair) in positions.windows(2).enumerate() {
-        if !problem.grid.segment_is_walkable(pair[0], pair[1]) {
+        let legal = if all_open {
+            manhattan_distance(pair[0], pair[1]) <= 1
+        } else {
+            problem.grid.segment_is_walkable(pair[0], pair[1])
+        };
+        if !legal {
             conflicts.push(MapfConflict::IllegalTransition {
                 agent_id: agent.agent_id.clone(),
                 timestep: transition_index + 1,
