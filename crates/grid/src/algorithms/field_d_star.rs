@@ -228,8 +228,7 @@ fn shortest_interpolated_path(
             pending[i / 64].offer(i, cost);
         }
     }
-    let mut columns: Vec<usize> = Vec::new();
-    let sort_depth = nodes.len().ilog2() as usize;
+    let mut columns = Vec::new();
     let mut visited_nodes = 1;
     let goal_cost = loop {
         // Only finite labels can win. Keep their original scan order because
@@ -298,11 +297,9 @@ fn shortest_interpolated_path(
         if endpoint_edge(request.goal, cell_center(from)) {
             relax(goal_index);
         }
-        // Defer the column sort until we've scanned its equivalent work. One
-        // row, one column and two binary searches must beat a center scan.
-        if nodes.len() <= grid.width() + grid.height() + 2 * sort_depth
-            || visited_nodes <= sort_depth
-        {
+        // Avoid building an index for short searches or when scanning a row
+        // and a column could already cost a full pass over the centers.
+        if visited_nodes <= 3 || nodes.len() - 2 <= grid.width() + grid.height() {
             for (i, center) in nodes.iter().enumerate().skip(2) {
                 if center.x == from.x || center.y == from.y {
                     relax(i);
@@ -311,19 +308,27 @@ fn shortest_interpolated_path(
             continue;
         }
         if columns.is_empty() {
-            columns.extend(2..nodes.len());
-            columns.sort_unstable_by_key(|&i| nodes[i].x);
+            // Centers start at index two, so zero ends every column chain.
+            columns.resize(grid.width() + nodes.len(), 0);
+            let (heads, links) = columns.split_at_mut(grid.width());
+            for (i, p) in nodes.iter().enumerate().skip(2) {
+                links[i] = heads[p.x];
+                heads[p.x] = i;
+            }
         }
-        let row = 2 + nodes[2..].partition_point(|p| p.y < from.y);
-        let column = columns.partition_point(|&i| nodes[i].x < from.x);
-        (row..nodes.len())
+        (2..current)
+            .rev()
             .take_while(|&i| nodes[i].y == from.y)
             .for_each(&mut relax);
-        columns[column..]
-            .iter()
-            .copied()
-            .take_while(|&i| nodes[i].x == from.x)
-            .for_each(relax);
+        (current + 1..nodes.len())
+            .take_while(|&i| nodes[i].y == from.y)
+            .for_each(&mut relax);
+        let (heads, links) = columns.split_at(grid.width());
+        let mut i = heads[from.x];
+        while i != 0 {
+            relax(i);
+            i = links[i];
+        }
     };
 
     // Only a finite distance can settle a node, so each non-start node
