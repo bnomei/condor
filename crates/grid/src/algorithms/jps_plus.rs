@@ -8,7 +8,7 @@
 
 use std::num::NonZeroUsize;
 
-use super::{UNSEEN, astar::AStarFrontier};
+use super::astar::AStarFrontier;
 use crate::{
     Grid, Path, Point,
     algorithms::jps_cardinal::{
@@ -194,8 +194,7 @@ fn search_with_tables(
     let initial_heuristic = manhattan_distance(request.start, request.goal);
     let mut frontier = AStarFrontier::new(start_index, initial_heuristic);
     let mut best_costs = vec![0; grid.cell_count()];
-    let mut parents = vec![UNSEEN; grid.cell_count()];
-    parents[start_index] = start_index;
+    let mut parents = vec![0; grid.cell_count()];
     let mut visited_nodes = 0usize;
     let watch = crate::search::BudgetWatch::start(request.budget);
 
@@ -228,7 +227,9 @@ fn search_with_tables(
             let Some(next_cost) = entry.cost_so_far.checked_add(edge.edge_weight) else {
                 continue;
             };
-            if parents[edge.target_index] != UNSEEN && next_cost >= best_costs[edge.target_index] {
+            // Every jump has positive weight. Only the start is reachable at zero cost.
+            let best = best_costs[edge.target_index];
+            if edge.target_index == start_index || (best != 0 && next_cost >= best) {
                 continue;
             }
             best_costs[edge.target_index] = next_cost;
@@ -239,8 +240,8 @@ fn search_with_tables(
         }
     }
 
-    if parents[goal_index] != UNSEEN {
-        let goal_cost = best_costs[goal_index];
+    let goal_cost = best_costs[goal_index];
+    if goal_cost != 0 {
         crate::search::found(
             reconstruct_jump_path(grid, &parents, start_index, goal_index, goal_cost),
             visited_nodes,
