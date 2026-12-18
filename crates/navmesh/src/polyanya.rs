@@ -9,7 +9,7 @@
 mod prepared;
 pub use prepared::{PolyanyaBuilder, PreparedPolyanya};
 
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::{cmp::Reverse, collections::BinaryHeap, num::NonZeroUsize};
 
 use condor_core::BudgetWatch;
 
@@ -170,7 +170,7 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     while let Some(Reverse((_, index))) = frontier.queue.pop() {
         watch.check(visited)?;
         visited += 1;
-        let node = frontier.nodes[index].0;
+        let node = frontier.nodes[index.slot()].0;
         if goals.binary_search(&node.cell).is_ok() {
             let points = frontier.path(index);
             if frontier.walk_corridor(mesh, index, &points) || mesh.path_is_walkable(&points) {
@@ -254,6 +254,16 @@ impl PortalIndex {
     }
 }
 
+/// One-based so an optional parent or dominance link fits in one word.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct NodeId(NonZeroUsize);
+
+impl NodeId {
+    fn slot(self) -> usize {
+        self.0.get() - 1
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Node {
     portal: usize,
@@ -261,16 +271,16 @@ struct Node {
     interval: Interval,
     root: Point2,
     cost: f64,
-    parent: Option<usize>,
+    parent: Option<NodeId>,
 }
 
 /// The arena retains parent links for reconstruction and chains all labels
 /// on each portal for dominance checks. Queue ties follow insertion order.
 struct Frontier {
     goal: Point2,
-    queue: BinaryHeap<Reverse<(u64, usize)>>,
-    nodes: Vec<(Node, Option<usize>)>,
-    heads: Vec<Option<usize>>,
+    queue: BinaryHeap<Reverse<(u64, NodeId)>>,
+    nodes: Vec<(Node, Option<NodeId>)>,
+    heads: Vec<Option<NodeId>>,
 }
 
 impl Frontier {
@@ -278,7 +288,7 @@ impl Frontier {
         let head = &mut self.heads[node.portal];
         let mut cursor = *head;
         while let Some(index) = cursor {
-            let (old, next) = &self.nodes[index];
+            let (old, next) = &self.nodes[index.slot()];
             if old.cell == node.cell
                 && old.root == node.root
                 && old.cost <= node.cost
@@ -289,23 +299,23 @@ impl Frontier {
             cursor = *next;
         }
         let (remaining, _) = node.interval.to_goal(node.root, self.goal);
-        let index = self.nodes.len();
         self.nodes.push((node, *head));
+        let index = NodeId(NonZeroUsize::new(self.nodes.len()).expect("just pushed a node"));
         *head = Some(index);
         // IEEE bits sort in numeric order for nonnegative distances.
         self.queue
             .push(Reverse(((node.cost + remaining).to_bits(), index)));
     }
 
-    fn path(&self, index: usize) -> Vec<Point2> {
-        let mut node = self.nodes[index].0;
+    fn path(&self, index: NodeId) -> Vec<Point2> {
+        let mut node = self.nodes[index.slot()].0;
         let mut points = Vec::with_capacity(4);
         points.push(self.goal);
         if let (_, Some(turn)) = node.interval.to_goal(node.root, self.goal) {
             points.push(turn);
         }
         while let Some(parent) = node.parent {
-            let previous = self.nodes[parent].0;
+            let previous = self.nodes[parent.slot()].0;
             let end = *points.last().expect("goal is present");
             if node.root != previous.root {
                 points.push(node.root);
@@ -333,12 +343,12 @@ impl Frontier {
     /// bound a segment in one convex cell. A missed or ambiguous crossing is
     /// inconclusive: the general validator also handles overlaps and chains of
     /// portals meeting at a single explicit waypoint.
-    fn walk_corridor(&self, mesh: &Navmesh, index: usize, points: &[Point2]) -> bool {
+    fn walk_corridor(&self, mesh: &Navmesh, index: NodeId, points: &[Point2]) -> bool {
         let mut leg = points.len() - 1;
         let mut until = 1.0;
         let mut cursor = Some(index);
         while let Some(id) = cursor {
-            let node = &self.nodes[id].0;
+            let node = &self.nodes[id.slot()].0;
             let portal = &mesh.portals()[node.portal];
             let before = portal.other_cell(node.cell).expect("incident portal");
             let start = points[leg - 1];
