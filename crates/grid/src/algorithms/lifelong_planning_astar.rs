@@ -34,7 +34,7 @@ pub struct LifelongPlanningAStar {
     grid: Grid,
     request: SearchRequest,
     costs: Vec<VertexCosts>,
-    queue: BinaryHeap<PriorityEntry>,
+    queue: OpenSet,
     visited_nodes: usize,
 }
 
@@ -78,7 +78,7 @@ impl LifelongPlanningAStar {
             grid: Grid::new(1, 1).expect("grid dimensions are valid"),
             request: SearchRequest::new(Point::new(0, 0), Point::new(0, 0)),
             costs: Vec::new(),
-            queue: BinaryHeap::new(),
+            queue: OpenSet::Compact(BinaryHeap::new()),
             visited_nodes: 0,
         }
     }
@@ -114,7 +114,7 @@ impl LifelongPlanningAStar {
     fn search_converged(&self, goal_idx: usize) -> bool {
         // At a consistent goal both key components equal g: its heuristic is zero.
         let VertexCosts { g, rhs } = self.costs[goal_idx];
-        rhs == g && self.queue.peek().is_none_or(|top| top.key >= [g, g])
+        rhs == g && self.queue.min_key().is_none_or(|key| key >= [g, g])
     }
 
     fn compute_shortest_path(&mut self) -> ComputeOutcome {
@@ -126,14 +126,13 @@ impl LifelongPlanningAStar {
         let mut iterations = 0usize;
 
         while !self.search_converged(goal_idx) {
-            let Some(entry) = self.queue.pop() else {
+            let Some((u_idx, queued_cost)) = self.queue.pop() else {
                 break;
             };
-            let u_idx = entry.index;
             let VertexCosts { g, rhs } = self.costs[u_idx];
             // The goal is fixed until the queue is cleared. Only min(g, rhs)
             // can change either component of a queued vertex's key.
-            if g == rhs || entry.key[1] != g.min(rhs) {
+            if g == rhs || queued_cost != g.min(rhs) {
                 continue;
             }
 
@@ -263,10 +262,7 @@ impl LifelongPlanningAStar {
             );
         }
 
-        self.queue.push(PriorityEntry {
-            index: start_idx,
-            key: priority_key(request.start, request.goal, 0.0),
-        });
+        self.queue.push(start_idx, request.start, request.goal, 0.0);
 
         let outcome = self.compute_shortest_path();
         self.finish_search(outcome)
@@ -315,50 +311,112 @@ impl GridReplanner for LifelongPlanningAStar {
     }
 }
 
-#[derive(Debug)]
-struct PriorityEntry {
+struct PriorityEntry<K> {
     index: usize,
-    key: [f64; 2],
+    key: K,
 }
 
-fn priority_key(p: Point, goal: Point, min: f64) -> [f64; 2] {
-    let heuristic = (p.x as f64 - goal.x as f64).abs() + (p.y as f64 - goal.y as f64).abs();
-    [min + heuristic, min]
+enum OpenSet {
+    Compact(BinaryHeap<PriorityEntry<u64>>),
+    Wide(BinaryHeap<PriorityEntry<u128>>),
+}
+
+impl OpenSet {
+    fn clear(&mut self) {
+        // Reuse the allocation even after widening: the same costs can
+        // force another promotion on every cold restart.
+        match self {
+            Self::Compact(heap) => heap.clear(),
+            Self::Wide(heap) => heap.clear(),
+        }
+    }
+
+    fn min_key(&self) -> Option<[f64; 2]> {
+        match self {
+            Self::Compact(heap) => heap.peek().map(|e| unpack(e.key)),
+            Self::Wide(heap) => heap.peek().map(|e| {
+                [
+                    f64::from_bits((e.key >> 64) as u64),
+                    f64::from_bits(e.key as u64),
+                ]
+            }),
+        }
+    }
+
+    fn pop(&mut self) -> Option<(usize, f64)> {
+        match self {
+            Self::Compact(heap) => heap.pop().map(|e| (e.index, unpack(e.key)[1])),
+            Self::Wide(heap) => heap.pop().map(|e| (e.index, f64::from_bits(e.key as u64))),
+        }
+    }
+
+    fn push(&mut self, index: usize, p: Point, goal: Point, min: f64) {
+        let heuristic = (p.x as f64 - goal.x as f64).abs() + (p.y as f64 - goal.y as f64).abs();
+        let f = min + heuristic;
+        if let Self::Compact(heap) = self {
+            // Both costs are integral, and min <= f.
+            if f <= u32::MAX as f64 {
+                let key = (u64::from(f as u32) << 32) | u64::from(min as u32);
+                heap.push(PriorityEntry { index, key });
+                return;
+            }
+            // Keep a single heap in the same order, including duplicates.
+            // Splitting priorities into separate heaps would reorder ties.
+            let entries = heap
+                .drain()
+                .map(|e| PriorityEntry {
+                    index: e.index,
+                    key: wide_key(unpack(e.key)),
+                })
+                .collect::<Vec<_>>();
+            *self = Self::Wide(BinaryHeap::from(entries));
+        }
+        let Self::Wide(heap) = self else {
+            unreachable!()
+        };
+        heap.push(PriorityEntry {
+            index,
+            key: wide_key([f, min]),
+        });
+    }
+}
+
+fn unpack(key: u64) -> [f64; 2] {
+    [(key >> 32) as u32 as f64, key as u32 as f64]
+}
+
+fn wide_key([f, g]: [f64; 2]) -> u128 {
+    // Nonnegative costs have no NaNs or -0, so the bit patterns preserve order.
+    (u128::from(f.to_bits()) << 64) | u128::from(g.to_bits())
 }
 
 fn enqueue_if_inconsistent(
-    queue: &mut BinaryHeap<PriorityEntry>,
+    queue: &mut OpenSet,
     index: usize,
     point: Point,
     goal: Point,
     VertexCosts { g, rhs }: VertexCosts,
 ) {
     if g != rhs {
-        queue.push(PriorityEntry {
-            index,
-            key: priority_key(point, goal, g.min(rhs)),
-        });
+        queue.push(index, point, goal, g.min(rhs));
     }
 }
 
-impl PartialEq for PriorityEntry {
+impl<K: PartialEq> PartialEq for PriorityEntry<K> {
     fn eq(&self, other: &Self) -> bool {
         self.key == other.key
     }
 }
 
-impl Eq for PriorityEntry {}
+impl<K: Eq> Eq for PriorityEntry<K> {}
 
-impl Ord for PriorityEntry {
+impl<K: Ord> Ord for PriorityEntry<K> {
     fn cmp(&self, other: &Self) -> Ordering {
-        // Costs and Manhattan distances are nonnegative, with no NaNs or -0.
-        // Their bit patterns preserve order, including exact ties in both keys.
-        let rank = |[f, g]: [f64; 2]| (u128::from(f.to_bits()) << 64) | u128::from(g.to_bits());
-        rank(other.key).cmp(&rank(self.key))
+        other.key.cmp(&self.key)
     }
 }
 
-impl PartialOrd for PriorityEntry {
+impl<K: Ord> PartialOrd for PriorityEntry<K> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
@@ -487,6 +545,28 @@ mod tests {
             recovered.as_ref().expect("valid search request").cost(),
             Some(2)
         );
+    }
+
+    #[test]
+    fn reprices_routes_straddling_the_compact_priority_limit() {
+        let mut grid = Grid::new(4, 2).unwrap();
+        let direct = Point::new(1, 0);
+        let detour = Point::new(0, 1);
+        let limit = u32::MAX as usize;
+        // The direct estimate fits exactly. The detour's cost so far fits,
+        // but adding its remaining four steps takes it over the limit.
+        grid.set_traversal_cost(direct, limit - 2).unwrap();
+        grid.set_traversal_cost(detour, limit - 3).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(3, 0));
+        let mut replanner = LifelongPlanningAStar::new();
+        let initial = replanner.initialize(&grid, request).unwrap();
+        assert_eq!(initial.cost(), Some(limit));
+        assert_eq!(initial.path().unwrap().steps()[1], direct);
+
+        replanner.update_cost(direct, limit).unwrap();
+        let repaired = replanner.replan().unwrap();
+        assert_eq!(repaired.cost(), Some(limit.saturating_add(1)));
+        assert_eq!(repaired.path().unwrap().steps()[1], detour);
     }
 
     #[test]
