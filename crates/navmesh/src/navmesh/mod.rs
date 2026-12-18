@@ -516,7 +516,7 @@ impl Navmesh {
             return false;
         }
 
-        let mut parameters = vec![0.0, 1.0];
+        let mut parameters = Vec::new();
         for cell in &self.cells {
             let Some(mut edge_start) = cell.vertices().last().copied() else {
                 continue;
@@ -527,7 +527,13 @@ impl Navmesh {
             }
         }
 
-        sort_and_dedup_parameters(&mut parameters);
+        let parameters = if parameters.is_empty() {
+            &[0.0, 1.0][..]
+        } else {
+            parameters.extend([0.0, 1.0]);
+            sort_and_dedup_parameters(&mut parameters);
+            parameters.as_slice()
+        };
 
         // Interpolation can round away from an endpoint. Only reuse exact matches.
         let mut boundary = interpolate_segment(start, end, parameters[0]);
@@ -1249,7 +1255,7 @@ fn append_intersection_parameters(
     let o2 = orientation(a_start, a_end, b_end);
     if o1.abs() > EPSILON && o2.abs() > EPSILON {
         // Neither edge vertex touches the segment line. A contact at a segment
-        // endpoint adds nothing to the initial [0, 1], so only strict crossings matter.
+        // endpoint adds nothing beyond [0, 1], so only strict crossings matter.
         if o1.is_sign_positive() == o2.is_sign_positive() {
             return;
         }
@@ -1288,7 +1294,7 @@ fn append_intersection_parameters(
             continue;
         }
         last = Some(hit);
-        // The segment already contributes both endpoints to the global list.
+        // The caller contributes both endpoints to the global list.
         if hit != 0.0 && hit != 1.0 {
             parameters.push(hit);
         }
