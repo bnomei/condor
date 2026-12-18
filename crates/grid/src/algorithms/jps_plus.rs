@@ -8,7 +8,7 @@
 
 use std::num::NonZeroUsize;
 
-use super::astar::AStarFrontier;
+use super::{astar::AStarFrontier, bfs::check_first_expansion, dijkstra::first_budget_check};
 use crate::{
     Grid, Path, Point,
     algorithms::jps_cardinal::{
@@ -194,6 +194,8 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
         );
     }
 
+    check_first_expansion(request.budget)?;
+    let check_at = first_budget_check(request.budget);
     let initial_heuristic = manhattan_distance(request.start, request.goal);
     let mut frontier = AStarFrontier::new(start_index, initial_heuristic, grid.cell_count());
     let mut best_costs = vec![0; grid.cell_count()];
@@ -210,7 +212,7 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
             break;
         }
 
-        if watch.has_limits()
+        if visited_nodes >= check_at
             && let Err(reason) = watch.check(visited_nodes)
         {
             return Err(crate::search::budget_error(reason));
@@ -297,6 +299,29 @@ fn jump_toward_goal(
 mod tests {
     use super::*;
     use crate::{AStar, JumpPointSearch, Pathfinder, SearchRequest};
+
+    #[test]
+    fn only_a_search_that_needs_to_expand_the_start_hits_the_first_limit() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let mut grid = Grid::try_from_rows(["...#."]).unwrap();
+        grid.index_reachability();
+        let prepared = JpsPlusBuilder.preprocess(&grid).unwrap();
+        let search = |x| {
+            let request = SearchRequest::new(Point::new(0, 0), Point::new(x, 0))
+                .with_budget(SearchBudget::max_expansions(1));
+            prepared.search(request)
+        };
+        assert_eq!(search(0).unwrap().cost(), Some(0));
+        assert_eq!(search(4).unwrap().stats().visited_nodes, 0);
+        assert_eq!(
+            search(1).unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 1,
+                expansions: 1,
+            })
+        );
+    }
 
     #[test]
     fn both_directions_charge_each_entered_cell_once_at_a_turn() {
