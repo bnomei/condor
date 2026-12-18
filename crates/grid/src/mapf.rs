@@ -686,8 +686,12 @@ fn validate_mapf_plan(problem: &MapfProblem, plan: &MapfPlan) -> MapfValidationR
 
     // Only structurally valid paths are known to hold still after arrival.
     let settled_at = conflicts.is_empty().then_some(metrics.makespan);
-    conflicts.extend(vertex_conflicts(plan, settled_at));
-    conflicts.extend(edge_swap_conflicts(plan, settled_at));
+    if plan.agent_paths.len() > 1
+        && !settled_at.is_some_and(|end| proven_collision_free(&problem.grid, plan, end))
+    {
+        conflicts.extend(vertex_conflicts(plan, settled_at));
+        conflicts.extend(edge_swap_conflicts(plan, settled_at));
+    }
 
     let valid = conflicts.is_empty();
     MapfValidationReport {
@@ -803,11 +807,37 @@ fn validate_agent_path(
     first_arrival
 }
 
+// A structurally valid path is nonempty, in bounds and holds its last cell.
+// On a possible collision, let the reporting passes enumerate every conflict
+// in their original order, including repeated collisions after arrival.
+fn proven_collision_free(grid: &Grid, plan: &MapfPlan, end: usize) -> bool {
+    // Cap both scratch space and clearing work at 64 bytes per path.
+    if grid.cell_count() > plan.agent_paths.len().saturating_mul(64) {
+        return false;
+    }
+    let index = |p: Point| p.y * grid.width() + p.x;
+    // All possible sources of a move into one cell are within a 3x3
+    // neighborhood. Two bits per coordinate distinguish them exactly.
+    let source = |p: Point| 1 + (p.x as u8 & 3) + ((p.y as u8 & 3) << 2);
+    let mut arrivals = vec![0; grid.cell_count()];
+    for t in 0..=end {
+        arrivals.fill(0);
+        for path in &plan.agent_paths {
+            let last = path.positions.len() - 1;
+            let from = path.positions[t.saturating_sub(1).min(last)];
+            let to = path.positions[t.min(last)];
+            // A previous move ended here, or traversed this edge in reverse.
+            if arrivals[index(to)] != 0 || arrivals[index(from)] == source(to) {
+                return false;
+            }
+            arrivals[index(to)] = source(from);
+        }
+    }
+    true
+}
+
 fn vertex_conflicts(plan: &MapfPlan, settled_at: Option<usize>) -> Vec<MapfConflict> {
     let mut conflicts = Vec::new();
-    if plan.agent_paths.len() < 2 {
-        return conflicts;
-    }
     let mut occupancy = Vec::with_capacity(plan.agent_paths.len());
     let horizon = plan
         .agent_paths
@@ -926,6 +956,35 @@ mod tests {
                 collision(1, left, ["a", "b"]),
                 collision(1, right, ["y", "z"]),
             ]
+        );
+    }
+
+    #[test]
+    fn validation_reports_a_swap_on_the_last_move_across_a_cell_tag_boundary() {
+        let left = Point::new(3, 4);
+        let right = Point::new(4, 4);
+        let problem = MapfProblem {
+            problem_id: "late-swap".into(),
+            grid: Grid::new(5, 5).unwrap(),
+            agents: vec![
+                MapfAgent::new("a", left, right),
+                MapfAgent::new("b", right, left),
+            ],
+            objective: MapfObjective::Makespan,
+        };
+        let plan = MapfPlan::new(vec![
+            MapfAgentPath::new("b", vec![right, right, left]),
+            MapfAgentPath::new("a", vec![left, left, right]),
+        ]);
+        assert_eq!(
+            problem.validate_plan(&plan).conflicts,
+            [MapfConflict::EdgeSwap {
+                timestep: 2,
+                from: right,
+                to: left,
+                agent_a: "b".into(),
+                agent_b: "a".into(),
+            }]
         );
     }
 
