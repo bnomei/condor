@@ -30,7 +30,7 @@ use crate::{
 /// heap. Backing engine for [`super::d_star_lite::DStarLite`]. Incomplete compute
 /// (iteration cap) forces a cold re-initialize — never reconstructs from non-converged state.
 pub struct LifelongPlanningAStar {
-    initialized: bool,
+    state: SearchState,
     grid: Grid,
     request: SearchRequest,
     /// g-values as f64 for LPA* keys (typical grid costs stay exact below 2^53).
@@ -38,6 +38,15 @@ pub struct LifelongPlanningAStar {
     rhs_costs: Vec<f64>,
     queue: BinaryHeap<PriorityEntry>,
     visited_nodes: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SearchState {
+    Uninitialized,
+    Active,
+    /// A cold search drained the queue without reaching the goal. Until the
+    /// next edit, repeating that search would return the same visit count.
+    Disconnected,
 }
 
 /// Result of the main LPA* compute loop.
@@ -60,7 +69,7 @@ impl LifelongPlanningAStar {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            initialized: false,
+            state: SearchState::Uninitialized,
             grid: Grid::new(1, 1).expect("grid dimensions are valid"),
             request: SearchRequest::new(Point::new(0, 0), Point::new(0, 0)),
             g_costs: Vec::new(),
@@ -70,15 +79,11 @@ impl LifelongPlanningAStar {
         }
     }
 
-    fn search_state_is_ready(&self) -> bool {
-        let cell_count = self.grid.cell_count();
-        self.g_costs.len() == cell_count && self.rhs_costs.len() == cell_count
-    }
-
     fn update_neighborhood(&mut self, point: Point) {
-        if !self.search_state_is_ready() {
+        if self.state == SearchState::Uninitialized {
             return;
         }
+        self.state = SearchState::Active;
         let mut refresh = |p: Point, idx: usize| {
             let rhs = match self.grid.traversal_cost(p) {
                 None => f64::INFINITY,
@@ -115,9 +120,6 @@ impl LifelongPlanningAStar {
     }
 
     fn compute_shortest_path(&mut self) -> ComputeOutcome {
-        if !self.search_state_is_ready() {
-            return ComputeOutcome::Converged;
-        }
         let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
             return ComputeOutcome::Converged;
         };
@@ -176,22 +178,17 @@ impl LifelongPlanningAStar {
     }
 
     fn finish_search(&mut self, outcome: ComputeOutcome) -> SearchResult {
-        if !self.initialized {
-            return crate::search::not_found(self.visited_nodes);
-        }
         crate::search::validate_request(&self.grid, self.request)?;
         let Some(goal_idx) = self.grid.index_of(self.request.goal) else {
             unreachable!("validated goal has a grid index");
         };
-        if !self.search_state_is_ready() {
-            return crate::search::not_found(self.visited_nodes);
-        }
 
         if outcome == ComputeOutcome::HitIterationCap || !self.search_converged(goal_idx) {
             return crate::search::not_found(self.visited_nodes);
         }
 
         if self.g_costs[goal_idx] == f64::INFINITY {
+            self.state = SearchState::Disconnected;
             return crate::search::not_found(self.visited_nodes);
         }
 
@@ -203,13 +200,6 @@ impl LifelongPlanningAStar {
     }
 
     fn reconstruct_path(&self) -> Option<Path> {
-        if !self.search_state_is_ready() {
-            return None;
-        }
-        if !self.grid.is_walkable(self.request.start) || !self.grid.is_walkable(self.request.goal) {
-            return None;
-        }
-
         let mut current = self.request.goal;
         let mut steps = vec![current];
         let mut checkpoint = current;
@@ -252,6 +242,7 @@ impl LifelongPlanningAStar {
 
     fn cold_start(&mut self) -> SearchResult {
         let request = self.request;
+        self.state = SearchState::Active;
         self.queue.clear();
         self.visited_nodes = 0;
 
@@ -294,7 +285,6 @@ impl GridReplanner for LifelongPlanningAStar {
 
     fn initialize(&mut self, grid: &Grid, request: SearchRequest) -> SearchResult {
         crate::search::validate_request(grid, request)?;
-        self.initialized = true;
         self.grid = grid.clone();
         self.request = request;
         self.cold_start()
@@ -314,8 +304,10 @@ impl GridReplanner for LifelongPlanningAStar {
     }
 
     fn replan(&mut self) -> SearchResult {
-        if !self.initialized {
-            return crate::search::not_found(0);
+        match self.state {
+            SearchState::Uninitialized => return crate::search::not_found(0),
+            SearchState::Disconnected => return crate::search::not_found(self.visited_nodes),
+            SearchState::Active => {}
         }
         self.visited_nodes = 0;
         let outcome = self.compute_shortest_path();
@@ -398,6 +390,10 @@ mod tests {
         replanner.update_cell(Point::new(1, 0), Cell::Blocked);
         let repaired = replanner.replan();
         assert!(!repaired.as_ref().expect("valid search request").is_found());
+        assert_eq!(replanner.replan(), repaired);
+
+        replanner.update_cell(Point::new(1, 0), Cell::Open);
+        assert_eq!(replanner.replan().unwrap().cost(), Some(2));
     }
 
     #[test]
