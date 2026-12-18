@@ -6,7 +6,7 @@
 //! Prefer [`super::astar::AStar`] as the general weighted default, or
 //! [`super::jps_plus::JpsPlusBuilder`] when a static map justifies preprocessing.
 
-use super::{UNSEEN, astar::AStarFrontier};
+use super::astar::AStarFrontier;
 use crate::{
     algorithms::jps_cardinal::{
         Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
@@ -159,9 +159,18 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 
     let initial_heuristic = manhattan_distance(request.start, request.goal);
     let mut frontier = AStarFrontier::new(start_index, initial_heuristic, grid.cell_count());
-    let mut best_costs = vec![0; grid.cell_count()];
-    let mut parents = vec![UNSEEN; grid.cell_count()];
-    parents[start_index] = start_index;
+    // Zero both tables together unless their combined size exceeds Vec's
+    // single-allocation limit, which can happen on 32-bit targets.
+    let count = grid.cell_count();
+    let (mut records, mut separate_parents);
+    let (best_costs, parents) = if std::alloc::Layout::array::<[usize; 2]>(count).is_ok() {
+        records = vec![0; count * 2];
+        records.split_at_mut(count)
+    } else {
+        records = vec![0; count];
+        separate_parents = vec![0; count];
+        (records.as_mut_slice(), separate_parents.as_mut_slice())
+    };
     let mut visited_nodes = 0usize;
     let watch = crate::search::BudgetWatch::start(request.budget);
 
@@ -238,9 +247,9 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             let Some(next_cost) = entry.cost_so_far.checked_add(scan_stop.edge_weight) else {
                 continue;
             };
-            if parents[scan_stop.target_index] != UNSEEN
-                && next_cost >= best_costs[scan_stop.target_index]
-            {
+            // Every jump has positive weight. Only the start is reachable at zero cost.
+            let best = best_costs[scan_stop.target_index];
+            if scan_stop.target_index == start_index || (best != 0 && next_cost >= best) {
                 continue;
             }
 
@@ -257,10 +266,10 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         }
     }
 
-    let result = if parents[goal_index] != UNSEEN {
-        let goal_cost = best_costs[goal_index];
+    let goal_cost = best_costs[goal_index];
+    let result = if goal_cost != 0 {
         crate::search::found(
-            reconstruct_jump_path(grid, &parents, start_index, goal_index, goal_cost),
+            reconstruct_jump_path(grid, parents, start_index, goal_index, goal_cost),
             visited_nodes,
         )
     } else {
