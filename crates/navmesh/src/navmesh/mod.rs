@@ -149,7 +149,7 @@ pub enum DynamicNavmeshError {
     },
 }
 pub(crate) const EPSILON: f64 = 1e-9;
-const ENDPOINT_PROBE_PARAMETER: f64 = 1e-6;
+pub(crate) const ENDPOINT_PROBE_PARAMETER: f64 = 1e-6;
 
 /// One convex walkable polygon in a navmesh, keyed by a stable `cell_id`.
 ///
@@ -251,6 +251,32 @@ impl NavmeshCell {
             point_on_segment(start, edge_start, edge_end)
                 && point_on_segment(end, edge_start, edge_end)
         })
+    }
+
+    /// Use the cell edge in the same direction as the segment validator. A
+    /// shorter portal on that edge can round to a different crossing point.
+    #[cfg(feature = "polyanya")]
+    pub(crate) fn portal_crossing(
+        &self,
+        start: Point2,
+        end: Point2,
+        portal: &NavmeshPortal,
+    ) -> Option<f64> {
+        let (a, b) = polygon_edges(&self.vertices).find(|&(a, b)| {
+            point_on_segment(portal.start, a, b) && point_on_segment(portal.end, a, b)
+        })?;
+        let from = orientation(a, b, start);
+        let to = orientation(a, b, end);
+        if from.abs() <= EPSILON
+            || to.abs() <= EPSILON
+            || from.is_sign_positive() == to.is_sign_positive()
+        {
+            return None;
+        }
+        let t = proper_intersection_parameter(start, end, a, b)?;
+        let point = interpolate_segment(start, end, t);
+        (point_on_segment(point, portal.start, portal.end) && point_on_segment(point, a, b))
+            .then_some(t)
     }
 }
 

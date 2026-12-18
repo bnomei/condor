@@ -614,6 +614,50 @@ fn polyanya_preserves_portals_smaller_than_one_f32_step() {
     assert_eq!(result.path().unwrap().points(), &[start, corner, goal]);
 }
 
+#[test]
+fn polyanya_checks_partial_portals_against_their_slanted_cell_edges() {
+    for scale in [1.0, 100_000.0] {
+        let p = |x: f64, y: f64| Point2::new((x + y / 4.0) * scale, (y - x / 4.0) * scale);
+        let cells = (0..3)
+            .map(|i| {
+                let x = f64::from(i);
+                let mut ring = vec![p(x, 0.), p(x, 1.), p(x + 1., 1.), p(x + 1., 0.)];
+                if i < 2 {
+                    ring.reverse();
+                }
+                NavmeshCell::new(i.to_string(), ring)
+            })
+            .collect();
+        let mesh = Navmesh::new(
+            cells,
+            vec![
+                NavmeshPortal {
+                    left_cell: 0,
+                    right_cell: 1,
+                    start: p(1., 0.),
+                    end: p(1., 0.6875),
+                },
+                NavmeshPortal {
+                    left_cell: 1,
+                    right_cell: 2,
+                    start: p(2., 0.4375),
+                    end: p(2., 0.5),
+                },
+            ],
+        );
+        mesh.validate().unwrap();
+        let query = NavmeshQuery::new(p(0.8, 0.58), p(2.75, 0.17));
+        let result = Polyanya.search(&mesh, query).unwrap();
+        // At large scales, rounding the crossing against just the opening
+        // can admit a route the cell-edge predicate rejects.
+        if let Some(path) = result.path() {
+            assert!(mesh.path_is_walkable(path.points()));
+        } else {
+            assert!(!mesh.path_is_walkable(&[query.start, mesh.portals()[1].start, query.goal]));
+        }
+    }
+}
+
 fn two_cell_mesh() -> (Navmesh, NavmeshQuery) {
     let mesh = Navmesh::new(
         vec![

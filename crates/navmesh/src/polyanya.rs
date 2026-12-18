@@ -14,8 +14,8 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 use condor_core::BudgetWatch;
 
 use crate::navmesh::{
-    interpolate_segment, orientation, point_on_segment, points_equal, search_found,
-    search_not_found,
+    ENDPOINT_PROBE_PARAMETER, EPSILON, interpolate_segment, orientation, point_on_segment,
+    points_equal, search_found, search_not_found,
 };
 use crate::{
     Navmesh, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, NavmeshQueryResult,
@@ -137,7 +137,7 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
         let node = frontier.nodes[index].0;
         if mesh.cells()[node.cell].contains_point_inclusive(goal) {
             let points = frontier.path(index);
-            if mesh.path_is_walkable(&points) {
+            if frontier.walk_corridor(mesh, index, &points) || mesh.path_is_walkable(&points) {
                 return search_found(
                     PolygonPath::from_points(points).expect("start is present"),
                     visited,
@@ -291,6 +291,63 @@ impl Frontier {
         points.push(node.root);
         points.reverse();
         points
+    }
+
+    /// Walk the actual openings backwards from the goal. Consecutive crossings
+    /// bound a segment in one convex cell. A missed or ambiguous crossing is
+    /// inconclusive: the general validator also handles overlaps and chains of
+    /// portals meeting at a single explicit waypoint.
+    fn walk_corridor(&self, mesh: &Navmesh, index: usize, points: &[Point2]) -> bool {
+        let mut leg = points.len() - 1;
+        let mut until = 1.0;
+        let mut cursor = Some(index);
+        while let Some(id) = cursor {
+            let node = &self.nodes[id].0;
+            let portal = &mesh.portals()[node.portal];
+            let before = portal.other_cell(node.cell).expect("incident portal");
+            let start = points[leg - 1];
+            let end = points[leg];
+            if leg > 1 && (start == portal.start || start == portal.end) {
+                let incoming =
+                    interpolate_segment(points[leg - 2], start, 1.0 - ENDPOINT_PROBE_PARAMETER);
+                let outgoing = interpolate_segment(start, end, ENDPOINT_PROBE_PARAMETER);
+                if !mesh.cells()[before].contains_point_inclusive(incoming)
+                    || !mesh.cells()[node.cell].contains_point_inclusive(outgoing)
+                {
+                    return false;
+                }
+                leg -= 1;
+                until = 1.0;
+            } else {
+                let a = orientation(start, end, portal.start);
+                let b = orientation(start, end, portal.end);
+                if a.abs() <= EPSILON
+                    || b.abs() <= EPSILON
+                    || a.is_sign_positive() == b.is_sign_positive()
+                {
+                    return false;
+                }
+                let Some(exit) = mesh.cells()[before].portal_crossing(start, end, portal) else {
+                    return false;
+                };
+                let Some(entry) = mesh.cells()[node.cell].portal_crossing(start, end, portal)
+                else {
+                    return false;
+                };
+                if (entry - exit).abs() > EPSILON
+                    || exit <= ENDPOINT_PROBE_PARAMETER
+                    || entry >= until - ENDPOINT_PROBE_PARAMETER
+                    || (until == 1.0
+                        && !mesh.cells()[node.cell]
+                            .contains_point_inclusive(interpolate_segment(start, end, 1.0)))
+                {
+                    return false;
+                }
+                until = exit;
+            }
+            cursor = node.parent;
+        }
+        leg == 1
     }
 }
 
