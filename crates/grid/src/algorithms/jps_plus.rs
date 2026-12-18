@@ -45,7 +45,7 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
     }
 
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, PreprocessedGridBuildError> {
-        let mut jumps = vec![None; grid.cell_count() * 4];
+        let mut jumps = vec![[None; 4]; grid.cell_count()];
 
         for y in 0..grid.height() {
             for x in 0..grid.width() {
@@ -68,16 +68,16 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
                     } else {
                         (Direction::Up, Direction::Down, grid.width())
                     };
-                    jumps[index * 4 + ahead as usize] = Some(step);
-                    jumps[(index + stride) * 4 + back as usize] =
-                        jumps[index * 4 + back as usize].and_then(|tail| tail.prepend(weight));
+                    jumps[index][ahead as usize] = Some(step);
+                    jumps[index + stride][back as usize] =
+                        jumps[index][back as usize].and_then(|tail| tail.prepend(weight));
                     continue;
                 }
                 if right {
-                    jumps[(index + 1) * 4 + Direction::Left as usize] = Some(step);
+                    jumps[index + 1][Direction::Left as usize] = Some(step);
                 }
                 if down {
-                    jumps[(index + grid.width()) * 4 + Direction::Up as usize] = Some(step);
+                    jumps[index + grid.width()][Direction::Up as usize] = Some(step);
                 }
                 // Finish each corridor once, back to and including its near stop.
                 let mut finish = |direction: Direction, stride: usize| {
@@ -85,7 +85,7 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
                     let mut from = index;
                     loop {
                         from -= stride;
-                        let slot = &mut jumps[from * 4 + direction as usize];
+                        let slot = &mut jumps[from][direction as usize];
                         let Some(pending) = std::mem::replace(slot, edge) else {
                             break;
                         };
@@ -116,8 +116,8 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
 #[derive(Debug, Clone)]
 pub struct PreparedJpsPlus {
     grid: Grid,
-    /// `jumps[index * 4 + dir]` = jump stop from this cell in that direction.
-    jumps: Vec<Option<JumpEdge>>,
+    /// Each cell stores its jump stops in `Direction::ALL` order.
+    jumps: Vec<[Option<JumpEdge>; 4]>,
     metadata: PreprocessedGridMetadata,
 }
 
@@ -166,7 +166,7 @@ impl JumpEdge {
 
 fn search_with_tables(
     grid: &Grid,
-    jumps: &[Option<JumpEdge>],
+    jumps: &[[Option<JumpEdge>; 4]],
     request: SearchRequest,
 ) -> SearchResult {
     let Some(start_index) = grid.index_of(request.start) else {
@@ -211,20 +211,19 @@ fn search_with_tables(
         }
 
         let before_goal = entry.index < goal_index;
-        for direction in Direction::ALL {
+        let edges = &jumps[entry.index];
+        for (direction, &precomputed) in Direction::ALL.into_iter().zip(edges) {
             // Only a jump crossing the goal's row-major index can pass through it.
             // A missing jump may still have a valid prefix if the full cost overflowed.
-            let edge = match jumps[entry.index * 4 + direction as usize] {
+            let edge = match precomputed {
                 Some(edge)
                     if (edge.target_index < goal_index) == before_goal
                         || edge.target_index == goal_index =>
                 {
                     Some(edge)
                 }
-                precomputed => {
-                    jump_toward_goal(grid, entry.index, direction, request.goal, goal_index)
-                        .or(precomputed)
-                }
+                _ => jump_toward_goal(grid, entry.index, direction, request.goal, goal_index)
+                    .or(precomputed),
             };
             let Some(edge) = edge else { continue };
             let Some(next_cost) = entry.cost_so_far.checked_add(edge.edge_weight.get()) else {
