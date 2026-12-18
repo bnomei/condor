@@ -221,68 +221,78 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                 (false, false) => Direction::Down,
             })
         };
-        for direction in Direction::ALL {
-            if reverse == Some(direction) {
-                continue;
-            }
-            if TRACK_DIAGNOSTICS {
-                diagnostics.scan_attempts += 1;
-            }
-
-            let Some(scan_stop) = jump_in_direction(grid, current, direction, request.goal) else {
+        // Keep the axis and stride constant throughout each scan.
+        let mut scan = {
+            #[inline(always)]
+            |direction| {
+                if reverse == Some(direction) {
+                    return;
+                }
                 if TRACK_DIAGNOSTICS {
-                    diagnostics.blocked_scans += 1;
-                }
-                continue;
-            };
-
-            if TRACK_DIAGNOSTICS {
-                let length = manhattan_distance(current, scan_stop.target);
-                diagnostics.successful_scans += 1;
-                diagnostics.total_jump_length += length;
-                diagnostics.max_jump_length = diagnostics.max_jump_length.max(length);
-                match length {
-                    0 => {}
-                    1 => diagnostics.jump_length_1_stops += 1,
-                    2..=4 => diagnostics.jump_length_2_to_4_stops += 1,
-                    _ => diagnostics.jump_length_5_plus_stops += 1,
+                    diagnostics.scan_attempts += 1;
                 }
 
-                if scan_stop.target_index == goal_index {
-                    diagnostics.goal_stops += 1;
-                } else {
-                    match classify_point_kind(grid, scan_stop.target) {
-                        PointKind::Branch => diagnostics.branch_stops += 1,
-                        PointKind::ElbowTurn => diagnostics.elbow_turn_stops += 1,
-                        PointKind::DeadEnd => diagnostics.dead_end_stops += 1,
-                        PointKind::StraightCorridor => {
-                            unreachable!("rays cross straight corridors")
+                let Some(scan_stop) = jump_in_direction(grid, current, direction, request.goal)
+                else {
+                    if TRACK_DIAGNOSTICS {
+                        diagnostics.blocked_scans += 1;
+                    }
+                    return;
+                };
+
+                if TRACK_DIAGNOSTICS {
+                    let length = manhattan_distance(current, scan_stop.target);
+                    diagnostics.successful_scans += 1;
+                    diagnostics.total_jump_length += length;
+                    diagnostics.max_jump_length = diagnostics.max_jump_length.max(length);
+                    match length {
+                        0 => {}
+                        1 => diagnostics.jump_length_1_stops += 1,
+                        2..=4 => diagnostics.jump_length_2_to_4_stops += 1,
+                        _ => diagnostics.jump_length_5_plus_stops += 1,
+                    }
+
+                    if scan_stop.target_index == goal_index {
+                        diagnostics.goal_stops += 1;
+                    } else {
+                        match classify_point_kind(grid, scan_stop.target) {
+                            PointKind::Branch => diagnostics.branch_stops += 1,
+                            PointKind::ElbowTurn => diagnostics.elbow_turn_stops += 1,
+                            PointKind::DeadEnd => diagnostics.dead_end_stops += 1,
+                            PointKind::StraightCorridor => {
+                                unreachable!("rays cross straight corridors")
+                            }
                         }
                     }
+                    diagnostics.relaxation_attempts += 1;
                 }
-                diagnostics.relaxation_attempts += 1;
-            }
 
-            let Some(next_cost) = entry.cost_so_far.checked_add(scan_stop.edge_weight) else {
-                continue;
-            };
-            // Every jump has positive weight. Only the start is reachable at zero cost.
-            let best = best_costs[scan_stop.target_index];
-            if scan_stop.target_index == start_index || (best != 0 && next_cost >= best) {
-                continue;
-            }
+                let Some(next_cost) = entry.cost_so_far.checked_add(scan_stop.edge_weight) else {
+                    return;
+                };
+                // Every jump has positive weight. Only the start is reachable at zero cost.
+                let best = best_costs[scan_stop.target_index];
+                if scan_stop.target_index == start_index || (best != 0 && next_cost >= best) {
+                    return;
+                }
 
-            best_costs[scan_stop.target_index] = next_cost;
-            parents[scan_stop.target_index] = entry.index;
-            let heuristic_cost = manhattan_distance(scan_stop.target, request.goal);
-            frontier.push_successor(entry, scan_stop.target_index, next_cost, heuristic_cost);
+                best_costs[scan_stop.target_index] = next_cost;
+                parents[scan_stop.target_index] = entry.index;
+                let heuristic_cost = manhattan_distance(scan_stop.target, request.goal);
+                frontier.push_successor(entry, scan_stop.target_index, next_cost, heuristic_cost);
 
-            if TRACK_DIAGNOSTICS {
-                diagnostics.relaxations_accepted += 1;
-                diagnostics.frontier_pushes += 1;
-                diagnostics.peak_frontier_len = diagnostics.peak_frontier_len.max(frontier.len());
+                if TRACK_DIAGNOSTICS {
+                    diagnostics.relaxations_accepted += 1;
+                    diagnostics.frontier_pushes += 1;
+                    diagnostics.peak_frontier_len =
+                        diagnostics.peak_frontier_len.max(frontier.len());
+                }
             }
-        }
+        };
+        scan(Direction::Left);
+        scan(Direction::Right);
+        scan(Direction::Up);
+        scan(Direction::Down);
     }
 
     let goal_cost = best_costs[goal_index];
