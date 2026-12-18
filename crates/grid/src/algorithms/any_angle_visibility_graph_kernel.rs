@@ -432,17 +432,6 @@ pub(crate) fn elide_collinear_points(grid: &Grid, points: &mut Vec<Point2>) {
     elide_collinear_with_predicate(grid, points, segment_is_legal);
 }
 
-/// Sorts by `(x, y)` then removes approximately-equal consecutive duplicates.
-pub(crate) fn dedup_points(points: &mut Vec<Point2>) {
-    points.sort_by(|left, right| {
-        left.x
-            .partial_cmp(&right.x)
-            .unwrap_or(Ordering::Equal)
-            .then_with(|| left.y.partial_cmp(&right.y).unwrap_or(Ordering::Equal))
-    });
-    points.dedup_by(|left, right| points_equal(*left, *right));
-}
-
 /// Approximate equality of two continuous vertices (shared any-angle tolerance).
 #[must_use]
 pub(crate) fn points_equal(left: Point2, right: Point2) -> bool {

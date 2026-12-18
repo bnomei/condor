@@ -6,8 +6,6 @@
 //! helper wraps the sampling predicate). Retained-vertex sets are deliberately
 //! conservative until corner-only optimality is fully proven.
 
-use std::cmp::Ordering;
-
 use crate::{
     Grid, Point,
     any_angle::{AnyAnglePath, AnyAnglePathBuildError},
@@ -173,35 +171,25 @@ pub fn retain_as_corner(grid: &Grid, vx: i32, vy: i32) -> bool {
 
 /// Grid vertices retained by the corner-visibility oracle.
 ///
-/// Turning corners and boundary-edge endpoints are always retained. Every
-/// in-bounds grid vertex is also included until corner-only optimality is
-/// proven by the owning oracle tests.
+/// Emit all grid vertices in `(x, y)` order, including every turning corner,
+/// boundary endpoint and canonical query endpoint. This order breaks ties in
+/// the visibility graph, so it deliberately differs from cell storage order.
 #[must_use]
 pub fn retained_visibility_vertices(grid: &Grid) -> Vec<Point2> {
-    let mut vertices = retained_turning_corners(grid);
-    for edge in extract_boundary_edges(grid) {
-        vertices.push(edge.start);
-        vertices.push(edge.end);
-    }
-    for vy in 0..=grid.height() {
-        for vx in 0..=grid.width() {
+    let mut vertices = Vec::with_capacity((grid.width() + 1) * (grid.height() + 1));
+    for vx in 0..=grid.width() {
+        for vy in 0..=grid.height() {
             vertices.push(Point2::new(vx as f64, vy as f64));
         }
     }
-    dedup_vertices(&mut vertices);
+    // Only enormous coordinates can merge neighboring integer vertices.
+    let extent = grid.width().max(grid.height()) as f64;
+    if approximately_equal(extent, extent - 1.0) {
+        vertices.dedup_by(|left, right| {
+            approximately_equal(left.x, right.x) && approximately_equal(left.y, right.y)
+        });
+    }
     vertices
-}
-
-fn dedup_vertices(vertices: &mut Vec<Point2>) {
-    vertices.sort_by(|left, right| {
-        left.x
-            .partial_cmp(&right.x)
-            .unwrap_or(Ordering::Equal)
-            .then_with(|| left.y.partial_cmp(&right.y).unwrap_or(Ordering::Equal))
-    });
-    vertices.dedup_by(|left, right| {
-        approximately_equal(left.x, right.x) && approximately_equal(left.y, right.y)
-    });
 }
 
 /// Whether the neighbor across a blocked-cell side is open or outside the grid.
@@ -252,20 +240,6 @@ pub fn extract_boundary_edges(grid: &Grid) -> Vec<BoundaryEdge> {
         }
     }
     edges
-}
-
-/// Collects retained turning corners for the visibility graph.
-#[must_use]
-pub fn retained_turning_corners(grid: &Grid) -> Vec<Point2> {
-    let mut corners = Vec::new();
-    for vy in 0..=grid.height() as i32 {
-        for vx in 0..=grid.width() as i32 {
-            if retain_as_corner(grid, vx, vy) {
-                corners.push(Point2::new(vx as f64, vy as f64));
-            }
-        }
-    }
-    corners
 }
 
 /// Authority no-corner-cut LOS: segment is legal iff it avoids blocked interiors and pinch diagonals.

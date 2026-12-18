@@ -9,9 +9,8 @@ use crate::{
     Grid,
     algorithms::any_angle_visibility_graph_kernel::{
         DijkstraSearchStats, VisibilityGraphBuildStats, build_corner_adjacency,
-        build_visibility_adjacency, dedup_points, elide_collinear_points,
-        elide_collinear_with_predicate, node_index, path_endpoints_match_request, reconstruct_path,
-        run_dijkstra,
+        build_visibility_adjacency, elide_collinear_points, elide_collinear_with_predicate,
+        node_index, path_endpoints_match_request, reconstruct_path, run_dijkstra,
     },
     any_angle::geometry::{
         approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
@@ -135,15 +134,12 @@ impl AnyAngleVisibilityGraphOracle {
         }
 
         let boundary_edges = extract_boundary_edges(grid).len();
-        let mut nodes = retained_visibility_vertices(grid);
+        let nodes = retained_visibility_vertices(grid);
         let mut diagnostics = AnyAngleOracleDiagnostics {
             boundary_edges,
             retained_corners: nodes.len(),
             ..AnyAngleOracleDiagnostics::default()
         };
-        nodes.push(request.start);
-        nodes.push(request.goal);
-        dedup_points(&mut nodes);
 
         let mut build_stats = VisibilityGraphBuildStats::default();
         let adjacency = build_corner_adjacency(grid, &nodes, boundary_edges, &mut build_stats);
