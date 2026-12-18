@@ -219,10 +219,11 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             };
 
             if TRACK_DIAGNOSTICS {
+                let length = manhattan_distance(current, scan_stop.target);
                 diagnostics.successful_scans += 1;
-                diagnostics.total_jump_length += scan_stop.edge_cost;
-                diagnostics.max_jump_length = diagnostics.max_jump_length.max(scan_stop.edge_cost);
-                match scan_stop.edge_cost {
+                diagnostics.total_jump_length += length;
+                diagnostics.max_jump_length = diagnostics.max_jump_length.max(length);
+                match length {
                     0 => {}
                     1 => diagnostics.jump_length_1_stops += 1,
                     2..=4 => diagnostics.jump_length_2_to_4_stops += 1,
@@ -286,7 +287,6 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 struct ScanStop {
     target: Point,
     target_index: usize,
-    edge_cost: usize,
     edge_weight: usize,
 }
 
@@ -299,12 +299,10 @@ fn jump_in_direction(
     goal: Point,
 ) -> Option<ScanStop> {
     let mut point = start;
-    let mut edge_cost = 0usize;
     let mut edge_weight = 0usize;
 
     while let Some((next_point, weight)) = step(grid, point, direction) {
         point = next_point;
-        edge_cost = edge_cost.checked_add(1)?;
         edge_weight = edge_weight.checked_add(weight)?;
 
         // The cell behind is open. With no side exit, the next step either
@@ -323,10 +321,9 @@ fn jump_in_direction(
             break;
         }
     }
-    (edge_cost != 0).then_some(ScanStop {
+    (edge_weight != 0).then_some(ScanStop {
         target: point,
         target_index: grid.index_of(point)?,
-        edge_cost,
         edge_weight,
     })
 }
@@ -617,7 +614,8 @@ mod tests {
 
     #[test]
     fn inspection_tracks_branch_and_jump_length_metrics() {
-        let grid = Grid::new(8, 1).expect("grid dimensions are valid");
+        let mut grid = Grid::new(8, 1).expect("grid dimensions are valid");
+        grid.set_traversal_cost(Point::new(3, 0), 5).unwrap();
 
         let inspection = JumpPointSearch.inspect(
             &grid,
@@ -637,13 +635,14 @@ mod tests {
                 .as_ref()
                 .expect("valid search request")
                 .cost(),
-            Some(7)
+            Some(11)
         );
         assert_eq!(inspection.diagnostics.frontier_pushes, 2);
         assert_eq!(inspection.diagnostics.frontier_pops, 2);
         assert_eq!(inspection.diagnostics.successful_scans, 1);
         assert_eq!(inspection.diagnostics.goal_stops, 1);
         assert_eq!(inspection.diagnostics.jump_length_5_plus_stops, 1);
+        assert_eq!(inspection.diagnostics.total_jump_length, 7);
         assert_eq!(inspection.diagnostics.max_jump_length, 7);
     }
 
