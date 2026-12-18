@@ -236,21 +236,38 @@ impl PreparedFlowField {
         if !self.grid.is_walkable(start) {
             return Err(GridSearchError::InvalidStart { point: start });
         }
-        let width = self.grid.width();
-        let mut index = start.y * width + start.x;
-        let Some(distance) = self.integration[index] else {
+        let Some(distance) = self.integration_at(start) else {
             return crate::search::not_found(0);
         };
 
         // Every stored edge descends one layer in this immutable field. A
         // truncated walk only needs the reached cell, not the path prefix.
         let distance = distance as usize;
-        let mut steps = (distance <= max_steps).then(|| Vec::with_capacity(distance + 1));
+        let walk = self.walk_from(start);
+        if distance > max_steps {
+            return Err(GridSearchError::StepLimitReached {
+                max_steps,
+                reached: walk.take(max_steps).last().unwrap_or(start),
+            });
+        }
+        let mut steps = Vec::with_capacity(distance + 1);
+        steps.push(start);
+        steps.extend(walk.take(distance));
+        let reached = *steps.last().expect("flow paths always contain their start");
+        if reached != self.goal {
+            return Err(GridSearchError::StepLimitReached { max_steps, reached });
+        }
+        crate::search::found(
+            Path::from_steps(steps).expect("flow paths always contain their start"),
+            distance + 1,
+        )
+    }
+
+    fn walk_from(&self, start: Point) -> impl Iterator<Item = Point> {
+        let width = self.grid.width();
+        let mut index = start.y * width + start.x;
         let mut current = start;
-        for _ in 0..distance.min(max_steps) {
-            if let Some(steps) = &mut steps {
-                steps.push(current);
-            }
+        std::iter::from_fn(move || {
             match self.directions[index] {
                 FlowDirection::Left => {
                     current.x -= 1;
@@ -268,24 +285,10 @@ impl PreparedFlowField {
                     current.y += 1;
                     index += width;
                 }
-                FlowDirection::None => break,
+                FlowDirection::None => return None,
             }
-        }
-
-        if let Some(mut steps) = steps
-            && current == self.goal
-        {
-            steps.push(current);
-            crate::search::found(
-                Path::from_steps(steps).expect("flow paths always contain their start"),
-                distance + 1,
-            )
-        } else {
-            Err(GridSearchError::StepLimitReached {
-                max_steps,
-                reached: current,
-            })
-        }
+            Some(current)
+        })
     }
 }
 
