@@ -572,10 +572,11 @@ fn abstract_search(
     let check_at = first_budget_check(request.budget);
     let mut distances = vec![UNSEEN; n + 2];
     let mut parents = vec![UNSEEN; n + 2];
-    let mut frontier = BinaryHeap::from([AbstractHeapEntry {
+    let mut frontier = BinaryHeap::with_capacity(outgoing.len().max(1));
+    frontier.push(AbstractHeapEntry {
         index: start,
         cost: 0,
-    }]);
+    });
     let mut expansions = 0usize;
     let mut visited_nodes = 0;
     distances[start] = 0;
