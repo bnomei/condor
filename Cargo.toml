@@ -1,6 +1,6 @@
 [package]
 name = "condor-for-games"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 autotests = false
 rust-version = "1.93"
@@ -8,7 +8,6 @@ description = "Rust pathfinding library for grids, polygonal scenes, navmeshes, 
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/bnomei/condor"
-homepage = "https://github.com/bnomei/condor"
 documentation = "https://docs.rs/condor-for-games"
 keywords = ["pathfinding", "navmesh", "polygonal", "replanning", "astar"]
 categories = ["algorithms", "game-development", "science"]
@@ -18,6 +17,7 @@ include = [
     "/.gitignore",
     "/AGENTS.md",
     "/CONTRIBUTING.md",
+    "/CHANGELOG.md",
     "/Cargo.lock",
     "/Cargo.toml",
     "/Justfile",
@@ -46,17 +46,17 @@ members = [
 ]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.93"
 license = "MIT"
 repository = "https://github.com/bnomei/condor"
 
 [workspace.dependencies]
-condor-pathfinding-core = { path = "crates/core", version = "0.4.0" }
-condor-pathfinding-geometry = { path = "crates/geometry", version = "0.4.0" }
-condor-pathfinding-grid = { path = "crates/grid", version = "0.4.0" }
-condor-pathfinding-navmesh = { path = "crates/navmesh", version = "0.4.0" }
+condor-pathfinding-core = { path = "crates/core", version = "0.5.0" }
+condor-pathfinding-geometry = { path = "crates/geometry", version = "0.5.0" }
+condor-pathfinding-grid = { path = "crates/grid", version = "0.5.0" }
+condor-pathfinding-navmesh = { path = "crates/navmesh", version = "0.5.0" }
 
 [lib]
 name = "condor"

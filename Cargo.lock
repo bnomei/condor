@@ -415,7 +415,7 @@ dependencies = [
 
 [[package]]
 name = "condor-bench"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "condor-for-games",
  "condor-harness",
@@ -432,7 +432,7 @@ dependencies = [
 
 [[package]]
 name = "condor-for-games"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
@@ -446,7 +446,7 @@ dependencies = [
 
 [[package]]
 name = "condor-harness"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "condor-for-games",
  "condor-pathfinding-core",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "condor-lab"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "condor-bench",
  "condor-tui",
@@ -472,7 +472,7 @@ dependencies = [
 
 [[package]]
 name = "condor-path-lab"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "condor-bench",
  "condor-pathfinding-geometry",
@@ -493,11 +493,11 @@ dependencies = [
 
 [[package]]
 name = "condor-pathfinding-core"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "condor-pathfinding-geometry"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "condor-pathfinding-core",
  "serde",
@@ -507,7 +507,7 @@ dependencies = [
 
 [[package]]
 name = "condor-pathfinding-grid"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "condor-pathfinding-core",
  "serde",
@@ -518,21 +518,18 @@ dependencies = [
 
 [[package]]
 name = "condor-pathfinding-navmesh"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
  "glam",
  "polyanya",
- "serde",
- "serde_json",
  "thiserror 2.0.21",
- "toml",
 ]
 
 [[package]]
 name = "condor-tui"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -934,9 +931,9 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "form_urlencoded"
-version = "1.2.2"
+version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
 ]
@@ -1584,9 +1581,9 @@ checksum = "0ceec5bc11778974d1bcb055b18002eba7f4b3518b6a0081b3af5f21666da9ad"
 
 [[package]]
 name = "lru"
-version = "0.18.1"
+version = "0.18.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b6180140927ee907000b0aa540091f6ea512ead4447c92b8fc35bc72788a5a6"
+checksum = "ef9ac18847474e638e3702b76c65d4eb93428471a74778ef0f1be711717f89b5"
 dependencies = [
  "hashbrown 0.17.1",
 ]
@@ -1954,9 +1951,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.17"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "plotters"
@@ -2390,9 +2387,9 @@ dependencies = [
 
 [[package]]
 name = "rustix"
-version = "1.1.4"
+version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b6fe4565b9518b83ef4f91bb47ce29620ca828bd32cb7e408f0062e9930ba190"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
 dependencies = [
  "bitflags 2.13.0",
  "errno",
@@ -2466,10 +2463,11 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.150"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash",
  "indexmap",
  "itoa",
  "memchr",
@@ -2877,9 +2875,9 @@ dependencies = [
 
 [[package]]
 name = "tokio"
-version = "1.53.1"
+version = "1.54.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "202caea871b69668250d242070849eb495be178ed697a3e98aebce5bc81a0bed"
+checksum = "f7702d3d4e86c25d85d951165f46c3ca888d603a63ed730268bec62f60d67312"
 dependencies = [
  "libc",
  "mio",
@@ -3067,9 +3065,9 @@ checksum = "b4ac048d71ede7ee76d585517add45da530660ef4390e49b098733c6e897f254"
 
 [[package]]
 name = "url"
-version = "2.5.8"
+version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
+checksum = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
 dependencies = [
  "form_urlencoded",
  "idna",

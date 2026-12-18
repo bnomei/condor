@@ -53,7 +53,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! condor = { package = "condor-for-games", version = "0.4.0", default-features = false, features = ["grid"] }
+//! condor = { package = "condor-for-games", version = "0.5.0", default-features = false, features = ["grid"] }
 //! ```
 //!
 //! Omit the feature settings when you want Condor's complete curated surface;
@@ -103,10 +103,8 @@
 /// Shared search-budget types used across problem models (owner: core).
 pub use condor_core::{BudgetExhausted, BudgetWatch, SearchBudget};
 
-/// Algorithm taxonomy re-exports grouped by search contract (owner crates hold bodies).
 #[cfg(any(feature = "grid", feature = "navmesh"))]
 pub mod algorithms;
-/// Any-angle grid pathfinder trait and continuous-on-grid request surface (owner: grid).
 #[cfg(feature = "grid")]
 pub mod any_angle;
 /// Continuous free-space geometry substrate and walkability primitives (owner: geometry).

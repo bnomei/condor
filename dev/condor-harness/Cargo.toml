@@ -30,5 +30,5 @@ thiserror = "2.0.18"
 toml = "1"
 
 [dev-dependencies]
-condor = { version = "0.4.0", path = "../..", package = "condor-for-games" }
+condor = { version = "0.5.0", path = "../..", package = "condor-for-games" }
 polyanya = { version = "0.16.1", default-features = false }

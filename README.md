@@ -25,6 +25,24 @@ The `core`, `geometry`, `grid`, and `navmesh` workspace crates own the
 implementations. Root examples intentionally use the facade exactly as
 downstream callers do.
 
+## Grid search speedups
+
+Across nine maps, the six solvers went from **12.58 ms to 1.78 ms** combined
+in 0.5.0, an **86% drop**. All 54 paths, costs and visit counts matched 0.4.0.
+
+| Algorithm | 0.4.0 | 0.5.0 | Speedup |
+|:---|---:|---:|---:|
+| A* | 0.705 ms | 0.145 ms | 4.85× |
+| BFS | 1.748 ms | 0.199 ms | 8.77× |
+| Bidirectional BFS | 2.166 ms | 0.194 ms | 11.16× |
+| Dijkstra | 3.759 ms | 0.544 ms | 6.91× |
+| Jump Point Search | 0.937 ms | 0.211 ms | 4.44× |
+| Rectangular Symmetry Reduction | 3.217 ms | 0.475 ms | 6.78× |
+
+Each row covers all nine `Uniform` and `CommunityDerived` maps without grid
+setup. We took the median of 21 paired runs, summing solver times per run
+for the total (one Xeon core, Linux x86-64, optimized Rust 1.100.1).
+
 ## Current Algorithms
 
 ### Grid (`Pathfinder`)
@@ -84,7 +102,7 @@ Or in `Cargo.toml` for a grid-only surface:
 
 ```toml
 [dependencies]
-condor = { package = "condor-for-games", version = "0.4.0", default-features = false, features = ["grid"] }
+condor = { package = "condor-for-games", version = "0.5.0", default-features = false, features = ["grid"] }
 ```
 
 Then import the curated public API from `condor`:
