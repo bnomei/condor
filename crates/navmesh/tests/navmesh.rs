@@ -160,6 +160,24 @@ fn source_geometry_validation_ignores_bad_neighbors_and_uses_overlap_cells() {
 }
 
 #[test]
+fn segment_can_enter_and_leave_an_overlap_through_different_cells() {
+    let (mesh, _) = three_cell_turn_mesh();
+    let mut cells = mesh.cells().to_vec();
+    cells.push(NavmeshCell::new("overlap", cells[1].vertices().to_vec()));
+    let mut portals = mesh.portals().to_vec();
+    portals[1].left_cell = 3;
+    let overlap = Navmesh::new(cells, portals);
+    overlap.validate().expect("valid overlapping middle cells");
+
+    let start = Point2::new(2.0, 1.0);
+    let goal = Point2::new(7.0, 6.0);
+    assert!(overlap.segment_is_walkable(start, goal));
+    assert!(overlap.segment_is_walkable(goal, start));
+    let blocked = Navmesh::new(overlap.cells().to_vec(), vec![overlap.portals()[0]]);
+    assert!(!blocked.segment_is_walkable(start, goal));
+}
+
+#[test]
 fn source_prepared_runtime_matches_raw_query_and_rejects_invalid_meshes() {
     let invalid = Navmesh::new(
         vec![NavmeshCell::new(

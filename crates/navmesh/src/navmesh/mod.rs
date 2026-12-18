@@ -277,6 +277,18 @@ pub struct NavmeshPortal {
     pub end: Point2,
 }
 
+impl NavmeshPortal {
+    fn other_cell(&self, from: usize) -> Option<usize> {
+        if self.left_cell == from {
+            Some(self.right_cell)
+        } else if self.right_cell == from {
+            Some(self.left_cell)
+        } else {
+            None
+        }
+    }
+}
+
 /// Graph of convex cells and portal segments for connectivity and walkability.
 ///
 /// Construction does not validate. Treat a mesh as authoritative only after
@@ -398,15 +410,9 @@ impl Navmesh {
     }
 
     pub(crate) fn neighbor_indices(&self, cell_index: usize) -> impl Iterator<Item = usize> {
-        self.portals.iter().filter_map(move |portal| {
-            if portal.left_cell == cell_index {
-                Some(portal.right_cell)
-            } else if portal.right_cell == cell_index {
-                Some(portal.left_cell)
-            } else {
-                None
-            }
-        })
+        self.portals
+            .iter()
+            .filter_map(move |portal| portal.other_cell(cell_index))
     }
 
     /// Portals incident to `cell_index`, in mesh portal order.
@@ -527,34 +533,42 @@ impl Navmesh {
             }
         }
 
-        let mut previous = Vec::new();
-        let mut current = Vec::new();
+        let mut previous = None;
         for interval in parameters.windows(2) {
             let start_parameter = interval[0];
             let end_parameter = interval[1];
             let midpoint = interpolate_segment(start, end, (start_parameter + end_parameter) / 2.0);
-            if parameters.len() == 2 {
-                return self.is_walkable(midpoint);
-            }
-            current.clear();
-            current.extend(self.containing_cells(midpoint));
-            if current.is_empty() {
+            let current = if let Some((before, cell)) = previous {
+                let boundary = interpolate_segment(start, end, start_parameter);
+                // The last match is a hint. Overlapping cells can admit the two
+                // transitions on either side of an interval through different cells.
+                self.transition_cell(cell, boundary, midpoint).or_else(|| {
+                    self.containing_cells(before)
+                        .filter(|&other| other != cell)
+                        .find_map(|other| self.transition_cell(other, boundary, midpoint))
+                })
+            } else {
+                self.locate_point(midpoint)
+            };
+            let Some(cell) = current else {
                 return false;
-            }
-            if !previous.is_empty()
-                && !shares_any_cell(&previous, &current)
-                && !self.portal_transition_allowed(
-                    &previous,
-                    &current,
-                    interpolate_segment(start, end, start_parameter),
-                )
-            {
-                return false;
-            }
-            std::mem::swap(&mut previous, &mut current);
+            };
+            previous = Some((midpoint, cell));
         }
 
         true
+    }
+
+    fn transition_cell(&self, from: usize, boundary: Point2, to: Point2) -> Option<usize> {
+        if self.cells[from].contains_point_inclusive(to) {
+            return Some(from);
+        }
+        self.portals.iter().find_map(|portal| {
+            let next = portal.other_cell(from)?;
+            (point_on_segment(boundary, portal.start, portal.end)
+                && self.cells.get(next)?.contains_point_inclusive(to))
+            .then_some(next)
+        })
     }
 
     /// Whether every consecutive segment of `path` is walkable and vertices admit portal transitions.
