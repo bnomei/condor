@@ -11,7 +11,7 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, VecDeque};
 use std::num::NonZeroUsize;
 
-use super::UNSEEN;
+use super::{UNSEEN, jps_cardinal::Direction};
 use crate::{
     Cell, Grid, Path, Point,
     hierarchical::{HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid},
@@ -335,7 +335,7 @@ struct AbstractGraph {
     edges: Vec<LocalEdges>,
     // Unit-cost neighbors in insertion order, padded with UNSEEN.
     crossings: Vec<[usize; 4]>,
-    steps: Vec<Point>,
+    steps: Vec<Direction>,
 }
 
 enum LocalEdges {
@@ -369,9 +369,9 @@ impl AbstractEdge {
         }
     }
 
-    fn stored_path<'a>(&self, steps: &'a [Point]) -> Option<&'a [Point]> {
+    fn stored_path<'a>(&self, steps: &'a [Direction]) -> Option<&'a [Direction]> {
         let end = self.path_end?.get();
-        Some(&steps[end - self.cost - 1..end])
+        Some(&steps[end - self.cost..end])
     }
 }
 
@@ -379,7 +379,7 @@ impl AbstractEdge {
 struct ClusterSearch {
     frontier: VecDeque<usize>,
     parents: Vec<usize>,
-    steps: Vec<Point>,
+    steps: Vec<Direction>,
 }
 
 impl AbstractGraph {
@@ -489,17 +489,20 @@ impl ClusterSearch {
                 continue;
             }
             let offset = steps.len();
-            while current != 0 {
-                steps.push(Point::new(
-                    x + current % stride - 1,
-                    y + current / stride - 1,
-                ));
-                current = parents[current];
+            while parents[current] != 0 {
+                let parent = parents[current];
+                steps.push(match (parent.abs_diff(current) == 1, parent < current) {
+                    (true, true) => Direction::Left,
+                    (true, false) => Direction::Right,
+                    (false, true) => Direction::Up,
+                    (false, false) => Direction::Down,
+                });
+                current = parent;
             }
             let end = steps.len();
             connect(AbstractEdge {
                 to,
-                cost: end - offset - 1,
+                cost: end - offset,
                 path_end: NonZeroUsize::new(end),
             });
         }
@@ -513,7 +516,7 @@ fn abstract_search(
     goal: usize,
     outgoing: &[AbstractEdge],
     incoming: &[AbstractEdge],
-    temp_steps: &[Point],
+    temp_steps: &[Direction],
 ) -> SearchResult {
     let n = graph.edges.len();
     let mut to_goal = vec![None; n + 2];
@@ -604,22 +607,22 @@ fn abstract_search(
         if from == start
             && let Some(edge) = outgoing.iter().find(|e| e.to == to)
         {
-            return (edge.stored_path(temp_steps), a.x);
+            return (edge.stored_path(temp_steps), a);
         }
         if to == goal
             && let Some(edge) = to_goal[from]
         {
-            return (edge.stored_path(temp_steps), b.x);
+            return (edge.stored_path(temp_steps), b);
         }
         // Permanent edges run from the lesser entrance in (x, y) order.
         let LocalEdges::Stored(edges) = &graph.edges[from] else {
-            return (None, a.x.max(b.x));
+            return (None, a.max(b));
         };
         let edge = edges
             .iter()
             .find(|e| e.to == to)
             .expect("parent is connected");
-        (edge.stored_path(&graph.steps), a.x.max(b.x))
+        (edge.stored_path(&graph.steps), a.max(b))
     };
     let mut steps = Vec::with_capacity(distances[goal] + 1);
     steps.push(request.goal);
@@ -638,14 +641,26 @@ fn abstract_search(
             continue;
         }
         let a = *steps.last().expect("refinement starts at the goal");
-        let (path, x) = connection(prev, curr, a, b);
+        let (path, destination) = connection(prev, curr, a, b);
         if let Some(path) = path {
-            if path.first() == Some(&a) {
-                steps.extend_from_slice(&path[1..]);
-            } else {
-                steps.extend(path.iter().rev().skip(1));
+            // Each stored path walks back from the local BFS destination.
+            let first = steps.len() - 1;
+            let mut point = destination;
+            steps[first] = point;
+            for direction in path {
+                match direction {
+                    Direction::Left => point.x -= 1,
+                    Direction::Right => point.x += 1,
+                    Direction::Up => point.y -= 1,
+                    Direction::Down => point.y += 1,
+                }
+                steps.push(point);
+            }
+            if destination == b {
+                steps[first..].reverse();
             }
         } else {
+            let x = destination.x;
             let horizontal = |steps: &mut Vec<Point>, y| {
                 if a.x < b.x {
                     steps.extend((a.x + 1..=b.x).map(|x| Point::new(x, y)));
