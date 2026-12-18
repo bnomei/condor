@@ -131,6 +131,7 @@ impl MapfStarterPlanner {
     pub fn plan(&self, problem: &MapfProblem) -> MapfStarterPlannerResult {
         let mut reservations = ReservationTable {
             height: problem.grid.height(),
+            cells: problem.grid.cell_count(),
             departures: Vec::new(),
             held_from: BTreeMap::new(),
         };
@@ -618,9 +619,66 @@ struct SearchNode {
 
 struct ReservationTable {
     height: usize,
+    cells: usize,
     // Each occupied cell has exactly one outgoing move until the final hold.
-    departures: Vec<BTreeMap<usize, usize>>,
+    departures: Vec<Departures>,
     held_from: BTreeMap<usize, usize>,
+}
+
+// The other end of a move is in a 3x3 neighborhood, so two bits per
+// coordinate distinguish it exactly. Zero denotes an unoccupied cell.
+fn neighbor_tag(p: Point) -> u8 {
+    1 + (p.x as u8 & 3) + ((p.y as u8 & 3) << 2)
+}
+
+enum Departures {
+    Single(usize, u8),
+    Sparse(BTreeMap<usize, u8>),
+    Dense(Vec<u8>),
+}
+
+impl Departures {
+    fn insert(&mut self, from: usize, to: u8, cells: usize) {
+        // Convert only populated timesteps, at most 32 bytes per move.
+        match self {
+            Self::Single(cell, tag) => {
+                if cells <= 64 {
+                    let mut tags = vec![0; cells];
+                    tags[*cell] = *tag;
+                    tags[from] = to;
+                    *self = Self::Dense(tags);
+                } else {
+                    *self = Self::Sparse(BTreeMap::from([(*cell, *tag), (from, to)]));
+                }
+            }
+            Self::Dense(tags) => tags[from] = to,
+            Self::Sparse(moves) if moves.len() + 1 >= cells.div_ceil(32) => {
+                let mut tags = vec![0; cells];
+                for (&cell, &tag) in moves.iter() {
+                    tags[cell] = tag;
+                }
+                tags[from] = to;
+                *self = Self::Dense(tags);
+            }
+            Self::Sparse(moves) => {
+                moves.insert(from, to);
+            }
+        }
+    }
+
+    fn destination(&self, from: usize) -> u8 {
+        match self {
+            Self::Single(cell, tag) => {
+                if *cell == from {
+                    *tag
+                } else {
+                    0
+                }
+            }
+            Self::Dense(tags) => tags[from],
+            Self::Sparse(moves) => moves.get(&from).copied().unwrap_or_default(),
+        }
+    }
 }
 
 impl ReservationTable {
@@ -631,14 +689,17 @@ impl ReservationTable {
 
     fn reserve_path(&mut self, path: &[Point]) {
         let arrival = path.len() - 1;
-        if arrival > self.departures.len() {
-            self.departures.resize_with(arrival, BTreeMap::new);
-        }
+        self.departures
+            .reserve(arrival.saturating_sub(self.departures.len()));
         let mut from = self.index(path[0]);
         for (timestep, &point) in path[1..].iter().enumerate() {
-            let to = self.index(point);
-            self.departures[timestep].insert(from, to);
-            from = to;
+            let to = neighbor_tag(point);
+            if let Some(moves) = self.departures.get_mut(timestep) {
+                moves.insert(from, to, self.cells);
+            } else {
+                self.departures.push(Departures::Single(from, to));
+            }
+            from = self.index(point);
         }
         self.held_from.insert(from, arrival);
     }
@@ -649,7 +710,7 @@ impl ReservationTable {
             || self
                 .departures
                 .get(timestep)
-                .is_some_and(|moves| moves.contains_key(&point))
+                .is_some_and(|moves| moves.destination(point) != 0)
     }
 
     fn has_departure_from(&self, timestep: usize, point: Point) -> bool {
@@ -657,7 +718,7 @@ impl ReservationTable {
         self.departures
             .iter()
             .skip(timestep)
-            .any(|moves| moves.contains_key(&point))
+            .any(|moves| moves.destination(point) != 0)
     }
 
     fn transition_allowed(&self, timestep: usize, from: Point, to: Point) -> bool {
@@ -665,8 +726,7 @@ impl ReservationTable {
             && self
                 .departures
                 .get(timestep)
-                .and_then(|moves| moves.get(&self.index(to)))
-                != Some(&self.index(from))
+                .is_none_or(|moves| moves.destination(self.index(to)) != neighbor_tag(from))
     }
 }
 
@@ -888,9 +948,6 @@ fn proven_collision_free(grid: &Grid, plan: &MapfPlan, end: usize) -> bool {
         return false;
     }
     let index = |p: Point| p.y * grid.width() + p.x;
-    // All possible sources of a move into one cell are within a 3x3
-    // neighborhood. Two bits per coordinate distinguish them exactly.
-    let source = |p: Point| 1 + (p.x as u8 & 3) + ((p.y as u8 & 3) << 2);
     let mut arrivals = vec![0; grid.cell_count()];
     for t in 0..=end {
         arrivals.fill(0);
@@ -899,10 +956,10 @@ fn proven_collision_free(grid: &Grid, plan: &MapfPlan, end: usize) -> bool {
             let from = path.positions[t.saturating_sub(1).min(last)];
             let to = path.positions[t.min(last)];
             // A previous move ended here, or traversed this edge in reverse.
-            if arrivals[index(to)] != 0 || arrivals[index(from)] == source(to) {
+            if arrivals[index(to)] != 0 || arrivals[index(from)] == neighbor_tag(to) {
                 return false;
             }
-            arrivals[index(to)] = source(from);
+            arrivals[index(to)] = neighbor_tag(from);
         }
     }
     true
@@ -1157,6 +1214,32 @@ mod tests {
                 goal
             ]
         );
+    }
+
+    #[test]
+    fn later_agents_still_avoid_the_first_reserved_edge() {
+        let left = Point::new(3, 3);
+        let right = Point::new(4, 3);
+        // Two and three moves suffice for dense storage at heights 8 and 9.
+        // At height 13 the same moves stay sparse.
+        for height in [8, 9, 13] {
+            let problem = MapfProblem {
+                problem_id: "reserved-swap".into(),
+                grid: Grid::new(8, height).unwrap(),
+                agents: vec![
+                    MapfAgent::new("a", left, right),
+                    MapfAgent::new("b", Point::new(5, 6), Point::new(6, 6)),
+                    MapfAgent::new("c", Point::new(2, 7), Point::new(1, 7)),
+                    MapfAgent::new("d", right, left),
+                ],
+                objective: MapfObjective::Makespan,
+            };
+            let result = MapfStarterPlanner::new(3).plan(&problem);
+            assert_eq!(
+                result.solved_plan().unwrap().agent_paths[3].positions,
+                [right, Point::new(4, 2), Point::new(3, 2), left]
+            );
+        }
     }
 
     #[test]
