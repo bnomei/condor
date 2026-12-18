@@ -300,6 +300,10 @@ fn fracture_node(
 ) {
     let start = node.taut_path()[segment_index];
     let goal = node.taut_path()[segment_index + 1];
+    let parent_end = *node
+        .taut_path()
+        .last()
+        .expect("a fractured path has a segment");
     let obstacle = &scene.obstacles[obstacle_index];
     let vertices = obstacle.vertices();
 
@@ -345,14 +349,18 @@ fn fracture_node(
                 }
 
                 let anchor_count = anchors.len();
-                tauten_path(&mut anchors, &mut visible);
+                tauten_path(&mut anchors, parent_end, &mut visible);
                 emit(anchor_count, &anchors);
             }
         }
     }
 }
 
-fn tauten_path(anchors: &mut Vec<Point2>, visible: &mut impl FnMut(Point2, Point2) -> bool) {
+fn tauten_path(
+    anchors: &mut Vec<Point2>,
+    parent_end: Point2,
+    visible: &mut impl FnMut(Point2, Point2) -> bool,
+) {
     anchors.dedup_by(|a, b| points_equal(*a, *b));
     if anchors.len() <= 2 {
         return;
@@ -361,8 +369,13 @@ fn tauten_path(anchors: &mut Vec<Point2>, visible: &mut impl FnMut(Point2, Point
     let mut index = 0usize;
     let mut kept = 1;
 
+    // The parent rejected the direct segment, either on collision or when
+    // tautened. The start is unchanged, but dedup can replace the last point.
+    let end = anchors[anchors.len() - 1];
+    let same_end =
+        end.x.to_bits() == parent_end.x.to_bits() && end.y.to_bits() == parent_end.y.to_bits();
+    let mut next = anchors.len() - 1 - usize::from(same_end);
     while index < anchors.len() - 1 {
-        let mut next = anchors.len() - 1;
         while next > index + 1 && !visible(anchors[index], anchors[next]) {
             next -= 1;
         }
@@ -371,6 +384,7 @@ fn tauten_path(anchors: &mut Vec<Point2>, visible: &mut impl FnMut(Point2, Point
         anchors[kept] = anchors[next];
         kept += 1;
         index = next;
+        next = anchors.len() - 1;
     }
 
     anchors.truncate(kept);
@@ -536,6 +550,29 @@ mod tests {
         assert_eq!(inspection.diagnostics.fractures, 0);
         assert_eq!(inspection.diagnostics.children_generated, 0);
         assert_eq!(inspection.diagnostics.visited_nodes, 1);
+    }
+
+    #[test]
+    fn inspect_rechecks_the_shortcut_when_a_corner_replaces_the_goal() {
+        let corner = Point2::new(8.0, 4.0);
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(10.0, 10.0)),
+            obstacles: vec![Polygon::new(vec![
+                Point2::new(2.0, 1.0),
+                Point2::new(8.0, 1.0),
+                corner,
+                Point2::new(2.0, 4.0),
+            ])],
+        };
+        let start = Point2::new(1.0, 4.0);
+        let goal = Point2::new(corner.x - 0.3e-9, corner.y - 0.97e-9);
+        assert!(!scene.segment_is_walkable(start, goal));
+        assert!(scene.segment_is_walkable(start, corner));
+
+        let inspection =
+            TopologicalFractureSearch.inspect(&scene, PolygonSearchRequest::new(start, goal));
+        // Chains ending at the visible corner shorten to the same direct path.
+        assert_eq!(inspection.diagnostics.children_admitted, 3);
     }
 
     #[test]
