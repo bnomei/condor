@@ -12,7 +12,8 @@ use super::astar::AStarFrontier;
 use crate::{
     Grid, Path, Point,
     algorithms::jps_cardinal::{
-        Direction, manhattan_distance, reconstruct_jump_path, step, walkable_neighbor_mask,
+        Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
+        walkable_neighbor_mask,
     },
     preprocessed_grid::{
         PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
@@ -144,7 +145,12 @@ impl PreparedGridSearch for PreparedJpsPlus {
 
     fn search(&self, request: SearchRequest) -> SearchResult {
         crate::search::validate_request(&self.grid, request)?;
-        search_with_tables(&self.grid, &self.jumps, request)
+        // Only a straight corridor can contain a goal between two jump stops.
+        if classify_point_kind(&self.grid, request.goal) == PointKind::StraightCorridor {
+            search_with_tables::<true>(&self.grid, &self.jumps, request)
+        } else {
+            search_with_tables::<false>(&self.grid, &self.jumps, request)
+        }
     }
 }
 
@@ -164,7 +170,7 @@ impl JumpEdge {
     }
 }
 
-fn search_with_tables(
+fn search_with_tables<const CORRIDOR_GOAL: bool>(
     grid: &Grid,
     jumps: &[[Option<JumpEdge>; 4]],
     request: SearchRequest,
@@ -216,6 +222,7 @@ fn search_with_tables(
             // Only a jump crossing the goal's row-major index can pass through it.
             // A missing jump may still have a valid prefix if the full cost overflowed.
             let edge = match precomputed {
+                _ if !CORRIDOR_GOAL => precomputed,
                 Some(edge)
                     if (edge.target_index < goal_index) == before_goal
                         || edge.target_index == goal_index =>
