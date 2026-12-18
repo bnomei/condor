@@ -493,6 +493,19 @@ fn append_intersection_parameters(
     b_end: Point2,
     parameters: &mut Vec<f64>,
 ) {
+    // A same-side edge can only contribute a query endpoint, already present
+    // at 0 or 1. Retain the full contact test if the direction overflowed.
+    let first = orientation(a_start, a_end, b_start);
+    let second = orientation(a_start, a_end, b_end);
+    if first.abs() > EPSILON
+        && second.abs() > EPSILON
+        && first.is_sign_positive() == second.is_sign_positive()
+        && (a_end.x - a_start.x).is_finite()
+        && (a_end.y - a_start.y).is_finite()
+    {
+        return;
+    }
+
     if let Some(crosses) = strict_crossing(a_start, a_end, b_start, b_end) {
         if crosses {
             parameters.extend(proper_intersection_parameter(
