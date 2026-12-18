@@ -21,12 +21,13 @@ use crate::{
     search::{Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`]: Rectangular Symmetry Reduction (RSR).
+/// Searches room perimeters and shortcuts across rectangular open space.
 ///
-/// Per-search room decomposition (no durable preprocess); searches perimeter/macro
-/// edges then materializes cardinal segments. Final path cost recomputes `traversal_cost`
-/// over steps. Prefer on large rectangular free spaces; falls back to Dijkstra on
-/// mismatched room-path costs.
+/// Each query builds its own rooms. Within one room, a direct path costs one
+/// visit unless its entry costs exceed its hop count, in which case the query
+/// restarts with [`Dijkstra`]. Across rooms, the search ranks paths by hops
+/// and charges cell costs only on the returned path. Use [`Dijkstra`] or
+/// [`super::astar::AStar`] when you need the cheapest weighted route.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RectangularSymmetryReduction;
 

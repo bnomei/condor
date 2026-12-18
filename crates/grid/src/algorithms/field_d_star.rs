@@ -1,13 +1,10 @@
-//! Interpolated-grid [`InterpolatedGridReplanner`]:
-//! Field D* surface.
+//! Field D* routes fractional endpoints through a weighted grid of cell centers.
 //!
-//! It owns a grid snapshot and fractional request after `initialize`; updates mutate
-//! that state and `replan` solves again. Cost uses
-//! [`InterpolatedTraversalCostModel::CellLengthWeightedV0`]
-//! over cell-center Dijkstra and Euclidean endpoint segments. Outcomes can be found,
-//! fallback, or partial when connectivity is lost. Prefer
-//! [`crate::algorithms::d_star_lite::DStarLite`] for changing integer-cell maps;
-//! this lane is for fractional requests.
+//! After a 4-connected reachability check, Dijkstra considers the direct
+//! start-to-goal segment and routes through centers sharing a row or column.
+//! Each endpoint can also connect to its own cell center or an aligned center.
+//! [`InterpolatedTraversalCostModel::CellLengthWeightedV0`] prices these edges;
+//! the search does not consider arbitrary turning points.
 //!
 //! # Examples
 //!
@@ -41,14 +38,15 @@ use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 
-/// Interpolated [`InterpolatedGridReplanner`] (Field D* name).
+/// Fractional grid replanner with [`InterpolatedMovingGoalReplanner`] support.
 ///
-/// Fractional start/goal; cost model
-/// [`InterpolatedTraversalCostModel::CellLengthWeightedV0`]
-/// via cell-center Dijkstra with continuous segment costs. Also implements
-/// [`InterpolatedMovingGoalReplanner`].
-/// Returns partial/fallback paths when discrete connectivity is lost. Prefer for
-/// continuous endpoints on a discrete weighted grid; not exact Field D* literature form.
+/// `initialize` stores the grid snapshot and request before validating the
+/// endpoints. [`InterpolatedGridReplanner::replan`] searches that edited
+/// snapshot from scratch, without retaining labels or segment costs.
+///
+/// For a complete path, `visited_nodes` counts settled graph nodes, including
+/// both endpoints even when they coincide. Partial paths and start-only
+/// fallbacks report zero visits because they bypass the center graph.
 pub struct FieldDStar {
     grid: Option<Grid>,
     request: Option<InterpolatedSearchRequest>,
@@ -199,6 +197,8 @@ fn shortest_interpolated_path(
     let open_unit = distinct
         && nodes.len() >= grid.cell_count()
         && grid.check_unit_costs_and_open() == Ok(true);
+    // Every open cell costs at least one. Cache the unit-cost sum by axis
+    // length so this lower bound rounds like a priced edge, not an integer.
     let mut unit_costs = if distinct {
         vec![0.0; grid.width().max(grid.height()).min(nodes.len())]
     } else {
@@ -365,6 +365,8 @@ fn candidate_nodes(
     start_cell: Point,
     goal_cell: Point,
 ) -> Vec<Point> {
+    // Endpoint-first, row-major order both breaks label ties and keeps each
+    // row contiguous for relaxation. Keep an endpoint's center if it is distinct.
     let mut nodes = vec![start_cell, goal_cell];
     let start = same_point(cell_center(start_cell), request.start).then_some(start_cell);
     let goal = same_point(cell_center(goal_cell), request.goal).then_some(goal_cell);

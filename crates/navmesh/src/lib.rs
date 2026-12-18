@@ -78,11 +78,8 @@
 
 #![forbid(unsafe_code)]
 
-/// Online and prepared navmesh solvers (channel search, TA*, TRA* builders).
 pub mod algorithms;
-/// Convex-cell mesh substrate, walkability, prepared adjacency, dynamic availability.
 pub mod navmesh;
-/// Optional external Polyanya-backed [`NavmeshPathfinder`] adapter.
 #[cfg(feature = "polyanya")]
 pub mod polyanya;
 

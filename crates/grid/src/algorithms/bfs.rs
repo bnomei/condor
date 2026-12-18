@@ -13,10 +13,10 @@ use crate::{
     search::{BudgetWatch, GridSearchError, Pathfinder, SearchBudget, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`]: unweighted 4-connected BFS.
+/// Finds a path with the fewest cardinal steps, ignoring cell costs.
 ///
-/// Cost model: unit hop count; ignores `traversal_cost`. Optimal when hop cost is the
-/// metric. Prefer for unweighted connectivity; use A*/Dijkstra when cell costs vary.
+/// Visits count cells in queue order through the goal, even when its parent
+/// is already known. Reaching the goal on the last allowed visit succeeds.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Bfs;
 
@@ -376,6 +376,8 @@ pub(super) fn reconstruct_path(
     Path::from_steps(steps).expect("path contains at least one point")
 }
 
+/// Extends a reverse path from its last cell to the root, excluding that last cell.
+/// Use the parent table's stride: BFS pads rows, while A* and Dijkstra use grid indices.
 pub(super) fn append_ancestors(
     stride: usize,
     parents: &[Parent],

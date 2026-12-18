@@ -1,11 +1,9 @@
 //! Same-goal flow field for amortizing many independent 4-connected paths.
 //!
-//! [`FlowFieldBuilder::preprocess`] builds a shortest-hop integration and direction
-//! field for one walkable goal on a uniform-cost grid; [`PreparedFlowField::sample_path`]
-//! then returns the standard found/no-path [`SearchResult`] for each start. Its unit
-//! hop cost matches BFS distance. This is not collision-aware MAPF: use [`crate::mapf`]
-//! when agents must reserve time and avoid one another. The harness owns corpus and
-//! conformance evidence for this lane.
+//! [`FlowFieldBuilder::preprocess`] computes shortest-hop distances and directions
+//! once per goal. [`PreparedFlowField::sample_path`] follows those directions
+//! without running another search. Use [`crate::mapf`] when agents must reserve
+//! cells in time and avoid one another.
 
 use crate::{
     Grid, Path, Point,
@@ -43,10 +41,11 @@ impl FlowDirection {
     }
 }
 
-/// Builds a [`PreparedFlowField`] for one goal on a uniform-cost 4-connected grid.
+/// Builds a [`PreparedFlowField`] for one goal on a unit-cost 4-connected grid.
 ///
-/// Uses Manhattan distance on open grids and reverse BFS around obstacles.
-/// Rejects non-unit `traversal_cost`. Prefer when many agents share one static goal without MAPF.
+/// Manhattan distances on open grids and reverse BFS around obstacles use the
+/// same tie rule: choose the first descending neighbor in left, right, up,
+/// down order from the sampled cell.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FlowFieldBuilder;
 
@@ -62,8 +61,8 @@ impl FlowFieldBuilder {
     /// # Errors
     ///
     /// Returns [`FlowFieldBuildError::InvalidGoal`] when `goal` is blocked or
-    /// out of bounds, and [`FlowFieldBuildError::NonUniformCost`] when any
-    /// walkable cell has a traversal cost other than `1`.
+    /// out of bounds. Otherwise [`FlowFieldBuildError::NonUniformCost`] reports
+    /// the first walkable cell in row-major order with a cost other than `1`.
     pub fn preprocess(
         &self,
         grid: &Grid,
@@ -146,10 +145,10 @@ impl FlowFieldBuilder {
     }
 }
 
-/// Prepared same-goal flow field (integration + direction per cell).
+/// Immutable grid snapshot with a distance and direction field for one goal.
 ///
-/// Immutable after [`FlowFieldBuilder::preprocess`]. Safe to sample from many
-/// independent starts without mutating the field.
+/// Every stored step reduces the distance by one. Edits to the original grid
+/// do not affect samples; preprocess again to use a changed grid or goal.
 #[derive(Debug, Clone)]
 pub struct PreparedFlowField {
     grid: Grid,
@@ -206,10 +205,10 @@ impl PreparedFlowField {
             .unwrap_or(FlowDirection::None)
     }
 
-    /// Greedy walk along the flow field from `start` toward the goal.
+    /// Returns a shortest-hop path from `start` or `NoPath` if disconnected.
     ///
-    /// On uniform unit-cost 4-way grids, length matches A\*. Stops on goal,
-    /// stuck cell, or `max_steps` (default: width\*height).
+    /// Cost counts edges. `visited_nodes` counts path cells including both
+    /// endpoints, or zero for `NoPath`; it excludes preprocessing work.
     ///
     /// # Errors
     ///
@@ -219,13 +218,15 @@ impl PreparedFlowField {
         self.sample_path_limited(start, self.grid.cell_count())
     }
 
-    /// Samples at most `max_steps` flow edges.
+    /// Like [`Self::sample_path`], with an inclusive budget of `max_steps` edges.
+    /// Starting at the goal succeeds even with a zero budget.
     ///
     /// # Errors
     ///
     /// Returns [`GridSearchError::InvalidStart`] when `start` is blocked or
-    /// outside the prepared grid. [`GridSearchError::StepLimitReached`] reports
-    /// a reachable sample truncated by `max_steps`.
+    /// outside the prepared grid. If the goal is reachable but beyond the
+    /// budget, [`GridSearchError::StepLimitReached`] reports the cell reached
+    /// after `max_steps` edges rather than returning a partial path.
     pub fn sample_path_limited(&self, start: Point, max_steps: usize) -> SearchResult {
         if start == self.goal {
             return crate::search::found(
@@ -299,7 +300,7 @@ pub enum FlowFieldBuildError {
     /// Goal is blocked or outside the grid.
     #[error("flow field goal {goal:?} must be a walkable in-bounds cell")]
     InvalidGoal { goal: Point },
-    /// Grid has a non-unit traversal cost (v0 supports uniform cost only).
+    /// A walkable cell has a non-unit traversal cost.
     #[error("flow field supports only uniform cost; cell {point:?} has cost {cost}")]
     NonUniformCost { point: Point, cost: usize },
 }

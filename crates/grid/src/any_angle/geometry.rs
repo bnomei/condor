@@ -1,10 +1,9 @@
-//! Independent any-angle grid geometry for exact oracles and prepared graphs.
+//! Grid-vertex legality for any-angle search and visibility graphs.
 //!
-//! Authority clipping LOS (`segment_is_legal`) and the independent sampling DDA
-//! predicate (`sampling_segment_is_legal`) both live here. Does **not** call
-//! public [`crate::any_angle::has_line_of_sight`] for legality decisions (that
-//! helper wraps the sampling predicate). Retained-vertex sets are deliberately
-//! conservative until corner-only optimality is fully proven.
+//! The exact oracle and prepared graph use row crossings and interior lattice
+//! vertices to test visibility. [`crate::has_line_of_sight`] and the Theta*
+//! solvers use an independent cell-by-cell DDA traversal. Both allow travel
+//! along grid lines and reject diagonal pinches inside a segment, not at its ends.
 
 use crate::{
     Grid, Point,
@@ -43,7 +42,7 @@ pub fn canonicalize_grid_vertex(point: Point2) -> Option<Point2> {
     Some(Point2::new(point.x.round(), point.y.round()))
 }
 
-/// v0 endpoint validity: finite grid-aligned vertex inside inclusive bounds.
+/// Accepts grid vertices in inclusive bounds, regardless of incident cell occupancy.
 #[must_use]
 pub fn is_endpoint_valid(grid: &Grid, point: Point2) -> bool {
     let Some((x, y)) = parse_grid_vertex(point) else {
@@ -71,7 +70,7 @@ impl QuadrantOccupancy {
             + (self.southeast as u8)
     }
 
-    /// True for diagonal pinch masks that forbid treating the vertex as free.
+    /// Opposite blocked cells forbid a sloped segment from crossing this vertex.
     #[must_use]
     pub const fn has_forbidden_pinch_mask(self) -> bool {
         (self.northwest && self.southeast) || (self.northeast && self.southwest)
@@ -157,11 +156,10 @@ pub fn classify_vertex(grid: &Grid, vx: i32, vy: i32) -> VertexClass {
     }
 }
 
-/// Whether `vertex` should be retained in the corner-visibility oracle graph.
+/// Identifies candidate turns for Anya's interval search.
 ///
-/// Retains every grid vertex whose local `2×2` mask mixes blocked and open
-/// quadrants. This is intentionally conservative: ambiguous boundary vertices
-/// stay available rather than being optimistically pruned.
+/// Mixed masks include pinches: a turn can end one segment and start another
+/// there. This filter does not restrict the exact visibility graph's vertex set.
 #[must_use]
 pub fn retain_as_corner(grid: &Grid, vx: i32, vy: i32) -> bool {
     if vx < 0 || vy < 0 || vx > grid.width() as i32 || vy > grid.height() as i32 {
@@ -202,7 +200,7 @@ fn neighbor_is_open_or_outside_for_boundary(grid: &Grid, cx: i32, cy: i32) -> bo
     grid.is_walkable(Point::new(cx as usize, cy as usize))
 }
 
-/// Extracts maximal obstacle-union boundary edges from blocked cells.
+/// Emits one unit edge per blocked cell side facing open space or the grid exterior.
 #[must_use]
 pub fn extract_boundary_edges(grid: &Grid) -> Vec<BoundaryEdge> {
     let mut edges = Vec::new();
@@ -244,11 +242,11 @@ pub fn extract_boundary_edges(grid: &Grid) -> Vec<BoundaryEdge> {
     edges
 }
 
-/// Authority no-corner-cut LOS: segment is legal iff it avoids blocked interiors and pinch diagonals.
+/// Tests line of sight for the exact oracle and prepared graph.
 ///
-/// Endpoints must be grid-aligned free vertices. This is the oracle / prepared-graph
-/// legality contract; public [`crate::has_line_of_sight`] wraps the independent sampling
-/// predicate instead.
+/// After snapping both endpoints to in-bounds vertices, a segment may follow
+/// cell boundaries but cannot enter a blocked cell's interior or pass through
+/// a diagonal pinch on a slope.
 #[must_use]
 pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     let Some(start) = canonicalize_grid_vertex(start) else {
@@ -277,11 +275,10 @@ pub(crate) fn vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -
     !segment_has_interior_pinch_violation(grid, start, end)
 }
 
-/// Independent DDA-based segment legality for differential reference tests.
+/// Independent DDA predicate behind [`crate::has_line_of_sight`] and the sampling oracle.
 ///
-/// Uses grid DDA traversal for blocked interiors and a separately implemented
-/// pinch predicate. It does not call the authority bbox/rectangle-clipping path
-/// or the authority pinch helpers.
+/// Tests crossed cells and pinches in the same traversal on grids with at most
+/// `i32::MAX` cells. Larger grids use separate clipping and pinch checks.
 #[must_use]
 pub fn sampling_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     let Some(start) = canonicalize_grid_vertex(start) else {
@@ -364,7 +361,8 @@ pub fn validate_sampling_path(grid: &Grid, points: &[Point2]) -> bool {
         .all(|pair| sampling_segment_is_legal(grid, pair[0], pair[1]))
 }
 
-/// Validates every consecutive segment and endpoint identity.
+/// Checks a nonempty polyline for legal vertices and segments, not for a match
+/// with the requested start and goal.
 #[must_use]
 pub fn validate_path(grid: &Grid, points: &[Point2]) -> bool {
     if points.is_empty() {
@@ -387,11 +385,11 @@ pub fn recompute_path_cost(points: &[Point2]) -> f64 {
         .sum()
 }
 
-/// Builds an [`AnyAnglePath`] after independent validation.
+/// Builds an [`AnyAnglePath`] from the supplied points after checking visibility.
 ///
 /// # Errors
 ///
-/// Returns [`AnyAnglePathBuildError::Empty`] when `points` is empty.
+/// Returns [`AnyAnglePathBuildError::Empty`] for both empty and illegal paths.
 pub fn validated_any_angle_path(
     grid: &Grid,
     points: Vec<Point2>,
@@ -461,8 +459,8 @@ fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> 
     false
 }
 
-/// Each bit describes one vertical translation of the same ray. A column
-/// fits in one word on these maps, and every crossing exceeds CLIP_EPS.
+/// Blocked-cell and pinch masks for testing vertically translated rays together.
+/// Each column fits in one word on grids up to 64 × 64 cells.
 pub(crate) struct VisibilityColumns {
     blocked: Vec<u64>,
     pinched: Vec<u64>,
@@ -488,8 +486,8 @@ impl VisibilityColumns {
         Some(Self { blocked, pinched })
     }
 
-    /// Bit y admits the segment whose upper endpoint is at y, for each
-    /// slope. Reflect the row offsets to test the opposite slope together.
+    /// Filters candidate upper endpoint rows for both slopes (`left < right`, `dy > 0`).
+    /// Bit `y` starts at `(left, y)` in the first result and `(right, y)` in the second.
     pub(crate) fn visible_starts(
         &self,
         left: usize,
@@ -504,6 +502,8 @@ impl VisibilityColumns {
             let y = row as usize;
             for x in columns {
                 let cells = self.blocked[x as usize];
+                // Reflection maps cell row y to dy - 1 - y, but a vertex
+                // lies on a row boundary and reflects to dy - y.
                 down &= !(cells >> y);
                 up &= !(cells >> (dy - 1 - y));
             }

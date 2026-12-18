@@ -1,11 +1,8 @@
-//! Prepared hierarchical grid: HPA* cluster abstraction with local BFS refinement.
+//! HPA* for repeated four-way searches on a static unit-cost grid.
 //!
-//! [`HPAStarBuilder`] builds a durable abstract graph; each query adds temporary
-//! endpoints, refines abstract hops, and returns the standard invalid/found/no-path
-//! outcome. It implements both [`HierarchicalGridBuilder`] and
-//! [`PreprocessedGridBuilder`]. Costs are unit hop
-//! counts and preprocessing rejects non-uniform grids. Prefer [`super::jps_plus::JpsPlusBuilder`]
-//! for prepared cardinal search without hierarchical abstraction.
+//! Keeping every walkable cluster crossing and exact distances within each
+//! cluster preserves shortest hop counts. Queries run Dijkstra on the entrance
+//! graph and refine only the chosen hops into individual grid steps.
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, VecDeque};
@@ -27,12 +24,11 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// Hierarchical / preprocessed builder for HPA* on uniform-cost grids.
+/// Partitions a grid into square clusters, clipping the last row and column to fit.
 ///
-/// Implements [`HierarchicalGridBuilder`] and [`PreprocessedGridBuilder`].
-/// Preprocess rejects
-/// non-unit `traversal_cost`. Prefer for multi-query uniform maps with natural
-/// cluster structure; not a weighted-grid solver.
+/// [`HierarchicalGridBuilder`] and [`PreprocessedGridBuilder`] build the same
+/// snapshot. Both reject any walkable cell whose traversal cost is not one.
+/// The default cluster side length is 10 cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HPAStarBuilder {
     cluster_size: usize,
@@ -40,6 +36,8 @@ pub struct HPAStarBuilder {
 
 impl HPAStarBuilder {
     /// Builds with the given cluster side length in cells (`cluster_size >= 1`).
+    ///
+    /// # Errors
     ///
     /// Returns [`HierarchicalGridBuildError::InvalidClusterSize`] when `cluster_size == 0`.
     pub fn new(cluster_size: usize) -> Result<Self, HierarchicalGridBuildError> {
@@ -266,11 +264,14 @@ fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), HierarchicalGridBui
     Ok(())
 }
 
-/// Prepared HPA* map implementing hierarchical and preprocessed search contracts.
+/// Immutable HPA* entrance graph and its grid snapshot.
 ///
-/// Abstract entrance graph plus owned uniform-cost grid. Queries attach start/goal via
-/// temporary intra-cluster edges without mutating durable preprocess state. Path cost is
-/// hop count under unit `traversal_cost` only.
+/// Endpoints on entrances reuse their node IDs. Other endpoints and their local
+/// connections exist only for the query. Rebuild after editing the source grid.
+///
+/// For distinct endpoints, `visited_nodes` counts abstract nodes first reached
+/// from the start, excluding the start itself. Expansion limits apply to
+/// non-goal abstract expansions, not local BFS work or refined grid steps.
 pub struct PreparedHPAStar {
     grid: Grid,
     cluster_size: usize,
@@ -313,7 +314,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
                 .is_some_and(|&id| matches!(graph.edges[id], LocalEdges::Open { .. }))
         });
         let mut scratch = ClusterSearch::default();
-        // All costs are positive. No edge back to start can improve it, and
+        // No edge back to the start can improve its zero cost, and
         // the search stops before expanding the goal. Keep only two lists.
         let mut attach = |point, i: usize| {
             let mut endpoint = n + i;
@@ -428,6 +429,9 @@ impl AbstractEdge {
     }
 }
 
+/// Reuses frontier and parent buffers across local searches. Unlike those
+/// buffers, `steps` is append-only: existing edges still index its earlier
+/// paths. Preprocessing and each query own separate step storage.
 #[derive(Default)]
 struct ClusterSearch {
     frontier: VecDeque<usize>,
@@ -665,8 +669,9 @@ fn abstract_search(
         return crate::search::not_found(visited_nodes);
     }
     let connection = |from: usize, to, a: Point, b: Point| {
-        // The first temporary connection takes precedence for a direct hop.
-        // It bends at the entrance, since BFS runs from the endpoint.
+        // Prefer the start's connection on a direct hop. Local paths are
+        // oriented from the endpoint, so choosing the goal's connection
+        // instead can change the bend even when both costs are equal.
         if from == start
             && let Some(edge) = outgoing.iter().find(|e| e.to == to)
         {

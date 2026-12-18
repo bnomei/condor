@@ -39,13 +39,10 @@
 
 #![forbid(unsafe_code)]
 
-/// Grid algorithm implementations (static, prepared, any-angle, replanning families).
 pub mod algorithms;
 /// Any-angle pathfinder trait and continuous-on-grid request/result contracts.
 pub mod any_angle;
-/// Same-goal multi-agent flow-field build and query amortization.
 pub mod flow_field;
-/// Discrete grid storage, cell model, and edit/build errors.
 pub mod grid;
 /// Hierarchical abstract-grid layers for multi-level search.
 pub mod hierarchical;

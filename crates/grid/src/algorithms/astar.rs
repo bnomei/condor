@@ -101,8 +101,11 @@ pub struct AStarInspection {
 }
 
 impl AStar {
-    /// Runs an instrumented search. Invalid endpoints are reported through
-    /// [`AStarInspection::result`] with the same errors as [`Pathfinder::search`].
+    /// Measures frontier activity and the gap between the heuristic and actual remaining cost.
+    ///
+    /// Inspection builds a reverse cost map and counts even the edges normal search
+    /// can rule out early. Use [`Pathfinder::search`] for timing. Invalid endpoints
+    /// produce the same error in [`AStarInspection::result`] with empty counters.
     #[must_use]
     pub fn inspect(&self, grid: &Grid, request: SearchRequest) -> AStarInspection {
         if let Err(error) = crate::search::validate_request(grid, request) {
@@ -427,6 +430,10 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 }
 
+/// Priority queue shared by A*, cardinal JPS and JPS+.
+///
+/// All representations follow `FrontierEntry` order. The preferred slot holds
+/// the next pop when a successor outranks the queue, and counts toward its size.
 pub(super) struct AStarFrontier {
     compact: BinaryHeap<Reverse<u64>>,
     packed: BinaryHeap<Reverse<u128>>,

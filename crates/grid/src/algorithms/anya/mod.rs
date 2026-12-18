@@ -1,14 +1,8 @@
-//! Any-angle [`AnyAnglePathfinder`]: Anya-family entrypoint.
+//! Exact any-angle search between grid vertices.
 //!
-//! [`Anya::search`] currently delegates to the exact corner-visibility-graph
-//! authority shared with the prepared any-angle lane. The row-interval candidate
-//! remains private and powers [`Anya::inspect`] diagnostics only; its successor
-//! kernel is not yet complete.
-//!
-//! Cost is Euclidean polyline length between grid-aligned vertices under the
-//! no-corner-cut LOS contract. Prefer Anya for the curated any-angle entrypoint,
-//! Theta* / Lazy Theta* for their direct online variants, and prepared any-angle
-//! for repeated-query amortization.
+//! [`Anya::search`] uses the same Euclidean visibility graph over all grid
+//! vertices as [`crate::PreparedAnyAngleGrid`], without retaining it between
+//! queries. Only [`Anya::inspect`] also runs the experimental interval search.
 
 mod diagnostics;
 mod geometry;
@@ -44,11 +38,10 @@ use runs::RowRunIndex;
 use state::{HeapEntry, IntervalState, StateArena, StateId};
 use successors::{GoalConnection, SuccessorContext, expand_state, initial_state, push_interval};
 
-/// Any-angle pathfinder implementing [`AnyAnglePathfinder`].
+/// Finds a shortest polyline under the grid's line-of-sight rules.
 ///
-/// Public searches are oracle-supervised (exact corner visibility graph). Use
-/// [`Self::inspect`] for experimental interval-candidate diagnostics; do not treat
-/// inspect-only counters as product search stats.
+/// [`Self::inspect`] counters describe the interval candidate, not the work
+/// performed by [`AnyAnglePathfinder::search`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Anya;
 

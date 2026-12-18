@@ -1,10 +1,8 @@
-//! Prepared-grid [`PreparedGridSearch`]: cardinal JPS+.
+//! Cardinal JPS+ for repeated searches on a static, possibly weighted grid.
 //!
-//! [`JpsPlusBuilder`] builds a durable per-direction jump table; [`PreparedJpsPlus`]
-//! answers repeated requests with the standard invalid/found/no-path outcome without
-//! rescanning rays. Jump-edge cost sums per-cell [`traversal_cost`](crate::Grid::traversal_cost)
-//! with a Manhattan heuristic. Prefer it for a static repeated-query map; use
-//! [`super::jump_point_search::JumpPointSearch`] for one-shot or changing maps.
+//! A* uses Manhattan distance to search over jump stops. Straight corridors
+//! compress into directed edges, but the returned path includes every cell.
+//! Use [`crate::JumpPointSearch`] to scan rays online instead of keeping a table.
 
 use std::num::NonZeroUsize;
 
@@ -22,16 +20,16 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// [`PreprocessedGridBuilder`] for cardinal JPS+.
+/// Precomputes the next turn, branch or dead end in each cardinal direction.
 ///
-/// Builds a durable jump table so queries avoid rescanning rays. Weighted cost model
-/// matches online [`super::jump_point_search::JumpPointSearch`]. Prefer for multi-query
-/// static grids; online JPS for one-shot or frequently edited maps.
+/// Each jump sums [`Grid::traversal_cost`] for cells entered, including the
+/// stop but excluding the origin. Reverse jumps can therefore cost a different
+/// amount. Rebuild after changing either walkability or traversal costs.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct JpsPlusBuilder;
 
 impl JpsPlusBuilder {
-    /// Creates a JPS+ builder (no configuration knobs in v0).
+    /// Creates a builder for a four-way jump table.
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -110,10 +108,15 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
     }
 }
 
-/// Prepared map implementing [`PreparedGridSearch`] for JPS+.
+/// Immutable grid snapshot and goal-independent JPS+ jump table.
 ///
-/// Immutable after preprocess. Path costs match online
-/// [`JumpPointSearch`](crate::JumpPointSearch) on 4-way weighted packs.
+/// A goal inside a corridor shortens the jump for this query only. If the full
+/// jump cost overflowed `usize`, search can still scan toward the goal for a
+/// representable prefix.
+///
+/// `visited_nodes` counts non-stale frontier pops, not the cells crossed by
+/// each jump. The direct-jump shortcut reports two visits, as if A* had popped
+/// the goal immediately after the start.
 #[derive(Debug, Clone)]
 pub struct PreparedJpsPlus {
     grid: Grid,

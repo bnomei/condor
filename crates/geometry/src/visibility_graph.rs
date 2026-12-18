@@ -5,10 +5,10 @@
 //! Online [`crate::continuous::PolygonPathfinder`] baseline for continuous free
 //! space: no prepared surface—the graph is rebuilt every query. Each search:
 //!
-//! 1. rejects non-walkable endpoints with typed errors;
+//! 1. checks endpoint walkability, then validates the scene and request;
 //! 2. builds nodes = `{start, goal}` ∪ obstacle vertices;
-//! 3. inserts undirected edges for every pair that passes
-//!    [`PolygonScene::segment_is_walkable`] with Euclidean edge cost;
+//! 3. tests each traversable pair once under [`PolygonScene::segment_is_walkable`]
+//!    and adds an undirected Euclidean edge for each visible pair;
 //! 4. runs Dijkstra from start to goal.
 //!
 //! # Cost and behavior
@@ -50,10 +50,10 @@ const EPSILON: f64 = 1e-9;
 /// **Exactness**: optimal under Condor's `f64` / epsilon walkability predicates
 /// (same contract as topological fracture search).
 ///
-/// Invalid start/goal (non-walkable by [`PolygonScene::is_walkable`]) return
-/// [`PolygonSearchError`](crate::continuous::PolygonSearchError). `start == goal` yields a
-/// one-point zero-cost path. Static geometry failures or sealed endpoints that
-/// pass the looser walkability check still produce no-path rather than panic.
+/// Endpoints that fail [`PolygonScene::is_walkable`] produce typed errors.
+/// A subsequent failure of [`PolygonScene::validate`], including a sealed
+/// endpoint, yields `NoPath`. Valid endpoints within geometry epsilon of
+/// each other yield a one-point, zero-cost path.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct VisibilityGraph;
 
@@ -122,6 +122,9 @@ fn collect_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -> Vec<Poi
     nodes
 }
 
+/// Builds undirected adjacency for both online search and source-rooted maps.
+/// Sealed vertices keep their indices but have no edges. Checking each node
+/// once lets every pair test skip both endpoint checks.
 pub(crate) fn build_visibility_edges(
     scene: &PolygonScene,
     nodes: &[Point2],

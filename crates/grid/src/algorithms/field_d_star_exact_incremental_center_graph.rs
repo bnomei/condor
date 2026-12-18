@@ -1,19 +1,9 @@
-//! Private candidate: exact center-graph recompute oracle for Field D*.
+//! Private full-recompute baseline for Field D* stencil candidates.
 //!
-//! **Hypothesis:** an exact engine for the declared center-graph semantics can
-//! be both a migration-safe baseline and an oracle for stencil candidate work.
-//!
-//! **Current implementation:** full recompute via public
-//! [`crate::replanning`] helpers + mature [`super::field_d_star::FieldDStar`]
-//! on each initialize/replan. The `dirty` flag records that updates occurred;
-//! it does not yet gate partial repair (true incrementality is future work).
-//!
-//! **Non-negotiable behavior:** preserve exact center-graph parity with
-//! [`super::field_d_star::FieldDStar`] quality classes (Found / Partial /
-//! Fallback / NoPath). Never pub-widens `field_d_star` private helpers.
-//!
-//! **Evidence and promotion:** ordinary `replanning` while developing; remains
-//! private.
+//! Connected requests delegate to a fresh [`super::field_d_star::FieldDStar`].
+//! For disconnected endpoints, both use `disconnected_interpolated_outcome`
+//! to distinguish partial paths, start-only fallbacks and no path. The baseline
+//! therefore measures center-graph parity, not continuous optimality.
 
 use crate::{
     grid::{Cell, Grid, GridEditError},
@@ -24,11 +14,10 @@ use crate::{
         disconnected_interpolated_outcome, query_interpolated_grid,
     },
 };
-/// Exact center-graph recompute oracle for the Field D* family.
+/// Reuses the edited grid and request, never the previous search labels.
 ///
-/// Each initialize/replan fully recomputes via public [`crate::replanning`] helpers
-/// and mature Field D*; quality classes match Found / Partial / Fallback / NoPath.
-/// Private candidate used as a migration baseline for stencil work.
+/// The `dirty` flag does not gate recomputation. Even an unchanged snapshot
+/// is solved again on every `replan`.
 pub struct FieldDStarExactIncrementalCenterGraph {
     grid: Option<Grid>,
     request: Option<InterpolatedSearchRequest>,
@@ -53,7 +42,6 @@ impl FieldDStarExactIncrementalCenterGraph {
     }
 
     fn solve(&self, grid: &Grid, request: InterpolatedSearchRequest) -> InterpolatedSearchResult {
-        // Delegate to the same public center-graph query stack as Field D*.
         match query_interpolated_grid(grid, request) {
             InterpolatedQueryResult::InvalidStart => {
                 Err(crate::InterpolatedSearchError::InvalidStart {
@@ -69,7 +57,6 @@ impl FieldDStarExactIncrementalCenterGraph {
                 disconnected_interpolated_outcome(grid, request, start_cell, self.cost_model)
             }
             InterpolatedQueryResult::Connected { .. } => {
-                // Exact center-graph path via FieldDStar public surface (oracle).
                 let mut oracle = crate::algorithms::field_d_star::FieldDStar::new();
                 oracle.initialize(grid, request)
             }

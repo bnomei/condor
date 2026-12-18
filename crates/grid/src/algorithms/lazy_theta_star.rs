@@ -1,10 +1,8 @@
-//! Any-angle [`AnyAnglePathfinder`]: online Lazy Theta*.
+//! Online Lazy Theta* defers line-of-sight checks until a vertex leaves the frontier.
 //!
-//! Each grid-aligned-vertex query is independent. It shares Theta*'s no-corner-cut
-//! vertex model but defers line-of-sight repair until expansion. Path cost is Euclidean
-//! segment length and outcomes follow the any-angle invalid/found/no-path contract.
-//! Prefer [`super::theta_star::ThetaStar`] for immediate LOS checks, or
-//! [`crate::PreparedAnyAngleGrid`] for repeated exact static queries.
+//! The vertex neighborhood and Euclidean costs match [`crate::ThetaStar`].
+//! Only the current query's closed vertices can supply replacement parents;
+//! their own paths have already passed the visibility check.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -21,11 +19,12 @@ use crate::{
 
 const EPSILON: f64 = 1e-9;
 
-/// Online [`AnyAnglePathfinder`] with deferred LOS (Lazy Theta*).
+/// Searches with tentative parent shortcuts rather than tracing every candidate ray.
 ///
-/// Same vertex grid and Euclidean cost model as [`super::theta_star::ThetaStar`]; parent
-/// chains are repaired at expansion when a popped vertex lacks LOS to its parent.
-/// Prefer when LOS is expensive relative to expansions; not a multi-query prepared map.
+/// A popped vertex, even the goal, counts toward `visited_nodes` only after
+/// its parent passes the visibility check or is repaired. Closed vertices are
+/// not reopened. The polyline need not be shortest; use
+/// [`crate::PreparedAnyAngleGrid`] for repeated exact queries on a static grid.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LazyThetaStar;
 
@@ -205,6 +204,8 @@ fn set_vertex(
         return;
     }
 
+    // A local edge to a closed neighbor needs no further ray test. Without
+    // one, discard the tentative cost but leave the vertex open for rediscovery.
     let mut best = VertexState::UNREACHED;
     for neighbor_v in neighbors(grid, current_v) {
         let neighbor_idx = vertex_index(neighbor_v, width);

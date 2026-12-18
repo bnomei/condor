@@ -10,7 +10,7 @@
 //! # Lifecycle
 //!
 //! 1. **Build / validate** — assemble [`NavmeshCell`]s and [`NavmeshPortal`]s, then
-//!    [`Navmesh::validate`]. Invalid geometry fails closed before any query.
+//!    call [`Navmesh::validate`]. Static queries do not validate mesh geometry.
 //! 2. **Locate** — map continuous points into cell indices with [`Navmesh::locate_point`] /
 //!    [`Navmesh::locate_cells`] (shared by connectivity checks and pathfinders).
 //! 3. **Query connectivity or route** — [`Navmesh::query`] answers cell-graph reachability
@@ -26,7 +26,7 @@
 //!
 //! - [`adapter`] — fan-triangulate cells for the external Polyanya mesh API (`polyanya` feature)
 //! - [`corridor`] — ordered portal chain along a known cell sequence
-//! - [`funnel`] — string-pull a seed polyline inside a corridor
+//! - [`funnel`] — shorten a corridor seed using mesh-wide visibility
 //! - [`prepared`] — build-once / query-many adjacency contracts
 
 use std::{
@@ -34,14 +34,10 @@ use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
 };
 
-/// Fan-triangulate cells for the external Polyanya mesh API (`polyanya` feature).
 #[cfg(feature = "polyanya")]
 pub mod adapter;
-/// Ordered portal chain construction along a known cell sequence.
 pub mod corridor;
-/// String-pull a seed polyline inside a corridor.
 pub mod funnel;
-/// Build-once / query-many adjacency contracts for static navmesh snapshots.
 pub mod prepared;
 
 use condor_core::{Point2, SearchOutcome, SearchVisitStats};
@@ -293,7 +289,7 @@ impl NavmeshPortal {
 ///
 /// Construction does not validate. Treat a mesh as authoritative only after
 /// [`Self::validate`] (or after materialization from a valid [`DynamicNavmeshState`]).
-/// Solvers and prepared builders clone this snapshot; they do not mutate it in place.
+/// Static solvers borrow the mesh; prepared builders clone it for repeated queries.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Navmesh {
     cells: Vec<NavmeshCell>,
@@ -426,13 +422,12 @@ impl Navmesh {
 
     /// Cell-graph connectivity between query endpoints (no geometric path).
     ///
-    /// Locates every cell covering start and goal. If either endpoint lies outside all
-    /// cells, returns [`NavmeshQueryResult::InvalidStart`] or
-    /// [`NavmeshQueryResult::InvalidGoal`]. Otherwise BFS over portals from the full start
-    /// cell set; when any goal cell is reachable, returns
-    /// [`NavmeshQueryResult::Connected`] with the source start cell and hit goal cell.
-    /// Multi-cell endpoints use the first located cell only for the reported
-    /// `NoPath` indices when disconnected.
+    /// An off-mesh endpoint yields [`NavmeshQueryResult::InvalidStart`] or
+    /// [`NavmeshQueryResult::InvalidGoal`]. The first cell containing both points
+    /// wins without a portal hop. Otherwise, a multi-source BFS from all start
+    /// cells follows portals in mesh order until it reaches any goal cell.
+    /// [`NavmeshQueryResult::NoPath`] reports the first cell for each endpoint.
+    /// This connectivity precheck ignores the route search budget.
     #[must_use]
     pub fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
         let mut start_cells = self.containing_cells(query.start).peekable();
@@ -504,12 +499,12 @@ impl Navmesh {
         self.locate_point(point).is_some()
     }
 
-    /// Whether the open segment from `start` to `end` stays on walkable cells.
+    /// Whether the segment, including its endpoints, is walkable on the mesh.
     ///
-    /// Endpoints must be walkable. The check samples cell-edge intersections along the
-    /// segment and requires each open sub-interval to lie inside some cell; when adjacent
-    /// intervals occupy disjoint cell sets, a portal must cover the transition point.
-    /// Used by funnel string-pull and path validation—not a free-space raycast.
+    /// Cell edges split the segment into intervals. Each boundary and midpoint
+    /// must be on the mesh. Adjacent midpoints must share a cell or lie in cells
+    /// joined by a portal at the crossing. An overlap may allow entry and exit
+    /// through different cells even when [`Self::query`] finds no connected route.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
         if !self.is_walkable(start) || !self.is_walkable(end) {
@@ -653,11 +648,11 @@ impl NavmeshQuery {
 /// links the endpoints. Pathfinders use it as a precheck before corridor search.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NavmeshQueryResult {
-    /// Portal-connected cells cover start and goal; indices are the BFS-chosen pair.
+    /// A shared cell or a portal-connected pair covers the endpoints.
     Connected {
-        /// Source start cell chosen by multi-source connectivity BFS.
+        /// Start cell of the selected connection.
         start_cell: usize,
-        /// Goal cell reached first by the connectivity BFS.
+        /// Goal cell, equal to `start_cell` when both endpoints share a cell.
         goal_cell: usize,
     },
     /// Both endpoints locate, but no portal path joins their cell sets.
@@ -689,8 +684,9 @@ pub type NavmeshPath = PolygonPath;
 
 /// Work counters for a navmesh route search.
 ///
-/// `visited_nodes` is algorithm-defined (typically expanded cells in corridor BFS;
-/// Polyanya reports triangle/polygon expansions from the external path).
+/// Channel search, TA* and TRA* count cells dequeued by the corridor BFS,
+/// excluding the connectivity precheck. A same-cell route counts as one visit.
+/// Polyanya uses the polygon count of the external path instead.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct NavmeshSearchStats {
     /// Algorithm-defined expansion / visit count for this route search.
@@ -748,7 +744,7 @@ pub(crate) const fn search_found(path: NavmeshPath, visited_nodes: usize) -> Nav
     ))
 }
 
-/// Builds `Ok(NoPath)` after connectivity precheck or exhaustive local search.
+/// Reports `NoPath` for disconnected endpoints or a route that failed validation.
 pub(crate) const fn search_not_found(visited_nodes: usize) -> NavmeshSearchResult {
     Ok(SearchOutcome::no_path(NavmeshSearchStats { visited_nodes }))
 }

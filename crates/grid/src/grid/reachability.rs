@@ -20,10 +20,10 @@ pub struct GridReachabilityIndex {
 }
 
 impl GridReachabilityIndex {
-    /// Flood-fills walkable cells into 4-connected components (same neighbor model as search).
+    /// Labels four-connected components by flooding overlapping horizontal runs.
     ///
-    /// Snapshot of `grid` at call time; rebuild after walkability edits. Blocked cells
-    /// receive no component id.
+    /// IDs belong to this snapshot. Changing entry costs preserves connectivity;
+    /// changing walkability requires a rebuild. Blocked cells have no component.
     #[must_use]
     pub fn from_grid(grid: &Grid) -> Self {
         let width = grid.width();

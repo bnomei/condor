@@ -8,13 +8,12 @@
 //!
 //! # Cost and behavior
 //!
-//! **Pipeline**: connectivity precheck → shared cell-corridor BFS → midpoint funnel
-//! baseline → local passes that may snap each portal seed to a portal endpoint when
-//! the two-segment turn cost strictly drops and both legs stay walkable → final
-//! funnel on the chosen seed.
+//! TA* starts with the walkable midpoint route from channel search. Local
+//! refinement moves a seed point to a portal endpoint only when both legs
+//! stay walkable and their combined Euclidean length drops by more than epsilon.
 //!
-//! **Cost model**: Euclidean segment length. Baseline midpoints win unless refinement
-//! is cheaper (epsilon-strict) and walkable.
+//! Only a changed seed goes through the funnel again. The original route wins
+//! unless the new polyline is walkable and shorter by more than epsilon.
 
 use crate::navmesh::points_equal;
 use crate::{
@@ -28,8 +27,8 @@ const EPSILON: f64 = 1e-9;
 
 /// Stateless pathfinder: corridor BFS, funnel, then optional local portal-endpoint refinement.
 ///
-/// Same static-mesh contract as channel search; refinement never expands beyond the
-/// corridor already chosen by BFS.
+/// Refinement uses the portals chosen by BFS without searching for a different
+/// corridor. Shortcut checks use the whole mesh, not just the corridor cells.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TAStar;
 
@@ -85,6 +84,8 @@ impl NavmeshPathfinder for TAStar {
     }
 }
 
+/// Shared TA* and TRA* refinement. The seed must have one point per portal,
+/// in corridor order, even when the baseline funnel removes some of them.
 pub(super) fn search_refined_corridor(
     navmesh: &Navmesh,
     corridor: &crate::navmesh::corridor::NavmeshCorridor,

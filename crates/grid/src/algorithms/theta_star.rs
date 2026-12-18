@@ -1,10 +1,8 @@
-//! Any-angle [`AnyAnglePathfinder`]: online Theta*.
+//! Online Theta* and the grid-vertex neighborhood shared with [`crate::LazyThetaStar`].
 //!
-//! Each grid-aligned-vertex query is independent; no-corner-cut neighbor moves and
-//! parent shortcuts follow [`crate::has_line_of_sight`]. Euclidean
-//! segment length is the path cost, with the usual invalid/found/no-path any-angle
-//! outcome. Prefer [`crate::PreparedAnyAngleGrid`] for repeated exact static queries,
-//! or [`super::anya::Anya`] for the curated any-angle entrypoint.
+//! Local moves require an open incident cell. This is stricter than the
+//! [`crate::has_line_of_sight`] rule for parent shortcuts, which allows a
+//! segment to follow a grid line even between two blocked cells.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -17,11 +15,12 @@ use crate::{
 };
 use condor_core::Point2;
 
-/// Online [`AnyAnglePathfinder`] using Theta* vertex expansion.
+/// Theta* checks parent shortcuts before assigning them to neighboring vertices.
 ///
-/// Parent shortcuts require line-of-sight; cost is Euclidean segment length. Prefer
-/// when any-angle polylines are needed without preprocess; prefer prepared any-angle
-/// for multi-query exact amortization, Lazy Theta* when deferred LOS is acceptable.
+/// For distinct endpoints, `visited_nodes` counts non-stale frontier pops,
+/// including the goal. An improved cost can reopen a vertex. Path cost is
+/// Euclidean length, not a sum of cell costs. Use [`crate::Anya`] or
+/// [`crate::PreparedAnyAngleGrid`] when a shortest any-angle path is required.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ThetaStar;
 
@@ -179,6 +178,8 @@ impl AnyAnglePathfinder for ThetaStar {
     }
 }
 
+/// Shared by both Theta* variants. A finite cost has a parent in the vertex
+/// array (stride `grid.width() + 1`); the start is its own parent.
 #[derive(Clone, Copy)]
 pub(super) struct VertexState {
     pub(super) g: f64,
@@ -238,8 +239,9 @@ pub(super) fn is_vertex_valid(grid: &Grid, v: Vertex) -> bool {
     v.x <= grid.width() && v.y <= grid.height()
 }
 
-/// Shortcuts within one open rectangle cannot cross a blocked cell or pinch.
-/// Bound the scan by the query span, even for short searches on large maps.
+/// Finds an open rectangle around the start, bounded by the query span.
+/// Membership of both endpoints proves visibility; a miss still needs a ray
+/// test. The rectangle never restricts which vertices the search may expand.
 fn clear_region(
     grid: &Grid,
     start: Vertex,

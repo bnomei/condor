@@ -9,11 +9,14 @@
 //!
 //! # Cost and behavior
 //!
-//! **Pipeline**: connectivity precheck → BFS cell corridor → portal chain →
-//! midpoint seeds → [`pull_string`](crate::navmesh::funnel::pull_string) → walkability check.
+//! [`Navmesh::query`] selects a connected pair of endpoint cells. BFS finds a
+//! corridor with the fewest portal hops between them, not necessarily the
+//! shortest geometric path. The [funnel](crate::navmesh::funnel) shortens the
+//! portal-midpoint seed and rejects an unwalkable result.
 //!
-//! **Cost / stats**: returned path length is Euclidean geometric (no per-cell
-//! weights); `visited_nodes` counts BFS cell expansions.
+//! Path cost is Euclidean length. The search budget applies to corridor BFS,
+//! not connectivity or funneling. `visited_nodes` counts dequeued cells,
+//! including the goal; a same-cell route counts as one visit.
 
 use std::collections::VecDeque;
 
@@ -106,6 +109,9 @@ pub(crate) fn search_cell_corridor(
     )
 }
 
+/// Finds a minimum-hop corridor for the in-range cells selected by the precheck.
+/// Sorting neighbors by cell index makes tie-breaking and visit counts agree
+/// whether the caller scans raw portals or reads prepared adjacency.
 pub(super) fn corridor_bfs<I: Iterator<Item = usize>>(
     cell_count: usize,
     start_cell: usize,
@@ -117,6 +123,8 @@ pub(super) fn corridor_bfs<I: Iterator<Item = usize>>(
         return Ok((Some(vec![start_cell]), 1));
     }
 
+    // Assign parents on enqueue so each cell enters the queue at most once.
+    // The self-parent keeps a back edge from rediscovering the start.
     const UNSEEN: usize = usize::MAX;
     let mut parents = vec![UNSEEN; cell_count];
     parents[start_cell] = start_cell;

@@ -551,7 +551,7 @@ impl Grid {
         Ok(())
     }
 
-    /// Walkable 4-connected neighbors of `point`, in fixed axis order.
+    /// Walkable neighbors of `point` in left, right, up, down order.
     #[must_use]
     pub fn neighbors4(&self, point: Point) -> Vec<Point> {
         let mut neighbors = Vec::with_capacity(4);
@@ -559,6 +559,8 @@ impl Grid {
         neighbors
     }
 
+    /// Visits neighbors in `neighbors4` order with their dense grid indices.
+    /// Callers can use the index directly for costs and unpadded search tables.
     #[inline(always)]
     pub(crate) fn for_each_neighbor4(&self, point: Point, mut visit: impl FnMut(Point, usize)) {
         let mut try_visit = |candidate| {

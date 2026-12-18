@@ -1,58 +1,29 @@
-//! Grid algorithm owner tree: static, prepared, any-angle, and replanning lanes.
+//! Static, prepared, any-angle and incremental grid searches.
 //!
-//! Public modules implement the contracts selected at the crate root. Private,
-//! not-ready candidates stay beside their mature family, are never re-exported, and
-//! use that family’s ordinary validation route rather than an experiment feature or
-//! harness lane.
-//!
-//! Family map:
-//!
-//! - **Online [`crate::Pathfinder`]:** A*, BFS, bidirectional BFS, Dijkstra,
-//!   cardinal JPS, RSR
-//! - **Prepared / hierarchical:** JPS+, HPA*, subgoal graph
-//! - **Any-angle lane:** Theta*, Lazy Theta*, Anya (+ private visibility-graph oracles)
-//! - **Replanning:** D* Lite surface, LPA*, Field D* interpolated surface
-//!
-//! Shared internals (not consumer entrypoints):
-//!
-//! - [`jps_cardinal`] — 4-connected jump classification and path materialization
-//! - [`any_angle_visibility_graph_kernel`] — CSR storage and Euclidean Dijkstra
-//! - [`astar_bounded`] / [`dijkstra_index_hotpath`] — crate-private hotpath helpers
+//! - [`crate::Pathfinder`] searches a grid as it stands for each call.
+//! - [`crate::PreprocessedGridBuilder`] trades setup and storage for repeated queries.
+//! - [`crate::AnyAnglePathfinder`] connects grid vertices with visible segments.
+//! - [`crate::GridReplanner`] and [`crate::InterpolatedGridReplanner`] accept
+//!   edits between queries on their own grid snapshots.
 
 // No backing vector can have this cell index. Costs, in contrast, can reach usize::MAX.
 const UNSEEN: usize = usize::MAX;
 
-/// Anya exact any-angle interval search on grids.
 pub mod anya;
-/// Classical A* for 4-connected discrete grids.
 pub mod astar;
-/// Unweighted BFS baseline for unit-cost grids.
 pub mod bfs;
-/// Two-frontier unweighted BFS.
 pub mod bidirectional_bfs;
-/// D* Lite incremental grid replanner surface.
 pub mod d_star_lite;
-/// Weighted-grid Dijkstra baseline.
 pub mod dijkstra;
-/// Field D* interpolated continuous-on-grid replanner.
 pub mod field_d_star;
-/// Hierarchical pathfinding A* (HPA*) prepared builder.
 pub mod hpa_star;
-/// Shared 4-connected jump classification used by JPS family solvers.
 pub mod jps_cardinal;
-/// Preprocessed jump-point search (JPS+) prepared builder.
 pub mod jps_plus;
-/// Online cardinal jump-point search.
 pub mod jump_point_search;
-/// Lazy Theta* any-angle pathfinder.
 pub mod lazy_theta_star;
-/// Lifelong Planning A* incremental replanner.
 pub mod lifelong_planning_astar;
-/// Rectangular symmetry reduction for room/corridor grids.
 pub mod rectangular_symmetry_reduction;
-/// Subgoal-graph prepared multi-query builder.
 pub mod subgoal_graph;
-/// Theta* any-angle pathfinder with line-of-sight shortcuts.
 pub mod theta_star;
 
 // Private, not-ready candidates. They intentionally compile through the
@@ -150,7 +121,7 @@ pub(crate) mod any_angle_visibility_graph;
 /// CSR storage and Euclidean Dijkstra kernel for any-angle visibility graphs.
 pub(crate) mod any_angle_visibility_graph_kernel;
 
-/// Crate-private expansion-bounded A* hotpath helper.
+/// Bounded A* candidate with an exact fallback.
 pub(crate) mod astar_bounded;
-/// Crate-private index-hotpath Dijkstra shared by prepared builders.
+/// Index-based Dijkstra candidate with reusable search storage.
 pub(crate) mod dijkstra_index_hotpath;

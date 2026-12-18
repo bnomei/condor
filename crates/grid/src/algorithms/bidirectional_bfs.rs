@@ -18,10 +18,11 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
-/// Online [`Pathfinder`]: bidirectional BFS meeting in the middle.
+/// Finds a minimum-hop path by alternating whole layers from the two endpoints.
 ///
-/// Cost model: unit hop count; ignores `traversal_cost`. Prefer over one-sided BFS on
-/// large uniform open fields; same metric as BFS when both terminate correctly.
+/// The first meeting layer wins, with ties broken by the lowest row-major cell
+/// index. The search counts that entire expansion layer and tests for a meeting
+/// before checking the budget. Like [`super::bfs::Bfs`], it ignores cell costs.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct BidirectionalBfs;
 

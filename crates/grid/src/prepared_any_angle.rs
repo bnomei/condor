@@ -1,11 +1,9 @@
 //! Prepared exact any-angle search for many queries over one static grid.
 //!
-//! [`PreparedAnyAngleGridBuilder`] snapshots retained visibility vertices and their
-//! Euclidean LOS edges into CSR form. Each [`PreparedAnyAngleGrid::search`] uses
-//! endpoints already in that snapshot and preserves the any-angle invalid/
-//! found/no-path contract. Prefer this lane over [`crate::ThetaStar`] or
-//! [`crate::Anya`] only when its explicit node, edge, and retained-byte budgets admit
-//! a repeated-query workload.
+//! [`PreparedAnyAngleGridBuilder`] stores every grid vertex and the Euclidean
+//! lengths of visible segments in compressed sparse row (CSR) form. Unlike
+//! one-shot [`crate::Anya`], even an open grid retains all directed edges.
+//! Preprocessing trades this space for reuse across queries.
 
 use crate::{
     Grid,
@@ -24,7 +22,7 @@ use crate::{
 };
 use condor_core::Point2;
 
-/// Maximum prepared visibility nodes supported by the v0 repeated-query lane.
+/// Maximum number of grid vertices admitted by the node check.
 ///
 /// Open 64×64 grids retain 4,225 vertices and remain admitted. Open 128×128
 /// retains 16,641 vertices and is rejected before pair enumeration.
@@ -32,11 +30,12 @@ pub const PREPARED_ANY_ANGLE_NODE_BUDGET: usize = 10_000;
 
 /// Conservative upper bound on possible directed visibility edges.
 ///
-/// Uses the all-pairs-visible estimate `n·(n−1)` so dense open fields are
-/// rejected before quadratic visibility work begins.
+/// Preflight assumes `n·(n−1)` edges even on obstructed grids, so admission
+/// depends on the vertex count rather than the obstacle layout.
 pub const PREPARED_ANY_ANGLE_DIRECTED_EDGE_BUDGET: usize = 32_000_000;
 
-/// Conservative upper bound on preprocess-retained bytes (vertices + CSR).
+/// Limit on projected vertex and CSR array bytes, not peak memory usage.
+/// Excludes the grid snapshot, spare capacity and temporary build storage.
 pub const PREPARED_ANY_ANGLE_RETAINED_BYTES_BUDGET: usize = 256_000_000;
 
 /// Maximum CSR neighbor/weight index storable in `u32`.
@@ -52,8 +51,8 @@ pub const PREPARED_ANY_ANGLE_DEFAULT_BENCHMARK_NODE_BUDGET: usize = 2_000;
 
 /// Preprocesses a static grid into an exact any-angle visibility-graph snapshot.
 ///
-/// Fails closed when retained vertices or projected edges exceed the published
-/// budgets (no partial CSR is returned).
+/// Before enumerating pairs, checks the vertex count, projected directed edges,
+/// retained bytes and CSR index capacity. A failed check returns no partial graph.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PreparedAnyAngleGridBuilder;
 
@@ -102,8 +101,9 @@ impl PreparedAnyAngleGridBuilder {
 
 /// Immutable prepared visibility graph for repeated exact any-angle queries.
 ///
-/// Holds a grid snapshot, retained vertices, and CSR edges from preprocess. Queries
-/// never mutate durable state; every valid endpoint already has a CSR row.
+/// Every valid endpoint already has a CSR row. Queries share the graph, not
+/// frontier or predecessor state. Rebuild to pick up changes to walkability;
+/// cell traversal costs do not affect Euclidean segment lengths.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedAnyAngleGrid {
     grid: Grid,
@@ -131,7 +131,7 @@ impl PreparedAnyAngleGrid {
         &self.grid
     }
 
-    /// Retained visibility-graph vertices in deterministic preprocess order.
+    /// All grid vertices in `(x, y)` order, with `y` varying fastest.
     #[must_use]
     pub fn nodes(&self) -> &[Point2] {
         &self.nodes
@@ -143,12 +143,24 @@ impl PreparedAnyAngleGrid {
         &self.build_diagnostics
     }
 
-    /// Runs one exact prepared search.
+    /// Finds a shortest Euclidean path between grid vertices in the snapshot.
+    ///
+    /// Coordinates snap to the nearest vertex within `1e-9` per axis. Equal or
+    /// mutually visible endpoints return a two-point path with one visit;
+    /// otherwise `visited_nodes` counts vertices settled by Dijkstra.
+    /// The prepared search currently does not enforce `request.budget`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AnyAngleSearchError`] for negative, non-finite, off-vertex or
+    /// out-of-bounds endpoints. A completed search without a route returns
+    /// [`SearchOutcome::NoPath`].
     pub fn search(&self, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
         self.search_with_diagnostics(request).0
     }
 
-    /// Runs one exact prepared search and returns query diagnostics.
+    /// Runs [`Self::search`] with separate counters for direct visibility and
+    /// Dijkstra. Invalid requests return zeroed diagnostics.
     pub fn search_with_diagnostics(
         &self,
         request: AnyAngleSearchRequest,
@@ -339,22 +351,29 @@ pub enum PreparedAnyAngleBenchmarkAdmission {
 /// Build-time diagnostics for a prepared any-angle visibility graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PreparedAnyAngleBuildDiagnostics {
+    /// Exposed unit sides of blocked cells, including those on the grid border.
     pub boundary_edges: usize,
     pub prepared_nodes: usize,
+    /// Stored CSR entries, two per accepted undirected edge.
     pub directed_edges: usize,
+    /// Unordered vertex pairs considered, including implicit and batched checks.
     pub visibility_checks: usize,
     pub accepted_undirected_edges: usize,
+    /// Vertex and CSR array bytes for the actual graph, not the preflight estimate.
     pub retained_bytes: usize,
 }
 
 /// Per-query diagnostics for prepared any-angle search.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PreparedAnyAngleQueryDiagnostics {
-    /// Logical direct and endpoint-edge tests, including reused LOS results.
+    /// One for a direct visibility test, plus one when a failed test also
+    /// rules out the endpoint edge without tracing the segment again.
     pub endpoint_visibility_tests: usize,
+    /// Edges added at query time. Always zero because both endpoints are prepared.
     pub endpoint_accepted_edges: usize,
     pub direct_start_goal_tested: bool,
     pub direct_start_goal_visible: bool,
+    /// Dijkstra settlements, zero for equal or directly visible endpoints.
     pub settled_nodes: usize,
     pub pushes: usize,
     pub stale_pops: usize,

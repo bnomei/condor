@@ -1,4 +1,4 @@
-//! Incremental grid replanning contracts for changing maps and costs.
+//! Grid replanning contracts for changing maps and costs.
 //!
 //! Two lanes share the initialize / update / replan lifecycle:
 //!
@@ -31,7 +31,9 @@ const INTERPOLATED_EPSILON: f64 = 1e-9;
 ///
 /// - `initialize` must succeed before `replan`; implementations may return
 ///   [`crate::search::GridSearchError`] for invalid start/goal.
-/// - Cell and cost updates are deferred until the next `replan` call.
+/// - Edits apply in order to the replanner's own grid snapshot. For example,
+///   reopen a blocked cell before changing its cost. Only `replan` returns
+///   the updated route.
 /// - Outcomes are found / no-path via [`SearchResult`]; this lane does not
 ///   emit interpolated partial or fallback path kinds.
 pub trait GridReplanner {
@@ -41,10 +43,10 @@ pub trait GridReplanner {
     /// Cold-start search on the current grid snapshot.
     fn initialize(&mut self, grid: &Grid, request: SearchRequest) -> SearchResult;
 
-    /// Record a walkability change; takes effect on the next [`Self::replan`].
+    /// Change walkability on the snapshot; out-of-bounds edits are ignored.
     fn update_cell(&mut self, point: Point, cell: Cell);
 
-    /// Record a traversal-cost change; takes effect on the next [`Self::replan`].
+    /// Set the cost of entering an open cell on the snapshot.
     ///
     /// # Errors
     ///
@@ -60,7 +62,8 @@ pub trait GridReplanner {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum InterpolatedTraversalCostModel {
-    /// Segment length weighted by the traversal costs of crossed cells (v0).
+    /// Sum Euclidean length inside each cell times that cell's traversal cost.
+    /// Unlike a discrete step, a segment can incur cost in its starting cell.
     CellLengthWeightedV0,
 }
 
@@ -257,7 +260,7 @@ pub enum InterpolatedSearchError {
     InvalidStart { point: Point2 },
     /// Goal does not map to a walkable in-bounds cell.
     InvalidGoal { point: Point2 },
-    /// `replan` was called before a successful `initialize`.
+    /// `replan` has no stored grid and request to search.
     NotInitialized,
     /// Path materialization failed after a search candidate was produced.
     PathBuild { source: InterpolatedPathBuildError },
@@ -297,9 +300,9 @@ impl From<InterpolatedPathBuildError> for InterpolatedSearchError {
 
 /// Grid-owned adapter for an interpolated found/no-path outcome.
 ///
-/// The shared [`SearchOutcome`] operations remain available through
-/// [`std::ops::Deref`],
-/// while this wrapper owns the interpolated lane's path-quality semantics.
+/// The shared [`SearchOutcome::is_found`] is true even for partial and
+/// fallback paths. Check [`Self::path_outcome`] for the path kind before
+/// treating its endpoint as the requested goal.
 #[repr(transparent)]
 #[derive(Debug, Clone, PartialEq)]
 pub struct InterpolatedSearchOutcome(
@@ -424,7 +427,7 @@ pub(crate) fn interpolated_partial(
     ))
 }
 
-/// Path-bearing fallback outcome when discrete connectivity is lost mid-route.
+/// Start-only fallback when the start cell is the best reachable target.
 pub(crate) fn interpolated_fallback(
     path: InterpolatedPath,
     visited_nodes: usize,
@@ -536,8 +539,8 @@ impl From<InterpolatedSearchOutcome>
 ///   fractional coordinates and [`InterpolatedPathOutcome`] quality kinds.
 /// - `update_cell` / `update_cost` edit the discrete backing grid; continuous
 ///   endpoints stay fixed until a moving-goal extension changes them.
-/// - `replan` without a prior successful `initialize` should return
-///   [`InterpolatedSearchError::NotInitialized`].
+/// - `replan` returns [`InterpolatedSearchError::NotInitialized`] if there is
+///   no stored snapshot and request. Reusing search labels is solver-specific.
 pub trait InterpolatedGridReplanner {
     /// Stable algorithm label for capture reports and solver identity.
     fn name(&self) -> &'static str;
@@ -549,24 +552,24 @@ pub trait InterpolatedGridReplanner {
         request: InterpolatedSearchRequest,
     ) -> InterpolatedSearchResult;
 
-    /// Record a discrete walkability change; takes effect on the next [`Self::replan`].
+    /// Change walkability on the snapshot without moving either endpoint.
     fn update_cell(&mut self, point: Point, cell: Cell);
 
-    /// Record a discrete traversal-cost change; takes effect on the next [`Self::replan`].
+    /// Set the cost per unit length inside an open cell on the snapshot.
     ///
     /// # Errors
     ///
     /// Returns [`GridEditError`] when the edit is rejected by the grid contract.
     fn update_cost(&mut self, point: Point, cost: usize) -> Result<(), GridEditError>;
 
-    /// Recompute under the last request, reusing prior continuous search state when possible.
+    /// Revalidate the endpoints and search the edited snapshot.
     fn replan(&mut self) -> InterpolatedSearchResult;
 }
 
 /// Interpolated replanner lane that also accepts moving-goal updates between replans.
 ///
-/// `update_goal` records a new fractional goal; it takes effect on the next
-/// [`InterpolatedGridReplanner::replan`]. Start remains the last initialize/replan start.
+/// The next [`InterpolatedGridReplanner::replan`] validates the latest goal
+/// against the edited grid. The start stays fixed until reinitialization.
 pub trait InterpolatedMovingGoalReplanner: InterpolatedGridReplanner {
     /// Queue a fractional goal change for the next replan.
     fn update_goal(&mut self, goal: Point2);
@@ -613,7 +616,8 @@ pub fn query_interpolated_grid(
     }
 }
 
-/// Total cost of a continuous polyline under `cost_model`, if every segment is valid.
+/// Sums segment costs in path order. A single walkable point costs zero;
+/// an empty path, invalid point or invalid segment returns `None`.
 #[must_use]
 pub fn interpolated_path_cost(
     grid: &Grid,
@@ -632,7 +636,11 @@ pub fn interpolated_path_cost(
     })
 }
 
-/// Cost of one continuous segment under `cost_model`, if both ends map onto the grid.
+/// Prices a segment by splitting it at grid lines in travel order.
+///
+/// Both endpoints and each interval midpoint must map to walkable cells or
+/// the result is `None`. A corner touch adds no interval in either side cell;
+/// this is not a test of 4-connected reachability.
 #[must_use]
 pub fn interpolated_segment_cost(
     grid: &Grid,
@@ -668,11 +676,12 @@ pub enum InterpolatedExpectedKind {
     InvalidGoal,
 }
 
-/// Best partial path toward an unreachable goal: route to the closest reachable cell.
+/// Routes toward a disconnected goal using a shortest-hop cell path.
 ///
-/// Returns `Ok(None)` when the pair is already connected or no reachable partial
-/// target exists (callers should run a full search instead). Invalid endpoints are
-/// returned as typed [`InterpolatedSearchError`] values.
+/// The target is the reachable cell center nearest the fractional goal, with
+/// distance ties broken by fewer hops, then row-major order. Traversal costs
+/// affect the reported cost, not route selection. If the start cell wins,
+/// the path contains only the fractional start. Connected pairs return `Ok(None)`.
 ///
 /// # Errors
 ///
@@ -749,7 +758,8 @@ fn partial_path_from_cell(
         .map_err(Into::into)
 }
 
-/// Fallback path when only the start cell is reachable (degenerate partial path).
+/// Returns the start-only result of [`best_partial_interpolated_path`], if any.
+/// The start cell can be the closest target even when other cells are reachable.
 ///
 /// # Errors
 ///
@@ -771,6 +781,8 @@ pub(crate) fn distinct_center_crossings(grid: &Grid) -> bool {
     (grid.width().max(grid.height()) as f64) * INTERPOLATED_EPSILON < 0.25
 }
 
+// Read prices in travel order, including both half-cells. Keep the same
+// normalized intervals as the general segment probe so rounding agrees.
 pub(crate) fn center_segment_cost(
     length: usize,
     mut price: impl FnMut() -> Option<usize>,

@@ -38,10 +38,10 @@ pub trait PolygonShortestPathMap {
 
     /// Shortest free-space path from [`Self::source`] to `goal`.
     ///
-    /// Invalid goals (non-traversable free space, including sealed boundary)
-    /// return [`PolygonSearchError::InvalidGoal`](crate::continuous::PolygonSearchError::InvalidGoal).
-    /// Reachable goals return a Euclidean polyline; unreachable valid goals
-    /// return no-path (`NoPath` outcome), not a validation error.
+    /// A goal within geometry epsilon of the source yields the source alone.
+    /// Otherwise a non-traversable goal, including one on a sealed edge, returns
+    /// [`PolygonSearchError::InvalidGoal`](crate::continuous::PolygonSearchError::InvalidGoal).
+    /// A valid but unreachable goal returns `NoPath`.
     fn query(&self, goal: Point2) -> PolygonSearchResult;
 }
 
@@ -91,9 +91,10 @@ pub struct ContinuousShortestPathMap;
 
 /// Precomputed visibility-graph distances from one fixed source.
 ///
-/// Owns a cloned [`PolygonScene`] snapshot plus node distances and predecessor
-/// chains. Thread-safe for concurrent `query` if shared behind a shared reference
-/// (no interior mutability).
+/// Owns a validated [`PolygonScene`] snapshot, distances and predecessors, not
+/// the visibility edges. Concurrent queries share this data but keep their own
+/// segment scratch space. A terminal scan counts every node in `visited_nodes`,
+/// even when its cost rules out a visibility test.
 #[derive(Debug, Clone)]
 pub struct PreparedContinuousShortestPathMap {
     scene: PolygonScene,
@@ -153,7 +154,7 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
             );
         }
 
-        // Preprocessing validated the immutable scene and every reachable node.
+        // Only the goal is new to the validated scene snapshot.
         if !point_is_traversable(&self.scene, goal) {
             return Err(crate::continuous::PolygonSearchError::InvalidGoal { point: goal });
         }
@@ -164,6 +165,8 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         let mut parameters = Vec::new();
 
         for (node_index, &node) in self.nodes.iter().enumerate() {
+            // A finite distance implies a traversable node. Unreachable nodes
+            // and ties cannot improve the route, so neither needs a segment test.
             let candidate_cost = self.distances[node_index] + node.distance_to(goal);
             if candidate_cost + EPSILON < best_cost
                 && self

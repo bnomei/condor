@@ -31,11 +31,11 @@ use crate::{
     search::{BudgetWatch, Pathfinder, SearchBudget, SearchRequest, SearchResult},
 };
 
-/// Weighted-grid [`Pathfinder`]: uniform-priority Dijkstra.
+/// Finds the least total entry cost on a four-connected grid without a heuristic.
 ///
-/// Cost model: sums per-cell `traversal_cost` on 4-connected edges; no heuristic.
-/// Prefer as the exact weighted baseline against A*/JPS; A* is usually faster with
-/// admissible heuristics on the same model.
+/// The start is free. Equal-cost visits follow row-major order, including ties
+/// between unit steps and more expensive steps queued from earlier layers.
+/// A total of `usize::MAX` is valid; steps that exceed it are skipped.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Dijkstra;
 

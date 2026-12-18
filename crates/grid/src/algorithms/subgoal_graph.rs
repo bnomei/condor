@@ -1,10 +1,8 @@
-//! Prepared-grid sparse subgoal graph over free-space corners.
+//! Sparse corner subgoals for repeated four-way, unit-cost grid searches.
 //!
-//! [`SubgoalGraphBuilder`] selects subgoals on a uniform-cost grid; each
-//! [`PreparedSubgoalGraph`] query settles the abstract nodes by BFS distance and
-//! returns the standard invalid/found/no-path outcome. Empty or oversized corner
-//! sets fall back to online [`AStar`]. Prefer [`AStar`] for the ordinary
-//! one-shot route, or [`super::jps_plus::JpsPlusBuilder`] for a durable jump-table lane.
+//! Preprocessing retains corner cells, not paths or pairwise distances. A query
+//! can prove the route and corner count with Manhattan-length walks. Otherwise
+//! a single BFS from the start resolves distances through the goal's layer.
 
 use super::bfs::{
     Parent, bfs_index, bfs_stride, discover_layer, initial_frontier, reconstruct_path,
@@ -19,16 +17,15 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-/// [`PreprocessedGridBuilder`] for sparse corner subgoal graphs.
+/// Selects each walkable cell opposite the only obstacle in a 2 × 2 square.
 ///
-/// Uniform hop cost only (`traversal_cost == 1`). Correctness-first foundation with
-/// online A* fallback for empty or large corner sets and timed no-path searches.
-/// Prefer as a multi-query experiment baseline, not a large-map acceleration claim.
+/// Preprocessing rejects any walkable cell with a non-unit traversal cost,
+/// even when queries would fall back to [`AStar`].
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SubgoalGraphBuilder;
 
 impl SubgoalGraphBuilder {
-    /// Creates a subgoal-graph builder (no configuration knobs in v0).
+    /// Creates a builder for a unit-cost grid.
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -63,10 +60,17 @@ impl PreprocessedGridBuilder for SubgoalGraphBuilder {
     }
 }
 
-/// Prepared subgoal graph implementing [`PreparedGridSearch`].
+/// Immutable grid snapshot and its distinct corner subgoals.
 ///
-/// Sparse corner-subgoal abstract search with online A* fallback; correctness-first,
-/// not a performance claim for huge maps. Uniform hop cost only.
+/// Equal endpoints, no corners or more than 64 corners select [`AStar`] on
+/// the snapshot. Otherwise `visited_nodes` for a found path counts the start,
+/// goal and every corner no farther from the start than the goal, even corners
+/// at the endpoints. Expansion limits apply to the start and those corners,
+/// not to each BFS cell.
+///
+/// If BFS exhausts the component, the search checks the corner budget first.
+/// With a deadline or an index proving disconnection it delegates to A*;
+/// otherwise the component size already gives the A* visit count.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedSubgoalGraph {
     grid: Grid,
@@ -81,12 +85,14 @@ impl PreparedSubgoalGraph {
         SubgoalGraphBuilder
     }
 
-    /// Number of corner subgoals retained after preprocess.
+    /// Distinct corners retained, including those beyond the 64-corner search cutoff.
     #[must_use]
     pub fn subgoal_count(&self) -> usize {
         self.subgoals.len()
     }
 
+    /// A direct route alone does not prove the visit count. To skip BFS, every
+    /// corner that could tie or beat the goal must also have a proven distance.
     fn direct_corners(
         &self,
         start: Point,

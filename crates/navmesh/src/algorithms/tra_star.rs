@@ -2,11 +2,10 @@
 //!
 //! # Surface (prepared, not static pathfinder)
 //!
-//! TRA* is **not** a [`crate::NavmeshPathfinder`]. Every public entry is a
-//! [`PreparedNavmeshBuilder`] that clones a validated static [`Navmesh`], indexes
-//! adjacency (via [`StaticPreparedNavmesh`]), and returns an
-//! immutable map with a local `search` method. Use this lane when many queries
-//! share one mesh; use channel search / TA* / Polyanya for independent one-shots.
+//! TRA* uses [`PreparedNavmeshBuilder`] rather than [`crate::NavmeshPathfinder`].
+//! Each builder returns a map with a `search` method over a [`StaticPreparedNavmesh`].
+//! The mesh and adjacency stay fixed across queries, but adaptive policies
+//! update their waypoint caches during search.
 //!
 //! **Dynamic availability**: builders never read
 //! [`DynamicNavmeshState`](crate::DynamicNavmeshState). When cells or portals
@@ -24,11 +23,11 @@
 //!
 //! # Routing core (shared)
 //!
-//! All variants run the same geometric pipeline: connectivity precheck → prepared
-//! neighbor BFS corridor → portal chain → midpoint **seed policy** → funnel
-//! string-pull → walkability. Cost is Euclidean segment length over the funnelled
-//! [`PolygonPath`] (no per-cell weights). Seed policy is the
-//! only intentional difference between variants.
+//! After [`Navmesh::query`] selects endpoint cells, TRA* runs the shared
+//! [corridor BFS](super::channel_search) over prepared neighbors. Each policy
+//! supplies one midpoint per portal for [TA* refinement](super::ta_star).
+//! BFS minimizes portal hops; the reported cost is the Euclidean length of
+//! the resulting [`PolygonPath`].
 //!
 //! # Waypoint-database policy ladder
 //!
@@ -43,9 +42,6 @@
 //! | [`TRAStarWaypointDatabaseCostAwareEvictionBuilder`] | Cost-weighted eviction signals |
 //! | Fixed admission / promotion / demotion builders | Threshold + hit-count + overflow rules |
 //! | [`TRAStarWaypointDatabasePolicyProfileBuilder`] | Named curated bundle (v1) |
-//!
-//! Portfolio recommendation for exact prepared navmesh routing points at base
-//! [`TRAStarBuilder`]; policy variants are for cache-behavior evidence and knobs.
 //!
 //! # Examples
 //!
@@ -85,8 +81,8 @@ const FIXED_PROMOTION_RULE_HITS: usize = 2;
 
 /// Base TRA* preprocess: adjacency snapshot + corridor/funnel search, no waypoint cache.
 ///
-/// Default prepared surface for multi-query exact-style routing on a static mesh.
-/// Prefer this unless a specific midpoint-cache policy is required.
+/// The solver portfolio recommends this builder for `ExactNavmeshRouting`.
+/// Choose a policy variant when you need a midpoint cache.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarBuilder;
 
@@ -125,10 +121,10 @@ impl PreparedTRAStar {
         &self.prepared
     }
 
-    /// Routes with default portal-midpoint seeds and funnel string-pull.
+    /// Routes with freshly computed portal midpoints and TA* refinement.
     ///
-    /// Same connectivity and walkability errors as static pathfinders; found vs
-    /// no-path are both successful outcomes with visit stats.
+    /// Invalid endpoints and exhausted budgets return errors. Disconnected
+    /// cells or an unwalkable midpoint route yield `NoPath` with visit stats.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
         search_with_midpoint_seed(self, query, default_midpoint_seed)
     }
@@ -2188,6 +2184,8 @@ fn search_with_midpoint_seed(
         return crate::navmesh::search_not_found(visited_nodes);
     };
 
+    // Refine a query-local seed: a portal endpoint chosen for this turn must
+    // never replace the cached midpoint for a future query.
     let midpoint_seed = midpoint_seed_builder(&corridor, &cells);
     super::ta_star::search_refined_corridor(
         prepared.navmesh(),

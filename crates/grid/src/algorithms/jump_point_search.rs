@@ -78,9 +78,11 @@ pub struct JumpPointSearchInspection {
 }
 
 impl JumpPointSearch {
-    /// Runs an instrumented search. Invalid endpoints are reported through
-    /// [`JumpPointSearchInspection::result`] with the same errors as
-    /// [`Pathfinder::search`].
+    /// Counts scans in all four directions at each expanded jump point.
+    ///
+    /// This includes the return ray toward the parent that [`Pathfinder::search`]
+    /// skips. Use these counters to compare pruning opportunities, not to time
+    /// normal search. Invalid endpoints return an error in [`JumpPointSearchInspection::result`].
     #[must_use]
     pub fn inspect(&self, grid: &Grid, request: SearchRequest) -> JumpPointSearchInspection {
         if let Err(error) = crate::search::validate_request(grid, request) {

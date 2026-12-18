@@ -81,7 +81,7 @@ pub enum PolygonValidationError {
         /// Offending vertex coordinates.
         vertex: Point2,
     },
-    /// Non-adjacent edges of the same obstacle properly intersect.
+    /// Non-adjacent edges of the same obstacle cross, touch, or overlap.
     #[error(
         "polygon obstacle {obstacle_index} edges starting at vertices {first_edge_start_index} and {second_edge_start_index} intersect"
     )]
@@ -93,7 +93,7 @@ pub enum PolygonValidationError {
         /// Start vertex index of the second intersecting edge.
         second_edge_start_index: usize,
     },
-    /// Two obstacles share interior points, edge crossings, or nested vertices.
+    /// Two obstacles touch, overlap, or contain one another.
     #[error("polygon obstacles {left_index} and {right_index} must be disjoint")]
     ObstaclesOverlap {
         /// First overlapping obstacle index.
@@ -198,6 +198,8 @@ impl Polygon {
         self.blocks_point(point, None)
     }
 
+    // Bounds add sealed edges to the strict interior test. The scene, not
+    // this obstacle, checks whether the point lies inside the world.
     pub(crate) fn blocks_point(&self, point: Point2, bounds: Option<WorldBounds>) -> bool {
         let Some(mut start) = self.vertices.last().copied() else {
             return false;
@@ -349,12 +351,11 @@ impl PolygonScene {
                 .any(|obstacle| obstacle.contains_point_strict(point))
     }
 
-    /// Whether the segment from `start` to `end` stays in free space.
+    /// Whether the entire segment is traversable, including both endpoints.
     ///
-    /// Rejects either endpoint when non-traversable (including sealed boundary),
-    /// then samples every obstacle-edge intersection parameter and each open
-    /// sub-interval midpoint. Visibility graphs and TFS use this as the edge
-    /// legality predicate; cost is always Euclidean length of accepted segments.
+    /// Unlike [`Self::is_walkable`], this rejects contact with a sealed edge,
+    /// even at a single vertex. Obstacle edges split the segment into intervals;
+    /// both the interval midpoints and the contacts must be traversable.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
         self.segment_is_walkable_with_scratch(start, end, &mut Vec::new())
@@ -371,7 +372,8 @@ impl PolygonScene {
             && self.segment_interior_is_walkable(start, end, scratch)
     }
 
-    // Both endpoints must already be traversable, including the sealed-edge check.
+    /// Tests visibility between endpoints already checked by [`point_is_traversable`].
+    /// [`Self::is_walkable`] alone does not rule out sealed endpoints.
     pub(crate) fn segment_interior_is_walkable(
         &self,
         start: Point2,
@@ -466,6 +468,8 @@ fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> 
         .chain(vertices.last().copied().zip(vertices.first().copied()))
 }
 
+/// Partitions a segment at obstacle contacts for visibility and fracture tests.
+/// Use the returned slice: the `[0, 1]` fast path leaves the scratch vector empty.
 pub(crate) fn segment_parameters<'a>(
     start: Point2,
     end: Point2,

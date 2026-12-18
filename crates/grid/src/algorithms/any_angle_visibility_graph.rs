@@ -1,9 +1,7 @@
-//! Crate-private exact corner-visibility oracles for the any-angle grid lane.
+//! One-shot Euclidean visibility graphs for [`crate::Anya`] and differential tests.
 //!
-//! [`AnyAngleVisibilityGraphOracle`] is the independent Euclidean optimality
-//! authority over retained integer-grid corners, LOS edges, and deterministic
-//! Dijkstra. [`crate::Anya`] currently delegates to it. The denser
-//! [`AnyAngleSamplingReferenceOracle`] remains a differential-test reference.
+//! Both oracles include every grid vertex, not just obstacle corners. They
+//! share Dijkstra but use independent line-of-sight predicates.
 
 use crate::{
     Grid,
@@ -30,17 +28,17 @@ use condor_core::Point2;
 /// Bakeoff/inspect only; not part of public [`crate::AnyAngleSearchStats`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AnyAngleOracleDiagnostics {
-    /// Obstacle-boundary edges extracted during vertex retention.
+    /// Exposed unit sides of blocked cells, including those on the grid border.
     pub boundary_edges: usize,
-    /// Vertices retained for the visibility graph (corners + full vertex set v0).
+    /// All retained grid vertices, including the query endpoints.
     pub retained_corners: usize,
-    /// Pairwise LOS tests during adjacency build.
+    /// Unordered vertex pairs considered, including implicit and batched checks.
     pub visibility_checks: usize,
     /// Undirected edges accepted after legality checks.
     pub accepted_edges: usize,
     /// Dijkstra settled-node count for the query.
     pub settled_nodes: usize,
-    /// Successful distance decreases.
+    /// Accepted distance updates, including predecessor changes on ties.
     pub relaxations: usize,
     /// Binary-heap pushes during Dijkstra.
     pub pushes: usize,
@@ -48,7 +46,7 @@ pub struct AnyAngleOracleDiagnostics {
     pub stale_pops: usize,
     /// Peak open-set size.
     pub frontier_peak: usize,
-    /// Vertices in the reconstructed any-angle path (0 when no path).
+    /// Vertices after collinear elision, before final path validation.
     pub path_point_count: usize,
 }
 
@@ -67,11 +65,12 @@ impl AnyAngleOracleDiagnostics {
     }
 }
 
-/// Exact corner-visibility oracle (retained vertices, all-pairs LOS, Dijkstra).
+/// Exact one-shot search used by [`crate::Anya`].
 ///
-/// Cost model: Euclidean edge length under authority `segment_is_legal`. One-shot
-/// per search (no durable preprocess); see [`crate::PreparedAnyAngleGrid`] for the
-/// build-once / query-many CSR form of the same graph.
+/// Open grids supply complete neighbor rows on demand. On obstructed grids,
+/// visibility masks or explicit adjacency lists are built before Dijkstra's
+/// first budget check. [`crate::PreparedAnyAngleGrid`] retains the same
+/// weighted graph across queries.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AnyAngleVisibilityGraphOracle;
 
@@ -240,12 +239,15 @@ impl AnyAngleVisibilityGraphOracle {
     }
 }
 
-/// All-grid-vertex reference oracle using the independent sampling legality predicate.
+/// Differential reference that checks each pair with the sampling predicate.
+///
+/// Its row-major enumeration can select a different equal-cost path from
+/// the exact oracle's `(x, y)` order.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AnyAngleSamplingReferenceOracle;
 
 impl AnyAngleSamplingReferenceOracle {
-    /// Runs one sampling-predicate oracle search (independent of corner-only VG).
+    /// Uses the sampling predicate for graph edges, simplification and validation.
     pub fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
         run_vertex_graph_oracle(
             grid,

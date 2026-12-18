@@ -4,8 +4,9 @@
 //! dead-end), steps along cardinal rays, and materializes jump edges for
 //! [`super::jump_point_search`] and [`super::jps_plus`].
 //!
-//! Cost model helpers sum per-cell `traversal_cost` along scanned segments; point-kind
-//! classification is geometry-only (Manhattan / neighbor mask).
+//! A cell's neighbors determine its role independently of traversal costs. The
+//! solver prices each ray during search. Reconstruction expands the winning
+//! rays into cardinal steps without replacing their settled cost with hop count.
 
 use crate::{Grid, Path, Point};
 

@@ -1,24 +1,18 @@
-//! Funnel / string-pull over a navmesh corridor to shorten a seed polyline.
+//! Funnel string-pulling for navmesh routes.
 //!
-//! # Role
-//!
-//! Shared geometric post-process for every public navmesh router. After cell
-//! search yields a [`NavmeshCorridor`] and seed points (portal midpoints, TRA*
-//! waypoint-DB seeds, or Polyanya waypoints), [`pull_string`] drops intermediate
-//! vertices while [`Navmesh::segment_is_walkable`] still holds. It never expands
-//! cells or portals and does not re-plan the corridor—only tautens the seed
-//! polyline inside the existing channel.
+//! A [`NavmeshCorridor`] supplies the endpoints. Routers supply portal midpoints,
+//! refined seeds or Polyanya waypoints. Shortcuts use [`Navmesh::segment_is_walkable`]
+//! across the whole mesh, not just the cells in the chosen corridor.
 
 use super::{corridor::NavmeshCorridor, points_equal};
 use crate::{Navmesh, Point2};
 
-/// Tautens `initial_points` inside `corridor` using navmesh segment walkability.
+/// Shortens a seed polyline by dropping intermediate points on walkable shortcuts.
 ///
-/// Forces the polyline to begin at `corridor.start` and end at `corridor.goal`,
-/// deduplicating consecutive equal points. For each remaining vertex, pops prior
-/// vertices while the segment from the second-to-last kept point to the candidate
-/// stays walkable. Does not re-verify that intermediates stay inside `corridor.cells`
-/// beyond what [`Navmesh::segment_is_walkable`] already enforces on the mesh.
+/// Starts at `corridor.start` and processes `corridor.goal` last. Consecutive
+/// points within epsilon collapse to the first, even at the goal. Only shortcuts
+/// are checked: use [`Navmesh::path_is_walkable`] to validate the remaining
+/// segments and turns before accepting the route.
 pub fn pull_string(
     navmesh: &Navmesh,
     corridor: &NavmeshCorridor,
@@ -27,6 +21,8 @@ pub fn pull_string(
     pull_seed(navmesh, corridor, initial_points.into_iter()).0
 }
 
+/// Checks the shortened route for a start already located on the mesh.
+/// Two points alone do not prove walkability: an empty seed skips shortcut tests.
 pub(crate) fn pull_walkable_seed(
     navmesh: &Navmesh,
     corridor: &NavmeshCorridor,

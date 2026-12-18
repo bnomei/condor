@@ -1,8 +1,8 @@
-//! Shared visibility-graph storage and deterministic Dijkstra for any-angle oracles.
+//! Deterministic Dijkstra over Euclidean visibility rows.
 //!
-//! CSR adjacency ([`VisibilityGraphCsr`]), all-pairs build helpers, collinear elision,
-//! and row-based Dijkstra used by the one-shot corner oracle and
-//! [`crate::PreparedAnyAngleGrid`]. Not a public consumer entrypoint.
+//! Implicit complete rows, bit masks, adjacency lists and prepared CSR all
+//! enumerate neighbors in ascending vertex index order. Changing storage must
+//! preserve that order so ties and search diagnostics remain reproducible.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -61,7 +61,7 @@ impl VisibilityGraphCsr {
 /// Counters recorded while building a visibility graph.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct VisibilityGraphBuildStats {
-    /// Pairwise LOS tests attempted (including rejected pairs).
+    /// Unordered vertex pairs considered, not the number of ray traversals.
     pub visibility_checks: usize,
     /// Undirected edges accepted after a legal segment check.
     pub accepted_undirected_edges: usize,
@@ -72,7 +72,7 @@ pub(crate) struct VisibilityGraphBuildStats {
 pub(crate) struct DijkstraSearchStats {
     /// Nodes marked settled (first pop with best cost).
     pub settled_nodes: usize,
-    /// Successful distance decreases.
+    /// Accepted distance updates, including predecessor changes on ties.
     pub relaxations: usize,
     /// Binary-heap pushes (including re-pushes after decrease).
     pub pushes: usize,
@@ -82,8 +82,11 @@ pub(crate) struct DijkstraSearchStats {
     pub frontier_peak: usize,
 }
 
-/// Stage only one bit per directed pair. The same rows feed one-shot
-/// search or stream straight into CSR in ascending neighbor order.
+/// Packs visibility into word-aligned rows, one bit per directed pair.
+///
+/// Requires the full `(x, y)` vertex order: bit `x * (height + 1) + y`
+/// names the same vertex in every row. Returns `None` without updating
+/// counters when either cell dimension exceeds 64; use scalar adjacency then.
 pub(crate) fn visibility_masks(
     grid: &Grid,
     node_count: usize,
@@ -185,7 +188,11 @@ pub(crate) fn build_visibility_adjacency(
     adjacency
 }
 
-/// Build a preflighted graph without materializing a second copy of a complete graph.
+/// Builds the prepared graph directly in CSR on open grids, or packs visibility
+/// masks or scalar adjacency on obstructed grids.
+///
+/// The caller must supply the full `(x, y)` vertex set and check that both
+/// vertex indices and directed edge offsets fit in `u32` before packing.
 pub(crate) fn build_corner_csr(
     grid: &Grid,
     nodes: &[Point2],
@@ -366,8 +373,8 @@ pub(crate) fn reconstruct_path(
 
 /// Drops intermediate collinear vertices when every simplified segment stays legal.
 ///
-/// Applies only when the simplified polyline still passes `segment_legal` on each
-/// consecutive pair; otherwise the original points are retained.
+/// Two legal segments can meet at a diagonal pinch that a single segment may
+/// not cross. If any shortcut fails `segment_legal`, keep the original path.
 pub(crate) fn elide_collinear_with_predicate(
     grid: &Grid,
     points: &mut Vec<Point2>,

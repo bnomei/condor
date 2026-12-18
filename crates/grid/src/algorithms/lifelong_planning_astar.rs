@@ -1,17 +1,9 @@
-//! Dynamic-grid [`GridReplanner`]: Lifelong Planning A* (LPA*).
+//! Lifelong Planning A* (LPA*) repairs routes between fixed grid endpoints.
 //!
-//! It owns a grid snapshot and request after `initialize`, marks changes through
-//! `update_cell` / `update_cost`, then resumes its priority queue at `replan`. Results
-//! use the standard discrete invalid/found/no-path contract with per-cell
-//! [`traversal_cost`](crate::Grid::traversal_cost), Manhattan keys, and one-step
-//! lookahead. Prefer the product-facing
-//! [`crate::algorithms::d_star_lite::DStarLite`] entrypoint unless direct LPA*
-//! identity is required.
-//!
-//! Implementation notes: the open set is a **lazy** binary heap (stale keys skipped on pop).
-//! Consistent vertices (`g == rhs`) must not re-enter the underconsistent branch. Incomplete
-//! compute (iteration cap) forces a cold restart on replan. Paths are never reconstructed
-//! from a non-converged state.
+//! [`crate::algorithms::d_star_lite::DStarLite`] uses this engine. Each edit refreshes
+//! one-step lookahead (`rhs`) near the changed cell. [`GridReplanner::replan`]
+//! resumes the lazy heap to propagate differences from settled costs (`g`).
+//! Only a consistent goal with no smaller pending key permits reconstruction.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -26,9 +18,15 @@ use crate::{
 
 /// Incremental LPA* [`GridReplanner`] for dynamic weighted grids.
 ///
-/// Owns a grid copy and request; updates mark vertices, `replan` resumes the lazy
-/// heap. Backing engine for [`super::d_star_lite::DStarLite`]. Incomplete compute
-/// (iteration cap) forces a cold re-initialize — never reconstructs from non-converged state.
+/// Initialization validates both endpoints before replacing the owned grid.
+/// A path charges each entered cell, excluding the start. Search labels use
+/// `f64`; reconstruction sums integer costs, saturating at `usize::MAX`.
+///
+/// The engine uses an internal iteration cap, not the budget on [`SearchRequest`].
+/// If a repair hits the cap or otherwise returns `NoPath`, `replan` retries
+/// from scratch on the edited grid. If that search converges without reaching
+/// the goal, subsequent calls reuse `NoPath` and its visit count until the
+/// next accepted edit or reinitialization.
 pub struct LifelongPlanningAStar {
     state: SearchState,
     grid: Grid,
@@ -49,8 +47,7 @@ struct VertexCosts {
 enum SearchState {
     Uninitialized,
     Active,
-    /// A cold search drained the queue without reaching the goal. Until the
-    /// next edit, repeating that search would return the same visit count.
+    /// The goal is consistent with `g == rhs == ∞` and the heap is empty.
     Disconnected,
 }
 
@@ -231,6 +228,8 @@ impl LifelongPlanningAStar {
         )
     }
 
+    // Keep the owned snapshot and reusable storage, not the labels: even a
+    // different grid shape can have the same number of cells.
     fn cold_start(&mut self) -> SearchResult {
         let request = self.request;
         self.state = SearchState::Active;
@@ -315,6 +314,8 @@ struct PriorityEntry<K> {
     key: K,
 }
 
+// Both encodings order (m + Manhattan distance, m), where m = min(g, rhs).
+// Widen the whole heap when the estimate, not just m, exceeds u32::MAX.
 enum OpenSet {
     Compact(BinaryHeap<PriorityEntry<u64>>),
     Wide(BinaryHeap<PriorityEntry<u128>>),

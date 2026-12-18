@@ -1,11 +1,10 @@
 //! Collision-aware multi-agent pathfinding model, validator, and starter planner.
 //!
-//! [`MapfProblem`] combines a static 4-connected grid with time-indexed agent paths;
-//! [`MapfProblem::validate_plan`] reports structural, vertex, and edge-swap conflicts.
-//! [`MapfStarterPlanner`] plans agents in fixed order with reservations and returns a
-//! solved or partial failed outcome, not an optimality guarantee. Prefer
-//! [`crate::flow_field`] when agents merely share a goal and do not need collision
-//! resolution. The harness owns corpus and conformance evidence for this lane.
+//! Each cardinal step or wait takes one timestep, regardless of grid traversal
+//! costs. [`MapfProblem::validate_plan`] checks path structure, shared vertices
+//! and edge swaps. [`MapfStarterPlanner`] reserves paths in fixed agent order;
+//! it guarantees neither optimality nor a solution for every solvable problem.
+//! Use [`crate::flow_field`] for independent routes to a shared goal.
 
 use std::collections::BTreeMap;
 
@@ -39,10 +38,10 @@ impl MapfAgent {
     }
 }
 
-/// Objective label used by the MAPF validation foundation.
+/// Reporting objective for a MAPF problem.
 ///
-/// Metrics are always computed for both labels; the objective only tags the
-/// problem for reporting.
+/// Validation computes both metrics. The label does not change agent priority
+/// or move selection in [`MapfStarterPlanner`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapfObjective {
     /// Minimize the last agent arrival time.
@@ -78,26 +77,28 @@ pub struct MapfProblem {
 impl MapfProblem {
     /// Validates `plan` against this problem's agents, grid, and conflict rules.
     ///
-    /// Always returns a full [`MapfValidationReport`]; `valid` is true only when
-    /// `conflicts` is empty.
+    /// Paths are matched by agent ID. For collision checks, shorter nonempty
+    /// paths hold their last cell through the longest supplied path. A shared
+    /// final cell therefore conflicts at every overlapping timestep.
     #[must_use]
     pub fn validate_plan(&self, plan: &MapfPlan) -> MapfValidationReport {
         validate_mapf_plan(self, plan)
     }
 }
 
-/// Deterministic fixed-order reservation-table starter baseline for MAPF problems.
+/// Deterministic, bounded MAPF planner with fixed agent priorities.
 ///
 /// # Contract
 ///
-/// - Agents are planned **in problem order** with a shared reservation table.
+/// - Each call starts with empty reservations. The planner processes agents
+///   in problem order and never reroutes an earlier agent.
 /// - Search is bounded by the inclusive [`Self::max_timesteps`] horizon.
 /// - Successful agent paths are padded to `max_timesteps + 1` positions
 ///   (wait-in-place after first arrival).
 /// - Failure at any agent yields [`MapfStarterPlannerOutcome::Failed`] with a
 ///   partial plan for already-planned agents only.
-/// - A fully built plan is re-validated before reporting success; validation
-///   failures surface as [`MapfStarterPlannerFailure::UnvalidatedPlan`].
+/// - If final validation fails, [`MapfStarterPlannerFailure::UnvalidatedPlan`]
+///   carries the report and the failed result retains all agent paths.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MapfStarterPlanner {
     max_timesteps: usize,
@@ -126,7 +127,11 @@ impl MapfStarterPlanner {
         self.max_timesteps
     }
 
-    /// Plans agents in problem order and validates the final plan before reporting success.
+    /// Builds a plan and validates it before reporting success.
+    ///
+    /// Direct routes and optional wall detours use the same move order as
+    /// the time-indexed breadth-first search: among siblings, favor smaller
+    /// Manhattan distance to the goal, then [`Point`] order.
     #[must_use]
     pub fn plan(&self, problem: &MapfProblem) -> MapfStarterPlannerResult {
         let mut reservations = ReservationTable {
@@ -326,6 +331,8 @@ impl MapfStarterPlanner {
                 return Ok(path);
             }
         }
+        // Consult `hops` only below the start's distance, where every viable
+        // cell has a label. A zero bound skips the lookup on an empty field.
         let lower_bound = hops.get(slot(agent.start)).copied().unwrap_or_default();
         // Each breadth-first layer is one timestep. Append the next layer in
         // move order and keep earlier entries as stable parent links.
@@ -353,8 +360,9 @@ impl MapfStarterPlanner {
                 if first == end {
                     break;
                 }
-                // Once all earlier agents hold their goals, an earlier visit to
-                // the same cell can take every remaining route at least as soon.
+                // While reservations change, deduplicate only within a timestep:
+                // a later visit may unlock a move. Once all earlier agents hold
+                // their goals, the earliest visit dominates every later one.
                 if timestep < reservations.departures.len() {
                     for node in &states[first..end] {
                         seen[slot(node.point)] = false;
@@ -495,7 +503,7 @@ pub enum MapfStarterPlannerOutcome {
     /// Planning stopped early or post-plan validation failed.
     Failed {
         reason: MapfStarterPlannerFailure,
-        /// Agents planned successfully before failure (may be empty).
+        /// Planned prefix (possibly empty), or all paths if final validation failed.
         partial_plan: MapfPlan,
     },
 }
@@ -509,7 +517,7 @@ pub enum MapfStarterPlannerFailure {
     InvalidGoal { agent_id: String, point: Point },
     /// Another agent already reserved the start vertex at timestep 0.
     StartReserved { agent_id: String, point: Point },
-    /// No reservation-safe path within the inclusive horizon.
+    /// No path found within the inclusive horizon given earlier reservations.
     NoPathWithinHorizon {
         agent_id: String,
         max_timesteps: usize,
@@ -523,7 +531,7 @@ pub enum MapfStarterPlannerFailure {
 pub struct MapfAgentPath {
     /// Must match a problem agent id.
     pub agent_id: String,
-    /// Positions from timestep 0 through the plan horizon.
+    /// Positions from timestep 0. Validation treats trailing waits as implicit.
     pub positions: Vec<Point>,
 }
 
@@ -649,7 +657,10 @@ impl MapfConflict {
     }
 }
 
-/// Objective metrics derived from a plan (first-arrival based).
+/// Objective metrics count timesteps up to first arrival, excluding goal holds.
+///
+/// On invalid plans, a nonempty path that misses its goal contributes its
+/// last timestep. Missing and empty paths contribute zero.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MapfPlanMetrics {
     /// Maximum first-arrival timestep across agents with paths.
@@ -677,7 +688,8 @@ struct SearchNode {
 struct ReservationTable {
     height: usize,
     cells: usize,
-    // Each occupied cell has exactly one outgoing move until the final hold.
+    // At time t each occupied cell either has a departure at t (including a
+    // wait) or a hold starting at or before t. Never reserve padded waits.
     departures: Vec<Departures>,
     held_from: BTreeMap<usize, usize>,
 }
@@ -770,6 +782,8 @@ impl ReservationTable {
                 .is_some_and(|moves| moves.destination(point) != 0)
     }
 
+    // Shared goals were rejected up front. Any remaining use of the goal
+    // from this timestep onward would prevent a permanent hold there.
     fn has_departure_from(&self, timestep: usize, point: Point) -> bool {
         let point = self.index(point);
         self.departures

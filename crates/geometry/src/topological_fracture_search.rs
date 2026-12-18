@@ -3,14 +3,14 @@
 //! # Surface
 //!
 //! Online [`crate::continuous::PolygonPathfinder`] alternative to the visibility
-//! graph: no all-pairs edge materialization. Expands a best-first frontier of
-//! **taut** free-space polylines:
+//! graph: no all-pairs edge materialization. A **taut** candidate can still
+//! cross obstacles. The best-first search resolves collisions on demand:
 //!
-//! 1. Start from the straight start→goal candidate (tautened against free space).
-//! 2. When the first obstructed segment collides with an obstacle, **fracture**
-//!    that segment around the obstacle boundary by splicing vertex chains.
-//! 3. Deduplicate taut path keys, expand cheapest incomplete path first, and
-//!    stop when a fully walkable taut path is dequeued.
+//! 1. Start with the straight segment from start to goal.
+//! 2. **Fracture** the first blocked segment around an obstacle. Try both
+//!    directions along its boundary and shortcut each chain where visible.
+//! 3. Queue each distinct taut path once, cheapest first. Stop when a fully
+//!    walkable path is dequeued.
 //!
 //! # Cost and behavior
 //!
@@ -34,17 +34,15 @@ const EPSILON: f64 = 1e-9;
 
 /// Online exact continuous pathfinder via topological fracture search.
 ///
-/// Stateless solver unit: each `search` / `inspect` owns its frontier. Invalid
-/// endpoints use the same typed errors as other polygon pathfinders; no-path
-/// after frontier exhaustion means no free-space route under the geometry model.
+/// Each query owns its frontier and shortcut visibility cache. Endpoints that
+/// fail [`PolygonScene::is_walkable`] produce typed errors. A subsequent failure
+/// of [`PolygonScene::validate`], including a sealed endpoint, yields `NoPath`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TopologicalFractureSearch;
 
 /// Expansion counters collected only by [`TopologicalFractureSearch::inspect`].
 ///
-/// Use for relative keep/revert comparisons on the same pack; not wall-clock
-/// latency. `memory_proxy` is a node-count proxy, not heap byte size:
-/// `peak_frontier_len + visited_path_keys`.
+/// Compare search work on the same scene, not elapsed time or heap bytes.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct TfsDiagnostics {
     /// Nodes dequeued from the best-first frontier (including the solution node).
@@ -55,13 +53,14 @@ pub struct TfsDiagnostics {
     pub children_generated: usize,
     /// Children inserted into the frontier (new taut path keys only).
     pub children_admitted: usize,
-    /// Peak anchor-chain length observed on any node.
+    /// Largest anchor count before tautening among candidates admitted to the frontier.
     pub max_anchors: usize,
     /// Peak taut polyline vertex count observed on any node.
     pub max_taut_len: usize,
     /// Peak binary-heap size during search.
     pub peak_frontier_len: usize,
-    /// `peak_frontier_len + |visited path keys|` for relative memory ranking.
+    /// Peak frontier size plus visited path keys, excluding the shortcut cache
+    /// and scratch space. Stays zero if the search exhausts its budget.
     pub memory_proxy: usize,
 }
 
@@ -229,6 +228,8 @@ fn search_impl<const TRACK: bool>(
                 if TRACK {
                     diagnostics.children_generated += 1;
                 }
+                // Siblings reuse the anchor buffer. Copy its taut points only
+                // when the frontier needs to retain a new path.
                 if visited.insert(path_key(taut_path)) {
                     if TRACK {
                         diagnostics.children_admitted += 1;
@@ -257,6 +258,7 @@ fn search_impl<const TRACK: bool>(
 
 #[derive(Debug, Clone, PartialEq)]
 struct FractureNode {
+    // Equal costs favor fewer anchors before tautening, not fewer points after it.
     anchor_count: usize,
     taut_path: Vec<Point2>,
     cost: f64,
@@ -318,6 +320,8 @@ fn fracture_node(
         visibility.clear();
     }
 
+    // All entries share the same exits. Test only the fractured obstacle here:
+    // a collision with another obstacle can be resolved by a later fracture.
     let mut exits = None;
     let mut anchors = Vec::new();
     for (start_vertex_index, &branch_start) in vertices.iter().enumerate() {
