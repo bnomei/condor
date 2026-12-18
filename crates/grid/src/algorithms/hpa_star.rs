@@ -13,7 +13,7 @@ use std::num::NonZeroUsize;
 
 use super::UNSEEN;
 use crate::{
-    Grid, Path, Point,
+    Cell, Grid, Path, Point,
     hierarchical::{HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid},
     preprocessed_grid::{
         PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
@@ -334,8 +334,8 @@ impl AbstractEdge {
 
 #[derive(Default)]
 struct ClusterSearch {
-    frontier: VecDeque<Point>,
-    parents: Vec<Option<Point>>,
+    frontier: VecDeque<usize>,
+    parents: Vec<usize>,
     steps: Vec<Point>,
 }
 
@@ -378,7 +378,8 @@ impl ClusterSearch {
         let y = start.y - start.y % cluster_size;
         let width = cluster_size.min(grid.width() - x);
         let height = cluster_size.min(grid.height() - y);
-        let local = |p: Point| (p.y - y) * width + (p.x - x);
+        let stride = width + 2;
+        let local = |p: Point| (p.y - y + 1) * stride + (p.x - x + 1);
         let ClusterSearch {
             frontier,
             parents,
@@ -414,33 +415,47 @@ impl ClusterSearch {
             }
             // Build the shared tree only when a destination needs it.
             if parents.is_empty() {
+                // A blocked border keeps every neighbor in the scratch array.
+                // Zero is outside the interior and terminates the parent's chain.
+                parents.resize(stride * (height + 2), 0);
+                for row in y..y + height {
+                    let first = local(Point::new(x, row));
+                    for (parent, &cell) in parents[first..first + width]
+                        .iter_mut()
+                        .zip(&grid.row(row)[x..x + width])
+                    {
+                        if cell == Cell::Open {
+                            *parent = UNSEEN;
+                        }
+                    }
+                }
                 frontier.clear();
-                frontier.push_back(start);
-                parents.resize(width * height, None);
-                parents[local(start)] = Some(start);
+                frontier.push_back(local(start));
+                parents[local(start)] = 0;
                 while let Some(curr) = frontier.pop_front() {
-                    if single && curr == goal {
+                    if single && curr == local(goal) {
                         break;
                     }
-                    grid.for_each_neighbor4(curr, |next, _| {
-                        if (x..x + width).contains(&next.x)
-                            && (y..y + height).contains(&next.y)
-                            && parents[local(next)].is_none()
-                        {
-                            parents[local(next)] = Some(curr);
+                    for next in [curr - 1, curr + 1, curr - stride, curr + stride] {
+                        if parents[next] == UNSEEN {
+                            parents[next] = curr;
                             frontier.push_back(next);
                         }
-                    });
+                    }
                 }
-                parents[local(start)] = None;
             }
-            if parents[local(goal)].is_none() {
+            let mut current = local(goal);
+            if parents[current] == UNSEEN {
                 continue;
             }
             let offset = steps.len();
-            steps.extend(std::iter::successors(Some(goal), |&current| {
-                parents[local(current)]
-            }));
+            while current != 0 {
+                steps.push(Point::new(
+                    x + current % stride - 1,
+                    y + current / stride - 1,
+                ));
+                current = parents[current];
+            }
             let end = steps.len();
             connect(AbstractEdge {
                 to,
