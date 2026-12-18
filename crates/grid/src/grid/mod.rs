@@ -508,7 +508,7 @@ impl Grid {
     }
 
     /// For searches that already have an in-bounds grid index.
-    #[inline]
+    #[inline(always)]
     pub(crate) fn traversal_cost_at_index(&self, index: usize) -> Option<usize> {
         (self.cells[index] == Cell::Open).then_some(self.traversal_costs[index])
     }

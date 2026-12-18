@@ -28,7 +28,6 @@ use super::{
 use crate::{
     grid::Grid,
     path::Path,
-    point::Point,
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
 };
 
@@ -105,6 +104,38 @@ impl Deferred {
     }
 }
 
+struct Expansion<'a> {
+    grid: &'a Grid,
+    parents: &'a mut [Parent],
+    next: &'a mut Vec<usize>,
+    later: &'a mut Deferred,
+    cost: usize,
+}
+
+impl Expansion<'_> {
+    // Keep the parent check and unit step in the four neighbor probes.
+    #[inline(always)]
+    fn visit(&mut self, index: usize, backstep: Parent) {
+        // All incoming edges charge the same destination cost. The first
+        // predecessor popped is the cheapest, so no later one can improve it.
+        let Some(parent @ Parent::Unseen) = self.parents.get_mut(index) else {
+            return;
+        };
+        let Some(edge_cost) = self.grid.traversal_cost_at_index(index) else {
+            *parent = Parent::Blocked;
+            return;
+        };
+        if edge_cost == 1 {
+            self.next.push(index);
+        } else if let Some(distance) = self.cost.checked_add(edge_cost) {
+            self.later.push(DistanceEntry { distance, index });
+        } else {
+            return;
+        }
+        *parent = backstep;
+    }
+}
+
 impl Pathfinder for Dijkstra {
     fn name(&self) -> &'static str {
         "dijkstra"
@@ -169,45 +200,28 @@ impl Pathfinder for Dijkstra {
                 return Err(crate::search::budget_error(reason));
             }
 
-            let mut visit = |neighbor, neighbor_index: usize, backstep| {
-                // All incoming edges charge the same destination cost. The first
-                // predecessor popped is the cheapest, so no later one can improve it.
-                let parent = &mut parents[neighbor_index];
-                if *parent != Parent::Unseen {
-                    return;
-                }
-                let Some(edge_cost) = grid.traversal_cost(neighbor) else {
-                    *parent = Parent::Blocked;
-                    return;
+            // Every step from the maximum distance overflows. Otherwise unit
+            // steps need just one addition when the whole layer advances.
+            if cost < usize::MAX {
+                let mut expansion = Expansion {
+                    grid,
+                    parents: &mut parents,
+                    next: &mut next,
+                    later: &mut later,
+                    cost,
                 };
-                let Some(next_cost) = cost.checked_add(edge_cost) else {
-                    return;
-                };
-
-                *parent = backstep;
-                if edge_cost == 1 {
-                    next.push(neighbor_index);
-                } else {
-                    later.push(DistanceEntry {
-                        distance: next_cost,
-                        index: neighbor_index,
-                    });
+                // Preserve row-major discovery for nearly ordered layers. The
+                // parent slice bounds reject vertical steps outside the grid.
+                let width = grid.width();
+                let x = index % width;
+                expansion.visit(index.wrapping_sub(width), Parent::Down);
+                if x > 0 {
+                    expansion.visit(index - 1, Parent::Right);
                 }
-            };
-            // Discover neighbors in row-major order so more unit-cost layers
-            // reach the sort as a single ordered run.
-            let Point { x, y } = grid.point_from_index(index);
-            if y > 0 {
-                visit(Point::new(x, y - 1), index - grid.width(), Parent::Down);
-            }
-            if x > 0 {
-                visit(Point::new(x - 1, y), index - 1, Parent::Right);
-            }
-            if x + 1 < grid.width() {
-                visit(Point::new(x + 1, y), index + 1, Parent::Left);
-            }
-            if y + 1 < grid.height() {
-                visit(Point::new(x, y + 1), index + grid.width(), Parent::Up);
+                if x + 1 < width {
+                    expansion.visit(index + 1, Parent::Left);
+                }
+                expansion.visit(index + width, Parent::Up);
             }
 
             if let Some(cell) = current.pop() {
@@ -419,6 +433,28 @@ mod tests {
         assert_eq!(result.cost(), Some(limit + 1));
         assert_eq!(result.path().unwrap().steps(), &[start, below, goal]);
         assert_eq!(result.stats().visited_nodes, 4);
+    }
+
+    #[test]
+    fn unit_steps_can_reach_but_not_exceed_the_maximum_distance() {
+        let mut grid = Grid::new(2, 2).unwrap();
+        let start = Point::new(0, 0);
+        let below = Point::new(0, 1);
+        let goal = Point::new(1, 1);
+        let request = SearchRequest::new(start, goal);
+        grid.set_traversal_cost(Point::new(1, 0), usize::MAX)
+            .unwrap();
+        grid.set_traversal_cost(below, usize::MAX - 1).unwrap();
+
+        let exact = Dijkstra.search(&grid, request).unwrap();
+        assert_eq!(exact.cost(), Some(usize::MAX));
+        assert_eq!(exact.path().unwrap().steps(), &[start, below, goal]);
+        assert_eq!(exact.stats().visited_nodes, 4);
+
+        grid.set_traversal_cost(below, usize::MAX).unwrap();
+        let overflow = Dijkstra.search(&grid, request).unwrap();
+        assert!(!overflow.is_found());
+        assert_eq!(overflow.stats().visited_nodes, 3);
     }
 
     #[test]
