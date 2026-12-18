@@ -389,8 +389,8 @@ pub fn validated_any_angle_path(
 const CLIP_EPS: f64 = 1e-12;
 
 fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
-    // Bound each row by the segment's entry and exit, keeping x scaled by dy
-    // so a crossing exactly on a corner never rounds into the next cell.
+    // A row exits where the next enters. Keep the floor and ceiling of
+    // that crossing together, so corner hits stay exact with one division.
     let (top, bottom) = if start.y < end.y {
         (start, end)
     } else {
@@ -399,11 +399,19 @@ fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> 
     let dy = bottom.y as i64 - top.y as i64;
     let dx = bottom.x as i64 - top.x as i64;
     let mut x = top.x as i64 * dy;
+    let mut floor = top.x as i32;
+    let mut ceil = floor;
     for cy in top.y as i32..bottom.y as i32 {
-        let next_x = x + dx;
-        let min_cx = (x.min(next_x) / dy).min(i32::MAX as i64) as i32;
-        let max_cx = ((x.max(next_x) + dy - 1) / dy).min(i32::MAX as i64) as i32;
-        x = next_x;
+        x += dx;
+        let next_floor = (x / dy).min(i32::MAX as i64) as i32;
+        let next_ceil = next_floor.saturating_add(i32::from(x % dy != 0));
+        let (min_cx, max_cx) = if dx > 0 {
+            (floor, next_ceil)
+        } else {
+            (next_floor, ceil)
+        };
+        floor = next_floor;
+        ceil = next_ceil;
         for cx in min_cx..max_cx {
             if !cell_is_blocked(grid, cx, cy) {
                 continue;
