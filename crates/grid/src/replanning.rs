@@ -776,6 +776,18 @@ pub(crate) fn center_segment_cost(
     Some(cost + total_length * (1.0 - start_t) * price()? as f64)
 }
 
+pub(crate) fn axis_center_cost(grid: &Grid, from: Point, to: Point) -> Option<f64> {
+    let dx = to.x.cmp(&from.x) as isize;
+    let dy = to.y.cmp(&from.y) as isize;
+    let mut cell = from;
+    center_segment_cost(from.x.abs_diff(to.x) + from.y.abs_diff(to.y), || {
+        let price = grid.traversal_cost(cell);
+        cell.x = cell.x.wrapping_add_signed(dx);
+        cell.y = cell.y.wrapping_add_signed(dy);
+        price
+    })
+}
+
 fn interpolated_segment_cost_cell_length_weighted_v0(
     grid: &Grid,
     start: Point2,
@@ -795,15 +807,7 @@ fn interpolated_segment_cost_cell_length_weighted_v0(
         && start == interpolated_cell_center(from)
         && end == interpolated_cell_center(to)
     {
-        let dx = to.x.cmp(&from.x) as isize;
-        let dy = to.y.cmp(&from.y) as isize;
-        let mut cell = from;
-        return center_segment_cost(from.x.abs_diff(to.x) + from.y.abs_diff(to.y), || {
-            let price = grid.traversal_cost(cell);
-            cell.x = cell.x.wrapping_add_signed(dx);
-            cell.y = cell.y.wrapping_add_signed(dy);
-            price
-        });
+        return axis_center_cost(grid, from, to);
     }
 
     // Most candidate edges follow a single row or column. Only merge the

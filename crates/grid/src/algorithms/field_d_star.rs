@@ -32,8 +32,9 @@ use crate::{
     replanning::{
         InterpolatedGridReplanner, InterpolatedMovingGoalReplanner, InterpolatedPath,
         InterpolatedQueryResult, InterpolatedSearchRequest, InterpolatedSearchResult,
-        InterpolatedTraversalCostModel, center_segment_cost, disconnected_interpolated_outcome,
-        distinct_center_crossings, interpolated_segment_cost, query_interpolated_grid,
+        InterpolatedTraversalCostModel, axis_center_cost, center_segment_cost,
+        disconnected_interpolated_outcome, distinct_center_crossings, interpolated_segment_cost,
+        query_interpolated_grid,
     },
 };
 use condor_core::Point2;
@@ -160,17 +161,30 @@ fn shortest_interpolated_path(
     };
     let (mut current, mut current_cost) = (start_index, 0.0);
     while current != goal_index {
+        let from = nodes[current];
         for (neighbor, distance) in &mut pending {
-            if !candidate_edge_allowed(&nodes, current, *neighbor) {
-                continue;
-            }
-            let from = nodes[current];
             let to = nodes[*neighbor];
-            if current > goal_index && *neighbor > goal_index && distance.is_finite() {
-                // Only center pairs have an integral axis span. Unit prices
-                // give a lower bound with the very same rounding as the edge.
+            let step = if current == start_index || *neighbor == goal_index {
+                let allowed = if current == start_index {
+                    *neighbor == goal_index || endpoint_edge(from, to)
+                } else {
+                    endpoint_edge(to, from)
+                };
+                if !allowed {
+                    continue;
+                }
+                interpolated_segment_cost(grid, from, to, cost_model)
+            } else if from.x != to.x && from.y != to.y {
+                // Distinct cell centers differ by whole cells on each axis.
+                continue;
+            } else if unit_costs.is_empty() {
+                interpolated_segment_cost(grid, from, to, cost_model)
+            } else {
                 let length = ((from.x - to.x).abs() + (from.y - to.y).abs()) as usize;
-                if let Some(minimum) = unit_costs.get_mut(length) {
+                // Unit prices bound the edge with identical interval rounding.
+                if distance.is_finite()
+                    && let Some(minimum) = unit_costs.get_mut(length)
+                {
                     if *minimum == 0.0 {
                         *minimum = center_segment_cost(length, || Some(1)).expect("unit price");
                     }
@@ -178,10 +192,13 @@ fn shortest_interpolated_path(
                         continue;
                     }
                 }
-            }
-            let Some(step_cost) = interpolated_segment_cost(grid, from, to, cost_model) else {
-                continue;
+                axis_center_cost(
+                    grid,
+                    Point::new(from.x as usize, from.y as usize),
+                    Point::new(to.x as usize, to.y as usize),
+                )
             };
+            let Some(step_cost) = step else { continue };
             let candidate_cost = current_cost + step_cost;
             if candidate_cost + EPSILON < *distance {
                 *distance = candidate_cost;
@@ -219,37 +236,13 @@ fn shortest_interpolated_path(
     Some((path, visited_nodes))
 }
 
-fn candidate_edge_allowed(nodes: &[Point2], current: usize, neighbor: usize) -> bool {
-    let direct_start_to_goal = (current == 0 && neighbor == 1) || (current == 1 && neighbor == 0);
-    if direct_start_to_goal || axis_aligned(nodes[current], nodes[neighbor]) {
-        return true;
-    }
-
-    const START_INDEX: usize = 0;
-    const GOAL_INDEX: usize = 1;
-    edge_anchors_endpoint_to_its_cell(nodes, current, neighbor, START_INDEX)
-        || edge_anchors_endpoint_to_its_cell(nodes, current, neighbor, GOAL_INDEX)
-}
-
-fn edge_anchors_endpoint_to_its_cell(
-    nodes: &[Point2],
-    current: usize,
-    neighbor: usize,
-    endpoint: usize,
-) -> bool {
-    let other = if current == endpoint {
-        neighbor
-    } else if neighbor == endpoint {
-        current
-    } else {
-        return false;
-    };
-
-    same_point(nodes[other], containing_cell_center(nodes[endpoint]))
-}
-
-fn containing_cell_center(point: Point2) -> Point2 {
-    Point2::new(point.x.floor() + 0.5, point.y.floor() + 0.5)
+fn endpoint_edge(endpoint: Point2, center: Point2) -> bool {
+    (endpoint.x - center.x).abs() <= EPSILON
+        || (endpoint.y - center.y).abs() <= EPSILON
+        || same_point(
+            center,
+            Point2::new(endpoint.x.floor() + 0.5, endpoint.y.floor() + 0.5),
+        )
 }
 
 fn candidate_nodes(grid: &Grid, request: InterpolatedSearchRequest) -> Vec<Point2> {
@@ -274,10 +267,6 @@ fn candidate_nodes(grid: &Grid, request: InterpolatedSearchRequest) -> Vec<Point
 
 fn same_point(left: Point2, right: Point2) -> bool {
     (left.x - right.x).abs() <= EPSILON && (left.y - right.y).abs() <= EPSILON
-}
-
-fn axis_aligned(left: Point2, right: Point2) -> bool {
-    (left.x - right.x).abs() <= EPSILON || (left.y - right.y).abs() <= EPSILON
 }
 
 fn cell_center(point: Point) -> Point2 {
