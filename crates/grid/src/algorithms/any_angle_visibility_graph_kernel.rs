@@ -232,8 +232,23 @@ pub(crate) fn build_corner_csr(
         let edge_count = nodes.len() * (nodes.len() - 1);
         stats.visibility_checks += edge_count / 2;
         stats.accepted_undirected_edges += edge_count / 2;
-        let rows = (0..nodes.len()).map(|i| complete_row(nodes, i));
-        return pack_csr(rows, edge_count);
+        // Each row omits only itself. Fill the two contiguous runs in
+        // each array without a self-edge check or a push per neighbor.
+        let mut neighbors = Vec::with_capacity(edge_count);
+        let mut weights = Vec::with_capacity(edge_count);
+        for (i, &from) in nodes.iter().enumerate() {
+            neighbors.extend(0..i as u32);
+            neighbors.extend(i as u32 + 1..nodes.len() as u32);
+            weights.extend(nodes[..i].iter().map(|&to| from.distance_to(to)));
+            weights.extend(nodes[i + 1..].iter().map(|&to| from.distance_to(to)));
+        }
+        return VisibilityGraphCsr {
+            offsets: (0..=nodes.len())
+                .map(|i| (i * (nodes.len() - 1)) as u32)
+                .collect(),
+            neighbors,
+            weights,
+        };
     }
 
     if let Some(masks) = visibility_masks(grid, nodes.len(), stats) {

@@ -347,18 +347,21 @@ mod tests {
     use crate::Grid;
 
     #[test]
-    fn translated_visibility_preserves_every_neighbor_in_order_at_word_boundaries() {
-        for (width, height) in [(4, 64), (64, 4), (4, 65)] {
+    fn visibility_rows_preserve_every_neighbor_in_order() {
+        for (width, height, open) in [(7, 3, true), (4, 64, false), (64, 4, false), (4, 65, false)]
+        {
             let mut grid = Grid::new(width, height).unwrap();
-            for (x, y) in [
-                (0, 0),
-                (2, 1),
-                (1, height - 2),
-                (2, height - 1),
-                (width - 1, 2),
-            ] {
-                grid.set_cell(crate::Point::new(x, y), crate::Cell::Blocked)
-                    .unwrap();
+            if !open {
+                for (x, y) in [
+                    (0, 0),
+                    (2, 1),
+                    (1, height - 2),
+                    (2, height - 1),
+                    (width - 1, 2),
+                ] {
+                    grid.set_cell(crate::Point::new(x, y), crate::Cell::Blocked)
+                        .unwrap();
+                }
             }
             let nodes = retained_visibility_vertices(&grid);
             let mut expected = VisibilityGraphBuildStats::default();
@@ -369,15 +372,20 @@ mod tests {
                 &mut expected,
             );
             let mut actual = VisibilityGraphBuildStats::default();
-            let graph = build_corner_adjacency(
+            let graph = crate::algorithms::any_angle_visibility_graph_kernel::build_corner_csr(
                 &grid,
                 &nodes,
                 extract_boundary_edges(&grid).len(),
                 &mut actual,
             );
             assert_eq!(actual, expected);
-            for (i, edges) in graph.iter().enumerate() {
-                assert_eq!(*edges, scalar[i], "{width}×{height} from {:?}", nodes[i]);
+            for (i, edges) in scalar.iter().enumerate() {
+                assert_eq!(
+                    graph.neighbors_of(i).collect::<Vec<_>>(),
+                    *edges,
+                    "{width}×{height} from {:?}",
+                    nodes[i]
+                );
             }
         }
     }
