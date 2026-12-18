@@ -8,7 +8,7 @@
 
 use super::bfs::{Parent, discover_neighbors, reconstruct_path};
 use crate::{
-    AStar, Grid, Pathfinder, Point,
+    AStar, Cell, Grid, Pathfinder, Point,
     preprocessed_grid::{
         PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
         PreprocessedGridMetadata, metadata_for_grid,
@@ -40,8 +40,18 @@ impl PreprocessedGridBuilder for SubgoalGraphBuilder {
     }
 
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, PreprocessedGridBuildError> {
-        ensure_uniform_traversal_costs(grid)?;
-        let subgoals = select_corner_subgoals(grid);
+        let open = grid.check_unit_costs_and_open().map_err(|(point, cost)| {
+            PreprocessedGridBuildError::NonUniformCost {
+                algorithm: self.name(),
+                point,
+                cost,
+            }
+        })?;
+        let subgoals = if open {
+            Vec::new()
+        } else {
+            select_corner_subgoals(grid)
+        };
         Ok(PreparedSubgoalGraph {
             grid: grid.clone(),
             metadata: metadata_for_grid(grid, self.name(), "subgoal-graph-query"),
@@ -131,10 +141,10 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
     // A corner is opposite the only wall in a 2×2 square. Slide the two
     // columns across each row pair, reusing the previous right column.
     for y in 1..grid.height() {
-        let column = |x| {
-            (u8::from(grid.is_walkable(Point::new(x, y - 1))) << 1)
-                | u8::from(grid.is_walkable(Point::new(x, y)))
-        };
+        let above = grid.row(y - 1);
+        let below = grid.row(y);
+        let column =
+            |x: usize| (u8::from(above[x] == Cell::Open) << 1) | u8::from(below[x] == Cell::Open);
         let mut mask = column(0);
         for x in 1..width {
             mask = ((mask & 3) << 2) | column(x);
@@ -154,24 +164,6 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
         .filter(|&(_, corner)| corner)
         .map(|(i, _)| grid.point_from_index(i))
         .collect()
-}
-
-fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), PreprocessedGridBuildError> {
-    for y in 0..grid.height() {
-        for x in 0..grid.width() {
-            let point = Point::new(x, y);
-            if let Some(cost) = grid.traversal_cost(point)
-                && cost != 1
-            {
-                return Err(PreprocessedGridBuildError::NonUniformCost {
-                    algorithm: "subgoal-graph",
-                    point,
-                    cost,
-                });
-            }
-        }
-    }
-    Ok(())
 }
 
 /// Finish the layer that discovers the goal so all tied corners have parents,

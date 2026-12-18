@@ -441,6 +441,10 @@ impl Grid {
         self.index_of(point).map(|index| self.cells[index])
     }
 
+    pub(crate) fn row(&self, y: usize) -> &[Cell] {
+        &self.cells[y * self.width..(y + 1) * self.width]
+    }
+
     /// Sets walkability; clears the cached reachability index when the value changes.
     ///
     /// Blocking an open cell hides its traversal cost from queries but retains the
