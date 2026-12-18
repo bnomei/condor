@@ -289,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "condor-bench"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "condor-for-games",
  "condor-harness",
@@ -306,7 +306,7 @@ dependencies = [
 
 [[package]]
 name = "condor-for-games"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
@@ -320,7 +320,7 @@ dependencies = [
 
 [[package]]
 name = "condor-harness"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "condor-for-games",
  "condor-pathfinding-core",
@@ -334,7 +334,7 @@ dependencies = [
 
 [[package]]
 name = "condor-lab"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "condor-bench",
  "condor-tui",
@@ -344,7 +344,7 @@ dependencies = [
 
 [[package]]
 name = "condor-path-lab"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "condor-bench",
  "condor-pathfinding-geometry",
@@ -364,11 +364,11 @@ dependencies = [
 
 [[package]]
 name = "condor-pathfinding-core"
-version = "0.5.0"
+version = "0.6.0"
 
 [[package]]
 name = "condor-pathfinding-geometry"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "condor-pathfinding-core",
  "thiserror 2.0.21",
@@ -376,7 +376,7 @@ dependencies = [
 
 [[package]]
 name = "condor-pathfinding-grid"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "condor-pathfinding-core",
  "serde",
@@ -385,7 +385,7 @@ dependencies = [
 
 [[package]]
 name = "condor-pathfinding-navmesh"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "condor-tui"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "crossterm",
  "ratatui",

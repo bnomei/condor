@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0 · 2026-12-18
+
+One-shot `Polyanya` took **32% less time** across 33 queries and **64% less**
+on five large synthetic meshes [compared with 0.5.0](README.md#polyanya-in-060).
+Existing `Polyanya.search(&mesh, query)` calls need no changes.
+
+- For repeated exact routes, call `PolyanyaBuilder.preprocess(&mesh)?` with
+  `PreparedNavmeshBuilder` in scope. Reuse `prepared.search(query)?` until
+  the mesh or its availability changes, then rebuild the snapshot.
+- Polyanya reuses endpoint cells and checks portal crossings in path order.
+  Prepared searches also reuse the supporting edges on both sides of each portal.
+- TRA* indexes portal midpoints by cell, preserving distinct openings between
+  the same two cells. Polygon visibility searches skip distant obstacles using
+  a shared bounds tree.
+- Dijkstra groups small weighted steps by distance and keeps larger steps in
+  a heap. Equal-cost visits still follow row-major order.
+
 ## 0.5.0 · 2026-12-18
 
 The six online grid solvers ran **4.44× to 11.16× faster** than 0.4.0 on

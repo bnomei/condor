@@ -25,6 +25,22 @@ The `core`, `geometry`, `grid`, and `navmesh` workspace crates own the
 implementations. Root examples intentionally use the facade exactly as
 downstream callers do.
 
+## Polyanya in 0.6.0
+
+Across five large synthetic meshes, one-shot searches took **64% less time**
+than in 0.5.0. Reusing a prepared mesh cut search time by **87%** against the
+same baseline.
+
+| Workload | 0.5.0 one-shot | 0.6.0 one-shot | 0.6.0 prepared |
+|:---|---:|---:|---:|
+| 33 navmesh queries | 18.75 µs | 12.80 µs | 9.16 µs |
+| 5 large synthetic queries | 578.42 µs | 208.28 µs | 73.46 µs |
+
+Each row shows the median total search time over 15 paired runs on one Xeon
+core (Linux x86-64, optimized Rust 1.100.1). Building and dropping the snapshots
+took another 32 µs for the first set and 2.51 ms for the second. Use
+[`PolyanyaBuilder`](#exact-navmesh-example) when many routes share a mesh.
+
 ## Grid search speedups
 
 Across nine maps, the six solvers went from **12.58 ms to 1.78 ms** combined
@@ -112,7 +128,7 @@ Or in `Cargo.toml` for a grid-only surface:
 
 ```toml
 [dependencies]
-condor = { package = "condor-for-games", version = "0.5.0", default-features = false, features = ["grid"] }
+condor = { package = "condor-for-games", version = "0.6.0", default-features = false, features = ["grid"] }
 ```
 
 Then import the curated public API from `condor`:

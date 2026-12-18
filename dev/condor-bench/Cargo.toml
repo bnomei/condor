@@ -19,7 +19,7 @@ serde_json = { workspace = true }
 thiserror = "2.0.18"
 
 [dev-dependencies]
-condor = { version = "0.5.0", path = "../..", package = "condor-for-games" }
+condor = { version = "0.6.0", path = "../..", package = "condor-for-games" }
 criterion = "0.8.2"
 toml = { workspace = true }
 
