@@ -248,6 +248,18 @@ impl MapfStarterPlanner {
             return Ok(path);
         }
 
+        // If another agent enters the start immediately, waiting is impossible.
+        // Check for a legal exit before allocating either search.
+        if reservations.vertex_reserved(1, agent.start) {
+            let mut can_leave = false;
+            grid.for_each_neighbor4(agent.start, |next, _| {
+                can_leave = can_leave || reservations.transition_allowed(0, agent.start, next);
+            });
+            if !can_leave {
+                return Err(no_path());
+            }
+        }
+
         let xs = agent.start.x.min(agent.goal.x)..=agent.start.x.max(agent.goal.x);
         let mut ys = agent.start.y.min(agent.goal.y)..=agent.start.y.max(agent.goal.y);
         // Each step outside the endpoint rectangle must be undone. Include
