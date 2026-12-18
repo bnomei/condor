@@ -1243,11 +1243,16 @@ fn append_intersection_parameters(
 ) {
     let o1 = orientation(a_start, a_end, b_start);
     let o2 = orientation(a_start, a_end, b_end);
-    let o3 = orientation(b_start, b_end, a_start);
-    let o4 = orientation(b_start, b_end, a_end);
-    if [o1, o2, o3, o4].iter().all(|o| o.abs() > EPSILON) {
-        // No endpoint lies on the opposite line. Only a strict crossing can contribute.
-        if o1.is_sign_positive() != o2.is_sign_positive()
+    if o1.abs() > EPSILON && o2.abs() > EPSILON {
+        // Neither edge vertex touches the segment line. A contact at a segment
+        // endpoint adds nothing to the initial [0, 1], so only strict crossings matter.
+        if o1.is_sign_positive() == o2.is_sign_positive() {
+            return;
+        }
+        let o3 = orientation(b_start, b_end, a_start);
+        let o4 = orientation(b_start, b_end, a_end);
+        if o3.abs() > EPSILON
+            && o4.abs() > EPSILON
             && o3.is_sign_positive() != o4.is_sign_positive()
         {
             parameters.extend(proper_intersection_parameter(
