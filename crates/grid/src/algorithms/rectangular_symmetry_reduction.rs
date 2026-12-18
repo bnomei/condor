@@ -8,7 +8,7 @@
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
-use super::{UNSEEN, dijkstra::Dijkstra};
+use super::{UNSEEN, dijkstra::Dijkstra, jps_cardinal::manhattan_distance};
 use crate::{
     grid::{Cell, Grid},
     path::Path,
@@ -58,16 +58,13 @@ impl Pathfinder for RectangularSymmetryReduction {
         let start_room_id = decomposition.room_id(start_index);
         let goal_room_id = decomposition.room_id(goal_index);
 
+        let mut estimate = manhattan_distance(request.start, request.goal);
         if start_room_id == goal_room_id {
-            let steps = direct_room_path(request.start, request.goal);
-            let cost = weighted_path_cost(grid, &steps);
-            if cost > manhattan_distance(request.start, request.goal) {
+            let path = room_path(grid, request.goal, estimate, [request.start]);
+            if path.cost() > estimate {
                 return Dijkstra.search(grid, request);
             }
-            return crate::search::found(
-                Path::from_steps_with_cost(steps, cost).expect("path contains at least one point"),
-                1,
-            );
+            return crate::search::found(path, 1);
         }
 
         let goal = SearchGoal {
@@ -75,7 +72,6 @@ impl Pathfinder for RectangularSymmetryReduction {
             index: goal_index,
             interior_room: (!decomposition.is_perimeter(goal_index)).then_some(goal_room_id),
         };
-        let mut estimate = manhattan_distance(request.start, request.goal);
         let mut cost = 0;
         let mut current = vec![start_index];
         let mut next = Vec::new();
@@ -160,8 +156,14 @@ impl Pathfinder for RectangularSymmetryReduction {
             return crate::search::not_found(visited_nodes);
         }
 
+        let ancestors = std::iter::successors(Some(goal_index), |&index| {
+            let parent = parents[index];
+            (parent != UNSEEN).then_some(parent)
+        })
+        .skip(1)
+        .map(|index| grid.point_from_index(index));
         crate::search::found(
-            reconstruct_path(grid, request.start, goal_index, &parents),
+            room_path(grid, request.goal, cost, ancestors),
             visited_nodes,
         )
     }
@@ -453,66 +455,41 @@ fn for_each_cardinal_successor(
     }
 }
 
-fn straight_segment(from: Point, to: Point) -> Vec<Point> {
-    let mut points = Vec::with_capacity(manhattan_distance(from, to));
-    let mut current = from;
-
-    while current.x != to.x {
-        current = if current.x < to.x {
-            Point::new(current.x + 1, current.y)
-        } else {
-            Point::new(current.x - 1, current.y)
-        };
-        points.push(current);
+fn room_path(
+    grid: &Grid,
+    goal: Point,
+    hops: usize,
+    ancestors: impl IntoIterator<Item = Point>,
+) -> Path {
+    let mut steps = Vec::with_capacity(hops + 1);
+    let mut current = goal;
+    steps.push(current);
+    for parent in ancestors {
+        // Trace vertically first so each forward macro edge still moves
+        // horizontally first, including which weighted cells it crosses.
+        while current.y != parent.y {
+            if current.y < parent.y {
+                current.y += 1;
+            } else {
+                current.y -= 1;
+            }
+            steps.push(current);
+        }
+        while current.x != parent.x {
+            if current.x < parent.x {
+                current.x += 1;
+            } else {
+                current.x -= 1;
+            }
+            steps.push(current);
+        }
     }
 
-    while current.y != to.y {
-        current = if current.y < to.y {
-            Point::new(current.x, current.y + 1)
-        } else {
-            Point::new(current.x, current.y - 1)
-        };
-        points.push(current);
-    }
-
-    points
-}
-
-fn direct_room_path(start: Point, goal: Point) -> Vec<Point> {
-    let mut steps = vec![start];
-    steps.extend(straight_segment(start, goal));
-    steps
-}
-
-fn reconstruct_path(grid: &Grid, start: Point, goal_index: usize, parents: &[usize]) -> Path {
-    let mut segments = Vec::new();
-    let mut current_index = goal_index;
-
-    while parents[current_index] != UNSEEN {
-        let parent_index = parents[current_index];
-        let parent = grid.point_from_index(parent_index);
-        let current = grid.point_from_index(current_index);
-        segments.push(straight_segment(parent, current));
-        current_index = parent_index;
-    }
-
-    let mut steps = vec![start];
-    for segment in segments.iter().rev() {
-        steps.extend(segment.iter().copied());
-    }
-
-    let cost = weighted_path_cost(grid, &steps);
-    Path::from_steps_with_cost(steps, cost).expect("path contains at least one point")
-}
-
-fn weighted_path_cost(grid: &Grid, steps: &[Point]) -> usize {
-    steps.iter().skip(1).fold(0usize, |total, point| {
+    steps.reverse();
+    let cost = steps.iter().skip(1).fold(0usize, |total, point| {
         total.saturating_add(grid.traversal_cost(*point).unwrap_or(1))
-    })
-}
-
-fn manhattan_distance(from: Point, to: Point) -> usize {
-    from.x.abs_diff(to.x) + from.y.abs_diff(to.y)
+    });
+    Path::from_steps_with_cost(steps, cost).expect("path contains at least one point")
 }
 
 #[cfg(test)]
@@ -644,24 +621,24 @@ mod tests {
     #[test]
     fn directly_connects_points_inside_the_same_empty_room() {
         let grid = Grid::new(6, 5).expect("grid dimensions are valid");
-        let rsr = RectangularSymmetryReduction;
-        let result = rsr.search(
-            &grid,
-            SearchRequest::new(Point::new(1, 1), Point::new(4, 3)),
-        );
+        let start = Point::new(1, 1);
+        let goal = Point::new(4, 3);
+        let result = RectangularSymmetryReduction
+            .search(&grid, SearchRequest::new(start, goal))
+            .expect("valid search request");
 
-        assert!(result.as_ref().expect("valid search request").is_found());
+        assert_eq!(result.cost(), Some(5));
+        assert_eq!(result.stats().visited_nodes, 1);
         assert_eq!(
-            result.as_ref().expect("valid search request").cost(),
-            Some(5)
-        );
-        assert_eq!(
-            result
-                .as_ref()
-                .expect("valid search request")
-                .stats()
-                .visited_nodes,
-            1
+            result.path().expect("reachable goal").steps(),
+            &[
+                start,
+                Point::new(2, 1),
+                Point::new(3, 1),
+                Point::new(4, 1),
+                Point::new(4, 2),
+                goal,
+            ]
         );
     }
 
