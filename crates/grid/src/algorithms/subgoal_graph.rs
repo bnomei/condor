@@ -9,8 +9,9 @@
 use super::bfs::{
     Parent, bfs_index, bfs_stride, discover_layer, initial_frontier, reconstruct_path,
 };
+use super::jps_cardinal::manhattan_distance;
 use crate::{
-    AStar, Cell, Grid, Pathfinder, Point,
+    AStar, Cell, Grid, Path, Pathfinder, Point,
     preprocessed_grid::{
         PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
         PreprocessedGridMetadata, metadata_for_grid,
@@ -85,6 +86,22 @@ impl PreparedSubgoalGraph {
     pub fn subgoal_count(&self) -> usize {
         self.subgoals.len()
     }
+
+    fn direct_corners(&self, start: Point, goal: Point) -> Option<usize> {
+        let distance = manhattan_distance(start, goal);
+        walk_direct(&self.grid, start, goal, |_| {})?;
+
+        // A corner outside the goal's Manhattan radius cannot tie it. For
+        // every corner inside, prove reachability within the radius or use BFS.
+        let mut corners = 0;
+        for &corner in &self.subgoals {
+            if manhattan_distance(start, corner) <= distance {
+                walk_direct(&self.grid, start, corner, |_| {})?;
+                corners += 1;
+            }
+        }
+        Some(corners)
+    }
 }
 
 impl PreparedGridSearch for PreparedSubgoalGraph {
@@ -112,6 +129,24 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
         watch
             .check(visited_nodes)
             .map_err(crate::search::budget_error)?;
+        if let Some(corners) = self.direct_corners(request.start, request.goal) {
+            if watch.has_limits() {
+                for visited in 2..=corners + 1 {
+                    watch.check(visited).map_err(crate::search::budget_error)?;
+                }
+            }
+            // Allocate the route only after proving it and checking the budget.
+            let mut steps = Vec::with_capacity(manhattan_distance(request.start, request.goal) + 1);
+            steps.push(request.start);
+            walk_direct(&self.grid, request.start, request.goal, |point| {
+                steps.push(point)
+            })
+            .expect("the prepared grid is immutable");
+            return crate::search::found(
+                Path::from_steps(steps).expect("path includes the start"),
+                corners + 2,
+            );
+        }
 
         // Start has exact BFS edges to every reachable corner and the goal.
         // No route via another corner can strictly improve those distances.
@@ -146,6 +181,36 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
             visited_nodes + 1,
         )
     }
+}
+
+// A successful walk attains the Manhattan lower bound. Among such paths
+// BFS prefers horizontal steps at every fork, so it returns this exact path.
+fn walk_direct(
+    grid: &Grid,
+    mut at: Point,
+    goal: Point,
+    mut visit: impl FnMut(Point),
+) -> Option<()> {
+    let step = |from: usize, to: usize| if from < to { from + 1 } else { from - 1 };
+    while at != goal {
+        if at.x != goal.x {
+            let next = Point::new(step(at.x, goal.x), at.y);
+            if grid.is_walkable(next) {
+                at = next;
+                visit(at);
+                continue;
+            }
+        }
+        if at.y == goal.y {
+            return None;
+        }
+        at.y = step(at.y, goal.y);
+        if !grid.is_walkable(at) {
+            return None;
+        }
+        visit(at);
+    }
+    Some(())
 }
 
 /// Walkable cells that sit at free-space corners relative to obstacles.
@@ -211,6 +276,30 @@ mod tests {
         assert_eq!(prepared.subgoal_count(), 1);
         let request = SearchRequest::new(Point::new(0, 1), Point::new(2, 1));
         assert_eq!(prepared.search(request).unwrap().stats().visited_nodes, 3);
+    }
+
+    #[test]
+    fn direct_subgoal_paths_follow_bfs_turn_order() {
+        let grid = Grid::try_from_rows(["..#..", "..#..", ".....", "..#..", "..#.."]).unwrap();
+        let prepared = SubgoalGraphBuilder.preprocess(&grid).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(4, 4));
+        let result = prepared.search(request).unwrap();
+        assert_eq!(
+            result.path(),
+            crate::Bfs.search(&grid, request).unwrap().path()
+        );
+        assert_eq!(result.stats().visited_nodes, 4);
+    }
+
+    #[test]
+    fn nearby_corners_behind_a_wall_can_require_a_longer_detour_than_the_goal() {
+        let grid = Grid::try_from_rows(["..#...", "..#.#.", "..#...", "..#...", "......"]).unwrap();
+        let prepared = SubgoalGraphBuilder.preprocess(&grid).unwrap();
+        let request = SearchRequest::new(Point::new(1, 0), Point::new(0, 4));
+        let result = prepared.search(request).unwrap();
+        // Only the left side of the gap can be reached in five hops.
+        assert_eq!(result.cost(), Some(5));
+        assert_eq!(result.stats().visited_nodes, 3);
     }
 
     #[test]
