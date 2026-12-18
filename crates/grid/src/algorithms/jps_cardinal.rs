@@ -122,24 +122,20 @@ pub(crate) fn reconstruct_jump_path(
     while current_index != start_index {
         let parent_index = parents[current_index];
         let parent = grid.point_from_index(parent_index);
-        // Jump edges are axis-aligned, so we can expand them directly in reverse.
-        while current.x != parent.x {
-            if current.x < parent.x {
-                current.x += 1;
-            } else {
-                current.x -= 1;
-            }
-            steps.push(current);
-        }
-        while current.y != parent.y {
-            if current.y < parent.y {
-                current.y += 1;
-            } else {
-                current.y -= 1;
-            }
-            steps.push(current);
+        // Expand each ray in reverse, excluding the stop already in the path.
+        let row = |x| Point::new(x, current.y);
+        let column = |y| Point::new(current.x, y);
+        if current.x < parent.x {
+            steps.extend((current.x + 1..parent.x + 1).map(row));
+        } else if current.x > parent.x {
+            steps.extend((parent.x..current.x).rev().map(row));
+        } else if current.y < parent.y {
+            steps.extend((current.y + 1..parent.y + 1).map(column));
+        } else {
+            steps.extend((parent.y..current.y).rev().map(column));
         }
         current_index = parent_index;
+        current = parent;
     }
 
     steps.reverse();
