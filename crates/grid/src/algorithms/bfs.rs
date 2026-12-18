@@ -280,17 +280,6 @@ impl Parent {
             };
         }
     }
-
-    fn index(self, child: usize, width: usize) -> Option<usize> {
-        match self {
-            Self::Unseen | Self::Blocked => unreachable!("only discovered cells have a path"),
-            Self::Root => None,
-            Self::Left => Some(child - 1),
-            Self::Right => Some(child + 1),
-            Self::Up => Some(child - width),
-            Self::Down => Some(child + width),
-        }
-    }
 }
 
 // Once a first-layer solution is ruled out, both searches must spend one
@@ -393,9 +382,27 @@ pub(super) fn append_ancestors(
     mut current_index: usize,
     steps: &mut Vec<Point>,
 ) {
-    while let Some(parent) = parents[current_index].index(current_index, stride) {
-        current_index = parent;
-        steps.push(Point::new(parent % stride, parent / stride));
+    let mut point = *steps
+        .last()
+        .expect("path starts at the goal or meeting point");
+    loop {
+        // Within a straight run both the parent index and point advance by
+        // fixed offsets. Only a turn needs to decode a new direction.
+        let direction = parents[current_index];
+        let (offset, dx, dy) = match direction {
+            Parent::Unseen | Parent::Blocked => unreachable!("only discovered cells have a path"),
+            Parent::Root => break,
+            Parent::Left => (-1, -1, 0),
+            Parent::Right => (1, 1, 0),
+            Parent::Up => (-(stride as isize), 0, -1),
+            Parent::Down => (stride as isize, 0, 1),
+        };
+        while parents[current_index] == direction {
+            current_index = current_index.wrapping_add_signed(offset);
+            point.x = point.x.wrapping_add_signed(dx);
+            point.y = point.y.wrapping_add_signed(dy);
+            steps.push(point);
+        }
     }
 }
 
