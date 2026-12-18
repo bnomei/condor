@@ -129,7 +129,11 @@ impl MapfStarterPlanner {
     /// Plans agents in problem order and validates the final plan before reporting success.
     #[must_use]
     pub fn plan(&self, problem: &MapfProblem) -> MapfStarterPlannerResult {
-        let mut reservations = ReservationTable::default();
+        let mut reservations = ReservationTable {
+            height: problem.grid.height(),
+            departures: Vec::new(),
+            held_from: BTreeMap::new(),
+        };
         let mut planned_paths = Vec::with_capacity(problem.agents.len());
 
         for (index, agent) in problem.agents.iter().enumerate() {
@@ -192,7 +196,11 @@ impl MapfStarterPlanner {
         };
         // Even an earlier arrival cannot hold a shared goal through the horizon.
         let distance = manhattan_distance(agent.start, agent.goal);
-        if distance > self.max_timesteps || reservations.held_from.contains_key(&agent.goal) {
+        if distance > self.max_timesteps
+            || reservations
+                .held_from
+                .contains_key(&reservations.index(agent.goal))
+        {
             return Err(no_path());
         }
         let grid = &problem.grid;
@@ -608,26 +616,35 @@ struct SearchNode {
     parent: usize,
 }
 
-#[derive(Default)]
 struct ReservationTable {
+    height: usize,
     // Each occupied cell has exactly one outgoing move until the final hold.
-    departures: Vec<BTreeMap<Point, Point>>,
-    held_from: BTreeMap<Point, usize>,
+    departures: Vec<BTreeMap<usize, usize>>,
+    held_from: BTreeMap<usize, usize>,
 }
 
 impl ReservationTable {
+    // Column-major keys preserve Point order in one word. All probes are in bounds.
+    fn index(&self, point: Point) -> usize {
+        point.x * self.height + point.y
+    }
+
     fn reserve_path(&mut self, path: &[Point]) {
         let arrival = path.len() - 1;
         if arrival > self.departures.len() {
             self.departures.resize_with(arrival, BTreeMap::new);
         }
-        for (moves, pair) in self.departures.iter_mut().zip(path.windows(2)) {
-            moves.insert(pair[0], pair[1]);
+        let mut from = self.index(path[0]);
+        for (timestep, &point) in path[1..].iter().enumerate() {
+            let to = self.index(point);
+            self.departures[timestep].insert(from, to);
+            from = to;
         }
-        self.held_from.insert(path[arrival], arrival);
+        self.held_from.insert(from, arrival);
     }
 
     fn vertex_reserved(&self, timestep: usize, point: Point) -> bool {
+        let point = self.index(point);
         self.held_from.get(&point).is_some_and(|&t| t <= timestep)
             || self
                 .departures
@@ -636,6 +653,7 @@ impl ReservationTable {
     }
 
     fn has_departure_from(&self, timestep: usize, point: Point) -> bool {
+        let point = self.index(point);
         self.departures
             .iter()
             .skip(timestep)
@@ -647,8 +665,8 @@ impl ReservationTable {
             && self
                 .departures
                 .get(timestep)
-                .and_then(|moves| moves.get(&to))
-                != Some(&from)
+                .and_then(|moves| moves.get(&self.index(to)))
+                != Some(&self.index(from))
     }
 }
 
