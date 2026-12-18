@@ -518,8 +518,12 @@ impl Navmesh {
 
         let mut parameters = vec![0.0, 1.0];
         for cell in &self.cells {
-            for (edge_start, edge_end) in polygon_edges(cell.vertices()) {
+            let Some(mut edge_start) = cell.vertices().last().copied() else {
+                continue;
+            };
+            for &edge_end in cell.vertices() {
                 append_intersection_parameters(start, end, edge_start, edge_end, &mut parameters);
+                edge_start = edge_end;
             }
         }
 
