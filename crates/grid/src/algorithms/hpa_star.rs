@@ -80,7 +80,13 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                 }
                 *id
             });
-            add_edge(&mut abstract_graph.edges, from, AbstractEdge::clear(to, 1));
+            for (source, target) in [(from, to), (to, from)] {
+                let slot = abstract_graph.crossings[source]
+                    .iter_mut()
+                    .find(|id| **id == UNSEEN)
+                    .expect("at most four cardinal crossings");
+                *slot = target;
+            }
         };
 
         // Keep every walkable crossing. Sampling long openings loses shortest
@@ -106,12 +112,6 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
         }
 
-        // Each adjacency list starts with its (at most four) cardinal crossings.
-        abstract_graph.crossings = abstract_graph
-            .edges
-            .iter()
-            .map(|edges| edges.len() as u8)
-            .collect();
         let entrances_by_cluster =
             index_entrances_by_cluster(ids, &abstract_graph.points, self.cluster_size);
         let mut scratch = ClusterSearch::default();
@@ -306,7 +306,8 @@ impl PreparedGridSearch for PreparedHPAStar {
 struct AbstractGraph {
     points: Vec<Point>,
     edges: Vec<Vec<AbstractEdge>>,
-    crossings: Vec<u8>,
+    // Unit-cost neighbors in insertion order, padded with UNSEEN.
+    crossings: Vec<[usize; 4]>,
     steps: Vec<Point>,
 }
 
@@ -352,6 +353,7 @@ impl AbstractGraph {
     fn add_node(&mut self, point: Point) -> usize {
         self.points.push(point);
         self.edges.push(Vec::new());
+        self.crossings.push([UNSEEN; 4]);
         self.edges.len() - 1
     }
 }
@@ -535,20 +537,21 @@ fn abstract_search(
                 });
             }
         };
-        if let Some(edges) = graph.edges.get(entry.index) {
-            let crossings = &edges[..usize::from(graph.crossings[entry.index])];
+        if let Some(crossings) = graph.crossings.get(entry.index) {
+            let mut include_local = parent == UNSEEN;
+            for &to in crossings {
+                if to == UNSEEN {
+                    break;
+                }
+                include_local |= to == parent;
+                relax(to, 1);
+            }
             // A parent inside this cluster already relaxed every reachable
             // entrance at exact distance. Only a crossing can improve a cost.
-            let candidates = if edges.len() == crossings.len()
-                || parent == UNSEEN
-                || crossings.iter().any(|edge| edge.to == parent)
-            {
-                edges.as_slice()
-            } else {
-                crossings
-            };
-            for edge in candidates {
-                relax(edge.to, edge.cost);
+            if include_local {
+                for edge in &graph.edges[entry.index] {
+                    relax(edge.to, edge.cost);
+                }
             }
         }
         if entry.index == start {
