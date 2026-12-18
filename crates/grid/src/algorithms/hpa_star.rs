@@ -12,7 +12,10 @@ use std::collections::{BinaryHeap, VecDeque};
 use std::num::NonZeroUsize;
 
 use super::{
-    UNSEEN, bfs::check_first_expansion, dijkstra::first_budget_check, jps_cardinal::Direction,
+    UNSEEN,
+    bfs::check_first_expansion,
+    dijkstra::first_budget_check,
+    jps_cardinal::{Direction, manhattan_distance},
 };
 use crate::{
     Cell, Grid, Path, Point,
@@ -191,6 +194,7 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                 scratch.connect_cluster(
                     grid,
                     self.cluster_size,
+                    false,
                     points[from],
                     later.iter().map(|&id| (id, points[id])),
                     |edge| edges.push(edge),
@@ -211,12 +215,11 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
         for entrances in open_clusters {
             for &id in entrances {
                 let a = abstract_graph.points[id];
-                abstract_graph
-                    .open_costs
-                    .extend(entrances.iter().map(|&to| {
-                        let b = abstract_graph.points[to];
-                        a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
-                    }));
+                abstract_graph.open_costs.extend(
+                    entrances
+                        .iter()
+                        .map(|&to| manhattan_distance(a, abstract_graph.points[to])),
+                );
             }
         }
         abstract_graph.steps = scratch.steps;
@@ -304,6 +307,11 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
                 &graph.entrances[self.cluster_offsets[c]..self.cluster_offsets[c + 1]]
             }
         });
+        // Preprocessing marks every entrance of an open cluster together.
+        let open = entrances.map(|ids| {
+            ids.first()
+                .is_some_and(|&id| matches!(graph.edges[id], LocalEdges::Open { .. }))
+        });
         let mut scratch = ClusterSearch::default();
         // All costs are positive. No edge back to start can improve it, and
         // the search stops before expanding the goal. Keep only two lists.
@@ -313,6 +321,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             scratch.connect_cluster(
                 &self.grid,
                 self.cluster_size,
+                open[i],
                 point,
                 entrances[i].iter().map(|&id| {
                     let p = graph.points[id];
@@ -332,6 +341,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             scratch.connect_cluster(
                 &self.grid,
                 self.cluster_size,
+                open[0],
                 request.start,
                 std::iter::once((goal, request.goal)),
                 |edge| outgoing.push(edge),
@@ -450,11 +460,20 @@ impl ClusterSearch {
         &mut self,
         grid: &Grid,
         cluster_size: usize,
+        open: bool,
         start: Point,
         goals: impl ExactSizeIterator<Item = (usize, Point)>,
         mut connect: impl FnMut(AbstractEdge),
     ) {
         if goals.len() == 0 {
+            return;
+        }
+        if open {
+            for (to, goal) in goals {
+                if start != goal {
+                    connect(AbstractEdge::clear(to, manhattan_distance(start, goal)));
+                }
+            }
             return;
         }
         let single = goals.len() == 1;
@@ -491,10 +510,7 @@ impl ClusterSearch {
                 && (start.y.min(goal.y) + 1..start.y.max(goal.y))
                     .all(|y| grid.is_walkable(Point::new(goal.x, y)))
             {
-                connect(AbstractEdge::clear(
-                    to,
-                    goal.x.abs_diff(start.x) + start.y.abs_diff(goal.y),
-                ));
+                connect(AbstractEdge::clear(to, manhattan_distance(start, goal)));
                 continue;
             }
             // Build the shared tree only when a destination needs it.
