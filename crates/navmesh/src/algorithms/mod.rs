@@ -7,8 +7,7 @@
 //!   cache:
 //!   - [`channel_search`] — cell-corridor BFS + portal-midpoint funnel
 //!   - [`ta_star`] — same corridor, then local portal-endpoint refinement
-//!   - optional crate-root [`Polyanya`](crate::Polyanya) (feature-gated) —
-//!     external mesh adapt + funnel
+//!   - optional crate-root `Polyanya` (`polyanya` feature) — continuous portal intervals
 //!
 //! - **Prepared TRA*** ([`tra_star`]) — implement
 //!   [`PreparedNavmeshBuilder`](crate::PreparedNavmeshBuilder): preprocess once
@@ -18,8 +17,7 @@
 //!   static snapshot first when cells/portals toggle.
 //!
 //! All public solvers share the same continuous outcome shape
-//! ([`NavmeshSearchResult`](crate::NavmeshSearchResult)) and post-corridor
-//! funnel ([`navmesh::funnel`](crate::navmesh::funnel)). Private candidates may
+//! ([`NavmeshSearchResult`](crate::NavmeshSearchResult)). Private candidates may
 //! live beside these modules without a separate experiment crate.
 
 pub mod channel_search;

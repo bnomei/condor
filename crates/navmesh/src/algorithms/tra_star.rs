@@ -81,7 +81,7 @@ const FIXED_PROMOTION_RULE_HITS: usize = 2;
 
 /// Base TRA* preprocess: adjacency snapshot + corridor/funnel search, no waypoint cache.
 ///
-/// The solver portfolio recommends this builder for `ExactNavmeshRouting`.
+/// Use this builder for repeated corridor queries on an immutable mesh.
 /// Choose a policy variant when you need a midpoint cache.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarBuilder;

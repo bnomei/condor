@@ -1,8 +1,8 @@
 //! Deterministic convex-cell navmesh substrate: geometry, walkability, and availability.
 //!
-//! This module owns the **mesh contract** that solvers and adapters consume. It
+//! This module owns the **mesh contract** that solvers consume. It
 //! does **not** implement online routing algorithms—those live under
-//! [`crate::algorithms`] (and optional [`crate::polyanya`]) and call into a
+//! [`crate::algorithms`] (and optional `crate::polyanya`) and call into a
 //! validated [`Navmesh`] (or a prepared/dynamic snapshot derived from it).
 //! Continuous polygonal free-space types remain in the geometry crate; this
 //! module is the navmesh-specific cell/portal graph and walkability layer on top.
@@ -14,7 +14,7 @@
 //! 2. **Locate** — map continuous points into cell indices with [`Navmesh::locate_point`] /
 //!    [`Navmesh::locate_cells`] (shared by connectivity checks and pathfinders).
 //! 3. **Query connectivity or route** — [`Navmesh::query`] answers cell-graph reachability
-//!    without a geometric path; [`NavmeshPathfinder`]s produce polylines via corridor + funnel.
+//!    without a geometric path; [`NavmeshPathfinder`]s produce walkable polylines.
 //! 4. **Prepared snapshots** — [`PreparedNavmeshBuilder`] clones a static mesh and indexes
 //!    adjacency for repeated neighbor/portal lookup ([`prepared`]); TRA* builders layer on this.
 //! 5. **Dynamic availability** — [`DynamicNavmeshState`] overlays cell/portal enable flags.
@@ -24,7 +24,6 @@
 //!
 //! # Submodules
 //!
-//! - [`adapter`] — fan-triangulate cells for the external Polyanya mesh API (`polyanya` feature)
 //! - [`corridor`] — ordered portal chain along a known cell sequence
 //! - [`funnel`] — shorten a corridor seed using mesh-wide visibility
 //! - [`prepared`] — build-once / query-many adjacency contracts
@@ -34,8 +33,6 @@ use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
 };
 
-#[cfg(feature = "polyanya")]
-pub mod adapter;
 pub mod corridor;
 pub mod funnel;
 pub mod prepared;
@@ -274,7 +271,7 @@ pub struct NavmeshPortal {
 }
 
 impl NavmeshPortal {
-    fn other_cell(&self, from: usize) -> Option<usize> {
+    pub(crate) fn other_cell(&self, from: usize) -> Option<usize> {
         if self.left_cell == from {
             Some(self.right_cell)
         } else if self.right_cell == from {
@@ -389,7 +386,7 @@ impl Navmesh {
         self.containing_cells(point).collect()
     }
 
-    fn containing_cells(&self, point: Point2) -> impl Iterator<Item = usize> {
+    pub(crate) fn containing_cells(&self, point: Point2) -> impl Iterator<Item = usize> {
         self.cells
             .iter()
             .enumerate()
@@ -583,7 +580,8 @@ impl Navmesh {
     /// Whether every consecutive segment of `path` is walkable and vertices admit portal transitions.
     ///
     /// Empty paths are not walkable. A single point is walkable iff it lies in some cell.
-    /// At interior vertices, incoming and outgoing probes must share a cell or cross a portal.
+    /// At an explicit waypoint, several portals may meet. Incoming and outgoing
+    /// cells must be linked by portals that all contain that exact waypoint.
     #[must_use]
     pub fn path_is_walkable(&self, path: &[Point2]) -> bool {
         match path {
@@ -602,8 +600,33 @@ impl Navmesh {
             let vertex = turn[1];
             let incoming = interpolate_segment(turn[0], vertex, 1.0 - ENDPOINT_PROBE_PARAMETER);
             let outgoing = interpolate_segment(vertex, turn[2], ENDPOINT_PROBE_PARAMETER);
-            self.containing_cells(incoming)
+            if self
+                .containing_cells(incoming)
                 .any(|cell| self.transition_cell(cell, vertex, outgoing).is_some())
+            {
+                return true;
+            }
+
+            // A route can spend zero length in a cell between two openings at
+            // a corner. Merely touching another cell there is not a connection.
+            let mut reached = self.locate_cells(incoming);
+            let mut index = 0;
+            while index < reached.len() {
+                for portal in &self.portals {
+                    if let Some(next) = portal.other_cell(reached[index])
+                        && point_on_segment(vertex, portal.start, portal.end)
+                        && !reached.contains(&next)
+                        && let Some(cell) = self.cells.get(next)
+                    {
+                        if cell.contains_point_inclusive(outgoing) {
+                            return true;
+                        }
+                        reached.push(next);
+                    }
+                }
+                index += 1;
+            }
+            false
         })
     }
 }
@@ -679,14 +702,14 @@ impl NavmeshQueryResult {
 /// Geometric navmesh route; same continuous polyline type as polygonal free-space paths.
 ///
 /// Euclidean cost and walkable-witness vertices live on [`PolygonPath`]; navmesh
-/// solvers produce this after corridor + funnel (or external adapt + funnel).
+/// solvers produce this from a funnel or an interval search.
 pub type NavmeshPath = PolygonPath;
 
 /// Work counters for a navmesh route search.
 ///
 /// Channel search, TA* and TRA* count cells dequeued by the corridor BFS,
 /// excluding the connectivity precheck. A same-cell route counts as one visit.
-/// Polyanya uses the polygon count of the external path instead.
+/// Polyanya counts the start expansion and each expanded portal interval.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct NavmeshSearchStats {
     /// Algorithm-defined expansion / visit count for this route search.
@@ -695,8 +718,7 @@ pub struct NavmeshSearchStats {
 
 /// Failure to validate or prepare a navmesh route search request.
 ///
-/// Endpoint errors mean the point is off-mesh. Adapter errors mean a backend could
-/// not build its intermediate representation (for example Polyanya triangulation).
+/// Endpoint errors mean the point is off-mesh.
 /// [`Self::BudgetExhausted`] means a caller budget hard-stopped the search without
 /// proving unreachability—distinct from [`SearchOutcome::NoPath`].
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
@@ -717,15 +739,6 @@ pub enum NavmeshSearchError {
     /// Caller [`condor_core::SearchBudget`] exhausted before found/no-path completed.
     #[error(transparent)]
     BudgetExhausted(#[from] condor_core::BudgetExhausted),
-    /// Feature-gated Polyanya mesh adaptation or bake failed.
-    #[cfg(feature = "polyanya")]
-    #[error("failed to adapt navmesh for Polyanya: {source}")]
-    PolyanyaMeshAdapter {
-        /// Underlying adapter / triangulation failure.
-        #[from]
-        #[source]
-        source: adapter::PolyanyaMeshAdapterError,
-    },
 }
 
 /// Navmesh route return type: validation / budget `Err`, or found/no-path with stats.
@@ -1209,15 +1222,12 @@ pub trait NavmeshPathfinder {
     /// Searches for a continuous polyline between the query endpoints.
     ///
     /// Successful computation returns [`Ok`] with found or no-path
-    /// [`SearchOutcome`]; invalid endpoints, exhausted [`condor_core::SearchBudget`],
-    /// and backend prep failures return [`NavmeshSearchError`]. Disconnected graphs
-    /// are no-path, not `Err`.
+    /// [`SearchOutcome`]. Disconnected graphs are no-path, not `Err`.
     ///
     /// # Errors
     ///
-    /// Returns [`NavmeshSearchError`] when an endpoint is invalid, the caller budget
-    /// is exhausted, or an implementation cannot prepare the navmesh for its search
-    /// backend.
+    /// Returns [`NavmeshSearchError`] when an endpoint is invalid or the caller's
+    /// [`condor_core::SearchBudget`] is exhausted.
     fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult;
 }
 
@@ -1233,7 +1243,7 @@ fn sort_and_dedup_parameters(parameters: &mut Vec<f64>) {
     parameters.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
 }
 
-fn interpolate_segment(start: Point2, end: Point2, parameter: f64) -> Point2 {
+pub(crate) fn interpolate_segment(start: Point2, end: Point2, parameter: f64) -> Point2 {
     Point2::new(
         start.x + ((end.x - start.x) * parameter),
         start.y + ((end.y - start.y) * parameter),
@@ -1329,7 +1339,7 @@ fn proper_intersection_parameter(
     Some((cross(offset_x, offset_y, b_dx, b_dy) / denominator).clamp(0.0, 1.0))
 }
 
-fn point_on_segment(point: Point2, start: Point2, end: Point2) -> bool {
+pub(crate) fn point_on_segment(point: Point2, start: Point2, end: Point2) -> bool {
     orientation(start, end, point).abs() <= EPSILON && in_segment_bounds(point, start, end)
 }
 
@@ -1340,7 +1350,7 @@ fn in_segment_bounds(point: Point2, start: Point2, end: Point2) -> bool {
         && point.y <= start.y.max(end.y) + EPSILON
 }
 
-fn orientation(start: Point2, end: Point2, point: Point2) -> f64 {
+pub(crate) fn orientation(start: Point2, end: Point2, point: Point2) -> f64 {
     ((end.x - start.x) * (point.y - start.y)) - ((end.y - start.y) * (point.x - start.x))
 }
 

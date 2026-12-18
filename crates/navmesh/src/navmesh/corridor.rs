@@ -3,7 +3,7 @@
 //! # Role
 //!
 //! Intermediate representation between discrete cell search and continuous
-//! funneling. Pathfinders (channel search, TA*, TRA*, Polyanya) produce a cell
+//! funneling. Pathfinders (channel search, TA*, TRA*) produce a cell
 //! sequence, then materialize a [`NavmeshCorridor`] so
 //! [`super::funnel::pull_string`] can string-pull against ordered portal
 //! crossings. This type does **not** search the mesh; it only records an

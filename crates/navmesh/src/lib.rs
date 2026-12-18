@@ -6,7 +6,7 @@
 //! This package (`condor-pathfinding-navmesh`, lib name `condor_navmesh`) is the
 //! **implementation owner**. Runtime algorithms, mesh validation, walkability,
 //! corridor/funnel geometry helpers, TRA* prepared builders, and the optional
-//! Polyanya adapter all live here.
+//! Polyanya interval search all live here.
 //!
 //! The root facade crate (`condor` / package `condor-for-games`) only
 //! re-exports these types under `navmesh` / algorithm modules for consumer
@@ -38,13 +38,13 @@
 //!
 //! - [`navmesh`] — cells, portals, walkability, pathfinder trait, dynamic overlay, prepared adjacency
 //! - [`algorithms`] — channel search, TA* (static), TRA* prepared builders and waypoint-DB policies
-//! - [`polyanya`] (`feature = "polyanya"`) — external Polyanya-backed [`NavmeshPathfinder`]
+//! - `polyanya` (`feature = "polyanya"`) — continuous interval [`NavmeshPathfinder`]
 //!
 //! # Outcomes
 //!
 //! Connectivity uses [`NavmeshQueryResult`]. Geometric routes return
 //! [`NavmeshSearchResult`] = `Result<SearchOutcome<…>, NavmeshSearchError>`:
-//! validation / adapter failures are `Err`; found vs no-path are both `Ok` with
+//! endpoint / budget failures are `Err`; found vs no-path are both `Ok` with
 //! stats. Mesh construction failures use [`NavmeshValidationError`]; dynamic
 //! overlay failures use [`DynamicNavmeshError`].
 //!

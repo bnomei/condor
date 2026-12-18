@@ -1,43 +1,28 @@
-//! Optional Polyanya-backed [`NavmeshPathfinder`] (`feature = "polyanya"`).
+//! Continuous interval search on Condor's convex cells, following [Cui, Harabor
+//! and Grastien (2017), §§3.1–3.4](https://www.ijcai.org/proceedings/2017/0070.pdf).
 //!
-//! # Surface
-//!
-//! Static one-shot over a validated [`Navmesh`]—same
-//! [`NavmeshPathfinder`] contract as channel search /
-//! TA*. Not a prepared preprocess/query builder (use TRA* for multi-query
-//! prepared routing) and not a dynamic availability consumer.
-//!
-//! Adapts Condor's convex-cell mesh into the external Polyanya representation,
-//! runs the library path query, maps the triangle corridor back to Condor cells,
-//! then string-pulls for a walkable free-space polyline.
-//!
-//! # Pipeline
-//!
-//! 1. Connectivity precheck via [`Navmesh::query`]
-//! 2. [`PolyanyaMeshAdapter`] conversion + bake
-//! 3. External path → cell corridor
-//! 4. [`pull_string`](crate::navmesh::funnel::pull_string) funnel
-//! 5. Final [`Navmesh::path_is_walkable`] check
+//! A root is the start or the last turn on a path. An interval is the part of
+//! one directed portal visible from that root. Portals need not span an edge:
+//! even two openings between the same cells have independent search states.
 
-use glam::Vec2;
+use std::{cmp::Reverse, collections::BinaryHeap};
 
-use crate::navmesh::adapter::{PolyanyaMeshAdapter, points_equal, to_external_vec2};
+use condor_core::BudgetWatch;
+
+use crate::navmesh::{
+    interpolate_segment, orientation, point_on_segment, points_equal, search_found,
+    search_not_found,
+};
 use crate::{
-    Navmesh, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, Point2,
-    PolygonPath,
+    Navmesh, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, NavmeshQueryResult,
+    NavmeshSearchError, NavmeshSearchResult, Point2, PolygonPath,
 };
 
-/// [`NavmeshPathfinder`] that routes through Polyanya then Condor string-pulling.
+/// One-shot Euclidean routing on a validated static [`Navmesh`] (`polyanya` feature).
 ///
-/// **Role**: exact-style continuous path on a static navmesh cell graph.
-/// **Cost**: Euclidean polyline length after funneling.
-///
-/// Mesh-adaptation failures are returned as
-/// [`NavmeshSearchError::PolyanyaMeshAdapter`](crate::navmesh::NavmeshSearchError::PolyanyaMeshAdapter),
-/// preserving the underlying [`PolyanyaMeshAdapterError`](crate::navmesh::adapter::PolyanyaMeshAdapterError).
-/// Invalid start/goal (outside walkable cells) use the standard navmesh search
-/// errors. Failed external path, corridor build, or post-funnel walkability
-/// yields no-path with whatever expansion count was observed.
+/// Search uses the mesh's `f64` coordinates directly. The budget counts the
+/// initial expansion and each portal interval popped from the queue, including
+/// the goal. Disconnected endpoints return no path before search starts.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Polyanya;
 
@@ -46,80 +31,294 @@ impl NavmeshPathfinder for Polyanya {
         "polyanya"
     }
 
-    /// Route `query` on `navmesh` through Polyanya + funnel validation.
-    ///
-    /// See the type-level docs for pipeline stages and error mapping.
-    fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
-        match navmesh.query(query) {
+    fn search(&self, mesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
+        let NavmeshQuery {
+            start,
+            goal,
+            budget,
+        } = query;
+        let same_cell = match mesh.query(query) {
             NavmeshQueryResult::InvalidStart => {
-                return Err(crate::NavmeshSearchError::InvalidStart { point: query.start });
+                return Err(NavmeshSearchError::InvalidStart { point: start });
             }
             NavmeshQueryResult::InvalidGoal => {
-                return Err(crate::NavmeshSearchError::InvalidGoal { point: query.goal });
+                return Err(NavmeshSearchError::InvalidGoal { point: goal });
             }
-            NavmeshQueryResult::NoPath { .. } => return crate::navmesh::search_not_found(0),
-            NavmeshQueryResult::Connected { .. } => {}
-        }
-
-        if points_equal(query.start, query.goal) {
-            return crate::navmesh::search_found(
-                PolygonPath::from_points(vec![query.start])
-                    .expect("polygon path contains at least one point"),
+            NavmeshQueryResult::NoPath { .. } => return search_not_found(0),
+            NavmeshQueryResult::Connected {
+                start_cell,
+                goal_cell,
+            } => start_cell == goal_cell,
+        };
+        let watch = BudgetWatch::start(budget);
+        watch.check(0)?;
+        if same_cell {
+            let points = if points_equal(start, goal) {
+                vec![start]
+            } else {
+                vec![start, goal]
+            };
+            return search_found(
+                PolygonPath::from_points(points).expect("start is present"),
                 1,
             );
         }
 
-        let watch = condor_core::BudgetWatch::start(query.budget);
-        // Polyanya is an opaque external search; honor wall-clock before/after the call.
-        // Expansion caps apply to Condor-owned expansion loops, not third-party internals.
-        watch.check(0)?;
-
-        let adapter = PolyanyaMeshAdapter::from_navmesh(navmesh)?;
-        let triangle_to_cell = adapter.triangle_to_cell().to_vec();
-        let mut mesh = adapter.into_external_mesh()?;
-        mesh.bake();
-
-        let Some(path) = mesh.path(to_external_vec2(query.start), to_external_vec2(query.goal))
-        else {
-            watch.check(0)?;
-            return crate::navmesh::search_not_found(0);
+        let mut frontier = Frontier {
+            goal,
+            queue: BinaryHeap::new(),
+            nodes: Vec::new(),
+            heads: vec![None; mesh.portals().len()],
         };
-
-        watch.check(0)?;
-        let visited_nodes = path.polygons().len();
-
-        let mut cell_indices: Vec<usize> = path
-            .polygons()
-            .iter()
-            .map(|&(_, triangle_idx)| triangle_to_cell[triangle_idx as usize])
-            .collect();
-        cell_indices.dedup();
-
-        let Some(corridor) = crate::navmesh::corridor::NavmeshCorridor::from_cells(
-            navmesh,
-            query.start,
-            query.goal,
-            &cell_indices,
-        ) else {
-            return crate::navmesh::search_not_found(visited_nodes);
-        };
-
-        let initial_points = path.path.into_iter().map(from_external_vec2).collect();
-        let adapted_points =
-            crate::navmesh::funnel::pull_string(navmesh, &corridor, initial_points);
-
-        if adapted_points.len() < 2 || !navmesh.path_is_walkable(&adapted_points) {
-            return crate::navmesh::search_not_found(visited_nodes);
+        // Connectivity chooses one reachable pair, which need not be optimal.
+        for source in mesh.containing_cells(start) {
+            for (portal, edge) in mesh.portals().iter().enumerate() {
+                if let Some(cell) = edge.other_cell(source) {
+                    frontier.push(Node {
+                        portal,
+                        cell,
+                        root: start,
+                        cost: 0.0,
+                        interval: Interval::full(edge),
+                        parent: None,
+                    });
+                }
+            }
         }
 
-        crate::navmesh::search_found(
-            PolygonPath::from_points(adapted_points)
-                .expect("polygon path contains at least one point"),
-            visited_nodes,
-        )
+        let mut visited = 1;
+        while let Some(Reverse((_, index))) = frontier.queue.pop() {
+            watch.check(visited)?;
+            visited += 1;
+            let node = frontier.nodes[index].0;
+            if mesh.cells()[node.cell].contains_point_inclusive(goal) {
+                let points = frontier.path(index);
+                if mesh.path_is_walkable(&points) {
+                    return search_found(
+                        PolygonPath::from_points(points).expect("start is present"),
+                        visited,
+                    );
+                }
+                continue;
+            }
+
+            let entry = &mesh.portals()[node.portal];
+            for (portal, exit) in mesh.portals().iter().enumerate() {
+                let Some(cell) = exit.other_cell(node.cell) else {
+                    continue;
+                };
+                // A return to the previous convex cell can always be shortened.
+                if entry.other_cell(node.cell) == Some(cell) {
+                    continue;
+                }
+                let full = Interval::full(exit);
+                let visible = node.interval.project(node.root, full);
+                if let Some(interval) = visible {
+                    frontier.push(Node {
+                        portal,
+                        cell,
+                        interval,
+                        parent: Some(index),
+                        ..node
+                    });
+                }
+                if visible != Some(full) {
+                    // Hidden points require a turn. A projected cut inside an
+                    // opening is not an obstacle corner and cannot force one.
+                    for root in [node.interval.a, node.interval.b] {
+                        if (root == entry.start || root == entry.end) && root != node.root {
+                            frontier.push(Node {
+                                portal,
+                                cell,
+                                interval: full,
+                                root,
+                                cost: node.cost + node.root.distance_to(root),
+                                parent: Some(index),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        search_not_found(visited)
     }
 }
 
-fn from_external_vec2(point: Vec2) -> Point2 {
-    Point2::new(f64::from(point.x), f64::from(point.y))
+#[derive(Clone, Copy)]
+struct Node {
+    portal: usize,
+    cell: usize,
+    interval: Interval,
+    root: Point2,
+    cost: f64,
+    parent: Option<usize>,
+}
+
+/// The arena retains parent links for reconstruction and chains all labels
+/// on each portal for dominance checks. Queue ties follow insertion order.
+struct Frontier {
+    goal: Point2,
+    queue: BinaryHeap<Reverse<(u64, usize)>>,
+    nodes: Vec<(Node, Option<usize>)>,
+    heads: Vec<Option<usize>>,
+}
+
+impl Frontier {
+    fn push(&mut self, node: Node) {
+        let head = &mut self.heads[node.portal];
+        let mut cursor = *head;
+        while let Some(index) = cursor {
+            let (old, next) = &self.nodes[index];
+            if old.cell == node.cell
+                && old.root == node.root
+                && old.cost <= node.cost
+                && old.interval.covers(node.interval)
+            {
+                return;
+            }
+            cursor = *next;
+        }
+        let (remaining, _) = node.interval.to_goal(node.root, self.goal);
+        let index = self.nodes.len();
+        self.nodes.push((node, *head));
+        *head = Some(index);
+        // IEEE bits sort in numeric order for nonnegative distances.
+        self.queue
+            .push(Reverse(((node.cost + remaining).to_bits(), index)));
+    }
+
+    fn path(&self, index: usize) -> Vec<Point2> {
+        let mut node = self.nodes[index].0;
+        let mut points = Vec::with_capacity(4);
+        points.push(self.goal);
+        if let (_, Some(turn)) = node.interval.to_goal(node.root, self.goal) {
+            points.push(turn);
+        }
+        while let Some(parent) = node.parent {
+            let previous = self.nodes[parent].0;
+            let end = *points.last().expect("goal is present");
+            if node.root != previous.root {
+                points.push(node.root);
+            } else {
+                // Keep an explicit crossing even on a straight line when the
+                // path passes through two portals at the same vertex.
+                for corner in [node.interval.a, node.interval.b] {
+                    if (corner == previous.interval.a || corner == previous.interval.b)
+                        && corner != node.root
+                        && corner != end
+                        && point_on_segment(corner, node.root, end)
+                    {
+                        points.push(corner);
+                    }
+                }
+            }
+            node = previous;
+        }
+        points.push(node.root);
+        points.reverse();
+        points
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Interval {
+    a: Point2,
+    b: Point2,
+}
+
+impl Interval {
+    fn full(portal: &NavmeshPortal) -> Self {
+        Self {
+            a: portal.start,
+            b: portal.end,
+        }
+    }
+
+    fn covers(self, other: Self) -> bool {
+        [other.a, other.b].into_iter().all(|p| {
+            (self.a.x.min(self.b.x)..=self.a.x.max(self.b.x)).contains(&p.x)
+                && (self.a.y.min(self.b.y)..=self.a.y.max(self.b.y)).contains(&p.y)
+        })
+    }
+
+    /// Clip an exit to the wedge between the rays through the entry.
+    /// Endpoint order is local to each portal, independent of cell winding.
+    fn project(self, root: Point2, exit: Self) -> Option<Self> {
+        let area = orientation(root, self.a, self.b);
+        if area == 0.0 {
+            return self.covers(Self { a: root, b: root }).then_some(exit);
+        }
+        let (left, right) = if area > 0.0 {
+            (self.a, self.b)
+        } else {
+            (self.b, self.a)
+        };
+        let mut lo = 0.0_f64;
+        let mut hi = 1.0_f64;
+        for (a, b) in [(root, left), (right, root), (right, left)] {
+            let u = orientation(a, b, exit.a);
+            let v = orientation(a, b, exit.b);
+            if u < 0.0 && v < 0.0 {
+                return None;
+            }
+            if u < 0.0 {
+                lo = lo.max(u / (u - v));
+            }
+            if v < 0.0 {
+                hi = hi.min(u / (u - v));
+            }
+        }
+        if lo >= hi {
+            return None;
+        }
+        Some(Self {
+            a: if lo == 0.0 {
+                exit.a
+            } else {
+                interpolate_segment(exit.a, exit.b, lo)
+            },
+            b: if hi == 1.0 {
+                exit.b
+            } else {
+                interpolate_segment(exit.a, exit.b, hi)
+            },
+        })
+    }
+
+    /// Shortest continuation constrained only to touch this interval. This
+    /// lower bound becomes exact once the destination cell contains the goal.
+    fn to_goal(self, root: Point2, goal: Point2) -> (f64, Option<Point2>) {
+        let side = orientation(self.a, self.b, goal);
+        let reflected = orientation(self.a, self.b, root) * side > 0.0;
+        let target = if reflected {
+            let dx = self.b.x - self.a.x;
+            let dy = self.b.y - self.a.y;
+            let scale = 2.0 * side / (dx * dx + dy * dy);
+            Point2::new(goal.x + dy * scale, goal.y - dx * scale)
+        } else {
+            goal
+        };
+        let u = orientation(root, target, self.a);
+        let v = orientation(root, target, self.b);
+        if u == 0.0
+            && v == 0.0
+            && (point_on_segment(root, self.a, self.b)
+                || point_on_segment(goal, self.a, self.b)
+                || point_on_segment(self.a, root, goal))
+        {
+            return (root.distance_to(goal), None);
+        }
+        if u * v <= 0.0 && u != v {
+            let turn = reflected.then(|| interpolate_segment(self.a, self.b, u / (u - v)));
+            return (root.distance_to(target), turn);
+        }
+        let via = |p| root.distance_to(p) + goal.distance_to(p);
+        let a = via(self.a);
+        let b = via(self.b);
+        if a <= b {
+            (a, Some(self.a))
+        } else {
+            (b, Some(self.b))
+        }
+    }
 }

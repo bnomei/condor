@@ -10,8 +10,6 @@ mod dynamic_rebuild;
 mod dynamic_updates;
 #[path = "navmesh_conformance/exact_search_contract.rs"]
 mod exact_search_contract;
-#[path = "navmesh_conformance/mesh_adapter.rs"]
-mod mesh_adapter;
 #[path = "navmesh_conformance/polyanya_exactness.rs"]
 mod polyanya_exactness;
 #[path = "navmesh_conformance/prepared_runtime.rs"]

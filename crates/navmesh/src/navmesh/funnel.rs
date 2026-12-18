@@ -1,7 +1,7 @@
 //! Funnel string-pulling for navmesh routes.
 //!
-//! A [`NavmeshCorridor`] supplies the endpoints. Routers supply portal midpoints,
-//! refined seeds or Polyanya waypoints. Shortcuts use [`Navmesh::segment_is_walkable`]
+//! A [`NavmeshCorridor`] supplies the endpoints. Routers supply portal midpoints
+//! or refined seeds. Shortcuts use [`Navmesh::segment_is_walkable`]
 //! across the whole mesh, not just the cells in the chosen corridor.
 
 use super::{corridor::NavmeshCorridor, points_equal};

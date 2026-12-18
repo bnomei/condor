@@ -56,6 +56,7 @@ fn source_algorithms_preserve_invalid_and_disconnected_semantics() {
     for result in [
         ChannelSearch.search(&reachable, invalid),
         TAStar.search(&reachable, invalid),
+        Polyanya.search(&reachable, invalid),
     ] {
         assert!(
             result
@@ -67,6 +68,7 @@ fn source_algorithms_preserve_invalid_and_disconnected_semantics() {
     for result in [
         ChannelSearch.search(&disconnected, no_path),
         TAStar.search(&disconnected, no_path),
+        Polyanya.search(&disconnected, no_path),
     ] {
         assert!(matches!(
             result.expect("disconnected query is valid"),
@@ -449,74 +451,127 @@ fn source_polyanya_routes_the_same_fixture_free_mesh() {
 }
 
 #[test]
-fn source_adapter_preserves_its_f32_error_boundary() {
-    use condor_navmesh::navmesh::adapter::{PolyanyaMeshAdapter, PolyanyaMeshAdapterError};
-    use std::error::Error as _;
-
-    let base = 1.0e6;
-    let side = 0.01;
-    let collapsed = Navmesh::new(
-        vec![NavmeshCell::new(
-            "far-tiny",
-            vec![
-                Point2::new(base, base),
-                Point2::new(base + side, base),
-                Point2::new(base + side, base + side),
-                Point2::new(base, base + side),
-            ],
-        )],
-        Vec::new(),
-    );
-    assert!(matches!(
-        PolyanyaMeshAdapter::from_navmesh(&collapsed),
-        Err(PolyanyaMeshAdapterError::DegenerateCell { cell_index: 0 })
+fn polyanya_prices_routes_from_every_overlapping_endpoint_cell() {
+    let (mesh, query) = two_cell_mesh();
+    let mut cells = mesh.cells().to_vec();
+    cells.push(NavmeshCell::new(
+        "second-left",
+        cells[0].vertices().to_vec(),
     ));
-
-    let error = PolyanyaMeshAdapterError::from(polyanya::MeshError::EmptyMesh);
-    assert_eq!(
-        error.to_string(),
-        error.source().expect("source").to_string()
-    );
+    let narrow = NavmeshPortal {
+        end: Point2::new(1.0, 0.25),
+        ..mesh.portals()[0]
+    };
+    let wide = NavmeshPortal {
+        left_cell: 2,
+        ..mesh.portals()[0]
+    };
+    let mesh = Navmesh::new(cells, vec![narrow, wide]);
+    mesh.validate().unwrap();
+    for query in [query, NavmeshQuery::new(query.goal, query.start)] {
+        let result = Polyanya.search(&mesh, query).unwrap();
+        assert_eq!(result.path().unwrap().points(), &[query.start, query.goal]);
+    }
 }
 
 #[test]
-fn source_polyanya_propagates_precision_collapse_through_search() {
-    use condor_navmesh::NavmeshSearchError;
-    use condor_navmesh::navmesh::adapter::PolyanyaMeshAdapterError;
-    use std::error::Error as _;
+fn polyanya_crosses_a_shared_corner_only_when_both_portals_reach_it() {
+    let (mesh, query) = three_cell_turn_mesh();
+    let corner = Point2::new(4.0, 4.0);
+    let direct = [query.start, corner, query.goal];
+    assert!(!mesh.segment_is_walkable(query.start, query.goal));
+    assert!(mesh.path_is_walkable(&direct));
+    let result = Polyanya.search(&mesh, query).unwrap();
+    assert_eq!(result.path().unwrap().points(), &direct);
 
-    let base = 1.0e6;
-    let side = 0.01;
-    let mesh = Navmesh::new(
-        vec![NavmeshCell::new(
-            "far-tiny",
-            vec![
-                Point2::new(base, base),
-                Point2::new(base + side, base),
-                Point2::new(base + side, base + side),
-                Point2::new(base, base + side),
-            ],
-        )],
-        Vec::new(),
-    );
-    mesh.validate().expect("f64 geometry stays valid");
+    let mut portals = mesh.portals().to_vec();
+    portals[1].start.x += 0.5;
+    let closed = Navmesh::new(mesh.cells().to_vec(), portals);
+    assert!(!closed.path_is_walkable(&direct));
+    let detour = Polyanya.search(&closed, query).unwrap();
+    assert!(detour.path().unwrap().cost() > query.start.distance_to(query.goal));
+}
 
-    let error = Polyanya
-        .search(
-            &mesh,
-            NavmeshQuery::new(
-                Point2::new(base + 0.002, base + 0.002),
-                Point2::new(base + 0.008, base + 0.008),
-            ),
-        )
-        .expect_err("f32 precision collapse must be an adapter error");
-    assert!(matches!(
-        error,
-        NavmeshSearchError::PolyanyaMeshAdapter {
-            source: PolyanyaMeshAdapterError::DegenerateCell { cell_index: 0 }
+#[test]
+fn polyanya_keeps_the_wall_between_two_openings() {
+    let (mesh, _) = two_cell_mesh();
+    let lower = NavmeshPortal {
+        start: Point2::new(1.0, 0.125),
+        end: Point2::new(1.0, 0.375),
+        ..mesh.portals()[0]
+    };
+    let upper = NavmeshPortal {
+        start: Point2::new(1.0, 0.875),
+        end: Point2::new(1.0, 0.625),
+        ..lower
+    };
+    for portals in [vec![lower, upper], vec![upper, lower]] {
+        let mesh = Navmesh::new(mesh.cells().to_vec(), portals);
+        mesh.validate().unwrap();
+        for (from, to) in [(0.25, 1.75), (1.75, 0.25)] {
+            for (y, corner) in [(0.4375, lower.end), (0.5625, upper.end)] {
+                let start = Point2::new(from, y);
+                let goal = Point2::new(to, y);
+                assert!(!mesh.segment_is_walkable(start, goal));
+                let result = Polyanya
+                    .search(&mesh, NavmeshQuery::new(start, goal))
+                    .unwrap();
+                let path = result.path().expect("either opening provides a route");
+                assert_eq!(path.points(), &[start, corner, goal]);
+                assert!(mesh.path_is_walkable(path.points()));
+            }
         }
+    }
+}
+
+#[test]
+fn polyanya_charges_the_start_and_goal_interval_against_the_budget() {
+    use condor_core::{BudgetExhausted, SearchBudget};
+    use condor_navmesh::NavmeshSearchError;
+
+    let (mesh, query) = two_cell_mesh();
+    let search = |budget| Polyanya.search(&mesh, query.with_budget(budget));
+    for limit in [0, 1] {
+        assert_eq!(
+            search(SearchBudget::max_expansions(limit)).unwrap_err(),
+            NavmeshSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit,
+                expansions: limit
+            })
+        );
+    }
+    let result = search(SearchBudget::max_expansions(2)).unwrap();
+    assert!(result.is_found());
+    assert_eq!(result.stats().visited_nodes, 2);
+    assert!(matches!(
+        search(SearchBudget::max_duration(std::time::Duration::ZERO)),
+        Err(NavmeshSearchError::BudgetExhausted(
+            BudgetExhausted::Duration { .. }
+        ))
     ));
-    assert!(error.source().is_some());
+}
+
+#[test]
+fn polyanya_preserves_portals_smaller_than_one_f32_step() {
+    let p = |x, y| Point2::new(1.0e6 + x, y);
+    let cell = |id, a, b| NavmeshCell::new(id, vec![p(a, 0.0), p(b, 0.0), p(b, 1.0), p(a, 1.0)]);
+    let corner = p(0.01, 0.4);
+    let mesh = Navmesh::new(
+        vec![cell("a", 0.0, 0.01), cell("b", 0.01, 0.02)],
+        vec![NavmeshPortal {
+            left_cell: 0,
+            right_cell: 1,
+            start: p(0.01, 0.2),
+            end: corner,
+        }],
+    );
+    mesh.validate().unwrap();
+    let start = p(0.005, 0.5);
+    let goal = p(0.015, 0.5);
+    let result = Polyanya
+        .search(&mesh, NavmeshQuery::new(start, goal))
+        .unwrap();
+    assert_eq!(result.path().unwrap().points(), &[start, corner, goal]);
 }
 
 fn two_cell_mesh() -> (Navmesh, NavmeshQuery) {
