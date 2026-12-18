@@ -874,9 +874,34 @@ fn vertex_conflicts(plan: &MapfPlan, settled_at: Option<usize>) -> Vec<MapfConfl
 
 fn edge_swap_conflicts(plan: &MapfPlan, settled_at: Option<usize>) -> Vec<MapfConflict> {
     let mut conflicts = Vec::new();
-
+    // Disjoint path bounds rule out a swap even for malformed moves.
+    // With at most three agents there are no more pairs than paths to scan.
+    let bounds = (plan.agent_paths.len() > 3).then(|| {
+        let limit = settled_at.map_or(usize::MAX, |end| end + 1);
+        plan.agent_paths
+            .iter()
+            .map(|path| {
+                let mut min = Point::new(usize::MAX, usize::MAX);
+                let mut max = Point::new(0, 0);
+                for p in path.positions.iter().take(limit) {
+                    min.x = min.x.min(p.x);
+                    min.y = min.y.min(p.y);
+                    max.x = max.x.max(p.x);
+                    max.y = max.y.max(p.y);
+                }
+                (min, max)
+            })
+            .collect::<Vec<_>>()
+    });
     for (left_index, left) in plan.agent_paths.iter().enumerate() {
-        for right in plan.agent_paths.iter().skip(left_index + 1) {
+        for (right_index, right) in plan.agent_paths.iter().enumerate().skip(left_index + 1) {
+            if let Some(bounds) = &bounds {
+                let (lo, hi) = bounds[left_index];
+                let (min, max) = bounds[right_index];
+                if hi.x < min.x || max.x < lo.x || hi.y < min.y || max.y < lo.y {
+                    continue;
+                }
+            }
             // Holding the last cell can cause a vertex conflict, never a swap.
             let moves = left.positions.windows(2).zip(right.positions.windows(2));
             for (index, (a, b)) in moves.take(settled_at.unwrap_or(usize::MAX)).enumerate() {
@@ -963,17 +988,23 @@ mod tests {
     fn validation_reports_a_swap_on_the_last_move_across_a_cell_tag_boundary() {
         let left = Point::new(3, 4);
         let right = Point::new(4, 4);
+        let above = Point::new(3, 0);
+        let beside = Point::new(0, 4);
         let problem = MapfProblem {
             problem_id: "late-swap".into(),
             grid: Grid::new(5, 5).unwrap(),
             agents: vec![
                 MapfAgent::new("a", left, right),
                 MapfAgent::new("b", right, left),
+                MapfAgent::new("c", above, above),
+                MapfAgent::new("d", beside, beside),
             ],
             objective: MapfObjective::Makespan,
         };
         let plan = MapfPlan::new(vec![
+            MapfAgentPath::new("c", vec![above]),
             MapfAgentPath::new("b", vec![right, right, left]),
+            MapfAgentPath::new("d", vec![beside]),
             MapfAgentPath::new("a", vec![left, left, right]),
         ]);
         assert_eq!(
