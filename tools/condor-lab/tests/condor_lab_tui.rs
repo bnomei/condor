@@ -202,9 +202,7 @@ fn condor_lab_tui_renders_80x24_shell() {
 }
 
 #[test]
-fn condor_lab_selection_uses_cyan_background() {
-    use ratatui::style::Color;
-
+fn condor_lab_sidebar_and_table_use_the_shared_selection_background() {
     let model = CondorLabModel::from_catalogs().expect("lab model");
     let app = CondorLabApp::new(model);
     let backend = TestBackend::new(80, 24);
@@ -214,24 +212,11 @@ fn condor_lab_selection_uses_cyan_background() {
         .expect("draw");
 
     let buffer = terminal.backend().buffer();
-    let area = buffer.area();
-    let mut found_cyan = false;
-    for y in 0..area.height {
-        for x in 0..area.width {
-            let cell = buffer.cell((x, y)).expect("cell");
-            if cell.style().bg == Some(Color::Cyan) {
-                found_cyan = true;
-                break;
-            }
-        }
-        if found_cyan {
-            break;
-        }
+    for (x, y) in [(1, 1), (25, 2)] {
+        assert_eq!(buffer[(x, y)].symbol(), ">");
+        assert_eq!(buffer[(x, y)].bg, condor_tui::PALETTE.selected_bg);
+        assert_ne!(buffer[(x, y + 1)].bg, condor_tui::PALETTE.selected_bg);
     }
-    assert!(
-        found_cyan,
-        "selected sidebar/row highlight must use Cyan background (shared selection_style)"
-    );
 }
 
 #[test]
