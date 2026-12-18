@@ -15,11 +15,11 @@ name = "navmesh"
 path = "tests/navmesh.rs"
 
 [features]
-polyanya = ["dep:polyanya"]
+polyanya = ["dep:polyanya", "dep:glam"]
 
 [dependencies]
 condor-pathfinding-core = { workspace = true }
 condor-pathfinding-geometry = { workspace = true }
-glam = "0.30.8"
+glam = { version = "0.30.8", optional = true }
 polyanya = { version = "0.16.1", default-features = false, optional = true }
 thiserror = "2.0.18"
