@@ -211,6 +211,7 @@ pub(super) fn discover_layer(
 // Keep the four parent probes in the layer loop, not behind a call per cell.
 #[inline(always)]
 fn discover_neighbors(grid: &Grid, current: Point, parents: &mut [Parent], next: &mut Vec<Point>) {
+    let cells = parents.len();
     let mut visit = |neighbor, index: usize, backstep| {
         if parents[index] == Parent::Unseen {
             parents[index] = backstep;
@@ -226,11 +227,14 @@ fn discover_neighbors(grid: &Grid, current: Point, parents: &mut [Parent], next:
     if x + 1 < width {
         visit(Point::new(x + 1, y), index + 1, Parent::Left);
     }
-    if y > 0 {
-        visit(Point::new(x, y - 1), index - width, Parent::Down);
+    // A vertical step crosses the grid edge exactly when it leaves the slice.
+    let above = index.wrapping_sub(width);
+    if above < cells {
+        visit(Point::new(x, y - 1), above, Parent::Down);
     }
-    if y + 1 < grid.height() {
-        visit(Point::new(x, y + 1), index + width, Parent::Up);
+    let below = index + width;
+    if below < cells {
+        visit(Point::new(x, y + 1), below, Parent::Up);
     }
 }
 
