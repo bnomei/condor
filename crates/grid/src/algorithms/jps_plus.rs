@@ -13,7 +13,7 @@ use crate::{
     Grid, Path, Point,
     algorithms::jps_cardinal::{
         Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
-        walkable_neighbor_mask,
+        straight_path, walkable_neighbor_mask,
     },
     preprocessed_grid::{
         PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
@@ -168,6 +168,22 @@ impl JumpEdge {
             edge_weight: self.edge_weight.checked_add(weight.get())?,
         })
     }
+
+    fn stop_at_goal(self, before_goal: bool, goal_index: usize, tail: Option<Self>) -> Self {
+        // A crossing jump with the same stop in this direction contains
+        // the goal. Subtract its tail, which excludes the goal's cost.
+        if (self.target_index < goal_index) != before_goal
+            && let Some(tail) = tail
+            && self.target_index == tail.target_index
+        {
+            return Self {
+                target_index: goal_index,
+                edge_weight: NonZeroUsize::new(self.edge_weight.get() - tail.edge_weight.get())
+                    .expect("the goal is strictly inside the jump"),
+            };
+        }
+        self
+    }
 }
 
 fn search_with_tables<const CORRIDOR_GOAL: bool>(
@@ -197,6 +213,33 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
     check_first_expansion(request.budget)?;
     let check_at = first_budget_check(request.budget);
     let initial_heuristic = manhattan_distance(request.start, request.goal);
+    if request.budget.max_duration.is_none()
+        && (request.start.x == request.goal.x || request.start.y == request.goal.y)
+    {
+        let edges = &jumps[start_index];
+        for (slot, &edge) in edges.iter().enumerate() {
+            let Some(edge) = edge else { continue };
+            let edge = edge.stop_at_goal(
+                start_index < goal_index,
+                goal_index,
+                jumps[goal_index][slot],
+            );
+            // Only this ray can cross the goal. Its zero remaining distance wins
+            // ties, so a direct jump beats every competing estimate at or above it.
+            if edge.target_index == goal_index
+                && edges.iter().flatten().all(|other| {
+                    let target = grid.point_from_index(other.target_index);
+                    let remaining = manhattan_distance(target, request.goal);
+                    other.edge_weight.get().saturating_add(remaining) >= edge.edge_weight.get()
+                })
+            {
+                return crate::search::found(
+                    straight_path(request.start, request.goal, edge.edge_weight.get()),
+                    2,
+                );
+            }
+        }
+    }
     let mut frontier = AStarFrontier::new(start_index, initial_heuristic, grid.cell_count());
     let mut best_costs = vec![0; grid.cell_count()];
     let mut parents = vec![0; grid.cell_count()];
@@ -223,20 +266,11 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
         for (direction, &precomputed) in Direction::ALL.into_iter().zip(edges) {
             let edge = match precomputed {
                 _ if !CORRIDOR_GOAL => precomputed,
-                Some(mut edge) => {
-                    // A crossing jump with the same stop in this direction contains
-                    // the goal. Subtract its tail, which excludes the goal's cost.
-                    if (edge.target_index < goal_index) != before_goal
-                        && let Some(tail) = jumps[goal_index][direction as usize]
-                        && edge.target_index == tail.target_index
-                    {
-                        edge.target_index = goal_index;
-                        edge.edge_weight =
-                            NonZeroUsize::new(edge.edge_weight.get() - tail.edge_weight.get())
-                                .expect("the goal is strictly inside the jump");
-                    }
-                    Some(edge)
-                }
+                Some(edge) => Some(edge.stop_at_goal(
+                    before_goal,
+                    goal_index,
+                    jumps[goal_index][direction as usize],
+                )),
                 // An overflowed jump may still have a representable prefix.
                 None => jump_toward_goal(grid, entry.index, direction, request.goal, goal_index),
             };
@@ -325,6 +359,28 @@ mod tests {
             GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
                 limit: 1,
                 expansions: 1,
+            })
+        );
+    }
+
+    #[test]
+    fn direct_jump_wins_a_tied_estimate_but_waits_for_a_cheaper_one() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(1, 0))
+            .with_budget(SearchBudget::max_expansions(2));
+        let search = |top| {
+            let grid = Grid::try_from_rows([top, ".."]).unwrap();
+            JpsPlusBuilder.preprocess(&grid).unwrap().search(request)
+        };
+        let tied = search(".3").unwrap();
+        assert_eq!(tied.cost(), Some(3));
+        assert_eq!(tied.stats().visited_nodes, 2);
+        assert_eq!(
+            search(".4").unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 2,
+                expansions: 2,
             })
         );
     }
