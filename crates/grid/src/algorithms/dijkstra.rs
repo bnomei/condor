@@ -181,13 +181,32 @@ impl Pathfinder for Dijkstra {
                 later.pop();
                 next.push(entry.index);
             }
-            next.sort_unstable_by(|a, b| b.cmp(a));
+            order_layer(&mut next);
             std::mem::swap(&mut current, &mut next);
             index = current.pop().expect("at least one unit step");
         }
 
         crate::search::not_found(visited_nodes)
     }
+}
+
+// Row-major discovery usually leaves only a few local inversions. Cap the
+// repair work at one swap per entry before falling back to a full sort.
+fn order_layer(layer: &mut [usize]) {
+    let mut remaining = layer.len();
+    for i in 1..layer.len() {
+        let mut j = i;
+        while j > 0 && layer[j] < layer[j - 1] {
+            if remaining == 0 {
+                layer.sort_unstable_by(|a, b| b.cmp(a));
+                return;
+            }
+            layer.swap(j, j - 1);
+            remaining -= 1;
+            j -= 1;
+        }
+    }
+    layer.reverse();
 }
 
 #[cfg(test)]
