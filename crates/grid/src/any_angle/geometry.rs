@@ -362,20 +362,21 @@ pub fn validated_any_angle_path(
 
 const CLIP_EPS: f64 = 1e-12;
 
-fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
+/// Row, crossed cell columns and any interior lattice vertex at row entry.
+/// Both endpoints are canonical, with `top.y < bottom.y` and distinct x.
+fn crossed_rows(
+    top: Point2,
+    bottom: Point2,
+) -> impl Iterator<Item = (i32, std::ops::Range<i32>, Option<i32>)> {
     // A row exits where the next enters. Keep the floor and ceiling of
     // that crossing together, so corner hits stay exact with one division.
-    let (top, bottom) = if start.y < end.y {
-        (start, end)
-    } else {
-        (end, start)
-    };
     let dy = bottom.y as i64 - top.y as i64;
     let dx = bottom.x as i64 - top.x as i64;
     let mut x = top.x as i64 * dy;
     let mut floor = top.x as i32;
     let mut ceil = floor;
-    for cy in top.y as i32..bottom.y as i32 {
+    (top.y as i32..bottom.y as i32).map(move |cy| {
+        let vertex = (cy != top.y as i32 && floor == ceil).then_some(floor);
         x += dx;
         let next_floor = (x / dy).min(i32::MAX as i64) as i32;
         let next_ceil = next_floor.saturating_add(i32::from(x % dy != 0));
@@ -386,7 +387,18 @@ fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> 
         };
         floor = next_floor;
         ceil = next_ceil;
-        for cx in min_cx..max_cx {
+        (cy, min_cx..max_cx, vertex)
+    })
+}
+
+fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
+    let (top, bottom) = if start.y < end.y {
+        (start, end)
+    } else {
+        (end, start)
+    };
+    for (cy, columns, _) in crossed_rows(top, bottom) {
+        for cx in columns {
             if !cell_is_blocked(grid, cx, cy) {
                 continue;
             }
@@ -402,6 +414,56 @@ fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> 
         }
     }
     false
+}
+
+/// Each bit describes one vertical translation of the same ray. A column
+/// fits in one word on these maps, and every crossing exceeds CLIP_EPS.
+pub(crate) struct VisibilityColumns {
+    blocked: Vec<u64>,
+    pinched: Vec<u64>,
+}
+
+impl VisibilityColumns {
+    pub(crate) fn new(grid: &Grid) -> Option<Self> {
+        if grid.width().max(grid.height()) > u64::BITS as usize {
+            return None;
+        }
+        let mut blocked = vec![0; grid.width()];
+        let mut pinched = vec![0; grid.width()];
+        for x in 0..grid.width() {
+            for y in 0..grid.height() {
+                if cell_is_blocked(grid, x as i32, y as i32) {
+                    blocked[x] |= 1 << y;
+                }
+                if quadrant_occupancy(grid, x as i32, y as i32).has_forbidden_pinch_mask() {
+                    pinched[x] |= 1 << y;
+                }
+            }
+        }
+        Some(Self { blocked, pinched })
+    }
+
+    /// Bit y rejects the segment whose upper endpoint is at y, for each
+    /// slope. Reflect the row offsets to test the opposite slope together.
+    pub(crate) fn obstructions(&self, left: usize, right: usize, dy: usize) -> (u64, u64) {
+        let top = Point2::new(left as f64, 0.0);
+        let bottom = Point2::new(right as f64, dy as f64);
+        let (mut down, mut up) = (0, 0);
+        for (row, columns, vertex) in crossed_rows(top, bottom) {
+            let y = row as usize;
+            for x in columns {
+                let cells = self.blocked[x as usize];
+                down |= cells >> y;
+                up |= cells >> (dy - 1 - y);
+            }
+            if let Some(x) = vertex {
+                let pinches = self.pinched[x as usize];
+                down |= pinches >> y;
+                up |= pinches >> (dy - y);
+            }
+        }
+        (down, up)
+    }
 }
 
 fn segment_intersects_open_cell_interior(start: Point2, end: Point2, cx: i32, cy: i32) -> bool {

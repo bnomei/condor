@@ -10,7 +10,9 @@ use std::collections::BinaryHeap;
 use crate::{
     Grid,
     any_angle::AnyAngleSearchRequest,
-    any_angle::geometry::{approximately_equal, segment_is_legal, vertex_segment_is_legal},
+    any_angle::geometry::{
+        VisibilityColumns, approximately_equal, segment_is_legal, vertex_segment_is_legal,
+    },
 };
 use condor_core::{BudgetExhausted, BudgetWatch, Point2};
 
@@ -88,7 +90,7 @@ pub(crate) fn build_corner_adjacency(
     stats: &mut VisibilityGraphBuildStats,
 ) -> Vec<Vec<(usize, f64)>> {
     if boundary_edges != 0 {
-        return build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
+        return build_obstacle_adjacency(grid, nodes, stats);
     }
 
     // Each row is complete. Fill it sequentially rather than growing every
@@ -100,6 +102,48 @@ pub(crate) fn build_corner_adjacency(
         stats.visibility_checks += i;
         stats.accepted_undirected_edges += i;
         adjacency.push(edges);
+    }
+    adjacency
+}
+
+fn build_obstacle_adjacency(
+    grid: &Grid,
+    nodes: &[Point2],
+    stats: &mut VisibilityGraphBuildStats,
+) -> Vec<Vec<(usize, f64)>> {
+    let Some(columns) = VisibilityColumns::new(grid) else {
+        return build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
+    };
+    let height = grid.height();
+    let stride = height + 1;
+    let mut adjacency = vec![Vec::new(); nodes.len()];
+    stats.visibility_checks += nodes.len() * (nodes.len() - 1) / 2;
+    // Retained nodes are x-major. Visit column pairs, then row pairs in
+    // ascending order so both directions keep the scalar neighbor order.
+    for left in 0..=grid.width() {
+        for right in left..=grid.width() {
+            let mut blocked = [0u64; 2 * u64::BITS as usize + 1];
+            if left != right {
+                for dy in 1..=height {
+                    (blocked[height + dy], blocked[height - dy]) =
+                        columns.obstructions(left, right, dy);
+                }
+            }
+            for y in 0..stride {
+                let from = left * stride + y;
+                let first = if left == right { y + 1 } else { 0 };
+                for other_y in first..stride {
+                    if y != other_y && blocked[height + other_y - y] & (1 << y.min(other_y)) != 0 {
+                        continue;
+                    }
+                    let to = right * stride + other_y;
+                    let weight = nodes[from].distance_to(nodes[to]);
+                    adjacency[from].push((to, weight));
+                    adjacency[to].push((from, weight));
+                    stats.accepted_undirected_edges += 1;
+                }
+            }
+        }
     }
     adjacency
 }
@@ -152,7 +196,7 @@ pub(crate) fn build_corner_csr(
         return pack_csr(rows, edge_count);
     }
 
-    let adjacency = build_visibility_adjacency(grid, nodes, vertex_segment_is_legal, stats);
+    let adjacency = build_obstacle_adjacency(grid, nodes, stats);
     let edge_count = adjacency.iter().map(Vec::len).sum();
     pack_csr(adjacency.into_iter(), edge_count)
 }

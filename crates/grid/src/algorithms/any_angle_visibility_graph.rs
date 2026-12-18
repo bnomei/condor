@@ -347,6 +347,42 @@ mod tests {
     use crate::Grid;
 
     #[test]
+    fn translated_visibility_preserves_every_neighbor_in_order_at_word_boundaries() {
+        for (width, height) in [(4, 64), (64, 4), (4, 65)] {
+            let mut grid = Grid::new(width, height).unwrap();
+            for (x, y) in [
+                (0, 0),
+                (2, 1),
+                (1, height - 2),
+                (2, height - 1),
+                (width - 1, 2),
+            ] {
+                grid.set_cell(crate::Point::new(x, y), crate::Cell::Blocked)
+                    .unwrap();
+            }
+            let nodes = retained_visibility_vertices(&grid);
+            let mut expected = VisibilityGraphBuildStats::default();
+            let scalar = build_visibility_adjacency(
+                &grid,
+                &nodes,
+                crate::any_angle::geometry::segment_is_legal,
+                &mut expected,
+            );
+            let mut actual = VisibilityGraphBuildStats::default();
+            let graph = build_corner_adjacency(
+                &grid,
+                &nodes,
+                extract_boundary_edges(&grid).len(),
+                &mut actual,
+            );
+            assert_eq!(actual, expected);
+            for (i, edges) in graph.iter().enumerate() {
+                assert_eq!(*edges, scalar[i], "{width}×{height} from {:?}", nodes[i]);
+            }
+        }
+    }
+
+    #[test]
     fn wall_detour_endpoints_are_preserved() {
         let mut grid = Grid::new(10, 10).expect("grid");
         for x in 0..8 {
