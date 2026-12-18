@@ -500,11 +500,11 @@ fn append_intersection_parameters(
     // at 0 or 1. Retain the full contact test if the direction overflowed.
     let first = orientation(a_start, a_end, b_start);
     let second = orientation(a_start, a_end, b_end);
+    let finite_direction = (a_end.x - a_start.x).is_finite() && (a_end.y - a_start.y).is_finite();
     if first.abs() > EPSILON
         && second.abs() > EPSILON
         && first.is_sign_positive() == second.is_sign_positive()
-        && (a_end.x - a_start.x).is_finite()
-        && (a_end.y - a_start.y).is_finite()
+        && finite_direction
     {
         return;
     }
@@ -515,6 +515,15 @@ fn append_intersection_parameters(
                 a_start, a_end, b_start, b_end,
             ));
         }
+        return;
+    }
+
+    // Only an edge vertex on the query line and distinct from both endpoints
+    // can add an interior parameter. Use exact equality even for close vertices.
+    if finite_direction
+        && (first.abs() > EPSILON || b_start == a_start || b_start == a_end)
+        && (second.abs() > EPSILON || b_end == a_start || b_end == a_end)
+    {
         return;
     }
 
