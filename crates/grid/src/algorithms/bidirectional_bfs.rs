@@ -60,26 +60,31 @@ impl Pathfinder for BidirectionalBfs {
                 line_layers(grid, start_index),
                 line_layers(grid, goal_index),
             ];
-            let mut fronts = [[Some(start_index), None], [Some(goal_index), None]];
+            let mut widths = [1, 1];
+            let mut inward = usize::from(start_index < goal_index);
+            let mut other_reaches = true;
             let mut visited = 0;
             let mut side = 0;
+            let mut distance = 0;
             loop {
-                visited += fronts[side].iter().flatten().count();
+                visited += widths[side];
                 let next = layers[side].next().unwrap_or_default();
-                if next
-                    .iter()
-                    .flatten()
-                    .any(|&i| fronts[1 - side].contains(&Some(i)))
-                {
+                // A line has no detours. Only the two inward rays can meet,
+                // and only when their depths add up to the endpoint distance.
+                distance += 1;
+                let reaches = next[inward].is_some();
+                if distance == start_index.abs_diff(goal_index) && reaches && other_reaches {
                     return crate::search::found(line_path(grid, start_index, goal_index), visited);
                 }
                 if watch.has_limits() {
                     watch.check(visited).map_err(crate::search::budget_error)?;
                 }
-                if next == [None, None] {
+                widths[side] = next.iter().flatten().count();
+                if widths[side] == 0 {
                     return crate::search::not_found(visited);
                 }
-                fronts[side] = next;
+                other_reaches = reaches;
+                inward = 1 - inward;
                 side = 1 - side;
             }
         }
@@ -207,6 +212,18 @@ mod tests {
         let result = BidirectionalBfs.search(&grid, request).unwrap();
         assert!(!result.is_found());
         assert_eq!(result.stats().visited_nodes, 3);
+    }
+
+    #[test]
+    fn outward_ray_cannot_meet_an_inward_ray_at_the_target_depth() {
+        let mut grid = Grid::new(9, 1).unwrap();
+        grid.set_cell(Point::new(4, 0), Cell::Blocked).unwrap();
+        let request = SearchRequest::new(Point::new(3, 0), Point::new(7, 0));
+
+        // At depth four the goal side reaches 5, but the start side only reached 1.
+        let result = BidirectionalBfs.search(&grid, request).unwrap();
+        assert!(!result.is_found());
+        assert_eq!(result.stats().visited_nodes, 7);
     }
 
     #[test]
