@@ -140,15 +140,17 @@ impl Pathfinder for Dijkstra {
                     });
                 }
             };
+            // Discover neighbors in row-major order so more unit-cost layers
+            // reach the sort as a single ordered run.
             let Point { x, y } = grid.point_from_index(index);
+            if y > 0 {
+                visit(Point::new(x, y - 1), index - grid.width(), Parent::Down);
+            }
             if x > 0 {
                 visit(Point::new(x - 1, y), index - 1, Parent::Right);
             }
             if x + 1 < grid.width() {
                 visit(Point::new(x + 1, y), index + 1, Parent::Left);
-            }
-            if y > 0 {
-                visit(Point::new(x, y - 1), index - grid.width(), Parent::Down);
             }
             if y + 1 < grid.height() {
                 visit(Point::new(x, y + 1), index + grid.width(), Parent::Up);
