@@ -110,6 +110,11 @@ impl AnyAnglePathfinder for ThetaStar {
             let parent = parent_v.to_point2();
             for neighbor_v in neighbors(grid, current_v) {
                 let neighbor_idx = vertex_index(neighbor_v, width);
+                // The start's cost never changes, so the same visible
+                // shortcut would reproduce the neighbor's exact score.
+                if parent_idx == start_idx && states[neighbor_idx].parent == start_idx {
+                    continue;
+                }
                 let neighbor = neighbor_v.to_point2();
                 let best = states[neighbor_idx].g;
                 let shortcut_g = states[parent_idx].g + parent.distance_to(neighbor);
