@@ -135,6 +135,7 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
         }
         drop(ids);
         let mut scratch = ClusterSearch::default();
+        let mut reachable = Vec::new();
         for (cluster, bounds) in cluster_offsets.windows(2).enumerate() {
             let entrances = &abstract_graph.entrances[bounds[0]..bounds[1]];
             if entrances.len() < 2 {
@@ -167,11 +168,22 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                 let points = &abstract_graph.points;
                 let mut edges = std::mem::take(abstract_graph.edges[from].stored_mut());
                 let earlier = edges.len();
+                // The first member already found this whole component. Its
+                // list omits itself, so skip the prefix through `from`.
+                let mut later = &entrances[i + 1..];
+                if let Some(first) = edges.first()
+                    && let LocalEdges::Stored(group) = &abstract_graph.edges[first.to]
+                    && group.len() < entrances.len() - 1
+                {
+                    reachable.clear();
+                    reachable.extend(group[earlier..].iter().map(|edge| edge.to));
+                    later = &reachable;
+                }
                 scratch.connect_cluster(
                     grid,
                     self.cluster_size,
                     points[from],
-                    entrances[i + 1..].iter().map(|&id| (id, points[id])),
+                    later.iter().map(|&id| (id, points[id])),
                     |edge| edges.push(edge),
                 );
                 // Reachable entrances form a clique. Its first completed list
