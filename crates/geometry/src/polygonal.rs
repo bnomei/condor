@@ -357,9 +357,18 @@ impl PolygonScene {
     /// legality predicate; cost is always Euclidean length of accepted segments.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
+        self.segment_is_walkable_with_scratch(start, end, &mut Vec::new())
+    }
+
+    pub(crate) fn segment_is_walkable_with_scratch(
+        &self,
+        start: Point2,
+        end: Point2,
+        scratch: &mut Vec<f64>,
+    ) -> bool {
         point_is_traversable(self, start)
             && point_is_traversable(self, end)
-            && self.segment_interior_is_walkable(start, end, &mut Vec::new())
+            && self.segment_interior_is_walkable(start, end, scratch)
     }
 
     // Both endpoints must already be traversable, including the sealed-edge check.

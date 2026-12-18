@@ -170,6 +170,7 @@ fn search_impl<const TRACK: bool>(
     let mut frontier = BinaryHeap::from([root]);
     let mut visited = HashSet::from([path_key(frontier.peek().expect("root node").taut_path())]);
     let mut visibility = HashMap::new();
+    let mut parameters = Vec::new();
     let mut visited_nodes = 0usize;
     let watch = condor_core::BudgetWatch::start(request.budget);
 
@@ -191,7 +192,7 @@ fn search_impl<const TRACK: bool>(
         }
 
         let Some((segment_index, obstacle_index)) =
-            first_collision(scene, node.taut_path(), &visibility)
+            first_collision(scene, node.taut_path(), &visibility, &mut parameters)
         else {
             if TRACK {
                 diagnostics.memory_proxy = diagnostics.peak_frontier_len + visited.len();
@@ -223,6 +224,7 @@ fn search_impl<const TRACK: bool>(
             segment_index,
             obstacle_index,
             &mut visibility,
+            &mut parameters,
             |anchor_count, taut_path| {
                 if TRACK {
                     diagnostics.children_generated += 1;
@@ -298,6 +300,7 @@ fn fracture_node(
     segment_index: usize,
     obstacle_index: usize,
     visibility: &mut HashMap<[u64; 4], bool>,
+    parameters: &mut Vec<f64>,
     mut emit: impl FnMut(usize, &[Point2]),
 ) {
     let start = node.taut_path()[segment_index];
@@ -314,22 +317,19 @@ fn fracture_node(
     if visibility.len() > 32 {
         visibility.clear();
     }
-    let mut visible = |a: Point2, b: Point2| {
-        *visibility
-            .entry(segment_key(a, b))
-            .or_insert_with(|| scene.segment_is_walkable(a, b))
-    };
 
     let mut exits = None;
     let mut anchors = Vec::new();
     for (start_vertex_index, &branch_start) in vertices.iter().enumerate() {
-        if segment_collides_obstacle(scene, start, branch_start, obstacle) {
+        if segment_collides_obstacle(scene, start, branch_start, obstacle, parameters) {
             continue;
         }
 
         let exits = exits.get_or_insert_with(|| {
             (0..vertices.len())
-                .filter(|&i| !segment_collides_obstacle(scene, vertices[i], goal, obstacle))
+                .filter(|&i| {
+                    !segment_collides_obstacle(scene, vertices[i], goal, obstacle, parameters)
+                })
                 .collect::<Vec<_>>()
         });
         for &goal_vertex_index in exits.iter() {
@@ -349,7 +349,11 @@ fn fracture_node(
                 }
 
                 let anchor_count = anchors.len();
-                tauten_path(&mut anchors, parent_end, &mut visible);
+                tauten_path(&mut anchors, parent_end, &mut |a, b| {
+                    *visibility
+                        .entry(segment_key(a, b))
+                        .or_insert_with(|| scene.segment_is_walkable_with_scratch(a, b, parameters))
+                });
                 emit(anchor_count, &anchors);
             }
         }
@@ -399,18 +403,19 @@ fn first_collision(
     scene: &PolygonScene,
     path: &[Point2],
     visibility: &HashMap<[u64; 4], bool>,
+    parameters: &mut Vec<f64>,
 ) -> Option<(usize, usize)> {
     for (segment_index, pair) in path.windows(2).enumerate() {
         if visibility
             .get(&segment_key(pair[0], pair[1]))
             .copied()
-            .unwrap_or_else(|| scene.segment_is_walkable(pair[0], pair[1]))
+            .unwrap_or_else(|| scene.segment_is_walkable_with_scratch(pair[0], pair[1], parameters))
         {
             continue;
         }
 
         for (obstacle_index, obstacle) in scene.obstacles.iter().enumerate() {
-            if segment_collides_obstacle(scene, pair[0], pair[1], obstacle) {
+            if segment_collides_obstacle(scene, pair[0], pair[1], obstacle, parameters) {
                 return Some((segment_index, obstacle_index));
             }
         }
@@ -446,9 +451,9 @@ fn segment_collides_obstacle(
     start: Point2,
     end: Point2,
     obstacle: &Polygon,
+    scratch: &mut Vec<f64>,
 ) -> bool {
-    let mut scratch = Vec::new();
-    let parameters = segment_parameters(start, end, std::slice::from_ref(obstacle), &mut scratch);
+    let parameters = segment_parameters(start, end, std::slice::from_ref(obstacle), scratch);
 
     for interval in parameters.windows(2) {
         if interval[1] - interval[0] <= EPSILON {
