@@ -229,7 +229,10 @@ impl NavmeshCell {
     pub fn contains_point_inclusive(&self, point: Point2) -> bool {
         let mut inside = true;
         let mut reference_sign = 0.0_f64;
-        for (start, end) in polygon_edges(&self.vertices) {
+        let Some(mut start) = self.vertices.last().copied() else {
+            return inside;
+        };
+        for &end in &self.vertices {
             let sign = orientation(start, end, point);
             if sign.abs() <= EPSILON {
                 if in_segment_bounds(point, start, end) {
@@ -241,6 +244,7 @@ impl NavmeshCell {
                 // A later edge can still contain the point within boundary tolerance.
                 inside = false;
             }
+            start = end;
         }
 
         inside
