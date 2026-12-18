@@ -787,13 +787,17 @@ pub(crate) fn center_segment_cost(
 }
 
 pub(crate) fn axis_center_cost(grid: &Grid, from: Point, to: Point) -> Option<f64> {
-    let dx = to.x.cmp(&from.x) as isize;
-    let dy = to.y.cmp(&from.y) as isize;
-    let mut cell = from;
+    // The validated endpoints bound every index along this row or column.
+    debug_assert!(from.x == to.x || from.y == to.y);
+    let mut index = from.y * grid.width() + from.x;
+    let stride = if from.y == to.y {
+        to.x.cmp(&from.x) as isize
+    } else {
+        to.y.cmp(&from.y) as isize * grid.width() as isize
+    };
     center_segment_cost(from.x.abs_diff(to.x) + from.y.abs_diff(to.y), || {
-        let price = grid.traversal_cost(cell);
-        cell.x = cell.x.wrapping_add_signed(dx);
-        cell.y = cell.y.wrapping_add_signed(dy);
+        let price = grid.traversal_cost_at_index(index);
+        index = index.wrapping_add_signed(stride);
         price
     })
 }
