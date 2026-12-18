@@ -957,8 +957,30 @@ fn interpolated_cells_connected(grid: &Grid, start: Point, goal: Point) -> bool 
         return true;
     }
 
+    // An open row followed by an open column proves four-way connectivity.
+    // Walk from the start so even a long blocked corridor can fail early.
+    let dx = goal.x.cmp(&start.x) as isize;
+    let dy = goal.y.cmp(&start.y) as isize;
+    let mut cell = start;
+    while cell != goal {
+        if cell.x != goal.x {
+            cell.x = cell.x.wrapping_add_signed(dx);
+        } else {
+            cell.y = cell.y.wrapping_add_signed(dy);
+        }
+        if !grid.is_walkable(cell) {
+            break;
+        }
+    }
+    if cell == goal {
+        return true;
+    }
+    if grid.width() == 1 || grid.height() == 1 {
+        return false;
+    }
+
     let mut seen = vec![false; grid.cell_count()];
-    let mut frontier = std::collections::VecDeque::from([start]);
+    let mut frontier = VecDeque::from([start]);
     let start_index = (start.y * grid.width()) + start.x;
     seen[start_index] = true;
 
