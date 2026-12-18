@@ -25,10 +25,8 @@ condor-pathfinding-geometry = { workspace = true }
 condor-pathfinding-grid = { workspace = true }
 condor-pathfinding-navmesh = { workspace = true }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = { version = "1.0", features = ["preserve_order"] }
 thiserror = "2.0.18"
-toml = "1"
+toml = { workspace = true }
 
 [dev-dependencies]
 condor = { version = "0.5.0", path = "../..", package = "condor-for-games" }
-polyanya = { version = "0.16.1", default-features = false }

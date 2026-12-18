@@ -15,46 +15,55 @@ condor-pathfinding-geometry = { workspace = true }
 condor-pathfinding-grid = { workspace = true }
 condor-pathfinding-navmesh = { workspace = true, features = ["polyanya"] }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde_json = { workspace = true }
 thiserror = "2.0.18"
-toml = "1"
 
 [dev-dependencies]
 condor = { version = "0.5.0", path = "../..", package = "condor-for-games" }
 criterion = "0.8.2"
+toml = { workspace = true }
 
 [[bench]]
 name = "grid_core"
+path = "benches/grid_core.rs"
 harness = false
 
 [[bench]]
 name = "grid_lab"
+path = "benches/grid_lab.rs"
 harness = false
 
 [[bench]]
 name = "continuous_core"
+path = "benches/continuous_core.rs"
 harness = false
 
 [[bench]]
 name = "continuous_stress"
+path = "benches/continuous_stress.rs"
 harness = false
 
 [[bench]]
 name = "navmesh_direct"
+path = "benches/navmesh_direct.rs"
 harness = false
 
 [[bench]]
 name = "navmesh_prepared"
+path = "benches/navmesh_prepared.rs"
 harness = false
 
 [[bench]]
 name = "any_angle"
+path = "benches/any_angle.rs"
 harness = false
 
 [[bench]]
 name = "any_angle_promotion"
+path = "benches/any_angle_promotion.rs"
 harness = false
 
 [[bench]]
 name = "prepared_any_angle_promotion"
+path = "benches/prepared_any_angle_promotion.rs"
 harness = false
