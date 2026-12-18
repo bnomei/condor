@@ -136,6 +136,18 @@ fn public_surface_audit_export_shape_remains_parseable() {
 
     assert_eq!(rows.len(), 33);
 
+    for (name, role, domain) in [
+        ("Polyanya", "primary", "exact-navmesh"),
+        ("TRAStarBuilder", "supporting", "prepared-navmesh"),
+    ] {
+        let row = rows
+            .iter()
+            .find(|row| row.surface_name == name)
+            .expect("navmesh solver row");
+        assert_eq!(row.role, role);
+        assert_eq!(row.domain, domain);
+    }
+
     let recommendation = rows
         .iter()
         .find(|row| row.surface_name == "SolverPortfolio::recommend")

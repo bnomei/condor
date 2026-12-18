@@ -5,6 +5,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use condor_bench::solver_portfolio::SolverPortfolioCatalog;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -67,9 +68,19 @@ fn capture_solver_portfolio_catalog_writes_canonical_json() {
         .iter()
         .find(|row| row.use_case == "exact-navmesh-routing")
         .expect("export should include exact navmesh routing");
-    assert_eq!(navmesh.solver, "TRAStarBuilder");
-    assert_eq!(navmesh.integration_surface, "PreparedNavmeshBuilder");
+    assert_eq!(navmesh.solver, "Polyanya");
+    assert_eq!(navmesh.integration_surface, "NavmeshPathfinder");
     assert_eq!(navmesh.status, "use-now");
+
+    let row = SolverPortfolioCatalog::rows()
+        .iter()
+        .find(|row| row.use_case() == navmesh.use_case)
+        .expect("developer catalog should mirror the public navmesh recommendation");
+    assert_eq!(row.solver(), navmesh.solver);
+    assert_eq!(row.integration_surface(), navmesh.integration_surface);
+    assert_eq!(row.status(), navmesh.status);
+    assert_eq!(row.rationale(), navmesh.rationale);
+    assert_eq!(row.next_step(), navmesh.next_step);
 
     fs::remove_file(output_path).expect("temporary export should be removable");
 }

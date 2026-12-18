@@ -127,14 +127,16 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
         ),
     },
     StabilityMatrixRow {
-        surface: "Exact navmesh routing (TRAStarBuilder/PreparedNavmeshBuilder)",
+        surface: "Exact navmesh routing (Polyanya/NavmeshPathfinder)",
         stability_class: StabilityClass::Stable,
-        entrypoint: "TRAStarBuilder",
+        entrypoint: "Polyanya",
         evidence: &[
             "SolverPortfolio UseNow pick",
-            "benchmark-report:ta-star-navmesh-benchmark-pack-v0-alpha",
+            "benchmark-report:polyanya-navmesh-benchmark-pack-v0-alpha",
         ],
-        note: None,
+        note: Some(
+            "Prepared TRA* supports repeated queries but does not guarantee globally shortest paths.",
+        ),
     },
     StabilityMatrixRow {
         surface: "Dynamic navmesh availability foundation",

@@ -10,7 +10,8 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - **preprocessed_grid.rs** — build-once/query-many static grid workflow
 - **any_angle_pathfinding.rs** — any-angle grid search
 - **polygonal_pathfinding.rs** and **fixed_source_polygonal.rs** — exact and repeated polygonal queries
-- **navmesh_pathfinding.rs** and **dynamic_navmesh_updates.rs** — prepared and availability-updated navmeshes
+- **navmesh_pathfinding.rs** — exact online navmesh routing with Polyanya
+- **dynamic_navmesh_updates.rs** — rebuild prepared data after navmesh availability changes
 - **solver_selection.rs** — choose a current public entrypoint
 
 ## Developer Tools

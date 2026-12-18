@@ -75,7 +75,10 @@ fn benchmark_evidence_is_labeled_separately_and_never_inferred() {
     assert_eq!(d_star.coverage_status.label(), "capture-only");
     assert!(d_star.capture_target.is_some());
 
-    assert!(benchmark_evidence(descriptor("navmesh-polyanya")).is_none());
+    let polyanya = benchmark_evidence(descriptor("navmesh-polyanya")).expect("Polyanya evidence");
+    assert_eq!(polyanya.surface, "Exact navmesh routing (Polyanya)");
+    assert!(benchmark_evidence(descriptor("navmesh-ta-star")).is_none());
+    assert!(benchmark_evidence(descriptor("navmesh-tra-star")).is_none());
     assert!(benchmark_evidence(descriptor("any-angle-theta-star")).is_none());
     assert!(benchmark_evidence(descriptor("grid-lpa-star")).is_none());
 }

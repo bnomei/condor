@@ -345,6 +345,7 @@ fn navmesh_facade_reexports_are_owner_types() {
     fn assert_prepared_builder<T: condor_navmesh::PreparedNavmeshBuilder>() {}
 
     assert_navmesh_pathfinder::<condor::ChannelSearch>();
+    assert_navmesh_pathfinder::<condor::Polyanya>();
     assert_navmesh_pathfinder::<condor::TAStar>();
     assert_prepared_builder::<condor::TRAStarBuilder>();
 }

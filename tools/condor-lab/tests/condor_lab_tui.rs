@@ -29,7 +29,7 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
             && row
                 .metadata()
                 .iter()
-                .any(|(label, value)| *label == "entrypoint" && value == "TRAStarBuilder")
+                .any(|(label, value)| *label == "entrypoint" && value == "Polyanya")
     }));
 
     assert!(sections[1].rows().iter().any(|row| {

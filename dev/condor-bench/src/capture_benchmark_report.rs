@@ -1128,7 +1128,7 @@ impl AlgorithmKind {
             PackKind::CommunityDerived | PackKind::StoryGridLab => Self::AStar,
             PackKind::Weighted | PackKind::StoryWeightedLab => Self::Dijkstra,
             PackKind::Continuous | PackKind::ContinuousStress => Self::VisibilityGraph,
-            PackKind::Navmesh => Self::TRAStar,
+            PackKind::Navmesh => Self::Polyanya,
             PackKind::AnyAngle | PackKind::AnyAngleV1 | PackKind::AnyAngleBaselineV2 => {
                 Self::ThetaStar
             }

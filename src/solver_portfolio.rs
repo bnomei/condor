@@ -13,9 +13,10 @@
 //! catalog**, not runtime dispatch:
 //!
 //! - [`SolverPortfolio::recommend`] always returns a static catalog row.
+//!   A recommendation does not enable the solver's Cargo feature.
 //! - Solvers are still invoked through their own traits and builders
 //!   (`Pathfinder`, `GridReplanner`, `InterpolatedGridReplanner`,
-//!   `PreparedNavmeshBuilder`, …).
+//!   `NavmeshPathfinder`, …).
 //! - [`SolverRecommendationStatus::UseNow`] vs [`SolverRecommendationStatus::Watch`]
 //!   signals public readiness of the surface, not algorithmic correctness.
 //!
@@ -44,7 +45,7 @@ pub enum SolverUseCase {
     ExactPolygonalScene,
     /// Repeated polygonal queries from a fixed source.
     RepeatedPolygonalFixedSource,
-    /// Exact routing on a prepared navmesh.
+    /// Shortest paths on a static navmesh.
     ExactNavmeshRouting,
     /// Interpolated dynamic replanning surfaces that are still expanding.
     InterpolatedDynamicReplanning,
@@ -87,7 +88,7 @@ impl SolverRecommendationStatus {
     }
 }
 
-/// Named public surface recommended for a given [`SolverUseCase`].
+/// Named public solver or builder in the portfolio.
 ///
 /// Each variant names a **documented crate-root entrypoint** (type or builder),
 /// not a runtime handle. Pair with [`SolverSurface::integration_surface`] for
@@ -106,10 +107,12 @@ pub enum SolverSurface {
     VisibilityGraph,
     /// Repeated polygonal queries via the public `ContinuousShortestPathMap` surface.
     ContinuousShortestPathMap,
-    /// Exact navmesh routing via the public `TRAStarBuilder` surface.
+    /// Prepared routing for repeated navmesh queries, without a global shortest-path guarantee.
     TRAStarBuilder,
     /// Interpolated dynamic replanning via the public `FieldDStar` surface.
     FieldDStar,
+    /// Exact online navmesh routing via `Polyanya` (requires the `polyanya` feature).
+    Polyanya,
 }
 
 impl SolverSurface {
@@ -125,6 +128,7 @@ impl SolverSurface {
             Self::ContinuousShortestPathMap => "ContinuousShortestPathMap",
             Self::TRAStarBuilder => "TRAStarBuilder",
             Self::FieldDStar => "FieldDStar",
+            Self::Polyanya => "Polyanya",
         }
     }
 
@@ -139,6 +143,7 @@ impl SolverSurface {
             Self::ContinuousShortestPathMap => "preprocess/query map",
             Self::TRAStarBuilder => "PreparedNavmeshBuilder",
             Self::FieldDStar => "InterpolatedGridReplanner",
+            Self::Polyanya => "NavmeshPathfinder",
         }
     }
 }
@@ -244,10 +249,10 @@ const SOLVER_PORTFOLIO_CATALOG: [SolverPortfolioRecommendation; 8] = [
     },
     SolverPortfolioRecommendation {
         use_case: SolverUseCase::ExactNavmeshRouting,
-        solver_surface: SolverSurface::TRAStarBuilder,
+        solver_surface: SolverSurface::Polyanya,
         status: SolverRecommendationStatus::UseNow,
-        rationale: "Current README pick for exact navmesh routing on the prepared TRA* lane.",
-        next_step: "Preprocess the navmesh with TRAStarBuilder, then search(query).",
+        rationale: "Polyanya searches portal intervals for a shortest path across all corridors.",
+        next_step: "Enable the polyanya feature (on by default) and call Polyanya.search(&navmesh, query).",
     },
     SolverPortfolioRecommendation {
         use_case: SolverUseCase::InterpolatedDynamicReplanning,

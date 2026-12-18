@@ -1,9 +1,9 @@
 use std::error::Error;
 
 use condor::{
-    AStar, Cell, ContinuousShortestPathMap, Grid, Navmesh, NavmeshCell, NavmeshPortal,
-    NavmeshQuery, Pathfinder, Point, Point2, Polygon, PolygonPathfinder, PolygonScene,
-    PolygonSearchRequest, PolygonShortestPathMap, PolygonShortestPathMapBuilder,
+    AStar, Cell, ContinuousShortestPathMap, Grid, Navmesh, NavmeshCell, NavmeshPathfinder,
+    NavmeshPortal, NavmeshQuery, Pathfinder, Point, Point2, Polyanya, Polygon, PolygonPathfinder,
+    PolygonScene, PolygonSearchRequest, PolygonShortestPathMap, PolygonShortestPathMapBuilder,
     PreparedNavmeshBuilder, SearchRequest, SolverPortfolio, SolverUseCase, TRAStarBuilder,
     VisibilityGraph,
 };
@@ -37,6 +37,9 @@ fn quickstart_suite_smoke() -> Result<(), Box<dyn Error>> {
     assert!(map_result.is_found());
 
     let (navmesh, query) = quickstart_navmesh();
+    navmesh.validate()?;
+    assert!(Polyanya.search(&navmesh, query)?.is_found());
+
     let prepared = TRAStarBuilder.preprocess(&navmesh)?;
     assert!(prepared.search(query)?.is_found());
 

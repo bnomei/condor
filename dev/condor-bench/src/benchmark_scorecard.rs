@@ -151,12 +151,12 @@ const BENCHMARK_SCORECARD_ROWS: [BenchmarkScorecardRow; 22] = [
         rationale: "ContinuousShortestPathMap has deterministic capture evidence for preprocess-once, query-many fixed-source polygonal reuse on starter pack and stress repeated-query-static (4 goals, shared source).",
     },
     BenchmarkScorecardRow {
-        surface: "Exact navmesh routing (TRAStarBuilder/TA*)",
+        surface: "Exact navmesh routing (Polyanya)",
         coverage_status: CoverageStatus::Covered,
-        evidence_id: Some("benchmark-report:ta-star-navmesh-benchmark-pack-v0-alpha"),
+        evidence_id: Some("benchmark-report:polyanya-navmesh-benchmark-pack-v0-alpha"),
         capture_target: None,
         gap_note: None,
-        rationale: "Navmesh benchmark pack records the TA*/TRA* prepared intervals for practical navmesh routing.",
+        rationale: "The direct navmesh benchmark measures Polyanya's online shortest-path queries.",
     },
     BenchmarkScorecardRow {
         surface: "Dynamic navmesh availability foundation",

@@ -35,7 +35,7 @@ fn solver_portfolio_maps_each_supported_use_case_to_one_current_pick() {
         ),
         (
             SolverUseCase::ExactNavmeshRouting,
-            SolverSurface::TRAStarBuilder,
+            SolverSurface::Polyanya,
             SolverRecommendationStatus::UseNow,
         ),
         (
@@ -69,6 +69,12 @@ fn solver_portfolio_exposes_public_entrypoints_and_integration_surfaces() {
     assert_eq!(
         SolverSurface::ContinuousShortestPathMap.integration_surface(),
         "preprocess/query map"
+    );
+
+    assert_eq!(SolverSurface::Polyanya.public_entrypoint(), "Polyanya");
+    assert_eq!(
+        SolverSurface::Polyanya.integration_surface(),
+        "NavmeshPathfinder"
     );
 
     assert_eq!(

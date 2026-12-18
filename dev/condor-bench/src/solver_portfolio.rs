@@ -107,11 +107,11 @@ const ROWS: [SolverPortfolioPresentationRow; 8] = [
     },
     SolverPortfolioPresentationRow {
         use_case: "exact-navmesh-routing",
-        solver: "TRAStarBuilder",
+        solver: "Polyanya",
         status: "use-now",
-        integration_surface: "PreparedNavmeshBuilder",
-        rationale: "Current README pick for exact navmesh routing on the prepared TRA* lane.",
-        next_step: "Preprocess the navmesh with TRAStarBuilder, then search(query).",
+        integration_surface: "NavmeshPathfinder",
+        rationale: "Polyanya searches portal intervals for a shortest path across all corridors.",
+        next_step: "Enable the polyanya feature (on by default) and call Polyanya.search(&navmesh, query).",
     },
     SolverPortfolioPresentationRow {
         use_case: "interpolated-dynamic-replanning",

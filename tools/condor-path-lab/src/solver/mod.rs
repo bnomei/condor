@@ -208,7 +208,7 @@ pub fn benchmark_evidence(descriptor: &SolverDescriptor) -> Option<&'static Benc
             "Continuous stress pack (TopologicalFractureSearch)"
         }
         "polygon-continuous-shortest-path-map" => "Repeated polygonal fixed-source queries",
-        "navmesh-ta-star" | "navmesh-tra-star" => "Exact navmesh routing",
+        "navmesh-polyanya" => "Exact navmesh routing",
         _ => return None,
     };
     BenchmarkScorecard::rows()

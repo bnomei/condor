@@ -1,15 +1,14 @@
-//! Small caller-owned prepared navmesh query.
+//! Exact online routing on a caller-owned navmesh with Polyanya.
 
 use condor::{
-    Navmesh, NavmeshCell, NavmeshPortal, NavmeshQuery, Point2, PreparedNavmeshBuilder,
-    TRAStarBuilder,
+    Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2, Polyanya,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (navmesh, query) = two_cell_navmesh();
-    let prepared = TRAStarBuilder.preprocess(&navmesh)?;
-    let result = prepared.search(query)?;
-    println!("found={}", result.is_found());
+    navmesh.validate()?;
+    let result = Polyanya.search(&navmesh, query)?;
+    println!("navmesh cost: {:?}", result.cost());
     Ok(())
 }
 

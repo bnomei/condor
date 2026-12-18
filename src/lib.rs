@@ -39,7 +39,7 @@
 //! | `grid` | Grids, static search, any-angle, preprocessed grids, MAPF, replanning |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
-//! | `polyanya` | Optional Polyanya router (implies `navmesh`) |
+//! | `polyanya` | Native Polyanya for exact online navmesh routing (implies `navmesh`) |
 //! | `full` | All of the above (**default**) |
 //!
 //! # Add Condor to an application
@@ -61,14 +61,17 @@
 //!
 //! # Examples
 //!
-//! Choose an endorsed surface for a problem model:
+//! Choose an endorsed surface for a problem model. The catalog is always
+//! available; calling `Polyanya` requires the `polyanya` feature. For repeated
+//! queries, `TRAStarBuilder` prepares a reusable mesh but does not guarantee
+//! globally shortest paths.
 //!
 //! ```
 //! use condor::{SolverPortfolio, SolverUseCase};
 //!
 //! let recommendation = SolverPortfolio::recommend(SolverUseCase::ExactNavmeshRouting);
-//! assert_eq!(recommendation.solver(), "TRAStarBuilder");
-//! assert_eq!(recommendation.integration_surface(), "PreparedNavmeshBuilder");
+//! assert_eq!(recommendation.solver(), "Polyanya");
+//! assert_eq!(recommendation.integration_surface(), "NavmeshPathfinder");
 //! ```
 //!
 //! Run a grid-only A* search:
@@ -134,7 +137,7 @@ pub use condor_grid::path;
 /// Integer grid coordinates (owner: grid).
 #[cfg(feature = "grid")]
 pub use condor_grid::point;
-/// Optional Polyanya-backed navmesh pathfinder (owner: navmesh, feature-gated).
+/// Native Polyanya navmesh pathfinder (owner: navmesh, feature-gated).
 #[cfg(feature = "polyanya")]
 pub mod polyanya;
 /// Continuous polygonal pack adapters and scene pathfinder surface (owner: geometry + facade packs).

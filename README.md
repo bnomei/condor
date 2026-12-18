@@ -16,7 +16,7 @@ It currently exposes public APIs for:
 - grid search through the `Pathfinder` trait
 - static grid preprocessing through `PreprocessedGridBuilder`
 - exact polygonal search through the `PolygonPathfinder` trait
-- exact navmesh search through the `NavmeshPathfinder` trait
+- exact navmesh search with `Polyanya` through the `NavmeshPathfinder` trait
 - repeated-query polygonal preprocessing through `ContinuousShortestPathMap`
 
 The published `condor-for-games` package is the curated consumer facade. Its
@@ -42,6 +42,14 @@ in 0.5.0, an **86% drop**. All 54 paths, costs and visit counts matched 0.4.0.
 Each row covers all nine `Uniform` and `CommunityDerived` maps without grid
 setup. We took the median of 21 paired runs, summing solver times per run
 for the total (one Xeon core, Linux x86-64, optimized Rust 1.100.1).
+
+### Polyanya on navmeshes
+
+The L-bend query went from **23.54 µs to 0.61 µs** (97% less time).
+Condor 0.5.0 searches the original portals instead of rebuilding a triangle
+mesh for each query. Across 33 queries, the old adapter took **775 µs** and
+native Polyanya took **18.6 µs**. Outcomes and path costs matched. These are
+medians of 21 paired runs on the same machine, with meshes already loaded.
 
 ## Current Algorithms
 
@@ -71,12 +79,12 @@ for the total (one Xeon core, Linux x86-64, optimized Rust 1.100.1).
 
 ### Navmesh Routing (`NavmeshPathfinder` / `PreparedNavmeshBuilder`)
 
-- `Polyanya`: exact online navmesh baseline on the current deterministic
-  substrate
+- `Polyanya`: native shortest-path search through the portals of a planar
+  mesh of convex cells with non-overlapping interiors
 - `ChannelSearch`: static corridor-search navmesh competitor
 - `TAStar`: tactical online navmesh route search
-- `TRAStarBuilder`: prepared TRA* routing and the current recommended navmesh
-  entrypoint
+- `TRAStarBuilder`: prepare once for repeated queries on the same mesh. A
+  shortest path within the chosen corridor need not be globally shortest.
 
 ### Dynamic Navmesh Availability
 
@@ -275,10 +283,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Exact Navmesh Example
 
+`Polyanya` is included in the default `full` feature. If you disable default
+features, enable `polyanya`; it implies `navmesh`, not the other way around.
+
 ```rust
 use condor::{
-    Navmesh, NavmeshCell, NavmeshPortal, NavmeshQuery, PreparedNavmeshBuilder, Point2,
-    TRAStarBuilder,
+    Navmesh, NavmeshCell, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, Point2, Polyanya,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -301,8 +311,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     navmesh.validate()?;
     let query = NavmeshQuery::new(Point2::new(0.5, 1.0), Point2::new(3.5, 1.0));
 
-    let prepared = TRAStarBuilder.preprocess(&navmesh)?;
-    let result = prepared.search(query)?;
+    let result = Polyanya.search(&navmesh, query)?;
 
     assert!(result.is_found());
     println!("navmesh cost: {:?}", result.cost());
@@ -374,7 +383,7 @@ preferred external entrypoints for their stated problem models:
 - **MAPF validation foundation:** `MapfProblem`, `MapfPlan`, `MapfConflict`, `MapfPlanMetrics`, and `load_mapf_fixture_pack`.
 - **Any-angle grid paths:** `AnyAnglePathfinder`, `ThetaStar`, `LazyThetaStar`, and `Anya`.
 - **Polygonal scenes:** `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`, `VisibilityGraph`, and `ContinuousShortestPathMap`.
-- **Navmesh routing:** `Navmesh`, `NavmeshQuery`, `NavmeshPathfinder`, `PreparedNavmeshBuilder`, and `TRAStarBuilder`.
+- **Navmesh routing:** `Navmesh`, `NavmeshQuery`, `NavmeshPathfinder`, and `Polyanya` for exact paths; `PreparedNavmeshBuilder` and `TRAStarBuilder` for prepared queries.
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces
@@ -392,28 +401,23 @@ preferred external entrypoints for their stated problem models:
 - For exact polygonal scenes, use `VisibilityGraph`.
 - For repeated polygonal queries from one fixed source, use
   `ContinuousShortestPathMap`.
-- For exact navmesh routing, use `TRAStarBuilder`.
+- For exact navmesh routing, use `Polyanya` via `NavmeshPathfinder`.
 - For dynamic navmesh availability changes, use `DynamicNavmeshState` and
   rebuild prepared data from its materialized snapshot after each update.
 - For interpolated dynamic replanning, watch `FieldDStar`; that lane is active
   but still expanding.
 
-If you want one bounded API for these current picks instead of hand-maintaining
-the mapping in your application, use `SolverPortfolio::recommend(...)`.
+`SolverPortfolio::recommend(...)` reads a static catalog. It names the same
+solver regardless of enabled features; it does not run a search or select a
+fallback. To call `Polyanya`, enable `polyanya` or keep the default features.
 
 ```rust
 use condor::{SolverPortfolio, SolverUseCase};
 
 let recommendation = SolverPortfolio::recommend(SolverUseCase::ExactNavmeshRouting);
 
-assert_eq!(
-    recommendation.solver_surface().public_entrypoint(),
-    "TRAStarBuilder"
-);
-assert_eq!(
-    recommendation.solver_surface().integration_surface(),
-    "PreparedNavmeshBuilder"
-);
+assert_eq!(recommendation.solver(), "Polyanya");
+assert_eq!(recommendation.integration_surface(), "NavmeshPathfinder");
 ```
 
 The canonical recommendation-to-usage bridge is the runnable example
@@ -425,8 +429,8 @@ surfaces.
 
 The nine focused caller-owned examples live under
 [`examples/`](examples/README.md): grid and weighted search, preprocessed and
-any-angle grids, polygonal and fixed-source polygonal queries, prepared and
-dynamic navmeshes, and solver selection.
+any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
+routing, dynamic navmesh updates, and solver selection.
 
 For transparency about the current benchmark/report coverage, run
 [`cargo run -p condor-bench --example capture_benchmark_scorecard`](dev/condor-bench/examples/capture_benchmark_scorecard.rs)

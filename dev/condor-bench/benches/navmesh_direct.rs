@@ -1,4 +1,4 @@
-//! Criterion lane: online navmesh pathfinders (channel search, TA*).
+//! Criterion lane: online navmesh pathfinders (Polyanya, channel search, TA*).
 
 use std::hint::black_box;
 

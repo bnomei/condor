@@ -89,6 +89,8 @@ pub enum PublicSurfaceDomain {
     RepeatedPolygonal,
     /// Exact navmesh routing.
     ExactNavmesh,
+    /// Prepared routing for repeated navmesh queries.
+    PreparedNavmesh,
     /// Dynamic grid replanning.
     DynamicReplanning,
     /// Interpolated dynamic replanning.
@@ -110,6 +112,7 @@ impl PublicSurfaceDomain {
             Self::ExactPolygonal => "exact-polygonal",
             Self::RepeatedPolygonal => "repeated-polygonal",
             Self::ExactNavmesh => "exact-navmesh",
+            Self::PreparedNavmesh => "prepared-navmesh",
             Self::DynamicReplanning => "dynamic-grid-replanning",
             Self::InterpolatedReplanning => "interpolated-replanning",
             Self::SolverPortfolio => "solver-portfolio",
@@ -266,7 +269,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         surface_name: "PreparedNavmeshBuilder",
         category: PublicSurfaceCategory::ProblemModelApi,
         role: PublicSurfaceRole::Supporting,
-        domain: PublicSurfaceDomain::ExactNavmesh,
+        domain: PublicSurfaceDomain::PreparedNavmesh,
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
@@ -435,18 +438,18 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
     PublicSurfaceAuditRow {
         surface_name: "Polyanya",
         category: PublicSurfaceCategory::DirectSolverEntrypoint,
-        role: PublicSurfaceRole::Supporting,
+        role: PublicSurfaceRole::Primary,
         domain: PublicSurfaceDomain::ExactNavmesh,
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
-        example_command: None,
+        example_command: Some("cargo run --example navmesh_pathfinding"),
         evidence_id: None,
     },
     PublicSurfaceAuditRow {
         surface_name: "TRAStarBuilder",
         category: PublicSurfaceCategory::DirectSolverEntrypoint,
-        role: PublicSurfaceRole::Primary,
-        domain: PublicSurfaceDomain::ExactNavmesh,
+        role: PublicSurfaceRole::Supporting,
+        domain: PublicSurfaceDomain::PreparedNavmesh,
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
@@ -456,7 +459,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         surface_name: "TRAStarWaypointDatabasePolicyProfileBuilder",
         category: PublicSurfaceCategory::DirectSolverEntrypoint,
         role: PublicSurfaceRole::Supporting,
-        domain: PublicSurfaceDomain::ExactNavmesh,
+        domain: PublicSurfaceDomain::PreparedNavmesh,
         source_path: "src/lib.rs",
         primary_doc_path: "src/lib.rs",
         example_command: None,

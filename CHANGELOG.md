@@ -4,11 +4,25 @@
 
 The six online grid solvers ran **4.44× to 11.16× faster** than 0.4.0 on
 the [nine-map benchmark](README.md#grid-search-speedups). All 54 paths,
-costs and visit counts matched. Update `condor-for-games` to `0.5` and keep
-your existing `condor` imports.
+costs and visit counts matched. Update `condor-for-games` to `0.5`.
 
 - A* and jump point search share a compact priority queue. BFS and Dijkstra
   process whole layers, and room search stores less data for narrow corridors.
 - Prepared grids, any-angle search, replanning and multi-agent routing avoid
   repeated work when checking visibility, updating costs and resolving conflicts.
 - Polygon and navmesh searches reuse geometric calculations along candidate routes.
+- Native `Polyanya` keeps `f64` coordinates and distinguishes separate openings
+  between the same cells. The [L-bend query](README.md#polyanya-on-navmeshes)
+  dropped from 23.54 µs to 0.61 µs. Removing the adapter also removed 54
+  packages from the default Linux dependency graph, including `heapless`.
+- `Polyanya` now enforces expansion budgets. `visited_nodes` counts the start
+  and expanded intervals, including the goal, instead of triangles in the result.
+  Explicit path vertices can cross a chain of portals meeting at that point.
+- `ExactNavmeshRouting` now recommends `SolverSurface::Polyanya`. Use
+  `TRAStarBuilder` for repeated prepared queries. The navmesh benchmark defaults
+  to Polyanya; request `tra-star` explicitly to measure prepared routing.
+
+**Breaking change:** `navmesh::adapter` and `NavmeshSearchError::PolyanyaMeshAdapter`
+are gone. With the `polyanya` feature, call `Polyanya.search(&mesh, query)` via
+`NavmeshPathfinder` directly. Update exhaustive `SolverSurface` matches for the
+new variant.

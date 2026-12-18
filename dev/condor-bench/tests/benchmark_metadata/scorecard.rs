@@ -55,11 +55,11 @@ fn benchmark_scorecard_rows_are_stable() {
     assert!(repeated_row.rationale.contains("preprocess-once"));
     let navmesh_row = rows
         .iter()
-        .find(|row| row.surface.contains("Exact navmesh routing"))
+        .find(|row| row.surface == "Exact navmesh routing (Polyanya)")
         .expect("navmesh row missing");
     assert_eq!(
         navmesh_row.evidence_id,
-        Some("benchmark-report:ta-star-navmesh-benchmark-pack-v0-alpha")
+        Some("benchmark-report:polyanya-navmesh-benchmark-pack-v0-alpha")
     );
     let dynamic_navmesh_row = rows
         .iter()
