@@ -421,19 +421,29 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 }
 
 pub(super) struct AStarFrontier {
+    compact: BinaryHeap<Reverse<u64>>,
     packed: BinaryHeap<Reverse<u128>>,
     full: BinaryHeap<FrontierEntry>,
-    packable_grid: bool,
+    cell_bits: u32,
+    max_compact_estimate: usize,
     preferred: Option<FrontierEntry>,
 }
 
 impl AStarFrontier {
     pub(super) fn new(start: usize, heuristic: usize, cell_count: usize) -> Self {
+        // Index and Manhattan distance are both below the cell count. Give
+        // the estimate the remaining bits, reserving saturation for `full`.
+        let cell_bits = usize::BITS - (cell_count - 1).leading_zeros();
+        let max_compact_estimate = u64::MAX
+            .checked_shr(2 * cell_bits)
+            .unwrap_or(0)
+            .min((usize::MAX - 1) as u64) as usize;
         Self {
+            compact: BinaryHeap::new(),
             packed: BinaryHeap::new(),
             full: BinaryHeap::new(),
-            // Both the row-major index and Manhattan distance are below the cell count.
-            packable_grid: u32::try_from(cell_count).is_ok(),
+            cell_bits,
+            max_compact_estimate,
             preferred: Some(FrontierEntry {
                 estimated_total_cost: heuristic,
                 heuristic_cost: heuristic,
@@ -444,13 +454,21 @@ impl AStarFrontier {
     }
 
     pub(super) fn len(&self) -> usize {
-        self.packed.len() + self.full.len() + usize::from(self.preferred.is_some())
+        self.compact.len()
+            + self.packed.len()
+            + self.full.len()
+            + usize::from(self.preferred.is_some())
     }
 
     pub(super) fn pop(&mut self) -> Option<FrontierEntry> {
-        // When both heaps have entries, only maximum estimates are in `full`.
+        // The heaps cover disjoint estimate ranges, so we never compare heads.
         self.preferred
             .take()
+            .or_else(|| {
+                self.compact
+                    .pop()
+                    .map(|rank| FrontierEntry::unpack_compact(rank, self.cell_bits))
+            })
             .or_else(|| self.packed.pop().map(FrontierEntry::unpack))
             .or_else(|| self.full.pop())
     }
@@ -478,7 +496,13 @@ impl AStarFrontier {
         }
         // Below saturation, equal estimates and heuristics imply equal costs
         // so far. The three remaining ordering fields fit in a single key.
-        if self.packable_grid && candidate.estimated_total_cost != usize::MAX {
+        if candidate.estimated_total_cost <= self.max_compact_estimate {
+            self.compact.push(Reverse(
+                ((candidate.estimated_total_cost as u64) << (2 * self.cell_bits))
+                    | ((candidate.heuristic_cost as u64) << self.cell_bits)
+                    | candidate.index as u64,
+            ));
+        } else if self.cell_bits <= u32::BITS && candidate.estimated_total_cost != usize::MAX {
             self.packed.push(Reverse(
                 ((candidate.estimated_total_cost as u128) << 64)
                     | ((candidate.heuristic_cost as u128) << 32)
@@ -499,6 +523,18 @@ pub(super) struct FrontierEntry {
 }
 
 impl FrontierEntry {
+    fn unpack_compact(Reverse(rank): Reverse<u64>, cell_bits: u32) -> Self {
+        let mask = (1 << cell_bits) - 1;
+        let estimated_total_cost = (rank >> (2 * cell_bits)) as usize;
+        let heuristic_cost = ((rank >> cell_bits) & mask) as usize;
+        Self {
+            estimated_total_cost,
+            heuristic_cost,
+            cost_so_far: estimated_total_cost - heuristic_cost,
+            index: (rank & mask) as usize,
+        }
+    }
+
     fn unpack(Reverse(rank): Reverse<u128>) -> Self {
         let estimated_total_cost = (rank >> 64) as usize;
         let heuristic_cost = (rank >> 32) as u32 as usize;
@@ -594,10 +630,11 @@ fn frontier_goal_cost_band_counts(
     let mut above = 0usize;
 
     let entries = frontier
-        .packed
+        .compact
         .iter()
         .copied()
-        .map(FrontierEntry::unpack)
+        .map(|rank| FrontierEntry::unpack_compact(rank, frontier.cell_bits))
+        .chain(frontier.packed.iter().copied().map(FrontierEntry::unpack))
         .chain(frontier.full.iter().copied())
         .chain(frontier.preferred);
     for entry in entries {
@@ -800,6 +837,37 @@ mod tests {
         assert_eq!(result.cost(), Some(usize::MAX));
         assert_eq!(result.stats().visited_nodes, 5);
         assert_eq!(inspection.diagnostics.peak_frontier_len, 3);
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn orders_and_counts_estimates_across_the_compact_limit() {
+        let mut grid = Grid::new(3, 3).unwrap();
+        let request = SearchRequest::new(Point::new(1, 1), Point::new(2, 2));
+        let below = Point::new(1, 2);
+        // Nine cells need four bits each for index and distance. The left
+        // cell ties the lower cell at the last compact estimate, but is farther.
+        let limit = (1usize << 56) - 1;
+        grid.set_traversal_cost(below, limit - 1).unwrap();
+        grid.set_traversal_cost(Point::new(0, 1), limit - 3)
+            .unwrap();
+        grid.set_traversal_cost(Point::new(2, 1), limit).unwrap();
+        grid.set_traversal_cost(Point::new(1, 0), usize::MAX)
+            .unwrap();
+
+        let inspection = AStar.inspect(&grid, request);
+        assert_eq!(inspection.result, AStar.search(&grid, request));
+        let result = inspection.result.unwrap();
+        assert_eq!(result.cost(), Some(limit));
+        assert_eq!(
+            result.path().unwrap().steps(),
+            &[request.start, below, request.goal]
+        );
+        assert_eq!(result.stats().visited_nodes, 3);
+        let stats = inspection.diagnostics;
+        assert_eq!(stats.goal_first_discovery_frontier_len, Some(4));
+        assert_eq!(stats.goal_first_discovery_frontier_at_goal_cost, Some(2));
+        assert_eq!(stats.goal_first_discovery_frontier_above_goal_cost, Some(2));
     }
 
     #[test]
