@@ -263,14 +263,9 @@ struct Room {
     y1: usize,
     x2: usize,
     y2: usize,
-    trivial: bool,
 }
 
 impl Room {
-    fn is_trivial(&self) -> bool {
-        self.trivial
-    }
-
     fn connections(&self, point: Point) -> [Point; 4] {
         [
             Point::new(self.x1, point.y),
@@ -281,10 +276,6 @@ impl Room {
     }
 
     fn emit_macro_edges(&self, point: Point, stride: usize, mut f: impl FnMut(usize, usize)) {
-        if self.is_trivial() {
-            return;
-        }
-
         let opposite_x = if point.x == self.x1 {
             Some(self.x2)
         } else if point.x == self.x2 {
@@ -324,13 +315,21 @@ impl RoomDecomposition {
     fn new(grid: &Grid) -> Self {
         let mut room_by_index = vec![UNSEEN; grid.cell_count()];
         let mut rooms: Vec<Room> = Vec::new();
+        // A trivial room needs only a unique ID and its right edge for
+        // skipping assigned runs. Encode its top-right corner in a second,
+        // padded grid after all possible room indices. Both grids together
+        // use fewer than four IDs per cell, which fits given the usize table.
+        let trivial_stride = grid.width().next_power_of_two();
 
         for y in 0..grid.height() {
             let mut x = 0;
             while x < grid.width() {
                 let assigned = room_by_index[y * grid.width() + x];
                 if assigned != UNSEEN {
-                    x = rooms[assigned].x2 + 1;
+                    let right = rooms
+                        .get(assigned)
+                        .map_or(assigned & (trivial_stride - 1), |room| room.x2);
+                    x = right + 1;
                     continue;
                 }
                 let point = Point::new(x, y);
@@ -342,23 +341,26 @@ impl RoomDecomposition {
                 let (width, height) = best_room_from(grid, &room_by_index, point);
                 let x2 = x + width - 1;
                 let y2 = y + height - 1;
-                let trivial = width <= 2 || height <= 2;
-                let room = Room {
-                    x1: x,
-                    y1: y,
-                    x2,
-                    y2,
-                    trivial,
+                let room_id = if width <= 2 || height <= 2 {
+                    (grid.height() + y) * trivial_stride + x2
+                } else {
+                    let id = rooms.len();
+                    rooms.push(Room {
+                        x1: x,
+                        y1: y,
+                        x2,
+                        y2,
+                    });
+                    id
                 };
-                let room_id = rooms.len();
 
-                for yy in room.y1..=room.y2 {
+                for yy in y..=y2 {
                     let left = yy * grid.width() + x;
                     let right = left + width - 1;
                     // Both construction scans encounter the left edge before
                     // any interior cell. Only the perimeter needs room IDs.
                     let ids = &mut room_by_index[left..=right];
-                    if yy == room.y1 || yy == room.y2 {
+                    if yy == y || yy == y2 {
                         ids.fill(room_id);
                     } else {
                         ids[0] = room_id;
@@ -366,7 +368,6 @@ impl RoomDecomposition {
                     }
                 }
 
-                rooms.push(room);
                 x += width;
             }
         }
@@ -386,10 +387,6 @@ impl RoomDecomposition {
             .copied()
             .find(|&id| id != UNSEEN)
             .expect("a walkable cell has a left perimeter")
-    }
-
-    fn room(&self, room_id: usize) -> &Room {
-        &self.rooms[room_id]
     }
 
     fn is_perimeter(&self, index: usize) -> bool {
@@ -467,12 +464,11 @@ fn for_each_successor(
 ) {
     let current = grid.point_from_index(current_index);
     let room_id = decomposition.room_id(current_index);
-    let room = decomposition.room(room_id);
 
     if !decomposition.is_perimeter(current_index) {
         // Only an interior start is expanded. Its four projections include
         // any adjacent perimeter cells; no edge can improve the start cost.
-        for target in room.connections(current) {
+        for target in decomposition.rooms[room_id].connections(current) {
             f(
                 target.y * grid.width() + target.x,
                 manhattan_distance(current, target),
@@ -482,9 +478,9 @@ fn for_each_successor(
     }
 
     for_each_cardinal_successor(grid, decomposition, current, current_index, &mut f);
-    if room.is_trivial() {
+    let Some(room) = decomposition.rooms.get(room_id) else {
         return;
-    }
+    };
 
     // Only the first node in a room needs to cross it. A parent on this
     // side already offered the opposite targets. From anywhere else in
@@ -677,26 +673,30 @@ mod tests {
     fn checks_the_first_expansion_only_when_room_search_is_needed() {
         use crate::{BudgetExhausted, GridSearchError, SearchBudget};
 
-        let grid = Grid::try_from_rows(["..#", "...", "..#"]).unwrap();
+        let grid = Grid::try_from_rows(["..#", "...", "..#", "..."]).unwrap();
         let request = SearchRequest::new(Point::new(0, 1), Point::new(1, 0))
             .with_budget(SearchBudget::max_expansions(1));
         let direct = RectangularSymmetryReduction.search(&grid, request).unwrap();
         assert_eq!(direct.cost(), Some(2));
         assert_eq!(direct.stats().visited_nodes, 1);
 
-        let across = SearchRequest {
-            goal: Point::new(2, 1),
-            ..request
-        };
-        assert_eq!(
-            RectangularSymmetryReduction
-                .search(&grid, across)
-                .unwrap_err(),
-            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
-                limit: 1,
-                expansions: 1,
-            })
-        );
+        // The two singletons share a right edge but belong to different rooms.
+        for start in [request.start, Point::new(2, 3)] {
+            let across = SearchRequest {
+                start,
+                goal: Point::new(2, 1),
+                ..request
+            };
+            assert_eq!(
+                RectangularSymmetryReduction
+                    .search(&grid, across)
+                    .unwrap_err(),
+                GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                    limit: 1,
+                    expansions: 1,
+                })
+            );
+        }
     }
 
     #[test]
@@ -841,9 +841,8 @@ mod tests {
     fn materializes_non_trivial_room_perimeter_metadata() {
         let grid = Grid::new(4, 3).expect("grid dimensions are valid");
         let decomposition = super::RoomDecomposition::new(&grid);
-        let room = decomposition.room(0);
+        let room = &decomposition.rooms[0];
 
-        assert!(!room.is_trivial());
         let edges = |index| {
             let mut edges = Vec::new();
             room.emit_macro_edges(
@@ -881,20 +880,24 @@ mod tests {
     fn materializes_trivial_rooms_as_search_nodes_without_macro_sides() {
         let grid = Grid::new(2, 2).expect("grid dimensions are valid");
         let decomposition = super::RoomDecomposition::new(&grid);
-        let room = decomposition.room(0);
+        let goal = super::SearchGoal {
+            point: Point::new(1, 1),
+            index: 3,
+            interior_room: None,
+        };
 
-        assert!(room.is_trivial());
-
-        for y in 0..grid.height() {
-            for x in 0..grid.width() {
-                let index = grid
-                    .index_of(Point::new(x, y))
-                    .expect("grid point should exist");
-                assert!(decomposition.is_perimeter(index));
-                room.emit_macro_edges(Point::new(x, y), grid.width(), |_, _| {
-                    panic!("trivial rooms only have cardinal edges")
-                });
-            }
+        for index in 0..grid.cell_count() {
+            assert!(decomposition.is_perimeter(index));
+            let mut targets = Vec::new();
+            super::for_each_successor(
+                &grid,
+                &decomposition,
+                index,
+                super::UNSEEN,
+                goal,
+                |i, cost| targets.push((i, cost)),
+            );
+            assert_eq!(targets, [(index ^ 1, 1), (index ^ 2, 1)]);
         }
     }
 }
