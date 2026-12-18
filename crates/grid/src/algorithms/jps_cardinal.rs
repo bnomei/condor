@@ -96,6 +96,22 @@ pub(crate) fn reconstruct_jump_path(
 ) -> Path {
     let start = grid.point_from_index(start_index);
     let mut current = grid.point_from_index(goal_index);
+    // A single jump can be written in path order with no reverse pass.
+    if parents[goal_index] == start_index {
+        let row = |x| Point::new(x, start.y);
+        let column = |y| Point::new(start.x, y);
+        let steps = if start.x < current.x {
+            (start.x..current.x + 1).map(row).collect()
+        } else if start.x > current.x {
+            (current.x..start.x + 1).rev().map(row).collect()
+        } else if start.y < current.y {
+            (start.y..current.y + 1).map(column).collect()
+        } else {
+            (current.y..start.y + 1).rev().map(column).collect()
+        };
+        return Path::from_steps_with_cost(steps, goal_cost)
+            .expect("path contains at least one point");
+    }
     let mut steps = Vec::with_capacity(manhattan_distance(start, current) + 1);
     steps.push(current);
     let mut current_index = goal_index;
