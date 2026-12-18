@@ -8,7 +8,7 @@
 //! for prepared cardinal search without hierarchical abstraction.
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BinaryHeap, VecDeque};
+use std::collections::{BinaryHeap, VecDeque};
 use std::num::NonZeroUsize;
 
 use super::UNSEEN;
@@ -112,15 +112,36 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
         }
 
-        let entrances_by_cluster =
-            index_entrances_by_cluster(ids, &abstract_graph.points, self.cluster_size);
+        let rows = height.div_ceil(self.cluster_size);
+        let mut cluster_offsets = Vec::new();
+        if !ids.is_empty() {
+            cluster_offsets.reserve_exact(width.div_ceil(self.cluster_size) * rows + 1);
+            abstract_graph
+                .entrances
+                .reserve_exact(abstract_graph.points.len());
+            for x in (0..width).step_by(self.cluster_size) {
+                for y in (0..height).step_by(self.cluster_size) {
+                    cluster_offsets.push(abstract_graph.entrances.len());
+                    let bottom = (y + self.cluster_size).min(height);
+                    for col in x..(x + self.cluster_size).min(width) {
+                        let range = col * height + y..col * height + bottom;
+                        abstract_graph
+                            .entrances
+                            .extend(ids[range].iter().copied().filter(|&id| id != UNSEEN));
+                    }
+                }
+            }
+            cluster_offsets.push(abstract_graph.entrances.len());
+        }
+        drop(ids);
         let mut scratch = ClusterSearch::default();
-        for (&(cx, cy), entrances) in &entrances_by_cluster {
+        for (cluster, bounds) in cluster_offsets.windows(2).enumerate() {
+            let entrances = &abstract_graph.entrances[bounds[0]..bounds[1]];
             if entrances.len() < 2 {
                 continue;
             }
-            let x = cx * self.cluster_size;
-            let y = cy * self.cluster_size;
+            let x = (cluster / rows) * self.cluster_size;
+            let y = (cluster % rows) * self.cluster_size;
             let open = (y..(y + self.cluster_size).min(height)).all(|row| {
                 (x..(x + self.cluster_size).min(width))
                     .all(|col| grid.is_walkable(Point::new(col, row)))
@@ -160,7 +181,7 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             grid: grid.clone(),
             cluster_size: self.cluster_size,
             abstract_graph,
-            entrances_by_cluster,
+            cluster_offsets,
             metadata: metadata_for_grid(
                 grid,
                 <Self as HierarchicalGridBuilder>::name(self),
@@ -207,8 +228,8 @@ pub struct PreparedHPAStar {
     grid: Grid,
     cluster_size: usize,
     abstract_graph: AbstractGraph,
-    /// Cluster key `(cx, cy)` → entrance IDs sorted by point.
-    entrances_by_cluster: BTreeMap<(usize, usize), Vec<usize>>,
+    /// Column-major cluster boundaries in the sorted entrance lists.
+    cluster_offsets: Vec<usize>,
     metadata: PreprocessedGridMetadata,
 }
 
@@ -232,12 +253,15 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
 
         let graph = &self.abstract_graph;
         let n = graph.points.len();
+        let rows = self.grid.height().div_ceil(self.cluster_size);
         let clusters = [request.start, request.goal]
-            .map(|p| (p.x / self.cluster_size, p.y / self.cluster_size));
+            .map(|p| p.x / self.cluster_size * rows + p.y / self.cluster_size);
         let entrances = clusters.map(|c| {
-            self.entrances_by_cluster
-                .get(&c)
-                .map_or(&[][..], Vec::as_slice)
+            if n == 0 {
+                &[][..]
+            } else {
+                &graph.entrances[self.cluster_offsets[c]..self.cluster_offsets[c + 1]]
+            }
         });
         let mut scratch = ClusterSearch::default();
         // All costs are positive. No edge back to start can improve it, and
@@ -305,6 +329,7 @@ impl PreparedGridSearch for PreparedHPAStar {
 
 struct AbstractGraph {
     points: Vec<Point>,
+    entrances: Vec<usize>,
     edges: Vec<Vec<AbstractEdge>>,
     // Unit-cost neighbors in insertion order, padded with UNSEEN.
     crossings: Vec<[usize; 4]>,
@@ -344,6 +369,7 @@ impl AbstractGraph {
     fn new() -> Self {
         Self {
             points: Vec::new(),
+            entrances: Vec::new(),
             edges: Vec::new(),
             crossings: Vec::new(),
             steps: Vec::new(),
@@ -466,22 +492,6 @@ impl ClusterSearch {
             });
         }
     }
-}
-
-fn index_entrances_by_cluster(
-    ids: Vec<usize>,
-    points: &[Point],
-    cluster_size: usize,
-) -> BTreeMap<(usize, usize), Vec<usize>> {
-    let mut by_cluster: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
-    for id in ids.into_iter().filter(|&id| id != UNSEEN) {
-        let p = points[id];
-        by_cluster
-            .entry((p.x / cluster_size, p.y / cluster_size))
-            .or_default()
-            .push(id);
-    }
-    by_cluster
 }
 
 fn abstract_search(
