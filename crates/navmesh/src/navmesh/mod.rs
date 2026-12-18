@@ -593,44 +593,12 @@ impl Navmesh {
             }
         }
 
-        for index in 1..(path.len() - 1) {
-            let incoming_cells = self.endpoint_probe_cells(path[index - 1], path[index], true);
-            let outgoing_cells = self.endpoint_probe_cells(path[index], path[index + 1], false);
-            if shares_any_cell(&incoming_cells, &outgoing_cells) {
-                continue;
-            }
-
-            if !self.portal_transition_allowed(&incoming_cells, &outgoing_cells, path[index]) {
-                return false;
-            }
-        }
-
-        true
-    }
-
-    fn endpoint_probe_cells(&self, start: Point2, end: Point2, near_end: bool) -> Vec<usize> {
-        let parameter = if near_end {
-            1.0 - ENDPOINT_PROBE_PARAMETER
-        } else {
-            ENDPOINT_PROBE_PARAMETER
-        };
-        self.locate_cells(interpolate_segment(start, end, parameter))
-    }
-
-    fn portal_transition_allowed(
-        &self,
-        left_cells: &[usize],
-        right_cells: &[usize],
-        boundary_point: Point2,
-    ) -> bool {
-        self.portals.iter().any(|portal| {
-            let connects_left_to_right =
-                left_cells.contains(&portal.left_cell) && right_cells.contains(&portal.right_cell);
-            let connects_right_to_left =
-                left_cells.contains(&portal.right_cell) && right_cells.contains(&portal.left_cell);
-
-            (connects_left_to_right || connects_right_to_left)
-                && point_on_segment(boundary_point, portal.start, portal.end)
+        path.windows(3).all(|turn| {
+            let vertex = turn[1];
+            let incoming = interpolate_segment(turn[0], vertex, 1.0 - ENDPOINT_PROBE_PARAMETER);
+            let outgoing = interpolate_segment(vertex, turn[2], ENDPOINT_PROBE_PARAMETER);
+            self.containing_cells(incoming)
+                .any(|cell| self.transition_cell(cell, vertex, outgoing).is_some())
         })
     }
 }
@@ -1407,10 +1375,6 @@ fn is_convex_polygon(vertices: &[Point2]) -> bool {
 /// Epsilon equality for navmesh portal/endpoint identity (not bit-identity).
 pub(crate) fn points_equal(left: Point2, right: Point2) -> bool {
     (left.x - right.x).abs() <= EPSILON && (left.y - right.y).abs() <= EPSILON
-}
-
-fn shares_any_cell(left: &[usize], right: &[usize]) -> bool {
-    left.iter().any(|cell| right.contains(cell))
 }
 
 #[cfg(test)]
