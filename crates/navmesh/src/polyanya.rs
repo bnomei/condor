@@ -132,7 +132,7 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
                 continue;
             }
             let full = Interval::full(&mesh.portals()[portal]);
-            let visible = node.interval.project(node.root, full);
+            let (visible, turns) = node.interval.project(node.root, full);
             if let Some(interval) = visible {
                 frontier.push(Node {
                     portal,
@@ -142,20 +142,17 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
                     ..node
                 });
             }
-            if visible != Some(full) {
-                // Hidden points require a turn. A projected cut inside an
-                // opening is not an obstacle corner and cannot force one.
-                for root in [node.interval.a, node.interval.b] {
-                    if (root == entry.start || root == entry.end) && root != node.root {
-                        frontier.push(Node {
-                            portal,
-                            cell,
-                            interval: full,
-                            root,
-                            cost: node.cost + node.root.distance_to(root),
-                            parent: Some(index),
-                        });
-                    }
+            // A projected cut inside an opening cannot force a turn.
+            for (turn, root) in turns.into_iter().zip([node.interval.a, node.interval.b]) {
+                if turn && (root == entry.start || root == entry.end) {
+                    frontier.push(Node {
+                        portal,
+                        cell,
+                        interval: full,
+                        root,
+                        cost: node.cost + node.root.distance_to(root),
+                        parent: Some(index),
+                    });
                 }
             }
         }
@@ -296,37 +293,43 @@ impl Interval {
         })
     }
 
-    /// Clip an exit to the wedge between the rays through the entry.
+    /// Clip an exit to the wedge between the rays through the entry. Only a
+    /// ray that cuts off part of the exit can force a turn at its corner.
     /// Endpoint order is local to each portal, independent of cell winding.
-    fn project(self, root: Point2, exit: Self) -> Option<Self> {
+    fn project(self, root: Point2, exit: Self) -> (Option<Self>, [bool; 2]) {
         let area = orientation(root, self.a, self.b);
         if area == 0.0 {
-            return self.covers(Self { a: root, b: root }).then_some(exit);
+            return if self.covers(Self { a: root, b: root }) {
+                (Some(exit), [false; 2])
+            } else {
+                (None, [true; 2])
+            };
         }
-        let (left, right) = if area > 0.0 {
-            (self.a, self.b)
-        } else {
-            (self.b, self.a)
-        };
         let mut lo = 0.0_f64;
         let mut hi = 1.0_f64;
-        for (a, b) in [(root, left), (right, root), (right, left)] {
-            let u = orientation(a, b, exit.a);
-            let v = orientation(a, b, exit.b);
+        let mut clip = |a, b| {
+            let u = orientation(a, b, exit.a) * area.signum();
+            let v = orientation(a, b, exit.b) * area.signum();
             if u < 0.0 && v < 0.0 {
-                return None;
-            }
-            if u < 0.0 {
+                hi = 0.0;
+            } else if u < 0.0 {
                 lo = lo.max(u / (u - v));
-            }
-            if v < 0.0 {
+            } else if v < 0.0 {
                 hi = hi.min(u / (u - v));
+            } else {
+                return false;
             }
+            true
+        };
+        let mut turns = [clip(root, self.a), clip(self.b, root)];
+        // Overlapping cells can put an exit behind the entry line.
+        if clip(self.b, self.a) {
+            turns = [true; 2];
         }
         if lo >= hi {
-            return None;
+            return (None, turns);
         }
-        Some(Self {
+        let visible = Self {
             a: if lo == 0.0 {
                 exit.a
             } else {
@@ -337,7 +340,8 @@ impl Interval {
             } else {
                 interpolate_segment(exit.a, exit.b, hi)
             },
-        })
+        };
+        (Some(visible), turns)
     }
 
     /// Shortest continuation constrained only to touch this interval. This
