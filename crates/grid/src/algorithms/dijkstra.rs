@@ -16,7 +16,10 @@
 //! assert!(result.is_found());
 //! assert_eq!(result.cost(), Some(4));
 //! ```
-use std::{cmp::Ordering, collections::BinaryHeap};
+use std::{
+    cmp::{Ordering, Reverse},
+    collections::BinaryHeap,
+};
 
 use super::{
     bfs::{Parent, append_ancestors, line_point},
@@ -57,6 +60,51 @@ impl PartialOrd for DistanceEntry {
     }
 }
 
+struct Deferred {
+    packed: BinaryHeap<Reverse<u64>>,
+    full: BinaryHeap<DistanceEntry>,
+    packable_grid: bool,
+}
+
+impl Deferred {
+    fn new(cell_count: usize) -> Self {
+        Self {
+            packed: BinaryHeap::new(),
+            full: BinaryHeap::new(),
+            packable_grid: u32::try_from(cell_count).is_ok(),
+        }
+    }
+
+    fn push(&mut self, entry: DistanceEntry) {
+        // Use one index width for the whole grid. When both heaps are in
+        // use, every full-width distance exceeds every packed distance.
+        if self.packable_grid && u32::try_from(entry.distance).is_ok() {
+            self.packed.push(Reverse(
+                ((entry.distance as u64) << 32) | entry.index as u64,
+            ));
+        } else {
+            self.full.push(entry);
+        }
+    }
+
+    fn distance(&self) -> Option<usize> {
+        self.packed
+            .peek()
+            .map(|Reverse(rank)| (rank >> 32) as usize)
+            .or_else(|| self.full.peek().map(|entry| entry.distance))
+    }
+
+    fn pop(&mut self) -> Option<DistanceEntry> {
+        self.packed
+            .pop()
+            .map(|Reverse(rank)| DistanceEntry {
+                distance: (rank >> 32) as usize,
+                index: rank as u32 as usize,
+            })
+            .or_else(|| self.full.pop())
+    }
+}
+
 impl Pathfinder for Dijkstra {
     fn name(&self) -> &'static str {
         "dijkstra"
@@ -94,7 +142,7 @@ impl Pathfinder for Dijkstra {
         let mut index = start_index;
         let mut current = Vec::new();
         let mut next = Vec::new();
-        let mut later = BinaryHeap::new();
+        let mut later = Deferred::new(grid.cell_count());
         let mut parents = vec![Parent::Unseen; grid.cell_count()];
         parents[start_index] = Parent::Root;
         let mut visited_nodes = 0usize;
@@ -169,7 +217,7 @@ impl Pathfinder for Dijkstra {
 
             // A heap-only layer is already ordered. Drain its remaining ties
             // before advancing to any unit steps discovered while visiting it.
-            if next.is_empty() || later.peek().is_some_and(|entry| entry.distance == cost) {
+            if next.is_empty() || later.distance() == Some(cost) {
                 let Some(entry) = later.pop() else {
                     break;
                 };
@@ -181,11 +229,8 @@ impl Pathfinder for Dijkstra {
             // Positive costs make the next layer complete now. Include the
             // heap's ties so popping the sorted indices keeps row-major order.
             cost += 1;
-            while let Some(&entry) = later.peek()
-                && entry.distance == cost
-            {
-                later.pop();
-                next.push(entry.index);
+            while later.distance() == Some(cost) {
+                next.push(later.pop().expect("a deferred tie").index);
             }
             order_layer(&mut next);
             std::mem::swap(&mut current, &mut next);
@@ -353,6 +398,27 @@ mod tests {
         assert_eq!(path.steps(), &[start, Point::new(1, 0), goal]);
         assert_eq!(path.cost(), 4);
         assert_eq!(result.stats().visited_nodes, 6);
+    }
+
+    #[cfg(target_pointer_width = "64")]
+    #[test]
+    fn merges_unit_steps_with_ties_above_the_packed_distance_limit() {
+        let mut grid = Grid::new(2, 2).unwrap();
+        let start = Point::new(0, 0);
+        let below = Point::new(0, 1);
+        let goal = Point::new(1, 1);
+        let limit = u32::MAX as usize;
+        grid.set_traversal_cost(below, limit).unwrap();
+        grid.set_traversal_cost(Point::new(1, 0), limit + 1)
+            .unwrap();
+
+        // The right neighbor ties the goal but precedes it in row-major order.
+        let result = Dijkstra
+            .search(&grid, SearchRequest::new(start, goal))
+            .unwrap();
+        assert_eq!(result.cost(), Some(limit + 1));
+        assert_eq!(result.path().unwrap().steps(), &[start, below, goal]);
+        assert_eq!(result.stats().visited_nodes, 4);
     }
 
     #[test]
