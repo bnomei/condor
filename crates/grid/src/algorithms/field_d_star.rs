@@ -32,8 +32,8 @@ use crate::{
     replanning::{
         InterpolatedGridReplanner, InterpolatedMovingGoalReplanner, InterpolatedPath,
         InterpolatedQueryResult, InterpolatedSearchRequest, InterpolatedSearchResult,
-        InterpolatedTraversalCostModel, disconnected_interpolated_outcome,
-        interpolated_segment_cost, query_interpolated_grid,
+        InterpolatedTraversalCostModel, center_segment_cost, disconnected_interpolated_outcome,
+        distinct_center_crossings, interpolated_segment_cost, query_interpolated_grid,
     },
 };
 use condor_core::Point2;
@@ -153,11 +153,33 @@ fn shortest_interpolated_path(
 
     let mut parents = vec![start_index; nodes.len()];
     let mut pending: Vec<_> = (1..nodes.len()).map(|i| (i, f64::INFINITY)).collect();
+    let mut unit_costs = if distinct_center_crossings(grid) {
+        vec![0.0; grid.width().max(grid.height()).min(nodes.len())]
+    } else {
+        Vec::new()
+    };
     let (mut current, mut current_cost) = (start_index, 0.0);
     while current != goal_index {
         for (neighbor, distance) in &mut pending {
-            let Some(step_cost) = candidate_step_cost(grid, &nodes, current, *neighbor, cost_model)
-            else {
+            if !candidate_edge_allowed(&nodes, current, *neighbor) {
+                continue;
+            }
+            let from = nodes[current];
+            let to = nodes[*neighbor];
+            if current > goal_index && *neighbor > goal_index && distance.is_finite() {
+                // Only center pairs have an integral axis span. Unit prices
+                // give a lower bound with the very same rounding as the edge.
+                let length = ((from.x - to.x).abs() + (from.y - to.y).abs()) as usize;
+                if let Some(minimum) = unit_costs.get_mut(length) {
+                    if *minimum == 0.0 {
+                        *minimum = center_segment_cost(length, || Some(1)).expect("unit price");
+                    }
+                    if current_cost + *minimum + EPSILON >= *distance {
+                        continue;
+                    }
+                }
+            }
+            let Some(step_cost) = interpolated_segment_cost(grid, from, to, cost_model) else {
                 continue;
             };
             let candidate_cost = current_cost + step_cost;
@@ -195,20 +217,6 @@ fn shortest_interpolated_path(
     let path = InterpolatedPath::from_points(path_points, current_cost)
         .expect("the path contains at least the goal");
     Some((path, visited_nodes))
-}
-
-fn candidate_step_cost(
-    grid: &Grid,
-    nodes: &[Point2],
-    current: usize,
-    neighbor: usize,
-    cost_model: InterpolatedTraversalCostModel,
-) -> Option<f64> {
-    if !candidate_edge_allowed(nodes, current, neighbor) {
-        return None;
-    }
-
-    interpolated_segment_cost(grid, nodes[current], nodes[neighbor], cost_model)
 }
 
 fn candidate_edge_allowed(nodes: &[Point2], current: usize, neighbor: usize) -> bool {

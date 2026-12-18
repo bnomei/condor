@@ -759,6 +759,26 @@ pub fn best_fallback_interpolated_path(
     Ok((path.points().len() == 1).then_some(path))
 }
 
+// Even a half-cell crossing must remain distinct under the interval merge rule.
+pub(crate) fn distinct_center_crossings(grid: &Grid) -> bool {
+    (grid.width().max(grid.height()) as f64) * INTERPOLATED_EPSILON < 0.25
+}
+
+pub(crate) fn center_segment_cost(
+    length: usize,
+    mut price: impl FnMut() -> Option<usize>,
+) -> Option<f64> {
+    let total_length = length as f64;
+    let mut cost = 0.0;
+    let mut start_t = 0.0;
+    for i in 0..length {
+        let end_t = (i as f64 + 0.5) / total_length;
+        cost += total_length * (end_t - start_t) * price()? as f64;
+        start_t = end_t;
+    }
+    Some(cost + total_length * (1.0 - start_t) * price()? as f64)
+}
+
 fn interpolated_segment_cost_cell_length_weighted_v0(
     grid: &Grid,
     start: Point2,
@@ -772,10 +792,8 @@ fn interpolated_segment_cost_cell_length_weighted_v0(
         return Some(0.0);
     }
 
-    // Center-to-center axis edges cross one cell per interval. Keep the
-    // original parameter arithmetic for rounding, and fall through if even
-    // a half-cell interval could be merged by the epsilon rule.
-    if (grid.width().max(grid.height()) as f64) * INTERPOLATED_EPSILON < 0.25
+    // Center-to-center axis edges cross one cell per interval.
+    if distinct_center_crossings(grid)
         && (start.x == end.x || start.y == end.y)
         && start == interpolated_cell_center(from)
         && end == interpolated_cell_center(to)
@@ -783,16 +801,12 @@ fn interpolated_segment_cost_cell_length_weighted_v0(
         let dx = to.x.cmp(&from.x) as isize;
         let dy = to.y.cmp(&from.y) as isize;
         let mut cell = from;
-        let mut cost = 0.0;
-        let mut start_t = 0.0;
-        for i in 0..from.x.abs_diff(to.x) + from.y.abs_diff(to.y) {
-            let end_t = (i as f64 + 0.5) / total_length;
-            cost += total_length * (end_t - start_t) * grid.traversal_cost(cell)? as f64;
-            start_t = end_t;
+        return center_segment_cost(from.x.abs_diff(to.x) + from.y.abs_diff(to.y), || {
+            let price = grid.traversal_cost(cell);
             cell.x = cell.x.wrapping_add_signed(dx);
             cell.y = cell.y.wrapping_add_signed(dy);
-        }
-        return Some(cost + total_length * (1.0 - start_t) * grid.traversal_cost(to)? as f64);
+            price
+        });
     }
 
     // Most candidate edges follow a single row or column. Only merge the
@@ -1009,6 +1023,39 @@ mod tests {
     };
 
     const EPSILON: f64 = 1e-9;
+
+    #[test]
+    fn field_d_star_improves_a_weighted_label_and_keeps_the_first_equal_detour() {
+        let mut grid = Grid::new(5, 3).unwrap();
+        let request =
+            InterpolatedSearchRequest::new(Point2::new(0.25, 1.25), Point2::new(4.75, 1.75));
+        let mut planner = FieldDStar::new();
+        let direct = planner.initialize(&grid, request).unwrap();
+        assert_eq!(
+            direct.path().unwrap().path().points(),
+            &[request.start, request.goal]
+        );
+
+        let middle = Point::new(2, 1);
+        grid.set_traversal_cost(middle, 16).unwrap();
+        planner.update_cost(middle, 16).unwrap();
+        let result = planner.replan().unwrap();
+        let outcome = result.path_outcome().unwrap();
+        assert_eq!(
+            outcome.path().points(),
+            &[
+                request.start,
+                Point2::new(0.5, 1.5),
+                Point2::new(0.5, 0.5),
+                Point2::new(4.5, 0.5),
+                Point2::new(4.5, 1.5),
+                request.goal,
+            ]
+        );
+        assert!((outcome.path().cost() - (6.0 + 0.5_f64.sqrt())).abs() < EPSILON);
+        let model = InterpolatedTraversalCostModel::CellLengthWeightedV0;
+        assert_eq!(outcome.derived_cost(&grid, model), result.cost());
+    }
 
     #[test]
     fn center_edges_keep_the_same_rounding_as_parallel_segments() {
