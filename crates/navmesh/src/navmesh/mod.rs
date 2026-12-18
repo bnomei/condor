@@ -512,10 +512,12 @@ impl Navmesh {
     /// through different cells even when [`Self::query`] finds no connected route.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
-        if !self.is_walkable(start) || !self.is_walkable(end) {
-            return false;
-        }
+        self.is_walkable(start)
+            && self.is_walkable(end)
+            && self.walkable_between_endpoints(start, end)
+    }
 
+    fn walkable_between_endpoints(&self, start: Point2, end: Point2) -> bool {
         let mut parameters = Vec::new();
         for cell in &self.cells {
             let Some(mut edge_start) = cell.vertices().last().copied() else {
@@ -595,13 +597,28 @@ impl Navmesh {
         match path {
             [] => return false,
             [point] => return self.locate_point(*point).is_some(),
+            [start, end] => return self.segment_is_walkable(*start, *end),
             _ => {}
         }
 
+        let Some(mut cell) = self.locate_point(path[0]) else {
+            return false;
+        };
         for pair in path.windows(2) {
-            if !self.segment_is_walkable(pair[0], pair[1]) {
+            // Either endpoint's cell can certify the whole leg by convexity.
+            // Keep the shared waypoint's cell for the next leg.
+            if self.cells[cell].contains_point_inclusive(pair[1]) {
+                continue;
+            }
+            let Some(next) = self.locate_point(pair[1]) else {
+                return false;
+            };
+            if !self.cells[next].contains_point_inclusive(pair[0])
+                && !self.walkable_between_endpoints(pair[0], pair[1])
+            {
                 return false;
             }
+            cell = next;
         }
 
         path.windows(3).all(|turn| {
