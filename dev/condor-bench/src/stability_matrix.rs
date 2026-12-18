@@ -135,7 +135,7 @@ const STABILITY_MATRIX_ROWS: [StabilityMatrixRow; 18] = [
             "benchmark-report:polyanya-navmesh-benchmark-pack-v0-alpha",
         ],
         note: Some(
-            "Prepared TRA* supports repeated queries but does not guarantee globally shortest paths.",
+            "Use PolyanyaBuilder for repeated exact searches on a static mesh. TRA* finds a shortest path within the selected corridor only.",
         ),
     },
     StabilityMatrixRow {

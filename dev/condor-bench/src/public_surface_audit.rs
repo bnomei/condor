@@ -184,7 +184,7 @@ impl PublicSurfaceAuditRow {
     }
 }
 
-const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
+const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 34] = [
     PublicSurfaceAuditRow {
         surface_name: "Pathfinder",
         category: PublicSurfaceCategory::ProblemModelApi,
@@ -440,6 +440,16 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 33] = [
         category: PublicSurfaceCategory::DirectSolverEntrypoint,
         role: PublicSurfaceRole::Primary,
         domain: PublicSurfaceDomain::ExactNavmesh,
+        source_path: "src/lib.rs",
+        primary_doc_path: "README.md",
+        example_command: Some("cargo run --example navmesh_pathfinding"),
+        evidence_id: None,
+    },
+    PublicSurfaceAuditRow {
+        surface_name: "PolyanyaBuilder",
+        category: PublicSurfaceCategory::DirectSolverEntrypoint,
+        role: PublicSurfaceRole::Supporting,
+        domain: PublicSurfaceDomain::PreparedNavmesh,
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: Some("cargo run --example navmesh_pathfinding"),
