@@ -445,23 +445,32 @@ impl VisibilityColumns {
         Some(Self { blocked, pinched })
     }
 
-    /// Bit y rejects the segment whose upper endpoint is at y, for each
+    /// Bit y admits the segment whose upper endpoint is at y, for each
     /// slope. Reflect the row offsets to test the opposite slope together.
-    pub(crate) fn obstructions(&self, left: usize, right: usize, dy: usize) -> (u64, u64) {
+    pub(crate) fn visible_starts(
+        &self,
+        left: usize,
+        right: usize,
+        dy: usize,
+        starts: u64,
+    ) -> (u64, u64) {
         let top = Point2::new(left as f64, 0.0);
         let bottom = Point2::new(right as f64, dy as f64);
-        let (mut down, mut up) = (0, 0);
+        let (mut down, mut up) = (starts, starts);
         for (row, columns, vertex) in crossed_rows(top, bottom) {
             let y = row as usize;
             for x in columns {
                 let cells = self.blocked[x as usize];
-                down |= cells >> y;
-                up |= cells >> (dy - 1 - y);
+                down &= !(cells >> y);
+                up &= !(cells >> (dy - 1 - y));
             }
             if let Some(x) = vertex {
                 let pinches = self.pinched[x as usize];
-                down |= pinches >> y;
-                up |= pinches >> (dy - y);
+                down &= !(pinches >> y);
+                up &= !(pinches >> (dy - y));
+            }
+            if down | up == 0 {
+                break;
             }
         }
         (down, up)

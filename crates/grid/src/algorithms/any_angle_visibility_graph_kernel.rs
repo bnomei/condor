@@ -113,12 +113,12 @@ pub(crate) fn visibility_masks(
                 connect(a + y, b + y);
             }
             for dy in 1..=height {
-                let (down, up) = columns.obstructions(left, right, dy);
                 let starts = u64::MAX >> (64 - (stride - dy));
-                for y in set_bits(starts & !down) {
+                let (down, up) = columns.visible_starts(left, right, dy, starts);
+                for y in set_bits(down) {
                     connect(a + y, b + y + dy);
                 }
-                for y in set_bits(starts & !up) {
+                for y in set_bits(up) {
                     connect(a + y + dy, b + y);
                 }
             }
