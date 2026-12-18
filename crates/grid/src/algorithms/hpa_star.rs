@@ -165,16 +165,25 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
             for (i, &from) in entrances.iter().enumerate() {
                 let points = &abstract_graph.points;
+                let mut edges = std::mem::take(abstract_graph.edges[from].stored_mut());
+                let earlier = edges.len();
                 scratch.connect_cluster(
                     grid,
                     self.cluster_size,
                     points[from],
                     entrances[i + 1..].iter().map(|&id| (id, points[id])),
-                    |edge| {
-                        abstract_graph.edges[edge.to].push(AbstractEdge { to: from, ..edge });
-                        abstract_graph.edges[from].push(edge);
-                    },
+                    |edge| edges.push(edge),
                 );
+                // Reachable entrances form a clique. Its first completed list
+                // gives the exact degree even when walls split the cluster.
+                for edge in &edges[earlier..] {
+                    let reverse = abstract_graph.edges[edge.to].stored_mut();
+                    if reverse.is_empty() {
+                        reverse.reserve_exact(edges.len());
+                    }
+                    reverse.push(AbstractEdge { to: from, ..*edge });
+                }
+                abstract_graph.edges[from] = LocalEdges::Stored(edges);
             }
         }
         abstract_graph.steps = scratch.steps;
@@ -345,11 +354,11 @@ enum LocalEdges {
 }
 
 impl LocalEdges {
-    fn push(&mut self, edge: AbstractEdge) {
+    fn stored_mut(&mut self) -> &mut Vec<AbstractEdge> {
         let Self::Stored(edges) = self else {
-            unreachable!("open clusters have implicit edges");
+            unreachable!("open clusters store only costs");
         };
-        edges.push(edge);
+        edges
     }
 }
 
