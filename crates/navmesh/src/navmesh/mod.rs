@@ -240,9 +240,10 @@ impl NavmeshCell {
                 }
             } else if reference_sign == 0.0 {
                 reference_sign = sign;
-            } else if sign.signum() != reference_sign.signum() {
-                // A later edge can still contain the point within boundary tolerance.
-                inside = false;
+            } else {
+                // Both magnitudes exceed EPSILON, so the product cannot underflow.
+                // A later edge may still contain the point within tolerance.
+                inside &= sign * reference_sign > 0.0;
             }
             start = end;
         }
