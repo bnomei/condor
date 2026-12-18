@@ -87,20 +87,41 @@ impl PreparedSubgoalGraph {
         self.subgoals.len()
     }
 
-    fn direct_corners(&self, start: Point, goal: Point) -> Option<usize> {
+    fn direct_corners(
+        &self,
+        start: Point,
+        goal: Point,
+        watch: &crate::BudgetWatch,
+    ) -> Result<Option<usize>, crate::BudgetExhausted> {
         let distance = manhattan_distance(start, goal);
-        walk_direct(&self.grid, start, goal, |_| {})?;
+        let mut direct = walk_direct(&self.grid, start, goal, |_| {}).is_some();
+        let budget = watch.budget();
+        let can_exhaust = budget.max_duration.is_none()
+            && budget
+                .max_expansions
+                .is_some_and(|limit| limit <= self.subgoals.len() + 1);
 
-        // A corner outside the goal's Manhattan radius cannot tie it. For
-        // every corner inside, prove reachability within the radius or use BFS.
+        // Even if the goal needs a detour, every corner reached within
+        // its lower bound must consume an expansion before the goal.
         let mut corners = 0;
         for &corner in &self.subgoals {
-            if manhattan_distance(start, corner) <= distance {
-                walk_direct(&self.grid, start, corner, |_| {})?;
+            if !direct && !can_exhaust {
+                break;
+            }
+            if manhattan_distance(start, corner) > distance {
+                continue;
+            }
+            if walk_direct(&self.grid, start, corner, |_| {}).is_some() {
                 corners += 1;
+                if can_exhaust {
+                    watch.check(1 + corners)?;
+                }
+            } else {
+                // An unproven corner might still tie the goal. Let BFS decide.
+                direct = false;
             }
         }
-        Some(corners)
+        Ok(direct.then_some(corners))
     }
 }
 
@@ -129,8 +150,11 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
         watch
             .check(visited_nodes)
             .map_err(crate::search::budget_error)?;
-        if let Some(corners) = self.direct_corners(request.start, request.goal) {
-            if watch.has_limits() {
+        if let Some(corners) = self
+            .direct_corners(request.start, request.goal, &watch)
+            .map_err(crate::search::budget_error)?
+        {
+            if request.budget.max_duration.is_some() {
                 for visited in 2..=corners + 1 {
                     watch.check(visited).map_err(crate::search::budget_error)?;
                 }
@@ -300,6 +324,10 @@ mod tests {
         // Only the left side of the gap can be reached in five hops.
         assert_eq!(result.cost(), Some(5));
         assert_eq!(result.stats().visited_nodes, 3);
+        assert_eq!(
+            prepared.search(request.with_budget(crate::SearchBudget::max_expansions(3))),
+            Ok(result)
+        );
     }
 
     #[test]
