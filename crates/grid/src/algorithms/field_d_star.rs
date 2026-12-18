@@ -190,10 +190,10 @@ fn shortest_interpolated_path(
     }
     path_points.reverse();
 
-    let path = match InterpolatedPath::from_points_on_grid(grid, path_points, cost_model) {
-        Ok(path) => path,
-        Err(_) => return None,
-    };
+    // Each parent edge was validated against this grid. The settled cost
+    // already sums those segments in start-to-goal order.
+    let path = InterpolatedPath::from_points(path_points, current_cost)
+        .expect("the path contains at least the goal");
     Some((path, visited_nodes))
 }
 
