@@ -7,7 +7,7 @@
 //! [`crate::flow_field`] when agents merely share a goal and do not need collision
 //! resolution. The harness owns corpus and conformance evidence for this lane.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
@@ -271,21 +271,30 @@ impl MapfStarterPlanner {
             // is at least as far from the goal as the start.
             hops = vec![u32::MAX; width * height];
             hops[slot(agent.goal)] = 0;
-            let mut queue = VecDeque::from([agent.goal]);
+            // A wave from a corner in an open rectangle spans its short side.
+            let mut frontier = Vec::with_capacity(width.min(height));
+            let mut next = Vec::with_capacity(width.min(height));
+            frontier.push(agent.goal);
+            let mut distance = 0;
             while hops[slot(agent.start)] == u32::MAX {
-                let point = queue.pop_front().ok_or_else(no_path)?;
-                let next_hops = hops[slot(point)] + 1;
-                grid.for_each_neighbor4(point, |next, _| {
-                    if hops[slot(next)] == u32::MAX
-                        && manhattan_distance(agent.start, next) + next_hops as usize
-                            <= self.max_timesteps
-                    {
-                        hops[slot(next)] = next_hops;
-                        queue.push_back(next);
-                    }
-                });
+                if frontier.is_empty() {
+                    return Err(no_path());
+                }
+                distance += 1;
+                next.clear();
+                for &point in &frontier {
+                    grid.for_each_neighbor4(point, |neighbor, _| {
+                        if hops[slot(neighbor)] == u32::MAX
+                            && manhattan_distance(agent.start, neighbor) + distance
+                                <= self.max_timesteps
+                        {
+                            hops[slot(neighbor)] = distance as u32;
+                            next.push(neighbor);
+                        }
+                    });
+                }
+                std::mem::swap(&mut frontier, &mut next);
             }
-            let distance = hops[slot(agent.start)] as usize;
             let detour_step = |point, timestep| {
                 let mut best = None;
                 grid.for_each_neighbor4(point, |next, _| {
