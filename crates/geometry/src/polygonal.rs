@@ -462,8 +462,12 @@ pub(crate) fn segment_parameters<'a>(
 ) -> &'a [f64] {
     parameters.clear();
     for obstacle in obstacles {
-        for (edge_start, edge_end) in polygon_edges(obstacle.vertices()) {
+        let Some(mut edge_start) = obstacle.vertices().last().copied() else {
+            continue;
+        };
+        for &edge_end in obstacle.vertices() {
             append_intersection_parameters(start, end, edge_start, edge_end, parameters);
+            edge_start = edge_end;
         }
     }
     if parameters.is_empty() {
