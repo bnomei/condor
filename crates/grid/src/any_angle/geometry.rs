@@ -301,10 +301,53 @@ pub(crate) fn sampling_vertex_segment_is_legal(grid: &Grid, start: Point2, end: 
     if start.x == end.x || start.y == end.y {
         return true;
     }
-    if reference_segment_crosses_blocked_interior(grid, start, end) {
-        return false;
+
+    // Integer endpoints separate distinct crossing times by at least
+    // 1 / (|dx| * |dy|) >= 1 / cell_count. Keep clipping for grids where
+    // i32 coordinates could saturate or a crossing could approach 1e-12.
+    if grid.cell_count() > i32::MAX as usize {
+        return !reference_segment_crosses_blocked_interior(grid, start, end)
+            && !reference_segment_has_interior_pinch_violation(grid, start, end);
     }
-    !reference_segment_has_interior_pinch_violation(grid, start, end)
+
+    let dx = end.x as i32 - start.x as i32;
+    let dy = end.y as i32 - start.y as i32;
+    let (sx, sy) = (dx.signum(), dy.signum());
+    // Begin inside the first crossed cell, skipping any time-zero step.
+    let mut x = start.x as i32 - i32::from(dx < 0);
+    let mut y = start.y as i32 - i32::from(dy < 0);
+    let last_x = end.x as i32 - i32::from(dx > 0);
+    let (dx, dy) = (dx.abs(), dy.abs());
+    // Compare boundary times scaled by dx * dy. A tie is a vertex,
+    // and the only tie in the last column is the endpoint itself.
+    let mut error = dy - dx;
+    while grid.is_walkable(Point::new(x as usize, y as usize)) {
+        match error.cmp(&0) {
+            std::cmp::Ordering::Less => {
+                x += sx;
+                error += dy;
+            }
+            std::cmp::Ordering::Greater => {
+                y += sy;
+                error -= dx;
+            }
+            std::cmp::Ordering::Equal => {
+                if x == last_x {
+                    return true;
+                }
+                // Only the two side cells can pinch an otherwise open ray.
+                if !grid.is_walkable(Point::new((x + sx) as usize, y as usize))
+                    && !grid.is_walkable(Point::new(x as usize, (y + sy) as usize))
+                {
+                    return false;
+                }
+                x += sx;
+                y += sy;
+                error = dy - dx;
+            }
+        }
+    }
+    false
 }
 
 /// Validates a polyline with the sampling reference predicate.
@@ -751,6 +794,20 @@ mod tests {
             Point2::new(0.0, 0.0),
             Point2::new(3.0, 3.0)
         ));
+    }
+
+    #[test]
+    fn sampling_rejects_a_sloped_pinch_only_inside_the_ray() {
+        let mut grid = Grid::new(6, 4).unwrap();
+        block(&mut grid, &[(2, 1), (3, 2)]);
+        let pinch = Point2::new(3.0, 2.0);
+        let a = Point2::new(0.0, 4.0);
+        let b = Point2::new(6.0, 0.0);
+        for (start, end) in [(a, b), (b, a)] {
+            assert!(sampling_segment_is_legal(&grid, start, pinch));
+            assert!(sampling_segment_is_legal(&grid, pinch, end));
+            assert!(!sampling_segment_is_legal(&grid, start, end));
+        }
     }
 
     #[test]
