@@ -15,6 +15,8 @@
 //! legality rule for online solvers and prepared maps. This module owns runtime
 //! geometry only; embedded public packs are a facade concern.
 
+use crate::spatial::{BoundsTree, ring_bounds};
+
 const EPSILON: f64 = 1e-9;
 
 /// Continuous 2D point in polygon-scene coordinates (not grid cells).
@@ -369,7 +371,31 @@ impl PolygonScene {
     ) -> bool {
         point_is_traversable(self, start)
             && point_is_traversable(self, end)
-            && self.segment_interior_is_walkable(start, end, scratch)
+            && self.segment_interior_is_walkable(start, end, scratch, None)
+    }
+
+    /// Only repeated visibility tests amortize the hierarchy. Small scenes
+    /// scan their rings directly. Keep overflow-prone geometry on that path too.
+    pub(crate) fn obstacle_index(&self) -> Option<BoundsTree> {
+        if self.obstacles.len() < 5 {
+            return None;
+        }
+        let WorldBounds { min, max } = self.world_bounds;
+        let scale = min
+            .x
+            .abs()
+            .max(min.y.abs())
+            .max(max.x.abs())
+            .max(max.y.abs());
+        if !(8.0 * scale * scale).is_finite() {
+            return None;
+        }
+        let padding = EPSILON + 8.0 * f64::EPSILON * scale;
+        Some(BoundsTree::new(
+            self.obstacles
+                .iter()
+                .map(|obstacle| ring_bounds(obstacle.vertices(), padding)),
+        ))
     }
 
     /// Tests visibility between endpoints already checked by [`point_is_traversable`].
@@ -379,9 +405,32 @@ impl PolygonScene {
         start: Point2,
         end: Point2,
         scratch: &mut Vec<f64>,
+        index: Option<&BoundsTree>,
     ) -> bool {
-        let parameters = segment_parameters(start, end, &self.obstacles, scratch);
+        if let Some(tree) = index {
+            let hits = tree.overlapping(ring_bounds(&[start, end], 0.0));
+            let parameters =
+                segment_parameters(start, end, hits.map(|i| &self.obstacles[i]), scratch);
+            Self::intervals_are_walkable(start, end, parameters, |point| {
+                self.world_bounds.contains(point)
+                    && !tree
+                        .overlapping(WorldBounds::new(point, point))
+                        .any(|i| self.obstacles[i].blocks_point(point, Some(self.world_bounds)))
+            })
+        } else {
+            let parameters = segment_parameters(start, end, &self.obstacles, scratch);
+            Self::intervals_are_walkable(start, end, parameters, |point| {
+                point_is_traversable(self, point)
+            })
+        }
+    }
 
+    fn intervals_are_walkable(
+        start: Point2,
+        end: Point2,
+        parameters: &[f64],
+        traversable: impl Fn(Point2) -> bool,
+    ) -> bool {
         // A crossing usually fails on an interior interval, not on its boundary.
         for interval in parameters.windows(2) {
             let start_parameter = interval[0];
@@ -391,7 +440,7 @@ impl PolygonScene {
             }
 
             let midpoint = interpolate_segment(start, end, (start_parameter + end_parameter) / 2.0);
-            if !point_is_traversable(self, midpoint) {
+            if !traversable(midpoint) {
                 return false;
             }
         }
@@ -399,7 +448,7 @@ impl PolygonScene {
         for parameter in parameters {
             let point = interpolate_segment(start, end, *parameter);
             // Interpolation can round away from the endpoint even at t = 1.
-            if point != start && point != end && !point_is_traversable(self, point) {
+            if point != start && point != end && !traversable(point) {
                 return false;
             }
         }
@@ -470,10 +519,10 @@ fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> 
 
 /// Partitions a segment at obstacle contacts for visibility and fracture tests.
 /// Use the returned slice: the `[0, 1]` fast path leaves the scratch vector empty.
-pub(crate) fn segment_parameters<'a>(
+pub(crate) fn segment_parameters<'a, 'b>(
     start: Point2,
     end: Point2,
-    obstacles: &[Polygon],
+    obstacles: impl IntoIterator<Item = &'b Polygon>,
     parameters: &'a mut Vec<f64>,
 ) -> &'a [f64] {
     parameters.clear();

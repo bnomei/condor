@@ -41,6 +41,7 @@ use std::collections::BinaryHeap;
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
 use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest, point_is_traversable};
+use crate::spatial::BoundsTree;
 
 const EPSILON: f64 = 1e-9;
 
@@ -89,7 +90,7 @@ impl PolygonPathfinder for VisibilityGraph {
         }
 
         let nodes = collect_nodes(scene, request);
-        let adjacency = build_visibility_edges(scene, &nodes);
+        let adjacency = build_visibility_edges(scene, &nodes, scene.obstacle_index().as_ref());
         let (cost, predecessors, visited_nodes) =
             match shortest_path(&adjacency, 0, 1, request.budget) {
                 Ok(outcome) => outcome,
@@ -128,6 +129,7 @@ fn collect_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -> Vec<Poi
 pub(crate) fn build_visibility_edges(
     scene: &PolygonScene,
     nodes: &[Point2],
+    index: Option<&BoundsTree>,
 ) -> Vec<Vec<(usize, f64)>> {
     let mut adjacency = vec![Vec::new(); nodes.len()];
     let mut traversable = Vec::<usize>::with_capacity(nodes.len());
@@ -139,7 +141,7 @@ pub(crate) fn build_visibility_edges(
         }
         for &left_index in &traversable {
             let start = nodes[left_index];
-            if scene.segment_interior_is_walkable(start, end, &mut parameters) {
+            if scene.segment_interior_is_walkable(start, end, &mut parameters, index) {
                 let cost = start.distance_to(end);
                 adjacency[left_index].push((right_index, cost));
                 adjacency[right_index].push((left_index, cost));

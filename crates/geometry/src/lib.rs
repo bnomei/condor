@@ -45,6 +45,8 @@
 pub mod continuous;
 pub mod polygonal;
 pub mod shortest_path_map;
+#[doc(hidden)]
+pub mod spatial;
 pub mod topological_fracture_search;
 pub mod visibility_graph;
 

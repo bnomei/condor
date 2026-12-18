@@ -21,6 +21,7 @@ use std::{cmp::Ordering, collections::BinaryHeap};
 
 use crate::continuous::{PolygonPath, PolygonSearchResult};
 use crate::polygonal::{Point2, PolygonScene, PolygonValidationError, point_is_traversable};
+use crate::spatial::BoundsTree;
 use crate::visibility_graph::build_visibility_edges;
 
 const EPSILON: f64 = 1e-9;
@@ -98,6 +99,7 @@ pub struct ContinuousShortestPathMap;
 #[derive(Debug, Clone)]
 pub struct PreparedContinuousShortestPathMap {
     scene: PolygonScene,
+    index: Option<BoundsTree>,
     source: Point2,
     nodes: Vec<Point2>,
     distances: Vec<f64>,
@@ -118,16 +120,18 @@ impl PolygonShortestPathMapBuilder for ContinuousShortestPathMap {
     ) -> Result<Self::Map, PolygonShortestPathMapBuildError> {
         scene.validate_source(source)?;
 
+        let index = scene.obstacle_index();
         let nodes = collect_nodes(scene, source);
         let (distances, predecessors) = if nodes.len() == 1 {
             (vec![0.0], vec![None])
         } else {
-            let adjacency = build_visibility_edges(scene, &nodes);
+            let adjacency = build_visibility_edges(scene, &nodes, index.as_ref());
             shortest_paths_from_source(&adjacency, 0)
         };
 
         Ok(PreparedContinuousShortestPathMap {
             scene: scene.clone(),
+            index,
             source,
             nodes,
             distances,
@@ -169,9 +173,12 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
             // and ties cannot improve the route, so neither needs a segment test.
             let candidate_cost = self.distances[node_index] + node.distance_to(goal);
             if candidate_cost + EPSILON < best_cost
-                && self
-                    .scene
-                    .segment_interior_is_walkable(node, goal, &mut parameters)
+                && self.scene.segment_interior_is_walkable(
+                    node,
+                    goal,
+                    &mut parameters,
+                    self.index.as_ref(),
+                )
             {
                 best_cost = candidate_cost;
                 best_terminal = Some(node_index);
