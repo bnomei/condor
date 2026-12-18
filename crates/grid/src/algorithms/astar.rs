@@ -295,6 +295,15 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         }
 
         for (neighbor, backstep) in ordered_neighbors4::<TRACK_DIAGNOSTICS>(current, request.goal) {
+            let Some(neighbor_index) = grid.index_of(neighbor) else {
+                continue;
+            };
+            // Entering a cell costs at least one. Inspections still count
+            // every walkable edge, even when it cannot improve the path.
+            let best = best_costs[neighbor_index];
+            if !TRACK_DIAGNOSTICS && entry.cost_so_far >= best.wrapping_sub(1) {
+                continue;
+            }
             let Some(edge_cost) = grid.traversal_cost(neighbor) else {
                 continue;
             };
@@ -308,15 +317,11 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                 }
             }
 
-            let neighbor_index = grid
-                .index_of(neighbor)
-                .expect("walkable neighbors must exist inside the grid");
             let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
                 continue;
             };
             // Outside the start, zero means unseen. Its improvement limit wraps
             // to usize::MAX, allowing a first path with that exact cost.
-            let best = best_costs[neighbor_index];
             if neighbor_index == start_index || next_cost > best.wrapping_sub(1) {
                 continue;
             }
