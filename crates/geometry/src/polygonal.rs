@@ -199,16 +199,18 @@ impl Polygon {
     }
 
     pub(crate) fn blocks_point(&self, point: Point2, bounds: Option<WorldBounds>) -> bool {
+        let Some(mut start) = self.vertices.last().copied() else {
+            return false;
+        };
         let mut inside = false;
-        let mut edges = polygon_edges(self.vertices());
-        while let Some((start, end)) = edges.next() {
+        for (index, &end) in self.vertices.iter().enumerate() {
             if point_on_segment(point, start, end) {
                 // A vertex on a free edge can also belong to a later sealed edge.
                 return bounds.is_some_and(|bounds| {
                     edge_lies_on_world_boundary(start, end, bounds)
-                        || edges.any(|(a, b)| {
-                            point_on_segment(point, a, b)
-                                && edge_lies_on_world_boundary(a, b, bounds)
+                        || self.vertices[index..].windows(2).any(|edge| {
+                            point_on_segment(point, edge[0], edge[1])
+                                && edge_lies_on_world_boundary(edge[0], edge[1], bounds)
                         })
                 });
             }
@@ -218,6 +220,7 @@ impl Polygon {
             if crosses {
                 inside = !inside;
             }
+            start = end;
         }
         inside
     }
