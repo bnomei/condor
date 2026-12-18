@@ -99,9 +99,11 @@ impl PreparedPolyanya {
         if starts.len() > 1 || goals.next().is_some() {
             // Component labels alone cannot recover the deterministic BFS
             // witness when either endpoint lies on multiple cells.
-            return self.navmesh().query_with_neighbors(query, |cell| {
-                self.portals.from(cell).map(|(_, neighbor)| neighbor)
-            });
+            return self.navmesh().query_cells(
+                starts.iter().copied(),
+                self.navmesh().containing_cells(query.goal),
+                |cell| self.portals.from(cell).map(|(_, neighbor)| neighbor),
+            );
         }
         if self.component[start_cell] == self.component[goal_cell] {
             NavmeshQueryResult::Connected {

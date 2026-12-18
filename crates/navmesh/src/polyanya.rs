@@ -60,13 +60,23 @@ fn search_online<I: Iterator<Item = (usize, usize)>>(
     query: NavmeshQuery,
     links: impl Fn(usize) -> I,
 ) -> NavmeshSearchResult {
-    let connectivity =
-        mesh.query_with_neighbors(query, |cell| links(cell).map(|(_, neighbor)| neighbor));
+    // Unless a shared cell ends the query, BFS consumes every start cell.
+    // Retain them in mesh order without allocating for a single source.
+    let mut starts = mesh.containing_cells(query.start);
+    let first = starts.next();
+    let mut extra = Vec::new();
+    let connectivity = mesh.query_cells(
+        first
+            .into_iter()
+            .chain(starts.inspect(|&id| extra.push(id))),
+        mesh.containing_cells(query.goal),
+        |cell| links(cell).map(|(_, neighbor)| neighbor),
+    );
     search_intervals(
         mesh,
         query,
         connectivity,
-        mesh.containing_cells(query.start),
+        first.into_iter().chain(extra),
         links,
     )
 }

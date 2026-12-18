@@ -453,19 +453,25 @@ impl Navmesh {
     /// This connectivity precheck ignores the route search budget.
     #[must_use]
     pub fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
-        self.query_with_neighbors(query, |cell| self.neighbor_indices(cell))
+        self.query_cells(
+            self.containing_cells(query.start),
+            self.containing_cells(query.goal),
+            |cell| self.neighbor_indices(cell),
+        )
     }
 
-    pub(crate) fn query_with_neighbors<I: Iterator<Item = usize>>(
+    /// Both endpoint iterators must yield containing cells in mesh order.
+    pub(crate) fn query_cells<I: Iterator<Item = usize>>(
         &self,
-        query: NavmeshQuery,
+        starts: impl Iterator<Item = usize>,
+        goals: impl Iterator<Item = usize>,
         neighbors: impl Fn(usize) -> I,
     ) -> NavmeshQueryResult {
-        let mut start_cells = self.containing_cells(query.start).peekable();
+        let mut start_cells = starts.peekable();
         let Some(&start_cell) = start_cells.peek() else {
             return NavmeshQueryResult::InvalidStart;
         };
-        let mut goal_cells = self.containing_cells(query.goal).peekable();
+        let mut goal_cells = goals.peekable();
         let Some(&goal_cell) = goal_cells.peek() else {
             return NavmeshQueryResult::InvalidGoal;
         };
