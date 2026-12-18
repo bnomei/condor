@@ -522,7 +522,8 @@ struct CellWaypointEntry {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStarWaypointDatabaseStatic {
     prepared: PreparedTRAStar,
-    waypoint_database: BTreeMap<usize, Vec<CellWaypointEntry>>,
+    offsets: Vec<usize>,
+    midpoints: Vec<Point2>,
 }
 
 /// Prepared TRA* that computes midpoints on demand without cross-query retention.
@@ -966,10 +967,7 @@ impl PreparedTRAStarWaypointDatabaseStatic {
     /// Total directed midpoint entries in the eager waypoint database.
     #[must_use]
     pub fn waypoint_entry_count(&self) -> usize {
-        self.waypoint_database
-            .values()
-            .map(std::vec::Vec::len)
-            .sum()
+        self.midpoints.len()
     }
 
     /// Routes using the static waypoint database for funnel midpoint seeds.
@@ -980,45 +978,34 @@ impl PreparedTRAStarWaypointDatabaseStatic {
     }
 
     fn from_prepared(prepared: PreparedTRAStar) -> Self {
-        let mut waypoint_database = BTreeMap::new();
-
-        for cell_index in 0..prepared.navmesh().cells().len() {
-            let Some(prepared_neighbors) = prepared.neighbors(cell_index) else {
-                continue;
-            };
-
-            let mut neighbors = prepared_neighbors.to_vec();
-            neighbors.sort_unstable();
-
-            let entries = neighbors
-                .into_iter()
-                .filter_map(|neighbor| {
-                    prepared
-                        .portal_between(cell_index, neighbor)
-                        .map(|portal| CellWaypointEntry {
-                            to_cell: neighbor,
-                            waypoint: crate::algorithms::channel_search::portal_midpoint(&portal),
-                        })
-                })
-                .collect::<Vec<_>>();
-
-            if !entries.is_empty() {
-                waypoint_database.insert(cell_index, entries);
-            }
+        let mut offsets = Vec::with_capacity(prepared.navmesh().cells().len());
+        let mut midpoints = Vec::with_capacity(2 * prepared.navmesh().portals().len());
+        for cell in 0..prepared.navmesh().cells().len() {
+            offsets.push(midpoints.len());
+            midpoints.extend(
+                prepared
+                    .portals_from(cell)
+                    .expect("indexed cell")
+                    .iter()
+                    .map(crate::algorithms::channel_search::portal_midpoint),
+            );
         }
 
         Self {
             prepared,
-            waypoint_database,
+            offsets,
+            midpoints,
         }
     }
 
     fn lookup_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
-        self.waypoint_database.get(&from_cell).and_then(|entries| {
-            entries
-                .iter()
-                .find_map(|entry| (entry.to_cell == to_cell).then_some(entry.waypoint))
-        })
+        // Match corridor materialization: the first portal wins for parallel openings.
+        let index = self
+            .prepared
+            .neighbors(from_cell)?
+            .iter()
+            .position(|&neighbor| neighbor == to_cell)?;
+        Some(self.midpoints[self.offsets[from_cell] + index])
     }
 
     fn midpoint_seed_from_waypoint_database(

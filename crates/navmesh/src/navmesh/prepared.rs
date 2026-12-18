@@ -22,7 +22,7 @@
 //! preparation is indexed neighbor and portal access for corridor search and
 //! prepared pathfinders, plus a stable builder `name()` for reports.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::VecDeque;
 
 use crate::navmesh::{NavmeshValidationError, corridor::NavmeshCorridor};
 use crate::{Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2};
@@ -151,8 +151,8 @@ pub enum PreparedNavmeshBuildError {
 
 /// Starter builder that indexes neighbors and portals from a static navmesh.
 ///
-/// Clones the mesh, validates it, and builds per-cell neighbor/portal tables plus a
-/// bidirectional portal lookup. No hierarchical or algorithm-specific caches.
+/// Validates and clones the mesh. Neighbor and portal rows share the same
+/// order so a neighbor's position also identifies the corresponding portal.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StaticPreparedNavmeshBuilder;
 
@@ -170,7 +170,6 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
 
         let mut neighbors = vec![Vec::new(); navmesh.cells().len()];
         let mut portals_from = vec![Vec::new(); navmesh.cells().len()];
-        let mut portal_lookup = BTreeMap::new();
 
         for &portal in navmesh.portals() {
             neighbors[portal.left_cell].push(portal.right_cell);
@@ -178,21 +177,12 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
 
             portals_from[portal.left_cell].push(portal);
             portals_from[portal.right_cell].push(portal);
-
-            // First portal in navmesh order wins for duplicate cell pairs.
-            portal_lookup
-                .entry((portal.left_cell, portal.right_cell))
-                .or_insert(portal);
-            portal_lookup
-                .entry((portal.right_cell, portal.left_cell))
-                .or_insert(portal);
         }
 
         Ok(StaticPreparedNavmesh {
             navmesh: navmesh.clone(),
             neighbors,
             portals_from,
-            portal_lookup,
         })
     }
 }
@@ -206,7 +196,6 @@ pub struct StaticPreparedNavmesh {
     navmesh: Navmesh,
     neighbors: Vec<Vec<usize>>,
     portals_from: Vec<Vec<NavmeshPortal>>,
-    portal_lookup: BTreeMap<(usize, usize), NavmeshPortal>,
 }
 
 impl StaticPreparedNavmesh {
@@ -235,7 +224,16 @@ impl PreparedNavmesh for StaticPreparedNavmesh {
     }
 
     fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<NavmeshPortal> {
-        self.portal_lookup.get(&(left_cell, right_cell)).copied()
+        // Both rows follow mesh order, so the shorter one gives the same first opening.
+        let left = self.neighbors.get(left_cell)?;
+        let right = self.neighbors.get(right_cell)?;
+        let (from, row, to) = if left.len() <= right.len() {
+            (left_cell, left, right_cell)
+        } else {
+            (right_cell, right, left_cell)
+        };
+        let index = row.iter().position(|&neighbor| neighbor == to)?;
+        Some(self.portals_from[from][index])
     }
 }
 
