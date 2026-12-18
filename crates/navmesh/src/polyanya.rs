@@ -103,6 +103,7 @@ fn search_online<I: Iterator<Item = (usize, usize)>>(
         connectivity,
         starts.as_slice(),
         goals.as_slice(),
+        None,
         links,
     )
 }
@@ -113,6 +114,7 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     connectivity: NavmeshQueryResult,
     sources: &[usize],
     goals: &[usize],
+    edges: Option<&[[usize; 2]]>,
     links: impl Fn(usize) -> I,
 ) -> NavmeshSearchResult {
     let NavmeshQuery {
@@ -173,7 +175,8 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
         let node = frontier.nodes[index.slot()].0;
         if goals.binary_search(&node.cell).is_ok() {
             let points = frontier.path(index);
-            if frontier.walk_corridor(mesh, index, &points) || mesh.path_is_walkable(&points) {
+            if frontier.walk_corridor(mesh, index, &points, edges) || mesh.path_is_walkable(&points)
+            {
                 return search_found(
                     PolygonPath::from_points(points).expect("start is present"),
                     visited,
@@ -343,7 +346,13 @@ impl Frontier {
     /// bound a segment in one convex cell. A missed or ambiguous crossing is
     /// inconclusive: the general validator also handles overlaps and chains of
     /// portals meeting at a single explicit waypoint.
-    fn walk_corridor(&self, mesh: &Navmesh, index: NodeId, points: &[Point2]) -> bool {
+    fn walk_corridor(
+        &self,
+        mesh: &Navmesh,
+        index: NodeId,
+        points: &[Point2],
+        edges: Option<&[[usize; 2]]>,
+    ) -> bool {
         let mut leg = points.len() - 1;
         let mut until = 1.0;
         let mut cursor = Some(index);
@@ -373,11 +382,15 @@ impl Frontier {
                 {
                     return false;
                 }
-                let Some(exit) = mesh.cells()[before].portal_crossing(start, end, portal) else {
+                let crossing = |cell: usize| {
+                    let edge =
+                        edges.map(|rows| rows[node.portal][usize::from(cell == portal.right_cell)]);
+                    mesh.cells()[cell].portal_crossing(start, end, portal, edge)
+                };
+                let Some(exit) = crossing(before) else {
                     return false;
                 };
-                let Some(entry) = mesh.cells()[node.cell].portal_crossing(start, end, portal)
-                else {
+                let Some(entry) = crossing(node.cell) else {
                     return false;
                 };
                 if (entry - exit).abs() > EPSILON

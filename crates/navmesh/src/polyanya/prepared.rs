@@ -25,6 +25,17 @@ impl PreparedNavmeshBuilder for PolyanyaBuilder {
     fn preprocess(&self, mesh: &Navmesh) -> Result<Self::Map, PreparedNavmeshBuildError> {
         let prepared = StaticPreparedNavmeshBuilder.preprocess(mesh)?;
         let portals = PortalIndex::new(mesh);
+        let edges = mesh
+            .portals()
+            .iter()
+            .map(|portal| {
+                [portal.left_cell, portal.right_cell].map(|cell| {
+                    mesh.cells()[cell]
+                        .boundary_edge(portal.start, portal.end)
+                        .expect("validated portal")
+                })
+            })
+            .collect();
         let mut component = vec![usize::MAX; mesh.cells().len()];
         let mut pending = Vec::new();
         for root in 0..component.len() {
@@ -45,6 +56,7 @@ impl PreparedNavmeshBuilder for PolyanyaBuilder {
         Ok(PreparedPolyanya {
             prepared,
             portals,
+            edges,
             component,
             cells: BoundsTree::new(mesh.cells().iter().map(cell_bounds)),
         })
@@ -57,6 +69,8 @@ impl PreparedNavmeshBuilder for PolyanyaBuilder {
 pub struct PreparedPolyanya {
     prepared: StaticPreparedNavmesh,
     portals: PortalIndex,
+    // First vertex of each supporting edge, in left/right cell order.
+    edges: Vec<[usize; 2]>,
     component: Vec<usize>,
     cells: BoundsTree,
 }
@@ -80,6 +94,7 @@ impl PreparedPolyanya {
             self.connectivity(starts.as_slice(), goals.as_slice()),
             starts.as_slice(),
             goals.as_slice(),
+            Some(&self.edges),
             |cell| self.portals.from(cell),
         )
     }

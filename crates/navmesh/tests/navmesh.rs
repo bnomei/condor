@@ -648,6 +648,10 @@ fn polyanya_checks_partial_portals_against_their_slanted_cell_edges() {
         mesh.validate().unwrap();
         let query = NavmeshQuery::new(p(0.8, 0.58), p(2.75, 0.17));
         let result = Polyanya.search(&mesh, query).unwrap();
+        let prepared = PolyanyaBuilder.preprocess(&mesh).unwrap();
+        assert_eq!(prepared.search(query).unwrap(), result);
+        let reverse = NavmeshQuery::new(query.goal, query.start);
+        assert_eq!(prepared.search(reverse), Polyanya.search(&mesh, reverse));
         // At large scales, rounding the crossing against just the opening
         // can admit a route the cell-edge predicate rejects.
         if let Some(path) = result.path() {

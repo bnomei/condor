@@ -247,7 +247,11 @@ impl NavmeshCell {
     /// Whether both endpoints of a portal segment lie on a single cell boundary edge.
     #[must_use]
     pub fn has_boundary_segment(&self, start: Point2, end: Point2) -> bool {
-        polygon_edges(&self.vertices).any(|(edge_start, edge_end)| {
+        self.boundary_edge(start, end).is_some()
+    }
+
+    pub(crate) fn boundary_edge(&self, start: Point2, end: Point2) -> Option<usize> {
+        polygon_edges(&self.vertices).position(|(edge_start, edge_end)| {
             point_on_segment(start, edge_start, edge_end)
                 && point_on_segment(end, edge_start, edge_end)
         })
@@ -261,10 +265,11 @@ impl NavmeshCell {
         start: Point2,
         end: Point2,
         portal: &NavmeshPortal,
+        edge: Option<usize>,
     ) -> Option<f64> {
-        let (a, b) = polygon_edges(&self.vertices).find(|&(a, b)| {
-            point_on_segment(portal.start, a, b) && point_on_segment(portal.end, a, b)
-        })?;
+        let edge = edge.or_else(|| self.boundary_edge(portal.start, portal.end))?;
+        let a = self.vertices[edge];
+        let b = *self.vertices.get(edge + 1).unwrap_or(&self.vertices[0]);
         let from = orientation(a, b, start);
         let to = orientation(a, b, end);
         if from.abs() <= EPSILON
