@@ -61,6 +61,24 @@ pub struct PreparedPolyanya {
     cells: BoundsTree,
 }
 
+/// Most points have one containing cell. Only overlaps need a sorted buffer
+/// because the bounds tree visits cells in spatial order, not mesh order.
+enum EndpointCells {
+    Empty,
+    One(usize),
+    Many(Vec<usize>),
+}
+
+impl EndpointCells {
+    fn as_slice(&self) -> &[usize] {
+        match self {
+            Self::Empty => &[],
+            Self::One(cell) => std::slice::from_ref(cell),
+            Self::Many(cells) => cells,
+        }
+    }
+}
+
 impl PreparedPolyanya {
     /// Returns the builder for this snapshot type.
     #[must_use]
@@ -72,12 +90,13 @@ impl PreparedPolyanya {
     /// as [`super::Polyanya`]. Invalid endpoints and exhausted budgets return
     /// errors; disconnected endpoints return `NoPath` without any expansions.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        let starts = self.locate_cells(query.start);
+        let starts = self.endpoint_cells(query.start);
+        let goals = self.endpoint_cells(query.goal);
         search_intervals(
             self.navmesh(),
             query,
-            self.connectivity(query, &starts),
-            starts.into_iter(),
+            self.connectivity(starts.as_slice(), goals.as_slice()),
+            starts.as_slice().iter().copied(),
             |cell| self.portals.from(cell),
         )
     }
@@ -88,23 +107,30 @@ impl PreparedPolyanya {
             .filter(move |&id| self.navmesh().cells()[id].contains_point_inclusive(point))
     }
 
-    fn connectivity(&self, query: NavmeshQuery, starts: &[usize]) -> NavmeshQueryResult {
-        let Some(&start_cell) = starts.first() else {
-            return NavmeshQueryResult::InvalidStart;
+    fn endpoint_cells(&self, point: Point2) -> EndpointCells {
+        let mut cells = self.containing(point);
+        let Some(first) = cells.next() else {
+            return EndpointCells::Empty;
         };
-        let mut goals = self.containing(query.goal);
-        let Some(goal_cell) = goals.next() else {
-            return NavmeshQueryResult::InvalidGoal;
+        let Some(second) = cells.next() else {
+            return EndpointCells::One(first);
         };
-        if starts.len() > 1 || goals.next().is_some() {
+        let mut ids = vec![first, second];
+        ids.extend(cells);
+        ids.sort_unstable();
+        EndpointCells::Many(ids)
+    }
+
+    fn connectivity(&self, starts: &[usize], goals: &[usize]) -> NavmeshQueryResult {
+        let (&[start_cell], &[goal_cell]) = (starts, goals) else {
             // Component labels alone cannot recover the deterministic BFS
             // witness when either endpoint lies on multiple cells.
             return self.navmesh().query_cells(
                 starts.iter().copied(),
-                self.navmesh().containing_cells(query.goal),
+                goals.iter().copied(),
                 |cell| self.portals.from(cell).map(|(_, neighbor)| neighbor),
             );
-        }
+        };
         if self.component[start_cell] == self.component[goal_cell] {
             NavmeshQueryResult::Connected {
                 start_cell,
@@ -139,7 +165,10 @@ impl PreparedNavmesh for PreparedPolyanya {
     }
 
     fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
-        self.connectivity(query, &self.locate_cells(query.start))
+        self.connectivity(
+            self.endpoint_cells(query.start).as_slice(),
+            self.endpoint_cells(query.goal).as_slice(),
+        )
     }
 
     fn cells_connected(&self, start: usize, goal: usize) -> bool {
