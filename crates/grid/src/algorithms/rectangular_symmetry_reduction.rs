@@ -344,8 +344,20 @@ fn best_room_from(grid: &Grid, room_by_index: &[usize], origin: Point) -> (usize
 
     for y in origin.y + 1..grid.height() {
         let row = &grid.row(y)[origin.x..origin.x + min_width];
-        if let Some(wall) = row.iter().position(|&cell| cell == Cell::Blocked) {
-            min_width = wall;
+        // Test complete blocks without branching on each cell, then locate
+        // the first wall in the remaining prefix.
+        let (blocks, _) = row.as_chunks::<16>();
+        let clear = blocks
+            .iter()
+            .take_while(|block| {
+                block
+                    .iter()
+                    .fold(true, |open, &cell| open & (cell == Cell::Open))
+            })
+            .count()
+            * 16;
+        if let Some(wall) = row[clear..].iter().position(|&cell| cell == Cell::Blocked) {
+            min_width = clear + wall;
         }
         if min_width == 0 {
             break;
