@@ -176,10 +176,8 @@ fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, us
     let mut depth = 0;
     while !frontier.is_empty() && parents[goal] == Parent::Unseen {
         depth += 1;
-        next.clear();
         Parent::prepare_layer(grid, &mut parents, start.y, depth);
-        discover_layer(grid, &frontier, &mut parents, &mut next);
-        std::mem::swap(&mut frontier, &mut next);
+        discover_layer(grid, &mut frontier, &mut parents, &mut next);
     }
     (parents, depth)
 }

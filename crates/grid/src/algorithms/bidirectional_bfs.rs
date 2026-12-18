@@ -110,10 +110,8 @@ impl Pathfinder for BidirectionalBfs {
                 )
             };
             visited_nodes += frontier.len();
-            next.clear();
             Parent::prepare_layer(grid, parents, origin.y, distance / 2 + 1);
             discover_layer(grid, frontier, parents, &mut next);
-            std::mem::swap(frontier, &mut next);
 
             // Each cardinal detour adds pairs of hops to the Manhattan bound.
             distance += 1;

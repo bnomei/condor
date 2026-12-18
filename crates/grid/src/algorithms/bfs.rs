@@ -96,7 +96,6 @@ impl Pathfinder for Bfs {
                 );
             }
 
-            next.clear();
             Parent::prepare_layer(grid, &mut parents, request.start.y, path_len);
             // Only a deadline or a cap reachable in this layer needs per-node checks.
             let after_layer = visited_nodes + frontier.len();
@@ -106,17 +105,18 @@ impl Pathfinder for Bfs {
                     .max_expansions
                     .is_some_and(|limit| after_layer >= limit)
             {
+                next.clear();
                 for (offset, &current) in frontier.iter().enumerate() {
                     watch
                         .check(visited_nodes + offset + 1)
                         .map_err(crate::search::budget_error)?;
                     discover_neighbors(grid, current, &mut parents, &mut next);
                 }
+                std::mem::swap(&mut frontier, &mut next);
             } else {
-                discover_layer(grid, &frontier, &mut parents, &mut next);
+                discover_layer(grid, &mut frontier, &mut parents, &mut next);
             }
             visited_nodes = after_layer;
-            std::mem::swap(&mut frontier, &mut next);
         }
 
         crate::search::not_found(visited_nodes)
@@ -204,13 +204,21 @@ impl Parent {
 
 pub(super) fn discover_layer(
     grid: &Grid,
-    frontier: &[Point],
+    frontier: &mut Vec<Point>,
     parents: &mut [Parent],
     next: &mut Vec<Point>,
 ) {
-    for &current in frontier {
+    // In a corridor the only current cell can give its slot to its successor.
+    if let &[current] = frontier.as_slice() {
+        frontier.clear();
+        discover_neighbors(grid, current, parents, frontier);
+        return;
+    }
+    next.clear();
+    for &current in frontier.iter() {
         discover_neighbors(grid, current, parents, next);
     }
+    std::mem::swap(frontier, next);
 }
 
 // Keep the four parent probes in the layer loop, not behind a call per cell.
