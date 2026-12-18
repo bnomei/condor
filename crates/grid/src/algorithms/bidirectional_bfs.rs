@@ -7,6 +7,7 @@
 //! [`super::astar::AStar`] when cell costs vary.
 
 use super::bfs::{Parent, append_ancestors, discover_neighbors};
+use super::jps_cardinal::manhattan_distance;
 use crate::{
     grid::Grid,
     path::Path,
@@ -59,42 +60,46 @@ impl Pathfinder for BidirectionalBfs {
         parents_from_goal[goal_index] = Parent::Root;
         let mut visited_nodes = 0;
         let mut distance = 0usize;
+        let mut next_meeting_depth = manhattan_distance(request.start, request.goal);
         let watch = BudgetWatch::start(request.budget);
 
         while !start_frontier.is_empty() && !goal_frontier.is_empty() {
-            let meeting = if distance.is_multiple_of(2) {
-                expand_frontier(
-                    grid,
+            let (frontier, parents, other_parents) = if distance.is_multiple_of(2) {
+                (
                     &mut start_frontier,
-                    &mut next,
                     &mut parents_from_start,
                     &parents_from_goal,
-                    &mut visited_nodes,
                 )
             } else {
-                expand_frontier(
-                    grid,
+                (
                     &mut goal_frontier,
-                    &mut next,
                     &mut parents_from_goal,
                     &parents_from_start,
-                    &mut visited_nodes,
                 )
             };
+            visited_nodes += frontier.len();
+            next.clear();
+            for &current in frontier.iter() {
+                discover_neighbors(grid, current, parents, &mut next);
+            }
+            std::mem::swap(frontier, &mut next);
 
-            // Each completed layer adds one hop to the combined search depth.
+            // Each cardinal detour adds pairs of hops to the Manhattan bound.
             distance += 1;
-            if let Some(meeting_index) = meeting {
-                return crate::search::found(
-                    reconstruct_path(
-                        grid,
-                        &parents_from_start,
-                        &parents_from_goal,
-                        meeting_index,
-                        distance + 1,
-                    ),
-                    visited_nodes,
-                );
+            if distance == next_meeting_depth {
+                if let Some(meeting_index) = meeting_point(grid, frontier, other_parents) {
+                    return crate::search::found(
+                        reconstruct_path(
+                            grid,
+                            &parents_from_start,
+                            &parents_from_goal,
+                            meeting_index,
+                            distance + 1,
+                        ),
+                        visited_nodes,
+                    );
+                }
+                next_meeting_depth += 2;
             }
 
             if watch.has_limits()
@@ -108,23 +113,7 @@ impl Pathfinder for BidirectionalBfs {
     }
 }
 
-fn expand_frontier(
-    grid: &Grid,
-    frontier: &mut Vec<Point>,
-    next: &mut Vec<Point>,
-    parents: &mut [Parent],
-    other_parents: &[Parent],
-    visited_nodes: &mut usize,
-) -> Option<usize> {
-    // The two discovered sets are disjoint until the first meeting layer.
-    *visited_nodes += frontier.len();
-
-    next.clear();
-    for &current in frontier.iter() {
-        discover_neighbors(grid, current, parents, next);
-    }
-    std::mem::swap(frontier, next);
-
+fn meeting_point(grid: &Grid, frontier: &[Point], other_parents: &[Parent]) -> Option<usize> {
     // An already expanded opposite node would have discovered our previous
     // layer earlier. All meetings hit the same opposite layer and tie.
     frontier
@@ -168,6 +157,30 @@ mod tests {
         // The goal side encounters (0, 2) first and (2, 0) last.
         assert_eq!(result.path().unwrap().steps()[2], Point::new(2, 0));
         assert_eq!(result.stats().visited_nodes, 6);
+    }
+
+    #[test]
+    fn checks_budgets_between_possible_meetings_on_a_detour() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let grid = Grid::try_from_rows([".##.", ".##.", "...."]).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(3, 0));
+        let search = |limit| {
+            BidirectionalBfs.search(
+                &grid,
+                request.with_budget(SearchBudget::max_expansions(limit)),
+            )
+        };
+
+        // Only depths 3, 5 and 7 can meet, but depth 6 still consumes budget.
+        assert_eq!(
+            search(6).unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 6,
+                expansions: 6,
+            })
+        );
+        assert_eq!(search(7).unwrap().cost(), Some(7));
     }
 
     #[test]
