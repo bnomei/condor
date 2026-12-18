@@ -206,7 +206,25 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         }
 
         let current = grid.point_from_index(entry.index);
+        // Retracing a positive-cost ray cannot improve its parent. If the start
+        // is inside a corridor, it also scanned the far end at a lower cost.
+        // Inspection still measures all four rays.
+        let reverse = if TRACK_DIAGNOSTICS || entry.index == start_index {
+            None
+        } else {
+            let parent = parents[entry.index];
+            let horizontal = parent.abs_diff(entry.index) < grid.width();
+            Some(match (parent < entry.index, horizontal) {
+                (true, true) => Direction::Left,
+                (false, true) => Direction::Right,
+                (true, false) => Direction::Up,
+                (false, false) => Direction::Down,
+            })
+        };
         for direction in Direction::ALL {
+            if reverse == Some(direction) {
+                continue;
+            }
             if TRACK_DIAGNOSTICS {
                 diagnostics.scan_attempts += 1;
             }
@@ -610,6 +628,22 @@ mod tests {
         assert_eq!(path.start(), Point::new(0, 0));
         assert_eq!(path.goal(), Point::new(4, 4));
         assert!(path.steps().contains(&Point::new(0, 4)));
+    }
+
+    #[test]
+    fn inspection_counts_reverse_rays_that_cross_the_start() {
+        let grid = Grid::try_from_rows(["..9..", "####.", "####."]).unwrap();
+        let request = SearchRequest::new(Point::new(1, 0), Point::new(4, 2));
+        let result = JumpPointSearch.search(&grid, request).unwrap();
+        let inspection = JumpPointSearch.inspect(&grid, request);
+
+        // The cheap dead end is expanded before the elbow. Both backward
+        // scans cross the start and reach the other end of the top row.
+        assert_eq!(result.cost(), Some(13));
+        assert_eq!(result.stats().visited_nodes, 4);
+        assert_eq!(inspection.result.unwrap(), result);
+        assert_eq!(inspection.diagnostics.scan_attempts, 12);
+        assert_eq!(inspection.diagnostics.total_jump_length, 14);
     }
 
     #[test]
