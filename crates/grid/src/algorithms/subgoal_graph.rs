@@ -240,7 +240,8 @@ fn walk_direct(
 /// Walkable cells that sit at free-space corners relative to obstacles.
 fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
     let width = grid.width();
-    let mut corners = vec![false; grid.cell_count()];
+    let mut corners = vec![0u64; grid.cell_count().div_ceil(64)];
+    let mut mark = |i: usize, open: bool| corners[i / 64] |= u64::from(open) << (i % 64);
     // A corner is opposite the only wall in a 2×2 square. Only a column
     // with one blocked cell can contribute that wall.
     for y in 1..grid.height() {
@@ -254,19 +255,22 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
             let i = row * width + x;
             let open = |col: usize| (above[col] == Cell::Open) & (below[col] == Cell::Open);
             if x > 0 {
-                corners[i - 1] |= open(x - 1);
+                mark(i - 1, open(x - 1));
             }
             if x + 1 < width {
-                corners[i + 1] |= open(x + 1);
+                mark(i + 1, open(x + 1));
             }
         }
     }
-    corners
-        .into_iter()
-        .enumerate()
-        .filter(|&(_, corner)| corner)
-        .map(|(i, _)| grid.point_from_index(i))
-        .collect()
+    let count = corners.iter().map(|w| w.count_ones() as usize).sum();
+    let mut points = Vec::with_capacity(count);
+    for (index, mut word) in corners.into_iter().enumerate() {
+        while word != 0 {
+            points.push(grid.point_from_index(index * 64 + word.trailing_zeros() as usize));
+            word &= word - 1;
+        }
+    }
+    points
 }
 
 /// Finish the layer that discovers the goal so all tied corners have parents,
@@ -300,6 +304,20 @@ mod tests {
         assert_eq!(prepared.subgoal_count(), 1);
         let request = SearchRequest::new(Point::new(0, 1), Point::new(2, 1));
         assert_eq!(prepared.search(request).unwrap().stats().visited_nodes, 3);
+    }
+
+    #[test]
+    fn adjacent_corners_survive_word_boundaries_and_the_partial_last_word() {
+        let mut grid = Grid::new(66, 3).unwrap();
+        for x in [62, 65] {
+            grid.set_cell(Point::new(x, 1), Cell::Blocked).unwrap();
+        }
+        let prepared = SubgoalGraphBuilder.preprocess(&grid).unwrap();
+        assert_eq!(prepared.subgoal_count(), 6);
+        for y in [0, 2] {
+            let request = SearchRequest::new(Point::new(63, y), Point::new(64, y));
+            assert_eq!(prepared.search(request).unwrap().stats().visited_nodes, 4);
+        }
     }
 
     #[test]
