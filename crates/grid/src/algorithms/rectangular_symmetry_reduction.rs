@@ -10,7 +10,7 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 
 use super::{UNSEEN, dijkstra::Dijkstra};
 use crate::{
-    grid::Grid,
+    grid::{Cell, Grid},
     path::Path,
     point::Point,
     search::{Pathfinder, SearchRequest, SearchResult},
@@ -329,19 +329,28 @@ impl RoomDecomposition {
 }
 
 fn best_room_from(grid: &Grid, room_by_index: &[usize], origin: Point) -> (usize, usize) {
-    let mut best_width = 1;
+    // Earlier rooms start at or above this row. Any that overlap a lower
+    // row in these columns must already occupy the first row here.
+    let first = origin.y * grid.width() + origin.x;
+    let mut min_width = grid.row(origin.y)[origin.x..]
+        .iter()
+        .zip(&room_by_index[first..])
+        .take_while(|&(&cell, &room)| cell == Cell::Open && room == UNSEEN)
+        .count();
+    let mut best_width = min_width;
     let mut best_height = 1;
     let mut best_interior = 0usize;
-    let mut best_area = 1usize;
-    let mut min_width = usize::MAX;
+    let mut best_area = min_width;
 
-    for y in origin.y..grid.height() {
-        let row_width = contiguous_unassigned_width(grid, room_by_index, origin.x, y);
-        if row_width == 0 {
+    for y in origin.y + 1..grid.height() {
+        let row = &grid.row(y)[origin.x..origin.x + min_width];
+        if let Some(wall) = row.iter().position(|&cell| cell == Cell::Blocked) {
+            min_width = wall;
+        }
+        if min_width == 0 {
             break;
         }
 
-        min_width = min_width.min(row_width);
         let height = y - origin.y + 1;
         let area = min_width * height;
         let interior = interior_node_count(min_width, height);
@@ -355,31 +364,6 @@ fn best_room_from(grid: &Grid, room_by_index: &[usize], origin: Point) -> (usize
     }
 
     (best_width, best_height)
-}
-
-fn contiguous_unassigned_width(
-    grid: &Grid,
-    room_by_index: &[usize],
-    start_x: usize,
-    y: usize,
-) -> usize {
-    let mut width = 0;
-    for x in start_x..grid.width() {
-        let point = Point::new(x, y);
-        if !grid.is_walkable(point) {
-            break;
-        }
-
-        let index = grid
-            .index_of(point)
-            .expect("walkable points must exist inside the grid");
-        if room_by_index[index] != UNSEEN {
-            break;
-        }
-
-        width += 1;
-    }
-    width
 }
 
 fn interior_node_count(width: usize, height: usize) -> usize {
