@@ -257,7 +257,13 @@ impl MapfStarterPlanner {
         // Tiny searches cost less than building a distance field. Cap the
         // optional field at 4 MiB even on maps with a very large horizon.
         let mut hops = Vec::new();
-        if (64..=1 << 20).contains(&(width * height)) {
+        // In an open rectangle static distances would reproduce the same
+        // greedy moves. Go straight to the timed search in that case.
+        let xs = agent.start.x.min(agent.goal.x)..=agent.start.x.max(agent.goal.x);
+        let mut ys = agent.start.y.min(agent.goal.y)..=agent.start.y.max(agent.goal.y);
+        if (64..=1 << 20).contains(&(width * height))
+            && !ys.all(|y| xs.clone().all(|x| grid.is_walkable(Point::new(x, y))))
+        {
             // Ignore reservations to lower-bound the remaining time around walls.
             // At start discovery, any still-unseen cell on a feasible route
             // is at least as far from the goal as the start.
