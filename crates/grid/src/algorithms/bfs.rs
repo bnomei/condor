@@ -129,14 +129,14 @@ impl Pathfinder for Bfs {
                     .max_expansions
                     .is_some_and(|limit| after_layer >= limit)
             {
-                next.clear();
-                for (offset, &current) in frontier.iter().enumerate() {
-                    watch
-                        .check(visited_nodes + offset + 1)
-                        .map_err(crate::search::budget_error)?;
-                    discover_neighbors(grid, current, &mut parents, &mut next);
-                }
-                std::mem::swap(&mut frontier, &mut next);
+                discover_checked_layer(
+                    grid,
+                    &mut frontier,
+                    &mut parents,
+                    &mut next,
+                    &watch,
+                    visited_nodes,
+                )?;
             } else {
                 discover_layer(grid, &mut frontier, &mut parents, &mut next);
             }
@@ -262,6 +262,28 @@ pub(super) fn discover_layer(
         discover_neighbors(grid, current, parents, next);
     }
     std::mem::swap(frontier, next);
+}
+
+// Isolate the checked loop so the compiler can inline all four neighbor probes
+// even when the surrounding search has several fast paths.
+#[inline(never)]
+fn discover_checked_layer(
+    grid: &Grid,
+    frontier: &mut Vec<Point>,
+    parents: &mut [Parent],
+    next: &mut Vec<Point>,
+    watch: &BudgetWatch,
+    visited: usize,
+) -> Result<(), GridSearchError> {
+    next.clear();
+    for (offset, &current) in frontier.iter().enumerate() {
+        watch
+            .check(visited + offset + 1)
+            .map_err(crate::search::budget_error)?;
+        discover_neighbors(grid, current, parents, next);
+    }
+    std::mem::swap(frontier, next);
+    Ok(())
 }
 
 // Keep the four parent probes in the layer loop, not behind a call per cell.
