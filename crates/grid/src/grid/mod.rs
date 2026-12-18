@@ -504,9 +504,13 @@ impl Grid {
     /// Returns the traversal cost for an open cell, or `None` if blocked or out of bounds.
     #[must_use]
     pub fn traversal_cost(&self, point: Point) -> Option<usize> {
-        let index = self.index_of(point)?;
-        self.is_walkable(point)
-            .then_some(self.traversal_costs[index])
+        self.traversal_cost_at_index(self.index_of(point)?)
+    }
+
+    /// For searches that already have an in-bounds grid index.
+    #[inline]
+    pub(crate) fn traversal_cost_at_index(&self, index: usize) -> Option<usize> {
+        (self.cells[index] == Cell::Open).then_some(self.traversal_costs[index])
     }
 
     /// Returns whether the grid is fully open, or the first weighted open cell in row order.

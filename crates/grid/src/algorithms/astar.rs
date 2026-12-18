@@ -304,7 +304,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             if !TRACK_DIAGNOSTICS && entry.cost_so_far >= best.wrapping_sub(1) {
                 continue;
             }
-            let Some(edge_cost) = grid.traversal_cost(neighbor) else {
+            let Some(edge_cost) = grid.traversal_cost_at_index(neighbor_index) else {
                 continue;
             };
             let after_goal_discovery =

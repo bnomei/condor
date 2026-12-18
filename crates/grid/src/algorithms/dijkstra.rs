@@ -22,7 +22,7 @@ use std::{
 };
 
 use super::{
-    bfs::{Parent, append_ancestors, line_point},
+    bfs::{Parent, append_ancestors},
     jps_cardinal::{manhattan_distance, straight_path},
 };
 use crate::{
@@ -246,7 +246,7 @@ impl Pathfinder for Dijkstra {
 fn search_line(grid: &Grid, request: SearchRequest, start: usize, goal: usize) -> SearchResult {
     let watch = BudgetWatch::start(request.budget);
     let step = |cost: &mut usize, index| {
-        *cost = cost.checked_add(grid.traversal_cost(line_point(grid, index))?)?;
+        *cost = cost.checked_add(grid.traversal_cost_at_index(index)?)?;
         Some((*cost, index))
     };
     let mut lower = (0..start).rev().scan(0, step).peekable();
