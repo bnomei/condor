@@ -6,7 +6,7 @@
 //! Prefer [`super::astar::AStar`] as the general weighted default, or
 //! [`super::jps_plus::JpsPlusBuilder`] when a static map justifies preprocessing.
 
-use super::astar::AStarFrontier;
+use super::{astar::AStarFrontier, bfs::check_first_expansion, dijkstra::first_budget_check};
 use crate::{
     algorithms::jps_cardinal::{
         Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
@@ -157,6 +157,14 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         };
     }
 
+    // Inspection still records the initial push and pop on an exhausted budget.
+    if !TRACK_DIAGNOSTICS && let Err(error) = check_first_expansion(request.budget) {
+        return SearchExecution {
+            result: Err(error),
+            diagnostics,
+        };
+    }
+    let check_at = first_budget_check(request.budget);
     let initial_heuristic = manhattan_distance(request.start, request.goal);
     let mut frontier = AStarFrontier::new(start_index, initial_heuristic, grid.cell_count());
     // Zero both tables together unless their combined size exceeds Vec's
@@ -196,7 +204,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             break;
         }
 
-        if watch.has_limits()
+        if visited_nodes >= check_at
             && let Err(reason) = watch.check(visited_nodes)
         {
             return SearchExecution {
@@ -638,6 +646,27 @@ mod tests {
         assert_eq!(path.start(), Point::new(0, 0));
         assert_eq!(path.goal(), Point::new(4, 4));
         assert!(path.steps().contains(&Point::new(0, 4)));
+    }
+
+    #[test]
+    fn inspection_counts_the_start_before_the_first_expansion_limit() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+
+        let grid = Grid::new(8, 1).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(7, 0))
+            .with_budget(SearchBudget::max_expansions(1));
+        let inspection = JumpPointSearch.inspect(&grid, request);
+        assert_eq!(inspection.result, JumpPointSearch.search(&grid, request));
+        assert_eq!(
+            inspection.result.unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 1,
+                expansions: 1,
+            })
+        );
+        assert_eq!(inspection.diagnostics.frontier_pushes, 1);
+        assert_eq!(inspection.diagnostics.frontier_pops, 1);
+        assert_eq!(inspection.diagnostics.scan_attempts, 0);
     }
 
     #[test]
