@@ -7,7 +7,7 @@
 //! [`crate::flow_field`] when agents merely share a goal and do not need collision
 //! resolution. The harness owns corpus and conformance evidence for this lane.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use serde::Deserialize;
 
@@ -195,30 +195,55 @@ impl MapfStarterPlanner {
         if distance > self.max_timesteps || reservations.held_from.contains_key(&agent.goal) {
             return Err(no_path());
         }
-        if let Some(path) = preferred_shortest_path(&problem.grid, agent, reservations, distance) {
+        let grid = &problem.grid;
+        if let Some(path) = preferred_shortest_path(grid, agent, reservations, |p| {
+            manhattan_distance(p, agent.goal)
+        }) {
             return Ok(path);
         }
 
+        // No move within this horizon can leave the square around the start.
+        let left = agent.start.x.saturating_sub(self.max_timesteps);
+        let top = agent.start.y.saturating_sub(self.max_timesteps);
+        let width = grid.width().min(agent.start.x + self.max_timesteps + 1) - left;
+        let height = grid.height().min(agent.start.y + self.max_timesteps + 1) - top;
+        let slot = |p: Point| (p.y - top) * width + (p.x - left);
+        // Tiny searches cost less than building a distance field. Cap the
+        // optional field at 4 MiB even on maps with a very large horizon.
+        let mut hops = Vec::new();
+        if (64..=1 << 20).contains(&(width * height)) {
+            // Ignore reservations to lower-bound the remaining time around walls.
+            // At start discovery, any still-unseen cell on a feasible route
+            // is at least as far from the goal as the start.
+            hops = vec![u32::MAX; width * height];
+            hops[slot(agent.goal)] = 0;
+            let mut queue = VecDeque::from([agent.goal]);
+            while hops[slot(agent.start)] == u32::MAX {
+                let point = queue.pop_front().ok_or_else(no_path)?;
+                let next_hops = hops[slot(point)] + 1;
+                grid.for_each_neighbor4(point, |next, _| {
+                    if manhattan_distance(agent.start, next) + next_hops as usize
+                        <= self.max_timesteps
+                        && hops[slot(next)] == u32::MAX
+                    {
+                        hops[slot(next)] = next_hops;
+                        queue.push_back(next);
+                    }
+                });
+            }
+            if let Some(path) =
+                preferred_shortest_path(grid, agent, reservations, |p| hops[slot(p)] as usize)
+            {
+                return Ok(path);
+            }
+        }
+        let lower_bound = hops.get(slot(agent.start)).copied().unwrap_or_default();
         // Each breadth-first layer is one timestep. Append the next layer in
         // move order and keep earlier entries as stable parent links.
         let mut states = vec![SearchNode {
             point: agent.start,
             parent: 0,
         }];
-        // No move within this horizon can leave the square around the start.
-        let left = agent.start.x.saturating_sub(self.max_timesteps);
-        let top = agent.start.y.saturating_sub(self.max_timesteps);
-        let width = problem
-            .grid
-            .width()
-            .min(agent.start.x + self.max_timesteps + 1)
-            - left;
-        let height = problem
-            .grid
-            .height()
-            .min(agent.start.y + self.max_timesteps + 1)
-            - top;
-        let slot = |p: Point| (p.y - top) * width + (p.x - left);
         let mut seen = vec![false; width * height];
         seen[slot(agent.start)] = true;
         let mut first = 0;
@@ -246,9 +271,10 @@ impl MapfStarterPlanner {
                 let remaining = self.max_timesteps - timestep - 1;
                 let begin = states.len();
                 let mut enqueue = |next| {
-                    // A cardinal move can close at most one unit of distance.
-                    if manhattan_distance(next, agent.goal) <= remaining
-                        && !seen[slot(next)]
+                    if !seen[slot(next)]
+                        && (lower_bound as usize <= remaining
+                            || hops[slot(next)] as usize <= remaining)
+                        && manhattan_distance(next, agent.goal) <= remaining
                         && reservations.transition_allowed(timestep, point, next)
                     {
                         seen[slot(next)] = true;
@@ -259,9 +285,7 @@ impl MapfStarterPlanner {
                     }
                 };
                 enqueue(point); // Wait in place.
-                problem
-                    .grid
-                    .for_each_neighbor4(point, |next, _| enqueue(next));
+                grid.for_each_neighbor4(point, |next, _| enqueue(next));
                 // Sort only siblings so earlier parents retain priority.
                 states[begin..].sort_unstable_by_key(|node| {
                     (manhattan_distance(node.point, agent.goal), node.point)
@@ -588,15 +612,15 @@ impl ReservationTable {
     }
 }
 
-// A route that always takes the first legal distance-reducing move is the
-// first path in each BFS layer. If it reaches a safe goal in Manhattan time,
-// no other path can arrive earlier or win the tie.
+// Only moves reducing the lower bound by one can attain it. Among those,
+// keep the timed BFS sibling order, even if a wall forces a step away.
 fn preferred_shortest_path(
     grid: &Grid,
     agent: &MapfAgent,
     reservations: &ReservationTable,
-    distance: usize,
+    remaining: impl Fn(Point) -> usize,
 ) -> Option<Vec<Point>> {
+    let distance = remaining(agent.start);
     if reservations.has_departure_from(distance, agent.goal) {
         return None;
     }
@@ -606,14 +630,15 @@ fn preferred_shortest_path(
     for timestep in 0..distance {
         let mut best = None;
         grid.for_each_neighbor4(point, |next, _| {
-            if manhattan_distance(next, agent.goal) < distance - timestep
-                && best.is_none_or(|prior| next < prior)
+            let key = (manhattan_distance(next, agent.goal), next);
+            if remaining(next) == distance - timestep - 1
+                && best.is_none_or(|prior| key < prior)
                 && reservations.transition_allowed(timestep, point, next)
             {
-                best = Some(next);
+                best = Some(key);
             }
         });
-        point = best?;
+        point = best?.1;
         path.push(point);
     }
     Some(path)
@@ -1053,6 +1078,35 @@ mod tests {
                 Point::new(1, 0),
                 Point::new(2, 0),
                 Point::new(2, 1),
+                goal
+            ]
+        );
+    }
+
+    #[test]
+    fn starter_planner_prefers_late_turns_on_equal_length_detours() {
+        let mut grid = Grid::new(8, 8).unwrap();
+        grid.set_cell(Point::new(4, 3), Cell::Blocked).unwrap();
+        let start = Point::new(1, 3);
+        let goal = Point::new(6, 3);
+        let problem = MapfProblem {
+            problem_id: "tied-detours".into(),
+            grid,
+            agents: vec![MapfAgent::new("alpha", start, goal)],
+            objective: MapfObjective::Makespan,
+        };
+        assert!(!MapfStarterPlanner::new(6).plan(&problem).is_solved());
+        let result = MapfStarterPlanner::new(7).plan(&problem);
+        assert_eq!(
+            result.solved_plan().unwrap().agent_paths[0].positions,
+            [
+                start,
+                Point::new(2, 3),
+                Point::new(3, 3),
+                Point::new(3, 2),
+                Point::new(4, 2),
+                Point::new(5, 2),
+                Point::new(5, 3),
                 goal
             ]
         );
