@@ -140,23 +140,23 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
 fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
     let width = grid.width();
     let mut corners = vec![false; grid.cell_count()];
-    // A corner is opposite the only wall in a 2×2 square. Slide the two
-    // columns across each row pair, reusing the previous right column.
+    // A corner is opposite the only wall in a 2×2 square. Only a column
+    // with one blocked cell can contribute that wall.
     for y in 1..grid.height() {
         let above = grid.row(y - 1);
         let below = grid.row(y);
-        let column =
-            |x: usize| (u8::from(above[x] == Cell::Open) << 1) | u8::from(below[x] == Cell::Open);
-        let mut mask = column(0);
-        for x in 1..width {
-            mask = ((mask & 3) << 2) | column(x);
-            let i = y * width + x;
-            match mask {
-                0b0111 => corners[i] = true,
-                0b1011 => corners[i - width] = true,
-                0b1101 => corners[i - 1] = true,
-                0b1110 => corners[i - width - 1] = true,
-                _ => {}
+        for x in 0..width {
+            if above[x] == below[x] {
+                continue;
+            }
+            let row = if above[x] == Cell::Open { y - 1 } else { y };
+            let i = row * width + x;
+            let open = |col: usize| (above[col] == Cell::Open) & (below[col] == Cell::Open);
+            if x > 0 {
+                corners[i - 1] |= open(x - 1);
+            }
+            if x + 1 < width {
+                corners[i + 1] |= open(x + 1);
             }
         }
     }
@@ -189,6 +189,15 @@ fn bfs_to_goal_layer(grid: &Grid, start: Point, goal: usize) -> (Vec<Parent>, us
 mod tests {
     use super::*;
     use crate::{Cell, SearchRequest};
+
+    #[test]
+    fn overlapping_corners_survive_a_solid_next_row() {
+        let grid = Grid::try_from_rows(["#.#", "...", "###"]).unwrap();
+        let prepared = SubgoalGraphBuilder.preprocess(&grid).unwrap();
+        assert_eq!(prepared.subgoal_count(), 1);
+        let request = SearchRequest::new(Point::new(0, 1), Point::new(2, 1));
+        assert_eq!(prepared.search(request).unwrap().stats().visited_nodes, 3);
+    }
 
     #[test]
     fn subgoals_at_the_goal_distance_expand_before_the_goal() {
