@@ -24,6 +24,7 @@ use std::{
 };
 
 use super::bfs::{Parent, append_ancestors};
+use super::jps_cardinal::manhattan_distance;
 use crate::{
     grid::Grid,
     path::Path,
@@ -244,8 +245,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         if let Some(goal_distances) = &goal_distance_map
             && let Some(true_remaining_cost) = goal_distances[entry.index]
         {
-            let heuristic_slack =
-                true_remaining_cost.saturating_sub(manhattan_distance(current, request.goal));
+            let heuristic_slack = true_remaining_cost.saturating_sub(entry.heuristic_cost);
             diagnostics.heuristic_slack_sum += heuristic_slack;
             if before_goal_discovery {
                 diagnostics.heuristic_slack_sum_before_goal_discovery += heuristic_slack;
@@ -294,7 +294,9 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             };
         }
 
-        for (neighbor, backstep) in ordered_neighbors4::<TRACK_DIAGNOSTICS>(current, request.goal) {
+        for (neighbor, backstep, closer) in
+            ordered_neighbors4::<TRACK_DIAGNOSTICS>(current, request.goal)
+        {
             let Some(neighbor_index) = grid.index_of(neighbor) else {
                 continue;
             };
@@ -326,7 +328,13 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                 continue;
             }
 
-            let heuristic_cost = manhattan_distance(neighbor, request.goal);
+            // Only non-goal cells expand. A cardinal step changes their
+            // Manhattan distance by exactly one, regardless of its price.
+            let heuristic_cost = if closer {
+                entry.heuristic_cost - 1
+            } else {
+                entry.heuristic_cost + 1
+            };
 
             best_costs[neighbor_index] = next_cost;
             parents[neighbor_index] = backstep;
@@ -353,8 +361,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                         if let Some(goal_distances) = &goal_distance_map
                             && let Some(true_remaining_cost) = goal_distances[neighbor_index]
                         {
-                            let slack = true_remaining_cost
-                                .saturating_sub(manhattan_distance(neighbor, request.goal));
+                            let slack = true_remaining_cost.saturating_sub(heuristic_cost);
                             diagnostics
                                 .relaxations_accepted_after_goal_discovery_first_touch_slack_sum +=
                                 slack;
@@ -670,29 +677,35 @@ fn increment_goal_cost_band(
     }
 }
 
-fn manhattan_distance(from: Point, to: Point) -> usize {
-    from.x.abs_diff(to.x) + from.y.abs_diff(to.y)
-}
-
 fn ordered_neighbors4<const TRACK_DIAGNOSTICS: bool>(
     current: Point,
     goal: Point,
-) -> [(Point, Parent); 4] {
-    // A step past zero wraps out of bounds, which traversal_cost rejects.
-    let right = (Point::new(current.x + 1, current.y), Parent::Left);
+) -> [(Point, Parent, bool); 4] {
+    // A step past zero wraps out of bounds, which index_of rejects.
+    let right = (
+        Point::new(current.x + 1, current.y),
+        Parent::Left,
+        current.x < goal.x,
+    );
     let left = (
         Point::new(current.x.wrapping_sub(1), current.y),
         Parent::Right,
+        current.x > goal.x,
     );
-    let down = (Point::new(current.x, current.y + 1), Parent::Up);
+    let down = (
+        Point::new(current.x, current.y + 1),
+        Parent::Up,
+        current.y < goal.y,
+    );
     let up = (
         Point::new(current.x, current.y.wrapping_sub(1)),
         Parent::Down,
+        current.y > goal.y,
     );
     let mut neighbors = [right, left, down, up];
     // FrontierEntry breaks ties by index. Only inspection needs the goal
     // first, so it snapshots the frontier before the other neighbors enter.
-    if TRACK_DIAGNOSTICS && let Some(i) = neighbors.iter().position(|&(p, _)| p == goal) {
+    if TRACK_DIAGNOSTICS && let Some(i) = neighbors.iter().position(|&(p, _, _)| p == goal) {
         neighbors.swap(0, i);
     }
     neighbors
