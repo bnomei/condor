@@ -22,13 +22,13 @@ use std::{
 };
 
 use super::{
-    bfs::{Parent, append_ancestors},
+    bfs::{Parent, append_ancestors, check_first_expansion},
     jps_cardinal::{manhattan_distance, straight_path},
 };
 use crate::{
     grid::Grid,
     path::Path,
-    search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
+    search::{BudgetWatch, Pathfinder, SearchBudget, SearchRequest, SearchResult},
 };
 
 /// Weighted-grid [`Pathfinder`]: uniform-priority Dijkstra.
@@ -169,6 +169,8 @@ impl Pathfinder for Dijkstra {
             return search_line(grid, request, start_index, goal_index);
         }
 
+        check_first_expansion(request.budget)?;
+        let check_at = first_budget_check(request.budget);
         let mut cost = 0usize;
         let mut index = start_index;
         let mut current = Vec::new();
@@ -194,10 +196,10 @@ impl Pathfinder for Dijkstra {
                 );
             }
 
-            if watch.has_limits()
-                && let Err(reason) = watch.check(visited_nodes)
-            {
-                return Err(crate::search::budget_error(reason));
+            if visited_nodes >= check_at {
+                watch
+                    .check(visited_nodes)
+                    .map_err(crate::search::budget_error)?;
             }
 
             // Every step from the maximum distance overflows. Otherwise unit
@@ -255,9 +257,20 @@ impl Pathfinder for Dijkstra {
     }
 }
 
+// Only deadlines can expire before the expansion limit. Keep checking them
+// after every non-goal visit, including when both limits are set.
+fn first_budget_check(budget: SearchBudget) -> usize {
+    if budget.max_duration.is_some() {
+        1
+    } else {
+        budget.max_expansions.unwrap_or(usize::MAX)
+    }
+}
+
 // Each side of the start is a single path with strictly increasing costs.
 // Merge the two scans, breaking ties toward the lower index as in the heap.
 fn search_line(grid: &Grid, request: SearchRequest, start: usize, goal: usize) -> SearchResult {
+    let check_at = first_budget_check(request.budget);
     let watch = BudgetWatch::start(request.budget);
     let step = |cost: &mut usize, index| {
         *cost = cost.checked_add(grid.traversal_cost_at_index(index)?)?;
@@ -267,7 +280,7 @@ fn search_line(grid: &Grid, request: SearchRequest, start: usize, goal: usize) -
     let mut upper = (start + 1..grid.cell_count()).scan(0, step).peekable();
     let mut visited = 1;
     loop {
-        if watch.has_limits() {
+        if visited >= check_at {
             watch.check(visited).map_err(crate::search::budget_error)?;
         }
         let next = match (lower.peek(), upper.peek()) {
@@ -455,6 +468,37 @@ mod tests {
         let overflow = Dijkstra.search(&grid, request).unwrap();
         assert!(!overflow.is_found());
         assert_eq!(overflow.stats().visited_nodes, 3);
+    }
+
+    #[test]
+    fn checks_deadlines_before_later_caps_but_after_a_binding_cap() {
+        use crate::{BudgetExhausted, GridSearchError, SearchBudget};
+        use std::time::Duration;
+
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(1, 0));
+        let expired = SearchBudget::max_duration(Duration::ZERO);
+        for height in [1, 2] {
+            let grid = Grid::new(2, height).unwrap();
+            let search = |limit| {
+                Dijkstra.search(
+                    &grid,
+                    request.with_budget(expired.with_max_expansions(limit)),
+                )
+            };
+            assert_eq!(
+                search(1).unwrap_err(),
+                GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                    limit: 1,
+                    expansions: 1,
+                })
+            );
+            assert_eq!(
+                search(2).unwrap_err(),
+                GridSearchError::BudgetExhausted(BudgetExhausted::Duration {
+                    limit: Duration::ZERO
+                })
+            );
+        }
     }
 
     #[test]

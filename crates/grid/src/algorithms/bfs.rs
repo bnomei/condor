@@ -282,8 +282,8 @@ impl Parent {
     }
 }
 
-// Once a first-layer solution is ruled out, both searches must spend one
-// expansion. A binding cap needs neither frontiers nor grid-sized parents.
+// Once the search must spend an expansion, a binding cap needs neither
+// frontiers nor grid-sized parents.
 pub(super) fn check_first_expansion(budget: SearchBudget) -> Result<(), GridSearchError> {
     if budget.max_expansions.is_some_and(|limit| limit <= 1) {
         BudgetWatch::start(budget)
