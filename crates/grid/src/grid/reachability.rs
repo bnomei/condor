@@ -49,28 +49,38 @@ impl GridReachabilityIndex {
 
             // Mark whole horizontal runs on discovery. Only overlapping columns
             // in the adjacent rows can connect two runs by a cardinal step.
-            let mark_run = |index: usize, row: usize, components: &mut [Option<u32>]| {
-                let mut left = index;
-                let mut end = index + 1;
-                while left > row && grid.cells[left - 1] == Cell::Open {
-                    left -= 1;
-                }
-                while end < row + width && grid.cells[end] == Cell::Open {
-                    end += 1;
-                }
-                components[left..end].fill(Some(id));
-                (row, left - row..end - row)
-            };
-            let mut active = Some(mark_run(seed, seed / width * width, &mut components));
+            let mark_run =
+                |left: usize, index: usize, row: usize, components: &mut [Option<u32>]| {
+                    let mut end = index + 1;
+                    while end < row + width && grid.cells[end] == Cell::Open {
+                        end += 1;
+                    }
+                    components[left..end].fill(Some(id));
+                    (row, left - row..end - row)
+                };
+            let mut active = Some(mark_run(seed, seed, seed / width * width, &mut components));
             while let Some((row, span)) = active {
                 for next in [row.wrapping_sub(width), row + width] {
                     if next >= grid.cell_count() {
                         continue;
                     }
-                    for x in span.clone() {
-                        let index = next + x;
+                    let mut index = next + span.start;
+                    while index < next + span.end {
                         if components[index].is_none() && grid.cells[index] == Cell::Open {
-                            queue.push_back(mark_run(index, next, &mut components));
+                            // Only the first column can enter a run midway. Seeds
+                            // and later runs already start at their left edge.
+                            let mut left = index;
+                            if index == next + span.start {
+                                while left > next && grid.cells[left - 1] == Cell::Open {
+                                    left -= 1;
+                                }
+                            }
+                            let run = mark_run(left, index, next, &mut components);
+                            // The first cell beyond the marked run is a wall or the row end.
+                            index = next + run.1.end + 1;
+                            queue.push_back(run);
+                        } else {
+                            index += 1;
                         }
                     }
                 }
