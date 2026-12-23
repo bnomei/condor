@@ -28,7 +28,7 @@ you use either; existing calls need no changes.
 
 Most solvers run faster with the same API and routes. Any-angle, navmesh and
 polygon searches gain the most, up to **466×** for `Anya` on a crowded grid
-[compared with 0.6.0](README.md#faster-searches-in-070). Update
+[compared with 0.6.0](https://github.com/bnomei/condor/blob/v0.7.1/README.md#faster-searches-in-070). Update
 `condor-for-games` to `0.7`; existing calls need no changes.
 
 - `Anya` and prepared any-angle grids find visible corners with exact integer
@@ -51,7 +51,7 @@ grids use less memory.
 ## 0.6.0 · 2026-12-18
 
 One-shot `Polyanya` took **32% less time** across 33 queries and **64% less**
-on five large synthetic meshes [compared with 0.5.0](README.md#polyanya-in-060).
+on five large synthetic meshes [compared with 0.5.0](https://github.com/bnomei/condor/blob/v0.7.1/README.md#polyanya-in-060).
 Existing `Polyanya.search(&mesh, query)` calls need no changes.
 
 - For repeated exact routes, call `PolyanyaBuilder.preprocess(&mesh)?` with
@@ -68,7 +68,7 @@ Existing `Polyanya.search(&mesh, query)` calls need no changes.
 ## 0.5.0 · 2026-12-18
 
 The six online grid solvers ran **4.44× to 11.16× faster** than 0.4.0 on
-the [nine-map benchmark](README.md#grid-search-speedups). All 54 paths,
+the [nine-map benchmark](https://github.com/bnomei/condor/blob/v0.7.1/README.md#grid-search-speedups). All 54 paths,
 costs and visit counts matched. Update `condor-for-games` to `0.5`.
 
 - A* and jump point search share a compact priority queue. BFS and Dijkstra
@@ -77,7 +77,7 @@ costs and visit counts matched. Update `condor-for-games` to `0.5`.
   repeated work when checking visibility, updating costs and resolving conflicts.
 - Polygon and navmesh searches reuse geometric calculations along candidate routes.
 - Native `Polyanya` keeps `f64` coordinates and distinguishes separate openings
-  between the same cells. The [L-bend query](README.md#polyanya-on-navmeshes)
+  between the same cells. The [L-bend query](https://github.com/bnomei/condor/blob/v0.7.1/README.md#polyanya-on-navmeshes)
   dropped from 23.54 µs to 0.61 µs. Removing the adapter also removed 54
   packages from the default Linux dependency graph, including `heapless`.
 - `Polyanya` now enforces expansion budgets. `visited_nodes` counts the start
