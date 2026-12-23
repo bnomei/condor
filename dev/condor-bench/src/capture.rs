@@ -9,7 +9,7 @@
 //!
 //! Reads only under `criterion_root`. Does not run `cargo bench` or write report files
 //! (report assembly is [`crate::capture_benchmark_report`]). Also builds
-//! [`capture_environment`] probe metadata (git revision, toolchain hints).
+//! `capture_environment` probe metadata (git revision, toolchain hints).
 //!
 //! # Identity contract
 //!

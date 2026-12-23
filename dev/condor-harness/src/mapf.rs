@@ -1,6 +1,6 @@
 //! MAPF starter fixture pack for multi-agent plan validation.
 //!
-//! Loads Condor-owned `fixtures/grid/mapf-conformance.toml` into [`MapfFixturePack`]: each
+//! Loads Condor-owned `fixtures/grid/mapf-conformance.toml` into `MapfFixturePack`: each
 //! fixture carries a static problem, a plan under test, an expected validity bit, and
 //! provenance. Movement model is fixed to `4-way-with-wait` at the pack contract.
 //!

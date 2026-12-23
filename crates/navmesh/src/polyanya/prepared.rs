@@ -98,6 +98,7 @@ impl PreparedPolyanya {
 
     /// Fast connectivity check for [`Self::search`], which only needs
     /// `InvalidStart`, `InvalidGoal`, `NoPath`, or whether endpoints share a cell.
+    /// Its connected pair can differ from the one [`Self::connectivity`] reports.
     fn search_connectivity(&self, starts: &[usize], goals: &[usize]) -> NavmeshQueryResult {
         if starts.is_empty() {
             return NavmeshQueryResult::InvalidStart;
@@ -151,6 +152,7 @@ impl PreparedPolyanya {
         }
     }
 
+    /// Connectivity with the same endpoint cells as [`Navmesh::query`].
     fn connectivity(&self, starts: &[usize], goals: &[usize]) -> NavmeshQueryResult {
         if let (&[start_cell], &[goal_cell]) = (starts, goals) {
             let component = self.prepared.components();

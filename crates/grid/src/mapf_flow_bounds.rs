@@ -1,9 +1,9 @@
-//! Private candidate contract: Edmonds-Karp flow bound for the MAPF family.
+//! Private candidate contract: max-flow feasibility bound for the MAPF family.
 //!
-//! **Hypothesis:** a unit-capacity max-flow over the agent→goal reachability
-//! bipartite graph gives a cheap a-priori feasibility bound — how many agents
-//! can simultaneously receive distinct reachable goals — before any expensive
-//! per-agent planning or assignment runs.
+//! **Hypothesis:** the unit-capacity max-flow from agents to reachable goals
+//! shows cheaply how many agents can receive distinct goals at the same time,
+//! before any per-agent planning or assignment runs. The value comes from
+//! counting starts and goals per connected component; no flow network is built.
 //!
 //! **Non-negotiable behavior:** the bound equals the maximum bipartite
 //! matching size under 4-connected reachability; it is an upper bound on
@@ -36,6 +36,16 @@ impl MapfFlowBounds {
     pub const NAME: &str = "mapf-edmonds-karp-bound";
 
     /// Maximum number of agents that can receive distinct reachable goals.
+    ///
+    /// Repeated points count once per entry, so a goal listed twice can serve
+    /// two agents. Collisions and horizons are ignored: a full count does not
+    /// prove that a plan exists. Time and memory are linear in the grid cells
+    /// plus the endpoints.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FlowBoundError::InvalidEndpoint`] for the first unusable start,
+    /// or the first unusable goal if every start is walkable.
     pub fn max_assignable(
         &self,
         grid: &Grid,
@@ -52,9 +62,10 @@ impl MapfFlowBounds {
             return Ok(0);
         }
 
-        // 4-connected reachability is an equivalence relation, so the bipartite
-        // agent->goal graph decomposes into disjoint complete bipartite cliques
-        // whose maximum matching size is identically sum_c min(a_c, g_c).
+        // Within a 4-connected component every agent reaches every goal; across
+        // components none does. The maximum matching is therefore the sum of
+        // min(agents, goals) per component. Only components with a start get a
+        // label, so a goal on label zero is unreachable and does not count.
         let mut comp = vec![0u32; grid.cell_count()];
         let mut start_counts: Vec<usize> = Vec::new();
         let mut queue: VecDeque<(Point, usize)> = VecDeque::new();

@@ -8,6 +8,8 @@
 use super::{Cell, Grid};
 use crate::Point;
 
+/// Maximal horizontal run of open cells in columns `start..end`. Its position
+/// in row-major order is also its union-find node.
 #[derive(Clone, Copy)]
 struct OpenRun {
     row_offset: usize,
@@ -54,6 +56,10 @@ impl GridReachabilityIndex {
     ///
     /// IDs belong to this snapshot. Changing entry costs preserves connectivity;
     /// changing walkability requires a rebuild. Blocked cells have no component.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the grid has more horizontal runs of open cells than `u32` can number.
     #[must_use]
     pub fn from_grid(grid: &Grid) -> Self {
         let width = grid.width();
@@ -119,7 +125,8 @@ impl GridReachabilityIndex {
             }
             let curr_end = runs.len();
 
-            // Merge overlapping runs between row `y - 1` and row `y`.
+            // Runs in adjacent rows connect only through a shared column. Both
+            // rows are sorted, so advance whichever run ends first.
             let mut pi = prev_start;
             let mut ci = curr_start;
             while pi < prev_end && ci < curr_end {
@@ -146,8 +153,9 @@ impl GridReachabilityIndex {
         }
 
         // Every union links the larger root to the smaller root, so `parent[i] <= i`
-        // and each component's root is its minimum-index run. A single forward pass
-        // assigns canonical row-major IDs (`1..=component_count`) and fills output.
+        // and each component's root is its minimum-index run. One forward pass can
+        // therefore replace each parent with its stored label (`id + 1`), numbering
+        // components by their first cell in row-major order.
         let mut components = vec![0u32; cell_count];
         let mut component_count = 0u32;
         for (i, run) in runs.iter().enumerate() {

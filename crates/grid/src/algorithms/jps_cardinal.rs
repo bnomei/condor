@@ -1,16 +1,18 @@
 //! Shared 4-way Jump Point Search primitives for online JPS and JPS+.
 //!
 //! Not a public solver entrypoint. Classifies free cells (corridor / branch / elbow /
-//! dead-end), steps along cardinal rays, and materializes jump edges for
+//! dead-end), steps along cardinal rays, and expands jump parents into cell paths for
 //! [`super::jump_point_search`] and [`super::jps_plus`].
 //!
-//! A cell's neighbors determine its role independently of traversal costs. The
-//! solver prices each ray during search. Reconstruction expands the winning
-//! rays into cardinal steps without replacing their settled cost with hop count.
+//! A cell's neighbors determine its role independently of traversal costs. Online
+//! JPS prices each ray during search, JPS+ during preprocessing. Reconstruction
+//! expands the winning rays into cardinal steps without replacing their settled
+//! cost with hop count.
 
 use crate::{Grid, Path, Point};
 
-/// Cardinal scan axis for 4-connected jump rays.
+/// Cardinal scan axis for 4-connected jump rays. The discriminant is the
+/// direction's slot in a JPS+ jump table row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Direction {
     Left,
@@ -26,8 +28,9 @@ impl Direction {
 
 /// Free-space role of a walkable cell from its 4-connected neighbor mask.
 ///
-/// Used to decide whether a ray must stop (branch / elbow / dead-end / goal) versus
-/// continue through a straight corridor. Geometry-only: ignores `traversal_cost`.
+/// Every kind except a straight corridor is a jump stop. Ray scans and the JPS+
+/// builder test this inline. The enum labels stops for inspection and tells JPS+
+/// whether a goal can lie between two stops. Geometry-only: ignores `traversal_cost`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PointKind {
     /// Exactly two opposite open neighbors (horizontal or vertical corridor).
@@ -120,7 +123,7 @@ pub(crate) fn reconstruct_jump_path(
     )
 }
 
-/// Expands jump-parent indices supplied by `parent_of` into a dense cell path.
+/// Like `reconstruct_jump_path`, for packed state tables with no separate parent slice.
 pub(crate) fn reconstruct_jump_path_by(
     grid: &Grid,
     mut parent_of: impl FnMut(usize) -> usize,

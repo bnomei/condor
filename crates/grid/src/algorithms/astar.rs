@@ -189,6 +189,10 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         .checked_shr(2 * cell_bits)
         .unwrap_or(0)
         .min((usize::MAX - 1) as u64) as usize;
+    // A path enters each cell at most once, so `max_g` bounds every cost. If it
+    // fits the 29 cost bits of a packed state, and the estimate fits its heap
+    // key, `search_fast` needs no overflow checks. Inspection and all other
+    // grids use the full-width tables below.
     if !TRACK_DIAGNOSTICS
         && cell_count <= u32::MAX as usize
         && let Some(max_g) = (cell_count as u64).checked_mul(grid.max_assigned_cost() as u64)
@@ -467,9 +471,12 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 }
 
-/// Priority queue shared by A*, cardinal JPS and JPS+.
+/// Priority queue for A*, cardinal JPS and JPS+ searches that need full-width
+/// costs or diagnostics. Their compact searches use a plain `u64` heap instead.
 ///
-/// All representations follow `FrontierEntry` order. The preferred slot holds
+/// `compact` takes estimates up to `max_compact_estimate`, `packed` larger ones
+/// on grids whose indices fit `u32`, and `full` the rest, including saturated
+/// estimates. All three follow `FrontierEntry` order. The preferred slot holds
 /// the next pop when a successor outranks the queue, and counts toward its size.
 pub(super) struct AStarFrontier {
     compact: BinaryHeap<Reverse<u64>>,
@@ -625,12 +632,18 @@ impl PartialOrd for FrontierEntry {
     }
 }
 
+// Low three bits of a packed state: the direction from a cell to its parent.
 const TAG_ROOT: u32 = 1;
 const TAG_LEFT: u32 = 2;
 const TAG_RIGHT: u32 = 3;
 const TAG_UP: u32 = 4;
 const TAG_DOWN: u32 = 5;
 
+/// A* with one `u32` state per cell. Heap keys hold the estimate, heuristic and
+/// cell index from high to low bits, the last two in `cell_bits` each. This
+/// ranks cells like `FrontierEntry`, so both searches expand the same sequence.
+///
+/// The caller must prove that every cost and estimate fits.
 fn search_fast<const UNIT_COST: bool>(
     grid: &Grid,
     request: SearchRequest,
@@ -648,6 +661,8 @@ fn search_fast<const UNIT_COST: bool>(
     let shift1 = cell_bits;
     let shift2 = 2 * cell_bits;
     let mask = (1u64 << cell_bits) - 1;
+    // With `ceil(2^64 / width)`, the high half of a product is the exact row
+    // of any `u32` index. Zero selects ordinary arithmetic.
     let recip = if width >= 2 && width <= u32::MAX as usize {
         (1u128 << 64).div_ceil(width as u128) as u64
     } else {
@@ -655,17 +670,19 @@ fn search_fast<const UNIT_COST: bool>(
     };
 
     let mut heap: BinaryHeap<Reverse<u64>> = BinaryHeap::new();
-    // Keep the preferred next pop unpacked to avoid bit-packing/unpacking on every
-    // monotonic step; `pref_idx == usize::MAX` marks the slot empty.
+    // The preferred slot holds the next pop outside the heap, unless `pref_idx`
+    // is `usize::MAX`. Only a unit step toward the goal keeps the estimate. Its
+    // heuristic is lower than that of every tied heap entry, so it ranks first,
+    // and two such steps differ only by index.
     let mut pref_idx = start_index;
     let mut pref_g = 0usize;
     let mut pref_h = initial_heuristic;
     let mut pref_f = initial_heuristic;
 
-    // Single 4-byte slot per cell (zero-initialized via calloc):
-    // `0` = unseen; `((cost + 1) << 3) | tag` otherwise (`tag` in 1..=5).
-    // `st.wrapping_sub(1)` maps `0 -> u32::MAX` (unseen) and keeps visited states
-    // below `((cost + 1) << 3) | 7`.
+    // A state is `((cost + 1) << 3) | tag`, or zero for an unseen cell.
+    // `st.wrapping_sub(1)` maps unseen to `u32::MAX` and keeps a seen state below
+    // `((cost + 1) << 3) | 7`. One comparison with that key then rejects every
+    // cost that does not improve the cell, and accepts any first visit.
     let mut states = vec![0u32; grid.cell_count()];
     states[start_index] = (1 << 3) | TAG_ROOT;
     let mut visited_nodes = 0usize;
@@ -718,7 +735,8 @@ fn search_fast<const UNIT_COST: bool>(
         let min_next = g + 1;
         let min_next_key = (((min_next + 1) as u32) << 3) | 7;
 
-        // Preserve `ordered_neighbors4::<false>` order: right, left, down, up.
+        // Same order as `ordered_neighbors4::<false>`: right, left, down, up.
+        // `states.get` rejects the `usize::MAX` of a neighbor outside the grid.
         let neighbors = [
             (
                 if x + 1 < width { idx + 1 } else { usize::MAX },
@@ -751,6 +769,8 @@ fn search_fast<const UNIT_COST: bool>(
                 continue;
             };
             let st_adj = st.wrapping_sub(1);
+            // Entering a cell costs at least one, so this neighbor cannot improve
+            // whatever its actual cost.
             if min_next_key >= st_adj {
                 continue;
             }

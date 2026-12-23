@@ -10,6 +10,7 @@ use crate::{
     search::{GridSearchError, SearchResult},
 };
 
+/// Stored distance of blocked cells and cells that cannot reach the goal.
 const UNREACHABLE: u32 = u32::MAX;
 
 /// Cardinal step stored in a prepared flow field cell.
@@ -83,7 +84,8 @@ impl FlowFieldBuilder {
         let mut integration = vec![UNREACHABLE; cell_count];
         let mut directions = vec![FlowDirection::None; cell_count];
         if open && u32::try_from(cell_count).is_ok() {
-            // Horizontal steps win every Manhattan tie in the neighbor order.
+            // Horizontal steps win every Manhattan tie in the neighbor order. The
+            // cell count bounds every distance, which keeps it below UNREACHABLE.
             let rows = integration.chunks_exact_mut(width);
             for (y, (costs, dirs)) in rows.zip(directions.chunks_exact_mut(width)).enumerate() {
                 let dy = y.abs_diff(goal.y);
@@ -101,6 +103,7 @@ impl FlowFieldBuilder {
         } else {
             let cells = grid.cells();
             let goal_index = goal.y * width + goal.x;
+            // Carry each cell's column with its index to detect row ends.
             let mut frontier = vec![(goal_index, goal.x)];
             let mut next_layer = Vec::new();
             let mut cost = 0u32;
@@ -111,7 +114,8 @@ impl FlowFieldBuilder {
                 let next_cost = cost.wrapping_add(1);
                 for &(idx, x) in &frontier {
                     // Choose the first descending neighbor in Left, Right, Up, Down
-                    // order, which can differ from the reverse BFS parent.
+                    // order, which can differ from the reverse BFS parent. The previous
+                    // layer is complete, so every descending neighbor has its distance.
                     let mut best_dir = FlowDirection::None;
                     let mut best_cost = cost;
 

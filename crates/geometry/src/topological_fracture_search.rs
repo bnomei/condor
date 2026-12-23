@@ -3,8 +3,9 @@
 //! # Surface
 //!
 //! Online [`crate::continuous::PolygonPathfinder`] alternative to the visibility
-//! graph: no all-pairs edge materialization. A **taut** candidate can still
-//! cross obstacles. The best-first search resolves collisions on demand:
+//! graph. It searches candidate paths instead of scene vertices. A **taut**
+//! candidate can still cross obstacles. The best-first search resolves collisions
+//! on demand:
 //!
 //! 1. Start with the straight segment from start to goal.
 //! 2. **Fracture** the first blocked segment around an obstacle. Try both
@@ -16,8 +17,9 @@
 //!
 //! **Cost model**: Euclidean length of the taut polyline. **Exactness**: same
 //! free-space contract as [`crate::visibility_graph::VisibilityGraph`]. Often
-//! cheaper on sparse pillar forests; denser all-pairs visibility graphs can
-//! still win on many pack scenes.
+//! cheaper on sparse pillar forests. The frontier can grow with the number of
+//! distinct ways around blocking obstacles, which the visibility graph does not
+//! enumerate.
 //!
 //! Use [`TopologicalFractureSearch::inspect`] for expansion counters
 //! (keep/revert); plain [`PolygonPathfinder::search`] stays lean.
@@ -36,6 +38,8 @@ use crate::spatial::{BoundsTree, ring_bounds};
 const EPSILON: f64 = 1e-9;
 const VISIBILITY_CACHE_CLEAR_THRESHOLD: usize = 4096;
 
+/// Word-at-a-time hasher for keys made of coordinate bits. It does not resist chosen
+/// keys. The maps are never iterated, so hash order cannot affect a result.
 #[derive(Default)]
 struct FastHasher(u64);
 
@@ -76,9 +80,10 @@ type FastHashSet<T> = HashSet<T, BuildHasherDefault<FastHasher>>;
 
 /// Online exact continuous pathfinder via topological fracture search.
 ///
-/// Each query owns its frontier and shortcut visibility cache. Endpoints that
-/// fail [`PolygonScene::is_walkable`] produce typed errors. A subsequent failure
-/// of [`PolygonScene::validate`], including a sealed endpoint, yields `NoPath`.
+/// Each query owns its frontier and caches; nothing persists between queries.
+/// Endpoints that fail [`PolygonScene::is_walkable`] produce typed errors. A
+/// subsequent failure of [`PolygonScene::validate`], including a sealed endpoint,
+/// yields `NoPath`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TopologicalFractureSearch;
 
@@ -91,7 +96,8 @@ pub struct TfsDiagnostics {
     pub visited_nodes: usize,
     /// Times an obstructed taut path was fractured against an obstacle.
     pub fractures: usize,
-    /// Child candidates produced by fracture (before visited-set filtering).
+    /// Child candidates produced by fracture (before visited-set filtering). A
+    /// chain of one vertex counts once per direction.
     pub children_generated: usize,
     /// Children inserted into the frontier (new taut path keys only).
     pub children_admitted: usize,
@@ -216,8 +222,8 @@ fn search_impl<const TRACK: bool>(
     }
 
     let mut parameters = Vec::new();
-    // Both endpoints passed traversability, so test the direct segment and
-    // simultaneously capture the first colliding obstacle if blocked.
+    // Both endpoints are traversable, so an interior test decides the direct segment.
+    // If it is blocked, the status also names the obstacle for the first fracture.
     let direct_status = segment_interior_collision(
         scene,
         request.start,
@@ -393,17 +399,26 @@ impl PartialOrd for FractureNode {
     }
 }
 
+// A segment status is the lowest index of a blocking obstacle or one of these two.
+// `SEG_BLOCKED_OTHER` means blocked with no obstacle to fracture: a sealed endpoint,
+// an interpolated point outside the world, or a merged walk that fails although no
+// single obstacle blocks.
 const SEG_WALKABLE: u32 = u32::MAX;
 const SEG_BLOCKED_OTHER: u32 = u32::MAX - 1;
 
+/// Scene, scratch space and caches of one query. Cached values depend only on the
+/// scene and the key's exact coordinate bits, so clearing a cache only costs work.
 struct QueryContext<'a> {
     scene: &'a PolygonScene,
+    // The endpoints are validated before the search and never tested again.
     start_key: [u64; 2],
     goal_key: [u64; 2],
     index: Option<BoundsTree>,
     obstacle_bounds: Option<Vec<WorldBounds>>,
     point_traversable: FastHashMap<[u64; 2], bool>,
+    // Off for the smallest scenes, which test each point directly.
     cache_points: bool,
+    // Segment statuses, keyed by direction.
     visibility: FastHashMap<[u64; 4], u32>,
     parameters: Vec<f64>,
 }
@@ -493,6 +508,9 @@ impl<'a> QueryContext<'a> {
     }
 }
 
+/// Returns the segment status without testing the endpoints. Every branch reports the
+/// lowest blocking index, because the fractured obstacle decides which children enter
+/// the frontier.
 fn segment_interior_collision(
     scene: &PolygonScene,
     start: Point2,
@@ -502,7 +520,8 @@ fn segment_interior_collision(
     parameters: &mut Vec<f64>,
 ) -> u32 {
     let Some(obstacle_bounds) = obstacle_bounds else {
-        // Without certified boxes only the merged walk decides walkability.
+        // Without boxes, per-obstacle tests may disagree with the merged walk. The walk
+        // decides; the obstacle scan only names a blocker.
         if scene.segment_interior_is_walkable(start, end, parameters, index) {
             return SEG_WALKABLE;
         }
@@ -605,8 +624,8 @@ fn fracture_node<const TRACK: bool>(
     let obstacle = &ctx.scene.obstacles[obstacle_index];
     let vertices = obstacle.vertices();
 
-    // Keep shortcut sets across fractures without growing without bound.
-    // Never evict while siblings share the same chain.
+    // Statuses carry over between fractures. Clearing only here bounds the cache and
+    // keeps the entries that sibling chains of one fracture share.
     if ctx.visibility.len() > VISIBILITY_CACHE_CLEAR_THRESHOLD {
         ctx.visibility.clear();
     }
@@ -635,6 +654,8 @@ fn fracture_node<const TRACK: bool>(
             exits_computed = true;
         }
         for &goal_vertex_index in exits.iter() {
+            // Both directions give the same chain of one vertex. Tracking emits it twice
+            // so that `children_generated` still counts each direction.
             if start_vertex_index == goal_vertex_index {
                 anchors.clear();
                 anchors.reserve(node.taut_path.len() + 1);
@@ -724,6 +745,8 @@ fn first_collision(ctx: &mut QueryContext<'_>, path: &[Point2]) -> Option<(usize
         if status == SEG_WALKABLE {
             continue;
         }
+        // `SEG_BLOCKED_OTHER` does not stop the scan. A chain that enters a sealed
+        // vertex continues along its sealed edge, which then reports the obstacle.
         if status < SEG_BLOCKED_OTHER {
             return Some((segment_index, status as usize));
         }

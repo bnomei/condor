@@ -19,6 +19,8 @@ use crate::{
 
 const EPSILON: f64 = 1e-9;
 
+/// Per-query state of one vertex. The parent segment of an open vertex may be
+/// blocked; `closed` means that it is legal and that the cost is final.
 #[derive(Clone, Copy)]
 struct LazyVertexState {
     g: f64,
@@ -88,6 +90,8 @@ impl AnyAnglePathfinder for LazyThetaStar {
         let mut visited_nodes = 0;
         let watch = crate::search::BudgetWatch::start(request.budget);
         let clear = clear_region(grid, start_v, goal_v, request.budget);
+        // The prefix sum scans the whole grid without a deadline check, so it is
+        // built only without a deadline and on the first vertex that needs it.
         let allow_prefix =
             request.budget.max_duration.is_none() && grid.cell_count() <= i32::MAX as usize;
         let mut prefix: Option<BlockedPrefixSum> = None;
@@ -119,6 +123,9 @@ impl AnyAnglePathfinder for LazyThetaStar {
                 continue;
             }
 
+            // Discarding a blocked parent can raise the stored cost above that of
+            // an entry still in the queue. Such an entry is not stale: it visits
+            // the vertex with the stored cost.
             let best_g = current_state.g;
             if current_entry.g_cost > best_g
                 && (current_entry.g_cost > best_g + 1e-7
@@ -128,6 +135,7 @@ impl AnyAnglePathfinder for LazyThetaStar {
                 continue;
             }
 
+            // Set when the repair has already filled `neighbor_buf` for this vertex.
             let mut neighbor_len_cached: Option<usize> = None;
             set_vertex(
                 grid,
@@ -229,6 +237,9 @@ impl AnyAnglePathfinder for LazyThetaStar {
     }
 }
 
+/// Checks the popped vertex's parent segment and replaces a blocked parent with
+/// the closed neighbor that gives the lowest cost. An infinite cost afterwards
+/// means that the vertex has no legal parent yet.
 #[allow(clippy::too_many_arguments)]
 fn set_vertex(
     grid: &Grid,
@@ -299,6 +310,8 @@ struct FrontierEntry {
 impl Eq for FrontierEntry {}
 
 impl Ord for FrontierEntry {
+    // The bits of non-negative costs sort like the costs. Equal costs compare as
+    // equal, so their pop order depends on the order of the pushes.
     #[inline(always)]
     fn cmp(&self, other: &Self) -> Ordering {
         other.f_cost.to_bits().cmp(&self.f_cost.to_bits())

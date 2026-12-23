@@ -1,8 +1,8 @@
 //! Headless `--run` mode: load LDtk, solve selected levels, emit compact JSON.
 //!
 //! Diagnostics go to stderr; the profile document is written only to stdout so
-//! callers can pipe or redirect cleanly. Selection lives in [`select`]; the
-//! stable profile schema lives in [`report`].
+//! callers can pipe or redirect cleanly. Selection lives in `select`; the
+//! stable profile schema lives in `report`.
 
 mod report;
 mod select;

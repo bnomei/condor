@@ -1,13 +1,13 @@
 //! Versioned TOML **scenario packs** for Criterion benchmark harnesses.
 //!
 //! Manifests are embedded at compile time from `fixtures/`. Each pack expands
-//! into in-memory [`Grid`] + [`SearchRequest`] pairs with a stable
-//! [`BenchmarkScenario::benchmark_id`]. Story packs and community-derived packs
+//! into in-memory `Grid` + `SearchRequest` pairs with a stable
+//! `BenchmarkScenario::benchmark_id`. Story packs and community-derived packs
 //! share this materialization path with the uniform/weighted smoke corpora.
 //!
 //! # Pack kinds
 //!
-//! | [`ScenarioPackKind`] | Fixture |
+//! | `ScenarioPackKind` | Fixture |
 //! |----------------------|---------|
 //! | `Uniform` | `fixtures/grid/baseline-benchmark.toml` |
 //! | `Weighted` | `fixtures/grid/weighted-conformance.toml` |

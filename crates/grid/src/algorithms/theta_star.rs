@@ -72,6 +72,8 @@ impl AnyAnglePathfinder for ThetaStar {
         let mut visited_nodes = 0;
         let watch = crate::search::BudgetWatch::start(request.budget);
         let clear = clear_region(grid, start_v, goal_v, request.budget);
+        // The prefix sum scans the whole grid without a deadline check, so it is
+        // built only without a deadline and after enough ray tests to justify it.
         let allow_prefix =
             request.budget.max_duration.is_none() && grid.cell_count() <= i32::MAX as usize;
         let mut prefix: Option<BlockedPrefixSum> = None;
@@ -103,6 +105,9 @@ impl AnyAnglePathfinder for ThetaStar {
             let current_idx = vertex_index(current_v, width);
             let current_state = states[current_idx];
 
+            // A pop is stale if its f cost exceeds the current one by more than
+            // 1e-9. Superseded entries within that margin still count as visits.
+            // The first two tests only avoid the square root in clear cases.
             if current_entry.g_cost > current_state.g
                 && (current_entry.g_cost > current_state.g + 1e-7
                     || current_entry.f_cost
@@ -128,6 +133,8 @@ impl AnyAnglePathfinder for ThetaStar {
             let parent_g = states[parent_idx].g;
             let parent_v = div_width.vertex_from_index(parent_idx);
             let parent_clear = clear(parent_v);
+            // One open rectangle around the parent and all neighbors proves every
+            // shortcut from this vertex.
             let all_neighbors_clear = if let Some(ref ps) = prefix {
                 let x0 = parent_v.x.min(current_v.x.saturating_sub(1)) as usize;
                 let x1 = parent_v.x.max((current_v.x + 1).min(grid_w)) as usize;
@@ -156,6 +163,8 @@ impl AnyAnglePathfinder for ThetaStar {
                     continue;
                 }
 
+                // A stored parent is already proven visible: it passed this test
+                // or is a local neighbor. Grid lines are always legal.
                 let los = if all_neighbors_clear
                     || neighbor_state.parent == parent_idx_u32
                     || (parent_clear && clear(neighbor_v))
@@ -237,12 +246,15 @@ impl AnyAnglePathfinder for ThetaStar {
     }
 }
 
-/// Shared by both Theta* variants. A finite cost has a parent in the vertex
+/// Per-query state of one vertex. A finite cost has a parent in the vertex
 /// array (stride `grid.width() + 1`); the start is its own parent.
 #[derive(Clone, Copy)]
 pub(super) struct VertexState {
     pub(super) g: f64,
     pub(super) parent: u32,
+    /// Last parent whose ray to this vertex was blocked, or [`UNSEEN_VERTEX`].
+    /// Visibility depends only on the two vertices, so the entry stays valid for
+    /// the whole query even when costs change.
     pub(super) blocked_parent: u32,
 }
 
@@ -291,7 +303,9 @@ pub(super) fn vertex_index(v: Vertex, width: usize) -> usize {
     v.y as usize * width + v.x as usize
 }
 
-/// Division-free index-to-vertex decoder for `width >= 2` using exact 64-bit reciprocal multiply.
+/// Splits a vertex index into row and column by multiplying with
+/// `ceil(2^64 / width)`. The quotient is exact for every `u32` index; larger
+/// indices use ordinary division.
 #[derive(Clone, Copy)]
 pub(super) struct FastDiv {
     width: usize,
@@ -328,7 +342,11 @@ impl FastDiv {
     }
 }
 
-/// 2D prefix sum of blocked cells for O(1) open-rectangle visibility certification.
+/// Entry `y * stride + x` counts the blocked cells in columns `0..x`, rows `0..y`.
+///
+/// An open rectangle proves that its vertices see each other. A blocked cell in
+/// it proves nothing, so the caller must still trace the ray. Callers limit grids
+/// to `i32::MAX` cells, so adding two entries cannot overflow `u32`.
 pub(super) enum BlockedPrefixSum {
     U16 { stride: usize, sum: Vec<u16> },
     U32 { stride: usize, sum: Vec<u32> },
@@ -460,6 +478,9 @@ fn open_span(
     span
 }
 
+/// Writes each neighbor with its vertex index and step cost to the front of
+/// `out` and returns their number.
+///
 /// A diagonal crosses one incident cell; a cardinal edge needs either side open.
 /// Preserve x-major order for frontier ties and Lazy Theta* parent repairs.
 #[inline(always)]
@@ -539,6 +560,8 @@ struct FrontierEntry {
 impl Eq for FrontierEntry {}
 
 impl Ord for FrontierEntry {
+    // The bits of non-negative costs sort like the costs. Equal costs compare as
+    // equal, so their pop order depends on the order of the pushes.
     #[inline(always)]
     fn cmp(&self, other: &Self) -> Ordering {
         other.f_cost.to_bits().cmp(&self.f_cost.to_bits())

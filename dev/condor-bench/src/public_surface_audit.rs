@@ -4,7 +4,7 @@
 //! capture surface Condor currently exposes, tagged by category, role, and
 //! domain. This is the uncurated inventory that feeds API curation, the
 //! benchmark scorecard, and the stability matrix — not a recommendation of
-//! what consumers should call first (see [`condor::solver_portfolio`]).
+//! what consumers should call first (see `condor::solver_portfolio`).
 //!
 //! Static catalog only. Capture example regenerates the JSON artifact listed
 //! on export-bearing rows.

@@ -118,7 +118,7 @@ mod yen_k_shortest;
 
 /// Crate-private any-angle visibility-graph oracle used by family tests.
 pub(crate) mod any_angle_visibility_graph;
-/// CSR storage and Euclidean Dijkstra kernel for any-angle visibility graphs.
+/// Visibility storage and Euclidean Dijkstra kernel for any-angle visibility graphs.
 pub(crate) mod any_angle_visibility_graph_kernel;
 
 /// Bounded A* candidate with an exact fallback.

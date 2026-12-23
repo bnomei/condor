@@ -6,14 +6,14 @@
 //!
 //! ## Geometry contracts
 //!
-//! - [`PolygonScene::is_walkable`]: a point is inside world bounds and not strictly
+//! - `PolygonScene::is_walkable`: a point is inside world bounds and not strictly
 //!   inside any obstacle interior. Obstacle boundary points (non-sealed) count
 //!   as free space.
-//! - [`PolygonScene::segment_is_walkable`]: every sample of the open segment
+//! - `PolygonScene::segment_is_walkable`: every sample of the open segment
 //!   (endpoints, edge intersections, interval midpoints) must be traversable.
 //! - **Sealed edges**: obstacle edges that lie on the world boundary are
 //!   non-traversable. Endpoints on sealed edges fail
-//!   [`PolygonScene::validate`] / `validate_source` / `validate_goal` even when
+//!   `PolygonScene::validate` / `validate_source` / `validate_goal` even when
 //!   they pass the looser point predicate used by some online checks.
 //!
 //! ## Pack validation

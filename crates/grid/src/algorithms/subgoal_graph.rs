@@ -215,6 +215,8 @@ impl PreparedGridSearch for PreparedSubgoalGraph {
 
 // A successful walk attains the Manhattan lower bound. Among such paths
 // BFS prefers horizontal steps at every fork, so it returns this exact path.
+// Every step approaches an in-bounds goal, so raw indices cannot leave the row
+// or the grid.
 fn walk_direct(
     grid: &Grid,
     mut at: Point,
@@ -256,7 +258,8 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
     let mut corners = vec![0u64; grid.cell_count().div_ceil(64)];
     let mut mark = |i: usize, open: bool| corners[i / 64] |= u64::from(open) << (i % 64);
     // A corner is opposite the only wall in a 2×2 square. Only a column
-    // with one blocked cell can contribute that wall.
+    // with one blocked cell can contribute that wall, so equal 8-cell blocks
+    // in both rows hold none.
     for y in 1..grid.height() {
         let above = grid.row(y - 1);
         let below = grid.row(y);

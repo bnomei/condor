@@ -3,7 +3,7 @@
 //! Catalogs retain logical evidence identifiers (`benchmark-report:…`, catalog ids).
 //! Capture and seed commands resolve those identifiers at the filesystem boundary,
 //! defaulting to ignored `target/condor/{reports,catalogs}` and allowing
-//! [`OUTPUT_ROOT_ENV`] (`CONDOR_EVIDENCE_OUTPUT_ROOT`) as an explicit override.
+//! `OUTPUT_ROOT_ENV` (`CONDOR_EVIDENCE_OUTPUT_ROOT`) as an explicit override.
 //!
 //! Not a catalog of what evidence exists — only path construction for writers.
 

@@ -280,19 +280,27 @@ impl GridBuilder {
 /// Shared substrate for online [`crate::Pathfinder`] algorithms (4-connected). Open cells
 /// default to unit cost; blocked cells are excluded from neighbors. Cached
 /// [`reachability::GridReachabilityIndex`] is optional and cleared on walkability edits.
+/// Equality also compares that index, so an indexed grid differs from an unindexed one.
 #[derive(Debug, Clone)]
 pub struct Grid {
     width: usize,
     height: usize,
     cells: Vec<Cell>,
+    /// Blocked cells keep their last cost here until they reopen.
     traversal_costs: Vec<usize>,
     reachability: Option<reachability::GridReachabilityIndex>,
+    /// Exact after every edit.
     blocked_count: usize,
+    /// Open cells whose cost is not one. Exact after every edit; a weighted
+    /// cell leaves the count while it is blocked.
     weighted_open_count: usize,
+    /// Largest cost ever assigned. Edits never lower it.
     max_assigned_cost: usize,
 }
 
 impl PartialEq for Grid {
+    // Leaves out `max_assigned_cost`, which depends on edit history rather
+    // than on the current cells and costs.
     fn eq(&self, other: &Self) -> bool {
         self.width == other.width
             && self.height == other.height
@@ -420,8 +428,9 @@ impl Grid {
 
     /// Returns whether `start` and `goal` share a walkable 4-way component.
     ///
-    /// Without a prior [`Self::index_reachability`] call, always returns `true`
-    /// so search is not short-circuited.
+    /// Without a cached index, always returns `true` so search is not
+    /// short-circuited. Call [`Self::index_reachability`] to build one, and
+    /// again after a walkability edit drops it.
     #[must_use]
     pub fn is_reachable(&self, start: Point, goal: Point) -> bool {
         if let Some(reachability) = &self.reachability {
@@ -555,6 +564,7 @@ impl Grid {
     }
 
     /// Raw row-major traversal cost slice (`y * width + x`) for crate-internal hot loops.
+    /// Blocked cells still hold a cost, so check `cells()` before using an entry.
     #[inline(always)]
     pub(crate) fn traversal_costs(&self) -> &[usize] {
         &self.traversal_costs
@@ -572,13 +582,17 @@ impl Grid {
         self.blocked_count == 0
     }
 
-    /// Upper bound on any traversal cost assigned to this grid.
+    /// Upper bound on every stored traversal cost, including those of blocked cells.
+    ///
+    /// It can exceed the current maximum after an edit lowers a cost. Overflow
+    /// checks based on it stay safe but can reject a compact search that would fit.
     #[inline(always)]
     pub(crate) const fn max_assigned_cost(&self) -> usize {
         self.max_assigned_cost
     }
 
     /// Returns whether the grid is fully open, or the first weighted open cell in row order.
+    /// Scans cells only when a weighted open cell exists.
     pub(crate) fn check_unit_costs_and_open(&self) -> Result<bool, (Point, usize)> {
         if self.weighted_open_count == 0 {
             return Ok(self.blocked_count == 0);
@@ -592,6 +606,8 @@ impl Grid {
     }
 
     /// Sets a positive traversal cost for a walkable cell.
+    ///
+    /// Costs do not affect connectivity, so the cached reachability index stays valid.
     ///
     /// # Errors
     ///

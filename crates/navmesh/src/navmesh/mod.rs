@@ -16,7 +16,8 @@
 //! 3. **Query connectivity or route** — [`Navmesh::query`] answers cell-graph reachability
 //!    without a geometric path; [`NavmeshPathfinder`]s produce walkable polylines.
 //! 4. **Prepared snapshots** — [`PreparedNavmeshBuilder`] clones a static mesh and indexes
-//!    adjacency for repeated neighbor/portal lookup ([`prepared`]); TRA* builders layer on this.
+//!    adjacency, cell bounds and connectivity for repeated queries ([`prepared`]); TRA*
+//!    builders layer on this.
 //! 5. **Dynamic availability** — [`DynamicNavmeshState`] overlays cell/portal enable flags.
 //!    Each update sets [`DynamicNavmeshState::prepared_stale`]; consumers
 //!    [`DynamicNavmeshState::materialize`] a static snapshot and rebuild prepared data
@@ -46,8 +47,11 @@ pub use prepared::{
     StaticPreparedNavmeshBuilder,
 };
 
-/// Interior points usually have one containing cell. Keep all matches on
-/// boundaries and overlaps in ascending mesh order without allocating for 0/1 hits.
+/// Every cell containing one query endpoint, without allocating for 0/1 hits.
+///
+/// Interior points usually have one containing cell; boundaries and overlaps
+/// have several. Searches expect ascending mesh order, so a caller that pushes
+/// in tree order must finish with [`Self::sort_if_many`].
 pub(crate) enum EndpointCells {
     Empty,
     One(usize),
@@ -81,17 +85,18 @@ impl EndpointCells {
     }
 }
 
-/// Lazily initialized cell broad-phase tree and per-cell disjointness cache for one-shot queries.
+/// Cell bounds tree and per-cell disjointness answers, kept for one query.
 pub(crate) struct LazyCellCache {
     tree: BoundsTree,
     /// `0` = unknown, `1` = interior disjoint from all other cells, `2` = may overlap.
     disjoint_cell: Vec<std::cell::Cell<u8>>,
 }
 
-/// Optional borrowed or lazily initialized cell broad-phase tree.
+/// Cell bounds tree, borrowed from a prepared mesh or built on first use.
 pub(crate) enum CellTree<'a> {
     Borrowed {
         tree: &'a BoundsTree,
+        /// No two cells anywhere in the mesh overlap.
         all_disjoint: bool,
     },
     Lazy {
@@ -114,6 +119,8 @@ impl<'a> CellTree<'a> {
         navmesh: &'a Navmesh,
     ) -> Option<&'a LazyCellCache> {
         cell.get_or_init(|| {
+            // Smaller meshes scan their cells. Without a tree no cell counts as
+            // disjoint, so a wall hit there always goes to the interval walk.
             (navmesh.cells.len() >= 16).then(|| LazyCellCache {
                 tree: BoundsTree::new(navmesh.cells.iter().map(cell_bounds)),
                 disjoint_cell: vec![std::cell::Cell::new(0); navmesh.cells.len()],
@@ -122,8 +129,10 @@ impl<'a> CellTree<'a> {
         .as_ref()
     }
 
-    /// Returns `true` only when `cell_index` is certified to have a strictly
-    /// disjoint interior from every other cell in `navmesh`.
+    /// Whether the interior of `cell_index` is known not to overlap another cell.
+    ///
+    /// `false` can also mean "not certified": a prepared mesh keeps one answer
+    /// for all cells, so a single overlap anywhere clears it for every cell.
     pub(crate) fn cell_is_disjoint(&self, navmesh: &Navmesh, cell_index: usize) -> bool {
         match self {
             Self::Borrowed { all_disjoint, .. } => *all_disjoint,
@@ -176,14 +185,15 @@ impl<'a> WalkAccel<'a> {
     }
 }
 
-/// Portal adjacency representation for a navmesh.
+/// Portals grouped by cell. Every row follows mesh portal order, so the first
+/// match agrees with a scan of [`Navmesh::portals`].
 pub(crate) enum PortalAdjacency<'a> {
-    /// Flat CSR portal lists from `StaticPreparedNavmesh`.
+    /// Portal copies owned by a [`StaticPreparedNavmesh`].
     FlatPortals {
         offsets: &'a [usize],
         portals: &'a [NavmeshPortal],
     },
-    /// Compact CSR indices into `Navmesh::portals()` built once per one-shot query.
+    /// `(portal index, neighbor cell)` rows built for one query.
     Csr {
         offsets: &'a [usize],
         entries: &'a [(usize, usize)],
@@ -200,6 +210,8 @@ pub(crate) struct OneShotWalkIndex {
 }
 
 impl OneShotWalkIndex {
+    /// Returns `None` when the mesh has fewer than 16 cells and fewer than 16
+    /// portals. Callers then scan the mesh directly.
     pub(crate) fn maybe_new(navmesh: &Navmesh) -> Option<Self> {
         let cell_count = navmesh.cells.len();
         let portal_count = navmesh.portals.len();
@@ -263,6 +275,7 @@ impl OneShotWalkIndex {
         slice.iter().map(|&(_, neighbor)| neighbor)
     }
 
+    /// First portal in mesh order joining two cells, as in corridor construction.
     pub(crate) fn portal_between(
         &self,
         navmesh: &Navmesh,
@@ -284,6 +297,7 @@ impl OneShotWalkIndex {
         })
     }
 
+    /// Uses the bounds tree only if a walk has already built it.
     pub(crate) fn locate_endpoint_cells(&self, navmesh: &Navmesh, point: Point2) -> EndpointCells {
         let mut found = EndpointCells::Empty;
         if let Some(Some(cache)) = self.cells.get() {
@@ -304,8 +318,10 @@ impl OneShotWalkIndex {
     }
 }
 
-/// Returns `true` only when two convex polygons have strictly disjoint interiors
-/// (verified conservatively via a separating edge with `1e-12` slack).
+/// Whether an edge of either convex polygon separates the two.
+///
+/// Touching polygons count as disjoint, and the test tolerates `1e-12` of signed
+/// area. A ring without area offers no separating edge of its own.
 pub(crate) fn convex_polygons_disjoint_interior(a: &[Point2], b: &[Point2]) -> bool {
     has_separating_edge(a, b) || has_separating_edge(b, a)
 }
@@ -337,10 +353,13 @@ fn has_separating_edge(poly: &[Point2], other: &[Point2]) -> bool {
     false
 }
 
+/// Bounds that hold every point [`NavmeshCell::contains_point_inclusive`] accepts.
+///
 /// Membership tolerates an orientation error, not just a coordinate error.
 /// Scaling the cell about an interior point by `1 + tolerance / min_area`
 /// relaxes every supporting half-plane by at least that much signed area.
-/// Never cull rings without a reliable interior point.
+/// A ring without a reliable interior point gets infinite bounds, so the
+/// broad phase never culls it.
 pub(crate) fn cell_bounds(cell: &NavmeshCell) -> WorldBounds {
     let ring = cell.vertices();
     if ring.len() < 3 {
@@ -626,8 +645,11 @@ impl NavmeshCell {
         edge * reach < LIMIT
     }
 
-    /// Use the cell edge in the same direction as the segment validator. A
-    /// shorter portal on that edge can round to a different crossing point.
+    /// Segment parameter where `start -> end` properly crosses `portal`.
+    ///
+    /// Intersects the cell edge that supports the portal, in the same direction
+    /// as the segment validator. A shorter portal on that edge can round to a
+    /// different crossing point. `edge` skips the lookup of that edge.
     pub(crate) fn portal_crossing(
         &self,
         start: Point2,
@@ -933,6 +955,10 @@ impl Navmesh {
         self.segment_is_walkable_with_hints(start, end, None, None, accel, parameters)
     }
 
+    /// [`Self::segment_is_walkable`] with an optional index and endpoint hints.
+    ///
+    /// Each hint names a cell likely to contain that endpoint. It is checked
+    /// before use, so a wrong hint only costs the lookup it should have saved.
     pub(crate) fn segment_is_walkable_with_hints(
         &self,
         start: Point2,
@@ -983,6 +1009,11 @@ impl Navmesh {
         self.walkable_between_endpoints_with(start, end, accel, parameters)
     }
 
+    /// Picks the cell the segment runs into just after `start`.
+    ///
+    /// A start on a shared edge or corner lies in several cells, and a march from
+    /// one the segment leaves at once settles nothing. Portal neighbors of
+    /// `start_cell` come first, then any other cell around `start`.
     fn choose_march_start(
         &self,
         start: Point2,
@@ -1026,11 +1057,15 @@ impl Navmesh {
             .unwrap_or(start_cell)
     }
 
-    /// Cell-to-cell portal-marching certification of walkability and wall hits.
-    /// Returns `Walkable(last_cell)` when a clean chain of interior portal crossings reaches `end`;
-    /// `Blocked` when the ray exits a certified interior-disjoint cell cleanly through
-    /// a non-portal boundary edge; or `Indeterminate` on any grazing, vertex,
-    /// overlapping-cell or rounding ambiguity so the caller falls back to the walk.
+    /// Follows a segment from cell to cell through portals, to settle walkability
+    /// without the interval walk where the answer is clear.
+    ///
+    /// `Walkable` needs a chain of clean portal crossings that ends in a cell
+    /// containing `end`. `Blocked` needs a clean exit through a wall: the cell
+    /// overlaps no other cell, no portal is near the exit, and no other cell
+    /// contains the segment just before it. Anything less certain, such as a
+    /// touched corner, a run along a portal or coordinates too large for exact
+    /// crossings, is `Indeterminate`.
     fn march_portals_walkable(
         &self,
         start: Point2,
@@ -1047,6 +1082,7 @@ impl Navmesh {
         let mut cur = start_cell;
         let mut prev_cell = usize::MAX;
         let mut t_prev = 0.0_f64;
+        // Limits the work lost when a long march still ends in the interval walk.
         let max_steps = self.cells.len().min(256);
 
         for _ in 0..max_steps {
@@ -1161,9 +1197,10 @@ impl Navmesh {
                 continue;
             }
 
-            // No clean portal exit from `cur`. If `cur` has disjoint interior from all
-            // other cells and the segment exits `cur` cleanly through a non-portal edge
-            // away from vertices and portals, certify the segment as blocked.
+            // No clean portal exit from `cur`, so the segment may hit a wall. These
+            // margins are far wider than `EPSILON`: the segment must run inside
+            // `cur`, leave before `end` through one edge rather than a corner, and
+            // meet that edge at more than a grazing angle.
             if bounded
                 && let Some((t_enter, t_exit, t_second_exit, exit_neg_denom, exit_edge_len)) =
                     cyrus_beck_exit(self.cells[cur].vertices(), start, dx, dy, t_prev)
@@ -1209,6 +1246,8 @@ impl Navmesh {
         MarchOutcome::Indeterminate
     }
 
+    /// Any cell containing `point`. With a tree this need not be the lowest index;
+    /// use [`Self::locate_point_with`] where the choice of cell matters.
     fn locate_any_cell_with(&self, point: Point2, accel: Option<&WalkAccel<'_>>) -> Option<usize> {
         if let Some(tree) = accel.and_then(WalkAccel::tree) {
             tree.overlapping(WorldBounds::new(point, point))
@@ -1245,6 +1284,8 @@ impl Navmesh {
         }
     }
 
+    /// The interval walk that defines [`Self::segment_is_walkable`]. Faster checks
+    /// must agree with it. Both endpoints must already lie on the mesh.
     fn walkable_between_endpoints_with(
         &self,
         start: Point2,
@@ -1258,6 +1299,8 @@ impl Navmesh {
 
         if let Some(tree) = accel.and_then(WalkAccel::tree) {
             let seg_len_sq = a_dx * a_dx + a_dy * a_dy;
+            // Edge contact tolerates signed area, so a segment shorter than one
+            // unit touches edges up to `EPSILON / length` away.
             let seg_pad = if seg_len_sq == 0.0 || !seg_len_sq.is_finite() {
                 f64::INFINITY
             } else if seg_len_sq < 1.0 {
@@ -1343,6 +1386,8 @@ impl Navmesh {
         true
     }
 
+    /// Cell containing `to` after leaving `from` at `boundary`: `from` itself, or
+    /// the first neighbor in portal order whose opening contains `boundary`.
     fn transition_cell_with(
         &self,
         from: usize,
@@ -1416,6 +1461,8 @@ impl Navmesh {
         let Some(mut cell) = self.locate_point_with(path[0], accel) else {
             return false;
         };
+        // The cell where each leg ends, tried first at the turn that follows it.
+        // Paths of up to 16 legs need no allocation.
         let mut stack_hints = [0usize; 16];
         let mut overflow_hints = Vec::new();
         let leg_count = path.len() - 1;
@@ -1715,7 +1762,7 @@ pub struct DynamicNavmeshPortalKey {
 }
 
 impl DynamicNavmeshPortalKey {
-    /// Builds a order-normalized key from the two cell ids a portal connects.
+    /// Builds an order-normalized key from the two cell ids a portal connects.
     #[must_use]
     pub fn new(left_cell_id: impl Into<String>, right_cell_id: impl Into<String>) -> Self {
         let left_cell_id = left_cell_id.into();
@@ -2200,13 +2247,26 @@ fn has_exact_edge(vertices: &[Point2], start: Point2, end: Point2) -> bool {
     false
 }
 
+/// Result of [`Navmesh::march_portals_walkable`].
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum MarchOutcome {
+    /// Holds a cell that contains the segment end.
     Walkable(usize),
     Blocked,
+    /// Proves nothing: the caller must run the interval walk.
     Indeterminate,
 }
 
+/// Clips the line through a segment against one convex cell (Cyrus-Beck).
+///
+/// Returns `(enter, exit, second_exit, exit_slope, exit_edge_length)`. The first
+/// three are segment parameters, and `enter` is at least `t_prev`. `second_exit`
+/// equals `exit` when the line leaves through a corner. Dividing `exit_slope` by
+/// the segment length and `exit_edge_length` gives the sine of the angle
+/// between the line and the exit edge.
+///
+/// Returns `None` for a ring without area, and for a line parallel to an edge
+/// that runs outside it or at most `1e-6` inside.
 fn cyrus_beck_exit(
     vertices: &[Point2],
     start: Point2,

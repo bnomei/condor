@@ -9,14 +9,16 @@
 //!
 //! # Cost and behavior
 //!
-//! [`Navmesh::query`] selects a connected pair of endpoint cells. BFS finds a
-//! corridor with the fewest portal hops between them, not necessarily the
+//! The route joins the same pair of endpoint cells as [`Navmesh::query`]. BFS
+//! finds a corridor with the fewest portal hops between them, not necessarily the
 //! shortest geometric path. The [funnel](crate::navmesh::funnel) shortens the
 //! portal-midpoint seed and rejects an unwalkable result.
 //!
 //! Path cost is Euclidean length. The search budget applies to corridor BFS,
 //! not connectivity or funneling. `visited_nodes` counts dequeued cells,
 //! including the goal; a same-cell route counts as one visit.
+//!
+//! Larger meshes get a portal index that lives for one search.
 
 use std::collections::VecDeque;
 
@@ -69,6 +71,8 @@ impl NavmeshPathfinder for ChannelSearch {
                     1,
                 );
             }
+            // One BFS can settle connectivity and find the corridor. A time budget
+            // must not include the connectivity check, so it keeps both steps.
             if let (&[s], &[g]) = (starts.as_slice(), goals.as_slice())
                 && query.budget.max_duration.is_none()
             {
@@ -256,10 +260,12 @@ pub(super) fn corridor_bfs<I: Iterator<Item = usize>>(
     Ok((None, visited_nodes))
 }
 
-/// Fused connectivity + minimum-hop BFS for single-cell endpoints when no
-/// wall-clock deadline is set. Preserves the exact contract: disconnected
-/// components return `Ok(None)` even if the expansion budget would be hit,
-/// while connected components enforce `budget` identically to `corridor_bfs`.
+/// Connectivity check and [`corridor_bfs`] in one pass, for one start and one
+/// goal cell.
+///
+/// Running out of expansions does not stop the BFS. Unconnected cells return
+/// `Ok(None)` even then, and only a reached goal reports the budget error.
+/// `budget` must not set a time limit, which would include the connectivity check.
 pub(super) fn corridor_bfs_connected<I: Iterator<Item = usize>>(
     cell_count: usize,
     start_cell: usize,
@@ -319,7 +325,8 @@ pub(super) fn corridor_bfs_connected<I: Iterator<Item = usize>>(
     Ok(None)
 }
 
-/// Allocation-free corridor BFS when adjacency rows are already sorted and deduplicated.
+/// [`corridor_bfs`] for rows already sorted by cell index. Returns the same
+/// corridor and visit count.
 pub(super) fn corridor_bfs_sorted<'a>(
     cell_count: usize,
     start_cell: usize,

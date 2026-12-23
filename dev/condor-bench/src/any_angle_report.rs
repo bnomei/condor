@@ -7,9 +7,9 @@
 //!
 //! # Contract versions
 //!
-//! - [`ANY_ANGLE_V2_SCENARIO_METADATA_VERSION`] — per-scenario metadata blob.
-//! - [`ANY_ANGLE_V2_REPORT_FORMAT_VERSION`] — outer report `format_version` for v2 baseline.
-//! - [`ANY_ANGLE_V2_BASELINE_PACK_ID`] — canonical pack id gate for v2-only fields.
+//! - `ANY_ANGLE_V2_SCENARIO_METADATA_VERSION` — per-scenario metadata blob.
+//! - `ANY_ANGLE_V2_REPORT_FORMAT_VERSION` — outer report `format_version` for v2 baseline.
+//! - `ANY_ANGLE_V2_BASELINE_PACK_ID` — canonical pack id gate for v2-only fields.
 //!
 //! Does not load fixtures, resolve Criterion estimates, or write files — pure metadata.
 

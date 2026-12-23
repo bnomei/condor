@@ -129,9 +129,11 @@ impl MapfStarterPlanner {
 
     /// Builds a plan and validates it before reporting success.
     ///
-    /// Direct routes and optional wall detours use the same move order as
-    /// the time-indexed breadth-first search: among siblings, favor smaller
-    /// Manhattan distance to the goal, then [`Point`] order.
+    /// Each agent gets the earliest arrival that can hold its goal around the
+    /// routes already reserved. Direct routes, wall detours and the bitset
+    /// search all return the route that the time-indexed breadth-first search
+    /// finds first: at each step, favor smaller Manhattan distance to the goal,
+    /// then [`Point`] order.
     #[must_use]
     pub fn plan(&self, problem: &MapfProblem) -> MapfStarterPlannerResult {
         let mut reservations = ReservationTable::new(
@@ -202,6 +204,7 @@ impl MapfStarterPlanner {
             max_timesteps: self.max_timesteps,
         };
         // Even an earlier arrival cannot hold a shared goal through the horizon.
+        // A goal that earlier agents only cross is free for good from `min_hold`.
         let distance = manhattan_distance(agent.start, agent.goal);
         let min_hold = reservations.earliest_hold(agent.goal);
         if distance > self.max_timesteps
@@ -255,7 +258,7 @@ impl MapfStarterPlanner {
         }
 
         // If another agent enters the start immediately, waiting is impossible.
-        // Check for a legal exit before allocating either search.
+        // Check for a legal exit before starting a full search.
         if reservations.vertex_reserved(1, agent.start) {
             let mut can_leave = false;
             grid.for_each_neighbor4(agent.start, |next, _| {
@@ -276,9 +279,10 @@ impl MapfStarterPlanner {
         let width = grid.width().min(xs.end() + margin + 1) - left;
         let height = grid.height().min(ys.end() + margin + 1) - top;
 
-        // Bit-parallel spacetime forward+backward reachability finds the exact
-        // minimum arrival timestep and lexicographically first BFS path in one
-        // L1/L2-resident pass whenever the spacetime bitset fits within 4 MiB.
+        // Use the bitset search while one bit per cell and timestep fits in
+        // 4 MiB. Prefer the whole grid, whose walkability mask all agents share,
+        // over the window above, which still holds every route within the
+        // horizon. Larger searches continue with the timed search below.
         const MAX_BITSET_WORDS: usize = 524_288;
         let full_wpr = grid.width().div_ceil(64);
         let full_layer_words = grid.height().saturating_mul(full_wpr);
@@ -489,6 +493,19 @@ impl MapfStarterPlanner {
         }
     }
 
+    /// Finds the earliest arrival that can hold the goal, then the route to it
+    /// that the timed search would find first. Returns `None` if no arrival
+    /// fits the horizon. The window must contain every route within it.
+    ///
+    /// `reach_bits` holds one cell mask per timestep. The forward pass sets a
+    /// bit if a legal route from the start can occupy the cell at that time.
+    /// The backward pass keeps it only if a legal route continues from there to
+    /// the goal at the chosen arrival.
+    ///
+    /// Intersecting the two cannot drop a valid route, since each of its cells
+    /// passes both tests. Earlier agents' routes are fixed, so a step's legality
+    /// depends only on its two cells and timestep. Any legal prefix and suffix
+    /// that meet in a cell at the same time therefore form a legal route.
     #[allow(clippy::too_many_arguments)]
     fn plan_agent_bit_parallel(
         &self,
@@ -589,6 +606,8 @@ impl MapfStarterPlanner {
                 hold_cursor += 1;
             }
 
+            // Only these rows can be reached by `next_t` and still lead to the
+            // goal row within the horizon. All other rows stay zero.
             let rem = max_t - next_t;
             let y_lo = s_ry.saturating_sub(next_t).max(g_ry.saturating_sub(rem));
             let y_hi = (s_ry + next_t).min(g_ry + rem).min(sub_h - 1);
@@ -603,6 +622,8 @@ impl MapfStarterPlanner {
             let next_layer = &mut after[..layer_words];
             let open = scratch.open_mask.as_slice();
 
+            // Spread each cell to itself and its four neighbors. The open mask
+            // also drops bits shifted past the end of a row.
             let mut any_set = 0u64;
             if wpr == 1 {
                 for ry in y_lo..=y_hi {
@@ -661,9 +682,9 @@ impl MapfStarterPlanner {
                 }
             }
 
-            // Exact O(A) edge-swap fixup for moves u -> v at timestep t.
-            // Earlier agent is at u at t (so u is absent from cur_layer);
-            // the only illegal bit v could set in next_layer is u.
+            // An earlier agent moves u -> v at timestep t, so v -> u would swap
+            // edges. The earlier agent occupies u at t, which also rules out a
+            // wait there. Drop u unless another reached neighbor leads into it.
             if let Some(cur_moves) = reservations.moves_at.get(t) {
                 for &(u, v) in cur_moves {
                     if u == v || !in_sub(u) || !in_sub(v) {
@@ -700,9 +721,10 @@ impl MapfStarterPlanner {
 
         let t_star = t_star?;
 
-        // Backward reachability pass: intersect backward dilation with forward
-        // reachability in-place so reach_bits[t] holds exact states that can
-        // reach (goal, t_star).
+        // Walk back from the goal at t_star and overwrite each forward layer
+        // with its intersection. Rows outside the narrower backward band keep
+        // stale forward bits: `prev_lo` and `prev_hi` hide them from the next
+        // layer, and the distance test hides them from route extraction.
         scratch.back_tmp.clear();
         scratch.back_tmp.resize(layer_words, 0);
         let goal_base = t_star * layer_words;
@@ -781,9 +803,9 @@ impl MapfStarterPlanner {
                 }
             }
 
-            // Symmetric O(A) backward edge-swap fixup for moves u -> v at timestep t.
-            // Earlier agent is at v at t + 1 (so v is absent from next_back);
-            // the only illegal bit u could set in tmp is v.
+            // Mirror of the forward swap check. The earlier agent occupies v at
+            // t + 1, so a wait there is impossible and v -> u would swap edges.
+            // Drop v unless another kept neighbor leads on.
             if let Some(cur_moves) = reservations.moves_at.get(t) {
                 for &(u, v) in cur_moves {
                     if u == v || !in_sub(u) || !in_sub(v) {
@@ -827,8 +849,10 @@ impl MapfStarterPlanner {
             prev_hi = y_hi;
         }
 
-        // Zero-backtrack greedy extraction of the exact lexicographically-first
-        // path matching timed BFS tie-breaking ((manhattan(next, goal), next)).
+        // Take the smallest (distance to goal, cell) key at each step, like the
+        // timed search. Every kept cell leads to the goal, so this never needs to
+        // backtrack. The bits describe cells, not edges, so each step still
+        // checks for a swap.
         let mut path = Vec::with_capacity(t_star + 1);
         let mut cur = agent.start;
         path.push(cur);
@@ -1129,6 +1153,10 @@ pub struct MapfValidationReport {
     pub metrics: MapfPlanMetrics,
 }
 
+/// Buffers shared by the agents of one [`MapfStarterPlanner::plan`] call.
+///
+/// Each search resets what it uses, except `full_walkable`: the grid cannot
+/// change during the call. Bit masks start every row on a new word.
 #[derive(Default)]
 struct PlannerScratch {
     hops: Vec<u32>,
@@ -1138,7 +1166,9 @@ struct PlannerScratch {
     seen: Vec<bool>,
     full_walkable: Vec<u64>,
     full_walkable_ready: bool,
+    /// Walkable cells not yet held for good at the current timestep.
     open_mask: Vec<u64>,
+    /// Consecutive cell masks, one per timestep from 0 through the horizon.
     reach_bits: Vec<u64>,
     back_tmp: Vec<u64>,
     hold_order: Vec<(usize, Point)>,
@@ -1149,6 +1179,8 @@ struct SearchNode {
     parent: usize,
 }
 
+/// Arrival timestep of the agent that holds each goal cell from then on. In the
+/// dense form `u32::MAX` marks a cell that nobody holds.
 enum HeldTable {
     Dense { times: Vec<u32>, count: usize },
     Sparse(BTreeMap<usize, usize>),
@@ -1191,6 +1223,8 @@ impl HeldTable {
     }
 }
 
+/// One past the last timestep at which an earlier agent leaves or waits in each
+/// cell; zero means never. Unless the cell is held, it is free from then on.
 enum LastDeparture {
     Dense(Vec<u32>),
     Sparse(BTreeMap<usize, usize>),
@@ -1238,6 +1272,8 @@ struct ReservationTable {
     // At time t each occupied cell either has a departure at t (including a
     // wait) or a hold starting at or before t. Never reserve padded waits.
     departures: Vec<Departures>,
+    // The same departures and holds as lists, so the bitset search can apply
+    // one timestep without scanning the tables.
     moves_at: Vec<Vec<(Point, Point)>>,
     holds: Vec<(usize, Point)>,
     held_from: HeldTable,
@@ -1250,6 +1286,12 @@ fn neighbor_tag(p: Point) -> u8 {
     1 + (p.x as u8 & 3) + ((p.y as u8 & 3) << 2)
 }
 
+/// Destination tags for one timestep, keyed by the cell being left.
+///
+/// `Small` is sorted by cell; `Sparse` replaces it when cell indices exceed
+/// `u32`. On grids up to 65,536 cells a timestep becomes `Dense` at four moves
+/// while all dense timesteps fit in [`MAX_DENSE_DEPARTURE_BYTES`]. On any grid
+/// it becomes `Dense` at one move per 32 cells, regardless of that limit.
 enum Departures {
     Single(usize, u8),
     Small(Vec<(u32, u8)>),
@@ -1338,6 +1380,7 @@ impl Departures {
 
 impl ReservationTable {
     fn new(height: usize, cells: usize, agent_count: usize) -> Self {
+        // Both dense tables together use at most 4 KiB per agent, 512 KiB in all.
         let dense = agent_count > 1 && cells <= 65_536 && cells <= agent_count.saturating_mul(512);
         let (held_from, last_departure) = if dense {
             (
@@ -1666,7 +1709,9 @@ fn validate_agent_path(
 
 // A structurally valid path is nonempty, in bounds and holds its last cell.
 // On a possible collision, let the reporting passes enumerate every conflict
-// in their original order, including repeated collisions after arrival.
+// in their original order, including repeated collisions after arrival. `false`
+// can also mean that the grid exceeds the scratch budget: 16 bytes per path and
+// timestep, but at least 4 KiB and at most 256 KiB.
 fn proven_collision_free(grid: &Grid, plan: &MapfPlan, end: usize) -> bool {
     let budget = plan
         .agent_paths
@@ -2023,7 +2068,7 @@ mod tests {
         let left = Point::new(3, 3);
         let right = Point::new(4, 3);
         // Two and three moves suffice for dense storage at heights 8 and 9.
-        // At height 13 the same moves stay sparse.
+        // At height 13 the same moves stay in the sorted list.
         for height in [8, 9, 13] {
             let problem = MapfProblem {
                 problem_id: "reserved-swap".into(),

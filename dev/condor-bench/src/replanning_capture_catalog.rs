@@ -1,7 +1,7 @@
 //! Catalog of the shipped interpolated replanning capture/report surfaces.
 //!
 //! Static transparency inventory over the **found / partial / fallback** capture
-//! families for the interpolated replanning lane ([`crate::replanning`]). Each
+//! families for the interpolated replanning lane (`crate::replanning`). Each
 //! row points at a CLI capture target, pack id, and tracked evidence identifier so
 //! docs and the condor-lab TUI can browse coverage without parsing JSON.
 //!

@@ -14,6 +14,11 @@
 //! [`Polygon`] obstacles, then use its walkability predicates as the shared
 //! legality rule for online solvers and prepared maps. This module owns runtime
 //! geometry only; embedded public packs are a facade concern.
+//!
+//! One interval walk over the merged contacts of all obstacles defines segment
+//! legality. Solvers replace it with per-obstacle tests and corner pruning only
+//! while edge length times coordinate stays below `2e5`, where rounding stays
+//! within the contact tolerance.
 
 use crate::spatial::{BoundsTree, ring_bounds};
 
@@ -394,8 +399,8 @@ impl PolygonScene {
         })
     }
 
-    /// Only repeated visibility tests amortize the hierarchy. Small scenes
-    /// scan their rings directly. Keep overflow-prone geometry on that path too.
+    /// Tree for the eager reference graph in tests. Solvers get theirs from
+    /// [`Self::validate_static_and_index`].
     #[cfg(test)]
     pub(crate) fn obstacle_index(&self) -> Option<BoundsTree> {
         if self.obstacles.len() < 5 {
@@ -439,10 +444,10 @@ impl PolygonScene {
         )
     }
 
-    /// Like [`Self::segment_interior_is_walkable`], but probes `last_blocker`
-    /// first to exploit spatial coherence across rays from one origin.
-    /// Testing obstacles one at a time needs the boxes that
-    /// [`Self::validate_static_and_index`] returns only for exact crossings.
+    /// Like [`Self::segment_interior_is_walkable`], but tests obstacle `last_blocker`
+    /// first, because rays from one origin often hit the same one. The hint saves
+    /// work and never changes the answer. Per-obstacle tests need both the tree and
+    /// the boxes; if either is missing, the merged walk runs and the hint is unused.
     pub(crate) fn segment_interior_is_walkable_cached(
         &self,
         start: Point2,
@@ -482,6 +487,7 @@ impl PolygonScene {
             if flow.is_break() {
                 return false;
             }
+            // Obstacle tests also check the world bounds. Without one, do it here.
             if !hit_any {
                 let midpoint = interpolate_segment(start, end, 0.5);
                 return self.world_bounds.contains(midpoint);
@@ -505,8 +511,9 @@ impl PolygonScene {
         }
     }
 
-    /// Tests whether a single obstacle blocks any interior interval or contact
-    /// point of `[start, end]` (or carries an interpolation out of `world_bounds`).
+    /// Runs the interval walk against one obstacle. Also returns `true` when an
+    /// interpolated point leaves `world_bounds`. The endpoints themselves are not
+    /// tested; callers check them separately.
     pub(crate) fn obstacle_blocks_segment(
         &self,
         obstacle: &Polygon,
@@ -552,12 +559,15 @@ impl PolygonScene {
             if !self.world_bounds.contains(midpoint) {
                 return true;
             }
+            // With no contact between its ends, the segment is all inside or all
+            // outside. A ring on one side of the query line cannot contain it.
             if finite_direction && !(any_pos && any_neg) {
                 return false;
             }
             return obstacle.blocks_point(midpoint, Some(self.world_bounds));
         }
-        // Fast inline sort+dedup for the common 1- or 2-hit case without pdqsort.
+        // One or two hits need no general sort. They merge by the same `EPSILON` rule
+        // as the last branch, so all three produce the same parameters.
         let mut small_params = [0.0_f64; 4];
         let parameters: &[f64] = if scratch.len() == 1 {
             let t = scratch[0];
@@ -604,8 +614,8 @@ impl PolygonScene {
             return !self.world_bounds.contains(midpoint)
                 || obstacle.blocks_point(midpoint, Some(self.world_bounds));
         }
-        // Check odd intervals first: for a convex polygon crossed at [t1, t2],
-        // the interior segment lies on index 1 and rejects immediately.
+        // Check odd intervals first: a convex obstacle crossed at `t1` and `t2`
+        // blocks the interval at index 1.
         let count = parameters.len();
         for idx in (1..count - 1).step_by(2) {
             let t0 = parameters[idx];
@@ -646,10 +656,11 @@ impl PolygonScene {
         false
     }
 
-    /// Validates static scene invariants and returns a reusable broad-phase
-    /// `BoundsTree` plus padded obstacle boxes computed in a single pass.
-    /// The boxes certify per-obstacle segment tests, so they are omitted when
-    /// [`Self::crossings_are_exact`] does not hold.
+    /// Validates like [`Self::validate_static`], with the same first error, and
+    /// returns the tree and padded obstacle boxes for reuse. The tree needs at least
+    /// 5 obstacles, the boxes at least 3, and both need coordinates whose squares
+    /// stay finite. Boxes permit per-obstacle segment tests, so they are withheld when
+    /// [`Self::crossings_are_exact`] fails; the tree is still returned.
     pub(crate) fn validate_static_and_index(
         &self,
     ) -> Result<(Option<BoundsTree>, Option<Vec<WorldBounds>>), PolygonValidationError> {
@@ -685,6 +696,8 @@ impl PolygonScene {
                     }
                 }
                 if min_edge_sq > 0.0 && min_edge_sq.is_finite() {
+                    // `point_on_segment` accepts points up to `EPSILON / edge length`
+                    // off an edge, so short edges need more padding than `EPSILON`.
                     let padding = base_padding.max((2.0 * EPSILON) / min_edge_sq.sqrt());
                     if padding.is_finite() {
                         boxes.push(ring_bounds(vertices, padding));
@@ -713,6 +726,7 @@ impl PolygonScene {
                         candidates.push(right_index);
                     }
                 }
+                // Restore input order so the reported pair matches the linear scan.
                 if candidates.len() > 1 {
                     candidates.sort_unstable();
                 }
@@ -894,6 +908,8 @@ pub(crate) fn interpolate_segment(start: Point2, end: Point2, parameter: f64) ->
     )
 }
 
+// `first` and `second` are `orientation(a_start, a_end, ..)` of the edge ends. Ring
+// walks carry them from one edge to the next.
 #[allow(clippy::too_many_arguments)]
 fn append_intersection_parameters(
     a_start: Point2,
@@ -993,6 +1009,8 @@ fn validate_obstacle_disjointness(
     obstacles: &[Polygon],
     world_bounds: WorldBounds,
 ) -> Result<(), PolygonValidationError> {
+    // Same padding as `validate_static_and_index`. If any box cannot be padded
+    // safely, every pair gets the full test.
     let boxes = if obstacles.len() >= 3 {
         let scale = world_bounds
             .min
@@ -1107,19 +1125,19 @@ pub(crate) fn edge_lies_on_world_boundary(start: Point2, end: Point2, bounds: Wo
         || ((start.y - bounds.max.y).abs() <= EPSILON && (end.y - bounds.max.y).abs() <= EPSILON)
 }
 
-/// Outgoing shadow cone behind a convex obstacle vertex for an incoming
-/// predecessor ray `prev -> origin`. Any shortest path bending at `origin` must
-/// continue inside this cone; non-taut outgoing rays can be tightened around
-/// `origin` into free space and cannot improve shortest distances. A route may
-/// still end at `origin`, so legs shorter than [`MIN_TAUT_LEG_SQ`] always pass.
+/// Directions in which a shortest path can continue after the leg `prev -> origin`,
+/// where `origin` is a corner of a convex obstacle. Any other bend enters the
+/// obstacle or can be tightened into the free space around `origin`, which gives a
+/// shorter route. Legs shorter than 0.05 always pass; see [`MIN_TAUT_LEG_SQ`].
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum TautCone {
-    /// No pruning (source, non-convex vertex, or near-degenerate geometry).
+    /// No pruning: the source, a corner without a wedge, a short incoming leg or a
+    /// near-degenerate corner angle.
     Full,
-    /// Incoming ray hits the convex corner head-on: no taut bend is possible.
+    /// The incoming leg points into the corner, so no bend here wraps around it.
     Empty,
-    /// Outgoing ray `(dx, dy)` must lie inside the CCW wedge `[r, l]` (up to a
-    /// conservative angular margin).
+    /// Counter-clockwise wedge from `r` to `l`. One side is the incoming direction,
+    /// the other the obstacle edge that the path would wrap around.
     Sector {
         rx: f64,
         ry: f64,
@@ -1130,8 +1148,10 @@ pub(crate) enum TautCone {
     },
 }
 
-/// Tightening a pruned bend saves at least `2.5e-7` of its shorter leg. Legs of
-/// 0.05 keep that saving above `EPSILON`, where index order would break the tie.
+/// Tightening a bend that misses the cone by 0.001 rad saves at least `2.5e-7` of
+/// its shorter leg. From 0.05 on, that exceeds `EPSILON`. A smaller saving counts as
+/// a tie, which node order decides, so pruning it could change the route. Another
+/// corner very close to the bend can still limit the saving to such a tie.
 const MIN_TAUT_LEG_SQ: f64 = 0.05 * 0.05;
 
 impl TautCone {
@@ -1151,6 +1171,7 @@ impl TautCone {
                 ly,
                 l_len_sq,
             } => {
+                // `1e-6` is a squared sine: a ray may miss either side by 0.001 rad.
                 let cr = rx * dy - ry * dx;
                 if cr < 0.0 && cr * cr > 1e-6 * r_len_sq * d2 {
                     return false;
@@ -1162,9 +1183,10 @@ impl TautCone {
     }
 }
 
-/// Conservative interior corner triangle of a validated convex obstacle vertex.
-/// If a ray leaves `origin` strictly inside this triangle with `> 4 * EPSILON`
-/// parameter length and edge clearance, the segment is guaranteed blocked.
+/// Corner triangle of a convex obstacle, used to reject rays without an interval
+/// walk. Convexity of the whole ring keeps the triangle inside the obstacle; `e1`
+/// turns counter-clockwise to `e2` across it. `det == 0.0` means no wedge: no ray is
+/// rejected and every taut cone is [`TautCone::Full`].
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct LocalWedge {
     e1_x: f64,
@@ -1174,6 +1196,7 @@ pub(crate) struct LocalWedge {
     e1_len_sq: f64,
     e2_len_sq: f64,
     det: f64,
+    // Least cross products with `e1` and `e2` at which a ray counts as clear of them.
     e1_margin: f64,
     e2_margin: f64,
 }
@@ -1230,7 +1253,8 @@ impl LocalWedge {
         }
     }
 
-    /// Computes the outgoing taut shadow cone at `origin` for incoming segment `prev -> origin`.
+    /// Cone for leaving `origin` after the leg from `prev`. The side tests use the
+    /// 0.001 rad margin of [`TautCone::allows`], so near-straight routes stay open.
     #[inline]
     pub(crate) fn taut_cone(self, origin: Point2, prev: Point2) -> TautCone {
         if self.det == 0.0 {
@@ -1285,6 +1309,8 @@ impl LocalWedge {
         let c1 = self.e1_x * dy - self.e1_y * dx;
         let c2 = dx * self.e2_y - dy * self.e2_x;
         if c1 > 0.0 && c2 > 0.0 {
+            // The ray leaves the triangle at `t_tri`. Reject it only if that stretch
+            // outlasts the walk's interval merge and ends clear of both edges.
             let t_tri = (self.det / (c1 + c2)).min(1.0);
             return t_tri > 4.0 * EPSILON
                 && c1 * t_tri > self.e1_margin
@@ -1294,6 +1320,8 @@ impl LocalWedge {
     }
 }
 
+// Returns twice the signed area. One near-collinear vertex makes the whole ring
+// count as non-convex, which only gives up its wedges.
 fn polygon_signed_area_and_convexity(vertices: &[Point2]) -> (f64, bool) {
     let n = vertices.len();
     if n < 3 {
@@ -1324,9 +1352,11 @@ fn polygon_signed_area_and_convexity(vertices: &[Point2]) -> (f64, bool) {
     (area2, convex)
 }
 
-/// Collects deduplicated visibility nodes, O(1) sealed-vertex flags, and
-/// convex corner wedges for a validated `PolygonScene`. Without exact crossings
-/// every wedge is [`LocalWedge::NONE`], which also disables taut-cone pruning.
+/// Returns parallel arrays of nodes, traversability flags and corner wedges:
+/// `prefix` first, then obstacle vertices in scene order. Solvers break cost ties by
+/// this order. The scene must be valid and every `prefix` point traversable. Without
+/// exact crossings every wedge is [`LocalWedge::NONE`], which also disables
+/// taut-cone pruning.
 pub(crate) fn collect_scene_visibility_nodes(
     scene: &PolygonScene,
     prefix: &[Point2],
@@ -1366,10 +1396,13 @@ pub(crate) fn collect_scene_visibility_nodes(
             } else {
                 LocalWedge::NONE
             };
+            // Valid obstacles share no vertex, so only the prefix can repeat one. The
+            // prefix point then takes over its wedge.
             if let Some(pos) = prefix.iter().position(|&p| points_equal(p, v)) {
                 wedges[pos] = wedge;
                 continue;
             }
+            // Obstacles are disjoint, so only an adjacent sealed edge blocks a vertex.
             let sealed = edge_lies_on_world_boundary(prev, v, bounds)
                 || edge_lies_on_world_boundary(v, next, bounds);
             nodes.push(v);

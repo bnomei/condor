@@ -3,20 +3,21 @@
 //! # Surface
 //!
 //! Online [`crate::continuous::PolygonPathfinder`] baseline for continuous free
-//! space: no prepared surface—the graph is rebuilt every query. Each search:
+//! space. Nothing is prepared or kept between queries. Each search:
 //!
 //! 1. checks endpoint walkability, then validates the scene and request;
 //! 2. builds nodes = `{start, goal}` ∪ obstacle vertices;
-//! 3. tests each traversable pair once under [`PolygonScene::segment_is_walkable`]
-//!    and adds an undirected Euclidean edge for each visible pair;
-//! 4. runs Dijkstra from start to goal.
+//! 3. runs Dijkstra from start to goal. Each expanded node tests visibility, under
+//!    the rule of [`PolygonScene::segment_is_walkable`], only to nodes whose route
+//!    it could improve. No edge is stored.
 //!
 //! # Cost and behavior
 //!
 //! Optimal under Condor's `f64` / epsilon walkability predicates (same cost
-//! contract as TFS). Prefer TFS on sparse pillar forests; denser vertex sets
-//! pay more here for all-pairs visibility tests. For many goals from one fixed
-//! source, use [`crate::shortest_path_map`] instead of re-running this online.
+//! contract as TFS). The number of visibility tests can still grow with the square
+//! of the vertex count; prefer TFS on sparse pillar forests. For many goals from
+//! one fixed source, use [`crate::shortest_path_map`] instead of re-running this
+//! online.
 //!
 //! # Examples
 //!
@@ -135,9 +136,9 @@ fn collect_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -> Vec<Poi
     collect_scene_visibility_nodes(scene, &[request.start, request.goal]).0
 }
 
-/// Builds undirected adjacency for both online search and source-rooted maps.
-/// Sealed vertices keep their indices but have no edges. Checking each node
-/// once lets every pair test skip both endpoint checks.
+/// Full adjacency under the merged interval walk, as the reference for the lazy
+/// search. Neighbors are listed in index order. Sealed vertices keep their indices
+/// but have no edges.
 #[cfg(test)]
 pub(crate) fn build_visibility_edges(
     scene: &PolygonScene,
@@ -168,6 +169,8 @@ pub(crate) fn build_visibility_edges(
 
 type ShortestPathOutcome = (Option<f64>, Vec<Option<usize>>, usize);
 
+/// Dijkstra that tests an edge only when a node is expanded. Neighbors relax in
+/// index order, so near ties resolve as in a search over the full adjacency.
 #[allow(clippy::too_many_arguments)]
 fn shortest_path_lazy(
     scene: &PolygonScene,
@@ -230,7 +233,8 @@ fn shortest_path_lazy(
                 continue;
             }
 
-            // Squared-distance prefilter before wedge checks and sqrt when a tight finite cap exists.
+            // Squared form of the two cost tests below. The slack in both limits leaves
+            // borderline rays to those tests.
             let goal_dist = distances[goal_index];
             let mut cap = distances[neighbor_index];
             if neighbor_index != goal_index && goal_dist.is_finite() {
@@ -255,9 +259,9 @@ fn shortest_path_lazy(
                 continue;
             }
 
-            // goal_index is 1 and start_index (0) is closed, so any other node has
-            // node_index > goal_index and cannot pop before a finite goal estimate
-            // once next_cost exceeds goal_dist by more than 2 * EPSILON.
+            // A node that costs more than the goal estimate never pops before the goal,
+            // so its edge needs no test. The `2 * EPSILON` slack keeps estimates that
+            // would win a near tie against a later route to the same node.
             if neighbor_index != goal_index
                 && goal_dist.is_finite()
                 && next_cost > goal_dist + 2.0 * EPSILON
@@ -266,6 +270,8 @@ fn shortest_path_lazy(
                 continue;
             }
 
+            // Test from the lower index. A reversed segment can round differently, and
+            // visibility must not depend on which end expands first.
             let (lo_pt, hi_pt) = if u < neighbor_index {
                 (u_pt, v_pt)
             } else {
@@ -324,6 +330,7 @@ struct HeapEntry {
 impl Eq for HeapEntry {}
 
 impl Ord for HeapEntry {
+    // Lowest cost pops first, then lowest index, so the goal wins ties with vertices.
     fn cmp(&self, other: &Self) -> Ordering {
         other
             .cost

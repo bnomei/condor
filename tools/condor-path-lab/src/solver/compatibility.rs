@@ -58,7 +58,7 @@ pub enum Incompatibility {
 }
 
 impl Incompatibility {
-    /// Human status-line text (same as [`Display`]).
+    /// Human status-line text (same as `Display`).
     pub fn as_status_string(&self) -> String {
         self.to_string()
     }

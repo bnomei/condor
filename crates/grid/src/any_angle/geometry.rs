@@ -1,9 +1,10 @@
 //! Grid-vertex legality for any-angle search and visibility graphs.
 //!
-//! The exact oracle and prepared graph use row crossings and interior lattice
-//! vertices to test visibility. [`crate::has_line_of_sight`] and the Theta*
-//! solvers use an independent cell-by-cell DDA traversal. Both allow travel
-//! along grid lines and reject diagonal pinches inside a segment, not at its ends.
+//! `segment_is_legal` defines visibility for the exact oracle and prepared
+//! graph. `ShadowcastGrid` computes the same relation for whole vertex columns.
+//! [`crate::has_line_of_sight`] and the Theta* solvers use an independent
+//! cell-by-cell DDA traversal. All of them allow travel along grid lines and
+//! reject diagonal pinches inside a segment, not at its ends.
 
 use crate::{
     Grid, Point,
@@ -88,7 +89,7 @@ pub enum VertexClass {
     FullyBlocked,
     /// Exactly one blocked quadrant: convex obstacle corner.
     ConvexObstacleCorner,
-    /// Two adjacent blocked quadrants: concave obstacle corner.
+    /// Two adjacent blocked quadrants: a flat wall runs through the vertex.
     ConcaveObstacleCorner,
     /// Two diagonally opposite blocked quadrants.
     ForbiddenPinch,
@@ -243,7 +244,8 @@ pub fn extract_boundary_edges(grid: &Grid) -> Vec<BoundaryEdge> {
     edges
 }
 
-/// Counts blocked cell sides facing open space or the grid exterior without allocating.
+/// Length of [`extract_boundary_edges`] without building the list. Zero means
+/// that no cell is blocked, so callers may treat every vertex pair as visible.
 #[must_use]
 pub(crate) fn count_boundary_edges(grid: &Grid) -> usize {
     let width = grid.width();
@@ -292,7 +294,8 @@ pub fn segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     vertex_segment_is_legal(grid, start, end)
 }
 
-/// Visibility graph nodes are already canonical, in-bounds grid vertices.
+/// [`segment_is_legal`] for endpoints that are already canonical, in-bounds
+/// vertices. Shadowcasting must agree with this predicate on every pair.
 pub(crate) fn vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -> bool {
     // Grid lines follow cell boundaries and never cross a diagonal pinch.
     if start.x == end.x || start.y == end.y {
@@ -306,6 +309,7 @@ pub(crate) fn vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -
     };
     let width = grid.width();
     let cells = grid.cells();
+    // No `i32` coordinate can saturate here, so cells are indexed directly.
     if grid.cell_count() <= i32::MAX as usize {
         for (cy, columns, vertex) in crossed_rows(top, bottom) {
             if let Some(vx) = vertex {
@@ -330,6 +334,10 @@ pub(crate) fn vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -
         return true;
     }
 
+    // Every enumerated cell has a positive crossing. Integer endpoints put its
+    // duration at least 1 / |dx * dy| >= 1 / cell_count. Clipping trims EPS at
+    // both ends, requires another EPS inside, and needs margin for rounding.
+    // Only grids too large for that margin need the clipping test.
     let skip_clip = grid.cell_count() as u64 <= (0.25 / CLIP_EPS) as u64;
     for (cy, columns, vertex) in crossed_rows(top, bottom) {
         if let Some(vx) = vertex
@@ -517,8 +525,8 @@ fn crossed_rows(
     })
 }
 
-/// Fixed-width bitword (`u64` or `u128`) backing exact integer shadowcasting
-/// and column-aligned visibility bitmasks.
+/// One grid column packed into a `u64` or `u128`. Bit `y` stands for the cell
+/// or vertex in row `y`.
 pub(crate) trait BitWord:
     Copy
     + Eq
@@ -543,6 +551,7 @@ pub(crate) trait BitWord:
     fn low_mask(count: usize) -> Self;
     fn for_each_bit(self, f: impl FnMut(usize));
 
+    /// Bits `lo..=hi`. Requires `lo <= hi < BITS`.
     #[inline(always)]
     fn range_mask(lo: usize, hi: usize) -> Self {
         Self::low_mask(hi - lo + 1) << lo
@@ -654,6 +663,11 @@ impl BitWord for u128 {
     }
 }
 
+/// Slopes `dy / dx` still visible from the origin vertex, as exact fractions.
+///
+/// `dx` is the next vertex column to scan. `lo_incl` and `hi_incl` tell whether
+/// the ray exactly on that bound is visible: it may graze an obstacle corner
+/// but not pass a diagonal pinch.
 #[derive(Clone, Copy)]
 pub(crate) struct ShadowCone {
     dx: u32,
@@ -665,6 +679,8 @@ pub(crate) struct ShadowCone {
     hi_incl: bool,
 }
 
+/// A zero denominator is +infinity. [`ShadowcastGrid::new`] limits the grid so
+/// that these products and those in the scan fit in `u32`.
 #[inline(always)]
 fn cmp_frac(an: u32, ad: u32, bn: u32, bd: u32) -> std::cmp::Ordering {
     if ad == 0 {
@@ -680,6 +696,8 @@ fn cmp_frac(an: u32, ad: u32, bn: u32, bd: u32) -> std::cmp::Ordering {
     }
 }
 
+/// First vertex row inside the lower bound. Row 0 is the grid line through the
+/// origin, which [`ShadowcastColumns::fill_visibility_row`] marks itself.
 #[inline(always)]
 fn compute_dy_min(lo_n: u32, lo_d: u32, lo_incl: bool, dx_u: u32) -> usize {
     if lo_n == 0 {
@@ -700,9 +718,9 @@ fn compute_dy_min(lo_n: u32, lo_d: u32, lo_incl: bool, dx_u: u32) -> usize {
 ///
 /// `blocked_cols[cx]` shifted right by `y_shift` has bit `r` (`0 <= r < max_dy`)
 /// set iff the cell at local coordinates `(cx, r)` is blocked. Calls
-/// `emit(dx, dy_lo, dy_hi)` for each contiguous visible vertical vertex range
-/// at column `dx`. Bit-exact with [`vertex_segment_is_legal`], including
-/// diagonal pinches.
+/// `emit(dx, dy_lo, dy_hi)` for inclusive ranges of visible vertices. Columns
+/// arrive out of order and a column can have several ranges. The result matches
+/// [`vertex_segment_is_legal`], including diagonal pinches.
 #[inline]
 fn shadowcast_quadrant<W: BitWord>(
     blocked_cols: &[W],
@@ -742,6 +760,8 @@ fn shadowcast_quadrant<W: BitWord>(
             } else {
                 let prod = cone.lo_n * cx_u;
                 let q = (prod / cone.lo_d) as usize;
+                // The bounding ray passes through vertex `(cx, q)`. It misses
+                // cell `q - 1`, but that cell can pinch it at the vertex.
                 if cone.lo_incl && prod % cone.lo_d == 0 && q > 0 {
                     q - 1
                 } else {
@@ -751,6 +771,7 @@ fn shadowcast_quadrant<W: BitWord>(
             if r_min >= max_dy {
                 break;
             }
+            // Last cell row the cone enters and last vertex row it reaches.
             let (r_max, hi_dy_max) = if let Some(q_u32) = (cone.hi_n * dx_u).checked_div(cone.hi_d)
             {
                 let q = q_u32 as usize;
@@ -801,6 +822,9 @@ fn shadowcast_quadrant<W: BitWord>(
             let mut cur_lo_incl = cone.lo_incl;
             let mut cur_alive = true;
 
+            // Each blocked run `r0..=r1` splits the cone. Slopes up to corner
+            // `(dx, r0)` become a new cone, whose next column checks that corner
+            // for a pinch. The scan keeps the slopes from corner `(cx, r1 + 1)` on.
             while rem_hits != W::ZERO && cur_alive {
                 let r0 = rem_hits.trailing_zeros();
                 let run_len = (col_mask >> r0).trailing_ones();
@@ -843,10 +867,13 @@ fn shadowcast_quadrant<W: BitWord>(
                 }
 
                 if cx_u == 0 {
+                    // The run touches the vertical axis, so no steeper ray passes.
                     cur_alive = false;
                 } else {
                     let b_hi_n = (r1 + 1) as u32;
                     let b_hi_d = cx_u;
+                    // A ray may graze this corner unless the cell diagonally
+                    // opposite is blocked too.
                     let pinched_top =
                         (r1 + 1) < max_dy && ((prev_col >> (r1 + 1)) & W::ONE) != W::ZERO;
                     let new_incl = !pinched_top;
@@ -920,8 +947,12 @@ pub(crate) fn quadrant_mask_from_cols<W: BitWord>(
     m
 }
 
-/// Column-packed blocked-cell masks for O(visible + boundary) per-vertex exact
-/// shadowcasting in all four quadrants.
+/// Blocked cells packed by column, with mirrored copies so that one quadrant
+/// scan serves all four directions.
+///
+/// The `yrev` copies map cell row `y` to `height - 1 - y`. A vertex lies on a
+/// row boundary and maps to `height - y`. The `xrev` copies mirror columns the
+/// same way.
 pub(crate) struct ShadowcastColumns<W: BitWord> {
     width: usize,
     height: usize,
@@ -976,9 +1007,9 @@ impl<W: BitWord> ShadowcastColumns<W> {
         &self.blocked_fwd
     }
 
-    /// Computes per-column bitmasks of vertices that touch at least one blocked
-    /// incident cell (`blocked_count >= 1`). Vertices outside this mask have
-    /// all incident cells open and can never be a necessary turn on a shortest path.
+    /// Vertices that touch a blocked cell, one mask per vertex column. The grid
+    /// exterior does not count as blocked. A shortest path never needs to turn
+    /// at any other vertex.
     pub(crate) fn non_open_cols(&self) -> Vec<W> {
         let mut out = vec![W::ZERO; self.width + 1];
         for (x, slot) in out.iter_mut().enumerate() {
@@ -998,10 +1029,12 @@ impl<W: BitWord> ShadowcastColumns<W> {
         out
     }
 
-    /// Populates `row[bx_lo..=bx_hi]` with the exact visibility bitmask from
-    /// vertex `(ux, uy)` (excluding self). Only vertices within column range
-    /// `bx_lo..=bx_hi` and vertical offset `<= max_dy_reach` are guaranteed
-    /// populated; columns outside `[bx_lo, bx_hi]` are untouched.
+    /// Overwrites `row[bx_lo..=bx_hi]` with the vertices visible from `(ux, uy)`,
+    /// excluding itself.
+    ///
+    /// A clear bit more than `max_dy_reach` rows away can mean "not tested"
+    /// instead of "hidden". Columns outside the range keep whatever an earlier
+    /// call wrote, so callers must not read them.
     #[allow(clippy::too_many_arguments)]
     #[inline]
     pub(crate) fn fill_visibility_row(
@@ -1014,6 +1047,7 @@ impl<W: BitWord> ShadowcastColumns<W> {
         stack: &mut Vec<ShadowCone>,
         row: &mut [W],
     ) {
+        // Segments along the vertex's own row and column are always legal.
         let y_bit = W::ONE << uy;
         for slot in &mut row[bx_lo..=bx_hi] {
             *slot = y_bit;
@@ -1096,18 +1130,22 @@ impl<W: BitWord> ShadowcastColumns<W> {
     }
 }
 
-/// Exact per-vertex shadowcaster for grids with `height < 64` (`u64`) or
-/// `height < 128` (`u128`), where every vertex column (`height + 1` vertices)
-/// fits in one machine word.
+/// Exact visibility from any vertex of a grid whose vertex columns fit in one
+/// word. A column has `height + 1` vertices, so `u64` serves `height < 64` and
+/// `u128` serves `height < 128`.
 pub(crate) enum ShadowcastGrid {
     U64(ShadowcastColumns<u64>),
     U128(ShadowcastColumns<u128>),
 }
 
 impl ShadowcastGrid {
+    /// Returns `None` for grids that are too tall or too wide. Callers then test
+    /// single segments with [`vertex_segment_is_legal`].
     pub(crate) fn new(grid: &Grid) -> Option<Self> {
         let width = grid.width();
         let height = grid.height();
+        // Slope products multiply a row (at most 127) by a column. This cap
+        // keeps them inside `u32`.
         if width > 1_000_000 {
             return None;
         }

@@ -1,17 +1,17 @@
 //! Moving AI Benchmarks (`.map` / `.scen`) loader for the benchmark harness.
 //!
 //! Closed embedded atlas used when scenario packs select the `atlas` generator
-//! or when tools need a single map/scenario pair via [`load_atlas_request`].
+//! or when tools need a single map/scenario pair via `load_atlas_request`.
 //! The loader accepts only the four logical Moving AI keys retained in the
 //! scenario manifests; it never interprets filesystem paths. This is **not** the community-derived atlas
-//! ([`condor_bench::community_benchmark_atlas`]), which only cites upstream suites.
+//! (`condor_bench::community_benchmark_atlas`), which only cites upstream suites.
 //!
 //! # Untrusted input bounds
 //!
 //! | Surface | Limit |
 //! |---------|-------|
-//! | Map width/height | [`AtlasMap::MAX_MAP_DIMENSION`] (65536) |
-//! | Map cells | [`AtlasMap::MAX_MAP_CELLS`] (16_777_216) |
+//! | Map width/height | `AtlasMap::MAX_MAP_DIMENSION` (65536) |
+//! | Map cells | `AtlasMap::MAX_MAP_CELLS` (16_777_216) |
 //! | Header line | 1024 bytes |
 //! | Map row | `width * 4 + 16` bytes |
 //! | Scenario line | 8192 bytes |

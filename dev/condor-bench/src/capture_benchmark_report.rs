@@ -1,6 +1,6 @@
 //! Capture Criterion estimates into the shared benchmark-report JSON artifact format.
 //!
-//! Primary capture entry for evidence lanes: select a [`PackKind`] + [`AlgorithmKind`], resolve
+//! Primary capture entry for evidence lanes: select a `PackKind` + `AlgorithmKind`, resolve
 //! Criterion `new/estimates.json` paths via [`crate::capture::resolve_estimate_coverage`], re-run
 //! each scenario for path-cost / visited-node truth, and write a pretty-printed report under
 //! [`crate::output::report_output_path`] (or an explicit CLI path).

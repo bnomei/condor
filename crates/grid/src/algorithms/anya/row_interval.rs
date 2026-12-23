@@ -10,7 +10,7 @@
 //! are not a promotion path; successor-kernel completeness is.
 //!
 //! **Current implementation:** [`AnyAnglePathfinder::search`] forwards to the
-//! corner-visibility oracle. Interval machinery ([`split_row_intervals`],
+//! corner-visibility oracle. Interval machinery (`split_row_intervals`,
 //! turn-connection predicates) is owned here for kernel development and must
 //! not be wired into [`super::Anya::search`] until independent search exists.
 //!

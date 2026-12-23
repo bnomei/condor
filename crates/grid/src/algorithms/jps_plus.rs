@@ -64,6 +64,8 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
     }
 }
 
+/// Builds the jump table with `u32` targets and weights. Returns `None` when the
+/// grid has too many cells or any entry or jump cost exceeds `u32::MAX`.
 fn build_compact_jumps(grid: &Grid) -> Option<Vec<[Option<CompactJumpEdge>; 4]>> {
     let width = grid.width();
     let height = grid.height();
@@ -94,6 +96,9 @@ fn build_compact_jumps(grid: &Grid) -> Option<Vec<[Option<CompactJumpEdge>; 4]>>
                 target_index: index as u32,
                 edge_weight: weight,
             };
+            // In row-major order, left and up jumps are final once written. A
+            // straight cell has no right or down stop yet, so that slot holds the
+            // cell's own entry cost until the scan reaches the stop.
             if straight {
                 let (back, ahead, stride) = if right {
                     (Direction::Left, Direction::Right, 1)
@@ -112,6 +117,9 @@ fn build_compact_jumps(grid: &Grid) -> Option<Vec<[Option<CompactJumpEdge>; 4]>>
             if down {
                 jumps[index + width][Direction::Up as usize] = Some(step);
             }
+            // This cell is a stop. Walk back over the held entry costs and replace
+            // them with real jumps. The first empty slot belongs to the stop at the
+            // other end of the corridor and receives the last jump.
             let mut finish = |direction: Direction, stride: usize| -> Option<()> {
                 let mut edge = step;
                 let mut from = index;
@@ -136,6 +144,8 @@ fn build_compact_jumps(grid: &Grid) -> Option<Vec<[Option<CompactJumpEdge>; 4]>>
     Some(jumps)
 }
 
+/// Same pass as `build_compact_jumps` with `usize` fields. A jump whose cost
+/// overflows leaves an empty slot, like a wall; the flag reports that this happened.
 fn build_wide_jumps(grid: &Grid) -> (Vec<[Option<JumpEdge>; 4]>, bool) {
     let width = grid.width();
     let height = grid.height();
@@ -214,6 +224,9 @@ fn build_wide_jumps(grid: &Grid) -> (Vec<[Option<JumpEdge>; 4]>, bool) {
     (jumps, has_overflow)
 }
 
+/// One row per cell, one slot per direction. Weights are never zero, so an empty
+/// slot needs no extra space and a compact slot takes 8 bytes. Preprocessing
+/// uses `Wide` when a cell index or jump cost does not fit `u32`.
 #[derive(Debug, Clone)]
 enum JumpTable {
     Compact(Vec<[Option<CompactJumpEdge>; 4]>),
@@ -255,6 +268,7 @@ pub struct PreparedJpsPlus {
     grid: Grid,
     /// Each cell stores its jump stops in `Direction::ALL` order.
     jumps: JumpTable,
+    /// Some empty slot stands for an overflowed jump rather than a wall.
     has_overflow: bool,
     metadata: PreprocessedGridMetadata,
 }
@@ -357,6 +371,8 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
                 .checked_shr(2 * cell_bits)
                 .unwrap_or(0)
                 .min((usize::MAX - 1) as u64) as usize;
+            // Jumps that fit `u32` do not prove that a whole path does. A path
+            // enters each cell at most once, so `max_g` bounds its cost.
             if cell_count <= u32::MAX as usize
                 && let Some(max_g) =
                     (cell_count as u64).checked_mul(grid.max_assigned_cost() as u64)
@@ -377,6 +393,11 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
     }
 }
 
+/// `search_with_slice` with `u32` costs and parents and one `u64` heap. Keys hold
+/// the estimate, heuristic and cell index from high to low bits, the last two in
+/// `cell_bits` each, so ties break the same way.
+///
+/// The caller must prove that every cost and estimate fits.
 fn search_compact_fast<const CORRIDOR_GOAL: bool>(
     grid: &Grid,
     jumps: &[[Option<CompactJumpEdge>; 4]],
@@ -414,6 +435,7 @@ fn search_compact_fast<const CORRIDOR_GOAL: bool>(
             let Some(edge) = edge else { continue };
             let (target_index, weight) =
                 stop_at_goal(edge, start_index < goal_index, goal_index, goal_edges[slot]);
+            // `search_with_slice` explains why this direct jump can win at once.
             if target_index == goal_index
                 && edges.iter().flatten().all(|&(other_target, other_weight)| {
                     let target = grid.point_from_index(other_target);
@@ -432,6 +454,8 @@ fn search_compact_fast<const CORRIDOR_GOAL: bool>(
     let shift1 = cell_bits;
     let shift2 = 2 * cell_bits;
     let mask = (1u64 << cell_bits) - 1;
+    // With `ceil(2^64 / width)`, the high half of a product is the exact row
+    // of any `u32` index. Zero selects ordinary arithmetic.
     let recip = if width >= 2 && width <= u32::MAX as usize {
         (1u128 << 64).div_ceil(width as u128) as u64
     } else {
@@ -439,12 +463,17 @@ fn search_compact_fast<const CORRIDOR_GOAL: bool>(
     };
 
     let mut heap: BinaryHeap<Reverse<u64>> = BinaryHeap::new();
+    // The preferred slot holds the next pop outside the heap, unless `pref_idx`
+    // is `usize::MAX`. A stop that keeps the estimate and is no farther from the
+    // goal than the popped cell outranks every heap entry. Two such stops rank
+    // by heuristic, then index.
     let mut pref_idx = start_index;
     let mut pref_g = 0usize;
     let mut pref_h = initial_heuristic;
     let mut pref_f = initial_heuristic;
 
-    // Single 8-byte `(best_cost, parent)` slot per cell (zero-init via calloc).
+    // `(best_cost, parent)` per cell. Every jump has positive weight, so cost zero
+    // means unseen for all cells except the start.
     let mut states = vec![(0u32, 0u32); grid.cell_count()];
     let mut visited_nodes = 0usize;
     let watch = crate::search::BudgetWatch::start(request.budget);
@@ -478,6 +507,9 @@ fn search_compact_fast<const CORRIDOR_GOAL: bool>(
             return Err(crate::search::budget_error(reason));
         }
 
+        // The jump back ends at the parent or, past a start inside a corridor, at
+        // a stop the start already reached for less. Indices in one row differ by
+        // less than `width`, which gives the jump's axis.
         let skip_slot = if idx == start_index {
             usize::MAX
         } else {
@@ -521,6 +553,8 @@ fn search_compact_fast<const CORRIDOR_GOAL: bool>(
                 continue;
             }
             states[target_index] = (next_g as u32, idx as u32);
+            // A jump changes one coordinate. Only a vertical jump of several rows
+            // has to decode the stop's index.
             let next_h = match slot {
                 0 => (x - (idx - target_index)).abs_diff(goal_x) + y.abs_diff(goal_y),
                 1 => (x + (target_index - idx)).abs_diff(goal_x) + y.abs_diff(goal_y),
@@ -630,6 +664,7 @@ fn search_with_slice<const CORRIDOR_GOAL: bool, const HAS_OVERFLOW: bool, S: Jum
                 stop_at_goal(edge, start_index < goal_index, goal_index, goal_edges[slot]);
             // Only this ray can cross the goal. Its zero remaining distance wins
             // ties, so a direct jump beats every competing estimate at or above it.
+            // Searches with a deadline skip this shortcut and check the clock instead.
             if target_index == goal_index
                 && edges.iter().flatten().all(|&(other_target, other_weight)| {
                     let target = grid.point_from_index(other_target);

@@ -4,7 +4,7 @@
 //!
 //! This module is the **prepared substrate**, not a solver. A
 //! [`PreparedNavmeshBuilder`] clones a validated static [`Navmesh`] and indexes
-//! neighbors and portals for repeated lookup. Algorithm lanes (notably TRA* in
+//! it for repeated lookup. Algorithm lanes (notably TRA* in
 //! [`crate::algorithms::tra_star`]) wrap these tables and add routing or
 //! waypoint-cache policy; they still rebuild through the same preprocess contract.
 //!
@@ -18,9 +18,10 @@
 //!
 //! # Query contract
 //!
-//! Locate/query defaults still delegate to the owned mesh. The value of
-//! preparation is indexed neighbor and portal access for corridor search and
-//! prepared pathfinders, plus a stable builder `name()` for reports.
+//! The trait's default locate methods scan the owned mesh. [`StaticPreparedNavmesh`]
+//! searches a cell bounds tree instead, and compares component labels when each
+//! endpoint lies in one cell. Its results match the unprepared mesh, including
+//! cell order.
 
 use std::collections::VecDeque;
 
@@ -36,8 +37,8 @@ use crate::{Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2};
 /// Preprocesses a validated static navmesh into an immutable prepared map.
 ///
 /// Builders may add indexing, acceleration, or algorithm-specific caches (TRA*
-/// waypoint databases). The starter [`StaticPreparedNavmeshBuilder`] only
-/// materializes adjacency tables. Callers must re-run preprocess after any mesh
+/// waypoint databases). The starter [`StaticPreparedNavmeshBuilder`] indexes
+/// adjacency, cell bounds and connectivity. Callers must re-run preprocess after any mesh
 /// or availability change—maps are not updated in place.
 pub trait PreparedNavmeshBuilder {
     /// Immutable prepared map type produced by this builder.
@@ -58,6 +59,7 @@ pub trait PreparedNavmeshBuilder {
 ///
 /// Owns (or borrows through) a static [`Navmesh`]. Default locate/query methods
 /// forward to that mesh so connectivity semantics match the unprepared substrate.
+/// An override must return the same cells in the same mesh order.
 pub trait PreparedNavmesh {
     /// Stable prepared-map name (usually the builder name).
     fn name(&self) -> &'static str;
@@ -161,7 +163,7 @@ pub enum PreparedNavmeshBuildError {
     },
 }
 
-/// Starter builder that indexes neighbors and portals from a static navmesh.
+/// Starter builder that indexes adjacency, cell bounds and connected components.
 ///
 /// Validates and clones the mesh. Neighbor and portal rows share the same
 /// order so a neighbor's position also identifies the corresponding portal.
@@ -216,7 +218,8 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
             portals[lpos] = portal;
         }
 
-        // Pre-sorted deduplicated neighbor CSR for allocation-free corridor BFS.
+        // Corridor BFS visits neighbors by cell index. Sort each row once here
+        // instead of on every visit.
         let mut sorted_bfs_offsets = Vec::with_capacity(cell_count + 1);
         let mut sorted_bfs_neighbors = Vec::with_capacity(total);
         for cell in 0..cell_count {
@@ -280,20 +283,25 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
     }
 }
 
-/// Pass-through prepared snapshot owning a cloned navmesh and adjacency indexes.
+/// Prepared snapshot of one navmesh with indexed adjacency, point location and connectivity.
 ///
 /// Safe to share across queries until the underlying availability overlay changes;
 /// then rebuild rather than mutating this type.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StaticPreparedNavmesh {
     navmesh: Navmesh,
+    /// Row bounds shared by `neighbors` and `portals`, both in mesh portal order.
     offsets: Vec<usize>,
     neighbors: Vec<usize>,
     portals: Vec<NavmeshPortal>,
+    /// Row bounds of `sorted_bfs_neighbors`: ascending, without repeated cells.
     sorted_bfs_offsets: Vec<usize>,
     sorted_bfs_neighbors: Vec<usize>,
     cells: BoundsTree,
+    /// No two cells overlap. Only then can leaving a cell through a wall prove
+    /// that a segment is blocked.
     disjoint_cell_interiors: bool,
+    /// Lowest cell index in the connected component of each cell.
     component: Vec<usize>,
 }
 

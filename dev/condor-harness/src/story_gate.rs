@@ -1,7 +1,7 @@
 //! Shared discrimination helpers for story-lab multi-query families.
 //!
-//! A family passes when, on at least [`MIN_FRACTION`] of scenarios, its
-//! comparison pair differs by at least [`MIN_RELATIVE`] on the success metric
+//! A family passes when, on at least `MIN_FRACTION` of scenarios, its
+//! comparison pair differs by at least `MIN_RELATIVE` on the success metric
 //! (typically `visited_nodes`). Used by story integration tests — not by capture
 //! report writers. Thresholds are deliberate product gates; change them only with
 //! story-family catalog alignment.

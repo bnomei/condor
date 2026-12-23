@@ -16,15 +16,20 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+/// Unreachable marker in compact labels. Compact sums saturate in `u64`, so a
+/// step near `usize::MAX` widens the storage instead of wrapping to a low label.
 const INF_U32: u32 = u32::MAX;
 
 /// Incremental LPA* [`GridReplanner`] for dynamic weighted grids.
 ///
 /// Initialization validates both endpoints before replacing the owned grid.
-/// A path charges each entered cell, excluding the start. Search labels use
-/// exact `u32` integers while estimates fit in `u32` and widen to `f64`
-/// automatically above that limit; reconstruction sums integer costs,
-/// saturating at `usize::MAX`.
+/// A path charges each entered cell, excluding the start. Reconstruction sums
+/// integer costs, saturating at `usize::MAX`.
+///
+/// Search labels are exact `u32` integers and widen to `f64` when a label or
+/// estimate no longer fits. Route costs below 2^53 stay exact. From there on,
+/// rounding can make different labels equal: the route may not be the cheapest,
+/// and a connected goal can return `NoPath`.
 ///
 /// The engine uses an internal iteration cap, not the budget on [`SearchRequest`].
 /// If a repair hits the cap or otherwise returns `NoPath`, `replan` retries
@@ -39,6 +44,12 @@ pub struct LifelongPlanningAStar {
     visited_nodes: usize,
 }
 
+/// Labels and lazy queue. Both forms order entries by
+/// `(min(g, rhs) + Manhattan distance to the goal, min(g, rhs))`.
+///
+/// A replanner starts `Compact` and widens when a label, estimate or grid
+/// dimension does not fit. It stays `Wide`, even for another grid, because the
+/// same costs would force the switch again on every cold start.
 enum SearchStorage {
     Compact {
         /// `[g, rhs]` per cell (`INF_U32` means unreachable).
@@ -52,12 +63,15 @@ enum SearchStorage {
     },
 }
 
+/// Queue entry with the key computed when it was pushed. Label changes push a
+/// new entry and leave the old one stale. Comparisons ignore the cell, so heap
+/// layout breaks ties.
 #[derive(Clone, Copy)]
 struct CompactEntry {
     /// `(f << 32) | min(g, rhs)`
     key: u64,
     index: u32,
-    /// `(y << 16) | x`
+    /// `(y << 16) | x`, so expansion needs no division by the grid width.
     xy: u32,
 }
 
@@ -130,6 +144,8 @@ impl Default for LifelongPlanningAStar {
     }
 }
 
+/// Queues a cell, or returns `false` without queuing it if the estimate exceeds
+/// `u32::MAX`. The caller must then widen the storage.
 #[inline(always)]
 fn compact_push(
     heap: &mut BinaryHeap<CompactEntry>,
@@ -169,6 +185,8 @@ fn wide_key([f, g]: [f64; 2]) -> u128 {
     (u128::from(f.to_bits()) << 64) | u128::from(g.to_bits())
 }
 
+/// Visits open neighbors in the order of `Grid::for_each_neighbor4`, so compact
+/// and wide searches break ties alike.
 #[inline(always)]
 fn for_each_open_neighbor4_raw(
     cells: &[Cell],
@@ -221,6 +239,9 @@ impl LifelongPlanningAStar {
         }
     }
 
+    /// Converts labels and queue entries, including stale ones. Wide keys sort
+    /// the same way, so the drained entries still form a valid heap and equal
+    /// priorities keep their order.
     #[cold]
     fn promote_to_wide(&mut self) {
         let SearchStorage::Compact { costs, heap } = &mut self.storage else {
@@ -262,12 +283,15 @@ impl LifelongPlanningAStar {
         }
         self.state = SearchState::Active;
         if !self.update_neighborhood_compact(point) {
+            // The compact refresh may have stopped partway. Repeat all of it:
+            // each lookahead is recomputed from `g`, which it never changes.
             self.promote_to_wide();
             self.update_neighborhood_wide(point);
         }
     }
 
-    /// Returns `false` if any updated cost or priority exceeded `u32::MAX`.
+    /// Returns `false` if the storage is already wide, a lookahead reaches
+    /// `INF_U32` or an estimate exceeds `u32::MAX`.
     fn update_neighborhood_compact(&mut self, point: Point) -> bool {
         let SearchStorage::Compact { costs, heap } = &mut self.storage else {
             return false;
@@ -364,6 +388,8 @@ impl LifelongPlanningAStar {
     }
 
     fn search_converged(&self, goal_idx: usize) -> bool {
+        // The goal's heuristic is zero, so both halves of its key equal `g`.
+        // While `g` is infinite, any queued entry could still reach the goal.
         match &self.storage {
             SearchStorage::Compact { costs, heap } => {
                 let [g, rhs] = costs[goal_idx];
@@ -409,8 +435,9 @@ impl LifelongPlanningAStar {
         self.compute_shortest_path_wide(goal_idx, max_iterations, &mut iterations)
     }
 
-    /// Returns `None` if an intermediate cost or key exceeded `u32::MAX` and
-    /// requires promotion to `Wide`.
+    /// Returns `None` if a needed label reaches `INF_U32` or an estimate exceeds
+    /// `u32::MAX`. The interrupted cell is back in the queue and uncounted, so
+    /// the wide search can expand it again after promotion.
     fn compute_shortest_path_compact(
         &mut self,
         goal_idx: usize,
@@ -448,6 +475,8 @@ impl LifelongPlanningAStar {
             };
             let u_idx = entry.index as usize;
             let [g, rhs] = costs[u_idx];
+            // Skip a stale entry. The goal is fixed until the queue is cleared,
+            // so a cell's key changes only with min(g, rhs).
             if g == rhs || (entry.key as u32) != g.min(rhs) {
                 continue;
             }
@@ -462,6 +491,8 @@ impl LifelongPlanningAStar {
             let uy = (entry.xy >> 16) as usize;
 
             if g > rhs {
+                // Only this cell got cheaper, so only its edge can lower a
+                // successor's lookahead. The start's zero is already minimal.
                 costs[u_idx][0] = rhs;
                 let mut overflowed = false;
                 for_each_open_neighbor4_raw(
@@ -503,6 +534,8 @@ impl LifelongPlanningAStar {
                     },
                 );
                 if overflowed {
+                    // Successors already updated stay updated. Expanding this
+                    // cell again repeats those updates with the same result.
                     costs[u_idx][0] = g;
                     let _ = compact_push(heap, u_idx, ux, uy, goal_x, goal_y, rhs);
                     self.visited_nodes -= 1;
@@ -510,6 +543,9 @@ impl LifelongPlanningAStar {
                     return None;
                 }
             } else {
+                // The cell got more expensive. Drop its label, then rescan the
+                // predecessors only of successors whose lookahead could have
+                // come through `old_g`.
                 let old_g = g;
                 costs[u_idx][0] = INF_U32;
                 if rhs != INF_U32 && !compact_push(heap, u_idx, ux, uy, goal_x, goal_y, rhs) {
@@ -593,6 +629,8 @@ impl LifelongPlanningAStar {
         }
     }
 
+    /// Same loop as the compact search, on `f64` labels. It continues the
+    /// iteration and visit counts of a compact search that had to widen.
     fn compute_shortest_path_wide(
         &mut self,
         goal_idx: usize,
@@ -713,6 +751,9 @@ impl LifelongPlanningAStar {
         let mut checkpoint = current_idx;
         let mut total_cost: usize = 0;
 
+        // Wide labels above 2^53 can tie, so the walk to the cheapest
+        // predecessor can loop. Moving the checkpoint at power-of-two lengths
+        // (Brent) catches a cycle without a visited set.
         match &self.storage {
             SearchStorage::Compact { costs, .. } => {
                 let width = self.grid.width();
@@ -801,6 +842,7 @@ impl LifelongPlanningAStar {
             .index_of(request.start)
             .expect("validated start has a grid index");
         let n = self.grid.cell_count();
+        // Compact entries hold a `u32` index and two `u16` coordinates.
         let can_compact = n < INF_U32 as usize
             && self.grid.width() <= u16::MAX as usize
             && self.grid.height() <= u16::MAX as usize;
@@ -900,6 +942,9 @@ impl GridReplanner for LifelongPlanningAStar {
             SearchState::Disconnected => return crate::search::not_found(self.visited_nodes),
             SearchState::Active => {}
         }
+        // Repairs leave stale entries behind. Once the queue holds more than
+        // 512 entries and an eighth of the cell count, drop those the search
+        // would skip anyway. This works in either storage form.
         let compact_threshold = (self.grid.cell_count() >> 3).max(512);
         match &mut self.storage {
             SearchStorage::Compact { costs, heap } if heap.len() > compact_threshold => {

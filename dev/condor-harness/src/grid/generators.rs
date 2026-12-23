@@ -2,7 +2,7 @@
 //!
 //! # Role
 //!
-//! Crate-internal generators that mutate an existing open [`Grid`] in place.
+//! Crate-internal generators that mutate an existing open `Grid` in place.
 //! Used by benchmark scenario packs, replan story packs, and the flow-field
 //! story pack when materializing deterministic layouts from TOML `generator`
 //! fields — not public map formats (see [`crate::atlas`] for Moving AI maps).

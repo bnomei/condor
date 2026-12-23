@@ -2,7 +2,7 @@
 //!
 //! Private owner of embedded fixtures under `fixtures/navmesh/`. Materializes public
 //! `condor_navmesh` types plus harness-only oracle/expectation shapes
-//! ([`DynamicNavmeshQueryExpectation`], [`NavmeshDiscriminatorOracle`], …).
+//! (`DynamicNavmeshQueryExpectation`, `NavmeshDiscriminatorOracle`, …).
 //! The published runtime crate has no embedded repository corpus or
 //! [`CorpusError`] boundary — that stays here.
 //!
@@ -10,11 +10,11 @@
 //!
 //! | Loader | Role |
 //! |--------|------|
-//! | [`load_navmesh_fixture_pack`] | Exact starter correctness |
-//! | [`load_practical_navmesh_fixture_pack`] | Productization / practical meshes |
-//! | [`load_navmesh_exact_discriminator_pack`] | Exactness discrimination seeds |
-//! | [`load_dynamic_navmesh_update_trace_pack`] | Dynamic portal update traces |
-//! | [`load_navmesh_benchmark_pack_from_str`] | Capture scenarios (bench supplies bytes) |
+//! | `load_navmesh_fixture_pack` | Exact starter correctness |
+//! | `load_practical_navmesh_fixture_pack` | Productization / practical meshes |
+//! | `load_navmesh_exact_discriminator_pack` | Exactness discrimination seeds |
+//! | `load_dynamic_navmesh_update_trace_pack` | Dynamic portal update traces |
+//! | `load_navmesh_benchmark_pack_from_str` | Capture scenarios (bench supplies bytes) |
 //!
 //! Do not put Criterion estimate wiring here; `condor_bench::navmesh` owns the
 //! capture-facing load entry and fixture include.

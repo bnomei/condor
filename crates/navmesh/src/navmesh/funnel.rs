@@ -3,6 +3,10 @@
 //! A [`NavmeshCorridor`] supplies the endpoints. Routers supply portal midpoints
 //! or refined seeds. Shortcuts use [`Navmesh::segment_is_walkable`]
 //! across the whole mesh, not just the cells in the chosen corridor.
+//!
+//! When every seed point lies on its own portal, a visibility wedge through the
+//! corridor can accept a shortcut first. It never rejects one: a shortcut the
+//! wedge cannot prove still gets the mesh-wide test.
 
 use super::{WalkAccel, corridor::NavmeshCorridor, orientation, points_equal};
 use crate::{Navmesh, NavmeshPortal, Point2};
@@ -30,6 +34,8 @@ pub fn pull_string(
     .0
 }
 
+/// [`pull_string`] with an optional index. The flag is `true` when the result is
+/// a two-point route that already passed the segment test.
 pub(crate) fn pull_seed_with_status(
     navmesh: &Navmesh,
     corridor: &NavmeshCorridor,
@@ -59,14 +65,17 @@ pub(crate) fn pull_walkable_seed_with(
     .then_some(points)
 }
 
-/// O(1)-per-portal visibility wedge through a convex-cell corridor.
-/// Certifies walkability strictly inside the intersection of portal cones with a
-/// generous `1e-6` clearance margin; falls back to exact segment validation
-/// whenever the wedge collapses or touches a corner. Every corridor cell must
-/// satisfy [`crate::NavmeshCell::crossings_are_exact`].
+/// Directions from `anchor` that pass through every portal seen so far.
+///
+/// Extending the wedge by one portal takes constant time. It accepts only targets
+/// inside the wedge by a margin of `1e-6`, far more than `EPSILON`. A narrower
+/// wedge or a touched corner proves nothing, and the caller tests the segment.
+/// Every corridor cell must satisfy [`crate::NavmeshCell::crossings_are_exact`].
 struct CorridorWedge {
+    /// First portal beyond `anchor`.
     anchor_step: usize,
     anchor: Point2,
+    /// First portal the wedge does not include yet.
     end_portal: usize,
     /// Right boundary ray from `anchor` (`cross(right, left) > 0`).
     rx: f64,
@@ -76,6 +85,7 @@ struct CorridorWedge {
     lx: f64,
     ly: f64,
     l_len: f64,
+    /// Cleared for good by the first portal that cannot extend the wedge.
     valid: bool,
 }
 
@@ -97,6 +107,7 @@ impl CorridorWedge {
 
     /// Advances the wedge through `portals[self.end_portal..target_end]` and
     /// tests whether `[anchor, target]` passes strictly through all of them.
+    /// Later calls on the same wedge must not pass a smaller `target_end`.
     fn certifies(&mut self, portals: &[NavmeshPortal], target_end: usize, target: Point2) -> bool {
         if !self.valid || target_end <= self.anchor_step {
             return false;
@@ -211,6 +222,9 @@ impl CorridorWedge {
     }
 }
 
+/// Shared string pull. `seed_on_portals` promises that seed point `i` lies on
+/// `corridor.portals[i]`, which allows wedges and gives the segment test a cell
+/// for each endpoint. The returned flag is described on [`pull_seed_with_status`].
 fn pull_seed(
     navmesh: &Navmesh,
     corridor: &NavmeshCorridor,

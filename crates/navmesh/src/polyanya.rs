@@ -91,7 +91,8 @@ fn search_online<I: Iterator<Item = (usize, usize)>>(
 /// Shared search for online and prepared queries. Connectivity proves that
 /// some pair is reachable, but the cheapest route can use a different pair.
 /// Supply all containing cells in mesh order: source order breaks queue ties
-/// and the goal test uses binary search.
+/// and the goal test uses binary search. `edges` and `prepared` only speed up
+/// the final walkability check of a route.
 #[allow(clippy::too_many_arguments)]
 fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     mesh: &Navmesh,
@@ -298,11 +299,16 @@ struct Node {
 struct Frontier {
     goal: Point2,
     queue: BinaryHeap<Reverse<(u64, NodeId)>>,
+    /// Each label with the previous one on the same portal side.
     nodes: Vec<(Node, Option<NodeId>)>,
+    /// Newest label per portal side, at `portal * 2 + side`. Side 1 enters the
+    /// portal's right cell.
     heads: Vec<Option<NodeId>>,
 }
 
 impl Frontier {
+    /// Queues `node` unless a label from the same root covers its interval at no
+    /// greater cost. `bucket` is the portal side that indexes `heads`.
     fn push(&mut self, node: Node, bucket: usize) {
         let head = &mut self.heads[bucket];
         let mut cursor = *head;

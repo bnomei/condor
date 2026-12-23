@@ -6,7 +6,7 @@
 //! example command, and logical evidence identifier.
 //!
 //! Distinct from [`crate::public_surface_audit`] (raw inventory of every public
-//! type) and [`condor::solver_portfolio`] (which solver to pick). Condor Lab
+//! type) and `condor::solver_portfolio` (which solver to pick). Condor Lab
 //! browses this index under the `consumer-surfaces` section.
 //!
 //! # Examples

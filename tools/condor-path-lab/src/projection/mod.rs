@@ -1,7 +1,7 @@
 //! Planar projections from an active LDtk surface.
 //!
 //! Turns authored IntGrid / Obstacle / NavCell data into Condor runtime inputs
-//! ([`GridProjection`], [`PolygonProjection`], [`NavmeshProjection`]). Solvers
+//! (`GridProjection`, `PolygonProjection`, `NavmeshProjection`). Solvers
 //! never read LDtk JSON directly—this is the sole document→domain boundary.
 
 mod grid;

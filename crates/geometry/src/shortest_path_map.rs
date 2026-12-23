@@ -6,7 +6,7 @@
 //! source** (not the online pair-search [`crate::continuous::PolygonPathfinder`]
 //! trait):
 //!
-//! 1. [`PolygonShortestPathMapBuilder::preprocess`] validates the source via
+//! 1. [`PolygonShortestPathMapBuilder::preprocess`] applies the checks of
 //!    [`PolygonScene::validate_source`](crate::polygonal::PolygonScene::validate_source)
 //!    and builds a prepared map (visibility-graph distances from that source).
 //! 2. [`PolygonShortestPathMap::query`] answers many goals without rebuilding
@@ -76,7 +76,7 @@ pub trait PolygonShortestPathMapBuilder {
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum PolygonShortestPathMapBuildError {
-    /// Scene or source rejected by [`PolygonScene::validate_source`].
+    /// Scene or source fails the checks of [`PolygonScene::validate_source`].
     #[error("invalid source-rooted polygon scene: {source}")]
     InvalidScene {
         #[from]
@@ -86,19 +86,20 @@ pub enum PolygonShortestPathMapBuildError {
 
 /// Visibility-graph builder for source-rooted continuous shortest-path maps.
 ///
-/// Preprocess: nodes = `{source}` ∪ obstacle vertices; undirected walkable
-/// edges with Euclidean cost; multi-target Dijkstra from the source.
+/// Preprocess: nodes = `{source}` ∪ obstacle vertices; Dijkstra from the source to
+/// every node over walkable Euclidean edges. An edge is tested only when it could
+/// improve a distance.
 /// Query: minimize `dist[node] + dist(node, goal)` over nodes visible to the goal.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ContinuousShortestPathMap;
 
 /// Precomputed visibility-graph distances from one fixed source.
 ///
-/// The map keeps the validated [`PolygonScene`] snapshot, distances and
-/// predecessors. It discards the graph edges but retains the obstacle index
-/// when available to check visibility to new goals. Concurrent queries use
+/// The map keeps a copy of the validated [`PolygonScene`], the distance and
+/// predecessor of every node, and the obstacle index when available to check
+/// visibility to new goals. It stores no graph edges. Concurrent queries use
 /// separate scratch space. A terminal scan counts every node in `visited_nodes`,
-/// even when its cost rules out a visibility test.
+/// even when its cost or corner angle rules out a visibility test.
 #[derive(Debug, Clone)]
 pub struct PreparedContinuousShortestPathMap {
     scene: PolygonScene,
@@ -107,6 +108,8 @@ pub struct PreparedContinuousShortestPathMap {
     source: Point2,
     nodes: Vec<Point2>,
     wedges: Vec<LocalWedge>,
+    // Cone after each node's final predecessor leg. It rejects terminals whose last
+    // bend a shorter route avoids.
     taut_cones: Vec<TautCone>,
     distances: Vec<f64>,
     predecessors: Vec<Option<usize>>,
@@ -202,8 +205,8 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         let mut parameters = Vec::new();
 
         let mut last_blocker = None;
-        // Check source (index 0) first: when directly visible, triangle inequality
-        // rules out almost every other terminal without sorting or extra tests.
+        // Test the source first. If it sees the goal, the triangle inequality leaves no
+        // cheaper terminal beyond rounding.
         let source_cost = self.distances[0] + self.nodes[0].distance_to(goal);
         if source_cost + EPSILON < best_cost
             && !self.wedges[0].blocks_ray(self.nodes[0], goal)
@@ -247,6 +250,9 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
             }
         }
 
+        // The answer must equal a scan in index order that replaces its best only for a
+        // gain above `EPSILON`. Testing by cost finds the cheapest visible terminal with
+        // few visibility tests; the near-tie check below restores index order.
         if !candidates.is_empty() {
             let cmp_cand = |a: &(f64, usize), b: &(f64, usize)| {
                 a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1))
@@ -267,6 +273,8 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
                         self.obstacle_bounds.as_deref(),
                         &mut last_blocker,
                     ) {
+                        // Unsorted candidates cost at least `pivot_cost`. A winner this far
+                        // below it has no near tie among them.
                         if candidate_cost + EPSILON < pivot_cost {
                             winner = Some((pos, candidate_cost, node_index));
                         } else {
@@ -317,9 +325,10 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
                 }
             }
             if let Some((pos, c_star, idx_star)) = winner {
-                // Every candidate before `pos` was already proven non-visible. If no
-                // remaining candidate within EPSILON of `c_star` has a smaller index,
-                // `idx_star` is guaranteed to match the index-order scan exactly.
+                // Candidates before `pos` failed the visibility test. Only a later one within
+                // `EPSILON` and with a smaller index could win the index-order scan. Replay
+                // the scan then, up to `idx_star`: no higher index gains more than `EPSILON`
+                // on the cheapest cost.
                 let slice_end = if sorted_full { candidates.len() } else { TOP_K };
                 let has_earlier_near_tie = candidates[pos + 1..slice_end]
                     .iter()
@@ -369,6 +378,9 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
     }
 }
 
+/// Same lazy relaxation as the online visibility graph, without a goal bound,
+/// because every node needs its final distance. Unreachable and sealed nodes keep an
+/// infinite distance.
 fn shortest_paths_from_source_lazy(
     scene: &PolygonScene,
     nodes: &[Point2],
@@ -435,6 +447,8 @@ fn shortest_paths_from_source_lazy(
                 continue;
             }
 
+            // Test from the lower index. A reversed segment can round differently, and
+            // visibility must not depend on which end expands first.
             let (lo_pt, hi_pt) = if u < neighbor_index {
                 (u_pt, v_pt)
             } else {
@@ -493,6 +507,7 @@ struct HeapEntry {
 impl Eq for HeapEntry {}
 
 impl Ord for HeapEntry {
+    // Lowest cost pops first, then lowest index, so predecessors are deterministic.
     fn cmp(&self, other: &Self) -> Ordering {
         other
             .cost

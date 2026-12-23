@@ -6,9 +6,9 @@
 //! collision model.
 //!
 //! **Non-negotiable behavior:** the assignment minimizes the sum of start→goal
-//! shortest hop distances; every agent receives exactly one distinct goal;
-//! infeasible instances (an agent that can reach no goal, or fewer goals than
-//! agents) report an explicit error instead of a silent partial assignment.
+//! shortest hop distances; every agent receives exactly one distinct goal entry;
+//! infeasible instances (fewer goals than agents, or no complete assignment of
+//! reachable goals) report an explicit error instead of a partial assignment.
 //!
 //! **Evidence and promotion:** ordinary `mapf` route (`just test-fast mapf`,
 //! `just clippy-target mapf`); promotion requires sum-of-costs evidence against
@@ -48,6 +48,15 @@ impl MapfTargetAssignment {
     pub const NAME: &str = "mapf-kuhn-munkres-assignment";
 
     /// Assigns each start a distinct goal minimizing total hop distance.
+    ///
+    /// Goals are distinct by index: a cell listed twice can serve two agents.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TargetAssignmentError::NotEnoughGoals`] before checking any
+    /// endpoint, [`TargetAssignmentError::InvalidEndpoint`] for an unusable
+    /// start or goal, and [`TargetAssignmentError::Infeasible`] if some agent
+    /// must take an unreachable goal.
     pub fn assign(
         &self,
         grid: &Grid,
@@ -90,6 +99,9 @@ impl MapfTargetAssignment {
             }
         }
 
+        // `dist` is valid only where `stamp` holds the current agent's number, so
+        // neither buffer is cleared between agents. A breadth-first distance is
+        // final once stamped, so each search stops at the last goal cell.
         let mut stamp = vec![0u32; cell_count];
         let mut dist = vec![0u32; cell_count];
         let mut frontier: VecDeque<(Point, usize)> = VecDeque::new();
@@ -135,6 +147,9 @@ impl MapfTargetAssignment {
     }
 }
 
+/// Cost of an unreachable pair. It exceeds every feasible total while agents
+/// times cells stay below 2^40, so a minimum assignment uses it only when no
+/// complete assignment exists.
 const FORBIDDEN: u64 = 1 << 40;
 
 /// Rectangular Kuhn-Munkres over forbidden-aware costs (rows <= columns).

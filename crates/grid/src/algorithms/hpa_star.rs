@@ -189,6 +189,8 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
             component_rep.clear();
             component_rep.resize(k, UNSEEN);
+            // Until the final copy below, `AbstractEdge::to` is a position in
+            // `entrances` rather than a node ID.
             let points = &abstract_graph.points;
             for (i, &from) in entrances.iter().enumerate() {
                 let mut edges = std::mem::take(&mut cluster_edges[i]);
@@ -407,26 +409,38 @@ impl PreparedGridSearch for PreparedHPAStar {
     }
 }
 
+/// Entrance nodes with exact costs inside each cluster. Node IDs index `points`,
+/// `edges` and `crossings`; the other arrays are shared by all nodes.
 struct AbstractGraph {
     points: Vec<Point>,
+    // Node IDs grouped by cluster, in (x, y) order within each cluster.
     entrances: Vec<usize>,
     edges: Vec<LocalEdges>,
+    // Target node and cost of each edge in a cluster with walls.
     stored_to_cost: Vec<(u32, u32)>,
+    // Parallel to `stored_to_cost`. The exclusive end of the path in `steps`, or
+    // zero for a clear horizontal-first bend.
     stored_path_end: Vec<u32>,
+    // Square cost matrices of the open clusters.
     open_costs: Vec<u32>,
     // Unit-cost neighbors in insertion order, padded with UNSEEN.
     crossings: Vec<[usize; 4]>,
     steps: Vec<Direction>,
 }
 
+/// Edges from one entrance to the others in its cluster, as ranges of the
+/// graph's shared arrays. Preprocessing narrows these offsets and the path ends
+/// to `u32` without a check, so each shared array must stay below 2^32 entries.
 #[derive(Clone, Copy)]
 enum LocalEdges {
+    // One matrix row in `open_costs`, matching `count` entrances from `first`.
     // All rows share the same ordered destinations, including a zero-cost diagonal.
     Open {
         first: u32,
         cost_start: u32,
         count: u32,
     },
+    // Range of `stored_to_cost` and `stored_path_end`.
     Stored {
         start: u32,
         end: u32,
@@ -455,17 +469,25 @@ impl AbstractEdge {
     }
 }
 
+// Parent values of open cells the local BFS has not reached. `GOAL_UNSEEN` marks
+// those it still has to reach before it can stop.
 const LOCAL_UNSEEN: u32 = u32::MAX;
 const GOAL_UNSEEN: u32 = u32::MAX - 1;
 
+/// Destination held back until the BFS finishes. From the first one that needs
+/// BFS, clear ones wait too, so `connect` still sees them in entrance order.
 enum PendingGoal {
     Clear { to: usize, cost: usize },
     Bfs { to: usize, goal_local: usize },
 }
 
-/// Reuses frontier and parent buffers across local searches. Unlike those
-/// buffers, `steps` is append-only: existing edges still index its earlier
-/// paths. Preprocessing and each query own separate step storage.
+/// Reuses its buffers across local searches. Unlike the others, `steps` is
+/// append-only: existing edges still index its earlier paths. Preprocessing and
+/// each query own separate step storage.
+///
+/// With `cache_template`, `template` keeps the blocked layout of the cluster in
+/// `template_key` for its next entrance. The key does not name the grid, so a
+/// caching instance must serve a single unchanged grid.
 #[derive(Default)]
 struct ClusterSearch {
     frontier: Vec<u32>,
@@ -525,6 +547,8 @@ impl ClusterSearch {
         let grid_w = grid.width();
         let width = cluster_size.min(grid_w - x);
         let height = cluster_size.min(grid.height() - y);
+        // A blocked border keeps every neighbor inside the scratch array. Index
+        // zero lies on it, so zero can mark walls and end the parent chain.
         let stride = width + 2;
         let local = |p: Point| (p.y - y + 1) * stride + (p.x - x + 1);
         let cells = grid.cells();
@@ -581,8 +605,8 @@ impl ClusterSearch {
         }
 
         if cache_template {
-            // Cache the cluster's open/blocked border layout across entrances in the
-            // same cluster so each BFS starts with a contiguous copy instead of a grid scan.
+            // Preprocessing handles all entrances of a cluster in a row, so later
+            // ones copy this layout instead of scanning the grid again.
             let key = (x, y, width, height);
             if *template_key != key || template.is_empty() {
                 template.clear();
@@ -633,6 +657,8 @@ impl ClusterSearch {
         frontier.push(start_local as u32);
         parents[start_local] = 0;
         let mut head = 0usize;
+        // A BFS parent is final once set, so stopping at the last destination
+        // changes no path.
         'bfs: while head < frontier.len() && remaining > 0 {
             let curr = frontier[head] as usize;
             head += 1;
@@ -695,7 +721,10 @@ fn abstract_search(
     temp_steps: &[Direction],
 ) -> SearchResult {
     let n = graph.edges.len();
+    // The last two slots hold endpoints that are not entrances.
     let total_nodes = n + 2;
+    // One bit per node that connects to the goal. Other expansions skip the
+    // scan of `incoming`.
     let mut goal_bits = vec![0u64; total_nodes.div_ceil(64)];
     for edge in incoming {
         goal_bits[edge.to >> 6] |= 1u64 << (edge.to & 63);
@@ -703,7 +732,8 @@ fn abstract_search(
 
     let watch = crate::search::BudgetWatch::start(request.budget);
     let check_at = first_budget_check(request.budget);
-    // Single 8-byte `(dist, parent)` slot per node keeps abstract Dijkstra in L1.
+    // `(distance, parent)` per node. `u32::MAX` marks an unreached node and the
+    // missing parent of the start.
     let mut states = vec![(u32::MAX, u32::MAX); total_nodes];
     let mut frontier = BinaryHeap::with_capacity(outgoing.len().max(1));
     frontier.push(AbstractHeapEntry {
@@ -896,6 +926,8 @@ fn abstract_search(
     )
 }
 
+/// Orders by cost alone. The push sequence decides which equal cost pops first,
+/// so reordering edges or crossings can change the returned path.
 #[derive(PartialEq, Eq)]
 struct AbstractHeapEntry {
     index: u32,

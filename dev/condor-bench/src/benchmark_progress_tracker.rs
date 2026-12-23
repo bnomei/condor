@@ -3,8 +3,8 @@
 //! Export-first catalog: reuses scorecard coverage labels
 //! ([`crate::benchmark_scorecard::CoverageStatus`]) while adding stable `row_id`s,
 //! domain/family grouping, evidence kinds, and optional community-atlas
-//! provenance. Capture tooling serializes [`BenchmarkProgressTracker::export`]
-//! to JSON; Condor Lab browses [`BenchmarkProgressTracker::rows`].
+//! provenance. Capture tooling serializes `BenchmarkProgressTracker::export`
+//! to JSON; Condor Lab browses `BenchmarkProgressTracker::rows`.
 //!
 //! Does not run benches or read artifacts from disk.
 

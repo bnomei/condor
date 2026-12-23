@@ -1,9 +1,10 @@
 //! Prepared exact any-angle search for many queries over one static grid.
 //!
-//! [`PreparedAnyAngleGridBuilder`] stores every grid vertex and the Euclidean
-//! lengths of visible segments in compressed sparse row (CSR) form. Unlike
-//! one-shot [`crate::Anya`], even an open grid retains all directed edges.
-//! Preprocessing trades this space for reuse across queries.
+//! [`PreparedAnyAngleGridBuilder`] stores every grid vertex and the vertices it
+//! can see. Grids below 128 rows keep a bit mask per vertex and one shared table
+//! of Euclidean lengths. Taller grids list every visible neighbor with its
+//! length in compressed sparse row (CSR) form. One-shot [`crate::Anya`] searches
+//! the same graph but retains nothing between queries.
 
 use crate::{
     Grid,
@@ -36,6 +37,10 @@ pub const PREPARED_ANY_ANGLE_DIRECTED_EDGE_BUDGET: usize = 32_000_000;
 
 /// Limit on projected vertex and CSR array bytes, not peak memory usage.
 /// Excludes the grid snapshot, spare capacity and temporary build storage.
+///
+/// The projection assumes CSR entries for every directed pair, even on grids
+/// that store bit masks and need less. It is the first limit a growing grid
+/// reaches, at about 4,600 vertices.
 pub const PREPARED_ANY_ANGLE_RETAINED_BYTES_BUDGET: usize = 256_000_000;
 
 /// Maximum CSR neighbor/weight index storable in `u32`.
@@ -101,7 +106,7 @@ impl PreparedAnyAngleGridBuilder {
 
 /// Immutable prepared visibility graph for repeated exact any-angle queries.
 ///
-/// Every valid endpoint already has a CSR row. Queries share the graph, not
+/// Every valid endpoint is already a graph vertex. Queries share the graph, not
 /// frontier or predecessor state. Rebuild to pick up changes to walkability;
 /// cell traversal costs do not affect Euclidean segment lengths.
 #[derive(Debug, Clone, PartialEq)]
@@ -161,6 +166,9 @@ impl PreparedAnyAngleGrid {
 
     /// Runs [`Self::search`] with separate counters for direct visibility and
     /// Dijkstra. Invalid requests return zeroed diagnostics.
+    ///
+    /// The route and `visited_nodes` are the same, but this call does not skip
+    /// neighbors that cannot affect the route, so that its counters are complete.
     pub fn search_with_diagnostics(
         &self,
         request: AnyAngleSearchRequest,
@@ -363,12 +371,13 @@ pub struct PreparedAnyAngleBuildDiagnostics {
     /// Exposed unit sides of blocked cells, including those on the grid border.
     pub boundary_edges: usize,
     pub prepared_nodes: usize,
-    /// Stored CSR entries, two per accepted undirected edge.
+    /// Directed visibility edges, two per accepted undirected edge.
     pub directed_edges: usize,
     /// Unordered vertex pairs considered, including implicit and batched checks.
     pub visibility_checks: usize,
     pub accepted_undirected_edges: usize,
-    /// Vertex and CSR array bytes for the actual graph, not the preflight estimate.
+    /// Bytes of the vertex list plus the stored graph: bit masks and length table,
+    /// or CSR arrays. Measures the actual graph, not the preflight projection.
     pub retained_bytes: usize,
 }
 
@@ -384,7 +393,10 @@ pub struct PreparedAnyAngleQueryDiagnostics {
     pub direct_start_goal_visible: bool,
     /// Dijkstra settlements, zero for equal or directly visible endpoints.
     pub settled_nodes: usize,
+    /// Queue insertions and updates: one for the start and one per accepted
+    /// distance update.
     pub pushes: usize,
+    /// Superseded entries that a heap with duplicates would have discarded.
     pub stale_pops: usize,
     pub path_point_count: usize,
 }

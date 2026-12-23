@@ -43,9 +43,9 @@ pub struct JumpPointSearchDiagnostics {
     pub peak_frontier_len: usize,
     /// Cardinal ray scan starts.
     pub scan_attempts: usize,
-    /// Scans that hit a blocked neighbor immediately.
+    /// Scans that hit a wall or the grid edge immediately, or whose cost overflowed.
     pub blocked_scans: usize,
-    /// Scans that produced at least one jump stop.
+    /// Scans that produced a jump stop.
     pub successful_scans: usize,
     /// Candidate jump-edge relaxations considered.
     pub relaxation_attempts: usize,
@@ -177,6 +177,9 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
         .checked_shr(2 * cell_bits)
         .unwrap_or(0)
         .min((usize::MAX - 1) as u64) as usize;
+    // A path enters each cell at most once, so `max_g` bounds every cost. If it
+    // fits `u32` and the estimate fits its heap key, `search_fast` needs no
+    // overflow checks. Inspection and all other grids use the full-width tables.
     if !TRACK_DIAGNOSTICS
         && count <= u32::MAX as usize
         && let Some(max_g) = (count as u64).checked_mul(grid.max_assigned_cost() as u64)
@@ -362,6 +365,11 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 }
 
+/// Online JPS with `u32` costs and parents and one `u64` heap. Keys hold the
+/// estimate, heuristic and cell index from high to low bits, the last two in
+/// `cell_bits` each, so ties break as in the full-width search.
+///
+/// The caller must prove that every cost and estimate fits.
 fn search_fast<const UNIT_COST: bool>(
     grid: &Grid,
     request: SearchRequest,
@@ -380,6 +388,8 @@ fn search_fast<const UNIT_COST: bool>(
     let shift1 = cell_bits;
     let shift2 = 2 * cell_bits;
     let mask = (1u64 << cell_bits) - 1;
+    // With `ceil(2^64 / width)`, the high half of a product is the exact row
+    // of any `u32` index. Zero selects ordinary arithmetic.
     let recip = if width >= 2 && width <= u32::MAX as usize {
         (1u128 << 64).div_ceil(width as u128) as u64
     } else {
@@ -387,12 +397,17 @@ fn search_fast<const UNIT_COST: bool>(
     };
 
     let mut heap: BinaryHeap<Reverse<u64>> = BinaryHeap::new();
+    // The preferred slot holds the next pop outside the heap, unless `pref_idx`
+    // is `usize::MAX`. A stop that keeps the estimate and is no farther from the
+    // goal than the popped cell outranks every heap entry. Two such stops rank
+    // by heuristic, then index.
     let mut pref_idx = start_index;
     let mut pref_g = 0usize;
     let mut pref_h = initial_heuristic;
     let mut pref_f = initial_heuristic;
 
-    // Single 8-byte `(best_cost, parent)` slot per cell (zero-init via calloc).
+    // `(best_cost, parent)` per cell. Every jump has positive weight, so cost zero
+    // means unseen for all cells except the start.
     let mut states = vec![(0u32, 0u32); grid.cell_count()];
     let mut visited_nodes = 0usize;
     let watch = crate::search::BudgetWatch::start(request.budget);
@@ -427,6 +442,8 @@ fn search_fast<const UNIT_COST: bool>(
             return Err(crate::search::budget_error(reason));
         }
 
+        // Skip the ray back to the parent, as `search_impl` explains. Indices in
+        // one row differ by less than `width`, which gives the ray's axis.
         let skip_dir = if idx == start_index {
             usize::MAX
         } else {
@@ -449,6 +466,8 @@ fn search_fast<const UNIT_COST: bool>(
             (idx % width, idx / width)
         };
 
+        // Each entry is `(index, x, y, weight)`. The scans stop where
+        // `jump_in_direction` does: at the goal, a side exit or a dead end.
         let mut stops = [(0usize, 0usize, 0usize, 0usize); 4];
         let mut stop_count = 0usize;
 

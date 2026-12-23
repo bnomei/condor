@@ -1,10 +1,14 @@
 //! Field D* routes fractional endpoints through a weighted grid of cell centers.
 //!
-//! After a 4-connected reachability check, Dijkstra considers the direct
-//! start-to-goal segment and routes through centers sharing a row or column.
-//! Each endpoint can also connect to its own cell center or an aligned center.
+//! Dijkstra considers the direct start-to-goal segment and routes through
+//! centers sharing a row or column. Each endpoint can also connect to its own
+//! cell center or an aligned center.
 //! [`InterpolatedTraversalCostModel::CellLengthWeightedV0`] prices these edges;
 //! the search does not consider arbitrary turning points.
+//!
+//! A direct segment can pass through the corner between two disconnected
+//! regions, so a diagonal one also needs a 4-connected check. Disconnected
+//! endpoints return a partial path or a start-only fallback.
 //!
 //! # Examples
 //!
@@ -38,14 +42,22 @@ use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
 
+/// Buffers reused by every search; they keep their largest size so far.
+///
+/// Each search resets all of them except `unit_costs`, whose prices depend
+/// only on edge length and hold for any grid.
 #[derive(Default)]
 struct FieldDStarScratch {
+    /// Start, goal, then the open centers in row-major order.
     nodes: Vec<Point>,
     parents: Vec<usize>,
+    /// Infinity marks an unreached node, zero a settled center.
     distances: Vec<f64>,
     pending: Vec<PendingBlock>,
+    /// Price of a center edge by length at unit cost; zero means not computed.
     unit_costs: Vec<f64>,
     cell_to_node: Vec<u32>,
+    /// One list head per grid column, then one link per node.
     columns: Vec<usize>,
 }
 
@@ -53,11 +65,13 @@ struct FieldDStarScratch {
 ///
 /// `initialize` stores the grid snapshot and request before validating the
 /// endpoints. [`InterpolatedGridReplanner::replan`] searches that edited
-/// snapshot from scratch, without retaining labels or segment costs.
+/// snapshot from scratch. It reuses buffers, but no label or weighted segment
+/// cost from an earlier search.
 ///
 /// For a complete path, `visited_nodes` counts settled graph nodes, including
 /// both endpoints even when they coincide. Partial paths and start-only
-/// fallbacks report zero visits because they bypass the center graph.
+/// fallbacks report zero visits; the center search that ran first is not
+/// counted.
 pub struct FieldDStar {
     grid: Option<Grid>,
     request: Option<InterpolatedSearchRequest>,
@@ -109,9 +123,9 @@ impl FieldDStar {
         if let Some((path, visited_nodes)) =
             shortest_interpolated_path(grid, request, start_cell, goal_cell, cost_model, scratch)
         {
-            // Center-to-center edges are strictly 4-connected, so any path through
-            // centers proves 4-connectivity. Only a direct diagonal `[start, goal]`
-            // edge could touch a diagonal corner between disconnected components.
+            // An edge that touches a center stays in one row, column or cell, so a
+            // path through centers proves 4-connectivity. Only a direct diagonal
+            // `[start, goal]` edge can cross a corner between disconnected regions.
             if path.points().len() == 2
                 && start_cell.x != goal_cell.x
                 && start_cell.y != goal_cell.y
@@ -176,6 +190,9 @@ impl InterpolatedMovingGoalReplanner for FieldDStar {
     }
 }
 
+/// Pending nodes among 64 consecutive indices. `lower_bound` is their exact
+/// minimum label: offers only lower a label, and removing the minimum
+/// recomputes it.
 #[derive(Clone, Copy)]
 struct PendingBlock {
     bits: u64,
@@ -210,11 +227,13 @@ fn refresh_block_lower_bound(distances: &[f64], block: &mut PendingBlock, index:
     block.lower_bound = minimum;
 }
 
+/// Removes the node chosen by a scan in index order that switches only to a
+/// label lower by more than `EPSILON`.
+///
+/// Such ties are not transitive, so the scan order decides the visit count and
+/// the route. The shortcut must pick the same node as the full scan below it.
 #[inline]
 fn pop_next_pending(distances: &[f64], pending: &mut [PendingBlock]) -> Option<(usize, f64)> {
-    // Pass 1: find the exact global minimum lower bound across all blocks.
-    // Because we keep every block's `lower_bound` exact after removing its winner,
-    // `min_lb` is attained by a live pending node.
     let mut min_lb = f64::INFINITY;
     for block in pending.iter() {
         if block.lower_bound < min_lb {
@@ -225,9 +244,10 @@ fn pop_next_pending(distances: &[f64], pending: &mut [PendingBlock]) -> Option<(
         return None;
     }
 
-    // Use `cutoff + EPSILON` so IEEE-754 monotonicity guarantees that any node
-    // with `cost <= cutoff` strictly beats every node with `cost > gap_hi`, and
-    // no node with `cost >= min_lb` can beat a node with `cost <= cutoff`.
+    // The scan never leaves a label at or below `cutoff`, and always switches to
+    // one from a label above `gap_hi`. So the first node within `cutoff` wins
+    // unless an earlier label lies in between. Both limits use the scan's own
+    // rounded additions.
     let cutoff = min_lb + EPSILON;
     let gap_hi = cutoff + EPSILON;
     let mut first_b = 0usize;
@@ -285,7 +305,8 @@ fn pop_next_pending(distances: &[f64], pending: &mut [PendingBlock]) -> Option<(
         }
     }
 
-    // Exact fallback when a preceding node lies inside `(cutoff, cutoff + EPSILON]`.
+    // An earlier label in `(cutoff, gap_hi]` may keep its place against a
+    // slightly lower one. Run the scan itself.
     let mut next = None;
     let mut current_cost = f64::INFINITY;
     for (index, block) in pending.iter_mut().enumerate() {
@@ -359,6 +380,8 @@ fn shortest_interpolated_path(
 
     let distinct = distinct_center_crossings(grid);
     let all_unit = distinct && grid.is_unit_cost();
+    // Ask the grid whether it has walls. Off-center endpoints add nodes, so the
+    // node count can reach the cell count despite a blocked cell.
     let open_unit = all_unit && grid.is_all_open();
     // Every open cell costs at least one. Cache the unit-cost sum by axis
     // length so this lower bound rounds like a priced edge, not an integer.
@@ -397,8 +420,10 @@ fn shortest_interpolated_path(
     let height = grid.height();
     let cells = grid.cells();
     let costs = grid.traversal_costs();
-    // The ray walk stops at settled centers and prunes on running sums. Both are
-    // exact only while no route cost can round, so larger costs use the full scan.
+    // Rays stop at settled centers and compare running sums, so rounding must
+    // stay small against the cheapest edge, which costs one. This limit keeps
+    // route costs around 1e14 at most, where f64 spacing is 1/64 and half-cell
+    // sums are exact. Larger costs use the full row and column scan.
     let use_ray_index = distinct
         && nodes.len() <= u32::MAX as usize
         && grid.max_assigned_cost() as f64 * (grid.cell_count() as f64) < 1e14;
@@ -413,7 +438,7 @@ fn shortest_interpolated_path(
         if current == goal_index {
             break current_cost;
         }
-        // A zero label cannot improve and is skipped by later row/column scans.
+        // A zero label cannot improve. Later scans skip it and later rays stop there.
         distances[current] = 0.0;
         let from = nodes[current];
         if endpoint_edge(request.goal, cell_center(from)) {
@@ -444,7 +469,9 @@ fn shortest_interpolated_path(
         }
         if use_ray_index && nodes.len() - 2 > width + height {
             if cell_to_node.is_empty() {
-                // Center nodes start at index two, so zero marks an omitted or blocked cell.
+                // Center nodes start at index two, so zero marks a blocked cell or
+                // an endpoint's omitted center. Rays pass over an omitted center;
+                // the goal is relaxed separately above.
                 cell_to_node.resize(grid.cell_count(), 0);
                 for (i, p) in nodes.iter().enumerate().skip(2) {
                     cell_to_node[p.y * width + p.x] = i as u32;
@@ -452,6 +479,9 @@ fn shortest_interpolated_path(
             }
             let from_idx = from.y * width + from.x;
             let c0 = costs[from_idx] as f64;
+            // The goal precedes every center in scan order, so no center with a
+            // higher label settles before it. A ray ends once all later centers
+            // would cost more than the goal.
             let goal_dist = distances[goal_index];
             let mut walk_ray = |stride: isize, max_steps: usize| {
                 let mut idx = from_idx;
@@ -466,8 +496,9 @@ fn shortest_interpolated_path(
                         if neighbor != 0 {
                             let distance = &mut distances[neighbor];
                             if *distance == 0.0 {
-                                // `neighbor` was already settled at <= current_cost + EPSILON
-                                // and already walked this same ray with strictly lower cost.
+                                // This center already relaxed the rest of the ray. Its label
+                                // was at most EPSILON above `current_cost` and the edge to
+                                // it costs at least one, so nothing beyond can improve.
                                 break;
                             }
                             if let Some(step_cost) = unit_price_len(len) {
@@ -498,14 +529,15 @@ fn shortest_interpolated_path(
                                     offer_node(pending, neighbor, candidate_cost);
                                 }
                             } else {
+                                // The factor keeps rounding from ending a ray too early.
                                 if current_cost + (0.5 * c0 + interior_sum) * 0.999_999
                                     > goal_dist + EPSILON
                                 {
                                     break;
                                 }
-                                // Conservative O(1) lower bound on `center_segment_cost`
-                                // along this contiguous open segment before paying for
-                                // the exact interval-rounded sum.
+                                // Shrink the running price below any rounding that
+                                // `center_segment_cost` can add. If even that cannot
+                                // improve the label, skip the O(len) exact price.
                                 let approx = 0.5 * (c0 + ck) + interior_sum;
                                 let pruned = len < 1_000_000 && approx.is_finite() && {
                                     let lb =

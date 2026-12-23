@@ -1,8 +1,11 @@
 //! Deterministic Dijkstra over Euclidean visibility rows.
 //!
-//! Implicit complete rows, bit masks, adjacency lists and prepared CSR all
-//! enumerate neighbors in ascending vertex index order. Changing storage must
-//! preserve that order so ties and search diagnostics remain reproducible.
+//! Vertex indices decide ties: equal costs pop the larger index first, and tied
+//! predecessors keep the smaller one. The one-shot and prepared graphs must
+//! therefore agree on vertex numbering, neighbors and weights to the last bit.
+//!
+//! A search that collects no diagnostics may skip work that changes neither the
+//! route nor the number of settled vertices. Its other counters are incomplete.
 
 use crate::{
     Grid,
@@ -14,12 +17,12 @@ use crate::{
 };
 use condor_core::{BudgetExhausted, BudgetWatch, Point2};
 
-/// Precomputed Euclidean lengths for integer grid displacements `(dx, dy)` in
-/// mirrored layout so `mirrored_row(dx, ay)[by]` equals `hypot(dx, |ay - by|)`
-/// with a single indexed load.
+/// Distances between grid vertices, looked up by column offset and row.
 ///
-/// Exact match to `Point2::distance_to` for canonical integer grid vertices:
-/// `((dx as f64) * (dx as f64) + (dy as f64) * (dy as f64)).sqrt()`.
+/// Each stored row runs from `dy = height` down to 0 and back up, so
+/// `mirrored_row(dx, ay)[by]` is the distance from row `ay` to every row `by`.
+/// Entries must match [`Point2::distance_to`] bit for bit. `f64::hypot` can
+/// round differently.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct GridDistanceTable {
     height: usize,
@@ -64,15 +67,16 @@ impl GridDistanceTable {
     }
 }
 
-/// Compact adjacency for a static prepared visibility graph.
+/// Immutable adjacency of a prepared visibility graph.
 ///
-/// Exact integer lattices with `height < 128` pack each vertex's visible
-/// neighbors as one column-aligned bitword (`u64` or `u128`) per grid column
-/// alongside a mirrored [`GridDistanceTable`], keeping all edge lookups in
-/// L2/L3 cache while preserving exact ascending vertex index order. Larger or
-/// non-lattice vertex sets fall back to explicit CSR arrays.
+/// Full vertex lattices within the limits of [`ShadowcastGrid::new`] use bit
+/// masks: bit `by` of `masks[node * (width + 1) + bx]` marks vertex `(bx, by)`
+/// as visible from `node`, and `dist_table` holds the lengths. Other vertex
+/// sets use compressed sparse rows (CSR).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum VisibilityGraphCsr {
+    /// Grids below 64 rows. `blocked_fwd` holds the blocked cells and
+    /// `non_open_cols` the vertices that touch one, both packed by column.
     BitCols64 {
         width: usize,
         height: usize,
@@ -82,6 +86,7 @@ pub(crate) enum VisibilityGraphCsr {
         non_open_cols: Vec<u64>,
         dist_table: GridDistanceTable,
     },
+    /// The same layout for 64 to 127 rows.
     BitCols128 {
         width: usize,
         height: usize,
@@ -91,6 +96,8 @@ pub(crate) enum VisibilityGraphCsr {
         non_open_cols: Vec<u128>,
         dist_table: GridDistanceTable,
     },
+    /// Row `i` spans `offsets[i]..offsets[i + 1]` of `neighbors` and `weights`,
+    /// in ascending vertex index order.
     Explicit {
         offsets: Vec<u32>,
         neighbors: Vec<u32>,
@@ -99,7 +106,7 @@ pub(crate) enum VisibilityGraphCsr {
 }
 
 impl VisibilityGraphCsr {
-    /// Number of directed adjacency entries in stored form.
+    /// Directed edges, two per visible vertex pair.
     #[must_use]
     pub fn directed_edge_count(&self) -> usize {
         match self {
@@ -110,7 +117,8 @@ impl VisibilityGraphCsr {
         }
     }
 
-    /// Approximate retained heap bytes for the prepared graph storage.
+    /// Approximate retained heap bytes. Leaves out `blocked_fwd` and
+    /// `non_open_cols`, which hold only about one word per grid column each.
     #[must_use]
     pub fn retained_bytes(&self) -> usize {
         match self {
@@ -207,22 +215,24 @@ fn collect_bit_col_neighbors<W: BitWord>(
 pub(crate) struct VisibilityGraphBuildStats {
     /// Unordered vertex pairs considered, not the number of ray traversals.
     pub visibility_checks: usize,
-    /// Undirected edges accepted after a legal segment check.
+    /// Visible vertex pairs. Stays zero in a shadowcast search that does not
+    /// collect build diagnostics.
     pub accepted_undirected_edges: usize,
 }
 
 /// Counters recorded during one Dijkstra run on the visibility graph.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct DijkstraSearchStats {
-    /// Nodes marked settled (first pop with best cost).
+    /// Vertices popped, including the goal.
     pub settled_nodes: usize,
     /// Accepted distance updates, including predecessor changes on ties.
     pub relaxations: usize,
-    /// Binary-heap pushes (including re-pushes after decrease).
+    /// Queue insertions and updates: one for the start and one per relaxation.
     pub pushes: usize,
-    /// Heap pops discarded as stale or dominated.
+    /// Superseded entries that a heap with duplicates would have popped before
+    /// the search ended. Zero without `track_stale`.
     pub stale_pops: usize,
-    /// Peak open-set size during the run.
+    /// Most vertices queued at once, without superseded entries.
     pub frontier_peak: usize,
 }
 
@@ -289,11 +299,12 @@ fn build_bit_cols_shadowcast<W: BitWord>(
     (masks, directed_edges)
 }
 
-/// Builds the prepared graph as column-aligned visibility bitmasks on exact
-/// lattices with `height < 128`, or explicit CSR on taller or non-lattice sets.
+/// Builds bit masks within the limits of [`ShadowcastGrid::new`], or explicit
+/// CSR for larger grids and vertex sets that are not a full lattice.
 ///
 /// The caller must supply the full `(x, y)` vertex set and check that both
-/// vertex indices and directed edge offsets fit in `u32` before packing.
+/// vertex indices and directed edge offsets fit in `u32`. `boundary_edges` must
+/// belong to `grid`: zero skips every visibility test.
 pub(crate) fn build_corner_csr(
     grid: &Grid,
     nodes: &[Point2],
@@ -449,16 +460,16 @@ fn item_precedes(a: HeapItem, b: HeapItem) -> bool {
     a.key < b.key || (a.key == b.key && a.node > b.node)
 }
 
-/// Decrease-key 4-ary min-heap preserving exact `BinaryHeap<QueueEntry>` pop order
-/// (smallest non-negative `f64::to_bits()`, tie-breaking by largest `node`).
+/// 4-ary min-heap with decrease-key that holds each vertex at most once.
 ///
-/// Keeps at most one entry per vertex (`<= node_count`), avoiding tens of
-/// thousands of stale pops on dense visibility graphs. When `track_stale` is
-/// enabled, records superseded `(key_bits, node)` pairs so `stale_pops` stays
-/// bit-exact with a lazy-duplicate binary heap.
+/// Pops the smallest cost first and the largest vertex index among equal costs.
+/// Keys are `f64::to_bits` of non-negative costs, which sort like the costs.
 struct IndexedDijkstraHeap {
     heap: Vec<HeapItem>,
+    /// Slot of each vertex in `heap`, or [`NOT_IN_HEAP`].
     pos: Vec<u32>,
+    /// Superseded `(key, node)` entries, recorded only with `track_stale` to
+    /// count the stale pops of a heap that keeps duplicates.
     stale: Vec<(u64, u32)>,
     track_stale: bool,
 }
@@ -473,6 +484,9 @@ impl IndexedDijkstraHeap {
         }
     }
 
+    /// Queues `node` or lowers its key. A predecessor tie can raise the stored
+    /// distance slightly while the smaller key stays, so callers must read the
+    /// cost of a popped vertex from `dists`, not from its key.
     #[inline(always)]
     fn push_or_decrease(&mut self, node: usize, key: u64, stats: &mut DijkstraSearchStats) {
         let node_u32 = node as u32;
@@ -497,7 +511,7 @@ impl IndexedDijkstraHeap {
                 self.heap[idx].key = key;
                 self.sift_up(idx);
             } else if self.track_stale {
-                // Epsilon-tie or exact tie: the existing smaller-or-equal key still pops first.
+                // On a tie the existing smaller or equal key still pops first.
                 self.stale.push((key, node_u32));
             }
         }
@@ -565,6 +579,8 @@ impl IndexedDijkstraHeap {
         self.pos[item.node as usize] = idx as u32;
     }
 
+    /// Superseded entries that sort before `stop`. A heap with duplicates would
+    /// already have popped them when `stop` ends the search.
     #[inline]
     fn count_stale_before(&self, stop: HeapItem) -> usize {
         if !self.track_stale {
@@ -604,7 +620,8 @@ fn relax_edge(
     let d = dists[neighbor];
     let candidate = current_dist + weight;
     // Settled nodes have `d = -inf`, so `candidate - d = +inf` rejects them in the
-    // same branch as dominated candidates. Unreached nodes have `d = +inf` (`diff = -inf`).
+    // same branch as dominated candidates. Unreached nodes have `d = +inf`. Every
+    // edge is at least 1 long, so the relative tolerance cannot shrink to zero.
     if candidate - d > RELATIVE_EPSILON * candidate {
         return;
     }
@@ -684,7 +701,8 @@ pub(crate) fn run_dijkstra<I: Iterator<Item = (usize, f64)>>(
     Ok(None)
 }
 
-/// Dispatches prepared-graph Dijkstra to column-aligned bitmasks or explicit CSR.
+/// [`run_dijkstra`] on a prepared graph. Unless `track_stale` is set, bit-mask
+/// graphs skip neighbors that cannot affect the route.
 pub(crate) fn run_dijkstra_csr(
     csr: &VisibilityGraphCsr,
     node_count: usize,
@@ -789,6 +807,13 @@ pub(crate) fn run_dijkstra_csr(
     }
 }
 
+/// First and last column worth relaxing, and the reach in rows (`usize::MAX`
+/// without a limit).
+///
+/// Once the goal has a cost, a vertex beyond the remaining distance would pop
+/// after the goal, so skipping it changes neither the route nor `settled_nodes`.
+/// The slack of 2 covers ties and rounding. `track_stale` turns this off,
+/// because every skipped push would be missing from the other counters.
 #[inline(always)]
 fn column_reach_bounds(
     ax: usize,
@@ -821,8 +846,8 @@ fn gcd_usize(mut a: usize, mut b: usize) -> usize {
     a
 }
 
-/// Relaxes a single horizontal (`bx in bx_start..=bx_end, by = ay`) or vertical
-/// (`bx = ax, by in by_start..=by_end`) grid-line segment, which is always legal.
+/// Relaxes vertices `(bx_start..=bx_end, ay)`. Segments along a grid line are
+/// always legal, so this needs no visibility mask.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 fn relax_grid_line_horizontal<W: BitWord>(
@@ -864,6 +889,7 @@ fn relax_grid_line_horizontal<W: BitWord>(
     }
 }
 
+/// Relaxes vertices `(ax, by_start..=by_end)`, also without a visibility mask.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 fn relax_grid_line_vertical<W: BitWord>(
@@ -902,11 +928,12 @@ fn relax_grid_line_vertical<W: BitWord>(
     }
 }
 
-/// For a non-turning open vertex (`blocked_count == 0`, `node != start`), any
-/// non-collinear turn can be tightened inside its open `2×2` neighborhood and
-/// strictly loses to a shorter path by well over `RELATIVE_EPSILON` on grids
-/// with `width <= 256 && height < 128`. Only vertices along the single forward
-/// collinear ray `preds[node] -> node -> v` can relax or break a tie.
+/// Relaxes only the vertices beyond `(ax, ay)` on the ray from its predecessor.
+/// The caller handles turns into a wall along a grid line.
+///
+/// Every other turn stays in open cells and can be cut short, so it never lies
+/// on a shortest route. Continuing the ray of another tied predecessor costs as
+/// much as such a turn. The straight ray must stay: it can win predecessor ties.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 fn relax_open_collinear_ray<W: BitWord>(
@@ -961,9 +988,11 @@ fn relax_open_collinear_ray<W: BitWord>(
     }
 }
 
-/// Handles open (`blocked_count == 0`), 4-blocked (`0b1111`), and flat-wall
-/// vertices reached from their open half-space without expanding a full
-/// visibility row. Returns `true` if `node_u32` was completely handled.
+/// Expands a vertex if a shortest route can leave it only straight ahead or
+/// along a grid line inside a wall. Returns `false` if it needs its full row.
+///
+/// Must not run for the start, which has no predecessor, for searches that
+/// report every relaxation, or beyond the size limit in `run_dijkstra_bit_cols`.
 #[allow(clippy::too_many_arguments)]
 #[inline]
 fn try_relax_non_turning_vertex<W: BitWord>(
@@ -1013,6 +1042,8 @@ fn try_relax_non_turning_vertex<W: BitWord>(
         return true;
     }
     if qmask == 0b1111 {
+        // Every sloped segment enters a blocked cell, so the two grid lines are
+        // the whole visibility row.
         let (bx_lo, bx_hi, _) = column_reach_bounds(
             ax,
             width,
@@ -1058,6 +1089,10 @@ fn try_relax_non_turning_vertex<W: BitWord>(
     }
     let px = pred_u32 as usize / stride;
     let py = pred_u32 as usize % stride;
+    // Flat walls to the west, east, north and south (bits NW 1, NE 2, SW 4, SE 8).
+    // From the open side or along the wall, only the grid line into the wall can
+    // be a turn. A route that comes out of the wall can turn anywhere, and so can
+    // one at a corner or pinch: both need the full row.
     let flat_wall_handled = match qmask {
         0b0101 if px >= ax => {
             if ax > 0 {
@@ -1224,10 +1259,14 @@ fn run_dijkstra_bit_cols<W: BitWord>(
     let cols = width + 1;
     let node_count = cols * stride;
     let all_y = W::low_mask(stride);
+    // Cutting a turn short must save more than the `RELATIVE_EPSILON` tie
+    // tolerance. The smallest saving shrinks as segments grow, so larger grids
+    // relax every turn.
     let prune_open = !track_stale && width <= 256 && height < 128;
 
     let mut dists = vec![f64::INFINITY; node_count];
     let mut preds = vec![NO_PREDECESSOR_U32; node_count];
+    // Outer columns whose vertices are all settled drop out of every later scan.
     let mut settled_cols = vec![W::ZERO; cols];
     let mut first_unsettled = 0usize;
     let mut last_unsettled = width;
@@ -1326,11 +1365,11 @@ fn run_dijkstra_bit_cols<W: BitWord>(
     Ok(None)
 }
 
-/// On-demand exact integer-shadowcast Dijkstra for obstructed grids with `height < 128`.
+/// Dijkstra that computes a vertex's visibility row only when it expands it.
 ///
-/// Computes each popped vertex's exact column-aligned visibility row in L1
-/// scratch memory without materializing an `N × N` bit matrix, preserving exact
-/// ascending vertex index order and diagnostics.
+/// Counting accepted edges needs every row. With `collect_build_diagnostics`,
+/// the rows of vertices that were never expanded are therefore computed after
+/// the search ends, even when the budget ran out.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_dijkstra_shadowcast(
     grid: &Grid,
@@ -1390,6 +1429,7 @@ fn run_dijkstra_shadowcast_typed<W: BitWord>(
     let node_count = cols * stride;
     let all_y = shadow.all_y_mask();
     build_stats.visibility_checks += node_count * (node_count - 1) / 2;
+    // Same size limit as in `run_dijkstra_bit_cols`.
     let prune_open = !collect_build_diagnostics && width <= 256 && height < 128;
     let non_open_cols = if prune_open {
         shadow.non_open_cols()
@@ -1581,8 +1621,8 @@ fn run_dijkstra_shadowcast_typed<W: BitWord>(
     Ok(None)
 }
 
-/// Complete-graph Dijkstra for open grids: uses mirrored `GridDistanceTable`,
-/// goal-bound column pruning, and indexed 4-ary heap.
+/// Dijkstra for grids without blocked cells, where every vertex sees every other.
+/// Tests no segment, so the caller must rule out blocked cells first.
 pub(crate) fn run_dijkstra_complete(
     width: usize,
     height: usize,
@@ -1655,10 +1695,11 @@ pub(crate) fn run_dijkstra_complete(
     Ok(None)
 }
 
-/// Lazy on-expansion Dijkstra for obstructed grids beyond the bitmask cap.
+/// Dijkstra for obstructed grids beyond the limits of [`ShadowcastGrid::new`].
 ///
-/// Only tests line of sight when the candidate distance could strictly improve
-/// or break a predecessor tie on `neighbor`, avoiding O(V²) eager ray casts.
+/// Traces a segment only if it would lower the neighbor's cost or win a
+/// predecessor tie. It cannot count accepted edges, so diagnostic searches use
+/// [`build_visibility_adjacency`] instead.
 pub(crate) fn run_dijkstra_lazy_scalar(
     grid: &Grid,
     nodes: &[Point2],

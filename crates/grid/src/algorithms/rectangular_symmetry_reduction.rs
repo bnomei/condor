@@ -1,10 +1,11 @@
 //! Static-grid [`Pathfinder`]: Rectangular Symmetry Reduction (RSR).
 //!
-//! Each search builds a transient room decomposition, searches perimeter and macro
-//! edges, and materializes a concrete path with the standard invalid/found/no-path
-//! outcome. Its final cost recomputes per-cell [`traversal_cost`](crate::Grid::traversal_cost)
-//! over path steps. Prefer [`super::astar::AStar`] as the general default; use RSR
-//! only when the grid’s rectangular free space is the relevant structure.
+//! Each search builds a transient room decomposition, only as far down the grid as
+//! it needs. It searches perimeter and macro edges, and materializes a concrete path
+//! with the standard invalid/found/no-path outcome. Its final cost sums per-cell
+//! [`traversal_cost`](crate::Grid::traversal_cost) over path steps. Prefer
+//! [`super::astar::AStar`] as the general default; use RSR only when the grid’s
+//! rectangular free space is the relevant structure.
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
@@ -26,10 +27,11 @@ const UNSEEN_U32: u32 = u32::MAX;
 
 /// Searches room perimeters and shortcuts across rectangular open space.
 ///
-/// Each query builds its own rooms. Within one room, a direct path costs one
-/// visit unless its entry costs exceed its hop count, in which case the query
-/// restarts with [`Dijkstra`]. Across rooms, the search ranks paths by hops
-/// and charges cell costs only on the returned path. Use [`Dijkstra`] or
+/// Each query builds its own rooms. A fully open grid counts as one room. Within
+/// one room, a direct path costs one visit unless its entry costs exceed its hop
+/// count, in which case the query restarts with [`Dijkstra`]. Across rooms, the
+/// search ranks paths by hops and charges cell costs only on the returned path,
+/// saturating at `usize::MAX`. Use [`Dijkstra`] or
 /// [`super::astar::AStar`] when you need the cheapest weighted route.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RectangularSymmetryReduction;
@@ -135,6 +137,16 @@ fn search_rooms<I: RoomCode>(
     )
 }
 
+/// `run_search_wide` with `u32` storage, inlined successors and buckets in place
+/// of most heap traffic. It expands cells in the same (estimate, cost, index)
+/// order, where cost counts hops.
+///
+/// `current` holds one (estimate, cost) layer and `next` the cells one hop later.
+/// At the same estimate, `same_f_ring` takes costs up to 63 hops ahead, one cost
+/// per slot, and `same_f_overflow` the rest. A move and the distance it covers
+/// share parity, so estimates rise in steps of two. `later_by_df` therefore
+/// buckets them by half their excess over `base_f`, up to 63 buckets ahead, and
+/// `later_overflow` takes the rest. Packed entries are `cost << 32 | index`.
 fn run_search_fast(
     grid: &Grid,
     request: SearchRequest,
@@ -164,8 +176,8 @@ fn run_search_fast(
     let mut later_by_df: [Vec<u64>; 64] = std::array::from_fn(|_| Vec::new());
     let mut later_mask = 0u64;
     let mut later_overflow = Deferred::new(cell_count);
-    // Interleaved `[!cost_u32, parent_u32]` so untouched zero means u32::MAX cost
-    // and both fields share one cache line per cell.
+    // `[!cost, parent]` per cell. The complement makes an untouched zero mean an
+    // unseen cell with cost `u32::MAX`.
     let mut state = vec![[0u32; 2]; cell_count];
     state[start_index] = [!0u32, UNSEEN_U32];
     let mut visited_nodes = 0usize;
@@ -191,6 +203,8 @@ fn run_search_fast(
             }
 
             let (cy, cx) = fast_div.div_rem(index);
+            // A missing room code reads as a wall or interior, so the row below
+            // must be decomposed before this cell looks at its neighbors.
             let need_y = (cy + 1).min(height - 1);
             if decomposition.decomposed_rows <= need_y {
                 decomposition.decompose_through(grid, need_y);
@@ -280,6 +294,7 @@ fn run_search_fast(
                 continue;
             };
 
+            // Cross a room only from its first node, as `for_each_successor` explains.
             let enter_room = parent_u32 == UNSEEN_U32 || {
                 let p_raw = room_by_index[parent_u32 as usize];
                 if p_raw != 0 {
@@ -395,8 +410,8 @@ fn run_search_fast(
             }
         }
 
-        // Advance to the next (estimate, cost) layer.
-        // Fast path: check `cost + 1` at the current `estimate`.
+        // Merge every source of the next layer, `cost + 1` at this estimate, then
+        // sort it by index to break ties.
         let next_cost = cost + 1;
         let next_slot = next_cost & 63;
         if (ring_mask & (1u64 << next_slot)) != 0 {
@@ -420,7 +435,7 @@ fn run_search_fast(
             continue;
         }
 
-        // Next: jump to the next non-empty `cost` at the current `estimate`.
+        // That layer is empty. Jump to the lowest queued cost at this estimate.
         let ring_next_cost = if ring_mask != 0 {
             let rot = ring_mask.rotate_right(next_slot as u32);
             Some(next_cost + rot.trailing_zeros() as usize)
@@ -449,7 +464,9 @@ fn run_search_fast(
             continue;
         }
 
-        // Both ring and overflow for current `estimate` are empty; raise `estimate`.
+        // This estimate has no cells left. Raise it and spread the cells of the new
+        // one over `next`, the ring and the overflow heap. Dropping stale bucket
+        // entries first keeps them from setting the starting cost.
         loop {
             let bucket_df = if later_mask != 0 {
                 let rot = later_mask.rotate_right(((cur_df + 1) & 63) as u32);
@@ -604,6 +621,8 @@ fn run_search_fast(
     )
 }
 
+/// Layered A* over room perimeters and macro edges, for grids whose room codes
+/// may not fit `u32`. Each layer shares one estimate and one hop cost.
 fn run_search_wide(
     grid: &Grid,
     request: SearchRequest,
@@ -618,6 +637,8 @@ fn run_search_wide(
     let mut current = vec![start_index];
     let mut next = Vec::new();
     let mut later = Deferred::new(grid.cell_count());
+    // Complement the hop counts so an untouched zero means usize::MAX.
+    // Both tables can share one zeroed allocation, even on a short search.
     let mut records = vec![0usize; 2 * grid.cell_count()];
     let (inverse_costs, parents) = records.split_at_mut(grid.cell_count());
     let mut visited_nodes = 0;
@@ -669,6 +690,8 @@ fn run_search_wide(
             );
         }
 
+        // Manhattan edges cannot decrease the estimate. A unit step that
+        // preserves it belongs to the very next (estimate, cost) layer.
         let heap_only = next.is_empty();
         if heap_only {
             let Some(layer) = later.first_layer() else {
@@ -709,7 +732,8 @@ struct Deferred {
 
 impl Deferred {
     // Rank by estimate, distance, then row-major cell. Distance never
-    // exceeds the estimate, so one limit covers both 21-bit fields.
+    // exceeds the estimate, so one limit covers both 21-bit fields. Grids with
+    // more than 2^22 cells use only the full-width heap.
     const COST_BITS: u32 = 21;
     const INDEX_BITS: u32 = u64::BITS - 2 * Self::COST_BITS;
     const COST_MASK: usize = (1 << Self::COST_BITS) - 1;
@@ -781,6 +805,8 @@ impl Deferred {
 struct SearchGoal {
     point: Point,
     index: usize,
+    /// Room that has the goal off its perimeter. Only perimeter cells in the
+    /// goal's row or column connect to such a goal.
     interior_room: Option<usize>,
 }
 
@@ -846,7 +872,7 @@ impl Room {
     }
 }
 
-/// Storage for `room_id + 1`, with zero meaning unassigned.
+/// Storage for `room_id + 1`, with zero meaning no code.
 trait RoomCode: Copy + Default + PartialEq {
     fn encode(code: usize) -> Self;
     fn decode(self) -> usize;
@@ -878,9 +904,13 @@ impl RoomCode for usize {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RoomDecomposition<I> {
+    /// Rooms with an interior. Trivial rooms, at most two cells wide or high,
+    /// exist only as IDs that lie past the end of this list.
     rooms: Vec<Room>,
-    /// Zero means unassigned; non-zero stores `room_id + 1` so allocation uses zeroed pages.
+    /// Room code of every perimeter cell. Zero covers walls, room interiors and
+    /// cells that no room covers yet.
     room_by_index: Vec<I>,
+    /// Rows above this one have all their open cells in a room.
     decomposed_rows: usize,
     trivial_stride: usize,
 }
@@ -893,7 +923,8 @@ impl<I: RoomCode> RoomDecomposition<I> {
             decomposed_rows: 0,
             // A trivial room needs only a unique ID and its right edge for
             // skipping assigned runs. Encode its top-right corner in a second,
-            // padded grid after all possible room indices.
+            // padded grid after all possible room indices. The power-of-two
+            // stride lets a mask recover the right edge.
             trivial_stride: grid.width().next_power_of_two(),
         }
     }

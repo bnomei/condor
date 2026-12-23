@@ -6,8 +6,8 @@
 //! instead of pulling raw third-party corpora into the repository.
 //!
 //! Materialized scenarios load from the embedded community-derived scenario pack
-//! ([`COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH`]) via
-//! [`CommunityBenchmarkAtlas::load_pack`].
+//! (`COMMUNITY_BENCHMARK_DERIVED_MANIFEST_PATH`) via
+//! `CommunityBenchmarkAtlas::load_pack`.
 //!
 //! # Examples
 //!

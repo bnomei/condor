@@ -709,7 +709,8 @@ pub fn best_partial_interpolated_path(
     partial_path_from_cell(grid, request, start_cell, cost_model)
 }
 
-/// The connectivity probe has already validated the endpoints and ruled out a full path.
+/// Partial or start-only result for endpoints that the caller has validated and
+/// found disconnected. It always reports zero visits.
 pub(crate) fn disconnected_interpolated_outcome(
     grid: &Grid,
     request: InterpolatedSearchRequest,
@@ -971,6 +972,8 @@ fn same_interpolated_point(left: Point2, right: Point2) -> bool {
         && (left.y - right.y).abs() <= INTERPOLATED_EPSILON
 }
 
+/// Tests 4-connected reachability between two cells the caller knows are
+/// walkable, such as results of `interpolated_point_to_cell`.
 pub(crate) fn interpolated_cells_connected(grid: &Grid, start: Point, goal: Point) -> bool {
     if start == goal {
         return true;

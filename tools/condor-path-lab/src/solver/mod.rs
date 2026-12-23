@@ -376,7 +376,7 @@ impl Default for SolverSettings {
 /// TRA* prepared-cache policy selected in the Path Lab for navmesh TRA*.
 ///
 /// Each variant maps to a distinct owner-crate builder; changing policy rebuilds
-/// the session [`navmesh::TraRuntime`] on the next TRA* run.
+/// the session `navmesh::TraRuntime` on the next TRA* run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TraCachePolicy {
     /// Baseline prepared TRA* without an extra waypoint/portal cache layer.

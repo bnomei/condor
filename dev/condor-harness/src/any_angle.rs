@@ -1,13 +1,13 @@
 //! Any-angle corpus adapters, correctness witnesses, and oracle-grounded baseline harness.
 //!
-//! Loads embedded TOML packs into [`AnyAngleBenchmarkPack`] / [`AnyAngleCorrectnessPack`],
+//! Loads embedded TOML packs into `AnyAngleBenchmarkPack` / `AnyAngleCorrectnessPack`,
 //! re-exports the public any-angle runtime surface from `condor_grid`, and exposes the
 //! baseline-harness exactness evaluators used by promotion and offline gates.
 //!
 //! # Artifact contracts
 //!
-//! - Benchmark packs: `format_version == 1`, materialized grids + [`AnyAngleSearchRequest`].
-//! - Correctness pack: oracle levels ([`AnyAngleOracleLevel`]) plus optional witness paths
+//! - Benchmark packs: `format_version == 1`, materialized grids + `AnyAngleSearchRequest`.
+//! - Correctness pack: oracle levels (`AnyAngleOracleLevel`) plus optional witness paths
 //!   checked by the independent corner-visibility oracle, not production LOS alone.
 //! - Canonical v2 baseline pack id is owned by capture metadata
 //!   (`any-angle-promotion-corpus`); loaders here materialize fixtures only.

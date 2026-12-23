@@ -5,7 +5,8 @@
 //! TRA* uses [`PreparedNavmeshBuilder`] rather than [`crate::NavmeshPathfinder`].
 //! Each builder returns a map with a `search` method over a [`StaticPreparedNavmesh`].
 //! The mesh and adjacency stay fixed across queries, but adaptive policies
-//! update their waypoint caches during search.
+//! update their waypoint caches during search. Concurrent searches on one map
+//! take turns only while each reads and fills that cache for its corridor.
 //!
 //! **Dynamic availability**: builders never read
 //! [`DynamicNavmeshState`](crate::DynamicNavmeshState). When cells or portals
@@ -23,7 +24,7 @@
 //!
 //! # Routing core (shared)
 //!
-//! After [`Navmesh::query`] selects endpoint cells, TRA* runs the shared
+//! After [`PreparedNavmesh::query`] selects endpoint cells, TRA* runs the shared
 //! [corridor BFS](super::channel_search) over prepared neighbors. Each policy
 //! supplies one midpoint per portal for [TA* refinement](super::ta_star).
 //! BFS minimizes portal hops; the reported cost is the Euclidean length of
@@ -36,7 +37,7 @@
 //! | [`TRAStarBuilder`] / [`PreparedTRAStar`] | Default midpoints each query (no DB) |
 //! | [`TRAStarPortalTransitionCacheBuilder`] | Eager directed `(from,to)` midpoint table |
 //! | [`TRAStarWaypointDatabaseStaticBuilder`] | Eager per-cell waypoint lists |
-//! | [`TRAStarWaypointDatabaseLazyQueryBuilder`] | Scratch map per query; no retention |
+//! | [`TRAStarWaypointDatabaseLazyQueryBuilder`] | Midpoints from the corridor's portals; no retention |
 //! | [`TRAStarWaypointDatabaseAdaptiveLruBuilder`] | Single-tier recency LRU across queries |
 //! | [`TRAStarWaypointDatabaseTwoTierLruBuilder`] | Probation → protected segmented LRU |
 //! | [`TRAStarWaypointDatabaseCostAwareEvictionBuilder`] | Cost-weighted eviction signals |
@@ -294,9 +295,10 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabaseStaticBuilder {
     }
 }
 
-/// Per-query lazy midpoints only—scratch storage discarded after each `search`.
+/// Computes midpoints for each query and keeps none of them.
 ///
-/// Useful as a no-retention baseline against LRU / static DB policies.
+/// Useful as a no-retention baseline against LRU / static DB policies. It seeds
+/// the same points as [`TRAStarBuilder`], under a policy name of its own.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TRAStarWaypointDatabaseLazyQueryBuilder;
 
@@ -542,7 +544,7 @@ pub struct PreparedTRAStarWaypointDatabaseStatic {
 
 /// Prepared TRA* that computes midpoints on demand without cross-query retention.
 ///
-/// Each `search` builds a scratch map discarded at query end (no durable cache policy).
+/// Each `search` takes the midpoints straight from its corridor's portals.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedTRAStarWaypointDatabaseLazyQuery {
     prepared: PreparedTRAStar,
@@ -942,7 +944,7 @@ pub struct PreparedTRAStarWaypointDatabaseFixedPromotionRule {
     waypoint_cost_cache: std::sync::Mutex<WaypointCostAwareCache>,
 }
 
-/// Prepared TRA* that demotes protected midpoints under a fixed overflow policy.
+/// Prepared TRA* that drops midpoints when the protected tier overflows.
 ///
 /// Protected overflow evicts the least-recent protected entry rather than demoting to probation.
 #[derive(Debug)]
@@ -1057,7 +1059,7 @@ impl PreparedTRAStarWaypointDatabaseLazyQuery {
         &self.prepared
     }
 
-    /// Routes with per-query lazy midpoint materialization (no cross-query cache).
+    /// Routes with midpoints computed for this query alone.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
         search_with_midpoint_seed(
             self.prepared.prepared_navmesh(),
@@ -1871,6 +1873,8 @@ impl PreparedTRAStarWaypointDatabasePolicyProfile {
     }
 }
 
+/// Forwards every [`PreparedNavmesh`] method to the wrapped map. The trait's
+/// defaults would compile too, but they scan the mesh instead of its indexes.
 macro_rules! impl_delegating_prepared_navmesh {
     ($ty:ty, $field:ident, $name_expr:expr) => {
         impl PreparedNavmesh for $ty {

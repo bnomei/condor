@@ -242,9 +242,9 @@ pub const fn budget_error(reason: BudgetExhausted) -> AnyAngleSearchError {
 
 /// Returns whether `start` and `end` are mutually visible on `grid`.
 ///
-/// Coordinates are canonicalized to grid vertices. The check uses the v0
-/// no-corner-cut geometry contract through an implementation independent from
-/// the oracle's clipping predicate.
+/// Coordinates are canonicalized to grid vertices. The check walks the crossed
+/// cells one by one. It follows the same no-corner-cut contract as the exact
+/// oracle but shares no visibility code with it.
 #[must_use]
 pub fn has_line_of_sight(grid: &Grid, start: Point2, end: Point2) -> bool {
     geometry::sampling_segment_is_legal(grid, start, end)

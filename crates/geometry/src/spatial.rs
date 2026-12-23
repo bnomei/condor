@@ -29,22 +29,27 @@ fn extend(bounds: &mut WorldBounds, other: WorldBounds) {
 }
 
 /// Preorder binary hierarchy. A miss skips the entire subtree without
-/// allocating a traversal stack, even for all-pairs visibility queries.
+/// allocating a traversal stack.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BoundsTree {
     nodes: Vec<Node>,
+    // Largest absolute coordinate of any box. Scales the line test's tolerance.
     root_scale: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 struct Node {
     bounds: WorldBounds,
+    // Preorder index after this subtree. For a leaf that is the next node.
     end: u32,
+    // Input row. Meaningful only on leaves.
     item: u32,
 }
 
 impl BoundsTree {
     /// Splits the longest axis at the median, including for coincident boxes.
+    /// Links are stored as `u32` without a check, so inputs must stay below `2^31`
+    /// boxes.
     pub fn new(bounds: impl Iterator<Item = WorldBounds>) -> Self {
         let mut rows: Vec<_> = bounds.enumerate().collect();
         let mut tree = Self {
@@ -117,8 +122,10 @@ impl BoundsTree {
         })
     }
 
-    /// Invokes `visit` for each original row index whose box overlaps `[start, end]`
-    /// (expanded by `pad`), stopping early when `visit` returns `ControlFlow::Break`.
+    /// Visits candidate rows for the segment in tree order until `visit` breaks. Every
+    /// box within `pad` of the segment on both axes is visited; near misses can be too.
+    /// A box is skipped if it misses the segment's bounds or lies on one side of its
+    /// line. A non-finite `pad` visits every box.
     #[inline]
     pub fn for_each_overlapping_segment<B>(
         &self,
@@ -149,6 +156,8 @@ impl BoundsTree {
             + pad.abs();
         let abs_dx = dx.abs();
         let abs_dy = dy.abs();
+        // Exceeds the rounding of the cross products below, so the line test never
+        // drops a touching box. `c0` moves the start point into the thresholds.
         let tol = 1e-9 + 64.0 * f64::EPSILON * (abs_dx + abs_dy) * (root_scale + 1.0);
         let c0 = dy * start.x - dx * start.y;
         let hi_thresh = tol - c0;
@@ -196,8 +205,8 @@ impl BoundsTree {
         std::ops::ControlFlow::Continue(())
     }
 
-    /// Yields original row indices whose boxes overlap the padded segment
-    /// `[start, end]`, pruning subtrees via 2D AABB + conservative line SAT.
+    /// Iterator form of [`Self::for_each_overlapping_segment`], with the same
+    /// guarantee. Rounding can admit different near misses.
     pub fn overlapping_segment(
         &self,
         start: Point2,

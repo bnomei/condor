@@ -1,7 +1,7 @@
 //! One-shot Euclidean visibility graphs for [`crate::Anya`] and differential tests.
 //!
 //! Both oracles include every grid vertex, not just obstacle corners. They
-//! share Dijkstra but use independent line-of-sight predicates.
+//! share the queue and tie rules but use independent line-of-sight predicates.
 
 use crate::{
     Grid,
@@ -40,11 +40,11 @@ pub struct AnyAngleOracleDiagnostics {
     pub settled_nodes: usize,
     /// Accepted distance updates, including predecessor changes on ties.
     pub relaxations: usize,
-    /// Binary-heap pushes during Dijkstra.
+    /// Queue insertions and updates: one for the start and one per relaxation.
     pub pushes: usize,
-    /// Discarded stale/dominated heap pops.
+    /// Superseded entries that a heap with duplicates would have discarded.
     pub stale_pops: usize,
-    /// Peak open-set size.
+    /// Most vertices queued at once, without superseded entries.
     pub frontier_peak: usize,
     /// Vertices after collinear elision, before final path validation.
     pub path_point_count: usize,
@@ -67,15 +67,21 @@ impl AnyAngleOracleDiagnostics {
 
 /// Exact one-shot search used by [`crate::Anya`].
 ///
-/// Open grids supply complete neighbor rows on demand. On obstructed grids,
-/// visibility masks or explicit adjacency lists are built before Dijkstra's
-/// first budget check. [`crate::PreparedAnyAngleGrid`] retains the same
-/// weighted graph across queries.
+/// [`Self::search`] computes visibility only for vertices that Dijkstra expands
+/// and retains none of it. Grids below 128 rows, up to 1,000,000 columns wide,
+/// shadowcast whole columns. Other grids trace single segments.
+/// [`crate::PreparedAnyAngleGrid`] retains the same weighted graph across queries.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AnyAngleVisibilityGraphOracle;
 
 impl AnyAngleVisibilityGraphOracle {
     /// Runs one exact oracle search and returns diagnostics alongside the result.
+    ///
+    /// Finds the same route with the same `visited_nodes` as [`Self::search`], but
+    /// tests every vertex pair of an obstructed grid to count edges. Shadowcast
+    /// grids finish this after the search, even when the budget ran out. Other
+    /// grids do it before the first budget check. After a budget error the
+    /// Dijkstra counters are zero.
     pub fn search_with_diagnostics(
         &self,
         grid: &Grid,
@@ -159,6 +165,8 @@ impl AnyAngleVisibilityGraphOracle {
         let width = grid.width();
         let height = grid.height();
         let stride = height + 1;
+        // Enormous coordinates merge vertices. Indices then no longer follow
+        // from coordinates.
         let exact_lattice = nodes.len() == (width + 1) * stride;
         let start_index = if exact_lattice {
             start.x as usize * stride + start.y as usize
@@ -176,7 +184,7 @@ impl AnyAngleVisibilityGraphOracle {
         let n = nodes.len();
         let search = if boundary_edges == 0 {
             // Border obstacles also contribute boundary edges, so every
-            // pair on this grid is visible without storing the graph.
+            // pair on this grid is visible without a segment test.
             let pairs = n * (n - 1) / 2;
             build_stats.visibility_checks = pairs;
             build_stats.accepted_undirected_edges = pairs;
@@ -232,6 +240,7 @@ impl AnyAngleVisibilityGraphOracle {
                 false,
             )
         } else {
+            // The lazy search cannot count accepted edges, so test every pair.
             let adjacency =
                 build_visibility_adjacency(grid, &nodes, vertex_segment_is_legal, &mut build_stats);
             run_dijkstra(

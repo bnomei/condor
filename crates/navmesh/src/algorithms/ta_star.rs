@@ -68,6 +68,8 @@ impl NavmeshPathfinder for TAStar {
                     1,
                 );
             }
+            // One BFS can settle connectivity and find the corridor. A time budget
+            // must not include the connectivity check, so it keeps both steps.
             if let (&[s], &[g]) = (starts.as_slice(), goals.as_slice())
                 && query.budget.max_duration.is_none()
             {
@@ -227,6 +229,11 @@ pub(super) fn search_refined_corridor(
     )
 }
 
+/// Sweeps the seed, moving each point to a portal endpoint that shortens its two
+/// legs. Returns whether any point moved.
+///
+/// Stops after a sweep without a move, or after one sweep per portal. A point is
+/// checked again only when a neighbor has moved since its last check.
 fn refine_query_locally(
     navmesh: &Navmesh,
     corridor: &crate::navmesh::corridor::NavmeshCorridor,
@@ -238,6 +245,7 @@ fn refine_query_locally(
     if portal_count == 0 {
         return false;
     }
+    // One word holds the pending checks for up to 64 portals.
     let mut dirty_bits = if portal_count < 64 {
         (1u64 << portal_count) - 1
     } else {

@@ -92,7 +92,7 @@ impl RoutePoint {
 
     /// Floor to an IntGrid cell when the point is already in cell space.
     ///
-    /// Returns `None` for [`LevelPixel`] so callers cannot silently treat
+    /// Returns `None` for `LevelPixel` so callers cannot silently treat
     /// pixels as cells; use [`as_grid_cell_in_layer`](Self::as_grid_cell_in_layer).
     pub fn as_grid_cell(self) -> Option<(usize, usize)> {
         match self {
