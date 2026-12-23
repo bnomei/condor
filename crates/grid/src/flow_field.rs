@@ -6,9 +6,11 @@
 //! cells in time and avoid one another.
 
 use crate::{
-    Grid, Path, Point,
+    Cell, Grid, Path, Point,
     search::{GridSearchError, SearchResult},
 };
+
+const UNREACHABLE: u32 = u32::MAX;
 
 /// Cardinal step stored in a prepared flow field cell.
 ///
@@ -75,19 +77,18 @@ impl FlowFieldBuilder {
             .check_unit_costs_and_open()
             .map_err(|(point, cost)| FlowFieldBuildError::NonUniformCost { point, cost })?;
 
+        let width = grid.width();
+        let height = grid.height();
         let cell_count = grid.cell_count();
-        let mut integration = vec![None; cell_count];
+        let mut integration = vec![UNREACHABLE; cell_count];
         let mut directions = vec![FlowDirection::None; cell_count];
         if open && u32::try_from(cell_count).is_ok() {
             // Horizontal steps win every Manhattan tie in the neighbor order.
-            let rows = integration.chunks_exact_mut(grid.width());
-            for (y, (costs, dirs)) in rows
-                .zip(directions.chunks_exact_mut(grid.width()))
-                .enumerate()
-            {
+            let rows = integration.chunks_exact_mut(width);
+            for (y, (costs, dirs)) in rows.zip(directions.chunks_exact_mut(width)).enumerate() {
                 let dy = y.abs_diff(goal.y);
                 for (x, cost) in costs.iter_mut().enumerate() {
-                    *cost = Some((x.abs_diff(goal.x) + dy) as u32);
+                    *cost = (x.abs_diff(goal.x) + dy) as u32;
                 }
                 dirs[..goal.x].fill(FlowDirection::Right);
                 dirs[goal.x + 1..].fill(FlowDirection::Left);
@@ -98,42 +99,79 @@ impl FlowFieldBuilder {
                 };
             }
         } else {
-            let goal_index = grid.index_of(goal).expect("goal in bounds");
-            let mut frontier = vec![goal];
+            let cells = grid.cells();
+            let goal_index = goal.y * width + goal.x;
+            let mut frontier = vec![(goal_index, goal.x)];
             let mut next_layer = Vec::new();
             let mut cost = 0u32;
-            integration[goal_index] = Some(cost);
+            integration[goal_index] = cost;
 
             while !frontier.is_empty() {
                 next_layer.clear();
-                for &point in &frontier {
-                    // Choose the first descending neighbor in this cell's axis
+                let next_cost = cost.wrapping_add(1);
+                for &(idx, x) in &frontier {
+                    // Choose the first descending neighbor in Left, Right, Up, Down
                     // order, which can differ from the reverse BFS parent.
                     let mut best_dir = FlowDirection::None;
                     let mut best_cost = cost;
-                    grid.for_each_neighbor4(point, |next, next_index| {
-                        let other = *integration[next_index].get_or_insert_with(|| {
-                            next_layer.push(next);
-                            cost + 1
-                        });
-                        if other < best_cost {
-                            best_cost = other;
-                            best_dir = if next.x < point.x {
-                                FlowDirection::Left
-                            } else if next.x > point.x {
-                                FlowDirection::Right
-                            } else if next.y < point.y {
-                                FlowDirection::Up
-                            } else {
-                                FlowDirection::Down
-                            };
+
+                    if x > 0 {
+                        let n = idx - 1;
+                        if cells[n] == Cell::Open {
+                            let d = integration[n];
+                            if d == UNREACHABLE {
+                                integration[n] = next_cost;
+                                next_layer.push((n, x - 1));
+                            } else if d < best_cost {
+                                best_cost = d;
+                                best_dir = FlowDirection::Left;
+                            }
                         }
-                    });
-                    directions[point.y * grid.width() + point.x] = best_dir;
+                    }
+                    if x + 1 < width {
+                        let n = idx + 1;
+                        if cells[n] == Cell::Open {
+                            let d = integration[n];
+                            if d == UNREACHABLE {
+                                integration[n] = next_cost;
+                                next_layer.push((n, x + 1));
+                            } else if d < best_cost {
+                                best_cost = d;
+                                best_dir = FlowDirection::Right;
+                            }
+                        }
+                    }
+                    if idx >= width {
+                        let n = idx - width;
+                        if cells[n] == Cell::Open {
+                            let d = integration[n];
+                            if d == UNREACHABLE {
+                                integration[n] = next_cost;
+                                next_layer.push((n, x));
+                            } else if d < best_cost {
+                                best_cost = d;
+                                best_dir = FlowDirection::Up;
+                            }
+                        }
+                    }
+                    if idx + width < cell_count {
+                        let n = idx + width;
+                        if cells[n] == Cell::Open {
+                            let d = integration[n];
+                            if d == UNREACHABLE {
+                                integration[n] = next_cost;
+                                next_layer.push((n, x));
+                            } else if d < best_cost {
+                                best_dir = FlowDirection::Down;
+                            }
+                        }
+                    }
+                    directions[idx] = best_dir;
                 }
                 std::mem::swap(&mut frontier, &mut next_layer);
-                cost = cost.wrapping_add(1);
+                cost = next_cost;
             }
+            let _ = height;
         }
 
         Ok(PreparedFlowField {
@@ -153,7 +191,7 @@ impl FlowFieldBuilder {
 pub struct PreparedFlowField {
     grid: Grid,
     goal: Point,
-    integration: Vec<Option<u32>>,
+    integration: Vec<u32>,
     directions: Vec<FlowDirection>,
 }
 
@@ -192,7 +230,8 @@ impl PreparedFlowField {
     #[must_use]
     pub fn integration_at(&self, point: Point) -> Option<u32> {
         let index = self.grid.index_of(point)?;
-        self.integration[index]
+        let value = self.integration[index];
+        (value != UNREACHABLE).then_some(value)
     }
 
     /// Greedy cardinal step stored for `point`, or [`FlowDirection::None`] when

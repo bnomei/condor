@@ -5,22 +5,52 @@
 //! own work begins. It is an optimization only: rebuild it after a walkability edit,
 //! or omit it when queries are too sparse to justify preprocessing.
 
-use std::collections::VecDeque;
-
 use super::{Cell, Grid};
 use crate::Point;
+
+#[derive(Clone, Copy)]
+struct OpenRun {
+    row_offset: usize,
+    start: usize,
+    end: usize,
+}
+
+#[inline(always)]
+fn uf_find(parent: &mut [u32], mut x: u32) -> u32 {
+    while parent[x as usize] != x {
+        let p = parent[x as usize];
+        let gp = parent[p as usize];
+        parent[x as usize] = gp;
+        x = gp;
+    }
+    x
+}
+
+#[inline(always)]
+fn uf_union(parent: &mut [u32], a: u32, b: u32) {
+    let ra = uf_find(parent, a);
+    let rb = uf_find(parent, b);
+    if ra != rb {
+        if ra < rb {
+            parent[rb as usize] = ra;
+        } else {
+            parent[ra as usize] = rb;
+        }
+    }
+}
 
 /// Maps each walkable cell to a 4-connected component id for cheap reachability.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GridReachabilityIndex {
     width: usize,
     height: usize,
-    components: Vec<Option<u32>>,
+    /// `0` means blocked/no component; `id + 1` means component `id`.
+    components: Vec<u32>,
     component_count: u32,
 }
 
 impl GridReachabilityIndex {
-    /// Labels four-connected components by flooding overlapping horizontal runs.
+    /// Labels four-connected components by merging overlapping horizontal runs.
     ///
     /// IDs belong to this snapshot. Changing entry costs preserves connectivity;
     /// changing walkability requires a rebuild. Blocked cells have no component.
@@ -28,64 +58,108 @@ impl GridReachabilityIndex {
     pub fn from_grid(grid: &Grid) -> Self {
         let width = grid.width();
         let height = grid.height();
-        if !grid.cells.contains(&Cell::Blocked) {
+        let cell_count = grid.cell_count();
+        if grid.is_all_open() {
             return Self {
                 width,
                 height,
-                components: vec![Some(0); grid.cell_count()],
+                components: vec![1; cell_count],
                 component_count: 1,
             };
         }
-        let mut components = vec![None; width * height];
-        let mut component_count = 0;
-        let mut queue = VecDeque::new();
+        if grid.blocked_count == cell_count {
+            return Self {
+                width,
+                height,
+                components: vec![0; cell_count],
+                component_count: 0,
+            };
+        }
 
-        for seed in 0..grid.cell_count() {
-            if components[seed].is_some() || grid.cells[seed] == Cell::Blocked {
-                continue;
-            }
-            let id = component_count;
-            component_count += 1;
+        let initial_cap = height.saturating_mul(4).min(cell_count / 2 + 1).min(8192);
+        let mut runs: Vec<OpenRun> = Vec::with_capacity(initial_cap);
+        let mut parent: Vec<u32> = Vec::with_capacity(initial_cap);
+        let cells = grid.cells();
+        let mut prev_start = 0usize;
+        let mut prev_end = 0usize;
 
-            // Mark whole horizontal runs on discovery. Only overlapping columns
-            // in the adjacent rows can connect two runs by a cardinal step.
-            let mark_run =
-                |left: usize, index: usize, row: usize, components: &mut [Option<u32>]| {
-                    let mut end = index + 1;
-                    while end < row + width && grid.cells[end] == Cell::Open {
-                        end += 1;
+        for y in 0..height {
+            let row_offset = y * width;
+            let row = &cells[row_offset..row_offset + width];
+            let curr_start = runs.len();
+            let mut x = 0usize;
+            while x < width {
+                if row[x] == Cell::Blocked {
+                    x += 1;
+                    while x + 8 <= width && row[x..x + 8] == [Cell::Blocked; 8] {
+                        x += 8;
                     }
-                    components[left..end].fill(Some(id));
-                    (row, left - row..end - row)
-                };
-            let mut active = Some(mark_run(seed, seed, seed / width * width, &mut components));
-            while let Some((row, span)) = active {
-                for next in [row.wrapping_sub(width), row + width] {
-                    if next >= grid.cell_count() {
-                        continue;
+                    while x < width && row[x] == Cell::Blocked {
+                        x += 1;
                     }
-                    let mut index = next + span.start;
-                    while index < next + span.end {
-                        if components[index].is_none() && grid.cells[index] == Cell::Open {
-                            // Only the first column can enter a run midway. Seeds
-                            // and later runs already start at their left edge.
-                            let mut left = index;
-                            if index == next + span.start {
-                                while left > next && grid.cells[left - 1] == Cell::Open {
-                                    left -= 1;
-                                }
-                            }
-                            let run = mark_run(left, index, next, &mut components);
-                            // The first cell beyond the marked run is a wall or the row end.
-                            index = next + run.1.end + 1;
-                            queue.push_back(run);
-                        } else {
-                            index += 1;
-                        }
+                    if x >= width {
+                        break;
                     }
                 }
-                active = queue.pop_front();
+                let start = x;
+                x += 1;
+                while x + 8 <= width && row[x..x + 8] == [Cell::Open; 8] {
+                    x += 8;
+                }
+                while x < width && row[x] == Cell::Open {
+                    x += 1;
+                }
+                let run_idx = u32::try_from(parent.len()).expect("run count fits in u32");
+                runs.push(OpenRun {
+                    row_offset,
+                    start,
+                    end: x,
+                });
+                parent.push(run_idx);
             }
+            let curr_end = runs.len();
+
+            // Merge overlapping runs between row `y - 1` and row `y`.
+            let mut pi = prev_start;
+            let mut ci = curr_start;
+            while pi < prev_end && ci < curr_end {
+                let p = runs[pi];
+                let c = runs[ci];
+                if p.end <= c.start {
+                    pi += 1;
+                } else if c.end <= p.start {
+                    ci += 1;
+                } else {
+                    uf_union(&mut parent, pi as u32, ci as u32);
+                    if p.end < c.end {
+                        pi += 1;
+                    } else if c.end < p.end {
+                        ci += 1;
+                    } else {
+                        pi += 1;
+                        ci += 1;
+                    }
+                }
+            }
+            prev_start = curr_start;
+            prev_end = curr_end;
+        }
+
+        // Every union links the larger root to the smaller root, so `parent[i] <= i`
+        // and each component's root is its minimum-index run. A single forward pass
+        // assigns canonical row-major IDs (`1..=component_count`) and fills output.
+        let mut components = vec![0u32; cell_count];
+        let mut component_count = 0u32;
+        for (i, run) in runs.iter().enumerate() {
+            let p = parent[i] as usize;
+            let label = if p == i {
+                component_count += 1;
+                component_count
+            } else {
+                parent[p]
+            };
+            parent[i] = label;
+            components[run.row_offset + run.start..run.row_offset + run.end].fill(label);
         }
 
         Self {
@@ -103,7 +177,7 @@ impl GridReachabilityIndex {
             return None;
         }
         let index = (point.y * self.width) + point.x;
-        self.components[index]
+        self.components[index].checked_sub(1)
     }
 
     /// Whether `start` and `goal` share a walkable 4-connected component.
@@ -112,13 +186,15 @@ impl GridReachabilityIndex {
     /// lies in different components. A walkable cell is reachable from itself.
     #[must_use]
     pub fn is_reachable(&self, start: Point, goal: Point) -> bool {
-        let start_comp = self.component_id(start);
-        let goal_comp = self.component_id(goal);
-
-        match (start_comp, goal_comp) {
-            (Some(s), Some(g)) => s == g,
-            _ => false,
+        if start.x >= self.width
+            || start.y >= self.height
+            || goal.x >= self.width
+            || goal.y >= self.height
+        {
+            return false;
         }
+        let s = self.components[start.y * self.width + start.x];
+        s != 0 && s == self.components[goal.y * self.width + goal.x]
     }
 
     /// Number of distinct walkable components in the indexed grid.

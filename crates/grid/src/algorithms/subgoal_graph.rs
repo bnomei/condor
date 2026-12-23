@@ -221,12 +221,18 @@ fn walk_direct(
     goal: Point,
     mut visit: impl FnMut(Point),
 ) -> Option<()> {
-    let step = |from: usize, to: usize| if from < to { from + 1 } else { from - 1 };
+    let width = grid.width();
+    let cells = grid.cells();
+    let dx: isize = if at.x < goal.x { 1 } else { -1 };
+    let dy: isize = if at.y < goal.y { 1 } else { -1 };
+    let step_y = dy * width as isize;
+    let mut idx = at.y * width + at.x;
     while at != goal {
         if at.x != goal.x {
-            let next = Point::new(step(at.x, goal.x), at.y);
-            if grid.is_walkable(next) {
-                at = next;
+            let next_idx = idx.wrapping_add_signed(dx);
+            if cells[next_idx] == Cell::Open {
+                idx = next_idx;
+                at.x = at.x.wrapping_add_signed(dx);
                 visit(at);
                 continue;
             }
@@ -234,10 +240,11 @@ fn walk_direct(
         if at.y == goal.y {
             return None;
         }
-        at.y = step(at.y, goal.y);
-        if !grid.is_walkable(at) {
+        idx = idx.wrapping_add_signed(step_y);
+        if cells[idx] != Cell::Open {
             return None;
         }
+        at.y = at.y.wrapping_add_signed(dy);
         visit(at);
     }
     Some(())
@@ -253,9 +260,11 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
     for y in 1..grid.height() {
         let above = grid.row(y - 1);
         let below = grid.row(y);
-        for x in 0..width {
+        let (above_chunks, _) = above.as_chunks::<8>();
+        let (below_chunks, _) = below.as_chunks::<8>();
+        let mut handle_col = |x: usize| {
             if above[x] == below[x] {
-                continue;
+                return;
             }
             let row = if above[x] == Cell::Open { y - 1 } else { y };
             let i = row * width + x;
@@ -266,6 +275,18 @@ fn select_corner_subgoals(grid: &Grid) -> Vec<Point> {
             if x + 1 < width {
                 mark(i + 1, open(x + 1));
             }
+        };
+        for (chunk_idx, (ab, bl)) in above_chunks.iter().zip(below_chunks.iter()).enumerate() {
+            if ab == bl {
+                continue;
+            }
+            let base = chunk_idx * 8;
+            for offset in 0..8 {
+                handle_col(base + offset);
+            }
+        }
+        for x in above_chunks.len() * 8..width {
+            handle_col(x);
         }
     }
     let count = corners.iter().map(|w| w.count_ones() as usize).sum();

@@ -13,6 +13,7 @@ use super::{
     bfs::check_first_expansion,
     dijkstra::{Dijkstra, first_budget_check},
     jps_cardinal::manhattan_distance,
+    theta_star::FastDiv,
 };
 use crate::{
     grid::{Cell, Grid},
@@ -20,6 +21,8 @@ use crate::{
     point::Point,
     search::{Pathfinder, SearchRequest, SearchResult},
 };
+
+const UNSEEN_U32: u32 = u32::MAX;
 
 /// Searches room perimeters and shortcuts across rectangular open space.
 ///
@@ -60,12 +63,8 @@ impl Pathfinder for RectangularSymmetryReduction {
             );
         }
 
-        let decomposition = RoomDecomposition::new(grid);
-        let start_room_id = decomposition.room_id(start_index);
-        let goal_room_id = decomposition.room_id(goal_index);
-
-        let mut estimate = manhattan_distance(request.start, request.goal);
-        if start_room_id == goal_room_id {
+        let estimate = manhattan_distance(request.start, request.goal);
+        if grid.is_all_open() {
             let path = room_path(grid, request.goal, estimate, [request.start]);
             if path.cost() > estimate {
                 return Dijkstra.search(grid, request);
@@ -73,106 +72,633 @@ impl Pathfinder for RectangularSymmetryReduction {
             return crate::search::found(path, 1);
         }
 
-        check_first_expansion(request.budget)?;
-        let check_at = first_budget_check(request.budget);
-        let goal = SearchGoal {
-            point: request.goal,
-            index: goal_index,
-            interior_room: (!decomposition.is_perimeter(goal_index)).then_some(goal_room_id),
+        // Room codes stay below four times the cell count, so smaller grids
+        // can store them, their indices and their costs in 32 bits.
+        if grid.cell_count() <= (u32::MAX as usize) / 4 {
+            search_rooms::<u32>(
+                grid,
+                request,
+                start_index,
+                goal_index,
+                estimate,
+                run_search_fast,
+            )
+        } else {
+            search_rooms::<usize>(
+                grid,
+                request,
+                start_index,
+                goal_index,
+                estimate,
+                run_search_wide,
+            )
+        }
+    }
+}
+
+type RoomSearch<I> =
+    fn(&Grid, SearchRequest, &mut RoomDecomposition<I>, usize, SearchGoal, usize) -> SearchResult;
+
+fn search_rooms<I: RoomCode>(
+    grid: &Grid,
+    request: SearchRequest,
+    start_index: usize,
+    goal_index: usize,
+    estimate: usize,
+    search_across: RoomSearch<I>,
+) -> SearchResult {
+    let mut decomposition = RoomDecomposition::<I>::new(grid);
+    decomposition.decompose_through(grid, request.start.y.max(request.goal.y));
+    let goal_room_id = decomposition.room_id(goal_index);
+
+    if decomposition.room_id(start_index) == goal_room_id {
+        let path = room_path(grid, request.goal, estimate, [request.start]);
+        if path.cost() > estimate {
+            return Dijkstra.search(grid, request);
+        }
+        return crate::search::found(path, 1);
+    }
+
+    check_first_expansion(request.budget)?;
+    let goal = SearchGoal {
+        point: request.goal,
+        index: goal_index,
+        interior_room: (!decomposition.is_perimeter(goal_index)).then_some(goal_room_id),
+    };
+    search_across(
+        grid,
+        request,
+        &mut decomposition,
+        start_index,
+        goal,
+        estimate,
+    )
+}
+
+fn run_search_fast(
+    grid: &Grid,
+    request: SearchRequest,
+    decomposition: &mut RoomDecomposition<u32>,
+    start_index: usize,
+    goal: SearchGoal,
+    base_f: usize,
+) -> SearchResult {
+    let width = grid.width();
+    let height = grid.height();
+    let cell_count = grid.cell_count();
+    let fast_div = FastDiv::new(width);
+    let check_at = first_budget_check(request.budget);
+    let watch = crate::search::BudgetWatch::start(request.budget);
+    let gx = goal.point.x;
+    let gy = goal.point.y;
+    let goal_index = goal.index;
+
+    let mut estimate = base_f;
+    let mut cur_df = 0usize;
+    let mut cost = 0usize;
+    let mut current: Vec<u32> = vec![start_index as u32];
+    let mut next: Vec<u32> = Vec::new();
+    let mut same_f_ring: [Vec<u32>; 64] = std::array::from_fn(|_| Vec::new());
+    let mut ring_mask = 0u64;
+    let mut same_f_overflow: BinaryHeap<Reverse<u64>> = BinaryHeap::new();
+    let mut later_by_df: [Vec<u64>; 64] = std::array::from_fn(|_| Vec::new());
+    let mut later_mask = 0u64;
+    let mut later_overflow = Deferred::new(cell_count);
+    // Interleaved `[!cost_u32, parent_u32]` so untouched zero means u32::MAX cost
+    // and both fields share one cache line per cell.
+    let mut state = vec![[0u32; 2]; cell_count];
+    state[start_index] = [!0u32, UNSEEN_U32];
+    let mut visited_nodes = 0usize;
+
+    'search: loop {
+        next.clear();
+        for &index_u32 in &current {
+            let index = index_u32 as usize;
+            let [inv_cost, parent_u32] = state[index];
+            if cost != (!inv_cost) as usize {
+                continue;
+            }
+
+            visited_nodes += 1;
+            if index == goal_index {
+                break 'search;
+            }
+
+            if visited_nodes >= check_at {
+                watch
+                    .check(visited_nodes)
+                    .map_err(crate::search::budget_error)?;
+            }
+
+            let (cy, cx) = fast_div.div_rem(index);
+            let need_y = (cy + 1).min(height - 1);
+            if decomposition.decomposed_rows <= need_y {
+                decomposition.decompose_through(grid, need_y);
+            }
+
+            let raw = decomposition.room_by_index[index];
+            if raw == 0 {
+                let room_id = decomposition.room_id(index);
+                let current_pt = Point::new(cx, cy);
+                for target in decomposition.rooms[room_id].connections(current_pt) {
+                    let target_index = target.y * width + target.x;
+                    let edge_cost = manhattan_distance(current_pt, target);
+                    let next_cost = cost + edge_cost;
+                    if next_cost >= (!state[target_index][0]) as usize {
+                        continue;
+                    }
+                    state[target_index] = [!(next_cost as u32), index_u32];
+                    let est = next_cost + manhattan_distance(target, goal.point);
+                    if est == estimate {
+                        let delta = edge_cost;
+                        if delta == 1 {
+                            next.push(target_index as u32);
+                        } else if delta < 64 {
+                            let slot = next_cost & 63;
+                            same_f_ring[slot].push(target_index as u32);
+                            ring_mask |= 1u64 << slot;
+                        } else {
+                            same_f_overflow
+                                .push(Reverse(((next_cost as u64) << 32) | target_index as u64));
+                        }
+                    } else {
+                        let df_delta = (est - estimate) >> 1;
+                        if df_delta < 64 {
+                            let slot = (cur_df + df_delta) & 63;
+                            later_by_df[slot]
+                                .push(((next_cost as u64) << 32) | target_index as u64);
+                            later_mask |= 1u64 << slot;
+                        } else {
+                            later_overflow.push(est, next_cost, target_index);
+                        }
+                    }
+                }
+                continue;
+            }
+
+            // Cardinal perimeter neighbors: edge_cost == 1, so est is either
+            // `estimate` (step toward goal) or `estimate + 2` (step away).
+            let next_unit_cost = cost + 1;
+            let next_unit_inv = !(next_unit_cost as u32);
+            let detour_slot = (cur_df + 1) & 63;
+            let detour_bit = 1u64 << detour_slot;
+            let detour_hi = (next_unit_cost as u64) << 32;
+            let room_by_index = decomposition.room_by_index.as_slice();
+
+            macro_rules! relax_cardinal {
+                ($target_idx:expr, $same_f:expr) => {{
+                    let target_index = $target_idx;
+                    if room_by_index[target_index] != 0
+                        && next_unit_cost < (!state[target_index][0]) as usize
+                    {
+                        state[target_index] = [next_unit_inv, index_u32];
+                        if $same_f {
+                            next.push(target_index as u32);
+                        } else {
+                            later_by_df[detour_slot].push(detour_hi | target_index as u64);
+                            later_mask |= detour_bit;
+                        }
+                    }
+                }};
+            }
+
+            if cx > 0 {
+                relax_cardinal!(index - 1, cx > gx);
+            }
+            if cx + 1 < width {
+                relax_cardinal!(index + 1, cx < gx);
+            }
+            if cy > 0 {
+                relax_cardinal!(index - width, cy > gy);
+            }
+            if cy + 1 < height {
+                relax_cardinal!(index + width, cy < gy);
+            }
+
+            let room_id = raw as usize - 1;
+            let Some(room) = decomposition.rooms.get(room_id) else {
+                continue;
+            };
+
+            let enter_room = parent_u32 == UNSEEN_U32 || {
+                let p_raw = room_by_index[parent_u32 as usize];
+                if p_raw != 0 {
+                    p_raw != raw
+                } else {
+                    decomposition.room_id(parent_u32 as usize) != room_id
+                }
+            };
+
+            if enter_room {
+                macro_rules! relax_macro {
+                    ($target_idx:expr, $edge_cost:expr, $h:expr) => {{
+                        let target_index = $target_idx;
+                        let edge_cost = $edge_cost;
+                        let next_cost = cost + edge_cost;
+                        if next_cost < (!state[target_index][0]) as usize {
+                            state[target_index] = [!(next_cost as u32), index_u32];
+                            let est = next_cost + $h;
+                            if est == estimate {
+                                if edge_cost == 1 {
+                                    next.push(target_index as u32);
+                                } else if edge_cost < 64 {
+                                    let slot = next_cost & 63;
+                                    same_f_ring[slot].push(target_index as u32);
+                                    ring_mask |= 1u64 << slot;
+                                } else {
+                                    same_f_overflow.push(Reverse(
+                                        ((next_cost as u64) << 32) | target_index as u64,
+                                    ));
+                                }
+                            } else {
+                                let df_delta = (est - estimate) >> 1;
+                                if df_delta < 64 {
+                                    let slot = (cur_df + df_delta) & 63;
+                                    later_by_df[slot]
+                                        .push(((next_cost as u64) << 32) | target_index as u64);
+                                    later_mask |= 1u64 << slot;
+                                } else {
+                                    later_overflow.push(est, next_cost, target_index);
+                                }
+                            }
+                        }
+                    }};
+                }
+
+                let opposite_x = if cx == room.x1 {
+                    Some(room.x2)
+                } else if cx == room.x2 {
+                    Some(room.x1)
+                } else {
+                    None
+                };
+                if let Some(ox) = opposite_x {
+                    let base_dx = room.x2 - room.x1;
+                    let goal_dx = ox.abs_diff(gx);
+                    let mut idx = room.y1 * width + ox;
+                    for y in room.y1..=room.y2 {
+                        relax_macro!(idx, base_dx + cy.abs_diff(y), goal_dx + y.abs_diff(gy));
+                        idx += width;
+                    }
+                }
+                let opposite_y = if cy == room.y1 {
+                    Some(room.y2)
+                } else if cy == room.y2 {
+                    Some(room.y1)
+                } else {
+                    None
+                };
+                if let Some(oy) = opposite_y {
+                    let base_dy = room.y2 - room.y1;
+                    let goal_dy = oy.abs_diff(gy);
+                    let row_base = oy * width;
+                    for x in room.x1..=room.x2 {
+                        if Some(x) != opposite_x {
+                            relax_macro!(
+                                row_base + x,
+                                base_dy + cx.abs_diff(x),
+                                x.abs_diff(gx) + goal_dy
+                            );
+                        }
+                    }
+                }
+            }
+
+            if goal.interior_room == Some(room_id) && (cx == gx || cy == gy) {
+                let edge_cost = cx.abs_diff(gx) + cy.abs_diff(gy);
+                let next_cost = cost + edge_cost;
+                if next_cost < (!state[goal_index][0]) as usize {
+                    state[goal_index] = [!(next_cost as u32), index_u32];
+                    let est = next_cost;
+                    if est == estimate {
+                        if edge_cost == 1 {
+                            next.push(goal_index as u32);
+                        } else if edge_cost < 64 {
+                            let slot = next_cost & 63;
+                            same_f_ring[slot].push(goal_index as u32);
+                            ring_mask |= 1u64 << slot;
+                        } else {
+                            same_f_overflow
+                                .push(Reverse(((next_cost as u64) << 32) | goal_index as u64));
+                        }
+                    } else {
+                        let df_delta = (est - estimate) >> 1;
+                        if df_delta < 64 {
+                            let slot = (cur_df + df_delta) & 63;
+                            later_by_df[slot].push(((next_cost as u64) << 32) | goal_index as u64);
+                            later_mask |= 1u64 << slot;
+                        } else {
+                            later_overflow.push(est, next_cost, goal_index);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Advance to the next (estimate, cost) layer.
+        // Fast path: check `cost + 1` at the current `estimate`.
+        let next_cost = cost + 1;
+        let next_slot = next_cost & 63;
+        if (ring_mask & (1u64 << next_slot)) != 0 {
+            ring_mask &= !(1u64 << next_slot);
+            if next.is_empty() {
+                std::mem::swap(&mut next, &mut same_f_ring[next_slot]);
+            } else {
+                next.append(&mut same_f_ring[next_slot]);
+            }
+        }
+        while let Some(&Reverse(packed)) = same_f_overflow.peek()
+            && (packed >> 32) as usize == next_cost
+        {
+            next.push(packed as u32);
+            same_f_overflow.pop();
+        }
+        if !next.is_empty() {
+            cost = next_cost;
+            next.sort_unstable();
+            std::mem::swap(&mut current, &mut next);
+            continue;
+        }
+
+        // Next: jump to the next non-empty `cost` at the current `estimate`.
+        let ring_next_cost = if ring_mask != 0 {
+            let rot = ring_mask.rotate_right(next_slot as u32);
+            Some(next_cost + rot.trailing_zeros() as usize)
+        } else {
+            None
         };
-        let mut cost = 0;
-        let mut current = vec![start_index];
-        let mut next = Vec::new();
-        let mut later = Deferred::new(grid.cell_count());
-        // Complement the hop counts so an untouched zero means usize::MAX.
-        // Both tables can share one zeroed allocation, even on a short search.
-        let mut records = vec![0usize; 2 * grid.cell_count()];
-        let (inverse_costs, parents) = records.split_at_mut(grid.cell_count());
-        let mut visited_nodes = 0;
-        let watch = crate::search::BudgetWatch::start(request.budget);
+        let ov_next_cost = same_f_overflow.peek().map(|&Reverse(p)| (p >> 32) as usize);
+        if let Some(nc) = match (ring_next_cost, ov_next_cost) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        } {
+            cost = nc;
+            if ring_next_cost == Some(nc) {
+                let slot = nc & 63;
+                ring_mask &= !(1u64 << slot);
+                std::mem::swap(&mut next, &mut same_f_ring[slot]);
+            }
+            while let Some(&Reverse(packed)) = same_f_overflow.peek()
+                && (packed >> 32) as usize == nc
+            {
+                next.push(packed as u32);
+                same_f_overflow.pop();
+            }
+            next.sort_unstable();
+            std::mem::swap(&mut current, &mut next);
+            continue;
+        }
 
-        inverse_costs[start_index] = !cost;
-        // Every other queued cell gets its parent during relaxation.
-        parents[start_index] = UNSEEN;
+        // Both ring and overflow for current `estimate` are empty; raise `estimate`.
+        loop {
+            let bucket_df = if later_mask != 0 {
+                let rot = later_mask.rotate_right(((cur_df + 1) & 63) as u32);
+                Some(cur_df + 1 + rot.trailing_zeros() as usize)
+            } else {
+                None
+            };
+            let bucket_est = bucket_df.map(|df| base_f + (df << 1));
+            let ov_layer = later_overflow.first_layer();
+            let ov_est = ov_layer.map(|(e, _)| e);
 
-        'search: loop {
-            next.clear();
-            for &index in &current {
-                if cost != !inverse_costs[index] {
+            let Some(new_est) = (match (bucket_est, ov_est) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            }) else {
+                break 'search;
+            };
+
+            let new_df = (new_est - base_f) >> 1;
+            let mut min_cost = usize::MAX;
+            let mut bucket = Vec::new();
+            let took_bucket = bucket_est == Some(new_est);
+            if took_bucket {
+                let slot = new_df & 63;
+                later_mask &= !(1u64 << slot);
+                std::mem::swap(&mut bucket, &mut later_by_df[slot]);
+                let mut write = 0;
+                for i in 0..bucket.len() {
+                    let packed = bucket[i];
+                    let c = (packed >> 32) as usize;
+                    let idx = packed as u32 as usize;
+                    if c == (!state[idx][0]) as usize {
+                        bucket[write] = packed;
+                        write += 1;
+                        if c < min_cost {
+                            min_cost = c;
+                        }
+                    }
+                }
+                bucket.truncate(write);
+            }
+            if let Some((oe, oc)) = ov_layer
+                && oe == new_est
+                && oc < min_cost
+            {
+                min_cost = oc;
+            }
+            if min_cost == usize::MAX {
+                if took_bucket {
+                    std::mem::swap(&mut bucket, &mut later_by_df[new_df & 63]);
+                }
+                cur_df = new_df;
+                continue;
+            }
+
+            estimate = new_est;
+            cur_df = new_df;
+            cost = min_cost;
+
+            for &packed in &bucket {
+                let c = (packed >> 32) as usize;
+                let idx = packed as u32;
+                let delta = c - min_cost;
+                if delta == 0 {
+                    next.push(idx);
+                } else if delta < 64 {
+                    let slot = c & 63;
+                    same_f_ring[slot].push(idx);
+                    ring_mask |= 1u64 << slot;
+                } else {
+                    same_f_overflow.push(Reverse(packed));
+                }
+            }
+            bucket.clear();
+            if took_bucket {
+                std::mem::swap(&mut bucket, &mut later_by_df[new_df & 63]);
+            }
+
+            while let Some((oe, oc)) = later_overflow.first_layer()
+                && oe == new_est
+            {
+                let mut tmp = Vec::new();
+                later_overflow.drain_layer(oe, oc, &mut tmp);
+                for idx in tmp {
+                    if oc != (!state[idx][0]) as usize {
+                        continue;
+                    }
+                    let delta = oc - min_cost;
+                    if delta == 0 {
+                        next.push(idx as u32);
+                    } else if delta < 64 {
+                        let slot = oc & 63;
+                        same_f_ring[slot].push(idx as u32);
+                        ring_mask |= 1u64 << slot;
+                    } else {
+                        same_f_overflow.push(Reverse(((oc as u64) << 32) | idx as u64));
+                    }
+                }
+            }
+
+            if next.is_empty() {
+                let ring_next_cost = if ring_mask != 0 {
+                    let rot = ring_mask.rotate_right(((cost + 1) & 63) as u32);
+                    Some(cost + 1 + rot.trailing_zeros() as usize)
+                } else {
+                    None
+                };
+                let ov_next_cost = same_f_overflow.peek().map(|&Reverse(p)| (p >> 32) as usize);
+                if let Some(nc) = match (ring_next_cost, ov_next_cost) {
+                    (Some(a), Some(b)) => Some(a.min(b)),
+                    (a, b) => a.or(b),
+                } {
+                    cost = nc;
+                    if ring_next_cost == Some(nc) {
+                        let slot = nc & 63;
+                        ring_mask &= !(1u64 << slot);
+                        std::mem::swap(&mut next, &mut same_f_ring[slot]);
+                    }
+                    while let Some(&Reverse(packed)) = same_f_overflow.peek()
+                        && (packed >> 32) as usize == nc
+                    {
+                        next.push(packed as u32);
+                        same_f_overflow.pop();
+                    }
+                } else {
                     continue;
                 }
-
-                visited_nodes += 1;
-                if index == goal_index {
-                    break 'search;
-                }
-
-                if visited_nodes >= check_at {
-                    watch
-                        .check(visited_nodes)
-                        .map_err(crate::search::budget_error)?;
-                }
-
-                for_each_successor(
-                    grid,
-                    &decomposition,
-                    index,
-                    parents[index],
-                    goal,
-                    |target_index, edge_cost| {
-                        let next_cost = cost + edge_cost;
-                        if next_cost >= !inverse_costs[target_index] {
-                            return;
-                        }
-
-                        inverse_costs[target_index] = !next_cost;
-                        parents[target_index] = index;
-
-                        let target = grid.point_from_index(target_index);
-                        let estimated_total_cost =
-                            next_cost + manhattan_distance(target, request.goal);
-                        if edge_cost == 1 && estimated_total_cost == estimate {
-                            next.push(target_index);
-                        } else {
-                            later.push(estimated_total_cost, next_cost, target_index);
-                        }
-                    },
-                );
             }
 
-            // Manhattan edges cannot decrease the estimate. A unit step that
-            // preserves it belongs to the very next (estimate, cost) group.
-            let heap_only = next.is_empty();
-            if heap_only {
-                let Some(layer) = later.first_layer() else {
-                    break;
-                };
-                (estimate, cost) = layer;
-            } else {
-                cost += 1;
-            }
-            later.drain_layer(estimate, cost, &mut next);
-            if !heap_only {
-                next.sort_unstable();
-            }
+            next.sort_unstable();
             std::mem::swap(&mut current, &mut next);
+            break;
         }
-
-        if inverse_costs[goal_index] == 0 {
-            return crate::search::not_found(visited_nodes);
-        }
-
-        let ancestors = std::iter::successors(Some(goal_index), |&index| {
-            let parent = parents[index];
-            (parent != UNSEEN).then_some(parent)
-        })
-        .skip(1)
-        .map(|index| grid.point_from_index(index));
-        crate::search::found(
-            room_path(grid, request.goal, cost, ancestors),
-            visited_nodes,
-        )
     }
+
+    if state[goal_index][0] == 0 {
+        return crate::search::not_found(visited_nodes);
+    }
+
+    let ancestors = std::iter::successors(Some(goal_index), |&index| {
+        let parent = state[index][1];
+        (parent != UNSEEN_U32).then_some(parent as usize)
+    })
+    .skip(1)
+    .map(|index| {
+        let (y, x) = fast_div.div_rem(index);
+        Point::new(x, y)
+    });
+    crate::search::found(
+        room_path(grid, request.goal, cost, ancestors),
+        visited_nodes,
+    )
+}
+
+fn run_search_wide(
+    grid: &Grid,
+    request: SearchRequest,
+    decomposition: &mut RoomDecomposition<usize>,
+    start_index: usize,
+    goal: SearchGoal,
+    mut estimate: usize,
+) -> SearchResult {
+    let check_at = first_budget_check(request.budget);
+    let goal_index = goal.index;
+    let mut cost = 0;
+    let mut current = vec![start_index];
+    let mut next = Vec::new();
+    let mut later = Deferred::new(grid.cell_count());
+    let mut records = vec![0usize; 2 * grid.cell_count()];
+    let (inverse_costs, parents) = records.split_at_mut(grid.cell_count());
+    let mut visited_nodes = 0;
+    let watch = crate::search::BudgetWatch::start(request.budget);
+
+    inverse_costs[start_index] = !cost;
+    parents[start_index] = UNSEEN;
+
+    'search: loop {
+        next.clear();
+        for &index in &current {
+            if cost != !inverse_costs[index] {
+                continue;
+            }
+
+            visited_nodes += 1;
+            if index == goal_index {
+                break 'search;
+            }
+
+            if visited_nodes >= check_at {
+                watch
+                    .check(visited_nodes)
+                    .map_err(crate::search::budget_error)?;
+            }
+
+            for_each_successor(
+                grid,
+                decomposition,
+                index,
+                parents[index],
+                goal,
+                |target_index, target, edge_cost| {
+                    let next_cost = cost + edge_cost;
+                    if next_cost >= !inverse_costs[target_index] {
+                        return;
+                    }
+
+                    inverse_costs[target_index] = !next_cost;
+                    parents[target_index] = index;
+
+                    let estimated_total_cost = next_cost + manhattan_distance(target, request.goal);
+                    if edge_cost == 1 && estimated_total_cost == estimate {
+                        next.push(target_index);
+                    } else {
+                        later.push(estimated_total_cost, next_cost, target_index);
+                    }
+                },
+            );
+        }
+
+        let heap_only = next.is_empty();
+        if heap_only {
+            let Some(layer) = later.first_layer() else {
+                break;
+            };
+            (estimate, cost) = layer;
+        } else {
+            cost += 1;
+        }
+        later.drain_layer(estimate, cost, &mut next);
+        if !heap_only {
+            next.sort_unstable();
+        }
+        std::mem::swap(&mut current, &mut next);
+    }
+
+    if inverse_costs[goal_index] == 0 {
+        return crate::search::not_found(visited_nodes);
+    }
+
+    let ancestors = std::iter::successors(Some(goal_index), |&index| {
+        let parent = parents[index];
+        (parent != UNSEEN).then_some(parent)
+    })
+    .skip(1)
+    .map(|index| grid.point_from_index(index));
+    crate::search::found(
+        room_path(grid, request.goal, cost, ancestors),
+        visited_nodes,
+    )
 }
 
 struct Deferred {
@@ -276,7 +802,12 @@ impl Room {
         ]
     }
 
-    fn emit_macro_edges(&self, point: Point, stride: usize, mut f: impl FnMut(usize, usize)) {
+    fn emit_macro_edges(
+        &self,
+        point: Point,
+        stride: usize,
+        mut f: impl FnMut(usize, Point, usize),
+    ) {
         let opposite_x = if point.x == self.x1 {
             Some(self.x2)
         } else if point.x == self.x2 {
@@ -285,8 +816,11 @@ impl Room {
             None
         };
         if let Some(x) = opposite_x {
+            let base_dx = self.x2 - self.x1;
+            let mut idx = self.y1 * stride + x;
             for y in self.y1..=self.y2 {
-                f(y * stride + x, self.x2 - self.x1 + point.y.abs_diff(y));
+                f(idx, Point::new(x, y), base_dx + point.y.abs_diff(y));
+                idx += stride;
             }
         }
 
@@ -297,56 +831,110 @@ impl Room {
         } else {
             return;
         };
+        let base_dy = self.y2 - self.y1;
+        let row_base = y * stride;
         for x in self.x1..=self.x2 {
             // At a corner, the opposite column already emitted the diagonal corner.
             if Some(x) != opposite_x {
-                f(y * stride + x, self.y2 - self.y1 + point.x.abs_diff(x));
+                f(
+                    row_base + x,
+                    Point::new(x, y),
+                    base_dy + point.x.abs_diff(x),
+                );
             }
         }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct RoomDecomposition {
-    rooms: Vec<Room>,
-    room_by_index: Vec<usize>,
+/// Storage for `room_id + 1`, with zero meaning unassigned.
+trait RoomCode: Copy + Default + PartialEq {
+    fn encode(code: usize) -> Self;
+    fn decode(self) -> usize;
 }
 
-impl RoomDecomposition {
-    fn new(grid: &Grid) -> Self {
-        let mut room_by_index = vec![UNSEEN; grid.cell_count()];
-        let mut rooms: Vec<Room> = Vec::new();
-        // A trivial room needs only a unique ID and its right edge for
-        // skipping assigned runs. Encode its top-right corner in a second,
-        // padded grid after all possible room indices. Both grids together
-        // use fewer than four IDs per cell, which fits given the usize table.
-        let trivial_stride = grid.width().next_power_of_two();
+impl RoomCode for u32 {
+    #[inline(always)]
+    fn encode(code: usize) -> Self {
+        code as Self
+    }
 
-        for y in 0..grid.height() {
+    #[inline(always)]
+    fn decode(self) -> usize {
+        self as usize
+    }
+}
+
+impl RoomCode for usize {
+    #[inline(always)]
+    fn encode(code: usize) -> Self {
+        code
+    }
+
+    #[inline(always)]
+    fn decode(self) -> usize {
+        self
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct RoomDecomposition<I> {
+    rooms: Vec<Room>,
+    /// Zero means unassigned; non-zero stores `room_id + 1` so allocation uses zeroed pages.
+    room_by_index: Vec<I>,
+    decomposed_rows: usize,
+    trivial_stride: usize,
+}
+
+impl<I: RoomCode> RoomDecomposition<I> {
+    fn new(grid: &Grid) -> Self {
+        Self {
+            rooms: Vec::new(),
+            room_by_index: vec![I::default(); grid.cell_count()],
+            decomposed_rows: 0,
+            // A trivial room needs only a unique ID and its right edge for
+            // skipping assigned runs. Encode its top-right corner in a second,
+            // padded grid after all possible room indices.
+            trivial_stride: grid.width().next_power_of_two(),
+        }
+    }
+
+    fn decompose_through(&mut self, grid: &Grid, target_y: usize) {
+        if self.decomposed_rows > target_y {
+            return;
+        }
+        let width_grid = grid.width();
+        let height_grid = grid.height();
+        let cells = grid.cells();
+        let trivial_stride = self.trivial_stride;
+        let trivial_mask = trivial_stride - 1;
+        let limit = target_y.min(height_grid - 1);
+
+        while self.decomposed_rows <= limit {
+            let y = self.decomposed_rows;
+            let row_start = y * width_grid;
             let mut x = 0;
-            while x < grid.width() {
-                let assigned = room_by_index[y * grid.width() + x];
-                if assigned != UNSEEN {
-                    let right = rooms
-                        .get(assigned)
-                        .map_or(assigned & (trivial_stride - 1), |room| room.x2);
+            while x < width_grid {
+                let assigned = self.room_by_index[row_start + x].decode();
+                if assigned != 0 {
+                    let id = assigned - 1;
+                    let right = self.rooms.get(id).map_or(id & trivial_mask, |room| room.x2);
                     x = right + 1;
                     continue;
                 }
-                let point = Point::new(x, y);
-                if !grid.is_walkable(point) {
+                if cells[row_start + x] != Cell::Open {
                     x += 1;
                     continue;
                 }
 
-                let (width, height) = best_room_from(grid, &room_by_index, point);
+                let point = Point::new(x, y);
+                let (width, height) = best_room_from(grid, &self.room_by_index, point);
                 let x2 = x + width - 1;
                 let y2 = y + height - 1;
                 let room_id = if width <= 2 || height <= 2 {
-                    (grid.height() + y) * trivial_stride + x2
+                    (height_grid + y) * trivial_stride + x2
                 } else {
-                    let id = rooms.len();
-                    rooms.push(Room {
+                    let id = self.rooms.len();
+                    self.rooms.push(Room {
                         x1: x,
                         y1: y,
                         x2,
@@ -354,61 +942,74 @@ impl RoomDecomposition {
                     });
                     id
                 };
+                let encoded = I::encode(room_id + 1);
 
                 for yy in y..=y2 {
-                    let left = yy * grid.width() + x;
+                    let left = yy * width_grid + x;
                     let right = left + width - 1;
                     // Both construction scans encounter the left edge before
                     // any interior cell. Only the perimeter needs room IDs.
-                    let ids = &mut room_by_index[left..=right];
+                    let ids = &mut self.room_by_index[left..=right];
                     if yy == y || yy == y2 {
-                        ids.fill(room_id);
+                        ids.fill(encoded);
                     } else {
-                        ids[0] = room_id;
-                        ids[width - 1] = room_id;
+                        ids[0] = encoded;
+                        ids[width - 1] = encoded;
                     }
                 }
 
                 x += width;
             }
-        }
-
-        Self {
-            rooms,
-            room_by_index,
+            self.decomposed_rows = y + 1;
         }
     }
 
     // All search nodes are walkable. Only an interior endpoint needs to
     // look left to its room's perimeter; other nodes already have an ID.
+    #[inline]
     fn room_id(&self, index: usize) -> usize {
-        self.room_by_index[..=index]
+        let raw = self.room_by_index[index].decode();
+        if raw != 0 {
+            return raw - 1;
+        }
+        self.room_by_index[..index]
             .iter()
             .rev()
-            .copied()
-            .find(|&id| id != UNSEEN)
+            .map(|id| id.decode())
+            .find(|&id| id != 0)
             .expect("a walkable cell has a left perimeter")
+            - 1
     }
 
+    #[inline(always)]
     fn is_perimeter(&self, index: usize) -> bool {
-        self.room_by_index[index] != UNSEEN
+        self.room_by_index[index] != I::default()
     }
 }
 
-fn best_room_from(grid: &Grid, room_by_index: &[usize], origin: Point) -> (usize, usize) {
+fn best_room_from<I: RoomCode>(grid: &Grid, room_by_index: &[I], origin: Point) -> (usize, usize) {
     // Earlier rooms start at or above this row. Any that overlap a lower
     // row in these columns must already occupy the first row here.
-    let first = origin.y * grid.width() + origin.x;
-    let mut min_width = grid.row(origin.y)[origin.x..]
+    let grid_w = grid.width();
+    let grid_h = grid.height();
+    let cells = grid.cells();
+    let first = origin.y * grid_w + origin.x;
+    let mut min_width = cells[first..origin.y * grid_w + grid_w]
         .iter()
         .zip(&room_by_index[first..])
-        .take_while(|&(&cell, &room)| cell == Cell::Open && room == UNSEEN)
+        .take_while(|&(&cell, &room)| cell == Cell::Open && room == I::default())
         .count();
     if min_width == 1 {
         // A single column can only grow taller, never gain an interior.
-        let below = (origin.y + 1..grid.height())
-            .take_while(|&y| grid.row(y)[origin.x] == Cell::Open)
-            .count();
+        let mut idx = first + grid_w;
+        let mut below = 0;
+        for _ in origin.y + 1..grid_h {
+            if cells[idx] != Cell::Open {
+                break;
+            }
+            below += 1;
+            idx += grid_w;
+        }
         return (1, below + 1);
     }
     let mut best = (min_width, 1);
@@ -421,20 +1022,17 @@ fn best_room_from(grid: &Grid, room_by_index: &[usize], origin: Point) -> (usize
         }
     };
 
-    for y in origin.y + 1..grid.height() {
-        let row = &grid.row(y)[origin.x..origin.x + min_width];
-        // Test complete blocks without branching on each cell, then locate
+    for y in origin.y + 1..grid_h {
+        let row_start = y * grid_w + origin.x;
+        let row = &cells[row_start..row_start + min_width];
+        // Test complete 8-cell blocks without branching on each cell, then locate
         // the first wall in the remaining prefix.
-        let (blocks, _) = row.as_chunks::<16>();
+        let (blocks, _) = row.as_chunks::<8>();
         let clear = blocks
             .iter()
-            .take_while(|block| {
-                block
-                    .iter()
-                    .fold(true, |open, &cell| open & (cell == Cell::Open))
-            })
+            .take_while(|block| *block == &[Cell::Open; 8])
             .count()
-            * 16;
+            * 8;
         let Some(wall) = row[clear..].iter().position(|&cell| cell == Cell::Blocked) else {
             continue;
         };
@@ -447,7 +1045,7 @@ fn best_room_from(grid: &Grid, room_by_index: &[usize], origin: Point) -> (usize
         }
     }
 
-    consider(min_width, grid.height() - origin.y);
+    consider(min_width, grid_h - origin.y);
     best
 }
 
@@ -455,29 +1053,34 @@ fn interior_node_count(width: usize, height: usize) -> usize {
     width.saturating_sub(2) * height.saturating_sub(2)
 }
 
-fn for_each_successor(
+fn for_each_successor<I: RoomCode>(
     grid: &Grid,
-    decomposition: &RoomDecomposition,
+    decomposition: &mut RoomDecomposition<I>,
     current_index: usize,
     parent_index: usize,
     goal: SearchGoal,
-    mut f: impl FnMut(usize, usize),
+    mut f: impl FnMut(usize, Point, usize),
 ) {
     let current = grid.point_from_index(current_index);
-    let room_id = decomposition.room_id(current_index);
+    let need_y = (current.y + 1).min(grid.height() - 1);
+    decomposition.decompose_through(grid, need_y);
 
-    if !decomposition.is_perimeter(current_index) {
+    let raw = decomposition.room_by_index[current_index].decode();
+    if raw == 0 {
+        let room_id = decomposition.room_id(current_index);
         // Only an interior start is expanded. Its four projections include
         // any adjacent perimeter cells; no edge can improve the start cost.
         for target in decomposition.rooms[room_id].connections(current) {
             f(
                 target.y * grid.width() + target.x,
+                target,
                 manhattan_distance(current, target),
             );
         }
         return;
     }
 
+    let room_id = raw - 1;
     for_each_cardinal_successor(grid, decomposition, current, current_index, &mut f);
     let Some(room) = decomposition.rooms.get(room_id) else {
         return;
@@ -493,42 +1096,46 @@ fn for_each_successor(
     if goal.interior_room == Some(room_id)
         && (current.x == goal.point.x || current.y == goal.point.y)
     {
-        f(goal.index, manhattan_distance(current, goal.point));
+        f(
+            goal.index,
+            goal.point,
+            manhattan_distance(current, goal.point),
+        );
     }
 }
 
-fn for_each_cardinal_successor(
+fn for_each_cardinal_successor<I: RoomCode>(
     grid: &Grid,
-    decomposition: &RoomDecomposition,
+    decomposition: &RoomDecomposition<I>,
     current: Point,
     current_index: usize,
-    mut f: impl FnMut(usize, usize),
+    mut f: impl FnMut(usize, Point, usize),
 ) {
     if current.x > 0 {
         let target_index = current_index - 1;
         if decomposition.is_perimeter(target_index) {
-            f(target_index, 1);
+            f(target_index, Point::new(current.x - 1, current.y), 1);
         }
     }
 
     if current.x + 1 < grid.width() {
         let target_index = current_index + 1;
         if decomposition.is_perimeter(target_index) {
-            f(target_index, 1);
+            f(target_index, Point::new(current.x + 1, current.y), 1);
         }
     }
 
     if current.y > 0 {
         let target_index = current_index - grid.width();
         if decomposition.is_perimeter(target_index) {
-            f(target_index, 1);
+            f(target_index, Point::new(current.x, current.y - 1), 1);
         }
     }
 
     if current.y + 1 < grid.height() {
         let target_index = current_index + grid.width();
         if decomposition.is_perimeter(target_index) {
-            f(target_index, 1);
+            f(target_index, Point::new(current.x, current.y + 1), 1);
         }
     }
 }
@@ -564,9 +1171,13 @@ fn room_path(
     }
 
     steps.reverse();
-    let cost = steps.iter().skip(1).fold(0usize, |total, point| {
-        total.saturating_add(grid.traversal_cost(*point).unwrap_or(1))
-    });
+    let cost = if grid.is_unit_cost() {
+        hops
+    } else {
+        steps.iter().skip(1).fold(0usize, |total, point| {
+            total.saturating_add(grid.traversal_cost(*point).unwrap_or(1))
+        })
+    };
     Path::from_steps_with_cost(steps, cost).expect("path contains at least one point")
 }
 
@@ -841,7 +1452,8 @@ mod tests {
     #[test]
     fn materializes_non_trivial_room_perimeter_metadata() {
         let grid = Grid::new(4, 3).expect("grid dimensions are valid");
-        let decomposition = super::RoomDecomposition::new(&grid);
+        let mut decomposition = super::RoomDecomposition::<u32>::new(&grid);
+        decomposition.decompose_through(&grid, grid.height() - 1);
         let room = &decomposition.rooms[0];
 
         let edges = |index| {
@@ -849,7 +1461,7 @@ mod tests {
             room.emit_macro_edges(
                 grid.point_from_index(index),
                 grid.width(),
-                |target, cost| edges.push((target, cost)),
+                |target, _pt, cost| edges.push((target, cost)),
             );
             edges
         };
@@ -871,7 +1483,7 @@ mod tests {
             interior_room: Some(0),
         };
         let mut targets = Vec::new();
-        super::for_each_successor(&grid, &decomposition, 1, 0, goal, |i, cost| {
+        super::for_each_successor(&grid, &mut decomposition, 1, 0, goal, |i, _pt, cost| {
             targets.push((i, cost))
         });
         assert_eq!(targets, [(top_left, 1), (2, 1), (center, 1)]);
@@ -880,7 +1492,8 @@ mod tests {
     #[test]
     fn materializes_trivial_rooms_as_search_nodes_without_macro_sides() {
         let grid = Grid::new(2, 2).expect("grid dimensions are valid");
-        let decomposition = super::RoomDecomposition::new(&grid);
+        let mut decomposition = super::RoomDecomposition::<u32>::new(&grid);
+        decomposition.decompose_through(&grid, grid.height() - 1);
         let goal = super::SearchGoal {
             point: Point::new(1, 1),
             index: 3,
@@ -892,11 +1505,11 @@ mod tests {
             let mut targets = Vec::new();
             super::for_each_successor(
                 &grid,
-                &decomposition,
+                &mut decomposition,
                 index,
                 super::UNSEEN,
                 goal,
-                |i, cost| targets.push((i, cost)),
+                |i, _pt, cost| targets.push((i, cost)),
             );
             assert_eq!(targets, [(index ^ 1, 1), (index ^ 2, 1)]);
         }
