@@ -25,6 +25,32 @@ The `core`, `geometry`, `grid`, and `navmesh` workspace crates own the
 implementations. Root examples intentionally use the facade exactly as
 downstream callers do.
 
+## Faster searches in 0.7.0
+
+Most solvers do the same search in less time. The largest gains are on crowded
+any-angle grids, long navmesh corridors and polygon scenes with many obstacles.
+
+| Workload | 0.6.0 | 0.7.0 | Speedup |
+|:---|---:|---:|---:|
+| `Anya`, 72×72 grid with baffles | 1,021 ms | 2.19 ms | 466× |
+| Prepared any-angle build, open 64×64 grid | 102.8 ms | 0.29 ms | 353× |
+| `TAStar`, corridor of 64 cells | 199.9 µs | 4.82 µs | 41× |
+| `MapfStarterPlanner`, 24 agents on 64×64 | 17.60 ms | 0.60 ms | 29× |
+| `ContinuousShortestPathMap` build and first query, 36 obstacles | 5.15 ms | 0.28 ms | 18× |
+| `VisibilityGraph`, 36 obstacles | 4.75 ms | 0.29 ms | 17× |
+| Prepared `TRAStar`, 8×8 serpentine | 482 µs | 45.4 µs | 11× |
+| `FieldDStar`, open weighted 48×48 grid | 2.63 ms | 0.38 ms | 6.9× |
+| `ThetaStar`, 128×128 grid with baffles | 2.41 ms | 0.96 ms | 2.5× |
+| `RectangularSymmetryReduction`, 256×256 rooms | 0.81 ms | 0.41 ms | 2.0× |
+| `LifelongPlanningAStar` first search, 128×128 | 1.64 ms | 0.91 ms | 1.8× |
+| `AStar`, 256×256 unit-cost rooms | 43.9 µs | 29.0 µs | 1.5× |
+
+Each row is the median of 11 paired runs on one Xeon core (Linux x86-64,
+optimized Rust 1.100.1) with matching paths, costs and visit counts. Polygon
+scenes gain less, about 2× to 5×, once an obstacle's edge length times the
+largest coordinate reaches 200,000. `Bfs`, `BidirectionalBfs` and `Dijkstra`
+are unchanged.
+
 ## Polyanya in 0.6.0
 
 Across five large synthetic meshes, one-shot searches took **64% less time**
@@ -128,7 +154,7 @@ Or in `Cargo.toml` for a grid-only surface:
 
 ```toml
 [dependencies]
-condor = { package = "condor-for-games", version = "0.6.0", default-features = false, features = ["grid"] }
+condor = { package = "condor-for-games", version = "0.7.0", default-features = false, features = ["grid"] }
 ```
 
 Then import the curated public API from `condor`:

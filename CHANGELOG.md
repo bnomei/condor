@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.7.0 · 2026-12-23
+
+Most solvers run faster with the same API and routes. Any-angle, navmesh and
+polygon searches gain the most, up to **466×** for `Anya` on a crowded grid
+[compared with 0.6.0](README.md#faster-searches-in-070). Update
+`condor-for-games` to `0.7`; existing calls need no changes.
+
+- `Anya` and prepared any-angle grids find visible corners with exact integer
+  shadowcasting. An open 64×64 grid now prepares in 0.29 ms instead of 103 ms.
+- Channel Search, TA* and TRA* check shortcuts one portal at a time instead of
+  rescanning the mesh. `Polyanya` is about 3.5× faster on winding meshes.
+- Visibility graphs, shortest-path maps and fracture search test only the edges
+  a route can use. Scenes with large coordinates keep more of the 0.6.0 checks.
+- `MapfStarterPlanner` rules out cells an agent cannot reach in time before it
+  searches.
+- Field D*, LPA*, D* Lite, Theta*, room search, flow fields, HPA*, A* and jump
+  point search repeat less work per cell.
+
+**Changed results:** with cell costs above 2^53, LPA* and D* Lite can break ties
+differently from 0.6.0. Their `f64` labels round there, so visit counts can
+change and either version can miss a route. Smaller costs are not affected.
+`PreparedAnyAngleBuildDiagnostics::retained_bytes` is lower because prepared
+grids use less memory.
+
 ## 0.6.0 · 2026-12-18
 
 One-shot `Polyanya` took **32% less time** across 33 queries and **64% less**
