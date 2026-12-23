@@ -25,6 +25,29 @@ The `core`, `geometry`, `grid`, and `navmesh` workspace crates own the
 implementations. Root examples intentionally use the facade exactly as
 downstream callers do.
 
+## Condor and `pathfinding`
+
+On a game map, Condor's basic grid solvers ran **2.3× to 8.2× faster** than
+[`pathfinding`](https://crates.io/crates/pathfinding), the most downloaded Rust
+pathfinding crate.
+
+| Algorithm, 910 routes | `pathfinding` 4.18.0 | Condor 0.7.0 | Speedup |
+|:---|---:|---:|---:|
+| BFS | 424 ms | 52 ms | 8.2× |
+| Bidirectional BFS | 292 ms | 44 ms | 6.6× |
+| A* | 441 ms | 129 ms | 3.4× |
+| Dijkstra, terrain costs 1 to 4 | 862 ms | 378 ms | 2.3× |
+
+Condor only searches grids, so it can index cells directly. `pathfinding`
+searches any graph you can describe and looks nodes up in a hash map. Both
+crates returned routes of equal cost for every query.
+
+The map is the 281×209 *Dragon Age* `arena2` map from the
+[Moving AI benchmarks](https://movingai.com/benchmarks/grids.html), with 4-way
+moves. Each time is the median of three runs on one Xeon core (Linux x86-64,
+optimized Rust 1.100.1), without map setup. Run `just bench-competitors` to
+repeat it.
+
 ## Faster searches in 0.7.0
 
 Most solvers do the same search in less time. The largest gains are on crowded
@@ -568,6 +591,7 @@ compile or execute every benchmark family. Select the narrowest owner:
 | `continuous_stress` | polygonal stress scenarios | `just bench-continuous-stress` |
 | `navmesh_direct` / `navmesh_prepared` | direct and prepared navmesh work | `just bench-navmesh-direct` / `just bench-navmesh-prepared` |
 | `any_angle` / `any_angle_promotion` | standard and promotion-corpus any-angle runs | `just bench-any-angle` / `just bench-any-angle-promotion` |
+| `competitors` | basic grid solvers beside the `pathfinding` crate | `just bench-competitors` |
 
 For compile-only coverage, use `just bench-compile-one <lane>`; the full suite is
 reserved for CI with `just bench-compile-all`.

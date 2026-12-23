@@ -21,6 +21,7 @@ thiserror = "2.0.18"
 [dev-dependencies]
 condor = { version = "0.7.0", path = "../..", package = "condor-for-games" }
 criterion = "0.8.2"
+pathfinding = "4.18.0"
 toml = { workspace = true }
 
 [[bench]]
@@ -66,4 +67,9 @@ harness = false
 [[bench]]
 name = "prepared_any_angle_promotion"
 path = "benches/prepared_any_angle_promotion.rs"
+harness = false
+
+[[bench]]
+name = "competitors"
+path = "benches/competitors.rs"
 harness = false

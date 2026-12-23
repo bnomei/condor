@@ -321,6 +321,10 @@ bench-any-angle-promotion *criterion_args:
 bench-prepared-any-angle-promotion *criterion_args:
     CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench prepared_any_angle_promotion {{criterion_args}}
 
+# Condor's basic grid solvers beside the `pathfinding` crate.
+bench-competitors *criterion_args:
+    CARGO_BUILD_JOBS=2 cargo bench -p condor-bench --bench competitors {{criterion_args}}
+
 # The former aggregate CI entrypoint is also guarded; invoke only the scoped
 # format, Clippy, test, and benchmark-compile routes that own a change.
 ci: test-full
