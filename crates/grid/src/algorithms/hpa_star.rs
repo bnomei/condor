@@ -27,7 +27,8 @@ use crate::{
 /// Partitions a grid into square clusters, clipping the last row and column to fit.
 ///
 /// [`HierarchicalGridBuilder`] and [`PreprocessedGridBuilder`] build the same
-/// snapshot. Both reject any walkable cell whose traversal cost is not one.
+/// snapshot. Both reject any walkable cell whose traversal cost is not one, and
+/// grids that have 2^31 or more cells once a one-cell border is added.
 /// The default cluster side length is 10 cells.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HPAStarBuilder {
@@ -62,6 +63,7 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
     }
 
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, HierarchicalGridBuildError> {
+        ensure_ids_fit(grid)?;
         ensure_uniform_traversal_costs(grid)?;
 
         let mut abstract_graph = AbstractGraph::new();
@@ -137,6 +139,7 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             cluster_offsets.push(abstract_graph.entrances.len());
         }
         drop(ids);
+        abstract_graph.first_steps = vec![0; abstract_graph.points.len()];
         let mut scratch = ClusterSearch {
             cache_template: true,
             ..ClusterSearch::default()
@@ -172,9 +175,8 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                 }
                 for &id in entrances {
                     abstract_graph.edges[id] = LocalEdges::Open {
-                        first: bounds[0] as u32,
-                        cost_start: row as u32,
-                        count: count as u32,
+                        cost_start: row,
+                        cluster: cluster as u32,
                     };
                     row += count;
                 }
@@ -195,6 +197,7 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             for (i, &from) in entrances.iter().enumerate() {
                 let mut edges = std::mem::take(&mut cluster_edges[i]);
                 let earlier = edges.len();
+                abstract_graph.first_steps[from] = scratch.steps.len();
                 // The first member already found this whole component. Its
                 // list omits itself, so skip the prefix through `from`.
                 let rep = component_rep[i];
@@ -230,22 +233,23 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                     if reverse.is_empty() {
                         reverse.reserve(edges.len());
                     }
-                    reverse.push(AbstractEdge { to: i, ..*edge });
+                    // Only the forward edge marks the path; see `stored_has_path`.
+                    reverse.push(AbstractEdge::clear(i, edge.cost));
                 }
                 cluster_edges[i] = edges;
             }
             for (i, &from) in entrances.iter().enumerate() {
-                let start = abstract_graph.stored_to_cost.len() as u32;
+                let start = abstract_graph.stored_to_cost.len();
                 for edge in &cluster_edges[i] {
                     abstract_graph
                         .stored_to_cost
                         .push((entrances[edge.to] as u32, edge.cost as u32));
-                    abstract_graph
-                        .stored_path_end
-                        .push(edge.path_end.map_or(0, |v| v.get() as u32));
+                    abstract_graph.stored_has_path.push(edge.path_end.is_some());
                 }
-                let end = abstract_graph.stored_to_cost.len() as u32;
-                abstract_graph.edges[from] = LocalEdges::Stored { start, end };
+                abstract_graph.edges[from] = LocalEdges::Stored {
+                    start,
+                    count: cluster_edges[i].len() as u32,
+                };
             }
         }
         abstract_graph.open_costs.reserve_exact(cost_count);
@@ -260,12 +264,12 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
         }
         abstract_graph.steps = scratch.steps;
+        abstract_graph.cluster_offsets = cluster_offsets;
 
         Ok(PreparedHPAStar {
             grid: grid.clone(),
             cluster_size: self.cluster_size,
             abstract_graph,
-            cluster_offsets,
             metadata: metadata_for_grid(
                 grid,
                 <Self as HierarchicalGridBuilder>::name(self),
@@ -288,6 +292,17 @@ impl PreprocessedGridBuilder for HPAStarBuilder {
     }
 }
 
+/// Bounds every node ID, cost and local search position stored as `u32`. The local
+/// search adds a one-cell border around its cluster, and a tentative cost, a
+/// shortest distance plus one edge, stays below twice the cell count.
+fn ensure_ids_fit(grid: &Grid) -> Result<(), HierarchicalGridBuildError> {
+    let (width, height) = (grid.width(), grid.height());
+    if (width + 2).saturating_mul(height + 2) > u32::MAX as usize / 2 {
+        return Err(HierarchicalGridBuildError::GridTooLarge { width, height });
+    }
+    Ok(())
+}
+
 fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), HierarchicalGridBuildError> {
     grid.check_unit_costs_and_open()
         .map(|_| ())
@@ -306,8 +321,6 @@ pub struct PreparedHPAStar {
     grid: Grid,
     cluster_size: usize,
     abstract_graph: AbstractGraph,
-    /// Column-major cluster boundaries in the sorted entrance lists.
-    cluster_offsets: Vec<usize>,
     metadata: PreprocessedGridMetadata,
 }
 
@@ -335,7 +348,7 @@ impl PreparedHierarchicalGrid for PreparedHPAStar {
             if n == 0 {
                 &[][..]
             } else {
-                &graph.entrances[self.cluster_offsets[c]..self.cluster_offsets[c + 1]]
+                graph.cluster_entrances(c)
             }
         });
         // Preprocessing marks every entrance of an open cluster together.
@@ -415,12 +428,18 @@ struct AbstractGraph {
     points: Vec<Point>,
     // Node IDs grouped by cluster, in (x, y) order within each cluster.
     entrances: Vec<usize>,
+    // Column-major cluster boundaries in `entrances`. Empty without entrances.
+    cluster_offsets: Vec<usize>,
     edges: Vec<LocalEdges>,
     // Target node and cost of each edge in a cluster with walls.
     stored_to_cost: Vec<(u32, u32)>,
-    // Parallel to `stored_to_cost`. The exclusive end of the path in `steps`, or
-    // zero for a clear horizontal-first bend.
-    stored_path_end: Vec<u32>,
+    // Parallel to `stored_to_cost`. Whether `steps` holds a path that the source
+    // entrance found to this target. False for a clear horizontal-first bend and
+    // for targets before the source, whose own edge marks the shared path.
+    stored_has_path: Vec<bool>,
+    // Start of each entrance's paths in `steps`. They follow each other in edge
+    // order, so the costs of the marked edges locate every path.
+    first_steps: Vec<usize>,
     // Square cost matrices of the open clusters.
     open_costs: Vec<u32>,
     // Unit-cost neighbors in insertion order, padded with UNSEEN.
@@ -429,22 +448,17 @@ struct AbstractGraph {
 }
 
 /// Edges from one entrance to the others in its cluster, as ranges of the
-/// graph's shared arrays. Preprocessing narrows these offsets and the path ends
-/// to `u32` without a check, so each shared array must stay below 2^32 entries.
+/// graph's shared arrays. Those arrays grow with the entrance pairs of each
+/// cluster, so with large clusters they can pass 2^32 entries on a grid of only
+/// 12 million cells. Keep offsets into them in `usize`. [`ensure_ids_fit`] bounds
+/// the `u32` fields.
 #[derive(Clone, Copy)]
 enum LocalEdges {
-    // One matrix row in `open_costs`, matching `count` entrances from `first`.
-    // All rows share the same ordered destinations, including a zero-cost diagonal.
-    Open {
-        first: u32,
-        cost_start: u32,
-        count: u32,
-    },
-    // Range of `stored_to_cost` and `stored_path_end`.
-    Stored {
-        start: u32,
-        end: u32,
-    },
+    // One matrix row in `open_costs`, matching the entrances of `cluster`. All
+    // rows share the same ordered destinations, including a zero-cost diagonal.
+    Open { cost_start: usize, cluster: u32 },
+    // Range of `stored_to_cost` and `stored_has_path`.
+    Stored { start: usize, count: u32 },
 }
 
 struct AbstractEdge {
@@ -504,9 +518,11 @@ impl AbstractGraph {
         Self {
             points: Vec::new(),
             entrances: Vec::new(),
+            cluster_offsets: Vec::new(),
             edges: Vec::new(),
             stored_to_cost: Vec::new(),
-            stored_path_end: Vec::new(),
+            stored_has_path: Vec::new(),
+            first_steps: Vec::new(),
             open_costs: Vec::new(),
             crossings: Vec::new(),
             steps: Vec::new(),
@@ -515,9 +531,13 @@ impl AbstractGraph {
 
     fn add_node(&mut self, point: Point) -> usize {
         self.points.push(point);
-        self.edges.push(LocalEdges::Stored { start: 0, end: 0 });
+        self.edges.push(LocalEdges::Stored { start: 0, count: 0 });
         self.crossings.push([UNSEEN; 4]);
         self.edges.len() - 1
+    }
+
+    fn cluster_entrances(&self, cluster: usize) -> &[usize] {
+        &self.entrances[self.cluster_offsets[cluster]..self.cluster_offsets[cluster + 1]]
     }
 }
 
@@ -792,19 +812,16 @@ fn abstract_search(
             if include_local {
                 match graph.edges[entry_index] {
                     LocalEdges::Open {
-                        first,
                         cost_start,
-                        count,
+                        cluster,
                     } => {
-                        let c0 = cost_start as usize;
-                        let cnt = count as usize;
-                        let costs = &graph.open_costs[c0..c0 + cnt];
-                        for (&to, &cost) in graph.entrances[first as usize..].iter().zip(costs) {
+                        let entrances = graph.cluster_entrances(cluster as usize);
+                        for (&to, &cost) in entrances.iter().zip(&graph.open_costs[cost_start..]) {
                             relax(to, cost);
                         }
                     }
-                    LocalEdges::Stored { start: s, end: e } => {
-                        for &(to, cost) in &graph.stored_to_cost[s as usize..e as usize] {
+                    LocalEdges::Stored { start: s, count } => {
+                        for &(to, cost) in &graph.stored_to_cost[s..s + count as usize] {
                             relax(to as usize, cost);
                         }
                     }
@@ -841,25 +858,26 @@ fn abstract_search(
         {
             return (edge.stored_path(temp_steps), b);
         }
-        // Permanent edges run from the lesser entrance in (x, y) order.
-        let LocalEdges::Stored { start: s, end: e } = graph.edges[from] else {
-            return (None, a.max(b));
+        // Permanent paths run from the lesser entrance in (x, y) order.
+        let (source, target, destination) = if a < b { (to, from, b) } else { (from, to, a) };
+        let LocalEdges::Stored { start: s, count } = graph.edges[source] else {
+            return (None, destination);
         };
-        let to_u32 = to as u32;
-        let slice = &graph.stored_to_cost[s as usize..e as usize];
-        let pos = slice
+        let range = s..s + count as usize;
+        let mut end = graph.first_steps[source];
+        for (&(edge_to, cost), &has_path) in graph.stored_to_cost[range.clone()]
             .iter()
-            .position(|&(edge_to, _)| edge_to == to_u32)
-            .expect("parent is connected");
-        let idx = s as usize + pos;
-        let path_end = graph.stored_path_end[idx] as usize;
-        let stored = if path_end == 0 {
-            None
-        } else {
-            let cost = slice[pos].1 as usize;
-            Some(&graph.steps[path_end - cost..path_end])
-        };
-        (stored, a.max(b))
+            .zip(&graph.stored_has_path[range])
+        {
+            if has_path {
+                end += cost as usize;
+            }
+            if edge_to as usize == target {
+                let path = has_path.then(|| &graph.steps[end - cost as usize..end]);
+                return (path, destination);
+            }
+        }
+        unreachable!("parent is connected")
     };
     let mut steps = Vec::with_capacity(states[goal].0 as usize + 1);
     steps.push(request.goal);

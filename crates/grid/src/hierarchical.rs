@@ -28,9 +28,9 @@ pub trait HierarchicalGridBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`HierarchicalGridBuildError`] when cluster parameters are invalid
-    /// or the grid violates the builder's cost model (for example non-uniform
-    /// `traversal_cost` for HPA*).
+    /// Returns [`HierarchicalGridBuildError`] when cluster parameters are invalid,
+    /// the grid has too many cells for the builder, or it violates the builder's
+    /// cost model (for example non-uniform `traversal_cost` for HPA*).
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, HierarchicalGridBuildError>;
 }
 
@@ -59,4 +59,9 @@ pub enum HierarchicalGridBuildError {
     /// Hierarchical abstracts currently require unit `traversal_cost` on every walkable cell.
     #[error("HPA* supports only uniform-cost grids; cell {point:?} has traversal cost {cost}")]
     NonUniformCost { point: Point, cost: usize },
+    /// The grid plus a one-cell border must have fewer than 2^31 cells.
+    #[error(
+        "HPA* supports fewer than 2^31 cells including a one-cell border; got a {width}x{height} grid"
+    )]
+    GridTooLarge { width: usize, height: usize },
 }
