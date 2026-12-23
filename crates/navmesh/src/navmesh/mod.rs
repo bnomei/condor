@@ -601,10 +601,8 @@ impl NavmeshCell {
     /// The final index denotes the closing edge back to vertex zero.
     pub(crate) fn boundary_edge(&self, start: Point2, end: Point2) -> Option<usize> {
         polygon_edges(&self.vertices).position(|(edge_start, edge_end)| {
-            (edge_start == start && edge_end == end)
-                || (edge_start == end && edge_end == start)
-                || (point_on_segment(start, edge_start, edge_end)
-                    && point_on_segment(end, edge_start, edge_end))
+            point_on_segment(start, edge_start, edge_end)
+                && point_on_segment(end, edge_start, edge_end)
         })
     }
 
@@ -1192,7 +1190,17 @@ impl Navmesh {
                             )
                     }
                 };
-                if !near_any_portal && accel.cell_is_disjoint(self, cur) {
+                // Cells accept points slightly outside their edges. A segment along
+                // a shared edge also runs through the neighbor, which may be open.
+                let before_exit = interpolate_segment(start, end, t_exit - 1e-5);
+                let only_in_cur = |tree: &BoundsTree| {
+                    tree.overlapping(WorldBounds::new(before_exit, before_exit))
+                        .all(|c| c == cur || !self.cells[c].contains_point_inclusive(before_exit))
+                };
+                if !near_any_portal
+                    && accel.cell_is_disjoint(self, cur)
+                    && accel.tree().is_some_and(only_in_cur)
+                {
                     return MarchOutcome::Blocked;
                 }
             }

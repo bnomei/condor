@@ -258,34 +258,13 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
             }
         }
         let bounds: Vec<WorldBounds> = navmesh.cells().iter().map(cell_bounds).collect();
-        let cells = (cell_count >= 8).then(|| BoundsTree::new(bounds.iter().copied()));
-        let disjoint_cell_interiors = if let Some(ref tree) = cells {
-            let mut disjoint = true;
-            'outer: for (i, &bound) in bounds.iter().enumerate() {
-                let ring_i = navmesh.cells()[i].vertices();
-                for j in tree.overlapping(bound) {
-                    if j > i
-                        && !convex_polygons_disjoint_interior(ring_i, navmesh.cells()[j].vertices())
-                    {
-                        disjoint = false;
-                        break 'outer;
-                    }
-                }
-            }
-            disjoint
-        } else {
-            let mut disjoint = true;
-            'outer_small: for i in 0..cell_count {
-                let ring_i = navmesh.cells()[i].vertices();
-                for j in (i + 1)..cell_count {
-                    if !convex_polygons_disjoint_interior(ring_i, navmesh.cells()[j].vertices()) {
-                        disjoint = false;
-                        break 'outer_small;
-                    }
-                }
-            }
-            disjoint
-        };
+        let cells = BoundsTree::new(bounds.iter().copied());
+        let disjoint_cell_interiors = bounds.iter().enumerate().all(|(i, &bound)| {
+            let ring = navmesh.cells()[i].vertices();
+            cells.overlapping(bound).all(|j| {
+                j <= i || convex_polygons_disjoint_interior(ring, navmesh.cells()[j].vertices())
+            })
+        });
 
         Ok(StaticPreparedNavmesh {
             navmesh: navmesh.clone(),
@@ -313,7 +292,7 @@ pub struct StaticPreparedNavmesh {
     portals: Vec<NavmeshPortal>,
     sorted_bfs_offsets: Vec<usize>,
     sorted_bfs_neighbors: Vec<usize>,
-    cells: Option<BoundsTree>,
+    cells: BoundsTree,
     disjoint_cell_interiors: bool,
     component: Vec<usize>,
 }
@@ -327,8 +306,8 @@ impl StaticPreparedNavmesh {
 
     pub(crate) fn walk_accel(&self) -> WalkAccel<'_> {
         WalkAccel {
-            cells: self.cells.as_ref().map(|tree| CellTree::Borrowed {
-                tree,
+            cells: Some(CellTree::Borrowed {
+                tree: &self.cells,
                 all_disjoint: self.disjoint_cell_interiors,
             }),
             portals: PortalAdjacency::FlatPortals {
@@ -348,21 +327,19 @@ impl StaticPreparedNavmesh {
         }
     }
 
+    /// Cells containing `point`, in tree order rather than mesh order.
+    fn containing(&self, point: Point2) -> impl Iterator<Item = usize> + '_ {
+        self.cells
+            .overlapping(WorldBounds::new(point, point))
+            .filter(move |&id| self.navmesh.cells()[id].contains_point_inclusive(point))
+    }
+
     pub(crate) fn endpoint_cells(&self, point: Point2) -> EndpointCells {
         let mut found = EndpointCells::Empty;
-        if let Some(tree) = self.cells.as_ref() {
-            for id in tree
-                .overlapping(WorldBounds::new(point, point))
-                .filter(|&id| self.navmesh.cells()[id].contains_point_inclusive(point))
-            {
-                found.push(id);
-            }
-            found.sort_if_many();
-        } else {
-            for id in self.navmesh.containing_cells(point) {
-                found.push(id);
-            }
+        for id in self.containing(point) {
+            found.push(id);
         }
+        found.sort_if_many();
         found
     }
 
@@ -393,26 +370,13 @@ impl PreparedNavmesh for StaticPreparedNavmesh {
     }
 
     fn locate_point(&self, point: Point2) -> Option<usize> {
-        if let Some(tree) = self.cells.as_ref() {
-            tree.overlapping(WorldBounds::new(point, point))
-                .filter(|&id| self.navmesh.cells()[id].contains_point_inclusive(point))
-                .min()
-        } else {
-            self.navmesh.locate_point(point)
-        }
+        self.containing(point).min()
     }
 
     fn locate_cells(&self, point: Point2) -> Vec<usize> {
-        if let Some(tree) = self.cells.as_ref() {
-            let mut found: Vec<usize> = tree
-                .overlapping(WorldBounds::new(point, point))
-                .filter(|&id| self.navmesh.cells()[id].contains_point_inclusive(point))
-                .collect();
-            found.sort_unstable();
-            found
-        } else {
-            self.navmesh.locate_cells(point)
-        }
+        let mut found: Vec<_> = self.containing(point).collect();
+        found.sort_unstable();
+        found
     }
 
     fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {

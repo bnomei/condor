@@ -701,6 +701,53 @@ fn connected_routes_survive_coordinates_in_the_thousands() {
     }
 }
 
+#[test]
+fn a_start_on_the_wall_between_two_cells_keeps_its_route() {
+    let p = Point2::new;
+    let cell = |id: usize, x: f64, y: f64| {
+        NavmeshCell::new(
+            format!("c{id}"),
+            vec![p(x, y), p(x + 1., y), p(x + 1., y + 1.), p(x, y + 1.)],
+        )
+    };
+    // The top left cell is closed. The other three form a U around its corner.
+    let mut cells = vec![
+        cell(0, 0., 1.),
+        cell(1, 0., 0.),
+        cell(2, 1., 0.),
+        cell(3, 1., 1.),
+    ];
+    // Solvers index larger meshes, so add cells far away from the route.
+    cells.extend((4..16).map(|id| cell(id, 100. + 2. * id as f64, 0.)));
+    let mesh = Navmesh::new(
+        cells,
+        vec![
+            NavmeshPortal {
+                left_cell: 1,
+                right_cell: 2,
+                start: p(1., 0.),
+                end: p(1., 1.),
+            },
+            NavmeshPortal {
+                left_cell: 2,
+                right_cell: 3,
+                start: p(1., 1.),
+                end: p(2., 1.),
+            },
+        ],
+    );
+    // Within tolerance of both top cells, but not exactly on their shared edge.
+    let query = NavmeshQuery::new(p(1. - 1e-10, 2.), p(0.5, 0.));
+    for solver in [&ChannelSearch as &dyn NavmeshPathfinder, &TAStar, &Polyanya] {
+        let result = solver.search(&mesh, query).expect("valid query");
+        assert!(result.is_found(), "{} lost the route", solver.name());
+    }
+    let tra_star = TRAStarBuilder.preprocess(&mesh).expect("valid mesh");
+    assert!(tra_star.search(query).expect("valid query").is_found());
+    let polyanya = PolyanyaBuilder.preprocess(&mesh).expect("valid mesh");
+    assert!(polyanya.search(query).expect("valid query").is_found());
+}
+
 fn two_cell_mesh() -> (Navmesh, NavmeshQuery) {
     let mesh = Navmesh::new(
         vec![
