@@ -33,13 +33,14 @@ fn extend(bounds: &mut WorldBounds, other: WorldBounds) {
 #[derive(Debug, Clone, PartialEq)]
 pub struct BoundsTree {
     nodes: Vec<Node>,
+    root_scale: f64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 struct Node {
     bounds: WorldBounds,
-    end: usize,
-    item: usize,
+    end: u32,
+    item: u32,
 }
 
 impl BoundsTree {
@@ -48,9 +49,18 @@ impl BoundsTree {
         let mut rows: Vec<_> = bounds.enumerate().collect();
         let mut tree = Self {
             nodes: Vec::with_capacity(2 * rows.len()),
+            root_scale: 0.0,
         };
         if !rows.is_empty() {
             tree.append(&mut rows);
+            let b = tree.nodes[0].bounds;
+            tree.root_scale = b
+                .min
+                .x
+                .abs()
+                .max(b.max.x.abs())
+                .max(b.min.y.abs())
+                .max(b.max.y.abs());
         }
         tree
     }
@@ -63,8 +73,8 @@ impl BoundsTree {
         // Every full binary subtree with n leaves contains 2n - 1 nodes.
         self.nodes.push(Node {
             bounds,
-            end: self.nodes.len() + 2 * rows.len() - 1,
-            item,
+            end: (self.nodes.len() + 2 * rows.len() - 1) as u32,
+            item: item as u32,
         });
         if rows.len() == 1 {
             return;
@@ -86,7 +96,7 @@ impl BoundsTree {
     /// Yields original row indices in tree order. Touching boxes count, so a
     /// point query includes every candidate on a shared edge or corner.
     pub fn overlapping(&self, query: WorldBounds) -> impl Iterator<Item = usize> + '_ {
-        let mut cursor = 0;
+        let mut cursor = 0usize;
         std::iter::from_fn(move || {
             while let Some(node) = self.nodes.get(cursor) {
                 let b = node.bounds;
@@ -95,12 +105,165 @@ impl BoundsTree {
                     || query.max.y < b.min.y
                     || query.min.y > b.max.y
                 {
-                    cursor = node.end;
+                    cursor = node.end as usize;
                 } else {
                     cursor += 1;
-                    if cursor == node.end {
-                        return Some(node.item);
+                    if cursor == node.end as usize {
+                        return Some(node.item as usize);
                     }
+                }
+            }
+            None
+        })
+    }
+
+    /// Invokes `visit` for each original row index whose box overlaps `[start, end]`
+    /// (expanded by `pad`), stopping early when `visit` returns `ControlFlow::Break`.
+    #[inline]
+    pub fn for_each_overlapping_segment<B>(
+        &self,
+        start: Point2,
+        end: Point2,
+        pad: f64,
+        mut visit: impl FnMut(usize) -> std::ops::ControlFlow<B>,
+    ) -> std::ops::ControlFlow<B> {
+        let query = if pad.is_finite() {
+            WorldBounds::new(
+                Point2::new(start.x.min(end.x) - pad, start.y.min(end.y) - pad),
+                Point2::new(start.x.max(end.x) + pad, start.y.max(end.y) + pad),
+            )
+        } else {
+            WorldBounds::new(
+                Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
+                Point2::new(f64::INFINITY, f64::INFINITY),
+            )
+        };
+        let dx = end.x - start.x;
+        let dy = end.y - start.y;
+        let root_scale = self
+            .root_scale
+            .max(start.x.abs())
+            .max(start.y.abs())
+            .max(end.x.abs())
+            .max(end.y.abs())
+            + pad.abs();
+        let abs_dx = dx.abs();
+        let abs_dy = dy.abs();
+        let tol = 1e-9 + 64.0 * f64::EPSILON * (abs_dx + abs_dy) * (root_scale + 1.0);
+        let c0 = dy * start.x - dx * start.y;
+        let hi_thresh = tol - c0;
+        let lo_thresh = -tol - c0;
+        let use_sat = pad.is_finite()
+            && dx.is_finite()
+            && dy.is_finite()
+            && hi_thresh.is_finite()
+            && lo_thresh.is_finite()
+            && (abs_dx + abs_dy) > 0.0;
+        let dx_pos = dx >= 0.0;
+        let dy_pos = dy >= 0.0;
+        let zero_pad = pad == 0.0;
+
+        let nodes = self.nodes.as_slice();
+        let mut cursor = 0usize;
+        while let Some(node) = nodes.get(cursor) {
+            let b = node.bounds;
+            if query.max.x < b.min.x
+                || query.min.x > b.max.x
+                || query.max.y < b.min.y
+                || query.min.y > b.max.y
+            {
+                cursor = node.end as usize;
+                continue;
+            }
+            if use_sat {
+                let (x0, x1, y0, y1) = if zero_pad {
+                    (b.min.x, b.max.x, b.min.y, b.max.y)
+                } else {
+                    (b.min.x - pad, b.max.x + pad, b.min.y - pad, b.max.y + pad)
+                };
+                let (py_lo, py_hi) = if dx_pos { (y0, y1) } else { (y1, y0) };
+                let (px_lo, px_hi) = if dy_pos { (x1, x0) } else { (x0, x1) };
+                if dx * py_lo - dy * px_lo > hi_thresh || dx * py_hi - dy * px_hi < lo_thresh {
+                    cursor = node.end as usize;
+                    continue;
+                }
+            }
+            cursor += 1;
+            if cursor == node.end as usize {
+                visit(node.item as usize)?;
+            }
+        }
+        std::ops::ControlFlow::Continue(())
+    }
+
+    /// Yields original row indices whose boxes overlap the padded segment
+    /// `[start, end]`, pruning subtrees via 2D AABB + conservative line SAT.
+    pub fn overlapping_segment(
+        &self,
+        start: Point2,
+        end: Point2,
+        pad: f64,
+    ) -> impl Iterator<Item = usize> + '_ {
+        let query = if pad.is_finite() {
+            WorldBounds::new(
+                Point2::new(start.x.min(end.x) - pad, start.y.min(end.y) - pad),
+                Point2::new(start.x.max(end.x) + pad, start.y.max(end.y) + pad),
+            )
+        } else {
+            WorldBounds::new(
+                Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
+                Point2::new(f64::INFINITY, f64::INFINITY),
+            )
+        };
+        let dx = end.x - start.x;
+        let dy = end.y - start.y;
+        let root_scale = self
+            .root_scale
+            .max(start.x.abs())
+            .max(start.y.abs())
+            .max(end.x.abs())
+            .max(end.y.abs())
+            + pad.abs();
+        let abs_dx = dx.abs();
+        let abs_dy = dy.abs();
+        let tol = 1e-9 + 64.0 * f64::EPSILON * (abs_dx + abs_dy) * (root_scale + 1.0);
+        let use_sat = pad.is_finite()
+            && dx.is_finite()
+            && dy.is_finite()
+            && tol.is_finite()
+            && (abs_dx + abs_dy) > 0.0;
+        let dx_pos = dx >= 0.0;
+        let dy_pos = dy >= 0.0;
+
+        let mut cursor = 0usize;
+        std::iter::from_fn(move || {
+            while let Some(node) = self.nodes.get(cursor) {
+                let b = node.bounds;
+                if query.max.x < b.min.x
+                    || query.min.x > b.max.x
+                    || query.max.y < b.min.y
+                    || query.min.y > b.max.y
+                {
+                    cursor = node.end as usize;
+                    continue;
+                }
+                if use_sat {
+                    let x0 = b.min.x - pad;
+                    let x1 = b.max.x + pad;
+                    let y0 = b.min.y - pad;
+                    let y1 = b.max.y + pad;
+                    let (py_lo, py_hi) = if dx_pos { (y0, y1) } else { (y1, y0) };
+                    let (px_lo, px_hi) = if dy_pos { (x1, x0) } else { (x0, x1) };
+                    let f_min = dx * (py_lo - start.y) - dy * (px_lo - start.x);
+                    let f_max = dx * (py_hi - start.y) - dy * (px_hi - start.x);
+                    if f_min > tol || f_max < -tol {
+                        cursor = node.end as usize;
+                        continue;
+                    }
+                }
+                cursor += 1;
+                if cursor == node.end as usize {
+                    return Some(node.item as usize);
                 }
             }
             None

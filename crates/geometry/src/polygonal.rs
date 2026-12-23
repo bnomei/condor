@@ -374,8 +374,29 @@ impl PolygonScene {
             && self.segment_interior_is_walkable(start, end, scratch, None)
     }
 
+    /// Whether every computed contact point stays within `EPSILON` of its edge.
+    ///
+    /// Rounding moves a contact by at most about `4e-15 * edge length * coordinate`.
+    /// Past this product the merged interval walk can reject a legal grazing
+    /// segment, so shortcuts that skip the walk no longer give its answer.
+    fn crossings_are_exact(&self) -> bool {
+        const LIMIT: f64 = 2e5;
+        let WorldBounds { min, max } = self.world_bounds;
+        let reach = min
+            .x
+            .abs()
+            .max(min.y.abs())
+            .max(max.x.abs())
+            .max(max.y.abs());
+        self.obstacles.iter().all(|obstacle| {
+            polygon_edges(obstacle.vertices())
+                .all(|(a, b)| ((b.x - a.x).abs() + (b.y - a.y).abs()) * reach < LIMIT)
+        })
+    }
+
     /// Only repeated visibility tests amortize the hierarchy. Small scenes
     /// scan their rings directly. Keep overflow-prone geometry on that path too.
+    #[cfg(test)]
     pub(crate) fn obstacle_index(&self) -> Option<BoundsTree> {
         if self.obstacles.len() < 5 {
             return None;
@@ -407,7 +428,66 @@ impl PolygonScene {
         scratch: &mut Vec<f64>,
         index: Option<&BoundsTree>,
     ) -> bool {
-        if let Some(tree) = index {
+        let mut last_blocker = None;
+        self.segment_interior_is_walkable_cached(
+            start,
+            end,
+            scratch,
+            index,
+            None,
+            &mut last_blocker,
+        )
+    }
+
+    /// Like [`Self::segment_interior_is_walkable`], but probes `last_blocker`
+    /// first to exploit spatial coherence across rays from one origin.
+    /// Testing obstacles one at a time needs the boxes that
+    /// [`Self::validate_static_and_index`] returns only for exact crossings.
+    pub(crate) fn segment_interior_is_walkable_cached(
+        &self,
+        start: Point2,
+        end: Point2,
+        scratch: &mut Vec<f64>,
+        index: Option<&BoundsTree>,
+        obstacle_bounds: Option<&[WorldBounds]>,
+        last_blocker: &mut Option<usize>,
+    ) -> bool {
+        if let (Some(tree), Some(boxes)) = (index, obstacle_bounds) {
+            let mut skipped = usize::MAX;
+            if let Some(prev) = *last_blocker {
+                let b = boxes[prev];
+                if start.x.max(end.x) >= b.min.x
+                    && start.x.min(end.x) <= b.max.x
+                    && start.y.max(end.y) >= b.min.y
+                    && start.y.min(end.y) <= b.max.y
+                {
+                    if self.obstacle_blocks_segment(&self.obstacles[prev], start, end, scratch) {
+                        return false;
+                    }
+                    skipped = prev;
+                }
+            }
+            let mut hit_any = skipped != usize::MAX;
+            let flow = tree.for_each_overlapping_segment(start, end, 0.0, |i| {
+                if i == skipped {
+                    return std::ops::ControlFlow::Continue(());
+                }
+                hit_any = true;
+                if self.obstacle_blocks_segment(&self.obstacles[i], start, end, scratch) {
+                    *last_blocker = Some(i);
+                    return std::ops::ControlFlow::Break(());
+                }
+                std::ops::ControlFlow::Continue(())
+            });
+            if flow.is_break() {
+                return false;
+            }
+            if !hit_any {
+                let midpoint = interpolate_segment(start, end, 0.5);
+                return self.world_bounds.contains(midpoint);
+            }
+            true
+        } else if let Some(tree) = index {
             let hits = tree.overlapping(ring_bounds(&[start, end], 0.0));
             let parameters =
                 segment_parameters(start, end, hits.map(|i| &self.obstacles[i]), scratch);
@@ -422,6 +502,253 @@ impl PolygonScene {
             Self::intervals_are_walkable(start, end, parameters, |point| {
                 point_is_traversable(self, point)
             })
+        }
+    }
+
+    /// Tests whether a single obstacle blocks any interior interval or contact
+    /// point of `[start, end]` (or carries an interpolation out of `world_bounds`).
+    pub(crate) fn obstacle_blocks_segment(
+        &self,
+        obstacle: &Polygon,
+        start: Point2,
+        end: Point2,
+        scratch: &mut Vec<f64>,
+    ) -> bool {
+        let vertices = obstacle.vertices();
+        let Some(mut edge_start) = vertices.last().copied() else {
+            let midpoint = interpolate_segment(start, end, 0.5);
+            return !self.world_bounds.contains(midpoint);
+        };
+        scratch.clear();
+        let a_dx = end.x - start.x;
+        let a_dy = end.y - start.y;
+        let finite_direction = a_dx.is_finite() && a_dy.is_finite();
+        let mut first = (a_dx * (edge_start.y - start.y)) - (a_dy * (edge_start.x - start.x));
+        let mut any_pos = first >= -EPSILON;
+        let mut any_neg = first <= EPSILON;
+        for &edge_end in vertices {
+            let second = (a_dx * (edge_end.y - start.y)) - (a_dy * (edge_end.x - start.x));
+            if second >= -EPSILON {
+                any_pos = true;
+            }
+            if second <= EPSILON {
+                any_neg = true;
+            }
+            append_intersection_parameters(
+                start,
+                end,
+                edge_start,
+                edge_end,
+                first,
+                second,
+                finite_direction,
+                scratch,
+            );
+            edge_start = edge_end;
+            first = second;
+        }
+        if scratch.is_empty() {
+            let midpoint = interpolate_segment(start, end, 0.5);
+            if !self.world_bounds.contains(midpoint) {
+                return true;
+            }
+            if finite_direction && !(any_pos && any_neg) {
+                return false;
+            }
+            return obstacle.blocks_point(midpoint, Some(self.world_bounds));
+        }
+        // Fast inline sort+dedup for the common 1- or 2-hit case without pdqsort.
+        let mut small_params = [0.0_f64; 4];
+        let parameters: &[f64] = if scratch.len() == 1 {
+            let t = scratch[0];
+            let mut n = 1usize;
+            small_params[0] = 0.0;
+            if (t - 0.0).abs() > EPSILON {
+                small_params[n] = t;
+                n += 1;
+            }
+            if (1.0 - small_params[n - 1]).abs() > EPSILON {
+                small_params[n] = 1.0;
+                n += 1;
+            }
+            &small_params[..n]
+        } else if scratch.len() == 2 {
+            let (t0, t1) = if scratch[0] <= scratch[1] {
+                (scratch[0], scratch[1])
+            } else {
+                (scratch[1], scratch[0])
+            };
+            let mut n = 1usize;
+            small_params[0] = 0.0;
+            if (t0 - 0.0).abs() > EPSILON {
+                small_params[n] = t0;
+                n += 1;
+            }
+            if (t1 - small_params[n - 1]).abs() > EPSILON {
+                small_params[n] = t1;
+                n += 1;
+            }
+            if (1.0 - small_params[n - 1]).abs() > EPSILON {
+                small_params[n] = 1.0;
+                n += 1;
+            }
+            &small_params[..n]
+        } else {
+            scratch.extend([0.0, 1.0]);
+            scratch.sort_unstable_by(f64::total_cmp);
+            scratch.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
+            scratch.as_slice()
+        };
+        if parameters.len() == 2 {
+            let midpoint = interpolate_segment(start, end, 0.5);
+            return !self.world_bounds.contains(midpoint)
+                || obstacle.blocks_point(midpoint, Some(self.world_bounds));
+        }
+        // Check odd intervals first: for a convex polygon crossed at [t1, t2],
+        // the interior segment lies on index 1 and rejects immediately.
+        let count = parameters.len();
+        for idx in (1..count - 1).step_by(2) {
+            let t0 = parameters[idx];
+            let t1 = parameters[idx + 1];
+            if t1 - t0 <= EPSILON {
+                continue;
+            }
+            let midpoint = interpolate_segment(start, end, (t0 + t1) * 0.5);
+            if !self.world_bounds.contains(midpoint)
+                || obstacle.blocks_point(midpoint, Some(self.world_bounds))
+            {
+                return true;
+            }
+        }
+        for idx in (0..count - 1).step_by(2) {
+            let t0 = parameters[idx];
+            let t1 = parameters[idx + 1];
+            if t1 - t0 <= EPSILON {
+                continue;
+            }
+            let midpoint = interpolate_segment(start, end, (t0 + t1) * 0.5);
+            if !self.world_bounds.contains(midpoint)
+                || obstacle.blocks_point(midpoint, Some(self.world_bounds))
+            {
+                return true;
+            }
+        }
+        for &parameter in parameters {
+            let point = interpolate_segment(start, end, parameter);
+            if point != start
+                && point != end
+                && (!self.world_bounds.contains(point)
+                    || obstacle.blocks_point(point, Some(self.world_bounds)))
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Validates static scene invariants and returns a reusable broad-phase
+    /// `BoundsTree` plus padded obstacle boxes computed in a single pass.
+    /// The boxes certify per-obstacle segment tests, so they are omitted when
+    /// [`Self::crossings_are_exact`] does not hold.
+    pub(crate) fn validate_static_and_index(
+        &self,
+    ) -> Result<(Option<BoundsTree>, Option<Vec<WorldBounds>>), PolygonValidationError> {
+        self.world_bounds.validate()?;
+
+        let WorldBounds { min, max } = self.world_bounds;
+        let scale = min
+            .x
+            .abs()
+            .max(min.y.abs())
+            .max(max.x.abs())
+            .max(max.y.abs());
+        let build_boxes = self.obstacles.len() >= 3 && (8.0 * scale * scale).is_finite();
+        let base_padding = EPSILON + 8.0 * f64::EPSILON * scale;
+        let mut boxes = if build_boxes {
+            Vec::with_capacity(self.obstacles.len())
+        } else {
+            Vec::new()
+        };
+        let mut boxes_ok = build_boxes;
+
+        for (obstacle_index, obstacle) in self.obstacles.iter().enumerate() {
+            obstacle.validate_at(obstacle_index, self.world_bounds)?;
+            if boxes_ok {
+                let vertices = obstacle.vertices();
+                let mut min_edge_sq = f64::INFINITY;
+                if let Some(mut prev) = vertices.last().copied() {
+                    for &curr in vertices {
+                        let dx = curr.x - prev.x;
+                        let dy = curr.y - prev.y;
+                        min_edge_sq = min_edge_sq.min(dx * dx + dy * dy);
+                        prev = curr;
+                    }
+                }
+                if min_edge_sq > 0.0 && min_edge_sq.is_finite() {
+                    let padding = base_padding.max((2.0 * EPSILON) / min_edge_sq.sqrt());
+                    if padding.is_finite() {
+                        boxes.push(ring_bounds(vertices, padding));
+                        continue;
+                    }
+                }
+                boxes_ok = false;
+            }
+        }
+
+        let boxes = boxes_ok.then_some(boxes);
+        let index = if let Some(ref b) = boxes
+            && self.obstacles.len() >= 5
+        {
+            Some(BoundsTree::new(b.iter().copied()))
+        } else {
+            None
+        };
+
+        if let (Some(tree), Some(b)) = (index.as_ref(), boxes.as_ref()) {
+            let mut candidates = Vec::new();
+            for (left_index, left) in self.obstacles.iter().enumerate() {
+                candidates.clear();
+                for right_index in tree.overlapping(b[left_index]) {
+                    if right_index > left_index {
+                        candidates.push(right_index);
+                    }
+                }
+                if candidates.len() > 1 {
+                    candidates.sort_unstable();
+                }
+                for &right_index in &candidates {
+                    if polygons_intersect_or_overlap(left, &self.obstacles[right_index]) {
+                        return Err(PolygonValidationError::ObstaclesOverlap {
+                            left_index,
+                            right_index,
+                        });
+                    }
+                }
+            }
+        } else {
+            validate_obstacle_disjointness_with_boxes(&self.obstacles, boxes.as_deref())?;
+        }
+
+        Ok((index, boxes.filter(|_| self.crossings_are_exact())))
+    }
+
+    pub(crate) fn point_is_traversable_with(
+        &self,
+        point: Point2,
+        index: Option<&BoundsTree>,
+    ) -> bool {
+        if !self.world_bounds.contains(point) {
+            return false;
+        }
+        if let Some(tree) = index {
+            !tree
+                .overlapping(WorldBounds::new(point, point))
+                .any(|i| self.obstacles[i].blocks_point(point, Some(self.world_bounds)))
+        } else {
+            !self
+                .obstacles
+                .iter()
+                .any(|obstacle| obstacle.blocks_point(point, Some(self.world_bounds)))
         }
     }
 
@@ -469,7 +796,7 @@ impl PolygonScene {
             obstacle.validate_at(obstacle_index, self.world_bounds)?;
         }
 
-        validate_obstacle_disjointness(&self.obstacles)?;
+        validate_obstacle_disjointness(&self.obstacles, self.world_bounds)?;
 
         Ok(())
     }
@@ -526,20 +853,36 @@ pub(crate) fn segment_parameters<'a, 'b>(
     parameters: &'a mut Vec<f64>,
 ) -> &'a [f64] {
     parameters.clear();
+    let a_dx = end.x - start.x;
+    let a_dy = end.y - start.y;
+    let finite_direction = a_dx.is_finite() && a_dy.is_finite();
     for obstacle in obstacles {
-        let Some(mut edge_start) = obstacle.vertices().last().copied() else {
+        let vertices = obstacle.vertices();
+        let Some(mut edge_start) = vertices.last().copied() else {
             continue;
         };
-        for &edge_end in obstacle.vertices() {
-            append_intersection_parameters(start, end, edge_start, edge_end, parameters);
+        let mut first = (a_dx * (edge_start.y - start.y)) - (a_dy * (edge_start.x - start.x));
+        for &edge_end in vertices {
+            let second = (a_dx * (edge_end.y - start.y)) - (a_dy * (edge_end.x - start.x));
+            append_intersection_parameters(
+                start,
+                end,
+                edge_start,
+                edge_end,
+                first,
+                second,
+                finite_direction,
+                parameters,
+            );
             edge_start = edge_end;
+            first = second;
         }
     }
     if parameters.is_empty() {
         return &[0.0, 1.0];
     }
     parameters.extend([0.0, 1.0]);
-    parameters.sort_by(f64::total_cmp);
+    parameters.sort_unstable_by(f64::total_cmp);
     parameters.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
     parameters
 }
@@ -551,18 +894,19 @@ pub(crate) fn interpolate_segment(start: Point2, end: Point2, parameter: f64) ->
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn append_intersection_parameters(
     a_start: Point2,
     a_end: Point2,
     b_start: Point2,
     b_end: Point2,
+    first: f64,
+    second: f64,
+    finite_direction: bool,
     parameters: &mut Vec<f64>,
 ) {
     // A same-side edge can only contribute a query endpoint, already present
     // at 0 or 1. Retain the full contact test if the direction overflowed.
-    let first = orientation(a_start, a_end, b_start);
-    let second = orientation(a_start, a_end, b_end);
-    let finite_direction = (a_end.x - a_start.x).is_finite() && (a_end.y - a_start.y).is_finite();
     if first.abs() > EPSILON
         && second.abs() > EPSILON
         && first.is_sign_positive() == second.is_sign_positive()
@@ -571,7 +915,7 @@ fn append_intersection_parameters(
         return;
     }
 
-    if let Some(crosses) = strict_crossing(a_start, a_end, b_start, b_end) {
+    if let Some(crosses) = strict_crossing_with_o12(a_start, a_end, b_start, b_end, first, second) {
         if crosses {
             parameters.extend(proper_intersection_parameter(
                 a_start, a_end, b_start, b_end,
@@ -645,9 +989,68 @@ fn proper_intersection_parameter(
     Some((cross(offset_x, offset_y, b_dx, b_dy) / denominator).clamp(0.0, 1.0))
 }
 
-fn validate_obstacle_disjointness(obstacles: &[Polygon]) -> Result<(), PolygonValidationError> {
+fn validate_obstacle_disjointness(
+    obstacles: &[Polygon],
+    world_bounds: WorldBounds,
+) -> Result<(), PolygonValidationError> {
+    let boxes = if obstacles.len() >= 3 {
+        let scale = world_bounds
+            .min
+            .x
+            .abs()
+            .max(world_bounds.min.y.abs())
+            .max(world_bounds.max.x.abs())
+            .max(world_bounds.max.y.abs());
+        if (8.0 * scale * scale).is_finite() {
+            let base_padding = EPSILON + 8.0 * f64::EPSILON * scale;
+            let mut list = Vec::with_capacity(obstacles.len());
+            let mut ok = true;
+            for obstacle in obstacles {
+                let vertices = obstacle.vertices();
+                let mut min_edge_sq = f64::INFINITY;
+                if let Some(mut prev) = vertices.last().copied() {
+                    for &curr in vertices {
+                        let dx = curr.x - prev.x;
+                        let dy = curr.y - prev.y;
+                        min_edge_sq = min_edge_sq.min(dx * dx + dy * dy);
+                        prev = curr;
+                    }
+                }
+                if min_edge_sq > 0.0 && min_edge_sq.is_finite() {
+                    let padding = base_padding.max((2.0 * EPSILON) / min_edge_sq.sqrt());
+                    if padding.is_finite() {
+                        list.push(ring_bounds(vertices, padding));
+                        continue;
+                    }
+                }
+                ok = false;
+                break;
+            }
+            ok.then_some(list)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    validate_obstacle_disjointness_with_boxes(obstacles, boxes.as_deref())
+}
+
+fn validate_obstacle_disjointness_with_boxes(
+    obstacles: &[Polygon],
+    boxes: Option<&[WorldBounds]>,
+) -> Result<(), PolygonValidationError> {
     for (left_index, left) in obstacles.iter().enumerate() {
         for (right_index, right) in obstacles.iter().enumerate().skip(left_index + 1) {
+            if let Some(boxes) = boxes {
+                let a = boxes[left_index];
+                let b = boxes[right_index];
+                if a.max.x < b.min.x || a.min.x > b.max.x || a.max.y < b.min.y || a.min.y > b.max.y
+                {
+                    continue;
+                }
+            }
             if polygons_intersect_or_overlap(left, right) {
                 return Err(PolygonValidationError::ObstaclesOverlap {
                     left_index,
@@ -697,11 +1100,283 @@ fn validate_traversable_endpoint(
     Ok(())
 }
 
-fn edge_lies_on_world_boundary(start: Point2, end: Point2, bounds: WorldBounds) -> bool {
+pub(crate) fn edge_lies_on_world_boundary(start: Point2, end: Point2, bounds: WorldBounds) -> bool {
     ((start.x - bounds.min.x).abs() <= EPSILON && (end.x - bounds.min.x).abs() <= EPSILON)
         || ((start.x - bounds.max.x).abs() <= EPSILON && (end.x - bounds.max.x).abs() <= EPSILON)
         || ((start.y - bounds.min.y).abs() <= EPSILON && (end.y - bounds.min.y).abs() <= EPSILON)
         || ((start.y - bounds.max.y).abs() <= EPSILON && (end.y - bounds.max.y).abs() <= EPSILON)
+}
+
+/// Outgoing shadow cone behind a convex obstacle vertex for an incoming
+/// predecessor ray `prev -> origin`. Any shortest path bending at `origin` must
+/// continue inside this cone; non-taut outgoing rays can be tightened around
+/// `origin` into free space and cannot improve shortest distances. A route may
+/// still end at `origin`, so legs shorter than [`MIN_TAUT_LEG_SQ`] always pass.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum TautCone {
+    /// No pruning (source, non-convex vertex, or near-degenerate geometry).
+    Full,
+    /// Incoming ray hits the convex corner head-on: no taut bend is possible.
+    Empty,
+    /// Outgoing ray `(dx, dy)` must lie inside the CCW wedge `[r, l]` (up to a
+    /// conservative angular margin).
+    Sector {
+        rx: f64,
+        ry: f64,
+        r_len_sq: f64,
+        lx: f64,
+        ly: f64,
+        l_len_sq: f64,
+    },
+}
+
+/// Tightening a pruned bend saves at least `2.5e-7` of its shorter leg. Legs of
+/// 0.05 keep that saving above `EPSILON`, where index order would break the tie.
+const MIN_TAUT_LEG_SQ: f64 = 0.05 * 0.05;
+
+impl TautCone {
+    #[inline(always)]
+    pub(crate) fn allows(self, dx: f64, dy: f64, d2: f64) -> bool {
+        if d2 < MIN_TAUT_LEG_SQ {
+            return true;
+        }
+        match self {
+            Self::Full => true,
+            Self::Empty => false,
+            Self::Sector {
+                rx,
+                ry,
+                r_len_sq,
+                lx,
+                ly,
+                l_len_sq,
+            } => {
+                let cr = rx * dy - ry * dx;
+                if cr < 0.0 && cr * cr > 1e-6 * r_len_sq * d2 {
+                    return false;
+                }
+                let cl = dx * ly - dy * lx;
+                !(cl < 0.0 && cl * cl > 1e-6 * l_len_sq * d2)
+            }
+        }
+    }
+}
+
+/// Conservative interior corner triangle of a validated convex obstacle vertex.
+/// If a ray leaves `origin` strictly inside this triangle with `> 4 * EPSILON`
+/// parameter length and edge clearance, the segment is guaranteed blocked.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct LocalWedge {
+    e1_x: f64,
+    e1_y: f64,
+    e2_x: f64,
+    e2_y: f64,
+    e1_len_sq: f64,
+    e2_len_sq: f64,
+    det: f64,
+    e1_margin: f64,
+    e2_margin: f64,
+}
+
+impl LocalWedge {
+    pub(crate) const NONE: Self = Self {
+        e1_x: 0.0,
+        e1_y: 0.0,
+        e2_x: 0.0,
+        e2_y: 0.0,
+        e1_len_sq: 0.0,
+        e2_len_sq: 0.0,
+        det: 0.0,
+        e1_margin: 0.0,
+        e2_margin: 0.0,
+    };
+
+    fn from_corner(origin: Point2, e1_pt: Point2, e2_pt: Point2) -> Self {
+        let e1_x = e1_pt.x - origin.x;
+        let e1_y = e1_pt.y - origin.y;
+        let e2_x = e2_pt.x - origin.x;
+        let e2_y = e2_pt.y - origin.y;
+        let det = e1_x * e2_y - e1_y * e2_x;
+        let e1_len_sq = e1_x * e1_x + e1_y * e1_y;
+        let e2_len_sq = e2_x * e2_x + e2_y * e2_y;
+        let e1_len = e1_len_sq.sqrt();
+        let e2_len = e2_len_sq.sqrt();
+        if det <= 0.0
+            || !det.is_finite()
+            || !e1_len_sq.is_finite()
+            || !e2_len_sq.is_finite()
+            || !e1_len.is_finite()
+            || !e2_len.is_finite()
+        {
+            return Self::NONE;
+        }
+        let e1_margin = 8.0 * EPSILON * e1_len;
+        let e2_margin = 8.0 * EPSILON * e2_len;
+        if !e1_margin.is_finite() || !e2_margin.is_finite() {
+            return Self::NONE;
+        }
+        Self {
+            e1_x,
+            e1_y,
+            e2_x,
+            e2_y,
+            e1_len_sq,
+            e2_len_sq,
+            det,
+            e1_margin,
+            e2_margin,
+        }
+    }
+
+    /// Computes the outgoing taut shadow cone at `origin` for incoming segment `prev -> origin`.
+    #[inline]
+    pub(crate) fn taut_cone(self, origin: Point2, prev: Point2) -> TautCone {
+        if self.det == 0.0 {
+            return TautCone::Full;
+        }
+        let in_x = origin.x - prev.x;
+        let in_y = origin.y - prev.y;
+        let in_len_sq = in_x * in_x + in_y * in_y;
+        if !in_len_sq.is_finite()
+            || in_len_sq < MIN_TAUT_LEG_SQ
+            || self.det * self.det <= 1e-10 * self.e1_len_sq * self.e2_len_sq
+        {
+            return TautCone::Full;
+        }
+        let c_e1 = in_x * self.e1_y - in_y * self.e1_x;
+        let c_e2 = in_x * self.e2_y - in_y * self.e2_x;
+        let eps1_sq = 1e-6 * in_len_sq * self.e1_len_sq;
+        let eps2_sq = 1e-6 * in_len_sq * self.e2_len_sq;
+        if c_e1 < 0.0 && c_e1 * c_e1 > eps1_sq && c_e2 > 0.0 && c_e2 * c_e2 > eps2_sq {
+            return TautCone::Empty;
+        }
+        if (c_e1 >= 0.0 || c_e1 * c_e1 <= eps1_sq) && (c_e2 >= 0.0 || c_e2 * c_e2 <= eps2_sq) {
+            return TautCone::Sector {
+                rx: in_x,
+                ry: in_y,
+                r_len_sq: in_len_sq,
+                lx: self.e1_x,
+                ly: self.e1_y,
+                l_len_sq: self.e1_len_sq,
+            };
+        }
+        if (c_e1 <= 0.0 || c_e1 * c_e1 <= eps1_sq) && (c_e2 <= 0.0 || c_e2 * c_e2 <= eps2_sq) {
+            return TautCone::Sector {
+                rx: self.e2_x,
+                ry: self.e2_y,
+                r_len_sq: self.e2_len_sq,
+                lx: in_x,
+                ly: in_y,
+                l_len_sq: in_len_sq,
+            };
+        }
+        TautCone::Full
+    }
+
+    #[inline(always)]
+    pub(crate) fn blocks_ray(self, origin: Point2, target: Point2) -> bool {
+        if self.det == 0.0 {
+            return false;
+        }
+        let dx = target.x - origin.x;
+        let dy = target.y - origin.y;
+        let c1 = self.e1_x * dy - self.e1_y * dx;
+        let c2 = dx * self.e2_y - dy * self.e2_x;
+        if c1 > 0.0 && c2 > 0.0 {
+            let t_tri = (self.det / (c1 + c2)).min(1.0);
+            return t_tri > 4.0 * EPSILON
+                && c1 * t_tri > self.e1_margin
+                && c2 * t_tri > self.e2_margin;
+        }
+        false
+    }
+}
+
+fn polygon_signed_area_and_convexity(vertices: &[Point2]) -> (f64, bool) {
+    let n = vertices.len();
+    if n < 3 {
+        return (0.0, false);
+    }
+    let mut area2 = 0.0;
+    for i in 0..n {
+        let a = vertices[i];
+        let b = vertices[(i + 1) % n];
+        area2 += a.x * b.y - b.x * a.y;
+    }
+    if !area2.is_finite() || area2.abs() <= EPSILON {
+        return (0.0, false);
+    }
+    let sign = area2 > 0.0;
+    let mut convex = true;
+    for i in 0..n {
+        let prev = vertices[(i + n - 1) % n];
+        let curr = vertices[i];
+        let next = vertices[(i + 1) % n];
+        let cross_val =
+            (curr.x - prev.x) * (next.y - curr.y) - (curr.y - prev.y) * (next.x - curr.x);
+        if !cross_val.is_finite() || cross_val.abs() <= EPSILON || (cross_val > 0.0) != sign {
+            convex = false;
+            break;
+        }
+    }
+    (area2, convex)
+}
+
+/// Collects deduplicated visibility nodes, O(1) sealed-vertex flags, and
+/// convex corner wedges for a validated `PolygonScene`. Without exact crossings
+/// every wedge is [`LocalWedge::NONE`], which also disables taut-cone pruning.
+pub(crate) fn collect_scene_visibility_nodes(
+    scene: &PolygonScene,
+    prefix: &[Point2],
+) -> (Vec<Point2>, Vec<bool>, Vec<LocalWedge>) {
+    let extra_cap: usize = scene.obstacles.iter().map(|o| o.vertices().len()).sum();
+    let total_cap = prefix.len() + extra_cap;
+    let mut nodes = Vec::with_capacity(total_cap);
+    let mut traversable = Vec::with_capacity(total_cap);
+    let mut wedges = Vec::with_capacity(total_cap);
+    for &p in prefix {
+        nodes.push(p);
+        traversable.push(true);
+        wedges.push(LocalWedge::NONE);
+    }
+
+    let bounds = scene.world_bounds;
+    let exact = scene.crossings_are_exact();
+    for obstacle in &scene.obstacles {
+        let vertices = obstacle.vertices();
+        let n = vertices.len();
+        if n < 3 {
+            continue;
+        }
+        let (area2, convex) = polygon_signed_area_and_convexity(vertices);
+        let convex = convex && exact;
+        let ccw = area2 > 0.0;
+        for i in 0..n {
+            let v = vertices[i];
+            let prev = vertices[(i + n - 1) % n];
+            let next = vertices[(i + 1) % n];
+            let wedge = if convex {
+                if ccw {
+                    LocalWedge::from_corner(v, next, prev)
+                } else {
+                    LocalWedge::from_corner(v, prev, next)
+                }
+            } else {
+                LocalWedge::NONE
+            };
+            if let Some(pos) = prefix.iter().position(|&p| points_equal(p, v)) {
+                wedges[pos] = wedge;
+                continue;
+            }
+            let sealed = edge_lies_on_world_boundary(prev, v, bounds)
+                || edge_lies_on_world_boundary(v, next, bounds);
+            nodes.push(v);
+            traversable.push(!sealed);
+            wedges.push(wedge);
+        }
+    }
+
+    (nodes, traversable, wedges)
 }
 
 fn duplicate_vertex_indices(vertices: &[Point2]) -> Option<(usize, usize)> {
@@ -763,16 +1438,33 @@ fn segments_intersect(a_start: Point2, a_end: Point2, b_start: Point2, b_end: Po
 fn strict_crossing(a_start: Point2, a_end: Point2, b_start: Point2, b_end: Point2) -> Option<bool> {
     let o1 = orientation(a_start, a_end, b_start);
     let o2 = orientation(a_start, a_end, b_end);
-    let o3 = orientation(b_start, b_end, a_start);
-    let o4 = orientation(b_start, b_end, a_end);
+    strict_crossing_with_o12(a_start, a_end, b_start, b_end, o1, o2)
+}
 
-    [o1, o2, o3, o4]
-        .iter()
-        .all(|o| o.abs() > EPSILON)
-        .then_some(
-            o1.is_sign_positive() != o2.is_sign_positive()
-                && o3.is_sign_positive() != o4.is_sign_positive(),
-        )
+#[inline]
+fn strict_crossing_with_o12(
+    a_start: Point2,
+    a_end: Point2,
+    b_start: Point2,
+    b_end: Point2,
+    o1: f64,
+    o2: f64,
+) -> Option<bool> {
+    if o1.abs() <= EPSILON || o2.abs() <= EPSILON {
+        return None;
+    }
+    let o3 = orientation(b_start, b_end, a_start);
+    if o3.abs() <= EPSILON {
+        return None;
+    }
+    let o4 = orientation(b_start, b_end, a_end);
+    if o4.abs() <= EPSILON {
+        return None;
+    }
+    Some(
+        o1.is_sign_positive() != o2.is_sign_positive()
+            && o3.is_sign_positive() != o4.is_sign_positive(),
+    )
 }
 
 fn orientation(start: Point2, end: Point2, point: Point2) -> f64 {

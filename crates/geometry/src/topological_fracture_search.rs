@@ -24,13 +24,55 @@
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
 use crate::polygonal::{
-    Point2, Polygon, PolygonScene, PolygonSearchRequest, interpolate_segment, segment_parameters,
+    Point2, Polygon, PolygonScene, PolygonSearchRequest, WorldBounds, interpolate_segment,
+    segment_parameters,
 };
+use crate::spatial::{BoundsTree, ring_bounds};
 
 const EPSILON: f64 = 1e-9;
+const VISIBILITY_CACHE_CLEAR_THRESHOLD: usize = 4096;
+
+#[derive(Default)]
+struct FastHasher(u64);
+
+impl Hasher for FastHasher {
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        let (chunks, rem) = bytes.as_chunks::<8>();
+        for &chunk in chunks {
+            self.write_u64(u64::from_ne_bytes(chunk));
+        }
+        if !rem.is_empty() {
+            let mut tail = 0u64;
+            for (i, &byte) in rem.iter().enumerate() {
+                tail |= u64::from(byte) << (i * 8);
+            }
+            self.write_u64(tail);
+        }
+    }
+
+    #[inline]
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, value: usize) {
+        self.write_u64(value as u64);
+    }
+}
+
+type FastHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FastHasher>>;
+type FastHashSet<T> = HashSet<T, BuildHasherDefault<FastHasher>>;
 
 /// Online exact continuous pathfinder via topological fracture search.
 ///
@@ -139,7 +181,15 @@ fn search_impl<const TRACK: bool>(
 ) -> SearchExecution {
     let mut diagnostics = TfsDiagnostics::default();
 
-    if scene.validate(request).is_err() {
+    let Ok((index, obstacle_bounds)) = scene.validate_static_and_index() else {
+        return SearchExecution {
+            result: crate::continuous::not_found(0),
+            diagnostics,
+        };
+    };
+    if !scene.point_is_traversable_with(request.start, index.as_ref())
+        || !scene.point_is_traversable_with(request.goal, index.as_ref())
+    {
         return SearchExecution {
             result: crate::continuous::not_found(0),
             diagnostics,
@@ -165,11 +215,54 @@ fn search_impl<const TRACK: bool>(
         };
     }
 
+    let mut parameters = Vec::new();
+    // Both endpoints passed traversability, so test the direct segment and
+    // simultaneously capture the first colliding obstacle if blocked.
+    let direct_status = segment_interior_collision(
+        scene,
+        request.start,
+        request.goal,
+        index.as_ref(),
+        obstacle_bounds.as_deref(),
+        &mut parameters,
+    );
+    if direct_status == SEG_WALKABLE {
+        let cost = request.start.distance_to(request.goal);
+        let result = crate::continuous::found(
+            PolygonPath::from_points_with_cost(vec![request.start, request.goal], cost)
+                .expect("polygon path contains at least one point"),
+            1,
+        );
+        if TRACK {
+            diagnostics.visited_nodes = 1;
+            diagnostics.max_anchors = 2;
+            diagnostics.max_taut_len = 2;
+            diagnostics.peak_frontier_len = 1;
+            diagnostics.memory_proxy = 2;
+        }
+        return SearchExecution {
+            result,
+            diagnostics,
+        };
+    }
+
     let root = FractureNode::new(2, vec![request.start, request.goal]);
     let mut frontier = BinaryHeap::from([root]);
-    let mut visited = HashSet::from([path_key(frontier.peek().expect("root node").taut_path())]);
-    let mut visibility = HashMap::new();
-    let mut parameters = Vec::new();
+    let mut visited = FastHashSet::default();
+    visited.insert(path_key(frontier.peek().expect("root node").taut_path()));
+    let mut ctx = QueryContext::new(
+        scene,
+        request.start,
+        request.goal,
+        index,
+        obstacle_bounds,
+        parameters,
+    );
+    ctx.visibility
+        .insert(segment_key(request.start, request.goal), direct_status);
+    let mut key_buf = Vec::new();
+    let mut anchors_buf = Vec::new();
+    let mut exits_buf = Vec::new();
     let mut visited_nodes = 0usize;
     let watch = condor_core::BudgetWatch::start(request.budget);
 
@@ -190,9 +283,11 @@ fn search_impl<const TRACK: bool>(
             diagnostics.max_taut_len = diagnostics.max_taut_len.max(node.taut_path.len());
         }
 
-        let Some((segment_index, obstacle_index)) =
-            first_collision(scene, node.taut_path(), &visibility, &mut parameters)
-        else {
+        let Some((segment_index, obstacle_index)) = (if visited_nodes == 1 {
+            (direct_status < SEG_BLOCKED_OTHER).then_some((0, direct_status as usize))
+        } else {
+            first_collision(&mut ctx, node.taut_path())
+        }) else {
             if TRACK {
                 diagnostics.memory_proxy = diagnostics.peak_frontier_len + visited.len();
             }
@@ -217,20 +312,22 @@ fn search_impl<const TRACK: bool>(
             diagnostics.fractures += 1;
         }
 
-        fracture_node(
-            scene,
+        fracture_node::<TRACK>(
+            &mut ctx,
             &node,
             segment_index,
             obstacle_index,
-            &mut visibility,
-            &mut parameters,
+            &mut anchors_buf,
+            &mut exits_buf,
             |anchor_count, taut_path| {
                 if TRACK {
                     diagnostics.children_generated += 1;
                 }
-                // Siblings reuse the anchor buffer. Copy its taut points only
-                // when the frontier needs to retain a new path.
-                if visited.insert(path_key(taut_path)) {
+                // Siblings reuse the anchor buffer. Check membership using a scratch
+                // key and copy only when the frontier needs to retain a new path.
+                fill_path_key(taut_path, &mut key_buf);
+                if !visited.contains(key_buf.as_slice()) {
+                    visited.insert(key_buf.clone());
                     if TRACK {
                         diagnostics.children_admitted += 1;
                         diagnostics.max_anchors = diagnostics.max_anchors.max(anchor_count);
@@ -296,13 +393,207 @@ impl PartialOrd for FractureNode {
     }
 }
 
-fn fracture_node(
+const SEG_WALKABLE: u32 = u32::MAX;
+const SEG_BLOCKED_OTHER: u32 = u32::MAX - 1;
+
+struct QueryContext<'a> {
+    scene: &'a PolygonScene,
+    start_key: [u64; 2],
+    goal_key: [u64; 2],
+    index: Option<BoundsTree>,
+    obstacle_bounds: Option<Vec<WorldBounds>>,
+    point_traversable: FastHashMap<[u64; 2], bool>,
+    cache_points: bool,
+    visibility: FastHashMap<[u64; 4], u32>,
+    parameters: Vec<f64>,
+}
+
+impl<'a> QueryContext<'a> {
+    fn new(
+        scene: &'a PolygonScene,
+        start: Point2,
+        goal: Point2,
+        index: Option<BoundsTree>,
+        obstacle_bounds: Option<Vec<WorldBounds>>,
+        parameters: Vec<f64>,
+    ) -> Self {
+        let cache_points = scene.obstacles.len() >= 4;
+
+        Self {
+            scene,
+            start_key: point_key(start),
+            goal_key: point_key(goal),
+            index,
+            obstacle_bounds,
+            point_traversable: FastHashMap::default(),
+            cache_points,
+            visibility: FastHashMap::default(),
+            parameters,
+        }
+    }
+
+    #[inline]
+    fn is_point_traversable(&mut self, point: Point2) -> bool {
+        let key = point_key(point);
+        if key == self.start_key || key == self.goal_key {
+            return true;
+        }
+        if !self.cache_points {
+            return self
+                .scene
+                .point_is_traversable_with(point, self.index.as_ref());
+        }
+        if let Some(&cached) = self.point_traversable.get(&key) {
+            return cached;
+        }
+        let result = self
+            .scene
+            .point_is_traversable_with(point, self.index.as_ref());
+        self.point_traversable.insert(key, result);
+        result
+    }
+
+    fn segment_status(&mut self, a: Point2, b: Point2) -> u32 {
+        let key = segment_key(a, b);
+        if let Some(&cached) = self.visibility.get(&key) {
+            return cached;
+        }
+        let endpoints_ok = self.is_point_traversable(a) && self.is_point_traversable(b);
+        let status = if endpoints_ok {
+            segment_interior_collision(
+                self.scene,
+                a,
+                b,
+                self.index.as_ref(),
+                self.obstacle_bounds.as_deref(),
+                &mut self.parameters,
+            )
+        } else {
+            let hit = segment_interior_collision(
+                self.scene,
+                a,
+                b,
+                self.index.as_ref(),
+                self.obstacle_bounds.as_deref(),
+                &mut self.parameters,
+            );
+            if hit == SEG_WALKABLE {
+                SEG_BLOCKED_OTHER
+            } else {
+                hit
+            }
+        };
+        self.visibility.insert(key, status);
+        status
+    }
+
+    #[inline]
+    fn segment_is_walkable(&mut self, a: Point2, b: Point2) -> bool {
+        self.segment_status(a, b) == SEG_WALKABLE
+    }
+}
+
+fn segment_interior_collision(
     scene: &PolygonScene,
+    start: Point2,
+    end: Point2,
+    index: Option<&BoundsTree>,
+    obstacle_bounds: Option<&[WorldBounds]>,
+    parameters: &mut Vec<f64>,
+) -> u32 {
+    let Some(obstacle_bounds) = obstacle_bounds else {
+        // Without certified boxes only the merged walk decides walkability.
+        if scene.segment_interior_is_walkable(start, end, parameters, index) {
+            return SEG_WALKABLE;
+        }
+        return scene
+            .obstacles
+            .iter()
+            .position(|obstacle| segment_collides_obstacle(scene, start, end, obstacle, parameters))
+            .map_or(SEG_BLOCKED_OTHER, |i| i as u32);
+    };
+    if let Some(tree) = index {
+        let mut stack_hits = [0usize; 16];
+        let mut hit_count = 0usize;
+        let mut overflow = Vec::new();
+        let _ = tree.for_each_overlapping_segment(start, end, 0.0, |i| {
+            if overflow.is_empty() && hit_count < stack_hits.len() {
+                stack_hits[hit_count] = i;
+                hit_count += 1;
+            } else {
+                if overflow.is_empty() {
+                    overflow.extend_from_slice(&stack_hits[..hit_count]);
+                }
+                overflow.push(i);
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        let hits: &[usize] = if !overflow.is_empty() {
+            overflow.sort_unstable();
+            &overflow
+        } else {
+            let slice = &mut stack_hits[..hit_count];
+            for i in 1..slice.len() {
+                let key = slice[i];
+                let mut j = i;
+                while j > 0 && slice[j - 1] > key {
+                    slice[j] = slice[j - 1];
+                    j -= 1;
+                }
+                slice[j] = key;
+            }
+            slice
+        };
+        for &obs_idx in hits {
+            if scene.obstacle_blocks_segment(&scene.obstacles[obs_idx], start, end, parameters) {
+                return obs_idx as u32;
+            }
+        }
+        if hits.is_empty()
+            && !scene
+                .world_bounds
+                .contains(interpolate_segment(start, end, 0.5))
+        {
+            return SEG_BLOCKED_OTHER;
+        }
+        SEG_WALKABLE
+    } else {
+        let seg_bounds = ring_bounds(&[start, end], 0.0);
+        for (obs_idx, obstacle) in scene.obstacles.iter().enumerate() {
+            if !bounds_overlap(obstacle_bounds[obs_idx], seg_bounds) {
+                continue;
+            }
+            if scene.obstacle_blocks_segment(obstacle, start, end, parameters) {
+                return obs_idx as u32;
+            }
+        }
+        if !scene
+            .world_bounds
+            .contains(interpolate_segment(start, end, 0.5))
+        {
+            return SEG_BLOCKED_OTHER;
+        }
+        SEG_WALKABLE
+    }
+}
+
+#[inline]
+fn bounds_overlap(a: WorldBounds, b: WorldBounds) -> bool {
+    !(a.max.x < b.min.x || a.min.x > b.max.x || a.max.y < b.min.y || a.min.y > b.max.y)
+}
+
+#[inline]
+fn point_key(point: Point2) -> [u64; 2] {
+    [point.x.to_bits(), point.y.to_bits()]
+}
+
+fn fracture_node<const TRACK: bool>(
+    ctx: &mut QueryContext<'_>,
     node: &FractureNode,
     segment_index: usize,
     obstacle_index: usize,
-    visibility: &mut HashMap<[u64; 4], bool>,
-    parameters: &mut Vec<f64>,
+    anchors: &mut Vec<Point2>,
+    exits: &mut Vec<usize>,
     mut emit: impl FnMut(usize, &[Point2]),
 ) {
     let start = node.taut_path()[segment_index];
@@ -311,54 +602,78 @@ fn fracture_node(
         .taut_path()
         .last()
         .expect("a fractured path has a segment");
-    let obstacle = &scene.obstacles[obstacle_index];
+    let obstacle = &ctx.scene.obstacles[obstacle_index];
     let vertices = obstacle.vertices();
 
-    // Keep small shortcut sets across fractures, without accumulating every
-    // segment in the search. Never evict while siblings share the same chain.
-    if visibility.len() > 32 {
-        visibility.clear();
+    // Keep shortcut sets across fractures without growing without bound.
+    // Never evict while siblings share the same chain.
+    if ctx.visibility.len() > VISIBILITY_CACHE_CLEAR_THRESHOLD {
+        ctx.visibility.clear();
     }
 
     // All entries share the same exits. Test only the fractured obstacle here:
     // a collision with another obstacle can be resolved by a later fracture.
-    let mut exits = None;
-    let mut anchors = Vec::new();
+    let mut exits_computed = false;
     for (start_vertex_index, &branch_start) in vertices.iter().enumerate() {
-        if segment_collides_obstacle(scene, start, branch_start, obstacle, parameters) {
+        if segment_collides_obstacle(
+            ctx.scene,
+            start,
+            branch_start,
+            obstacle,
+            &mut ctx.parameters,
+        ) {
             continue;
         }
 
-        let exits = exits.get_or_insert_with(|| {
-            (0..vertices.len())
-                .filter(|&i| {
-                    !segment_collides_obstacle(scene, vertices[i], goal, obstacle, parameters)
-                })
-                .collect::<Vec<_>>()
-        });
+        if !exits_computed {
+            exits.clear();
+            for (i, &v) in vertices.iter().enumerate() {
+                if !segment_collides_obstacle(ctx.scene, v, goal, obstacle, &mut ctx.parameters) {
+                    exits.push(i);
+                }
+            }
+            exits_computed = true;
+        }
         for &goal_vertex_index in exits.iter() {
+            if start_vertex_index == goal_vertex_index {
+                anchors.clear();
+                anchors.reserve(node.taut_path.len() + 1);
+                anchors.extend_from_slice(&node.taut_path()[..=segment_index]);
+                push_unique_point(anchors, vertices[start_vertex_index]);
+                for &point in &node.taut_path()[(segment_index + 1)..] {
+                    push_unique_point(anchors, point);
+                }
+
+                let anchor_count = anchors.len();
+                tauten_path(anchors, parent_end, &mut |a, b| {
+                    ctx.segment_is_walkable(a, b)
+                });
+                emit(anchor_count, anchors);
+                if TRACK {
+                    emit(anchor_count, anchors);
+                }
+                continue;
+            }
             for forward in [true, false] {
                 anchors.clear();
                 anchors.reserve(node.taut_path.len() + vertices.len());
                 anchors.extend_from_slice(&node.taut_path()[..=segment_index]);
                 append_chain(
-                    &mut anchors,
+                    anchors,
                     vertices,
                     start_vertex_index,
                     goal_vertex_index,
                     forward,
                 );
                 for &point in &node.taut_path()[(segment_index + 1)..] {
-                    push_unique_point(&mut anchors, point);
+                    push_unique_point(anchors, point);
                 }
 
                 let anchor_count = anchors.len();
-                tauten_path(&mut anchors, parent_end, &mut |a, b| {
-                    *visibility
-                        .entry(segment_key(a, b))
-                        .or_insert_with(|| scene.segment_is_walkable_with_scratch(a, b, parameters))
+                tauten_path(anchors, parent_end, &mut |a, b| {
+                    ctx.segment_is_walkable(a, b)
                 });
-                emit(anchor_count, &anchors);
+                emit(anchor_count, anchors);
             }
         }
     }
@@ -403,25 +718,14 @@ fn segment_key(a: Point2, b: Point2) -> [u64; 4] {
     [a.x.to_bits(), a.y.to_bits(), b.x.to_bits(), b.y.to_bits()]
 }
 
-fn first_collision(
-    scene: &PolygonScene,
-    path: &[Point2],
-    visibility: &HashMap<[u64; 4], bool>,
-    parameters: &mut Vec<f64>,
-) -> Option<(usize, usize)> {
+fn first_collision(ctx: &mut QueryContext<'_>, path: &[Point2]) -> Option<(usize, usize)> {
     for (segment_index, pair) in path.windows(2).enumerate() {
-        if visibility
-            .get(&segment_key(pair[0], pair[1]))
-            .copied()
-            .unwrap_or_else(|| scene.segment_is_walkable_with_scratch(pair[0], pair[1], parameters))
-        {
+        let status = ctx.segment_status(pair[0], pair[1]);
+        if status == SEG_WALKABLE {
             continue;
         }
-
-        for (obstacle_index, obstacle) in scene.obstacles.iter().enumerate() {
-            if segment_collides_obstacle(scene, pair[0], pair[1], obstacle, parameters) {
-                return Some((segment_index, obstacle_index));
-            }
+        if status < SEG_BLOCKED_OTHER {
+            return Some((segment_index, status as usize));
         }
     }
 
@@ -496,6 +800,14 @@ fn path_key(path: &[Point2]) -> Vec<(u64, u64)> {
     path.iter()
         .map(|point| (point.x.to_bits(), point.y.to_bits()))
         .collect()
+}
+
+fn fill_path_key(path: &[Point2], out: &mut Vec<(u64, u64)>) {
+    out.clear();
+    out.extend(
+        path.iter()
+            .map(|point| (point.x.to_bits(), point.y.to_bits())),
+    );
 }
 
 fn points_equal(left: Point2, right: Point2) -> bool {

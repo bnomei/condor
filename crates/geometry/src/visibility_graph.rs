@@ -40,7 +40,12 @@ use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
-use crate::polygonal::{Point2, PolygonScene, PolygonSearchRequest, point_is_traversable};
+#[cfg(test)]
+use crate::polygonal::point_is_traversable;
+use crate::polygonal::{
+    LocalWedge, Point2, PolygonScene, PolygonSearchRequest, TautCone,
+    collect_scene_visibility_nodes,
+};
 use crate::spatial::BoundsTree;
 
 const EPSILON: f64 = 1e-9;
@@ -77,7 +82,12 @@ impl PolygonPathfinder for VisibilityGraph {
                 point: request.goal,
             });
         }
-        if scene.validate(request).is_err() {
+        let Ok((index, obstacle_bounds)) = scene.validate_static_and_index() else {
+            return crate::continuous::not_found(0);
+        };
+        if !scene.point_is_traversable_with(request.start, index.as_ref())
+            || !scene.point_is_traversable_with(request.goal, index.as_ref())
+        {
             return crate::continuous::not_found(0);
         }
 
@@ -89,13 +99,22 @@ impl PolygonPathfinder for VisibilityGraph {
             );
         }
 
-        let nodes = collect_nodes(scene, request);
-        let adjacency = build_visibility_edges(scene, &nodes, scene.obstacle_index().as_ref());
-        let (cost, predecessors, visited_nodes) =
-            match shortest_path(&adjacency, 0, 1, request.budget) {
-                Ok(outcome) => outcome,
-                Err(reason) => return Err(crate::continuous::budget_error(reason)),
-            };
+        let (nodes, traversable, wedges) =
+            collect_scene_visibility_nodes(scene, &[request.start, request.goal]);
+        let (cost, predecessors, visited_nodes) = match shortest_path_lazy(
+            scene,
+            &nodes,
+            &traversable,
+            &wedges,
+            index.as_ref(),
+            obstacle_bounds.as_deref(),
+            0,
+            1,
+            request.budget,
+        ) {
+            Ok(outcome) => outcome,
+            Err(reason) => return Err(crate::continuous::budget_error(reason)),
+        };
 
         match cost {
             Some(goal_cost) => {
@@ -111,21 +130,15 @@ impl PolygonPathfinder for VisibilityGraph {
     }
 }
 
+#[cfg(test)]
 fn collect_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -> Vec<Point2> {
-    let mut nodes = vec![request.start, request.goal];
-    for obstacle in &scene.obstacles {
-        for &vertex in obstacle.vertices() {
-            if !nodes.iter().any(|point| points_equal(*point, vertex)) {
-                nodes.push(vertex);
-            }
-        }
-    }
-    nodes
+    collect_scene_visibility_nodes(scene, &[request.start, request.goal]).0
 }
 
 /// Builds undirected adjacency for both online search and source-rooted maps.
 /// Sealed vertices keep their indices but have no edges. Checking each node
 /// once lets every pair test skip both endpoint checks.
+#[cfg(test)]
 pub(crate) fn build_visibility_edges(
     scene: &PolygonScene,
     nodes: &[Point2],
@@ -155,15 +168,23 @@ pub(crate) fn build_visibility_edges(
 
 type ShortestPathOutcome = (Option<f64>, Vec<Option<usize>>, usize);
 
-fn shortest_path(
-    adjacency: &[Vec<(usize, f64)>],
+#[allow(clippy::too_many_arguments)]
+fn shortest_path_lazy(
+    scene: &PolygonScene,
+    nodes: &[Point2],
+    traversable: &[bool],
+    wedges: &[LocalWedge],
+    index: Option<&BoundsTree>,
+    obstacle_bounds: Option<&[crate::polygonal::WorldBounds]>,
     start_index: usize,
     goal_index: usize,
     budget: condor_core::SearchBudget,
 ) -> Result<ShortestPathOutcome, condor_core::BudgetExhausted> {
-    let mut distances = vec![f64::INFINITY; adjacency.len()];
-    let mut predecessors = vec![None; adjacency.len()];
-    let mut closed = vec![false; adjacency.len()];
+    let node_count = nodes.len();
+    let mut distances = vec![f64::INFINITY; node_count];
+    let mut predecessors = vec![None; node_count];
+    let mut closed = vec![false; node_count];
+    let mut parameters = Vec::new();
     let mut frontier = BinaryHeap::new();
     let mut visited_nodes = 0usize;
     let watch = condor_core::BudgetWatch::start(budget);
@@ -175,33 +196,98 @@ fn shortest_path(
     });
 
     while let Some(entry) = frontier.pop() {
-        if closed[entry.node_index] {
+        let u = entry.node_index;
+        if closed[u] {
             continue;
         }
 
-        closed[entry.node_index] = true;
+        closed[u] = true;
         visited_nodes += 1;
 
-        if entry.node_index == goal_index {
+        if u == goal_index {
             return Ok((Some(entry.cost), predecessors, visited_nodes));
         }
 
         watch.check(visited_nodes)?;
 
-        for &(neighbor_index, edge_cost) in &adjacency[entry.node_index] {
-            if closed[neighbor_index] {
+        let u_pt = nodes[u];
+        let u_wedge = wedges[u];
+        let taut_cone = match predecessors[u] {
+            Some(pred) => u_wedge.taut_cone(u_pt, nodes[pred]),
+            None => TautCone::Full,
+        };
+        let mut last_blocker = None;
+        for neighbor_index in 0..node_count {
+            if closed[neighbor_index] || !traversable[neighbor_index] {
                 continue;
             }
 
-            let next_cost = entry.cost + edge_cost;
-            if next_cost + EPSILON < distances[neighbor_index] {
-                distances[neighbor_index] = next_cost;
-                predecessors[neighbor_index] = Some(entry.node_index);
-                frontier.push(HeapEntry {
-                    node_index: neighbor_index,
-                    cost: next_cost,
-                });
+            let v_pt = nodes[neighbor_index];
+            let out_dx = v_pt.x - u_pt.x;
+            let out_dy = v_pt.y - u_pt.y;
+            let d2 = out_dx * out_dx + out_dy * out_dy;
+            if !taut_cone.allows(out_dx, out_dy, d2) {
+                continue;
             }
+
+            // Squared-distance prefilter before wedge checks and sqrt when a tight finite cap exists.
+            let goal_dist = distances[goal_index];
+            let mut cap = distances[neighbor_index];
+            if neighbor_index != goal_index && goal_dist.is_finite() {
+                let goal_cap = goal_dist + 3.0 * EPSILON;
+                if goal_cap < cap {
+                    cap = goal_cap;
+                }
+            }
+            if cap.is_finite() {
+                let rem = cap - entry.cost;
+                if rem <= 0.0 || d2 > rem * rem * (1.0 + 1e-11) {
+                    continue;
+                }
+            }
+            if u_wedge.blocks_ray(u_pt, v_pt) || wedges[neighbor_index].blocks_ray(v_pt, u_pt) {
+                continue;
+            }
+
+            let edge_cost = d2.sqrt();
+            let next_cost = entry.cost + edge_cost;
+            if next_cost + EPSILON >= distances[neighbor_index] {
+                continue;
+            }
+
+            // goal_index is 1 and start_index (0) is closed, so any other node has
+            // node_index > goal_index and cannot pop before a finite goal estimate
+            // once next_cost exceeds goal_dist by more than 2 * EPSILON.
+            if neighbor_index != goal_index
+                && goal_dist.is_finite()
+                && next_cost > goal_dist + 2.0 * EPSILON
+                && next_cost - EPSILON > goal_dist + EPSILON
+            {
+                continue;
+            }
+
+            let (lo_pt, hi_pt) = if u < neighbor_index {
+                (u_pt, v_pt)
+            } else {
+                (v_pt, u_pt)
+            };
+            if !scene.segment_interior_is_walkable_cached(
+                lo_pt,
+                hi_pt,
+                &mut parameters,
+                index,
+                obstacle_bounds,
+                &mut last_blocker,
+            ) {
+                continue;
+            }
+
+            distances[neighbor_index] = next_cost;
+            predecessors[neighbor_index] = Some(u);
+            frontier.push(HeapEntry {
+                node_index: neighbor_index,
+                cost: next_cost,
+            });
         }
     }
 
@@ -302,5 +388,78 @@ mod tests {
                 .is_none()
         );
         assert_eq!(result.as_ref().expect("valid search request").cost(), None);
+    }
+
+    #[test]
+    fn visibility_graph_lazy_matches_eager_adjacency_on_pillars() {
+        let mut obstacles = Vec::new();
+        for r in 0..3 {
+            for c in 0..3 {
+                let x0 = 2.0 + f64::from(c) * 4.0;
+                let y0 = 2.0 + f64::from(r) * 4.0;
+                obstacles.push(Polygon::new(vec![
+                    Point2::new(x0, y0),
+                    Point2::new(x0 + 2.0, y0),
+                    Point2::new(x0 + 2.0, y0 + 2.0),
+                    Point2::new(x0, y0 + 2.0),
+                ]));
+            }
+        }
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(16.0, 16.0)),
+            obstacles,
+        };
+        let request = PolygonSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(15.5, 15.5));
+        let nodes = super::collect_nodes(&scene, request);
+        let index = scene.obstacle_index();
+        let adjacency = super::build_visibility_edges(&scene, &nodes, index.as_ref());
+
+        // Reference eager Dijkstra over full adjacency.
+        let mut dist = vec![f64::INFINITY; adjacency.len()];
+        let mut pred = vec![None; adjacency.len()];
+        let mut closed = vec![false; adjacency.len()];
+        let mut heap = std::collections::BinaryHeap::new();
+        let mut eager_visited = 0usize;
+        dist[0] = 0.0;
+        heap.push(super::HeapEntry {
+            node_index: 0,
+            cost: 0.0,
+        });
+        let mut eager_cost = None;
+        while let Some(e) = heap.pop() {
+            if closed[e.node_index] {
+                continue;
+            }
+            closed[e.node_index] = true;
+            eager_visited += 1;
+            if e.node_index == 1 {
+                eager_cost = Some(e.cost);
+                break;
+            }
+            for &(v, w) in &adjacency[e.node_index] {
+                if closed[v] {
+                    continue;
+                }
+                let nc = e.cost + w;
+                if nc + super::EPSILON < dist[v] {
+                    dist[v] = nc;
+                    pred[v] = Some(e.node_index);
+                    heap.push(super::HeapEntry {
+                        node_index: v,
+                        cost: nc,
+                    });
+                }
+            }
+        }
+
+        let lazy = VisibilityGraph
+            .search(&scene, request)
+            .expect("valid request");
+        assert_eq!(lazy.cost().map(f64::to_bits), eager_cost.map(f64::to_bits));
+        assert_eq!(lazy.stats().visited_nodes, eager_visited);
+        assert_eq!(
+            lazy.path().expect("path").points(),
+            super::reconstruct_path(&nodes, &pred, 1).as_slice()
+        );
     }
 }

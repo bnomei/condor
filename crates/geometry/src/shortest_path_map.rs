@@ -20,9 +20,11 @@
 use std::{cmp::Ordering, collections::BinaryHeap};
 
 use crate::continuous::{PolygonPath, PolygonSearchResult};
-use crate::polygonal::{Point2, PolygonScene, PolygonValidationError, point_is_traversable};
+use crate::polygonal::{
+    LocalWedge, Point2, PolygonEndpoint, PolygonScene, PolygonValidationError, TautCone,
+    collect_scene_visibility_nodes,
+};
 use crate::spatial::BoundsTree;
-use crate::visibility_graph::build_visibility_edges;
 
 const EPSILON: f64 = 1e-9;
 
@@ -101,8 +103,11 @@ pub struct ContinuousShortestPathMap;
 pub struct PreparedContinuousShortestPathMap {
     scene: PolygonScene,
     index: Option<BoundsTree>,
+    obstacle_bounds: Option<Vec<crate::polygonal::WorldBounds>>,
     source: Point2,
     nodes: Vec<Point2>,
+    wedges: Vec<LocalWedge>,
+    taut_cones: Vec<TautCone>,
     distances: Vec<f64>,
     predecessors: Vec<Option<usize>>,
 }
@@ -119,22 +124,46 @@ impl PolygonShortestPathMapBuilder for ContinuousShortestPathMap {
         scene: &PolygonScene,
         source: Point2,
     ) -> Result<Self::Map, PolygonShortestPathMapBuildError> {
-        scene.validate_source(source)?;
+        let (index, obstacle_bounds) = scene.validate_static_and_index()?;
+        if !scene.point_is_traversable_with(source, index.as_ref()) {
+            return Err(PolygonValidationError::EndpointNotTraversable {
+                endpoint: PolygonEndpoint::Source,
+                point: source,
+            }
+            .into());
+        }
 
-        let index = scene.obstacle_index();
-        let nodes = collect_nodes(scene, source);
+        let (nodes, traversable, wedges) = collect_scene_visibility_nodes(scene, &[source]);
         let (distances, predecessors) = if nodes.len() == 1 {
             (vec![0.0], vec![None])
         } else {
-            let adjacency = build_visibility_edges(scene, &nodes, index.as_ref());
-            shortest_paths_from_source(&adjacency, 0)
+            shortest_paths_from_source_lazy(
+                scene,
+                &nodes,
+                &traversable,
+                &wedges,
+                index.as_ref(),
+                obstacle_bounds.as_deref(),
+                0,
+            )
         };
+        let taut_cones = nodes
+            .iter()
+            .enumerate()
+            .map(|(i, &pt)| match predecessors[i] {
+                Some(pred) => wedges[i].taut_cone(pt, nodes[pred]),
+                None => TautCone::Full,
+            })
+            .collect();
 
         Ok(PreparedContinuousShortestPathMap {
             scene: scene.clone(),
             index,
+            obstacle_bounds,
             source,
             nodes,
+            wedges,
+            taut_cones,
             distances,
             predecessors,
         })
@@ -160,7 +189,10 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         }
 
         // Only the goal is new to the validated scene snapshot.
-        if !point_is_traversable(&self.scene, goal) {
+        if !self
+            .scene
+            .point_is_traversable_with(goal, self.index.as_ref())
+        {
             return Err(crate::continuous::PolygonSearchError::InvalidGoal { point: goal });
         }
 
@@ -169,20 +201,150 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         let mut best_cost = f64::INFINITY;
         let mut parameters = Vec::new();
 
-        for (node_index, &node) in self.nodes.iter().enumerate() {
-            // A finite distance implies a traversable node. Unreachable nodes
-            // and ties cannot improve the route, so neither needs a segment test.
-            let candidate_cost = self.distances[node_index] + node.distance_to(goal);
-            if candidate_cost + EPSILON < best_cost
-                && self.scene.segment_interior_is_walkable(
-                    node,
-                    goal,
-                    &mut parameters,
-                    self.index.as_ref(),
-                )
-            {
-                best_cost = candidate_cost;
-                best_terminal = Some(node_index);
+        let mut last_blocker = None;
+        // Check source (index 0) first: when directly visible, triangle inequality
+        // rules out almost every other terminal without sorting or extra tests.
+        let source_cost = self.distances[0] + self.nodes[0].distance_to(goal);
+        if source_cost + EPSILON < best_cost
+            && !self.wedges[0].blocks_ray(self.nodes[0], goal)
+            && self.scene.segment_interior_is_walkable_cached(
+                self.nodes[0],
+                goal,
+                &mut parameters,
+                self.index.as_ref(),
+                self.obstacle_bounds.as_deref(),
+                &mut last_blocker,
+            )
+        {
+            best_cost = source_cost;
+            best_terminal = Some(0);
+        }
+
+        let mut candidates = Vec::with_capacity(self.nodes.len());
+        for (node_index, &node) in self.nodes.iter().enumerate().skip(1) {
+            let base = self.distances[node_index];
+            if !base.is_finite() {
+                continue;
+            }
+            let dx = goal.x - node.x;
+            let dy = goal.y - node.y;
+            let d2 = dx * dx + dy * dy;
+            if !self.taut_cones[node_index].allows(dx, dy, d2) {
+                continue;
+            }
+            if self.wedges[node_index].blocks_ray(node, goal) {
+                continue;
+            }
+            if best_cost.is_finite() {
+                let rem = best_cost - base;
+                if rem <= 0.0 || d2 > rem * rem * (1.0 + 1e-11) {
+                    continue;
+                }
+            }
+            let candidate_cost = base + d2.sqrt();
+            if candidate_cost + EPSILON < best_cost {
+                candidates.push((candidate_cost, node_index));
+            }
+        }
+
+        if !candidates.is_empty() {
+            let cmp_cand = |a: &(f64, usize), b: &(f64, usize)| {
+                a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1))
+            };
+            const TOP_K: usize = 16;
+            let mut winner = None;
+            let mut sorted_full = false;
+            if candidates.len() > TOP_K {
+                let (head, pivot, _) = candidates.select_nth_unstable_by(TOP_K, cmp_cand);
+                let pivot_cost = pivot.0;
+                head.sort_unstable_by(cmp_cand);
+                for (pos, &(candidate_cost, node_index)) in head.iter().enumerate() {
+                    if self.scene.segment_interior_is_walkable_cached(
+                        self.nodes[node_index],
+                        goal,
+                        &mut parameters,
+                        self.index.as_ref(),
+                        self.obstacle_bounds.as_deref(),
+                        &mut last_blocker,
+                    ) {
+                        if candidate_cost + EPSILON < pivot_cost {
+                            winner = Some((pos, candidate_cost, node_index));
+                        } else {
+                            candidates.sort_unstable_by(cmp_cand);
+                            sorted_full = true;
+                            let full_pos = candidates
+                                .iter()
+                                .position(|&(_, idx)| idx == node_index)
+                                .expect("winning candidate is present");
+                            winner = Some((full_pos, candidate_cost, node_index));
+                        }
+                        break;
+                    }
+                }
+                if winner.is_none() {
+                    let tail = &mut candidates[TOP_K..];
+                    tail.sort_unstable_by(cmp_cand);
+                    sorted_full = true;
+                    for (offset, &(candidate_cost, node_index)) in tail.iter().enumerate() {
+                        if self.scene.segment_interior_is_walkable_cached(
+                            self.nodes[node_index],
+                            goal,
+                            &mut parameters,
+                            self.index.as_ref(),
+                            self.obstacle_bounds.as_deref(),
+                            &mut last_blocker,
+                        ) {
+                            winner = Some((TOP_K + offset, candidate_cost, node_index));
+                            break;
+                        }
+                    }
+                }
+            } else {
+                candidates.sort_unstable_by(cmp_cand);
+                sorted_full = true;
+                for (pos, &(candidate_cost, node_index)) in candidates.iter().enumerate() {
+                    if self.scene.segment_interior_is_walkable_cached(
+                        self.nodes[node_index],
+                        goal,
+                        &mut parameters,
+                        self.index.as_ref(),
+                        self.obstacle_bounds.as_deref(),
+                        &mut last_blocker,
+                    ) {
+                        winner = Some((pos, candidate_cost, node_index));
+                        break;
+                    }
+                }
+            }
+            if let Some((pos, c_star, idx_star)) = winner {
+                // Every candidate before `pos` was already proven non-visible. If no
+                // remaining candidate within EPSILON of `c_star` has a smaller index,
+                // `idx_star` is guaranteed to match the index-order scan exactly.
+                let slice_end = if sorted_full { candidates.len() } else { TOP_K };
+                let has_earlier_near_tie = candidates[pos + 1..slice_end]
+                    .iter()
+                    .take_while(|&&(cost, _)| cost <= c_star + EPSILON)
+                    .any(|&(_, idx)| idx < idx_star);
+                if has_earlier_near_tie {
+                    for (node_index, &node) in self.nodes[..=idx_star].iter().enumerate().skip(1) {
+                        let candidate_cost = self.distances[node_index] + node.distance_to(goal);
+                        if candidate_cost + EPSILON < best_cost
+                            && !self.wedges[node_index].blocks_ray(node, goal)
+                            && self.scene.segment_interior_is_walkable(
+                                node,
+                                goal,
+                                &mut parameters,
+                                self.index.as_ref(),
+                            )
+                        {
+                            best_cost = candidate_cost;
+                            best_terminal = Some(node_index);
+                        }
+                    }
+                } else {
+                    best_cost = c_star;
+                    best_terminal = Some(idx_star);
+                }
             }
         }
 
@@ -207,25 +369,20 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
     }
 }
 
-fn collect_nodes(scene: &PolygonScene, source: Point2) -> Vec<Point2> {
-    let mut nodes = vec![source];
-    for obstacle in &scene.obstacles {
-        for &vertex in obstacle.vertices() {
-            if !nodes.iter().any(|point| points_equal(*point, vertex)) {
-                nodes.push(vertex);
-            }
-        }
-    }
-    nodes
-}
-
-fn shortest_paths_from_source(
-    adjacency: &[Vec<(usize, f64)>],
+fn shortest_paths_from_source_lazy(
+    scene: &PolygonScene,
+    nodes: &[Point2],
+    traversable: &[bool],
+    wedges: &[LocalWedge],
+    index: Option<&BoundsTree>,
+    obstacle_bounds: Option<&[crate::polygonal::WorldBounds]>,
     source_index: usize,
 ) -> (Vec<f64>, Vec<Option<usize>>) {
-    let mut distances = vec![f64::INFINITY; adjacency.len()];
-    let mut predecessors = vec![None; adjacency.len()];
-    let mut closed = vec![false; adjacency.len()];
+    let node_count = nodes.len();
+    let mut distances = vec![f64::INFINITY; node_count];
+    let mut predecessors = vec![None; node_count];
+    let mut closed = vec![false; node_count];
+    let mut parameters = Vec::new();
     let mut frontier = BinaryHeap::new();
 
     distances[source_index] = 0.0;
@@ -235,26 +392,71 @@ fn shortest_paths_from_source(
     });
 
     while let Some(entry) = frontier.pop() {
-        if closed[entry.node_index] {
+        let u = entry.node_index;
+        if closed[u] {
             continue;
         }
 
-        closed[entry.node_index] = true;
+        closed[u] = true;
 
-        for &(neighbor_index, edge_cost) in &adjacency[entry.node_index] {
-            if closed[neighbor_index] {
+        let u_pt = nodes[u];
+        let u_wedge = wedges[u];
+        let taut_cone = match predecessors[u] {
+            Some(pred) => u_wedge.taut_cone(u_pt, nodes[pred]),
+            None => TautCone::Full,
+        };
+        let mut last_blocker = None;
+        for neighbor_index in 0..node_count {
+            if closed[neighbor_index] || !traversable[neighbor_index] {
                 continue;
             }
 
-            let next_cost = entry.cost + edge_cost;
-            if next_cost + EPSILON < distances[neighbor_index] {
-                distances[neighbor_index] = next_cost;
-                predecessors[neighbor_index] = Some(entry.node_index);
-                frontier.push(HeapEntry {
-                    node_index: neighbor_index,
-                    cost: next_cost,
-                });
+            let v_pt = nodes[neighbor_index];
+            let out_dx = v_pt.x - u_pt.x;
+            let out_dy = v_pt.y - u_pt.y;
+            let d2 = out_dx * out_dx + out_dy * out_dy;
+            if !taut_cone.allows(out_dx, out_dy, d2) {
+                continue;
             }
+
+            let best_dist = distances[neighbor_index];
+            if best_dist.is_finite() {
+                let rem = best_dist - entry.cost;
+                if rem <= 0.0 || d2 > rem * rem * (1.0 + 1e-11) {
+                    continue;
+                }
+            }
+            if u_wedge.blocks_ray(u_pt, v_pt) || wedges[neighbor_index].blocks_ray(v_pt, u_pt) {
+                continue;
+            }
+
+            let next_cost = entry.cost + d2.sqrt();
+            if next_cost + EPSILON >= best_dist {
+                continue;
+            }
+
+            let (lo_pt, hi_pt) = if u < neighbor_index {
+                (u_pt, v_pt)
+            } else {
+                (v_pt, u_pt)
+            };
+            if !scene.segment_interior_is_walkable_cached(
+                lo_pt,
+                hi_pt,
+                &mut parameters,
+                index,
+                obstacle_bounds,
+                &mut last_blocker,
+            ) {
+                continue;
+            }
+
+            distances[neighbor_index] = next_cost;
+            predecessors[neighbor_index] = Some(u);
+            frontier.push(HeapEntry {
+                node_index: neighbor_index,
+                cost: next_cost,
+            });
         }
     }
 
@@ -380,6 +582,45 @@ mod tests {
                 .points(),
             &[Point2::new(1.0, 1.0), Point2::new(7.0, 4.0)]
         );
+    }
+
+    #[test]
+    fn large_coordinates_do_not_hide_a_shorter_walkable_detour() {
+        // Rounding hides the edge from the triangle's top corner to its left one.
+        // Pruning must not then drop the detour around the block above it.
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(21000.0, 21000.0)),
+            obstacles: vec![
+                Polygon::new(vec![
+                    Point2::new(11000.0, 11000.0),
+                    Point2::new(12634.7, 11000.0),
+                    Point2::new(12405.4, 13915.6),
+                ]),
+                Polygon::new(vec![
+                    Point2::new(11000.0, 16000.0),
+                    Point2::new(13089.4, 16000.0),
+                    Point2::new(13089.4, 17965.6),
+                    Point2::new(11000.0, 17965.6),
+                ]),
+            ],
+        };
+        let source = Point2::new(15710.3, 17600.0);
+        let corner = Point2::new(13089.4, 16000.0);
+        let goal = Point2::new(11000.0, 11000.0);
+        assert!(scene.segment_is_walkable(source, corner));
+        assert!(scene.segment_is_walkable(corner, goal));
+        let detour = source.distance_to(corner) + corner.distance_to(goal);
+
+        let map = ContinuousShortestPathMap
+            .preprocess(&scene, source)
+            .expect("valid scene");
+        let mapped = map.query(goal).expect("valid goal");
+        let searched = VisibilityGraph
+            .search(&scene, PolygonSearchRequest::new(source, goal))
+            .expect("valid request");
+        for cost in [mapped.cost(), searched.cost()] {
+            assert!(cost.expect("route exists") <= detour + 1e-9);
+        }
     }
 
     #[test]
