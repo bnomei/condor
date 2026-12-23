@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.2 · 2026-12-23
+
+Fixes HPA* routes on large maps, which 0.7.0 and 0.7.1 could break. Update if
+you use `HPAStarBuilder`; existing calls need no changes.
+
+- **HPA\*:** once a prepared map held more than 2^32 path steps or costs, searches
+  could return a broken or longer route. A 3400×3400 grid with scattered walls
+  and a cluster size of 128 was enough. Larger clusters reach the limit sooner.
+- `HPAStarBuilder` returns the new `HierarchicalGridBuildError::GridTooLarge` for
+  grids of 2^31 or more cells, counting a one-cell border.
+
 ## 0.7.1 · 2026-12-23
 
 Fixes navmesh and polygon routes that 0.7.0 could miss or lengthen. Update if

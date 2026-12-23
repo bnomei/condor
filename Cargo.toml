@@ -1,6 +1,6 @@
 [package]
 name = "condor-for-games"
-version = "0.7.1"
+version = "0.7.2"
 edition = "2024"
 autotests = false
 rust-version = "1.93"
@@ -46,17 +46,17 @@ members = [
 ]
 
 [workspace.package]
-version = "0.7.1"
+version = "0.7.2"
 edition = "2024"
 rust-version = "1.93"
 license = "MIT"
 repository = "https://github.com/bnomei/condor"
 
 [workspace.dependencies]
-condor-pathfinding-core = { path = "crates/core", version = "0.7.1" }
-condor-pathfinding-geometry = { path = "crates/geometry", version = "0.7.1" }
-condor-pathfinding-grid = { path = "crates/grid", version = "0.7.1" }
-condor-pathfinding-navmesh = { path = "crates/navmesh", version = "0.7.1" }
+condor-pathfinding-core = { path = "crates/core", version = "0.7.2" }
+condor-pathfinding-geometry = { path = "crates/geometry", version = "0.7.2" }
+condor-pathfinding-grid = { path = "crates/grid", version = "0.7.2" }
+condor-pathfinding-navmesh = { path = "crates/navmesh", version = "0.7.2" }
 serde_json = "1.0.157"
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse"] }
 
