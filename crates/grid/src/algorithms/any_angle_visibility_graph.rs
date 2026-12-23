@@ -6,15 +6,15 @@
 use crate::{
     Grid,
     algorithms::any_angle_visibility_graph_kernel::{
-        DijkstraSearchStats, VisibilityGraphBuildStats, build_visibility_adjacency, complete_row,
+        DijkstraSearchStats, VisibilityGraphBuildStats, build_visibility_adjacency,
         elide_collinear_points, elide_collinear_with_predicate, node_index,
-        path_endpoints_match_request, reconstruct_path, run_dijkstra, visibility_masks,
-        visible_row,
+        path_endpoints_match_request, reconstruct_path, run_dijkstra, run_dijkstra_complete,
+        run_dijkstra_lazy_scalar, run_dijkstra_shadowcast,
     },
     any_angle::geometry::{
-        approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
-        retained_visibility_vertices, sampling_segment_is_legal, validated_any_angle_path,
-        vertex_segment_is_legal,
+        ShadowcastGrid, approximately_equal, canonicalize_grid_vertex, count_boundary_edges,
+        is_endpoint_valid, retained_visibility_vertices, sampling_segment_is_legal,
+        validated_any_angle_path, vertex_segment_is_legal,
     },
     any_angle::{
         AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
@@ -81,6 +81,20 @@ impl AnyAngleVisibilityGraphOracle {
         grid: &Grid,
         request: AnyAngleSearchRequest,
     ) -> (AnyAngleSearchResult, AnyAngleOracleDiagnostics) {
+        self.search_impl(grid, request, true)
+    }
+
+    /// Runs one exact oracle search.
+    pub fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
+        self.search_impl(grid, request, false).0
+    }
+
+    fn search_impl(
+        &self,
+        grid: &Grid,
+        request: AnyAngleSearchRequest,
+        collect_build_diagnostics: bool,
+    ) -> (AnyAngleSearchResult, AnyAngleOracleDiagnostics) {
         let Some(start) = canonicalize_grid_vertex(request.start) else {
             return (
                 Err(AnyAngleSearchError::InvalidStart {
@@ -134,7 +148,7 @@ impl AnyAngleVisibilityGraphOracle {
             );
         }
 
-        let boundary_edges = extract_boundary_edges(grid).len();
+        let boundary_edges = count_boundary_edges(grid);
         let nodes = retained_visibility_vertices(grid);
         let mut diagnostics = AnyAngleOracleDiagnostics {
             boundary_edges,
@@ -142,8 +156,20 @@ impl AnyAngleVisibilityGraphOracle {
             ..AnyAngleOracleDiagnostics::default()
         };
 
-        let start_index = node_index(&nodes, request.start).expect("start node should exist");
-        let goal_index = node_index(&nodes, request.goal).expect("goal node should exist");
+        let width = grid.width();
+        let height = grid.height();
+        let stride = height + 1;
+        let exact_lattice = nodes.len() == (width + 1) * stride;
+        let start_index = if exact_lattice {
+            start.x as usize * stride + start.y as usize
+        } else {
+            node_index(&nodes, request.start).expect("start node should exist")
+        };
+        let goal_index = if exact_lattice {
+            goal.x as usize * stride + goal.y as usize
+        } else {
+            node_index(&nodes, request.goal).expect("goal node should exist")
+        };
 
         let mut build_stats = VisibilityGraphBuildStats::default();
         let mut search_stats = DijkstraSearchStats::default();
@@ -151,26 +177,59 @@ impl AnyAngleVisibilityGraphOracle {
         let search = if boundary_edges == 0 {
             // Border obstacles also contribute boundary edges, so every
             // pair on this grid is visible without storing the graph.
-            let pairs = (0..n).sum();
+            let pairs = n * (n - 1) / 2;
             build_stats.visibility_checks = pairs;
             build_stats.accepted_undirected_edges = pairs;
-            run_dijkstra(
-                n,
-                |i| complete_row(&nodes, i),
+            if exact_lattice {
+                run_dijkstra_complete(
+                    width,
+                    height,
+                    start_index,
+                    goal_index,
+                    &mut search_stats,
+                    &watch,
+                    collect_build_diagnostics,
+                )
+            } else {
+                run_dijkstra(
+                    n,
+                    |i| {
+                        let from = nodes[i];
+                        nodes
+                            .iter()
+                            .enumerate()
+                            .filter(move |&(j, _)| i != j)
+                            .map(move |(j, &to)| (j, from.distance_to(to)))
+                    },
+                    start_index,
+                    goal_index,
+                    &mut search_stats,
+                    &watch,
+                    collect_build_diagnostics,
+                )
+            }
+        } else if exact_lattice && let Some(shadowcast) = ShadowcastGrid::new(grid) {
+            run_dijkstra_shadowcast(
+                grid,
+                &shadowcast,
+                width,
+                height,
                 start_index,
                 goal_index,
+                &mut build_stats,
                 &mut search_stats,
                 &watch,
+                collect_build_diagnostics,
             )
-        } else if let Some(masks) = visibility_masks(grid, n, &mut build_stats) {
-            let words = n.div_ceil(64);
-            run_dijkstra(
-                n,
-                |i| visible_row(&nodes, i, &masks[i * words..(i + 1) * words]),
+        } else if !collect_build_diagnostics {
+            run_dijkstra_lazy_scalar(
+                grid,
+                &nodes,
                 start_index,
                 goal_index,
                 &mut search_stats,
                 &watch,
+                false,
             )
         } else {
             let adjacency =
@@ -182,6 +241,7 @@ impl AnyAngleVisibilityGraphOracle {
                 goal_index,
                 &mut search_stats,
                 &watch,
+                true,
             )
         };
         diagnostics.absorb_build(build_stats);
@@ -231,11 +291,6 @@ impl AnyAngleVisibilityGraphOracle {
             )),
             diagnostics,
         )
-    }
-
-    /// Runs one exact oracle search.
-    pub fn search(&self, grid: &Grid, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
-        self.search_with_diagnostics(grid, request).0
     }
 }
 
@@ -326,6 +381,7 @@ fn run_vertex_graph_oracle(
         goal_index,
         &mut search_stats,
         &watch,
+        false,
     ) {
         Ok(outcome) => outcome,
         Err(reason) => return Err(crate::any_angle::budget_error(reason)),
@@ -382,8 +438,15 @@ mod tests {
 
     #[test]
     fn visibility_rows_preserve_every_neighbor_in_order() {
-        for (width, height, open) in [(7, 3, true), (4, 64, false), (64, 4, false), (4, 65, false)]
-        {
+        for (width, height, open) in [
+            (7, 3, true),
+            (4, 64, false),
+            (64, 4, false),
+            (65, 4, false),
+            (4, 65, false),
+            (4, 128, false),
+            (4, 129, false),
+        ] {
             let mut grid = Grid::new(width, height).unwrap();
             if !open {
                 for (x, y) in [
@@ -397,6 +460,8 @@ mod tests {
                         .unwrap();
                 }
             }
+            let boundary_edges = crate::any_angle::geometry::extract_boundary_edges(&grid).len();
+            assert_eq!(count_boundary_edges(&grid), boundary_edges);
             let nodes = retained_visibility_vertices(&grid);
             let mut expected = VisibilityGraphBuildStats::default();
             let scalar = build_visibility_adjacency(
@@ -409,7 +474,7 @@ mod tests {
             let graph = crate::algorithms::any_angle_visibility_graph_kernel::build_corner_csr(
                 &grid,
                 &nodes,
-                extract_boundary_edges(&grid).len(),
+                boundary_edges,
                 &mut actual,
             );
             assert_eq!(actual, expected);

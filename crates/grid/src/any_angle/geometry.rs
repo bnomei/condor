@@ -8,6 +8,7 @@
 use crate::{
     Grid, Point,
     any_angle::{AnyAnglePath, AnyAnglePathBuildError},
+    grid::Cell,
 };
 use condor_core::Point2;
 
@@ -242,6 +243,36 @@ pub fn extract_boundary_edges(grid: &Grid) -> Vec<BoundaryEdge> {
     edges
 }
 
+/// Counts blocked cell sides facing open space or the grid exterior without allocating.
+#[must_use]
+pub(crate) fn count_boundary_edges(grid: &Grid) -> usize {
+    let width = grid.width();
+    let height = grid.height();
+    let cells = grid.cells();
+    let mut count = 0usize;
+    for cy in 0..height {
+        let row = cy * width;
+        for cx in 0..width {
+            if cells[row + cx] != Cell::Blocked {
+                continue;
+            }
+            if cx == 0 || cells[row + cx - 1] == Cell::Open {
+                count += 1;
+            }
+            if cx + 1 == width || cells[row + cx + 1] == Cell::Open {
+                count += 1;
+            }
+            if cy == 0 || cells[row - width + cx] == Cell::Open {
+                count += 1;
+            }
+            if cy + 1 == height || cells[row + width + cx] == Cell::Open {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
 /// Tests line of sight for the exact oracle and prepared graph.
 ///
 /// After snapping both endpoints to in-bounds vertices, a segment may follow
@@ -268,11 +299,53 @@ pub(crate) fn vertex_segment_is_legal(grid: &Grid, start: Point2, end: Point2) -
         return true;
     }
 
-    if segment_crosses_blocked_interior(grid, start, end) {
-        return false;
+    let (top, bottom) = if start.y < end.y {
+        (start, end)
+    } else {
+        (end, start)
+    };
+    let width = grid.width();
+    let cells = grid.cells();
+    if grid.cell_count() <= i32::MAX as usize {
+        for (cy, columns, vertex) in crossed_rows(top, bottom) {
+            if let Some(vx) = vertex {
+                let row_above = (cy as usize - 1) * width;
+                let row_below = cy as usize * width;
+                let vx_u = vx as usize;
+                let nw = cells[row_above + vx_u - 1] == Cell::Blocked;
+                let ne = cells[row_above + vx_u] == Cell::Blocked;
+                let sw = cells[row_below + vx_u - 1] == Cell::Blocked;
+                let se = cells[row_below + vx_u] == Cell::Blocked;
+                if (nw && se) || (ne && sw) {
+                    return false;
+                }
+            }
+            let row_base = cy as usize * width;
+            for cx in columns {
+                if cells[row_base + cx as usize] == Cell::Blocked {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
-    !segment_has_interior_pinch_violation(grid, start, end)
+    let skip_clip = grid.cell_count() as u64 <= (0.25 / CLIP_EPS) as u64;
+    for (cy, columns, vertex) in crossed_rows(top, bottom) {
+        if let Some(vx) = vertex
+            && quadrant_occupancy(grid, vx, cy).has_forbidden_pinch_mask()
+        {
+            return false;
+        }
+        for cx in columns {
+            if cell_is_blocked(grid, cx, cy)
+                && (skip_clip || segment_intersects_open_cell_interior(start, end, cx, cy))
+            {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// Independent DDA predicate behind [`crate::has_line_of_sight`] and the sampling oracle.
@@ -309,39 +382,41 @@ pub(crate) fn sampling_vertex_segment_is_legal(grid: &Grid, start: Point2, end: 
 
     let dx = end.x as i32 - start.x as i32;
     let dy = end.y as i32 - start.y as i32;
-    let (sx, sy) = (dx.signum(), dy.signum());
+    let sx = if dx > 0 { 1i32 } else { -1i32 };
+    let width = grid.width();
+    let step_x = if dx > 0 { 1usize } else { usize::MAX };
+    let step_y = if dy > 0 { width } else { width.wrapping_neg() };
     // Begin inside the first crossed cell, skipping any time-zero step.
     let mut x = start.x as i32 - i32::from(dx < 0);
-    let mut y = start.y as i32 - i32::from(dy < 0);
+    let y = start.y as i32 - i32::from(dy < 0);
     let last_x = end.x as i32 - i32::from(dx > 0);
     let (dx, dy) = (dx.abs(), dy.abs());
+    let cells = grid.cells();
+    let mut idx = (y as usize) * width + (x as usize);
     // Compare boundary times scaled by dx * dy. A tie is a vertex,
     // and the only tie in the last column is the endpoint itself.
     let mut error = dy - dx;
-    while grid.is_walkable(Point::new(x as usize, y as usize)) {
-        match error.cmp(&0) {
-            std::cmp::Ordering::Less => {
-                x += sx;
-                error += dy;
+    while cells[idx] == Cell::Open {
+        if error < 0 {
+            x += sx;
+            idx = idx.wrapping_add(step_x);
+            error += dy;
+        } else if error > 0 {
+            idx = idx.wrapping_add(step_y);
+            error -= dx;
+        } else {
+            if x == last_x {
+                return true;
             }
-            std::cmp::Ordering::Greater => {
-                y += sy;
-                error -= dx;
+            // Only the two side cells can pinch an otherwise open ray.
+            if cells[idx.wrapping_add(step_x)] == Cell::Blocked
+                && cells[idx.wrapping_add(step_y)] == Cell::Blocked
+            {
+                return false;
             }
-            std::cmp::Ordering::Equal => {
-                if x == last_x {
-                    return true;
-                }
-                // Only the two side cells can pinch an otherwise open ray.
-                if !grid.is_walkable(Point::new((x + sx) as usize, y as usize))
-                    && !grid.is_walkable(Point::new(x as usize, (y + sy) as usize))
-                {
-                    return false;
-                }
-                x += sx;
-                y += sy;
-                error = dy - dx;
-            }
+            x += sx;
+            idx = idx.wrapping_add(step_x).wrapping_add(step_y);
+            error = dy - dx;
         }
     }
     false
@@ -411,18 +486,26 @@ fn crossed_rows(
     top: Point2,
     bottom: Point2,
 ) -> impl Iterator<Item = (i32, std::ops::Range<i32>, Option<i32>)> {
-    // A row exits where the next enters. Keep the floor and ceiling of
-    // that crossing together, so corner hits stay exact with one division.
+    // A row exits where the next enters. Advance quotient and remainder directly
+    // so each row step avoids integer division while matching exact floor/ceil.
     let dy = bottom.y as i64 - top.y as i64;
     let dx = bottom.x as i64 - top.x as i64;
-    let mut x = top.x as i64 * dy;
+    let step_q = dx.div_euclid(dy);
+    let step_r = dx.rem_euclid(dy);
+    let mut quot = top.x as i64;
+    let mut rem = 0i64;
     let mut floor = top.x as i32;
     let mut ceil = floor;
     (top.y as i32..bottom.y as i32).map(move |cy| {
         let vertex = (cy != top.y as i32 && floor == ceil).then_some(floor);
-        x += dx;
-        let next_floor = (x / dy).min(i32::MAX as i64) as i32;
-        let next_ceil = next_floor.saturating_add(i32::from(x % dy != 0));
+        quot += step_q;
+        rem += step_r;
+        if rem >= dy {
+            quot += 1;
+            rem -= dy;
+        }
+        let next_floor = quot.min(i32::MAX as i64) as i32;
+        let next_ceil = next_floor.saturating_add(i32::from(rem != 0));
         let (min_cx, max_cx) = if dx > 0 {
             (floor, next_ceil)
         } else {
@@ -434,89 +517,607 @@ fn crossed_rows(
     })
 }
 
-fn segment_crosses_blocked_interior(grid: &Grid, start: Point2, end: Point2) -> bool {
-    let (top, bottom) = if start.y < end.y {
-        (start, end)
+/// Fixed-width bitword (`u64` or `u128`) backing exact integer shadowcasting
+/// and column-aligned visibility bitmasks.
+pub(crate) trait BitWord:
+    Copy
+    + Eq
+    + std::ops::BitAnd<Output = Self>
+    + std::ops::BitOr<Output = Self>
+    + std::ops::BitOrAssign
+    + std::ops::BitAndAssign
+    + std::ops::BitXor<Output = Self>
+    + std::ops::Not<Output = Self>
+    + std::ops::Shl<usize, Output = Self>
+    + std::ops::Shr<usize, Output = Self>
+{
+    const BITS: usize;
+    const ZERO: Self;
+    const ONE: Self;
+
+    fn trailing_zeros(self) -> usize;
+    fn trailing_ones(self) -> usize;
+    fn count_ones(self) -> usize;
+    fn clear_lowest_bit(self) -> Self;
+    fn reverse_bits(self) -> Self;
+    fn low_mask(count: usize) -> Self;
+    fn for_each_bit(self, f: impl FnMut(usize));
+
+    #[inline(always)]
+    fn range_mask(lo: usize, hi: usize) -> Self {
+        Self::low_mask(hi - lo + 1) << lo
+    }
+}
+
+impl BitWord for u64 {
+    const BITS: usize = 64;
+    const ZERO: Self = 0;
+    const ONE: Self = 1;
+
+    #[inline(always)]
+    fn trailing_zeros(self) -> usize {
+        u64::trailing_zeros(self) as usize
+    }
+
+    #[inline(always)]
+    fn trailing_ones(self) -> usize {
+        u64::trailing_ones(self) as usize
+    }
+
+    #[inline(always)]
+    fn count_ones(self) -> usize {
+        u64::count_ones(self) as usize
+    }
+
+    #[inline(always)]
+    fn clear_lowest_bit(self) -> Self {
+        self & (self - 1)
+    }
+
+    #[inline(always)]
+    fn reverse_bits(self) -> Self {
+        u64::reverse_bits(self)
+    }
+
+    #[inline(always)]
+    fn low_mask(count: usize) -> Self {
+        if count >= 64 {
+            u64::MAX
+        } else {
+            (1u64 << count) - 1
+        }
+    }
+
+    #[inline(always)]
+    fn for_each_bit(mut self, mut f: impl FnMut(usize)) {
+        while self != 0 {
+            let bit = u64::trailing_zeros(self) as usize;
+            self &= self - 1;
+            f(bit);
+        }
+    }
+}
+
+impl BitWord for u128 {
+    const BITS: usize = 128;
+    const ZERO: Self = 0;
+    const ONE: Self = 1;
+
+    #[inline(always)]
+    fn trailing_zeros(self) -> usize {
+        u128::trailing_zeros(self) as usize
+    }
+
+    #[inline(always)]
+    fn trailing_ones(self) -> usize {
+        u128::trailing_ones(self) as usize
+    }
+
+    #[inline(always)]
+    fn count_ones(self) -> usize {
+        u128::count_ones(self) as usize
+    }
+
+    #[inline(always)]
+    fn clear_lowest_bit(self) -> Self {
+        self & (self - 1)
+    }
+
+    #[inline(always)]
+    fn reverse_bits(self) -> Self {
+        u128::reverse_bits(self)
+    }
+
+    #[inline(always)]
+    fn low_mask(count: usize) -> Self {
+        if count >= 128 {
+            u128::MAX
+        } else {
+            (1u128 << count) - 1
+        }
+    }
+
+    #[inline(always)]
+    fn for_each_bit(self, mut f: impl FnMut(usize)) {
+        let mut lo = self as u64;
+        while lo != 0 {
+            let bit = lo.trailing_zeros() as usize;
+            lo &= lo - 1;
+            f(bit);
+        }
+        let mut hi = (self >> 64) as u64;
+        while hi != 0 {
+            let bit = 64 + hi.trailing_zeros() as usize;
+            hi &= hi - 1;
+            f(bit);
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ShadowCone {
+    dx: u32,
+    lo_n: u32,
+    lo_d: u32,
+    hi_n: u32,
+    hi_d: u32, // 0 represents +infinity
+    lo_incl: bool,
+    hi_incl: bool,
+}
+
+#[inline(always)]
+fn cmp_frac(an: u32, ad: u32, bn: u32, bd: u32) -> std::cmp::Ordering {
+    if ad == 0 {
+        if bd == 0 {
+            std::cmp::Ordering::Equal
+        } else {
+            std::cmp::Ordering::Greater
+        }
+    } else if bd == 0 {
+        std::cmp::Ordering::Less
     } else {
-        (end, start)
+        (an * bd).cmp(&(bn * ad))
+    }
+}
+
+#[inline(always)]
+fn compute_dy_min(lo_n: u32, lo_d: u32, lo_incl: bool, dx_u: u32) -> usize {
+    if lo_n == 0 {
+        return 1;
+    }
+    let prod = lo_n * dx_u;
+    let q = (prod / lo_d) as usize;
+    let rem = prod % lo_d;
+    let v = if lo_incl {
+        if rem == 0 { q } else { q + 1 }
+    } else {
+        q + 1
     };
-    for (cy, columns, _) in crossed_rows(top, bottom) {
-        for cx in columns {
-            if !cell_is_blocked(grid, cx, cy) {
+    v.max(1)
+}
+
+/// Exact integer-slope shadowcast for one strict quadrant (`dx >= 1, dy >= 1`).
+///
+/// `blocked_cols[cx]` shifted right by `y_shift` has bit `r` (`0 <= r < max_dy`)
+/// set iff the cell at local coordinates `(cx, r)` is blocked. Calls
+/// `emit(dx, dy_lo, dy_hi)` for each contiguous visible vertical vertex range
+/// at column `dx`. Bit-exact with [`vertex_segment_is_legal`], including
+/// diagonal pinches.
+#[inline]
+fn shadowcast_quadrant<W: BitWord>(
+    blocked_cols: &[W],
+    y_shift: usize,
+    max_dx: usize,
+    max_dy: usize,
+    stack: &mut Vec<ShadowCone>,
+    mut emit: impl FnMut(usize, usize, usize),
+) {
+    if max_dx == 0 || max_dy == 0 {
+        return;
+    }
+    if ((blocked_cols[0] >> y_shift) & W::ONE) != W::ZERO {
+        return;
+    }
+    stack.clear();
+    stack.push(ShadowCone {
+        dx: 1,
+        lo_n: 0,
+        lo_d: 1,
+        hi_n: 1,
+        hi_d: 0,
+        lo_incl: false,
+        hi_incl: false,
+    });
+
+    let max_dx_u = max_dx as u32;
+    while let Some(mut cone) = stack.pop() {
+        while cone.dx <= max_dx_u {
+            let dx_u = cone.dx;
+            let dx = dx_u as usize;
+            let cx_u = dx_u - 1;
+            let cx = cx_u as usize;
+
+            let r_min = if cx_u == 0 || cone.lo_n == 0 {
+                0usize
+            } else {
+                let prod = cone.lo_n * cx_u;
+                let q = (prod / cone.lo_d) as usize;
+                if cone.lo_incl && prod % cone.lo_d == 0 && q > 0 {
+                    q - 1
+                } else {
+                    q
+                }
+            };
+            if r_min >= max_dy {
+                break;
+            }
+            let (r_max, hi_dy_max) = if let Some(q_u32) = (cone.hi_n * dx_u).checked_div(cone.hi_d)
+            {
+                let q = q_u32 as usize;
+                let rem = (cone.hi_n * dx_u) % cone.hi_d;
+                let ceil_m1 = if rem == 0 {
+                    if q == 0 {
+                        break;
+                    }
+                    q - 1
+                } else {
+                    q
+                };
+                let dy_max = if cone.hi_incl {
+                    q
+                } else if rem == 0 {
+                    q.saturating_sub(1)
+                } else {
+                    q
+                };
+                (ceil_m1.min(max_dy - 1), dy_max.min(max_dy))
+            } else {
+                (max_dy - 1, max_dy)
+            };
+            if r_min > r_max {
+                break;
+            }
+
+            let col_mask = blocked_cols[cx] >> y_shift;
+            let hits = col_mask & W::range_mask(r_min, r_max);
+
+            if hits == W::ZERO {
+                let dy_min = compute_dy_min(cone.lo_n, cone.lo_d, cone.lo_incl, dx_u);
+                if dy_min <= hi_dy_max {
+                    emit(dx, dy_min, hi_dy_max);
+                }
+                cone.dx = dx_u + 1;
                 continue;
             }
-            // Every enumerated cell has a positive crossing. Integer endpoints
-            // put its duration at least 1 / |dx * dy| >= 1 / cell_count.
-            // Clipping trims EPS at both ends, requires another EPS inside,
-            // and needs margin for rounding. Only huge grids need that check.
-            if grid.cell_count() as u64 <= (0.25 / CLIP_EPS) as u64
-                || segment_intersects_open_cell_interior(start, end, cx, cy)
-            {
-                return true;
-            }
-        }
-    }
-    false
-}
 
-/// Blocked-cell and pinch masks for testing vertically translated rays together.
-/// Each column fits in one word on grids up to 64 × 64 cells.
-pub(crate) struct VisibilityColumns {
-    blocked: Vec<u64>,
-    pinched: Vec<u64>,
-}
+            let prev_col = if cx > 0 {
+                blocked_cols[cx - 1] >> y_shift
+            } else {
+                W::ZERO
+            };
+            let mut rem_hits = hits;
+            let mut cur_lo_n = cone.lo_n;
+            let mut cur_lo_d = cone.lo_d;
+            let mut cur_lo_incl = cone.lo_incl;
+            let mut cur_alive = true;
 
-impl VisibilityColumns {
-    pub(crate) fn new(grid: &Grid) -> Option<Self> {
-        if grid.width().max(grid.height()) > u64::BITS as usize {
-            return None;
-        }
-        let mut blocked = vec![0; grid.width()];
-        let mut pinched = vec![0; grid.width()];
-        for x in 0..grid.width() {
-            for y in 0..grid.height() {
-                if cell_is_blocked(grid, x as i32, y as i32) {
-                    blocked[x] |= 1 << y;
+            while rem_hits != W::ZERO && cur_alive {
+                let r0 = rem_hits.trailing_zeros();
+                let run_len = (col_mask >> r0).trailing_ones();
+                let r1 = (r0 + run_len - 1).min(max_dy - 1);
+                if r1 + 1 >= W::BITS {
+                    rem_hits = W::ZERO;
+                } else {
+                    rem_hits &= !W::low_mask(r1 + 1);
                 }
-                if quadrant_occupancy(grid, x as i32, y as i32).has_forbidden_pinch_mask() {
-                    pinched[x] |= 1 << y;
+
+                let b_lo_n = r0 as u32;
+                let b_lo_d = dx_u;
+                let cmp_lo = cmp_frac(cur_lo_n, cur_lo_d, b_lo_n, b_lo_d);
+                if cmp_lo == std::cmp::Ordering::Less
+                    || (cmp_lo == std::cmp::Ordering::Equal && cur_lo_incl)
+                {
+                    let (sub_hi_n, sub_hi_d, sub_hi_incl, dy_max) =
+                        match cmp_frac(b_lo_n, b_lo_d, cone.hi_n, cone.hi_d) {
+                            std::cmp::Ordering::Less => (b_lo_n, b_lo_d, true, r0.min(max_dy)),
+                            std::cmp::Ordering::Equal => (b_lo_n, b_lo_d, cone.hi_incl, hi_dy_max),
+                            std::cmp::Ordering::Greater => {
+                                (cone.hi_n, cone.hi_d, cone.hi_incl, hi_dy_max)
+                            }
+                        };
+                    let dy_min = compute_dy_min(cur_lo_n, cur_lo_d, cur_lo_incl, dx_u);
+                    if dy_min <= dy_max {
+                        emit(dx, dy_min, dy_max);
+                    }
+                    if dx_u < max_dx_u {
+                        stack.push(ShadowCone {
+                            dx: dx_u + 1,
+                            lo_n: cur_lo_n,
+                            lo_d: cur_lo_d,
+                            hi_n: sub_hi_n,
+                            hi_d: sub_hi_d,
+                            lo_incl: cur_lo_incl,
+                            hi_incl: sub_hi_incl,
+                        });
+                    }
+                }
+
+                if cx_u == 0 {
+                    cur_alive = false;
+                } else {
+                    let b_hi_n = (r1 + 1) as u32;
+                    let b_hi_d = cx_u;
+                    let pinched_top =
+                        (r1 + 1) < max_dy && ((prev_col >> (r1 + 1)) & W::ONE) != W::ZERO;
+                    let new_incl = !pinched_top;
+                    match cmp_frac(b_hi_n, b_hi_d, cur_lo_n, cur_lo_d) {
+                        std::cmp::Ordering::Greater => {
+                            cur_lo_n = b_hi_n;
+                            cur_lo_d = b_hi_d;
+                            cur_lo_incl = new_incl;
+                        }
+                        std::cmp::Ordering::Equal => {
+                            cur_lo_incl = cur_lo_incl && new_incl;
+                        }
+                        std::cmp::Ordering::Less => {}
+                    }
+                    match cmp_frac(cur_lo_n, cur_lo_d, cone.hi_n, cone.hi_d) {
+                        std::cmp::Ordering::Greater => cur_alive = false,
+                        std::cmp::Ordering::Equal if !(cur_lo_incl && cone.hi_incl) => {
+                            cur_alive = false;
+                        }
+                        _ => {}
+                    }
                 }
             }
-        }
-        Some(Self { blocked, pinched })
-    }
 
-    /// Filters candidate upper endpoint rows for both slopes (`left < right`, `dy > 0`).
-    /// Bit `y` starts at `(left, y)` in the first result and `(right, y)` in the second.
-    pub(crate) fn visible_starts(
-        &self,
-        left: usize,
-        right: usize,
-        dy: usize,
-        starts: u64,
-    ) -> (u64, u64) {
-        let top = Point2::new(left as f64, 0.0);
-        let bottom = Point2::new(right as f64, dy as f64);
-        let (mut down, mut up) = (starts, starts);
-        for (row, columns, vertex) in crossed_rows(top, bottom) {
-            let y = row as usize;
-            for x in columns {
-                let cells = self.blocked[x as usize];
-                // Reflection maps cell row y to dy - 1 - y, but a vertex
-                // lies on a row boundary and reflects to dy - y.
-                down &= !(cells >> y);
-                up &= !(cells >> (dy - 1 - y));
-            }
-            if let Some(x) = vertex {
-                let pinches = self.pinched[x as usize];
-                down &= !(pinches >> y);
-                up &= !(pinches >> (dy - y));
-            }
-            if down | up == 0 {
+            if cur_alive {
+                let dy_min = compute_dy_min(cur_lo_n, cur_lo_d, cur_lo_incl, dx_u);
+                if dy_min <= hi_dy_max {
+                    emit(dx, dy_min, hi_dy_max);
+                }
+                cone.lo_n = cur_lo_n;
+                cone.lo_d = cur_lo_d;
+                cone.lo_incl = cur_lo_incl;
+                cone.dx = dx_u + 1;
+            } else {
                 break;
             }
         }
-        (down, up)
+    }
+}
+
+/// Returns a 4-bit occupancy mask `(nw | (ne << 1) | (sw << 2) | (se << 3))`
+/// for grid vertex `(x, y)` from column-packed `blocked_fwd` using
+/// out-of-bounds-as-open semantics.
+#[inline(always)]
+pub(crate) fn quadrant_mask_from_cols<W: BitWord>(
+    blocked_fwd: &[W],
+    width: usize,
+    height: usize,
+    x: usize,
+    y: usize,
+) -> u8 {
+    let mut m = 0u8;
+    if x > 0 {
+        let left = blocked_fwd[x - 1];
+        if y > 0 && ((left >> (y - 1)) & W::ONE) != W::ZERO {
+            m |= 1; // NW
+        }
+        if y < height && ((left >> y) & W::ONE) != W::ZERO {
+            m |= 4; // SW
+        }
+    }
+    if x < width {
+        let right = blocked_fwd[x];
+        if y > 0 && ((right >> (y - 1)) & W::ONE) != W::ZERO {
+            m |= 2; // NE
+        }
+        if y < height && ((right >> y) & W::ONE) != W::ZERO {
+            m |= 8; // SE
+        }
+    }
+    m
+}
+
+/// Column-packed blocked-cell masks for O(visible + boundary) per-vertex exact
+/// shadowcasting in all four quadrants.
+pub(crate) struct ShadowcastColumns<W: BitWord> {
+    width: usize,
+    height: usize,
+    all_y_mask: W,
+    blocked_fwd: Vec<W>,
+    blocked_yrev: Vec<W>,
+    blocked_xrev: Vec<W>,
+    blocked_xyrev: Vec<W>,
+}
+
+impl<W: BitWord> ShadowcastColumns<W> {
+    fn from_grid(grid: &Grid) -> Self {
+        let width = grid.width();
+        let height = grid.height();
+        let cells = grid.cells();
+        let mut blocked_fwd = vec![W::ZERO; width];
+        for (y, row) in cells.chunks_exact(width).enumerate() {
+            let bit = W::ONE << y;
+            for (x, &cell) in row.iter().enumerate() {
+                if cell == Cell::Blocked {
+                    blocked_fwd[x] |= bit;
+                }
+            }
+        }
+        let rev_shift = W::BITS - height;
+        let blocked_yrev: Vec<W> = blocked_fwd
+            .iter()
+            .map(|&col| col.reverse_bits() >> rev_shift)
+            .collect();
+        let mut blocked_xrev = blocked_fwd.clone();
+        blocked_xrev.reverse();
+        let mut blocked_xyrev = blocked_yrev.clone();
+        blocked_xyrev.reverse();
+        Self {
+            width,
+            height,
+            all_y_mask: W::low_mask(height + 1),
+            blocked_fwd,
+            blocked_yrev,
+            blocked_xrev,
+            blocked_xyrev,
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn all_y_mask(&self) -> W {
+        self.all_y_mask
+    }
+
+    #[inline]
+    pub(crate) fn blocked_fwd(&self) -> &[W] {
+        &self.blocked_fwd
+    }
+
+    /// Computes per-column bitmasks of vertices that touch at least one blocked
+    /// incident cell (`blocked_count >= 1`). Vertices outside this mask have
+    /// all incident cells open and can never be a necessary turn on a shortest path.
+    pub(crate) fn non_open_cols(&self) -> Vec<W> {
+        let mut out = vec![W::ZERO; self.width + 1];
+        for (x, slot) in out.iter_mut().enumerate() {
+            let left = if x > 0 {
+                self.blocked_fwd[x - 1]
+            } else {
+                W::ZERO
+            };
+            let right = if x < self.width {
+                self.blocked_fwd[x]
+            } else {
+                W::ZERO
+            };
+            let adj = left | right;
+            *slot = (adj | (adj << 1)) & self.all_y_mask;
+        }
+        out
+    }
+
+    /// Populates `row[bx_lo..=bx_hi]` with the exact visibility bitmask from
+    /// vertex `(ux, uy)` (excluding self). Only vertices within column range
+    /// `bx_lo..=bx_hi` and vertical offset `<= max_dy_reach` are guaranteed
+    /// populated; columns outside `[bx_lo, bx_hi]` are untouched.
+    #[allow(clippy::too_many_arguments)]
+    #[inline]
+    pub(crate) fn fill_visibility_row(
+        &self,
+        ux: usize,
+        uy: usize,
+        bx_lo: usize,
+        bx_hi: usize,
+        max_dy_reach: usize,
+        stack: &mut Vec<ShadowCone>,
+        row: &mut [W],
+    ) {
+        let y_bit = W::ONE << uy;
+        for slot in &mut row[bx_lo..=bx_hi] {
+            *slot = y_bit;
+        }
+        if bx_lo <= ux && ux <= bx_hi {
+            row[ux] = self.all_y_mask ^ y_bit;
+        }
+
+        let max_dx_right = bx_hi.saturating_sub(ux);
+        let max_dx_left = ux.saturating_sub(bx_lo);
+        let max_dy_down = (self.height - uy).min(max_dy_reach);
+        let max_dy_up = uy.min(max_dy_reach);
+
+        if max_dx_right > 0 {
+            if max_dy_down > 0 {
+                shadowcast_quadrant(
+                    &self.blocked_fwd[ux..],
+                    uy,
+                    max_dx_right,
+                    max_dy_down,
+                    stack,
+                    |dx, dy0, dy1| {
+                        let bx = ux + dx;
+                        if bx >= bx_lo {
+                            row[bx] |= W::range_mask(uy + dy0, uy + dy1);
+                        }
+                    },
+                );
+            }
+            if max_dy_up > 0 {
+                shadowcast_quadrant(
+                    &self.blocked_yrev[ux..],
+                    self.height - uy,
+                    max_dx_right,
+                    max_dy_up,
+                    stack,
+                    |dx, dy0, dy1| {
+                        let bx = ux + dx;
+                        if bx >= bx_lo {
+                            row[bx] |= W::range_mask(uy - dy1, uy - dy0);
+                        }
+                    },
+                );
+            }
+        }
+
+        if max_dx_left > 0 {
+            let xrev_start = self.width - ux;
+            if max_dy_down > 0 {
+                shadowcast_quadrant(
+                    &self.blocked_xrev[xrev_start..],
+                    uy,
+                    max_dx_left,
+                    max_dy_down,
+                    stack,
+                    |dx, dy0, dy1| {
+                        let bx = ux - dx;
+                        if bx <= bx_hi {
+                            row[bx] |= W::range_mask(uy + dy0, uy + dy1);
+                        }
+                    },
+                );
+            }
+            if max_dy_up > 0 {
+                shadowcast_quadrant(
+                    &self.blocked_xyrev[xrev_start..],
+                    self.height - uy,
+                    max_dx_left,
+                    max_dy_up,
+                    stack,
+                    |dx, dy0, dy1| {
+                        let bx = ux - dx;
+                        if bx <= bx_hi {
+                            row[bx] |= W::range_mask(uy - dy1, uy - dy0);
+                        }
+                    },
+                );
+            }
+        }
+    }
+}
+
+/// Exact per-vertex shadowcaster for grids with `height < 64` (`u64`) or
+/// `height < 128` (`u128`), where every vertex column (`height + 1` vertices)
+/// fits in one machine word.
+pub(crate) enum ShadowcastGrid {
+    U64(ShadowcastColumns<u64>),
+    U128(ShadowcastColumns<u128>),
+}
+
+impl ShadowcastGrid {
+    pub(crate) fn new(grid: &Grid) -> Option<Self> {
+        let width = grid.width();
+        let height = grid.height();
+        if width > 1_000_000 {
+            return None;
+        }
+        if height < u64::BITS as usize {
+            Some(Self::U64(ShadowcastColumns::from_grid(grid)))
+        } else if height < u128::BITS as usize {
+            Some(Self::U128(ShadowcastColumns::from_grid(grid)))
+        } else {
+            None
+        }
     }
 }
 
@@ -582,18 +1183,6 @@ fn clip_segment_to_open_rectangle(
 
 fn point_in_open_rectangle(point: Point2, min_x: f64, min_y: f64, max_x: f64, max_y: f64) -> bool {
     point.x > min_x && point.x < max_x && point.y > min_y && point.y < max_y
-}
-
-fn segment_has_interior_pinch_violation(grid: &Grid, start: Point2, end: Point2) -> bool {
-    let (x, y) = (start.x as i32, start.y as i32);
-    let dx = end.x as i32 - x;
-    let dy = end.y as i32 - y;
-    let gcd = gcd_i32(dx.abs(), dy.abs());
-    if gcd <= 1 || dx == 0 || dy == 0 {
-        return false;
-    }
-    let (sx, sy) = (dx / gcd, dy / gcd);
-    (1..gcd).any(|i| quadrant_occupancy(grid, x + i * sx, y + i * sy).has_forbidden_pinch_mask())
 }
 
 fn reference_quadrant_cell_is_blocked(grid: &Grid, cx: i32, cy: i32) -> bool {

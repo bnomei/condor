@@ -9,10 +9,10 @@ use crate::{
     Grid,
     algorithms::any_angle_visibility_graph_kernel::{
         DijkstraSearchStats, VisibilityGraphBuildStats, VisibilityGraphCsr, build_corner_csr,
-        elide_collinear_points, path_endpoints_match_request, reconstruct_path, run_dijkstra,
+        elide_collinear_points, path_endpoints_match_request, reconstruct_path, run_dijkstra_csr,
     },
     any_angle::geometry::{
-        approximately_equal, canonicalize_grid_vertex, extract_boundary_edges, is_endpoint_valid,
+        approximately_equal, canonicalize_grid_vertex, count_boundary_edges, is_endpoint_valid,
         retained_visibility_vertices, segment_is_legal, validated_any_angle_path,
     },
     any_angle::{
@@ -156,7 +156,7 @@ impl PreparedAnyAngleGrid {
     /// out-of-bounds endpoints. A completed search without a route returns
     /// [`SearchOutcome::NoPath`].
     pub fn search(&self, request: AnyAngleSearchRequest) -> AnyAngleSearchResult {
-        self.search_with_diagnostics(request).0
+        self.search_impl(request, false).0
     }
 
     /// Runs [`Self::search`] with separate counters for direct visibility and
@@ -164,6 +164,14 @@ impl PreparedAnyAngleGrid {
     pub fn search_with_diagnostics(
         &self,
         request: AnyAngleSearchRequest,
+    ) -> (AnyAngleSearchResult, PreparedAnyAngleQueryDiagnostics) {
+        self.search_impl(request, true)
+    }
+
+    fn search_impl(
+        &self,
+        request: AnyAngleSearchRequest,
+        track_stale: bool,
     ) -> (AnyAngleSearchResult, PreparedAnyAngleQueryDiagnostics) {
         let Some(start) = canonicalize_grid_vertex(request.start) else {
             return (
@@ -248,13 +256,14 @@ impl PreparedAnyAngleGrid {
 
         let mut search_stats = DijkstraSearchStats::default();
         let watch = crate::search::BudgetWatch::start(request.budget);
-        let search = match run_dijkstra(
+        let search = match run_dijkstra_csr(
+            &self.csr,
             self.nodes.len(),
-            |node| self.csr.neighbors_of(node),
             start_index,
             goal_index,
             &mut search_stats,
             &watch,
+            track_stale,
         ) {
             Ok(outcome) => outcome,
             Err(reason) => {
@@ -310,7 +319,7 @@ impl PreparedAnyAngleGrid {
     }
 
     fn build(grid: &Grid) -> Result<Self, PreparedAnyAngleGridBuildError> {
-        let boundary_edges = extract_boundary_edges(grid).len();
+        let boundary_edges = count_boundary_edges(grid);
         let nodes = retained_visibility_vertices(grid);
         preflight_build_limits(nodes.len())?;
 
