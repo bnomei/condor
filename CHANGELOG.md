@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.1 · 2026-12-23
+
+Fixes navmesh and polygon routes that 0.7.0 could miss or lengthen. Update if
+you use either; existing calls need no changes.
+
+- **Navmesh:** TRA*, TA*, Channel Search and, rarely, prepared Polyanya could
+  miss or lengthen a route that runs along an edge shared by two cells. One-shot
+  `Polyanya` was not affected.
+- **Polygons:** next to obstacle edges shorter than one unit, `VisibilityGraph`
+  and `ContinuousShortestPathMap` could miss a route or add a corner when it ran
+  almost parallel to the edge. `TopologicalFractureSearch` was not affected.
+- API docs and source comments describe the solvers as they work since 0.7.0.
+
 ## 0.7.0 · 2026-12-23
 
 Most solvers run faster with the same API and routes. Any-angle, navmesh and

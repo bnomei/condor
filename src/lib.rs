@@ -53,7 +53,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! condor = { package = "condor-for-games", version = "0.7.0", default-features = false, features = ["grid"] }
+//! condor = { package = "condor-for-games", version = "0.7.1", default-features = false, features = ["grid"] }
 //! ```
 //!
 //! Omit the feature settings when you want Condor's complete curated surface;
