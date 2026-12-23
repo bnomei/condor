@@ -6,12 +6,15 @@
 //! Prefer [`super::astar::AStar`] as the general weighted default, or
 //! [`super::jps_plus::JpsPlusBuilder`] when a static map justifies preprocessing.
 
+use std::{cmp::Reverse, collections::BinaryHeap};
+
 use super::{astar::AStarFrontier, bfs::check_first_expansion, dijkstra::first_budget_check};
 use crate::{
     algorithms::jps_cardinal::{
-        Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
+        Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path,
+        reconstruct_jump_path_by, step,
     },
-    grid::Grid,
+    grid::{Cell, Grid},
     path::Path,
     point::Point,
     search::{Pathfinder, SearchRequest, SearchResult},
@@ -168,10 +171,48 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
     let check_at = first_budget_check(request.budget);
     let initial_heuristic = manhattan_distance(request.start, request.goal);
-    let mut frontier = AStarFrontier::new(start_index, initial_heuristic, grid.cell_count());
+    let count = grid.cell_count();
+    let cell_bits = usize::BITS - (count - 1).leading_zeros();
+    let max_compact_estimate = u64::MAX
+        .checked_shr(2 * cell_bits)
+        .unwrap_or(0)
+        .min((usize::MAX - 1) as u64) as usize;
+    if !TRACK_DIAGNOSTICS
+        && count <= u32::MAX as usize
+        && let Some(max_g) = (count as u64).checked_mul(grid.max_assigned_cost() as u64)
+        && max_g < (u32::MAX as u64)
+        && (max_g + (grid.width() + grid.height()) as u64) < (max_compact_estimate as u64)
+    {
+        let result = if grid.is_unit_cost() {
+            search_fast::<true>(
+                grid,
+                request,
+                start_index,
+                goal_index,
+                initial_heuristic,
+                check_at,
+                cell_bits,
+            )
+        } else {
+            search_fast::<false>(
+                grid,
+                request,
+                start_index,
+                goal_index,
+                initial_heuristic,
+                check_at,
+                cell_bits,
+            )
+        };
+        return SearchExecution {
+            result,
+            diagnostics,
+        };
+    }
+
+    let mut frontier = AStarFrontier::new(start_index, initial_heuristic, count);
     // Zero both tables together unless their combined size exceeds Vec's
     // single-allocation limit, which can happen on 32-bit targets.
-    let count = grid.cell_count();
     let (mut records, mut separate_parents);
     let (best_costs, parents) = if std::alloc::Layout::array::<[usize; 2]>(count).is_ok() {
         records = vec![0; count * 2];
@@ -318,6 +359,252 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     SearchExecution {
         result,
         diagnostics,
+    }
+}
+
+fn search_fast<const UNIT_COST: bool>(
+    grid: &Grid,
+    request: SearchRequest,
+    start_index: usize,
+    goal_index: usize,
+    initial_heuristic: usize,
+    check_at: usize,
+    cell_bits: u32,
+) -> SearchResult {
+    let width = grid.width();
+    let height = grid.height();
+    let cells = grid.cells();
+    let costs = grid.traversal_costs();
+    let goal_x = request.goal.x;
+    let goal_y = request.goal.y;
+    let shift1 = cell_bits;
+    let shift2 = 2 * cell_bits;
+    let mask = (1u64 << cell_bits) - 1;
+    let recip = if width >= 2 && width <= u32::MAX as usize {
+        (1u128 << 64).div_ceil(width as u128) as u64
+    } else {
+        0
+    };
+
+    let mut heap: BinaryHeap<Reverse<u64>> = BinaryHeap::new();
+    let mut pref_idx = start_index;
+    let mut pref_g = 0usize;
+    let mut pref_h = initial_heuristic;
+    let mut pref_f = initial_heuristic;
+
+    // Single 8-byte `(best_cost, parent)` slot per cell (zero-init via calloc).
+    let mut states = vec![(0u32, 0u32); grid.cell_count()];
+    let mut visited_nodes = 0usize;
+    let watch = crate::search::BudgetWatch::start(request.budget);
+
+    loop {
+        let (idx, g, h, f) = if pref_idx != usize::MAX {
+            let entry = (pref_idx, pref_g, pref_h, pref_f);
+            pref_idx = usize::MAX;
+            entry
+        } else if let Some(Reverse(key)) = heap.pop() {
+            let idx = (key & mask) as usize;
+            let h = ((key >> shift1) & mask) as usize;
+            let f = (key >> shift2) as usize;
+            (idx, f - h, h, f)
+        } else {
+            break;
+        };
+
+        let (best_cost, parent_u32) = states[idx];
+        if best_cost as usize != g {
+            continue;
+        }
+
+        visited_nodes += 1;
+        if idx == goal_index {
+            break;
+        }
+
+        if visited_nodes >= check_at
+            && let Err(reason) = watch.check(visited_nodes)
+        {
+            return Err(crate::search::budget_error(reason));
+        }
+
+        let skip_dir = if idx == start_index {
+            usize::MAX
+        } else {
+            let parent = parent_u32 as usize;
+            let horizontal = parent.abs_diff(idx) < width;
+            match (parent < idx, horizontal) {
+                (true, true) => 0,   // Left
+                (false, true) => 1,  // Right
+                (true, false) => 2,  // Up
+                (false, false) => 3, // Down
+            }
+        };
+
+        let (x, y) = if recip != 0 {
+            let y = ((u128::from(idx as u32) * u128::from(recip)) >> 64) as usize;
+            (idx - y * width, y)
+        } else if width == 1 {
+            (0, idx)
+        } else {
+            (idx % width, idx / width)
+        };
+
+        let mut stops = [(0usize, 0usize, 0usize, 0usize); 4];
+        let mut stop_count = 0usize;
+
+        let has_up = y > 0;
+        let has_down = y + 1 < height;
+        let has_left = x > 0;
+        let has_right = x + 1 < width;
+
+        // Direction::Left (slot 0)
+        if skip_dir != 0 && has_left {
+            let mut nidx = idx;
+            let mut nx = x;
+            let mut weight = 0usize;
+            while nx > 0 && cells[nidx - 1] == Cell::Open {
+                nidx -= 1;
+                nx -= 1;
+                if !UNIT_COST {
+                    weight += costs[nidx];
+                }
+                if nidx == goal_index
+                    || (has_up && cells[nidx - width] == Cell::Open)
+                    || (has_down && cells[nidx + width] == Cell::Open)
+                {
+                    break;
+                }
+            }
+            if nidx != idx {
+                let w = if UNIT_COST { x - nx } else { weight };
+                stops[stop_count] = (nidx, nx, y, w);
+                stop_count += 1;
+            }
+        }
+
+        // Direction::Right (slot 1)
+        if skip_dir != 1 && has_right {
+            let mut nidx = idx;
+            let mut nx = x;
+            let mut weight = 0usize;
+            while nx + 1 < width && cells[nidx + 1] == Cell::Open {
+                nidx += 1;
+                nx += 1;
+                if !UNIT_COST {
+                    weight += costs[nidx];
+                }
+                if nidx == goal_index
+                    || (has_up && cells[nidx - width] == Cell::Open)
+                    || (has_down && cells[nidx + width] == Cell::Open)
+                {
+                    break;
+                }
+            }
+            if nidx != idx {
+                let w = if UNIT_COST { nx - x } else { weight };
+                stops[stop_count] = (nidx, nx, y, w);
+                stop_count += 1;
+            }
+        }
+
+        // Direction::Up (slot 2)
+        if skip_dir != 2 && has_up {
+            let mut nidx = idx;
+            let mut ny = y;
+            let mut weight = 0usize;
+            while ny > 0 && cells[nidx - width] == Cell::Open {
+                nidx -= width;
+                ny -= 1;
+                if !UNIT_COST {
+                    weight += costs[nidx];
+                }
+                if nidx == goal_index
+                    || (has_left && cells[nidx - 1] == Cell::Open)
+                    || (has_right && cells[nidx + 1] == Cell::Open)
+                {
+                    break;
+                }
+            }
+            if nidx != idx {
+                let w = if UNIT_COST { y - ny } else { weight };
+                stops[stop_count] = (nidx, x, ny, w);
+                stop_count += 1;
+            }
+        }
+
+        // Direction::Down (slot 3)
+        if skip_dir != 3 && has_down {
+            let mut nidx = idx;
+            let mut ny = y;
+            let mut weight = 0usize;
+            while ny + 1 < height && cells[nidx + width] == Cell::Open {
+                nidx += width;
+                ny += 1;
+                if !UNIT_COST {
+                    weight += costs[nidx];
+                }
+                if nidx == goal_index
+                    || (has_left && cells[nidx - 1] == Cell::Open)
+                    || (has_right && cells[nidx + 1] == Cell::Open)
+                {
+                    break;
+                }
+            }
+            if nidx != idx {
+                let w = if UNIT_COST { ny - y } else { weight };
+                stops[stop_count] = (nidx, x, ny, w);
+                stop_count += 1;
+            }
+        }
+
+        for &(target_index, tx, ty, edge_weight) in &stops[..stop_count] {
+            let next_g = g + edge_weight;
+            let best = states[target_index].0 as usize;
+            if target_index == start_index || (best != 0 && next_g >= best) {
+                continue;
+            }
+            states[target_index] = (next_g as u32, idx as u32);
+            let next_h = tx.abs_diff(goal_x) + ty.abs_diff(goal_y);
+            let next_f = next_g + next_h;
+            let push_key = if next_f == f && next_h <= h {
+                if pref_idx == usize::MAX {
+                    pref_idx = target_index;
+                    pref_g = next_g;
+                    pref_h = next_h;
+                    pref_f = next_f;
+                    continue;
+                } else if (next_h, target_index) < (pref_h, pref_idx) {
+                    let old_key =
+                        ((pref_f as u64) << shift2) | ((pref_h as u64) << shift1) | pref_idx as u64;
+                    pref_idx = target_index;
+                    pref_g = next_g;
+                    pref_h = next_h;
+                    pref_f = next_f;
+                    old_key
+                } else {
+                    ((next_f as u64) << shift2) | ((next_h as u64) << shift1) | target_index as u64
+                }
+            } else {
+                ((next_f as u64) << shift2) | ((next_h as u64) << shift1) | target_index as u64
+            };
+            heap.push(Reverse(push_key));
+        }
+    }
+
+    let goal_cost = states[goal_index].0 as usize;
+    if goal_cost != 0 {
+        crate::search::found(
+            reconstruct_jump_path_by(
+                grid,
+                |i| states[i].1 as usize,
+                start_index,
+                goal_index,
+                goal_cost,
+            ),
+            visited_nodes,
+        )
+    } else {
+        crate::search::not_found(visited_nodes)
     }
 }
 

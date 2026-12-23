@@ -26,7 +26,7 @@ use std::{
 use super::bfs::{Parent, append_ancestors};
 use super::jps_cardinal::manhattan_distance;
 use crate::{
-    grid::Grid,
+    grid::{Cell, Grid},
     path::Path,
     point::Point,
     search::{BudgetWatch, Pathfinder, SearchRequest, SearchResult},
@@ -183,7 +183,44 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
     }
 
     let initial_heuristic = manhattan_distance(request.start, request.goal);
-    let mut frontier = AStarFrontier::new(start_index, initial_heuristic, grid.cell_count());
+    let cell_count = grid.cell_count();
+    let cell_bits = usize::BITS - (cell_count - 1).leading_zeros();
+    let max_compact_estimate = u64::MAX
+        .checked_shr(2 * cell_bits)
+        .unwrap_or(0)
+        .min((usize::MAX - 1) as u64) as usize;
+    if !TRACK_DIAGNOSTICS
+        && cell_count <= u32::MAX as usize
+        && let Some(max_g) = (cell_count as u64).checked_mul(grid.max_assigned_cost() as u64)
+        && max_g < ((1u64 << 29) - 2)
+        && (max_g + (grid.width() + grid.height()) as u64) < (max_compact_estimate as u64)
+    {
+        let result = if grid.is_unit_cost() {
+            search_fast::<true>(
+                grid,
+                request,
+                start_index,
+                goal_index,
+                initial_heuristic,
+                cell_bits,
+            )
+        } else {
+            search_fast::<false>(
+                grid,
+                request,
+                start_index,
+                goal_index,
+                initial_heuristic,
+                cell_bits,
+            )
+        };
+        return SearchExecution {
+            result,
+            diagnostics,
+        };
+    }
+
+    let mut frontier = AStarFrontier::new(start_index, initial_heuristic, cell_count);
     let mut best_costs = vec![0; grid.cell_count()];
     let mut parents = vec![Parent::Unseen; grid.cell_count()];
     parents[start_index] = Parent::Root;
@@ -585,6 +622,204 @@ impl Ord for FrontierEntry {
 impl PartialOrd for FrontierEntry {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
+    }
+}
+
+const TAG_ROOT: u32 = 1;
+const TAG_LEFT: u32 = 2;
+const TAG_RIGHT: u32 = 3;
+const TAG_UP: u32 = 4;
+const TAG_DOWN: u32 = 5;
+
+fn search_fast<const UNIT_COST: bool>(
+    grid: &Grid,
+    request: SearchRequest,
+    start_index: usize,
+    goal_index: usize,
+    initial_heuristic: usize,
+    cell_bits: u32,
+) -> SearchResult {
+    let width = grid.width();
+    let height = grid.height();
+    let cells = grid.cells();
+    let costs = grid.traversal_costs();
+    let goal_x = request.goal.x;
+    let goal_y = request.goal.y;
+    let shift1 = cell_bits;
+    let shift2 = 2 * cell_bits;
+    let mask = (1u64 << cell_bits) - 1;
+    let recip = if width >= 2 && width <= u32::MAX as usize {
+        (1u128 << 64).div_ceil(width as u128) as u64
+    } else {
+        0
+    };
+
+    let mut heap: BinaryHeap<Reverse<u64>> = BinaryHeap::new();
+    // Keep the preferred next pop unpacked to avoid bit-packing/unpacking on every
+    // monotonic step; `pref_idx == usize::MAX` marks the slot empty.
+    let mut pref_idx = start_index;
+    let mut pref_g = 0usize;
+    let mut pref_h = initial_heuristic;
+    let mut pref_f = initial_heuristic;
+
+    // Single 4-byte slot per cell (zero-initialized via calloc):
+    // `0` = unseen; `((cost + 1) << 3) | tag` otherwise (`tag` in 1..=5).
+    // `st.wrapping_sub(1)` maps `0 -> u32::MAX` (unseen) and keeps visited states
+    // below `((cost + 1) << 3) | 7`.
+    let mut states = vec![0u32; grid.cell_count()];
+    states[start_index] = (1 << 3) | TAG_ROOT;
+    let mut visited_nodes = 0usize;
+    let watch = BudgetWatch::start(request.budget);
+    let check_budget = watch.has_limits();
+
+    loop {
+        let (idx, g, h, f) = if pref_idx != usize::MAX {
+            let entry = (pref_idx, pref_g, pref_h, pref_f);
+            pref_idx = usize::MAX;
+            entry
+        } else if let Some(Reverse(key)) = heap.pop() {
+            let idx = (key & mask) as usize;
+            let h = ((key >> shift1) & mask) as usize;
+            let f = (key >> shift2) as usize;
+            (idx, f - h, h, f)
+        } else {
+            break;
+        };
+
+        if (states[idx] >> 3) as usize != g + 1 {
+            continue;
+        }
+
+        visited_nodes += 1;
+        if idx == goal_index {
+            let mut steps = Vec::with_capacity(initial_heuristic + 1);
+            steps.push(request.goal);
+            append_ancestors_packed(width, &states, goal_index, &mut steps);
+            steps.reverse();
+            return crate::search::found(
+                Path::from_steps_with_cost(steps, g).expect("path contains at least one point"),
+                visited_nodes,
+            );
+        }
+
+        if check_budget && let Err(reason) = watch.check(visited_nodes) {
+            return Err(crate::search::budget_error(reason));
+        }
+
+        let (x, y) = if recip != 0 {
+            let y = ((u128::from(idx as u32) * u128::from(recip)) >> 64) as usize;
+            (idx - y * width, y)
+        } else if width == 1 {
+            (0, idx)
+        } else {
+            (idx % width, idx / width)
+        };
+
+        let min_next = g + 1;
+        let min_next_key = (((min_next + 1) as u32) << 3) | 7;
+
+        // Preserve `ordered_neighbors4::<false>` order: right, left, down, up.
+        let neighbors = [
+            (
+                if x + 1 < width { idx + 1 } else { usize::MAX },
+                TAG_LEFT,
+                x < goal_x,
+            ),
+            (
+                if x > 0 { idx - 1 } else { usize::MAX },
+                TAG_RIGHT,
+                x > goal_x,
+            ),
+            (
+                if y + 1 < height {
+                    idx + width
+                } else {
+                    usize::MAX
+                },
+                TAG_UP,
+                y < goal_y,
+            ),
+            (
+                if y > 0 { idx - width } else { usize::MAX },
+                TAG_DOWN,
+                y > goal_y,
+            ),
+        ];
+
+        for (nidx, tag, closer) in neighbors {
+            let Some(&st) = states.get(nidx) else {
+                continue;
+            };
+            let st_adj = st.wrapping_sub(1);
+            if min_next_key >= st_adj {
+                continue;
+            }
+            if cells[nidx] != Cell::Open {
+                continue;
+            }
+            let next_g = if UNIT_COST {
+                min_next
+            } else {
+                let c = g + costs[nidx];
+                if ((((c + 1) as u32) << 3) | 7) >= st_adj {
+                    continue;
+                }
+                c
+            };
+            states[nidx] = (((next_g + 1) as u32) << 3) | tag;
+            let next_h = if closer { h - 1 } else { h + 1 };
+            let next_f = next_g + next_h;
+            let push_key = if next_f == f {
+                if pref_idx == usize::MAX {
+                    pref_idx = nidx;
+                    pref_g = next_g;
+                    pref_h = next_h;
+                    pref_f = next_f;
+                    continue;
+                } else if nidx < pref_idx {
+                    let old_key =
+                        ((pref_f as u64) << shift2) | ((pref_h as u64) << shift1) | pref_idx as u64;
+                    pref_idx = nidx;
+                    pref_g = next_g;
+                    pref_h = next_h;
+                    pref_f = next_f;
+                    old_key
+                } else {
+                    ((next_f as u64) << shift2) | ((next_h as u64) << shift1) | nidx as u64
+                }
+            } else {
+                ((next_f as u64) << shift2) | ((next_h as u64) << shift1) | nidx as u64
+            };
+            heap.push(Reverse(push_key));
+        }
+    }
+
+    crate::search::not_found(visited_nodes)
+}
+
+fn append_ancestors_packed(
+    width: usize,
+    states: &[u32],
+    mut current_index: usize,
+    steps: &mut Vec<Point>,
+) {
+    let mut point = *steps.last().expect("path starts at the goal");
+    loop {
+        let tag = states[current_index] & 7;
+        let (offset, dx, dy) = match tag {
+            TAG_ROOT => break,
+            TAG_LEFT => (-1isize, -1isize, 0isize),
+            TAG_RIGHT => (1, 1, 0),
+            TAG_UP => (-(width as isize), 0, -1),
+            TAG_DOWN => (width as isize, 0, 1),
+            _ => unreachable!("only discovered cells have a path"),
+        };
+        while (states[current_index] & 7) == tag {
+            current_index = current_index.wrapping_add_signed(offset);
+            point.x = point.x.wrapping_add_signed(dx);
+            point.y = point.y.wrapping_add_signed(dy);
+            steps.push(point);
+        }
     }
 }
 

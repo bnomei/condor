@@ -5,7 +5,7 @@
 //! graph and refine only the chosen hops into individual grid steps.
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::BinaryHeap;
 use std::num::NonZeroUsize;
 
 use super::{
@@ -137,8 +137,13 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             cluster_offsets.push(abstract_graph.entrances.len());
         }
         drop(ids);
-        let mut scratch = ClusterSearch::default();
+        let mut scratch = ClusterSearch {
+            cache_template: true,
+            ..ClusterSearch::default()
+        };
         let mut reachable = Vec::new();
+        let mut cluster_edges: Vec<Vec<AbstractEdge>> = Vec::new();
+        let mut component_rep: Vec<usize> = Vec::new();
         let mut full_perimeter = None;
         let mut open_clusters = Vec::new();
         let mut cost_count = 0;
@@ -149,10 +154,10 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
             }
             let x = (cluster / rows) * self.cluster_size;
             let y = (cluster % rows) * self.cluster_size;
-            let open = (y..(y + self.cluster_size).min(height)).all(|row| {
-                (x..(x + self.cluster_size).min(width))
-                    .all(|col| grid.is_walkable(Point::new(col, row)))
-            });
+            let x_end = (x + self.cluster_size).min(width);
+            let y_end = (y + self.cluster_size).min(height);
+            let open =
+                (y..y_end).all(|row| grid.row(row)[x..x_end].iter().all(|&c| c == Cell::Open));
             if open {
                 // A full square perimeter always has the same (x, y) order.
                 // Its Manhattan costs are independent of the cluster origin.
@@ -167,46 +172,78 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                 }
                 for &id in entrances {
                     abstract_graph.edges[id] = LocalEdges::Open {
-                        first: bounds[0],
-                        costs: row..row + count,
+                        first: bounds[0] as u32,
+                        cost_start: row as u32,
+                        count: count as u32,
                     };
                     row += count;
                 }
                 continue;
             }
+            let k = entrances.len();
+            if cluster_edges.len() < k {
+                cluster_edges.resize_with(k, Vec::new);
+            }
+            for slot in &mut cluster_edges[..k] {
+                slot.clear();
+            }
+            component_rep.clear();
+            component_rep.resize(k, UNSEEN);
+            let points = &abstract_graph.points;
             for (i, &from) in entrances.iter().enumerate() {
-                let points = &abstract_graph.points;
-                let mut edges = std::mem::take(abstract_graph.edges[from].stored_mut());
+                let mut edges = std::mem::take(&mut cluster_edges[i]);
                 let earlier = edges.len();
                 // The first member already found this whole component. Its
                 // list omits itself, so skip the prefix through `from`.
-                let mut later = &entrances[i + 1..];
-                if let Some(first) = edges.first()
-                    && let LocalEdges::Stored(group) = &abstract_graph.edges[first.to]
-                    && group.len() < entrances.len() - 1
-                {
+                let rep = component_rep[i];
+                if rep != UNSEEN && cluster_edges[rep].len() < k - 1 {
                     reachable.clear();
-                    reachable.extend(group[earlier..].iter().map(|edge| edge.to));
-                    later = &reachable;
+                    reachable.extend(cluster_edges[rep][earlier..].iter().map(|edge| edge.to));
+                    scratch.connect_cluster(
+                        grid,
+                        self.cluster_size,
+                        false,
+                        points[from],
+                        reachable.iter().map(|&j| (j, points[entrances[j]])),
+                        |edge| edges.push(edge),
+                    );
+                } else {
+                    scratch.connect_cluster(
+                        grid,
+                        self.cluster_size,
+                        false,
+                        points[from],
+                        (i + 1..k).map(|j| (j, points[entrances[j]])),
+                        |edge| edges.push(edge),
+                    );
                 }
-                scratch.connect_cluster(
-                    grid,
-                    self.cluster_size,
-                    false,
-                    points[from],
-                    later.iter().map(|&id| (id, points[id])),
-                    |edge| edges.push(edge),
-                );
                 // Reachable entrances form a clique. Its first completed list
                 // gives the exact degree even when walls split the cluster.
                 for edge in &edges[earlier..] {
-                    let reverse = abstract_graph.edges[edge.to].stored_mut();
-                    if reverse.is_empty() {
-                        reverse.reserve_exact(edges.len());
+                    let j = edge.to;
+                    if component_rep[j] == UNSEEN {
+                        component_rep[j] = i;
                     }
-                    reverse.push(AbstractEdge { to: from, ..*edge });
+                    let reverse = &mut cluster_edges[j];
+                    if reverse.is_empty() {
+                        reverse.reserve(edges.len());
+                    }
+                    reverse.push(AbstractEdge { to: i, ..*edge });
                 }
-                abstract_graph.edges[from] = LocalEdges::Stored(edges);
+                cluster_edges[i] = edges;
+            }
+            for (i, &from) in entrances.iter().enumerate() {
+                let start = abstract_graph.stored_to_cost.len() as u32;
+                for edge in &cluster_edges[i] {
+                    abstract_graph
+                        .stored_to_cost
+                        .push((entrances[edge.to] as u32, edge.cost as u32));
+                    abstract_graph
+                        .stored_path_end
+                        .push(edge.path_end.map_or(0, |v| v.get() as u32));
+                }
+                let end = abstract_graph.stored_to_cost.len() as u32;
+                abstract_graph.edges[from] = LocalEdges::Stored { start, end };
             }
         }
         abstract_graph.open_costs.reserve_exact(cost_count);
@@ -216,7 +253,7 @@ impl HierarchicalGridBuilder for HPAStarBuilder {
                 abstract_graph.open_costs.extend(
                     entrances
                         .iter()
-                        .map(|&to| manhattan_distance(a, abstract_graph.points[to])),
+                        .map(|&to| manhattan_distance(a, abstract_graph.points[to]) as u32),
                 );
             }
         }
@@ -250,18 +287,9 @@ impl PreprocessedGridBuilder for HPAStarBuilder {
 }
 
 fn ensure_uniform_traversal_costs(grid: &Grid) -> Result<(), HierarchicalGridBuildError> {
-    for y in 0..grid.height() {
-        for x in 0..grid.width() {
-            let point = Point::new(x, y);
-            if let Some(cost) = grid.traversal_cost(point)
-                && cost != 1
-            {
-                return Err(HierarchicalGridBuildError::NonUniformCost { point, cost });
-            }
-        }
-    }
-
-    Ok(())
+    grid.check_unit_costs_and_open()
+        .map(|_| ())
+        .map_err(|(point, cost)| HierarchicalGridBuildError::NonUniformCost { point, cost })
 }
 
 /// Immutable HPA* entrance graph and its grid snapshot.
@@ -383,28 +411,26 @@ struct AbstractGraph {
     points: Vec<Point>,
     entrances: Vec<usize>,
     edges: Vec<LocalEdges>,
-    open_costs: Vec<usize>,
+    stored_to_cost: Vec<(u32, u32)>,
+    stored_path_end: Vec<u32>,
+    open_costs: Vec<u32>,
     // Unit-cost neighbors in insertion order, padded with UNSEEN.
     crossings: Vec<[usize; 4]>,
     steps: Vec<Direction>,
 }
 
+#[derive(Clone, Copy)]
 enum LocalEdges {
     // All rows share the same ordered destinations, including a zero-cost diagonal.
     Open {
-        first: usize,
-        costs: std::ops::Range<usize>,
+        first: u32,
+        cost_start: u32,
+        count: u32,
     },
-    Stored(Vec<AbstractEdge>),
-}
-
-impl LocalEdges {
-    fn stored_mut(&mut self) -> &mut Vec<AbstractEdge> {
-        let Self::Stored(edges) = self else {
-            unreachable!("open clusters store only costs");
-        };
-        edges
-    }
+    Stored {
+        start: u32,
+        end: u32,
+    },
 }
 
 struct AbstractEdge {
@@ -429,13 +455,25 @@ impl AbstractEdge {
     }
 }
 
+const LOCAL_UNSEEN: u32 = u32::MAX;
+const GOAL_UNSEEN: u32 = u32::MAX - 1;
+
+enum PendingGoal {
+    Clear { to: usize, cost: usize },
+    Bfs { to: usize, goal_local: usize },
+}
+
 /// Reuses frontier and parent buffers across local searches. Unlike those
 /// buffers, `steps` is append-only: existing edges still index its earlier
 /// paths. Preprocessing and each query own separate step storage.
 #[derive(Default)]
 struct ClusterSearch {
-    frontier: VecDeque<usize>,
-    parents: Vec<usize>,
+    frontier: Vec<u32>,
+    parents: Vec<u32>,
+    template: Vec<u32>,
+    template_key: (usize, usize, usize, usize),
+    cache_template: bool,
+    pending: Vec<PendingGoal>,
     steps: Vec<Direction>,
 }
 
@@ -445,6 +483,8 @@ impl AbstractGraph {
             points: Vec::new(),
             entrances: Vec::new(),
             edges: Vec::new(),
+            stored_to_cost: Vec::new(),
+            stored_path_end: Vec::new(),
             open_costs: Vec::new(),
             crossings: Vec::new(),
             steps: Vec::new(),
@@ -453,7 +493,7 @@ impl AbstractGraph {
 
     fn add_node(&mut self, point: Point) -> usize {
         self.points.push(point);
-        self.edges.push(LocalEdges::Stored(Vec::new()));
+        self.edges.push(LocalEdges::Stored { start: 0, end: 0 });
         self.crossings.push([UNSEEN; 4]);
         self.edges.len() - 1
     }
@@ -480,95 +520,167 @@ impl ClusterSearch {
             }
             return;
         }
-        let single = goals.len() == 1;
         let x = start.x - start.x % cluster_size;
         let y = start.y - start.y % cluster_size;
-        let width = cluster_size.min(grid.width() - x);
+        let grid_w = grid.width();
+        let width = cluster_size.min(grid_w - x);
         let height = cluster_size.min(grid.height() - y);
         let stride = width + 2;
         let local = |p: Point| (p.y - y + 1) * stride + (p.x - x + 1);
+        let cells = grid.cells();
+        let start_row = &cells[start.y * grid_w..(start.y + 1) * grid_w];
         let ClusterSearch {
             frontier,
             parents,
+            template,
+            template_key,
+            cache_template,
+            pending,
             steps,
         } = self;
-        parents.clear();
+        let cache_template = *cache_template;
+        pending.clear();
 
         // All horizontal-first paths share their first row. Check each open
         // cell on it once, extending only as far as the destinations require.
         let mut left = start.x;
         let mut right = start.x;
+        let mut has_bfs = false;
         // Insert in entrance order to retain the abstract heap's tie breaks.
         for (to, goal) in goals {
             if start == goal {
                 continue;
             }
             // Both horizontal directions precede vertical moves in BFS.
-            while left > goal.x && grid.is_walkable(Point::new(left - 1, start.y)) {
+            while left > goal.x && start_row[left - 1] == Cell::Open {
                 left -= 1;
             }
-            while right < goal.x && grid.is_walkable(Point::new(right + 1, start.y)) {
+            while right < goal.x && start_row[right + 1] == Cell::Open {
                 right += 1;
             }
             if (left..=right).contains(&goal.x)
                 && (start.y.min(goal.y) + 1..start.y.max(goal.y))
-                    .all(|y| grid.is_walkable(Point::new(goal.x, y)))
+                    .all(|yy| cells[yy * grid_w + goal.x] == Cell::Open)
             {
-                connect(AbstractEdge::clear(to, manhattan_distance(start, goal)));
+                let cost = manhattan_distance(start, goal);
+                if has_bfs {
+                    pending.push(PendingGoal::Clear { to, cost });
+                } else {
+                    connect(AbstractEdge::clear(to, cost));
+                }
                 continue;
             }
-            // Build the shared tree only when a destination needs it.
-            if parents.is_empty() {
-                // A blocked border keeps every neighbor in the scratch array.
-                // Zero is outside the interior and terminates the parent's chain.
-                parents.resize(stride * (height + 2), 0);
+            has_bfs = true;
+            pending.push(PendingGoal::Bfs {
+                to,
+                goal_local: local(goal),
+            });
+        }
+        if !has_bfs {
+            return;
+        }
+
+        if cache_template {
+            // Cache the cluster's open/blocked border layout across entrances in the
+            // same cluster so each BFS starts with a contiguous copy instead of a grid scan.
+            let key = (x, y, width, height);
+            if *template_key != key || template.is_empty() {
+                template.clear();
+                template.resize(stride * (height + 2), 0);
                 for row in y..y + height {
                     let first = local(Point::new(x, row));
-                    for (parent, &cell) in parents[first..first + width]
+                    for (slot, &cell) in template[first..first + width]
                         .iter_mut()
-                        .zip(&grid.row(row)[x..x + width])
+                        .zip(&cells[row * grid_w + x..row * grid_w + x + width])
                     {
                         if cell == Cell::Open {
-                            *parent = UNSEEN;
+                            *slot = LOCAL_UNSEEN;
                         }
                     }
                 }
-                frontier.clear();
-                frontier.push_back(local(start));
-                parents[local(start)] = 0;
-                while let Some(curr) = frontier.pop_front() {
-                    if single && curr == local(goal) {
-                        break;
-                    }
-                    for next in [curr - 1, curr + 1, curr - stride, curr + stride] {
-                        if parents[next] == UNSEEN {
-                            parents[next] = curr;
-                            frontier.push_back(next);
-                        }
+                *template_key = key;
+            }
+            parents.clear();
+            parents.extend_from_slice(template);
+        } else {
+            parents.clear();
+            parents.resize(stride * (height + 2), 0);
+            for row in y..y + height {
+                let first = local(Point::new(x, row));
+                for (slot, &cell) in parents[first..first + width]
+                    .iter_mut()
+                    .zip(&cells[row * grid_w + x..row * grid_w + x + width])
+                {
+                    if cell == Cell::Open {
+                        *slot = LOCAL_UNSEEN;
                     }
                 }
             }
-            let mut current = local(goal);
-            if parents[current] == UNSEEN {
-                continue;
+        }
+
+        let mut remaining = 0usize;
+        for item in pending.iter() {
+            if let PendingGoal::Bfs { goal_local, .. } = *item
+                && parents[goal_local] == LOCAL_UNSEEN
+            {
+                parents[goal_local] = GOAL_UNSEEN;
+                remaining += 1;
             }
-            let offset = steps.len();
-            while parents[current] != 0 {
-                let parent = parents[current];
-                steps.push(match (parent.abs_diff(current) == 1, parent < current) {
-                    (true, true) => Direction::Left,
-                    (true, false) => Direction::Right,
-                    (false, true) => Direction::Up,
-                    (false, false) => Direction::Down,
-                });
-                current = parent;
+        }
+
+        frontier.clear();
+        let start_local = local(start);
+        frontier.push(start_local as u32);
+        parents[start_local] = 0;
+        let mut head = 0usize;
+        'bfs: while head < frontier.len() && remaining > 0 {
+            let curr = frontier[head] as usize;
+            head += 1;
+            let curr_u32 = curr as u32;
+            for next in [curr - 1, curr + 1, curr - stride, curr + stride] {
+                let p = parents[next];
+                if p >= GOAL_UNSEEN {
+                    parents[next] = curr_u32;
+                    if p == GOAL_UNSEEN {
+                        remaining -= 1;
+                        if remaining == 0 {
+                            break 'bfs;
+                        }
+                    }
+                    frontier.push(next as u32);
+                }
             }
-            let end = steps.len();
-            connect(AbstractEdge {
-                to,
-                cost: end - offset,
-                path_end: NonZeroUsize::new(end),
-            });
+        }
+
+        for item in pending.drain(..) {
+            match item {
+                PendingGoal::Clear { to, cost } => {
+                    connect(AbstractEdge::clear(to, cost));
+                }
+                PendingGoal::Bfs { to, goal_local } => {
+                    let mut current = goal_local;
+                    if parents[current] >= GOAL_UNSEEN {
+                        continue;
+                    }
+                    let offset = steps.len();
+                    while parents[current] != 0 {
+                        let parent = parents[current] as usize;
+                        steps.push(match (parent.abs_diff(current) == 1, parent < current) {
+                            (true, true) => Direction::Left,
+                            (true, false) => Direction::Right,
+                            (false, true) => Direction::Up,
+                            (false, false) => Direction::Down,
+                        });
+                        current = parent;
+                    }
+                    let end = steps.len();
+                    connect(AbstractEdge {
+                        to,
+                        cost: end - offset,
+                        path_end: NonZeroUsize::new(end),
+                    });
+                }
+            }
         }
     }
 }
@@ -583,29 +695,32 @@ fn abstract_search(
     temp_steps: &[Direction],
 ) -> SearchResult {
     let n = graph.edges.len();
-    let mut to_goal = vec![None; n + 2];
+    let total_nodes = n + 2;
+    let mut goal_bits = vec![0u64; total_nodes.div_ceil(64)];
     for edge in incoming {
-        to_goal[edge.to] = Some(edge);
+        goal_bits[edge.to >> 6] |= 1u64 << (edge.to & 63);
     }
 
     let watch = crate::search::BudgetWatch::start(request.budget);
     let check_at = first_budget_check(request.budget);
-    let mut distances = vec![UNSEEN; n + 2];
-    let mut parents = vec![UNSEEN; n + 2];
+    // Single 8-byte `(dist, parent)` slot per node keeps abstract Dijkstra in L1.
+    let mut states = vec![(u32::MAX, u32::MAX); total_nodes];
     let mut frontier = BinaryHeap::with_capacity(outgoing.len().max(1));
     frontier.push(AbstractHeapEntry {
-        index: start,
+        index: start as u32,
         cost: 0,
     });
     let mut expansions = 0usize;
     let mut visited_nodes = 0;
-    distances[start] = 0;
+    states[start].0 = 0;
 
     while let Some(entry) = frontier.pop() {
-        if entry.index == goal {
+        let entry_index = entry.index as usize;
+        if entry_index == goal {
             break;
         }
-        if entry.cost > distances[entry.index] {
+        let (cur_dist, parent_u32) = states[entry_index];
+        if entry.cost > cur_dist {
             continue;
         }
 
@@ -615,20 +730,25 @@ fn abstract_search(
                 .check(expansions)
                 .map_err(crate::search::budget_error)?;
         }
-        let parent = parents[entry.index];
-        let mut relax = |to: usize, cost: usize| {
+        let parent = if parent_u32 == u32::MAX {
+            UNSEEN
+        } else {
+            parent_u32 as usize
+        };
+        let mut relax = |to: usize, cost: u32| {
             let next = entry.cost + cost;
-            if next < distances[to] {
-                visited_nodes += usize::from(distances[to] == UNSEEN);
-                distances[to] = next;
-                parents[to] = entry.index;
+            let st = &mut states[to];
+            if next < st.0 {
+                visited_nodes += usize::from(st.0 == u32::MAX);
+                st.0 = next;
+                st.1 = entry.index;
                 frontier.push(AbstractHeapEntry {
-                    index: to,
+                    index: to as u32,
                     cost: next,
                 });
             }
         };
-        if let Some(crossings) = graph.crossings.get(entry.index) {
+        if let Some(crossings) = graph.crossings.get(entry_index) {
             let mut include_local = parent == UNSEEN;
             for &to in crossings {
                 if to == UNSEEN {
@@ -640,35 +760,43 @@ fn abstract_search(
             // A parent inside this cluster already relaxed every reachable
             // entrance at exact distance. Only a crossing can improve a cost.
             if include_local {
-                match &graph.edges[entry.index] {
-                    LocalEdges::Open { first, costs } => {
-                        let costs = &graph.open_costs[costs.clone()];
-                        for (&to, &cost) in graph.entrances[*first..].iter().zip(costs) {
+                match graph.edges[entry_index] {
+                    LocalEdges::Open {
+                        first,
+                        cost_start,
+                        count,
+                    } => {
+                        let c0 = cost_start as usize;
+                        let cnt = count as usize;
+                        let costs = &graph.open_costs[c0..c0 + cnt];
+                        for (&to, &cost) in graph.entrances[first as usize..].iter().zip(costs) {
                             relax(to, cost);
                         }
                     }
-                    LocalEdges::Stored(edges) => {
-                        for edge in edges {
-                            relax(edge.to, edge.cost);
+                    LocalEdges::Stored { start: s, end: e } => {
+                        for &(to, cost) in &graph.stored_to_cost[s as usize..e as usize] {
+                            relax(to as usize, cost);
                         }
                     }
                 }
             }
         }
-        if entry.index == start {
+        if entry_index == start {
             for edge in outgoing {
-                relax(edge.to, edge.cost);
+                relax(edge.to, edge.cost as u32);
             }
         }
-        if let Some(edge) = to_goal[entry.index] {
-            relax(goal, edge.cost);
+        if (goal_bits[entry_index >> 6] & (1u64 << (entry_index & 63))) != 0
+            && let Some(edge) = incoming.iter().find(|e| e.to == entry_index)
+        {
+            relax(goal, edge.cost as u32);
         }
     }
 
-    if distances[goal] == UNSEEN {
+    if states[goal].0 == u32::MAX {
         return crate::search::not_found(visited_nodes);
     }
-    let connection = |from: usize, to, a: Point, b: Point| {
+    let connection = |from: usize, to: usize, a: Point, b: Point| {
         // Prefer the start's connection on a direct hop. Local paths are
         // oriented from the endpoint, so choosing the goal's connection
         // instead can change the bend even when both costs are equal.
@@ -678,31 +806,42 @@ fn abstract_search(
             return (edge.stored_path(temp_steps), a);
         }
         if to == goal
-            && let Some(edge) = to_goal[from]
+            && (goal_bits[from >> 6] & (1u64 << (from & 63))) != 0
+            && let Some(edge) = incoming.iter().find(|e| e.to == from)
         {
             return (edge.stored_path(temp_steps), b);
         }
         // Permanent edges run from the lesser entrance in (x, y) order.
-        let LocalEdges::Stored(edges) = &graph.edges[from] else {
+        let LocalEdges::Stored { start: s, end: e } = graph.edges[from] else {
             return (None, a.max(b));
         };
-        let edge = edges
+        let to_u32 = to as u32;
+        let slice = &graph.stored_to_cost[s as usize..e as usize];
+        let pos = slice
             .iter()
-            .find(|e| e.to == to)
+            .position(|&(edge_to, _)| edge_to == to_u32)
             .expect("parent is connected");
-        (edge.stored_path(&graph.steps), a.max(b))
+        let idx = s as usize + pos;
+        let path_end = graph.stored_path_end[idx] as usize;
+        let stored = if path_end == 0 {
+            None
+        } else {
+            let cost = slice[pos].1 as usize;
+            Some(&graph.steps[path_end - cost..path_end])
+        };
+        (stored, a.max(b))
     };
-    let mut steps = Vec::with_capacity(distances[goal] + 1);
+    let mut steps = Vec::with_capacity(states[goal].0 as usize + 1);
     steps.push(request.goal);
     let mut curr = goal;
     while curr != start {
-        let prev = parents[curr];
+        let prev = states[curr].1 as usize;
         let b = if prev == start {
             request.start
         } else {
             graph.points[prev]
         };
-        if distances[curr] - distances[prev] == 1 {
+        if states[curr].0 - states[prev].0 == 1 {
             // A crossing has only one possible witness, regardless of the graph.
             steps.push(b);
             curr = prev;
@@ -759,8 +898,8 @@ fn abstract_search(
 
 #[derive(PartialEq, Eq)]
 struct AbstractHeapEntry {
-    index: usize,
-    cost: usize,
+    index: u32,
+    cost: u32,
 }
 
 impl Ord for AbstractHeapEntry {

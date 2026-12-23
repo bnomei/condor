@@ -4,14 +4,18 @@
 //! compress into directed edges, but the returned path includes every cell.
 //! Use [`crate::JumpPointSearch`] to scan rays online instead of keeping a table.
 
-use std::num::NonZeroUsize;
+use std::{
+    cmp::Reverse,
+    collections::BinaryHeap,
+    num::{NonZeroU32, NonZeroUsize},
+};
 
 use super::{astar::AStarFrontier, bfs::check_first_expansion, dijkstra::first_budget_check};
 use crate::{
-    Grid, Path, Point,
+    Cell, Grid, Path, Point,
     algorithms::jps_cardinal::{
-        Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
-        straight_path, walkable_neighbor_mask,
+        Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path,
+        reconstruct_jump_path_by, step, straight_path,
     },
     preprocessed_grid::{
         PreparedGridSearch, PreprocessedGridBuildError, PreprocessedGridBuilder,
@@ -44,67 +48,196 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
     }
 
     fn preprocess(&self, grid: &Grid) -> Result<Self::Map, PreprocessedGridBuildError> {
-        let mut jumps = vec![[None; 4]; grid.cell_count()];
-
-        for y in 0..grid.height() {
-            for x in 0..grid.width() {
-                let index = y * grid.width() + x;
-                let point = Point::new(x, y);
-                let Some(weight) = grid.traversal_cost(point).and_then(NonZeroUsize::new) else {
-                    continue;
-                };
-                let [left, right, up, down] = walkable_neighbor_mask(grid, point);
-                let straight = (left && right && !up && !down) || (up && down && !left && !right);
-                let step = JumpEdge {
-                    target_index: index,
-                    edge_weight: weight,
-                };
-                // Left/up tails are already final. A straight cell's vacant right/down
-                // slot holds its own entry cost until we reach the far stop.
-                if straight {
-                    let (back, ahead, stride) = if right {
-                        (Direction::Left, Direction::Right, 1)
-                    } else {
-                        (Direction::Up, Direction::Down, grid.width())
-                    };
-                    jumps[index][ahead as usize] = Some(step);
-                    jumps[index + stride][back as usize] =
-                        jumps[index][back as usize].and_then(|tail| tail.prepend(weight));
-                    continue;
-                }
-                if right {
-                    jumps[index + 1][Direction::Left as usize] = Some(step);
-                }
-                if down {
-                    jumps[index + grid.width()][Direction::Up as usize] = Some(step);
-                }
-                // Finish each corridor once, back to and including its near stop.
-                let mut finish = |direction: Direction, stride: usize| {
-                    let mut edge = Some(step);
-                    let mut from = index;
-                    loop {
-                        from -= stride;
-                        let slot = &mut jumps[from][direction as usize];
-                        let Some(pending) = std::mem::replace(slot, edge) else {
-                            break;
-                        };
-                        edge = edge.and_then(|tail| tail.prepend(pending.edge_weight));
-                    }
-                };
-                if left {
-                    finish(Direction::Right, 1);
-                }
-                if up {
-                    finish(Direction::Down, grid.width());
-                }
-            }
-        }
+        let (jumps, has_overflow) = if let Some(compact) = build_compact_jumps(grid) {
+            (JumpTable::Compact(compact), false)
+        } else {
+            let (wide, overflow) = build_wide_jumps(grid);
+            (JumpTable::Wide(wide), overflow)
+        };
 
         Ok(PreparedJpsPlus {
             grid: grid.clone(),
             jumps,
+            has_overflow,
             metadata: metadata_for_grid(grid, "jps-plus", "jps-plus"),
         })
+    }
+}
+
+fn build_compact_jumps(grid: &Grid) -> Option<Vec<[Option<CompactJumpEdge>; 4]>> {
+    let width = grid.width();
+    let height = grid.height();
+    let cell_count = grid.cell_count();
+    if cell_count > u32::MAX as usize {
+        return None;
+    }
+    let cells = grid.cells();
+    let costs = grid.traversal_costs();
+    let mut jumps = vec![[None; 4]; cell_count];
+
+    for y in 0..height {
+        let row = y * width;
+        let has_up = y > 0;
+        let has_down = y + 1 < height;
+        for x in 0..width {
+            let index = row + x;
+            if cells[index] != Cell::Open {
+                continue;
+            }
+            let weight = u32::try_from(costs[index]).ok().and_then(NonZeroU32::new)?;
+            let left = x > 0 && cells[index - 1] == Cell::Open;
+            let right = x + 1 < width && cells[index + 1] == Cell::Open;
+            let up = has_up && cells[index - width] == Cell::Open;
+            let down = has_down && cells[index + width] == Cell::Open;
+            let straight = (left && right && !up && !down) || (up && down && !left && !right);
+            let step = CompactJumpEdge {
+                target_index: index as u32,
+                edge_weight: weight,
+            };
+            if straight {
+                let (back, ahead, stride) = if right {
+                    (Direction::Left, Direction::Right, 1)
+                } else {
+                    (Direction::Up, Direction::Down, width)
+                };
+                jumps[index][ahead as usize] = Some(step);
+                if let Some(tail) = jumps[index][back as usize] {
+                    jumps[index + stride][back as usize] = Some(tail.prepend(weight)?);
+                }
+                continue;
+            }
+            if right {
+                jumps[index + 1][Direction::Left as usize] = Some(step);
+            }
+            if down {
+                jumps[index + width][Direction::Up as usize] = Some(step);
+            }
+            let mut finish = |direction: Direction, stride: usize| -> Option<()> {
+                let mut edge = step;
+                let mut from = index;
+                loop {
+                    from -= stride;
+                    let slot = &mut jumps[from][direction as usize];
+                    let Some(pending) = slot.replace(edge) else {
+                        return Some(());
+                    };
+                    edge = edge.prepend(pending.edge_weight)?;
+                }
+            };
+            if left {
+                finish(Direction::Right, 1)?;
+            }
+            if up {
+                finish(Direction::Down, width)?;
+            }
+        }
+    }
+
+    Some(jumps)
+}
+
+fn build_wide_jumps(grid: &Grid) -> (Vec<[Option<JumpEdge>; 4]>, bool) {
+    let width = grid.width();
+    let height = grid.height();
+    let cells = grid.cells();
+    let costs = grid.traversal_costs();
+    let mut jumps = vec![[None; 4]; grid.cell_count()];
+    let mut has_overflow = false;
+
+    for y in 0..height {
+        let row = y * width;
+        let has_up = y > 0;
+        let has_down = y + 1 < height;
+        for x in 0..width {
+            let index = row + x;
+            if cells[index] != Cell::Open {
+                continue;
+            }
+            let Some(weight) = NonZeroUsize::new(costs[index]) else {
+                continue;
+            };
+            let left = x > 0 && cells[index - 1] == Cell::Open;
+            let right = x + 1 < width && cells[index + 1] == Cell::Open;
+            let up = has_up && cells[index - width] == Cell::Open;
+            let down = has_down && cells[index + width] == Cell::Open;
+            let straight = (left && right && !up && !down) || (up && down && !left && !right);
+            let step = JumpEdge {
+                target_index: index,
+                edge_weight: weight,
+            };
+            if straight {
+                let (back, ahead, stride) = if right {
+                    (Direction::Left, Direction::Right, 1)
+                } else {
+                    (Direction::Up, Direction::Down, width)
+                };
+                jumps[index][ahead as usize] = Some(step);
+                let prev = jumps[index][back as usize];
+                let next = prev.and_then(|tail| tail.prepend(weight));
+                if prev.is_some() && next.is_none() {
+                    has_overflow = true;
+                }
+                jumps[index + stride][back as usize] = next;
+                continue;
+            }
+            if right {
+                jumps[index + 1][Direction::Left as usize] = Some(step);
+            }
+            if down {
+                jumps[index + width][Direction::Up as usize] = Some(step);
+            }
+            let mut finish = |direction: Direction, stride: usize| {
+                let mut edge = Some(step);
+                let mut from = index;
+                loop {
+                    from -= stride;
+                    let slot = &mut jumps[from][direction as usize];
+                    let Some(pending) = std::mem::replace(slot, edge) else {
+                        break;
+                    };
+                    let next = edge.and_then(|tail| tail.prepend(pending.edge_weight));
+                    if edge.is_some() && next.is_none() {
+                        has_overflow = true;
+                    }
+                    edge = next;
+                }
+            };
+            if left {
+                finish(Direction::Right, 1);
+            }
+            if up {
+                finish(Direction::Down, width);
+            }
+        }
+    }
+
+    (jumps, has_overflow)
+}
+
+#[derive(Debug, Clone)]
+enum JumpTable {
+    Compact(Vec<[Option<CompactJumpEdge>; 4]>),
+    Wide(Vec<[Option<JumpEdge>; 4]>),
+}
+
+#[derive(Debug, Clone, Copy)]
+struct CompactJumpEdge {
+    target_index: u32,
+    edge_weight: NonZeroU32,
+}
+
+impl CompactJumpEdge {
+    #[inline(always)]
+    fn prepend(self, weight: NonZeroU32) -> Option<Self> {
+        Some(Self {
+            target_index: self.target_index,
+            edge_weight: self.edge_weight.checked_add(weight.get())?,
+        })
+    }
+
+    #[inline(always)]
+    fn unwrap_pair(self) -> (usize, usize) {
+        (self.target_index as usize, self.edge_weight.get() as usize)
     }
 }
 
@@ -121,7 +254,8 @@ impl PreprocessedGridBuilder for JpsPlusBuilder {
 pub struct PreparedJpsPlus {
     grid: Grid,
     /// Each cell stores its jump stops in `Direction::ALL` order.
-    jumps: Vec<[Option<JumpEdge>; 4]>,
+    jumps: JumpTable,
+    has_overflow: bool,
     metadata: PreprocessedGridMetadata,
 }
 
@@ -150,9 +284,9 @@ impl PreparedGridSearch for PreparedJpsPlus {
         crate::search::validate_request(&self.grid, request)?;
         // Only a straight corridor can contain a goal between two jump stops.
         if classify_point_kind(&self.grid, request.goal) == PointKind::StraightCorridor {
-            search_with_tables::<true>(&self.grid, &self.jumps, request)
+            search_with_tables::<true>(&self.grid, &self.jumps, self.has_overflow, request)
         } else {
-            search_with_tables::<false>(&self.grid, &self.jumps, request)
+            search_with_tables::<false>(&self.grid, &self.jumps, self.has_overflow, request)
         }
     }
 }
@@ -171,27 +305,296 @@ impl JumpEdge {
             edge_weight: self.edge_weight.checked_add(weight.get())?,
         })
     }
+}
 
-    fn stop_at_goal(self, before_goal: bool, goal_index: usize, tail: Option<Self>) -> Self {
-        // A crossing jump with the same stop in this direction contains
-        // the goal. Subtract its tail, which excludes the goal's cost.
-        if (self.target_index < goal_index) != before_goal
-            && let Some(tail) = tail
-            && self.target_index == tail.target_index
-        {
-            return Self {
-                target_index: goal_index,
-                edge_weight: NonZeroUsize::new(self.edge_weight.get() - tail.edge_weight.get())
-                    .expect("the goal is strictly inside the jump"),
-            };
-        }
-        self
+#[inline(always)]
+fn stop_at_goal(
+    edge: (usize, usize),
+    before_goal: bool,
+    goal_index: usize,
+    tail: Option<(usize, usize)>,
+) -> (usize, usize) {
+    // A crossing jump with the same stop in this direction contains
+    // the goal. Subtract its tail, which excludes the goal's cost.
+    if (edge.0 < goal_index) != before_goal
+        && let Some((tail_target, tail_weight)) = tail
+        && edge.0 == tail_target
+    {
+        return (goal_index, edge.1 - tail_weight);
+    }
+    edge
+}
+
+trait JumpSlot: Copy {
+    fn unpack(self) -> Option<(usize, usize)>;
+}
+
+impl JumpSlot for Option<CompactJumpEdge> {
+    #[inline(always)]
+    fn unpack(self) -> Option<(usize, usize)> {
+        self.map(CompactJumpEdge::unwrap_pair)
+    }
+}
+
+impl JumpSlot for Option<JumpEdge> {
+    #[inline(always)]
+    fn unpack(self) -> Option<(usize, usize)> {
+        self.map(|e| (e.target_index, e.edge_weight.get()))
     }
 }
 
 fn search_with_tables<const CORRIDOR_GOAL: bool>(
     grid: &Grid,
-    jumps: &[[Option<JumpEdge>; 4]],
+    jumps: &JumpTable,
+    has_overflow: bool,
+    request: SearchRequest,
+) -> SearchResult {
+    match jumps {
+        JumpTable::Compact(table) => {
+            let cell_count = grid.cell_count();
+            let cell_bits = usize::BITS - (cell_count - 1).leading_zeros();
+            let max_compact_estimate = u64::MAX
+                .checked_shr(2 * cell_bits)
+                .unwrap_or(0)
+                .min((usize::MAX - 1) as u64) as usize;
+            if cell_count <= u32::MAX as usize
+                && let Some(max_g) =
+                    (cell_count as u64).checked_mul(grid.max_assigned_cost() as u64)
+                && max_g < (u32::MAX as u64)
+                && (max_g + (grid.width() + grid.height()) as u64) < (max_compact_estimate as u64)
+            {
+                return search_compact_fast::<CORRIDOR_GOAL>(grid, table, request, cell_bits);
+            }
+            search_with_slice::<CORRIDOR_GOAL, false, _>(grid, table, request)
+        }
+        JumpTable::Wide(table) => {
+            if has_overflow {
+                search_with_slice::<CORRIDOR_GOAL, true, _>(grid, table, request)
+            } else {
+                search_with_slice::<CORRIDOR_GOAL, false, _>(grid, table, request)
+            }
+        }
+    }
+}
+
+fn search_compact_fast<const CORRIDOR_GOAL: bool>(
+    grid: &Grid,
+    jumps: &[[Option<CompactJumpEdge>; 4]],
+    request: SearchRequest,
+    cell_bits: u32,
+) -> SearchResult {
+    let Some(start_index) = grid.index_of(request.start) else {
+        return crate::search::not_found(0);
+    };
+    let Some(goal_index) = grid.index_of(request.goal) else {
+        return crate::search::not_found(0);
+    };
+    if !grid.is_walkable(request.start) || !grid.is_walkable(request.goal) {
+        return crate::search::not_found(0);
+    }
+    if !grid.is_reachable(request.start, request.goal) {
+        return crate::search::not_found(0);
+    }
+    if request.start == request.goal {
+        return crate::search::found(
+            Path::from_steps(vec![request.start]).expect("path contains at least one point"),
+            1,
+        );
+    }
+
+    check_first_expansion(request.budget)?;
+    let check_at = first_budget_check(request.budget);
+    let initial_heuristic = manhattan_distance(request.start, request.goal);
+    let goal_edges = jumps[goal_index].map(JumpSlot::unpack);
+    if request.budget.max_duration.is_none()
+        && (request.start.x == request.goal.x || request.start.y == request.goal.y)
+    {
+        let edges = jumps[start_index].map(JumpSlot::unpack);
+        for (slot, &edge) in edges.iter().enumerate() {
+            let Some(edge) = edge else { continue };
+            let (target_index, weight) =
+                stop_at_goal(edge, start_index < goal_index, goal_index, goal_edges[slot]);
+            if target_index == goal_index
+                && edges.iter().flatten().all(|&(other_target, other_weight)| {
+                    let target = grid.point_from_index(other_target);
+                    let remaining = manhattan_distance(target, request.goal);
+                    other_weight.saturating_add(remaining) >= weight
+                })
+            {
+                return crate::search::found(straight_path(request.start, request.goal, weight), 2);
+            }
+        }
+    }
+
+    let width = grid.width();
+    let goal_x = request.goal.x;
+    let goal_y = request.goal.y;
+    let shift1 = cell_bits;
+    let shift2 = 2 * cell_bits;
+    let mask = (1u64 << cell_bits) - 1;
+    let recip = if width >= 2 && width <= u32::MAX as usize {
+        (1u128 << 64).div_ceil(width as u128) as u64
+    } else {
+        0
+    };
+
+    let mut heap: BinaryHeap<Reverse<u64>> = BinaryHeap::new();
+    let mut pref_idx = start_index;
+    let mut pref_g = 0usize;
+    let mut pref_h = initial_heuristic;
+    let mut pref_f = initial_heuristic;
+
+    // Single 8-byte `(best_cost, parent)` slot per cell (zero-init via calloc).
+    let mut states = vec![(0u32, 0u32); grid.cell_count()];
+    let mut visited_nodes = 0usize;
+    let watch = crate::search::BudgetWatch::start(request.budget);
+
+    loop {
+        let (idx, g, h, f) = if pref_idx != usize::MAX {
+            let entry = (pref_idx, pref_g, pref_h, pref_f);
+            pref_idx = usize::MAX;
+            entry
+        } else if let Some(Reverse(key)) = heap.pop() {
+            let idx = (key & mask) as usize;
+            let h = ((key >> shift1) & mask) as usize;
+            let f = (key >> shift2) as usize;
+            (idx, f - h, h, f)
+        } else {
+            break;
+        };
+
+        let (best_cost, parent_u32) = states[idx];
+        if best_cost as usize != g {
+            continue;
+        }
+        visited_nodes += 1;
+        if idx == goal_index {
+            break;
+        }
+
+        if visited_nodes >= check_at
+            && let Err(reason) = watch.check(visited_nodes)
+        {
+            return Err(crate::search::budget_error(reason));
+        }
+
+        let skip_slot = if idx == start_index {
+            usize::MAX
+        } else {
+            let parent = parent_u32 as usize;
+            let horizontal = parent.abs_diff(idx) < width;
+            match (parent < idx, horizontal) {
+                (true, true) => 0,   // Left
+                (false, true) => 1,  // Right
+                (true, false) => 2,  // Up
+                (false, false) => 3, // Down
+            }
+        };
+
+        let (x, y) = if recip != 0 {
+            let y = ((u128::from(idx as u32) * u128::from(recip)) >> 64) as usize;
+            (idx - y * width, y)
+        } else if width == 1 {
+            (0, idx)
+        } else {
+            (idx % width, idx / width)
+        };
+
+        let before_goal = idx < goal_index;
+        let edges = jumps[idx];
+        for (slot, raw) in edges.into_iter().enumerate() {
+            if slot == skip_slot {
+                continue;
+            }
+            let Some(compact_edge) = raw else {
+                continue;
+            };
+            let precomputed = compact_edge.unwrap_pair();
+            let (target_index, edge_weight) = if CORRIDOR_GOAL {
+                stop_at_goal(precomputed, before_goal, goal_index, goal_edges[slot])
+            } else {
+                precomputed
+            };
+            let next_g = g + edge_weight;
+            let best = states[target_index].0 as usize;
+            if target_index == start_index || (best != 0 && next_g >= best) {
+                continue;
+            }
+            states[target_index] = (next_g as u32, idx as u32);
+            let next_h = match slot {
+                0 => (x - (idx - target_index)).abs_diff(goal_x) + y.abs_diff(goal_y),
+                1 => (x + (target_index - idx)).abs_diff(goal_x) + y.abs_diff(goal_y),
+                2 => {
+                    let ty = if idx - target_index == width {
+                        y - 1
+                    } else if recip != 0 {
+                        ((u128::from(target_index as u32) * u128::from(recip)) >> 64) as usize
+                    } else if width == 1 {
+                        target_index
+                    } else {
+                        target_index / width
+                    };
+                    x.abs_diff(goal_x) + ty.abs_diff(goal_y)
+                }
+                _ => {
+                    let ty = if target_index - idx == width {
+                        y + 1
+                    } else if recip != 0 {
+                        ((u128::from(target_index as u32) * u128::from(recip)) >> 64) as usize
+                    } else if width == 1 {
+                        target_index
+                    } else {
+                        target_index / width
+                    };
+                    x.abs_diff(goal_x) + ty.abs_diff(goal_y)
+                }
+            };
+            let next_f = next_g + next_h;
+            let push_key = if next_f == f && next_h <= h {
+                if pref_idx == usize::MAX {
+                    pref_idx = target_index;
+                    pref_g = next_g;
+                    pref_h = next_h;
+                    pref_f = next_f;
+                    continue;
+                } else if (next_h, target_index) < (pref_h, pref_idx) {
+                    let old_key =
+                        ((pref_f as u64) << shift2) | ((pref_h as u64) << shift1) | pref_idx as u64;
+                    pref_idx = target_index;
+                    pref_g = next_g;
+                    pref_h = next_h;
+                    pref_f = next_f;
+                    old_key
+                } else {
+                    ((next_f as u64) << shift2) | ((next_h as u64) << shift1) | target_index as u64
+                }
+            } else {
+                ((next_f as u64) << shift2) | ((next_h as u64) << shift1) | target_index as u64
+            };
+            heap.push(Reverse(push_key));
+        }
+    }
+
+    let goal_cost = states[goal_index].0 as usize;
+    if goal_cost != 0 {
+        crate::search::found(
+            reconstruct_jump_path_by(
+                grid,
+                |i| states[i].1 as usize,
+                start_index,
+                goal_index,
+                goal_cost,
+            ),
+            visited_nodes,
+        )
+    } else {
+        crate::search::not_found(visited_nodes)
+    }
+}
+
+fn search_with_slice<const CORRIDOR_GOAL: bool, const HAS_OVERFLOW: bool, S: JumpSlot>(
+    grid: &Grid,
+    jumps: &[[S; 4]],
     request: SearchRequest,
 ) -> SearchResult {
     let Some(start_index) = grid.index_of(request.start) else {
@@ -216,30 +619,25 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
     check_first_expansion(request.budget)?;
     let check_at = first_budget_check(request.budget);
     let initial_heuristic = manhattan_distance(request.start, request.goal);
+    let goal_edges = jumps[goal_index].map(JumpSlot::unpack);
     if request.budget.max_duration.is_none()
         && (request.start.x == request.goal.x || request.start.y == request.goal.y)
     {
-        let edges = &jumps[start_index];
+        let edges = jumps[start_index].map(JumpSlot::unpack);
         for (slot, &edge) in edges.iter().enumerate() {
             let Some(edge) = edge else { continue };
-            let edge = edge.stop_at_goal(
-                start_index < goal_index,
-                goal_index,
-                jumps[goal_index][slot],
-            );
+            let (target_index, weight) =
+                stop_at_goal(edge, start_index < goal_index, goal_index, goal_edges[slot]);
             // Only this ray can cross the goal. Its zero remaining distance wins
             // ties, so a direct jump beats every competing estimate at or above it.
-            if edge.target_index == goal_index
-                && edges.iter().flatten().all(|other| {
-                    let target = grid.point_from_index(other.target_index);
+            if target_index == goal_index
+                && edges.iter().flatten().all(|&(other_target, other_weight)| {
+                    let target = grid.point_from_index(other_target);
                     let remaining = manhattan_distance(target, request.goal);
-                    other.edge_weight.get().saturating_add(remaining) >= edge.edge_weight.get()
+                    other_weight.saturating_add(remaining) >= weight
                 })
             {
-                return crate::search::found(
-                    straight_path(request.start, request.goal, edge.edge_weight.get()),
-                    2,
-                );
+                return crate::search::found(straight_path(request.start, request.goal, weight), 2);
             }
         }
     }
@@ -266,31 +664,42 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
 
         let before_goal = entry.index < goal_index;
         let edges = &jumps[entry.index];
-        for (direction, &precomputed) in Direction::ALL.into_iter().zip(edges) {
+        for (direction, &raw) in Direction::ALL.into_iter().zip(edges) {
+            let precomputed = raw.unpack();
             let edge = match precomputed {
                 _ if !CORRIDOR_GOAL => precomputed,
-                Some(edge) => Some(edge.stop_at_goal(
+                Some(edge) => Some(stop_at_goal(
+                    edge,
                     before_goal,
                     goal_index,
-                    jumps[goal_index][direction as usize],
+                    goal_edges[direction as usize],
                 )),
                 // An overflowed jump may still have a representable prefix.
-                None => jump_toward_goal(grid, entry.index, direction, request.goal, goal_index),
+                None if HAS_OVERFLOW => jump_toward_goal(
+                    grid,
+                    grid.point_from_index(entry.index),
+                    direction,
+                    request.goal,
+                    goal_index,
+                ),
+                None => None,
             };
-            let Some(edge) = edge else { continue };
-            let Some(next_cost) = entry.cost_so_far.checked_add(edge.edge_weight.get()) else {
+            let Some((target_index, edge_weight)) = edge else {
+                continue;
+            };
+            let Some(next_cost) = entry.cost_so_far.checked_add(edge_weight) else {
                 continue;
             };
             // Every jump has positive weight. Only the start is reachable at zero cost.
-            let best = best_costs[edge.target_index];
-            if edge.target_index == start_index || (best != 0 && next_cost >= best) {
+            let best = best_costs[target_index];
+            if target_index == start_index || (best != 0 && next_cost >= best) {
                 continue;
             }
-            best_costs[edge.target_index] = next_cost;
-            parents[edge.target_index] = entry.index;
-            let target = grid.point_from_index(edge.target_index);
+            best_costs[target_index] = next_cost;
+            parents[target_index] = entry.index;
+            let target = grid.point_from_index(target_index);
             let heuristic_cost = manhattan_distance(target, request.goal);
-            frontier.push_successor(entry, edge.target_index, next_cost, heuristic_cost);
+            frontier.push_successor(entry, target_index, next_cost, heuristic_cost);
         }
     }
 
@@ -307,12 +716,11 @@ fn search_with_tables<const CORRIDOR_GOAL: bool>(
 
 fn jump_toward_goal(
     grid: &Grid,
-    start_index: usize,
+    start: Point,
     direction: Direction,
     goal: Point,
     goal_index: usize,
-) -> Option<JumpEdge> {
-    let start = grid.point_from_index(start_index);
+) -> Option<(usize, usize)> {
     let aligned = match direction {
         Direction::Left => start.y == goal.y && goal.x < start.x,
         Direction::Right => start.y == goal.y && goal.x > start.x,
@@ -330,10 +738,7 @@ fn jump_toward_goal(
         point = next_point;
         edge_weight = edge_weight.checked_add(weight)?;
         if point == goal {
-            return Some(JumpEdge {
-                target_index: goal_index,
-                edge_weight: NonZeroUsize::new(edge_weight)?,
-            });
+            return (edge_weight != 0).then_some((goal_index, edge_weight));
         }
     }
 }

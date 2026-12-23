@@ -111,9 +111,26 @@ pub(crate) fn reconstruct_jump_path(
     goal_index: usize,
     goal_cost: usize,
 ) -> Path {
+    reconstruct_jump_path_by(
+        grid,
+        |index| parents[index],
+        start_index,
+        goal_index,
+        goal_cost,
+    )
+}
+
+/// Expands jump-parent indices supplied by `parent_of` into a dense cell path.
+pub(crate) fn reconstruct_jump_path_by(
+    grid: &Grid,
+    mut parent_of: impl FnMut(usize) -> usize,
+    start_index: usize,
+    goal_index: usize,
+    goal_cost: usize,
+) -> Path {
     let start = grid.point_from_index(start_index);
     let mut current = grid.point_from_index(goal_index);
-    if parents[goal_index] == start_index {
+    if parent_of(goal_index) == start_index {
         return straight_path(start, current, goal_cost);
     }
     let mut steps = Vec::with_capacity(manhattan_distance(start, current) + 1);
@@ -121,7 +138,7 @@ pub(crate) fn reconstruct_jump_path(
     let mut current_index = goal_index;
 
     while current_index != start_index {
-        let parent_index = parents[current_index];
+        let parent_index = parent_of(current_index);
         let parent = grid.point_from_index(parent_index);
         // Expand each ray in reverse, excluding the stop already in the path.
         let row = |x| Point::new(x, current.y);
