@@ -1210,8 +1210,10 @@ impl LocalWedge {
         {
             return Self::NONE;
         }
-        let e1_margin = 8.0 * EPSILON * e1_len;
-        let e2_margin = 8.0 * EPSILON * e2_len;
+        // The walk's contact tolerance is a cross product too. On edges shorter than
+        // one unit the margin must not shrink below it.
+        let e1_margin = 8.0 * EPSILON * e1_len.max(1.0);
+        let e2_margin = 8.0 * EPSILON * e2_len.max(1.0);
         if !e1_margin.is_finite() || !e2_margin.is_finite() {
             return Self::NONE;
         }

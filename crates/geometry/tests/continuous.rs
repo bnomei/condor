@@ -40,6 +40,35 @@ fn indexed_visibility_keeps_free_edges_and_blocks_sealed_contacts() {
 }
 
 #[test]
+fn a_ray_grazing_a_tiny_obstacle_needs_no_extra_corner() {
+    let p = Point2::new;
+    let scene = PolygonScene {
+        world_bounds: WorldBounds::new(p(0., 0.), p(4., 4.)),
+        obstacles: vec![Polygon::new(vec![
+            p(1., 1.),
+            p(1.01, 1.),
+            p(1.01, 1.01),
+            p(1., 1.01),
+        ])],
+    };
+    // The ray enters the obstacle by less than the contact tolerance.
+    let request = PolygonSearchRequest::new(p(1., 1.), p(2.01, 1.000005));
+    assert!(scene.segment_is_walkable(request.start, request.goal));
+
+    let map = ContinuousShortestPathMap
+        .preprocess(&scene, request.start)
+        .unwrap();
+    let online = VisibilityGraph.search(&scene, request).unwrap();
+    let prepared = map.query(request.goal).unwrap();
+    for result in [online, prepared] {
+        assert_eq!(
+            result.path().unwrap().points(),
+            [request.start, request.goal]
+        );
+    }
+}
+
+#[test]
 fn visibility_graph_exposes_the_shared_found_outcome_without_the_facade() {
     let scene = PolygonScene {
         world_bounds: WorldBounds::new(Point2::new(0.0, 0.0), Point2::new(3.0, 3.0)),
