@@ -280,14 +280,31 @@ impl GridBuilder {
 /// Shared substrate for online [`crate::Pathfinder`] algorithms (4-connected). Open cells
 /// default to unit cost; blocked cells are excluded from neighbors. Cached
 /// [`reachability::GridReachabilityIndex`] is optional and cleared on walkability edits.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Grid {
     width: usize,
     height: usize,
     cells: Vec<Cell>,
     traversal_costs: Vec<usize>,
     reachability: Option<reachability::GridReachabilityIndex>,
+    blocked_count: usize,
+    weighted_open_count: usize,
+    max_assigned_cost: usize,
 }
+
+impl PartialEq for Grid {
+    fn eq(&self, other: &Self) -> bool {
+        self.width == other.width
+            && self.height == other.height
+            && self.blocked_count == other.blocked_count
+            && self.weighted_open_count == other.weighted_open_count
+            && self.reachability == other.reachability
+            && self.cells == other.cells
+            && self.traversal_costs == other.traversal_costs
+    }
+}
+
+impl Eq for Grid {}
 
 impl Grid {
     /// Creates a grid with non-zero dimensions.
@@ -329,6 +346,9 @@ impl Grid {
             cells,
             traversal_costs,
             reachability: None,
+            blocked_count: 0,
+            weighted_open_count: 0,
+            max_assigned_cost: 1,
         })
     }
 
@@ -463,6 +483,21 @@ impl Grid {
         };
 
         if self.cells[index] != cell {
+            let cost_weighted = self.traversal_costs[index] != 1;
+            match cell {
+                Cell::Blocked => {
+                    self.blocked_count += 1;
+                    if cost_weighted {
+                        self.weighted_open_count -= 1;
+                    }
+                }
+                Cell::Open => {
+                    self.blocked_count -= 1;
+                    if cost_weighted {
+                        self.weighted_open_count += 1;
+                    }
+                }
+            }
             self.cells[index] = cell;
             self.reachability = None;
         }
@@ -513,16 +548,47 @@ impl Grid {
         (self.cells[index] == Cell::Open).then_some(self.traversal_costs[index])
     }
 
+    /// Raw row-major cell slice (`y * width + x`) for crate-internal hot loops.
+    #[inline(always)]
+    pub(crate) fn cells(&self) -> &[Cell] {
+        &self.cells
+    }
+
+    /// Raw row-major traversal cost slice (`y * width + x`) for crate-internal hot loops.
+    #[inline(always)]
+    pub(crate) fn traversal_costs(&self) -> &[usize] {
+        &self.traversal_costs
+    }
+
+    /// Whether every walkable cell currently has traversal cost 1.
+    #[inline(always)]
+    pub(crate) const fn is_unit_cost(&self) -> bool {
+        self.weighted_open_count == 0
+    }
+
+    /// Whether the grid contains no blocked cells.
+    #[inline(always)]
+    pub(crate) const fn is_all_open(&self) -> bool {
+        self.blocked_count == 0
+    }
+
+    /// Upper bound on any traversal cost assigned to this grid.
+    #[inline(always)]
+    pub(crate) const fn max_assigned_cost(&self) -> usize {
+        self.max_assigned_cost
+    }
+
     /// Returns whether the grid is fully open, or the first weighted open cell in row order.
     pub(crate) fn check_unit_costs_and_open(&self) -> Result<bool, (Point, usize)> {
-        let mut open = true;
+        if self.weighted_open_count == 0 {
+            return Ok(self.blocked_count == 0);
+        }
         for (index, (&cell, &cost)) in self.cells.iter().zip(&self.traversal_costs).enumerate() {
-            open &= cell == Cell::Open;
             if cost != 1 && cell == Cell::Open {
                 return Err((self.point_from_index(index), cost));
             }
         }
-        Ok(open)
+        Ok(self.blocked_count == 0)
     }
 
     /// Sets a positive traversal cost for a walkable cell.
@@ -547,6 +613,15 @@ impl Grid {
             return Err(GridEditError::BlockedCell { point });
         }
 
+        let old = self.traversal_costs[index];
+        if old == 1 && cost != 1 {
+            self.weighted_open_count += 1;
+        } else if old != 1 && cost == 1 {
+            self.weighted_open_count -= 1;
+        }
+        if cost > self.max_assigned_cost {
+            self.max_assigned_cost = cost;
+        }
         self.traversal_costs[index] = cost;
         Ok(())
     }
@@ -563,25 +638,28 @@ impl Grid {
     /// Callers can use the index directly for costs and unpadded search tables.
     #[inline(always)]
     pub(crate) fn for_each_neighbor4(&self, point: Point, mut visit: impl FnMut(Point, usize)) {
-        let mut try_visit = |candidate| {
-            if let Some(index) = self.index_of(candidate)
-                && self.cells[index] == Cell::Open
-            {
+        if point.x >= self.width || point.y >= self.height {
+            return;
+        }
+        let base = point.y * self.width + point.x;
+        let cells = self.cells.as_slice();
+        let mut try_visit = |candidate, index| {
+            if cells[index] == Cell::Open {
                 visit(candidate, index);
             }
         };
 
         if point.x > 0 {
-            try_visit(Point::new(point.x - 1, point.y));
+            try_visit(Point::new(point.x - 1, point.y), base - 1);
         }
         if point.x + 1 < self.width {
-            try_visit(Point::new(point.x + 1, point.y));
+            try_visit(Point::new(point.x + 1, point.y), base + 1);
         }
         if point.y > 0 {
-            try_visit(Point::new(point.x, point.y - 1));
+            try_visit(Point::new(point.x, point.y - 1), base - self.width);
         }
         if point.y + 1 < self.height {
-            try_visit(Point::new(point.x, point.y + 1));
+            try_visit(Point::new(point.x, point.y + 1), base + self.width);
         }
     }
 

@@ -891,7 +891,7 @@ fn axis_crossings(start: f64, end: f64, from: usize, to: usize) -> impl Iterator
     })
 }
 
-fn interpolated_point_to_cell(grid: &Grid, point: Point2) -> Option<Point> {
+pub(crate) fn interpolated_point_to_cell(grid: &Grid, point: Point2) -> Option<Point> {
     if !point.x.is_finite() || !point.y.is_finite() {
         return None;
     }
@@ -971,7 +971,7 @@ fn same_interpolated_point(left: Point2, right: Point2) -> bool {
         && (left.y - right.y).abs() <= INTERPOLATED_EPSILON
 }
 
-fn interpolated_cells_connected(grid: &Grid, start: Point, goal: Point) -> bool {
+pub(crate) fn interpolated_cells_connected(grid: &Grid, start: Point, goal: Point) -> bool {
     if start == goal {
         return true;
     }
@@ -1074,6 +1074,26 @@ mod tests {
         assert!((outcome.path().cost() - (14.0 + 0.5_f64.sqrt())).abs() < EPSILON);
         let model = InterpolatedTraversalCostModel::CellLengthWeightedV0;
         assert_eq!(outcome.derived_cost(&grid, model), result.cost());
+    }
+
+    #[test]
+    fn field_d_star_goes_around_the_only_wall() {
+        let grid = Grid::try_from_rows(["...", ".#."]).unwrap();
+        let request =
+            InterpolatedSearchRequest::new(Point2::new(2.25, 1.25), Point2::new(0.25, 1.75));
+        let result = FieldDStar::new().initialize(&grid, request).unwrap();
+        // Two off-center endpoints outnumber the one wall in the center graph.
+        assert_eq!(
+            result.path_outcome().unwrap().path().points(),
+            &[
+                request.start,
+                Point2::new(2.5, 1.5),
+                Point2::new(2.5, 0.5),
+                Point2::new(0.5, 0.5),
+                Point2::new(0.5, 1.5),
+                request.goal,
+            ]
+        );
     }
 
     #[test]

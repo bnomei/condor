@@ -28,15 +28,26 @@ use crate::{
     point::Point,
     replanning::{
         InterpolatedGridReplanner, InterpolatedMovingGoalReplanner, InterpolatedPath,
-        InterpolatedQueryResult, InterpolatedSearchRequest, InterpolatedSearchResult,
-        InterpolatedTraversalCostModel, axis_center_cost, center_segment_cost,
-        disconnected_interpolated_outcome, distinct_center_crossings, interpolated_segment_cost,
-        query_interpolated_grid,
+        InterpolatedSearchRequest, InterpolatedSearchResult, InterpolatedTraversalCostModel,
+        axis_center_cost, center_segment_cost, disconnected_interpolated_outcome,
+        distinct_center_crossings, interpolated_cells_connected, interpolated_point_to_cell,
+        interpolated_segment_cost,
     },
 };
 use condor_core::Point2;
 
 const EPSILON: f64 = 1e-9;
+
+#[derive(Default)]
+struct FieldDStarScratch {
+    nodes: Vec<Point>,
+    parents: Vec<usize>,
+    distances: Vec<f64>,
+    pending: Vec<PendingBlock>,
+    unit_costs: Vec<f64>,
+    cell_to_node: Vec<u32>,
+    columns: Vec<usize>,
+}
 
 /// Fractional grid replanner with [`InterpolatedMovingGoalReplanner`] support.
 ///
@@ -51,6 +62,7 @@ pub struct FieldDStar {
     grid: Option<Grid>,
     request: Option<InterpolatedSearchRequest>,
     cost_model: InterpolatedTraversalCostModel,
+    scratch: FieldDStarScratch,
 }
 
 impl Default for FieldDStar {
@@ -67,45 +79,53 @@ impl FieldDStar {
             grid: None,
             request: None,
             cost_model: InterpolatedTraversalCostModel::CellLengthWeightedV0,
+            scratch: FieldDStarScratch::default(),
         }
     }
 
-    fn solve(&self, grid: &Grid, request: InterpolatedSearchRequest) -> InterpolatedSearchResult {
-        match query_interpolated_grid(grid, request) {
-            InterpolatedQueryResult::InvalidStart => {
-                Err(crate::InterpolatedSearchError::InvalidStart {
-                    point: request.start,
-                })
+    fn solve(
+        grid: &Grid,
+        request: InterpolatedSearchRequest,
+        cost_model: InterpolatedTraversalCostModel,
+        scratch: &mut FieldDStarScratch,
+    ) -> InterpolatedSearchResult {
+        let Some(start_cell) = interpolated_point_to_cell(grid, request.start) else {
+            return Err(crate::InterpolatedSearchError::InvalidStart {
+                point: request.start,
+            });
+        };
+        let Some(goal_cell) = interpolated_point_to_cell(grid, request.goal) else {
+            return Err(crate::InterpolatedSearchError::InvalidGoal {
+                point: request.goal,
+            });
+        };
+        if request.start == request.goal {
+            // The zero-cost goal wins the first tie. The graph counts both
+            // endpoints even when their positions coincide.
+            let path = InterpolatedPath::from_points(vec![request.start, request.goal], 0.0)?;
+            return crate::replanning::interpolated_found(path, 2);
+        }
+
+        if let Some((path, visited_nodes)) =
+            shortest_interpolated_path(grid, request, start_cell, goal_cell, cost_model, scratch)
+        {
+            // Center-to-center edges are strictly 4-connected, so any path through
+            // centers proves 4-connectivity. Only a direct diagonal `[start, goal]`
+            // edge could touch a diagonal corner between disconnected components.
+            if path.points().len() == 2
+                && start_cell.x != goal_cell.x
+                && start_cell.y != goal_cell.y
+                && !interpolated_cells_connected(grid, start_cell, goal_cell)
+            {
+                return disconnected_interpolated_outcome(grid, request, start_cell, cost_model);
             }
-            InterpolatedQueryResult::InvalidGoal => {
-                Err(crate::InterpolatedSearchError::InvalidGoal {
-                    point: request.goal,
-                })
-            }
-            InterpolatedQueryResult::NoPath { start_cell, .. } => {
-                disconnected_interpolated_outcome(grid, request, start_cell, self.cost_model)
-            }
-            InterpolatedQueryResult::Connected { .. } if request.start == request.goal => {
-                // The zero-cost goal wins the first tie. The graph counts both
-                // endpoints even when their positions coincide.
-                let path = InterpolatedPath::from_points(vec![request.start, request.goal], 0.0)?;
-                crate::replanning::interpolated_found(path, 2)
-            }
-            InterpolatedQueryResult::Connected {
-                start_cell,
-                goal_cell,
-            } => {
-                let Some((path, visited_nodes)) = shortest_interpolated_path(
-                    grid,
-                    request,
-                    start_cell,
-                    goal_cell,
-                    self.cost_model,
-                ) else {
-                    return crate::replanning::interpolated_not_found(0);
-                };
-                crate::replanning::interpolated_found(path, visited_nodes)
-            }
+            return crate::replanning::interpolated_found(path, visited_nodes);
+        }
+
+        if !interpolated_cells_connected(grid, start_cell, goal_cell) {
+            disconnected_interpolated_outcome(grid, request, start_cell, cost_model)
+        } else {
+            crate::replanning::interpolated_not_found(0)
         }
     }
 }
@@ -122,7 +142,7 @@ impl InterpolatedGridReplanner for FieldDStar {
     ) -> InterpolatedSearchResult {
         self.grid = Some(grid.clone());
         self.request = Some(request);
-        self.solve(grid, request)
+        Self::solve(grid, request, self.cost_model, &mut self.scratch)
     }
 
     fn update_cell(&mut self, point: Point, cell: Cell) {
@@ -140,7 +160,9 @@ impl InterpolatedGridReplanner for FieldDStar {
 
     fn replan(&mut self) -> InterpolatedSearchResult {
         match (&self.grid, self.request) {
-            (Some(grid), Some(request)) => self.solve(grid, request),
+            (Some(grid), Some(request)) => {
+                Self::solve(grid, request, self.cost_model, &mut self.scratch)
+            }
             _ => Err(crate::InterpolatedSearchError::NotInitialized),
         }
     }
@@ -167,14 +189,146 @@ impl PendingBlock {
     }
 }
 
+#[inline]
+fn offer_node(pending: &mut [PendingBlock], node: usize, cost: f64) {
+    pending[node / 64].offer(node, cost);
+}
+
+#[inline]
+fn refresh_block_lower_bound(distances: &[f64], block: &mut PendingBlock, index: usize) {
+    let mut word = block.bits;
+    let mut minimum = f64::INFINITY;
+    let base = index * 64;
+    while word != 0 {
+        let node = base + word.trailing_zeros() as usize;
+        let cost = distances[node];
+        if cost < minimum {
+            minimum = cost;
+        }
+        word &= word - 1;
+    }
+    block.lower_bound = minimum;
+}
+
+#[inline]
+fn pop_next_pending(distances: &[f64], pending: &mut [PendingBlock]) -> Option<(usize, f64)> {
+    // Pass 1: find the exact global minimum lower bound across all blocks.
+    // Because we keep every block's `lower_bound` exact after removing its winner,
+    // `min_lb` is attained by a live pending node.
+    let mut min_lb = f64::INFINITY;
+    for block in pending.iter() {
+        if block.lower_bound < min_lb {
+            min_lb = block.lower_bound;
+        }
+    }
+    if !min_lb.is_finite() {
+        return None;
+    }
+
+    // Use `cutoff + EPSILON` so IEEE-754 monotonicity guarantees that any node
+    // with `cost <= cutoff` strictly beats every node with `cost > gap_hi`, and
+    // no node with `cost >= min_lb` can beat a node with `cost <= cutoff`.
+    let cutoff = min_lb + EPSILON;
+    let gap_hi = cutoff + EPSILON;
+    let mut first_b = 0usize;
+    let mut has_gap_before = false;
+    for (index, block) in pending.iter().enumerate() {
+        let lb = block.lower_bound;
+        if lb <= cutoff {
+            first_b = index;
+            break;
+        }
+        if lb <= gap_hi {
+            has_gap_before = true;
+            break;
+        }
+    }
+
+    if !has_gap_before {
+        let block = &mut pending[first_b];
+        let mut word = block.bits;
+        let base = first_b * 64;
+        let mut has_gap_node = false;
+        let mut winner = None;
+        let mut min_other = f64::INFINITY;
+        while word != 0 {
+            let bit = word.trailing_zeros() as usize;
+            let node = base + bit;
+            let cost = distances[node];
+            word &= word - 1;
+            if cost <= cutoff {
+                winner = Some((node, bit, cost));
+                break;
+            }
+            if cost < min_other {
+                min_other = cost;
+            }
+            if cost <= gap_hi {
+                has_gap_node = true;
+                break;
+            }
+        }
+        if !has_gap_node && let Some((node, bit, cost)) = winner {
+            block.bits &= !(1u64 << bit);
+            if cost == block.lower_bound {
+                while word != 0 {
+                    let rem = base + word.trailing_zeros() as usize;
+                    let c = distances[rem];
+                    if c < min_other {
+                        min_other = c;
+                    }
+                    word &= word - 1;
+                }
+                block.lower_bound = min_other;
+            }
+            return Some((node, cost));
+        }
+    }
+
+    // Exact fallback when a preceding node lies inside `(cutoff, cutoff + EPSILON]`.
+    let mut next = None;
+    let mut current_cost = f64::INFINITY;
+    for (index, block) in pending.iter_mut().enumerate() {
+        if block.lower_bound + EPSILON >= current_cost {
+            continue;
+        }
+        let mut word = block.bits;
+        let mut minimum = f64::INFINITY;
+        let base = index * 64;
+        while word != 0 {
+            let node = base + word.trailing_zeros() as usize;
+            let cost = distances[node];
+            if cost < minimum {
+                minimum = cost;
+            }
+            if cost + EPSILON < current_cost {
+                next = Some(node);
+                current_cost = cost;
+            }
+            word &= word - 1;
+        }
+        block.lower_bound = minimum;
+    }
+    let winner = next?;
+    let b = winner / 64;
+    let block = &mut pending[b];
+    block.bits &= !(1u64 << (winner % 64));
+    if current_cost == block.lower_bound {
+        refresh_block_lower_bound(distances, block, b);
+    }
+    Some((winner, current_cost))
+}
+
 fn shortest_interpolated_path(
     grid: &Grid,
     request: InterpolatedSearchRequest,
     start_cell: Point,
     goal_cell: Point,
     cost_model: InterpolatedTraversalCostModel,
+    scratch: &mut FieldDStarScratch,
 ) -> Option<(InterpolatedPath, usize)> {
-    let nodes = candidate_nodes(grid, request, start_cell, goal_cell);
+    candidate_nodes(grid, request, start_cell, goal_cell, &mut scratch.nodes);
+    let nodes = scratch.nodes.as_slice();
     let start_index = 0;
     let goal_index = 1;
     // Only the two endpoints can be off center. Keep exact cell coordinates
@@ -185,27 +339,37 @@ fn shortest_interpolated_path(
         _ => cell_center(nodes[index]),
     };
 
-    let mut labels = vec![(start_index, f64::INFINITY); nodes.len()];
-    let mut pending = vec![
+    scratch.parents.clear();
+    scratch.parents.resize(nodes.len(), start_index);
+    scratch.distances.clear();
+    scratch.distances.resize(nodes.len(), f64::INFINITY);
+    let parents = scratch.parents.as_mut_slice();
+    let distances = scratch.distances.as_mut_slice();
+
+    let block_count = nodes.len().div_ceil(64);
+    scratch.pending.clear();
+    scratch.pending.resize(
+        block_count,
         PendingBlock {
             bits: 0,
-            lower_bound: f64::INFINITY
-        };
-        nodes.len().div_ceil(64)
-    ];
+            lower_bound: f64::INFINITY,
+        },
+    );
+    let pending = scratch.pending.as_mut_slice();
+
     let distinct = distinct_center_crossings(grid);
-    let open_unit = distinct
-        && nodes.len() >= grid.cell_count()
-        && grid.check_unit_costs_and_open() == Ok(true);
+    let all_unit = distinct && grid.is_unit_cost();
+    let open_unit = all_unit && grid.is_all_open();
     // Every open cell costs at least one. Cache the unit-cost sum by axis
     // length so this lower bound rounds like a priced edge, not an integer.
-    let mut unit_costs = if distinct {
-        vec![0.0; grid.width().max(grid.height()).min(nodes.len())]
-    } else {
-        Vec::new()
-    };
-    let mut unit_price = |from: Point, to: Point| {
-        let length = from.x.abs_diff(to.x) + from.y.abs_diff(to.y);
+    if distinct {
+        let max_axis = grid.width().max(grid.height());
+        if scratch.unit_costs.len() < max_axis {
+            scratch.unit_costs.resize(max_axis, 0.0);
+        }
+    }
+    let unit_costs = scratch.unit_costs.as_mut_slice();
+    let mut unit_price_len = |length: usize| -> Option<f64> {
         let cost = unit_costs.get_mut(length)?;
         if *cost == 0.0 {
             *cost = center_segment_cost(length, || Some(1)).expect("unit price");
@@ -219,63 +383,177 @@ fn shortest_interpolated_path(
             continue;
         }
         let step = if i != goal_index && open_unit && start_center {
-            unit_price(start_cell, nodes[i])
+            let length = start_cell.x.abs_diff(nodes[i].x) + start_cell.y.abs_diff(nodes[i].y);
+            unit_price_len(length)
         } else {
             interpolated_segment_cost(grid, request.start, position(i), cost_model)
         };
         if let Some(cost) = step {
-            labels[i].1 = cost;
-            pending[i / 64].offer(i, cost);
+            distances[i] = cost;
+            offer_node(pending, i, cost);
         }
     }
-    let mut columns = Vec::new();
+    let width = grid.width();
+    let height = grid.height();
+    let cells = grid.cells();
+    let costs = grid.traversal_costs();
+    // The ray walk stops at settled centers and prunes on running sums. Both are
+    // exact only while no route cost can round, so larger costs use the full scan.
+    let use_ray_index = distinct
+        && nodes.len() <= u32::MAX as usize
+        && grid.max_assigned_cost() as f64 * (grid.cell_count() as f64) < 1e14;
+    scratch.cell_to_node.clear();
+    scratch.columns.clear();
+    let cell_to_node = &mut scratch.cell_to_node;
+    let columns = &mut scratch.columns;
     let mut visited_nodes = 1;
     let goal_cost = loop {
-        // Only finite labels can win. Keep their original scan order because
-        // epsilon ties are not transitive.
-        let mut next = None;
-        let mut current_cost = f64::INFINITY;
-        for (index, block) in pending.iter_mut().enumerate() {
-            if block.lower_bound + EPSILON >= current_cost {
-                continue;
-            }
-            // Removing the winner leaves a valid lower bound. Refresh it on
-            // the next scan instead of walking the same block twice.
-            let mut word = block.bits;
-            let mut minimum = f64::INFINITY;
-            while word != 0 {
-                let node = index * 64 + word.trailing_zeros() as usize;
-                let cost = labels[node].1;
-                if cost < minimum {
-                    minimum = cost;
-                }
-                if cost + EPSILON < current_cost {
-                    next = Some(node);
-                    current_cost = cost;
-                }
-                word &= word - 1;
-            }
-            block.lower_bound = minimum;
-        }
-        let current = next?;
-        pending[current / 64].bits &= !(1 << (current % 64));
+        let (current, current_cost) = pop_next_pending(distances, pending)?;
         visited_nodes += 1;
         if current == goal_index {
             break current_cost;
         }
         // A zero label cannot improve and is skipped by later row/column scans.
-        labels[current].1 = 0.0;
+        distances[current] = 0.0;
         let from = nodes[current];
+        if endpoint_edge(request.goal, cell_center(from)) {
+            let distance = &mut distances[goal_index];
+            if *distance != 0.0 {
+                let step = if !distinct || !goal_center {
+                    interpolated_segment_cost(grid, cell_center(from), request.goal, cost_model)
+                } else {
+                    let length = from.x.abs_diff(goal_cell.x) + from.y.abs_diff(goal_cell.y);
+                    let minimum = unit_price_len(length);
+                    if minimum.is_some_and(|cost| current_cost + cost + EPSILON >= *distance) {
+                        None
+                    } else if open_unit {
+                        minimum
+                    } else {
+                        axis_center_cost(grid, from, goal_cell)
+                    }
+                };
+                if let Some(step_cost) = step {
+                    let candidate_cost = current_cost + step_cost;
+                    if candidate_cost + EPSILON < *distance {
+                        *distance = candidate_cost;
+                        parents[goal_index] = current;
+                        offer_node(pending, goal_index, candidate_cost);
+                    }
+                }
+            }
+        }
+        if use_ray_index && nodes.len() - 2 > width + height {
+            if cell_to_node.is_empty() {
+                // Center nodes start at index two, so zero marks an omitted or blocked cell.
+                cell_to_node.resize(grid.cell_count(), 0);
+                for (i, p) in nodes.iter().enumerate().skip(2) {
+                    cell_to_node[p.y * width + p.x] = i as u32;
+                }
+            }
+            let from_idx = from.y * width + from.x;
+            let c0 = costs[from_idx] as f64;
+            let goal_dist = distances[goal_index];
+            let mut walk_ray = |stride: isize, max_steps: usize| {
+                let mut idx = from_idx;
+                let mut interior_sum = 0.0f64;
+                for len in 1..=max_steps {
+                    idx = idx.wrapping_add_signed(stride);
+                    if cells[idx] != Cell::Open {
+                        break;
+                    }
+                    let neighbor = cell_to_node[idx] as usize;
+                    if all_unit {
+                        if neighbor != 0 {
+                            let distance = &mut distances[neighbor];
+                            if *distance == 0.0 {
+                                // `neighbor` was already settled at <= current_cost + EPSILON
+                                // and already walked this same ray with strictly lower cost.
+                                break;
+                            }
+                            if let Some(step_cost) = unit_price_len(len) {
+                                let candidate_cost = current_cost + step_cost;
+                                if candidate_cost > goal_dist + EPSILON {
+                                    break;
+                                }
+                                if candidate_cost + EPSILON < *distance {
+                                    *distance = candidate_cost;
+                                    parents[neighbor] = current;
+                                    offer_node(pending, neighbor, candidate_cost);
+                                }
+                            }
+                        }
+                    } else {
+                        let ck = costs[idx] as f64;
+                        if neighbor != 0 {
+                            let distance = &mut distances[neighbor];
+                            if *distance == 0.0 {
+                                break;
+                            }
+                            if len == 1 {
+                                let step_cost = 0.5 * c0 + 0.5 * ck;
+                                let candidate_cost = current_cost + step_cost;
+                                if candidate_cost + EPSILON < *distance {
+                                    *distance = candidate_cost;
+                                    parents[neighbor] = current;
+                                    offer_node(pending, neighbor, candidate_cost);
+                                }
+                            } else {
+                                if current_cost + (0.5 * c0 + interior_sum) * 0.999_999
+                                    > goal_dist + EPSILON
+                                {
+                                    break;
+                                }
+                                // Conservative O(1) lower bound on `center_segment_cost`
+                                // along this contiguous open segment before paying for
+                                // the exact interval-rounded sum.
+                                let approx = 0.5 * (c0 + ck) + interior_sum;
+                                let pruned = len < 1_000_000 && approx.is_finite() && {
+                                    let lb =
+                                        approx * (1.0 - (len as f64 * 4.0 + 16.0) * f64::EPSILON);
+                                    current_cost + lb + EPSILON >= *distance
+                                };
+                                if !pruned {
+                                    let mut cur = from_idx;
+                                    if let Some(step_cost) = center_segment_cost(len, || {
+                                        let price = costs[cur];
+                                        cur = cur.wrapping_add_signed(stride);
+                                        Some(price)
+                                    }) {
+                                        let candidate_cost = current_cost + step_cost;
+                                        if candidate_cost + EPSILON < *distance {
+                                            *distance = candidate_cost;
+                                            parents[neighbor] = current;
+                                            offer_node(pending, neighbor, candidate_cost);
+                                        }
+                                    }
+                                }
+                            }
+                        } else if current_cost + (0.5 * c0 + interior_sum) * 0.999_999
+                            > goal_dist + EPSILON
+                        {
+                            break;
+                        }
+                        interior_sum += ck;
+                    }
+                }
+            };
+            walk_ray(-1, from.x);
+            walk_ray(1, width - 1 - from.x);
+            walk_ray(-(width as isize), from.y);
+            walk_ray(width as isize, height - 1 - from.y);
+            continue;
+        }
         let mut relax = |neighbor: usize| {
-            let (parent, distance) = &mut labels[neighbor];
+            let distance = &mut distances[neighbor];
             if *distance == 0.0 {
                 return;
             }
             let to = nodes[neighbor];
-            let step = if !distinct || (neighbor == goal_index && !goal_center) {
+            let step = if !distinct {
                 interpolated_segment_cost(grid, cell_center(from), position(neighbor), cost_model)
             } else {
-                let minimum = unit_price(from, to);
+                let length = from.x.abs_diff(to.x) + from.y.abs_diff(to.y);
+                let minimum = unit_price_len(length);
                 if let Some(cost) = minimum
                     && current_cost + cost + EPSILON >= *distance
                 {
@@ -292,16 +570,13 @@ fn shortest_interpolated_path(
             let candidate_cost = current_cost + step_cost;
             if candidate_cost + EPSILON < *distance {
                 *distance = candidate_cost;
-                *parent = current;
-                pending[neighbor / 64].offer(neighbor, candidate_cost);
+                parents[neighbor] = current;
+                offer_node(pending, neighbor, candidate_cost);
             }
         };
-        if endpoint_edge(request.goal, cell_center(from)) {
-            relax(goal_index);
-        }
         // Avoid building an index for short searches or when scanning a row
         // and a column could already cost a full pass over the centers.
-        if visited_nodes <= 3 || nodes.len() - 2 <= grid.width() + grid.height() {
+        if visited_nodes <= 3 || nodes.len() - 2 <= width + height {
             for (i, center) in nodes.iter().enumerate().skip(2) {
                 if center.x == from.x || center.y == from.y {
                     relax(i);
@@ -311,8 +586,8 @@ fn shortest_interpolated_path(
         }
         if columns.is_empty() {
             // Centers start at index two, so zero ends every column chain.
-            columns.resize(grid.width() + nodes.len(), 0);
-            let (heads, links) = columns.split_at_mut(grid.width());
+            columns.resize(width + nodes.len(), 0);
+            let (heads, links) = columns.split_at_mut(width);
             for (i, p) in nodes.iter().enumerate().skip(2) {
                 links[i] = heads[p.x];
                 heads[p.x] = i;
@@ -325,7 +600,7 @@ fn shortest_interpolated_path(
         (current + 1..nodes.len())
             .take_while(|&i| nodes[i].y == from.y)
             .for_each(&mut relax);
-        let (heads, links) = columns.split_at(grid.width());
+        let (heads, links) = columns.split_at(width);
         let mut i = heads[from.x];
         while i != 0 {
             relax(i);
@@ -338,7 +613,7 @@ fn shortest_interpolated_path(
     let mut path_points = vec![request.goal];
     let mut cursor = goal_index;
     while cursor != start_index {
-        cursor = labels[cursor].0;
+        cursor = parents[cursor];
         path_points.push(position(cursor));
     }
     path_points.reverse();
@@ -364,10 +639,13 @@ fn candidate_nodes(
     request: InterpolatedSearchRequest,
     start_cell: Point,
     goal_cell: Point,
-) -> Vec<Point> {
+    nodes: &mut Vec<Point>,
+) {
     // Endpoint-first, row-major order both breaks label ties and keeps each
     // row contiguous for relaxation. Keep an endpoint's center if it is distinct.
-    let mut nodes = vec![start_cell, goal_cell];
+    nodes.clear();
+    nodes.push(start_cell);
+    nodes.push(goal_cell);
     let start = same_point(cell_center(start_cell), request.start).then_some(start_cell);
     let goal = same_point(cell_center(goal_cell), request.goal).then_some(goal_cell);
     for y in 0..grid.height() {
@@ -378,8 +656,6 @@ fn candidate_nodes(
             }
         }
     }
-
-    nodes
 }
 
 fn same_point(left: Point2, right: Point2) -> bool {

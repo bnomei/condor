@@ -16,11 +16,15 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
+const INF_U32: u32 = u32::MAX;
+
 /// Incremental LPA* [`GridReplanner`] for dynamic weighted grids.
 ///
 /// Initialization validates both endpoints before replacing the owned grid.
 /// A path charges each entered cell, excluding the start. Search labels use
-/// `f64`; reconstruction sums integer costs, saturating at `usize::MAX`.
+/// exact `u32` integers while estimates fit in `u32` and widen to `f64`
+/// automatically above that limit; reconstruction sums integer costs,
+/// saturating at `usize::MAX`.
 ///
 /// The engine uses an internal iteration cap, not the budget on [`SearchRequest`].
 /// If a repair hits the cap or otherwise returns `NoPath`, `replan` retries
@@ -31,16 +35,76 @@ pub struct LifelongPlanningAStar {
     state: SearchState,
     grid: Grid,
     request: SearchRequest,
-    costs: Vec<VertexCosts>,
-    queue: OpenSet,
+    storage: SearchStorage,
     visited_nodes: usize,
 }
 
-/// Settled cost and one-step lookahead, exact for integer costs below 2^53.
+enum SearchStorage {
+    Compact {
+        /// `[g, rhs]` per cell (`INF_U32` means unreachable).
+        costs: Vec<[u32; 2]>,
+        heap: BinaryHeap<CompactEntry>,
+    },
+    Wide {
+        /// `[g, rhs]` per cell (`f64::INFINITY` means unreachable).
+        costs: Vec<[f64; 2]>,
+        heap: BinaryHeap<WideEntry>,
+    },
+}
+
 #[derive(Clone, Copy)]
-struct VertexCosts {
-    g: f64,
-    rhs: f64,
+struct CompactEntry {
+    /// `(f << 32) | min(g, rhs)`
+    key: u64,
+    index: u32,
+    /// `(y << 16) | x`
+    xy: u32,
+}
+
+impl PartialEq for CompactEntry {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key
+    }
+}
+impl Eq for CompactEntry {}
+impl Ord for CompactEntry {
+    #[inline(always)]
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.key.cmp(&self.key)
+    }
+}
+impl PartialOrd for CompactEntry {
+    #[inline(always)]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+#[derive(Clone, Copy)]
+struct WideEntry {
+    key: u128,
+    index: usize,
+}
+
+impl PartialEq for WideEntry {
+    #[inline(always)]
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key
+    }
+}
+impl Eq for WideEntry {}
+impl Ord for WideEntry {
+    #[inline(always)]
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.key.cmp(&self.key)
+    }
+}
+impl PartialOrd for WideEntry {
+    #[inline(always)]
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -66,6 +130,81 @@ impl Default for LifelongPlanningAStar {
     }
 }
 
+#[inline(always)]
+fn compact_push(
+    heap: &mut BinaryHeap<CompactEntry>,
+    index: usize,
+    x: usize,
+    y: usize,
+    goal_x: usize,
+    goal_y: usize,
+    min_cost: u32,
+) -> bool {
+    let h = x.abs_diff(goal_x) + y.abs_diff(goal_y);
+    let f = u64::from(min_cost) + h as u64;
+    if f > u64::from(u32::MAX) {
+        return false;
+    }
+    let key = (f << 32) | u64::from(min_cost);
+    heap.push(CompactEntry {
+        key,
+        index: index as u32,
+        xy: ((y as u32) << 16) | (x as u32),
+    });
+    true
+}
+
+#[inline(always)]
+fn wide_push(heap: &mut BinaryHeap<WideEntry>, index: usize, p: Point, goal: Point, min_cost: f64) {
+    let h = (p.x.abs_diff(goal.x) + p.y.abs_diff(goal.y)) as f64;
+    heap.push(WideEntry {
+        key: wide_key([min_cost + h, min_cost]),
+        index,
+    });
+}
+
+#[inline(always)]
+fn wide_key([f, g]: [f64; 2]) -> u128 {
+    // Nonnegative costs have no NaNs or -0, so the bit patterns preserve order.
+    (u128::from(f.to_bits()) << 64) | u128::from(g.to_bits())
+}
+
+#[inline(always)]
+fn for_each_open_neighbor4_raw(
+    cells: &[Cell],
+    width: usize,
+    height: usize,
+    x: usize,
+    y: usize,
+    idx: usize,
+    mut visit: impl FnMut(usize, usize, usize),
+) {
+    if x > 0 {
+        let ni = idx - 1;
+        if cells[ni] == Cell::Open {
+            visit(x - 1, y, ni);
+        }
+    }
+    if x + 1 < width {
+        let ni = idx + 1;
+        if cells[ni] == Cell::Open {
+            visit(x + 1, y, ni);
+        }
+    }
+    if y > 0 {
+        let ni = idx - width;
+        if cells[ni] == Cell::Open {
+            visit(x, y - 1, ni);
+        }
+    }
+    if y + 1 < height {
+        let ni = idx + width;
+        if cells[ni] == Cell::Open {
+            visit(x, y + 1, ni);
+        }
+    }
+}
+
 impl LifelongPlanningAStar {
     /// Creates an uninitialized replanner; call [`GridReplanner::initialize`] before replan.
     #[must_use]
@@ -74,10 +213,47 @@ impl LifelongPlanningAStar {
             state: SearchState::Uninitialized,
             grid: Grid::new(1, 1).expect("grid dimensions are valid"),
             request: SearchRequest::new(Point::new(0, 0), Point::new(0, 0)),
-            costs: Vec::new(),
-            queue: OpenSet::Compact(BinaryHeap::new()),
+            storage: SearchStorage::Compact {
+                costs: Vec::new(),
+                heap: BinaryHeap::new(),
+            },
             visited_nodes: 0,
         }
+    }
+
+    #[cold]
+    fn promote_to_wide(&mut self) {
+        let SearchStorage::Compact { costs, heap } = &mut self.storage else {
+            return;
+        };
+        let wide_costs = costs
+            .iter()
+            .map(|&[g, rhs]| {
+                [
+                    if g == INF_U32 {
+                        f64::INFINITY
+                    } else {
+                        f64::from(g)
+                    },
+                    if rhs == INF_U32 {
+                        f64::INFINITY
+                    } else {
+                        f64::from(rhs)
+                    },
+                ]
+            })
+            .collect();
+        let wide_entries: Vec<WideEntry> = heap
+            .drain()
+            .map(|e| WideEntry {
+                key: wide_key([f64::from((e.key >> 32) as u32), f64::from(e.key as u32)]),
+                index: e.index as usize,
+            })
+            .collect();
+        self.storage = SearchStorage::Wide {
+            costs: wide_costs,
+            heap: BinaryHeap::from(wide_entries),
+        };
     }
 
     fn update_neighborhood(&mut self, point: Point) {
@@ -85,20 +261,99 @@ impl LifelongPlanningAStar {
             return;
         }
         self.state = SearchState::Active;
+        if !self.update_neighborhood_compact(point) {
+            self.promote_to_wide();
+            self.update_neighborhood_wide(point);
+        }
+    }
+
+    /// Returns `false` if any updated cost or priority exceeded `u32::MAX`.
+    fn update_neighborhood_compact(&mut self, point: Point) -> bool {
+        let SearchStorage::Compact { costs, heap } = &mut self.storage else {
+            return false;
+        };
+        let width = self.grid.width();
+        let height = self.grid.height();
+        let cells = self.grid.cells();
+        let tcosts = self.grid.traversal_costs();
+        let start = self.request.start;
+        let goal = self.request.goal;
+        let Some(center_idx) = self.grid.index_of(point) else {
+            return true;
+        };
+
+        let mut to_refresh = [(0usize, 0usize, 0usize); 5];
+        let mut count = 1usize;
+        to_refresh[0] = (point.x, point.y, center_idx);
+        for_each_open_neighbor4_raw(
+            cells,
+            width,
+            height,
+            point.x,
+            point.y,
+            center_idx,
+            |nx, ny, ni| {
+                to_refresh[count] = (nx, ny, ni);
+                count += 1;
+            },
+        );
+
+        for &(px, py, idx) in &to_refresh[..count] {
+            let rhs = if cells[idx] != Cell::Open {
+                INF_U32
+            } else if px == start.x && py == start.y {
+                0
+            } else {
+                let step = tcosts[idx];
+                let mut best_pred = INF_U32;
+                for_each_open_neighbor4_raw(cells, width, height, px, py, idx, |_, _, pred_idx| {
+                    let pg = costs[pred_idx][0];
+                    if pg < best_pred {
+                        best_pred = pg;
+                    }
+                });
+                if best_pred == INF_U32 {
+                    INF_U32
+                } else {
+                    let cand = u64::from(best_pred).saturating_add(step as u64);
+                    if cand >= u64::from(INF_U32) {
+                        return false;
+                    }
+                    cand as u32
+                }
+            };
+            let g = costs[idx][0];
+            if g != rhs && !compact_push(heap, idx, px, py, goal.x, goal.y, g.min(rhs)) {
+                return false;
+            }
+            costs[idx][1] = rhs;
+        }
+        true
+    }
+
+    fn update_neighborhood_wide(&mut self, point: Point) {
+        let SearchStorage::Wide { costs, heap } = &mut self.storage else {
+            unreachable!();
+        };
+        let start = self.request.start;
+        let goal = self.request.goal;
         let mut refresh = |p: Point, idx: usize| {
             let rhs = match self.grid.traversal_cost_at_index(idx) {
                 None => f64::INFINITY,
-                Some(_) if p == self.request.start => 0.0,
+                Some(_) if p == start => 0.0,
                 Some(cost) => {
                     let mut best = f64::INFINITY;
                     self.grid.for_each_neighbor4(p, |_, pred_idx| {
-                        best = best.min(self.costs[pred_idx].g + cost as f64);
+                        best = best.min(costs[pred_idx][0] + cost as f64);
                     });
                     best
                 }
             };
-            self.costs[idx].rhs = rhs;
-            enqueue_if_inconsistent(&mut self.queue, idx, p, self.request.goal, self.costs[idx]);
+            costs[idx][1] = rhs;
+            let g = costs[idx][0];
+            if g != rhs {
+                wide_push(heap, idx, p, goal, g.min(rhs));
+            }
         };
 
         refresh(
@@ -109,9 +364,32 @@ impl LifelongPlanningAStar {
     }
 
     fn search_converged(&self, goal_idx: usize) -> bool {
-        // At a consistent goal both key components equal g: its heuristic is zero.
-        let VertexCosts { g, rhs } = self.costs[goal_idx];
-        rhs == g && self.queue.min_key().is_none_or(|key| key >= [g, g])
+        match &self.storage {
+            SearchStorage::Compact { costs, heap } => {
+                let [g, rhs] = costs[goal_idx];
+                if rhs != g {
+                    return false;
+                }
+                let Some(top) = heap.peek() else {
+                    return true;
+                };
+                if g == INF_U32 {
+                    return false;
+                }
+                let goal_key = (u64::from(g) << 32) | u64::from(g);
+                top.key >= goal_key
+            }
+            SearchStorage::Wide { costs, heap } => {
+                let [g, rhs] = costs[goal_idx];
+                if rhs != g {
+                    return false;
+                }
+                let Some(top) = heap.peek() else {
+                    return true;
+                };
+                top.key >= wide_key([g, g])
+            }
+        }
     }
 
     fn compute_shortest_path(&mut self) -> ComputeOutcome {
@@ -122,19 +400,233 @@ impl LifelongPlanningAStar {
         let max_iterations = self.grid.cell_count().saturating_mul(64).max(4_096);
         let mut iterations = 0usize;
 
-        while !self.search_converged(goal_idx) {
-            let Some((u_idx, queued_cost)) = self.queue.pop() else {
-                break;
+        if matches!(self.storage, SearchStorage::Compact { .. }) {
+            match self.compute_shortest_path_compact(goal_idx, max_iterations, &mut iterations) {
+                Some(outcome) => return outcome,
+                None => self.promote_to_wide(),
+            }
+        }
+        self.compute_shortest_path_wide(goal_idx, max_iterations, &mut iterations)
+    }
+
+    /// Returns `None` if an intermediate cost or key exceeded `u32::MAX` and
+    /// requires promotion to `Wide`.
+    fn compute_shortest_path_compact(
+        &mut self,
+        goal_idx: usize,
+        max_iterations: usize,
+        iterations: &mut usize,
+    ) -> Option<ComputeOutcome> {
+        let SearchStorage::Compact { costs, heap } = &mut self.storage else {
+            return None;
+        };
+        let width = self.grid.width();
+        let height = self.grid.height();
+        let cells = self.grid.cells();
+        let tcosts = self.grid.traversal_costs();
+        let start_idx = self
+            .grid
+            .index_of(self.request.start)
+            .expect("validated start");
+        let goal_x = self.request.goal.x;
+        let goal_y = self.request.goal.y;
+
+        loop {
+            let [goal_g, goal_rhs] = costs[goal_idx];
+            let Some(&top) = heap.peek() else {
+                return Some(ComputeOutcome::Converged);
             };
-            let VertexCosts { g, rhs } = self.costs[u_idx];
-            // The goal is fixed until the queue is cleared. Only min(g, rhs)
-            // can change either component of a queued vertex's key.
-            if g == rhs || queued_cost != g.min(rhs) {
+            if goal_rhs == goal_g && goal_g != INF_U32 {
+                let goal_key = (u64::from(goal_g) << 32) | u64::from(goal_g);
+                if top.key >= goal_key {
+                    return Some(ComputeOutcome::Converged);
+                }
+            }
+
+            let Some(entry) = heap.pop() else {
+                return Some(ComputeOutcome::Converged);
+            };
+            let u_idx = entry.index as usize;
+            let [g, rhs] = costs[u_idx];
+            if g == rhs || (entry.key as u32) != g.min(rhs) {
                 continue;
             }
 
-            iterations += 1;
-            if iterations > max_iterations {
+            *iterations += 1;
+            if *iterations > max_iterations {
+                return Some(ComputeOutcome::HitIterationCap);
+            }
+
+            self.visited_nodes += 1;
+            let ux = (entry.xy & 0xFFFF) as usize;
+            let uy = (entry.xy >> 16) as usize;
+
+            if g > rhs {
+                costs[u_idx][0] = rhs;
+                let mut overflowed = false;
+                for_each_open_neighbor4_raw(
+                    cells,
+                    width,
+                    height,
+                    ux,
+                    uy,
+                    u_idx,
+                    |sx, sy, s_idx| {
+                        if overflowed {
+                            return;
+                        }
+                        let succ = &mut costs[s_idx];
+                        if rhs < succ[1] {
+                            let cand = u64::from(rhs).saturating_add(tcosts[s_idx] as u64);
+                            if cand < u64::from(succ[1]) {
+                                let cand_u32 = cand as u32;
+                                let sg = succ[0];
+                                if sg != cand_u32
+                                    && !compact_push(
+                                        heap,
+                                        s_idx,
+                                        sx,
+                                        sy,
+                                        goal_x,
+                                        goal_y,
+                                        sg.min(cand_u32),
+                                    )
+                                {
+                                    overflowed = true;
+                                    return;
+                                }
+                                succ[1] = cand_u32;
+                            } else if succ[1] == INF_U32 && cand >= u64::from(INF_U32) {
+                                overflowed = true;
+                            }
+                        }
+                    },
+                );
+                if overflowed {
+                    costs[u_idx][0] = g;
+                    let _ = compact_push(heap, u_idx, ux, uy, goal_x, goal_y, rhs);
+                    self.visited_nodes -= 1;
+                    *iterations -= 1;
+                    return None;
+                }
+            } else {
+                let old_g = g;
+                costs[u_idx][0] = INF_U32;
+                if rhs != INF_U32 && !compact_push(heap, u_idx, ux, uy, goal_x, goal_y, rhs) {
+                    costs[u_idx][0] = old_g;
+                    let _ = compact_push(heap, u_idx, ux, uy, goal_x, goal_y, old_g);
+                    self.visited_nodes -= 1;
+                    *iterations -= 1;
+                    return None;
+                }
+                let mut overflowed = false;
+                for_each_open_neighbor4_raw(
+                    cells,
+                    width,
+                    height,
+                    ux,
+                    uy,
+                    u_idx,
+                    |sx, sy, s_idx| {
+                        if overflowed || s_idx == start_idx {
+                            return;
+                        }
+                        let current_rhs = costs[s_idx][1];
+                        if current_rhs != INF_U32 {
+                            let step = tcosts[s_idx] as u64;
+                            if u64::from(current_rhs) >= u64::from(old_g).saturating_add(step) {
+                                let mut best_pred = INF_U32;
+                                for_each_open_neighbor4_raw(
+                                    cells,
+                                    width,
+                                    height,
+                                    sx,
+                                    sy,
+                                    s_idx,
+                                    |_, _, pred_idx| {
+                                        let pg = costs[pred_idx][0];
+                                        if pg < best_pred {
+                                            best_pred = pg;
+                                        }
+                                    },
+                                );
+                                let best = if best_pred == INF_U32 {
+                                    INF_U32
+                                } else {
+                                    let cand = u64::from(best_pred).saturating_add(step);
+                                    if cand >= u64::from(INF_U32) {
+                                        overflowed = true;
+                                        return;
+                                    }
+                                    cand as u32
+                                };
+                                if best != current_rhs {
+                                    let sg = costs[s_idx][0];
+                                    if sg != best
+                                        && !compact_push(
+                                            heap,
+                                            s_idx,
+                                            sx,
+                                            sy,
+                                            goal_x,
+                                            goal_y,
+                                            sg.min(best),
+                                        )
+                                    {
+                                        overflowed = true;
+                                        return;
+                                    }
+                                    costs[s_idx][1] = best;
+                                }
+                            }
+                        }
+                    },
+                );
+                if overflowed {
+                    costs[u_idx][0] = old_g;
+                    let _ = compact_push(heap, u_idx, ux, uy, goal_x, goal_y, old_g);
+                    self.visited_nodes -= 1;
+                    *iterations -= 1;
+                    return None;
+                }
+            }
+        }
+    }
+
+    fn compute_shortest_path_wide(
+        &mut self,
+        goal_idx: usize,
+        max_iterations: usize,
+        iterations: &mut usize,
+    ) -> ComputeOutcome {
+        let SearchStorage::Wide { costs, heap } = &mut self.storage else {
+            unreachable!();
+        };
+        let start = self.request.start;
+        let goal = self.request.goal;
+        let tcosts = self.grid.traversal_costs();
+
+        loop {
+            let [goal_g, goal_rhs] = costs[goal_idx];
+            let Some(&top) = heap.peek() else {
+                break;
+            };
+            if goal_rhs == goal_g && top.key >= wide_key([goal_g, goal_g]) {
+                break;
+            }
+
+            let Some(entry) = heap.pop() else {
+                break;
+            };
+            let u_idx = entry.index;
+            let [g, rhs] = costs[u_idx];
+            let queued_min = f64::from_bits(entry.key as u64);
+            if g == rhs || queued_min != g.min(rhs) {
+                continue;
+            }
+
+            *iterations += 1;
+            if *iterations > max_iterations {
                 return ComputeOutcome::HitIterationCap;
             }
 
@@ -142,24 +634,47 @@ impl LifelongPlanningAStar {
             let u = self.grid.point_from_index(u_idx);
 
             if g > rhs {
-                // Only u got cheaper. Its edge is the only one that can lower
-                // a successor's lookahead; the start's zero remains minimal.
-                self.costs[u_idx].g = rhs;
+                costs[u_idx][0] = rhs;
                 self.grid.for_each_neighbor4(u, |s, idx| {
-                    let successor = &mut self.costs[idx];
-                    if rhs < successor.rhs {
-                        let step = self
-                            .grid
-                            .traversal_cost_at_index(idx)
-                            .expect("walkable neighbor") as f64;
-                        successor.rhs = successor.rhs.min(rhs + step);
+                    let succ = &mut costs[idx];
+                    if rhs < succ[1] {
+                        let candidate = rhs + tcosts[idx] as f64;
+                        if candidate < succ[1] {
+                            succ[1] = candidate;
+                            let sg = succ[0];
+                            if sg != candidate {
+                                wide_push(heap, idx, s, goal, sg.min(candidate));
+                            }
+                        }
                     }
-                    enqueue_if_inconsistent(&mut self.queue, idx, s, self.request.goal, *successor);
                 });
             } else {
-                // Underconsistent: g ← ∞, then re-evaluate u and successors.
-                self.costs[u_idx].g = f64::INFINITY;
-                self.update_neighborhood(u);
+                let old_g = g;
+                costs[u_idx][0] = f64::INFINITY;
+                if rhs != f64::INFINITY {
+                    wide_push(heap, u_idx, u, goal, rhs);
+                }
+                self.grid.for_each_neighbor4(u, |s, s_idx| {
+                    if s != start {
+                        let current_rhs = costs[s_idx][1];
+                        if current_rhs.is_finite() {
+                            let cost = tcosts[s_idx] as f64;
+                            if current_rhs >= old_g + cost {
+                                let mut best = f64::INFINITY;
+                                self.grid.for_each_neighbor4(s, |_, pred_idx| {
+                                    best = best.min(costs[pred_idx][0] + cost);
+                                });
+                                if best != current_rhs {
+                                    costs[s_idx][1] = best;
+                                    let sg = costs[s_idx][0];
+                                    if sg != best {
+                                        wide_push(heap, s_idx, s, goal, sg.min(best));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
             }
         }
 
@@ -176,7 +691,11 @@ impl LifelongPlanningAStar {
             return crate::search::not_found(self.visited_nodes);
         }
 
-        if self.costs[goal_idx].g == f64::INFINITY {
+        let goal_unreachable = match &self.storage {
+            SearchStorage::Compact { costs, .. } => costs[goal_idx][0] == INF_U32,
+            SearchStorage::Wide { costs, .. } => costs[goal_idx][0] == f64::INFINITY,
+        };
+        if goal_unreachable {
             self.state = SearchState::Disconnected;
             return crate::search::not_found(self.visited_nodes);
         }
@@ -194,31 +713,73 @@ impl LifelongPlanningAStar {
         let mut checkpoint = current_idx;
         let mut total_cost: usize = 0;
 
-        while current != self.request.start {
-            let mut best_neighbor = None;
-            let mut min_candidate_cost = f64::INFINITY;
-            let step_cost_raw = self.grid.traversal_cost_at_index(current_idx)?;
-            let step_cost = step_cost_raw as f64;
-
-            self.grid
-                .for_each_neighbor4(current, |neighbor, neighbor_idx| {
-                    let candidate_cost = self.costs[neighbor_idx].g + step_cost;
-                    if candidate_cost < min_candidate_cost {
-                        min_candidate_cost = candidate_cost;
-                        best_neighbor = Some((neighbor, neighbor_idx));
+        match &self.storage {
+            SearchStorage::Compact { costs, .. } => {
+                let width = self.grid.width();
+                let height = self.grid.height();
+                let cells = self.grid.cells();
+                let tcosts = self.grid.traversal_costs();
+                while current != self.request.start {
+                    let mut best_neighbor = None;
+                    let mut min_pred_g = INF_U32;
+                    if cells[current_idx] != Cell::Open {
+                        return None;
                     }
-                });
+                    let step_cost_raw = tcosts[current_idx];
 
-            (current, current_idx) = best_neighbor?;
-            // The predecessor is deterministic, even when f64 rounding ties
-            // large costs. Brent's doubling windows catch cycles without a set.
-            if current_idx == checkpoint {
-                return None;
+                    for_each_open_neighbor4_raw(
+                        cells,
+                        width,
+                        height,
+                        current.x,
+                        current.y,
+                        current_idx,
+                        |nx, ny, neighbor_idx| {
+                            let pg = costs[neighbor_idx][0];
+                            if pg < min_pred_g {
+                                min_pred_g = pg;
+                                best_neighbor = Some((Point::new(nx, ny), neighbor_idx));
+                            }
+                        },
+                    );
+
+                    (current, current_idx) = best_neighbor?;
+                    if current_idx == checkpoint {
+                        return None;
+                    }
+                    total_cost = total_cost.saturating_add(step_cost_raw);
+                    steps.push(current);
+                    if steps.len().is_power_of_two() {
+                        checkpoint = current_idx;
+                    }
+                }
             }
-            total_cost = total_cost.saturating_add(step_cost_raw);
-            steps.push(current);
-            if steps.len().is_power_of_two() {
-                checkpoint = current_idx;
+            SearchStorage::Wide { costs, .. } => {
+                while current != self.request.start {
+                    let mut best_neighbor = None;
+                    let mut min_candidate_cost = f64::INFINITY;
+                    let step_cost_raw = self.grid.traversal_cost_at_index(current_idx)?;
+                    let step_cost = step_cost_raw as f64;
+
+                    self.grid
+                        .for_each_neighbor4(current, |neighbor, neighbor_idx| {
+                            let candidate_cost = costs[neighbor_idx][0] + step_cost;
+                            if candidate_cost < min_candidate_cost {
+                                min_candidate_cost = candidate_cost;
+                                best_neighbor = Some((neighbor, neighbor_idx));
+                            }
+                        });
+
+                    (current, current_idx) = best_neighbor?;
+                    if current_idx == checkpoint {
+                        return None;
+                    }
+                    total_cost = total_cost.saturating_add(step_cost_raw);
+                    steps.push(current);
+                    if steps.len().is_power_of_two() {
+                        checkpoint = current_idx;
+                    }
+                }
             }
         }
         steps.reverse();
@@ -233,7 +794,6 @@ impl LifelongPlanningAStar {
     fn cold_start(&mut self) -> SearchResult {
         let request = self.request;
         self.state = SearchState::Active;
-        self.queue.clear();
         self.visited_nodes = 0;
 
         let start_idx = self
@@ -241,26 +801,68 @@ impl LifelongPlanningAStar {
             .index_of(request.start)
             .expect("validated start has a grid index");
         let n = self.grid.cell_count();
-        let unreached = VertexCosts {
-            g: f64::INFINITY,
-            rhs: f64::INFINITY,
-        };
-        if self.costs.len() == n {
-            self.costs.fill(unreached);
-        } else {
-            self.costs = vec![unreached; n];
+        let can_compact = n < INF_U32 as usize
+            && self.grid.width() <= u16::MAX as usize
+            && self.grid.height() <= u16::MAX as usize;
+
+        if !can_compact && matches!(self.storage, SearchStorage::Compact { .. }) {
+            self.storage = SearchStorage::Wide {
+                costs: Vec::new(),
+                heap: BinaryHeap::new(),
+            };
         }
 
-        self.costs[start_idx].rhs = 0.0;
-        if request.start == request.goal {
-            self.costs[start_idx].g = 0.0;
-            return crate::search::found(
-                Path::from_steps(vec![request.start]).expect("path contains at least one point"),
-                1,
-            );
+        match &mut self.storage {
+            SearchStorage::Compact { costs, heap } => {
+                heap.clear();
+                if costs.len() == n {
+                    costs.fill([INF_U32, INF_U32]);
+                } else {
+                    *costs = vec![[INF_U32, INF_U32]; n];
+                }
+                costs[start_idx][1] = 0;
+                if request.start == request.goal {
+                    costs[start_idx][0] = 0;
+                    return crate::search::found(
+                        Path::from_steps(vec![request.start])
+                            .expect("path contains at least one point"),
+                        1,
+                    );
+                }
+                if !compact_push(
+                    heap,
+                    start_idx,
+                    request.start.x,
+                    request.start.y,
+                    request.goal.x,
+                    request.goal.y,
+                    0,
+                ) {
+                    self.promote_to_wide();
+                    if let SearchStorage::Wide { heap, .. } = &mut self.storage {
+                        wide_push(heap, start_idx, request.start, request.goal, 0.0);
+                    }
+                }
+            }
+            SearchStorage::Wide { costs, heap } => {
+                heap.clear();
+                if costs.len() == n {
+                    costs.fill([f64::INFINITY, f64::INFINITY]);
+                } else {
+                    *costs = vec![[f64::INFINITY, f64::INFINITY]; n];
+                }
+                costs[start_idx][1] = 0.0;
+                if request.start == request.goal {
+                    costs[start_idx][0] = 0.0;
+                    return crate::search::found(
+                        Path::from_steps(vec![request.start])
+                            .expect("path contains at least one point"),
+                        1,
+                    );
+                }
+                wide_push(heap, start_idx, request.start, request.goal, 0.0);
+            }
         }
-
-        self.queue.push(start_idx, request.start, request.goal, 0.0);
 
         let outcome = self.compute_shortest_path();
         self.finish_search(outcome)
@@ -298,6 +900,22 @@ impl GridReplanner for LifelongPlanningAStar {
             SearchState::Disconnected => return crate::search::not_found(self.visited_nodes),
             SearchState::Active => {}
         }
+        let compact_threshold = (self.grid.cell_count() >> 3).max(512);
+        match &mut self.storage {
+            SearchStorage::Compact { costs, heap } if heap.len() > compact_threshold => {
+                heap.retain(|e| {
+                    let [g, rhs] = costs[e.index as usize];
+                    g != rhs && (e.key as u32) == g.min(rhs)
+                });
+            }
+            SearchStorage::Wide { costs, heap } if heap.len() > compact_threshold => {
+                heap.retain(|e| {
+                    let [g, rhs] = costs[e.index];
+                    g != rhs && f64::from_bits(e.key as u64) == g.min(rhs)
+                });
+            }
+            _ => {}
+        }
         self.visited_nodes = 0;
         let outcome = self.compute_shortest_path();
         let result = self.finish_search(outcome)?;
@@ -306,119 +924,6 @@ impl GridReplanner for LifelongPlanningAStar {
         } else {
             self.cold_start()
         }
-    }
-}
-
-struct PriorityEntry<K> {
-    index: usize,
-    key: K,
-}
-
-// Both encodings order (m + Manhattan distance, m), where m = min(g, rhs).
-// Widen the whole heap when the estimate, not just m, exceeds u32::MAX.
-enum OpenSet {
-    Compact(BinaryHeap<PriorityEntry<u64>>),
-    Wide(BinaryHeap<PriorityEntry<u128>>),
-}
-
-impl OpenSet {
-    fn clear(&mut self) {
-        // Reuse the allocation even after widening: the same costs can
-        // force another promotion on every cold restart.
-        match self {
-            Self::Compact(heap) => heap.clear(),
-            Self::Wide(heap) => heap.clear(),
-        }
-    }
-
-    fn min_key(&self) -> Option<[f64; 2]> {
-        match self {
-            Self::Compact(heap) => heap.peek().map(|e| unpack(e.key)),
-            Self::Wide(heap) => heap.peek().map(|e| {
-                [
-                    f64::from_bits((e.key >> 64) as u64),
-                    f64::from_bits(e.key as u64),
-                ]
-            }),
-        }
-    }
-
-    fn pop(&mut self) -> Option<(usize, f64)> {
-        match self {
-            Self::Compact(heap) => heap.pop().map(|e| (e.index, unpack(e.key)[1])),
-            Self::Wide(heap) => heap.pop().map(|e| (e.index, f64::from_bits(e.key as u64))),
-        }
-    }
-
-    fn push(&mut self, index: usize, p: Point, goal: Point, min: f64) {
-        let heuristic = (p.x as f64 - goal.x as f64).abs() + (p.y as f64 - goal.y as f64).abs();
-        let f = min + heuristic;
-        if let Self::Compact(heap) = self {
-            // Both costs are integral, and min <= f.
-            if f <= u32::MAX as f64 {
-                let key = (u64::from(f as u32) << 32) | u64::from(min as u32);
-                heap.push(PriorityEntry { index, key });
-                return;
-            }
-            // Keep a single heap in the same order, including duplicates.
-            // Splitting priorities into separate heaps would reorder ties.
-            let entries = heap
-                .drain()
-                .map(|e| PriorityEntry {
-                    index: e.index,
-                    key: wide_key(unpack(e.key)),
-                })
-                .collect::<Vec<_>>();
-            *self = Self::Wide(BinaryHeap::from(entries));
-        }
-        let Self::Wide(heap) = self else {
-            unreachable!()
-        };
-        heap.push(PriorityEntry {
-            index,
-            key: wide_key([f, min]),
-        });
-    }
-}
-
-fn unpack(key: u64) -> [f64; 2] {
-    [(key >> 32) as u32 as f64, key as u32 as f64]
-}
-
-fn wide_key([f, g]: [f64; 2]) -> u128 {
-    // Nonnegative costs have no NaNs or -0, so the bit patterns preserve order.
-    (u128::from(f.to_bits()) << 64) | u128::from(g.to_bits())
-}
-
-fn enqueue_if_inconsistent(
-    queue: &mut OpenSet,
-    index: usize,
-    point: Point,
-    goal: Point,
-    VertexCosts { g, rhs }: VertexCosts,
-) {
-    if g != rhs {
-        queue.push(index, point, goal, g.min(rhs));
-    }
-}
-
-impl<K: PartialEq> PartialEq for PriorityEntry<K> {
-    fn eq(&self, other: &Self) -> bool {
-        self.key == other.key
-    }
-}
-
-impl<K: Eq> Eq for PriorityEntry<K> {}
-
-impl<K: Ord> Ord for PriorityEntry<K> {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other.key.cmp(&self.key)
-    }
-}
-
-impl<K: Ord> PartialOrd for PriorityEntry<K> {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
     }
 }
 
@@ -595,6 +1100,25 @@ mod tests {
                 .cost(),
             usize::MAX
         );
+    }
+
+    #[test]
+    fn detours_around_a_cell_with_the_maximum_cost() {
+        let mut grid = Grid::new(4, 2).expect("grid dimensions are valid");
+        let toll = Point::new(2, 0);
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(3, 0));
+
+        let mut edited = LifelongPlanningAStar::new();
+        let initial = edited.initialize(&grid, request);
+        assert_eq!(initial.expect("valid search request").cost(), Some(3));
+        edited.update_cost(toll, usize::MAX).expect("valid edit");
+        let repaired = edited.replan().expect("valid search request");
+        assert_eq!(repaired.cost(), Some(5));
+
+        grid.set_traversal_cost(toll, usize::MAX)
+            .expect("valid grid edit");
+        let cold = LifelongPlanningAStar::new().initialize(&grid, request);
+        assert_eq!(cold.expect("valid search request").cost(), Some(5));
     }
 
     #[test]
