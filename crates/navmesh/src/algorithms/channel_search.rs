@@ -20,7 +20,7 @@
 
 use std::collections::VecDeque;
 
-use crate::navmesh::points_equal;
+use crate::navmesh::{OneShotWalkIndex, points_equal};
 use crate::{
     Navmesh, NavmeshPathfinder, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, Point2,
     PolygonPath,
@@ -41,18 +41,80 @@ impl NavmeshPathfinder for ChannelSearch {
     }
 
     fn search(&self, navmesh: &Navmesh, query: NavmeshQuery) -> NavmeshSearchResult {
-        let (start_cell, goal_cell) = match navmesh.query(query) {
-            NavmeshQueryResult::Connected {
-                start_cell,
-                goal_cell,
-            } => (start_cell, goal_cell),
-            NavmeshQueryResult::InvalidStart => {
+        let index = OneShotWalkIndex::maybe_new(navmesh);
+        let (start_cell, goal_cell, precomputed_corridor) = if let Some(ref idx) = index {
+            let starts = idx.locate_endpoint_cells(navmesh, query.start);
+            if starts.as_slice().is_empty() {
                 return Err(crate::NavmeshSearchError::InvalidStart { point: query.start });
             }
-            NavmeshQueryResult::InvalidGoal => {
+            let goals = idx.locate_endpoint_cells(navmesh, query.goal);
+            if goals.as_slice().is_empty() {
                 return Err(crate::NavmeshSearchError::InvalidGoal { point: query.goal });
             }
-            NavmeshQueryResult::NoPath { .. } => return crate::navmesh::search_not_found(0),
+            if points_equal(query.start, query.goal) {
+                let connected = matches!(
+                    navmesh.query_cells(
+                        starts.as_slice().iter().copied(),
+                        goals.as_slice().iter().copied(),
+                        |cell| idx.neighbors(cell),
+                    ),
+                    NavmeshQueryResult::Connected { .. }
+                );
+                if !connected {
+                    return crate::navmesh::search_not_found(0);
+                }
+                return crate::navmesh::search_found(
+                    PolygonPath::from_points(vec![query.start])
+                        .expect("polygon path contains at least one point"),
+                    1,
+                );
+            }
+            if let (&[s], &[g]) = (starts.as_slice(), goals.as_slice())
+                && query.budget.max_duration.is_none()
+            {
+                let Some((cells, visited)) =
+                    corridor_bfs_connected(navmesh.cells().len(), s, g, query.budget, |cell| {
+                        idx.neighbors(cell)
+                    })?
+                else {
+                    return crate::navmesh::search_not_found(0);
+                };
+                (s, g, Some((cells, visited)))
+            } else {
+                match navmesh.query_cells(
+                    starts.as_slice().iter().copied(),
+                    goals.as_slice().iter().copied(),
+                    |cell| idx.neighbors(cell),
+                ) {
+                    NavmeshQueryResult::Connected {
+                        start_cell,
+                        goal_cell,
+                    } => (start_cell, goal_cell, None),
+                    NavmeshQueryResult::InvalidStart => {
+                        return Err(crate::NavmeshSearchError::InvalidStart { point: query.start });
+                    }
+                    NavmeshQueryResult::InvalidGoal => {
+                        return Err(crate::NavmeshSearchError::InvalidGoal { point: query.goal });
+                    }
+                    NavmeshQueryResult::NoPath { .. } => {
+                        return crate::navmesh::search_not_found(0);
+                    }
+                }
+            }
+        } else {
+            match navmesh.query(query) {
+                NavmeshQueryResult::Connected {
+                    start_cell,
+                    goal_cell,
+                } => (start_cell, goal_cell, None),
+                NavmeshQueryResult::InvalidStart => {
+                    return Err(crate::NavmeshSearchError::InvalidStart { point: query.start });
+                }
+                NavmeshQueryResult::InvalidGoal => {
+                    return Err(crate::NavmeshSearchError::InvalidGoal { point: query.goal });
+                }
+                NavmeshQueryResult::NoPath { .. } => return crate::navmesh::search_not_found(0),
+            }
         };
 
         if points_equal(query.start, query.goal) {
@@ -63,25 +125,55 @@ impl NavmeshPathfinder for ChannelSearch {
             );
         }
 
-        let (Some(cells), visited_nodes) =
-            search_cell_corridor(navmesh, start_cell, goal_cell, query.budget)?
-        else {
-            return crate::navmesh::search_not_found(0);
+        let (cells, visited_nodes) = if let Some(pair) = precomputed_corridor {
+            pair
+        } else {
+            let (Some(cells), visited_nodes) = (if let Some(ref idx) = index {
+                corridor_bfs(
+                    navmesh.cells().len(),
+                    start_cell,
+                    goal_cell,
+                    query.budget,
+                    |cell| idx.neighbors(cell),
+                )?
+            } else {
+                search_cell_corridor(navmesh, start_cell, goal_cell, query.budget)?
+            }) else {
+                return crate::navmesh::search_not_found(0);
+            };
+            (cells, visited_nodes)
         };
 
-        let Some(corridor) = crate::navmesh::corridor::NavmeshCorridor::from_cells(
-            navmesh,
-            query.start,
-            query.goal,
-            &cells,
-        ) else {
+        let corridor = if let Some(ref idx) = index {
+            crate::navmesh::corridor::NavmeshCorridor::from_owned_cells_with(
+                query.start,
+                query.goal,
+                cells,
+                |left, right| idx.portal_between(navmesh, left, right),
+            )
+        } else {
+            crate::navmesh::corridor::NavmeshCorridor::from_cells(
+                navmesh,
+                query.start,
+                query.goal,
+                &cells,
+            )
+        };
+        let Some(corridor) = corridor else {
             return crate::navmesh::search_not_found(visited_nodes);
         };
 
+        let accel = index.as_ref().map(|idx| idx.accel(navmesh));
+        let mut parameters = Vec::new();
         let initial_points = corridor.portals.iter().map(portal_midpoint);
-        let Some(adapted_points) =
-            crate::navmesh::funnel::pull_walkable_seed(navmesh, &corridor, initial_points)
-        else {
+        let Some(adapted_points) = crate::navmesh::funnel::pull_walkable_seed_with(
+            navmesh,
+            &corridor,
+            initial_points,
+            true,
+            accel.as_ref(),
+            &mut parameters,
+        ) else {
             return crate::navmesh::search_not_found(visited_nodes);
         };
 
@@ -156,6 +248,115 @@ pub(super) fn corridor_bfs<I: Iterator<Item = usize>>(
                 continue;
             }
 
+            parents[neighbor] = cell_index;
+            frontier.push_back(neighbor);
+        }
+    }
+
+    Ok((None, visited_nodes))
+}
+
+/// Fused connectivity + minimum-hop BFS for single-cell endpoints when no
+/// wall-clock deadline is set. Preserves the exact contract: disconnected
+/// components return `Ok(None)` even if the expansion budget would be hit,
+/// while connected components enforce `budget` identically to `corridor_bfs`.
+pub(super) fn corridor_bfs_connected<I: Iterator<Item = usize>>(
+    cell_count: usize,
+    start_cell: usize,
+    goal_cell: usize,
+    budget: condor_core::SearchBudget,
+    neighbors: impl Fn(usize) -> I,
+) -> Result<Option<(Vec<usize>, usize)>, crate::NavmeshSearchError> {
+    if start_cell == goal_cell {
+        return Ok(Some((vec![start_cell], 1)));
+    }
+
+    const UNSEEN: usize = usize::MAX;
+    let mut parents = vec![UNSEEN; cell_count];
+    parents[start_cell] = start_cell;
+    let mut frontier = VecDeque::from([start_cell]);
+    let mut adjacent = Vec::new();
+    let mut visited_nodes = 0usize;
+    let watch = condor_core::BudgetWatch::start(budget);
+    let mut budget_error: Option<crate::NavmeshSearchError> = None;
+
+    while let Some(cell_index) = frontier.pop_front() {
+        visited_nodes += 1;
+        if cell_index == goal_cell {
+            if let Some(err) = budget_error {
+                return Err(err);
+            }
+            let mut cells = vec![goal_cell];
+            let mut current = goal_cell;
+            while current != start_cell {
+                current = parents[current];
+                cells.push(current);
+            }
+            cells.reverse();
+            return Ok(Some((cells, visited_nodes)));
+        }
+
+        if budget_error.is_none()
+            && let Err(err) = watch.check(visited_nodes)
+        {
+            budget_error = Some(err.into());
+        }
+
+        adjacent.clear();
+        adjacent.extend(neighbors(cell_index));
+        if budget_error.is_none() && adjacent.len() > 1 {
+            adjacent.sort_unstable();
+        }
+        for &neighbor in &adjacent {
+            if neighbor >= cell_count || parents[neighbor] != UNSEEN {
+                continue;
+            }
+            parents[neighbor] = cell_index;
+            frontier.push_back(neighbor);
+        }
+    }
+
+    Ok(None)
+}
+
+/// Allocation-free corridor BFS when adjacency rows are already sorted and deduplicated.
+pub(super) fn corridor_bfs_sorted<'a>(
+    cell_count: usize,
+    start_cell: usize,
+    goal_cell: usize,
+    budget: condor_core::SearchBudget,
+    neighbors: impl Fn(usize) -> &'a [usize],
+) -> Result<(Option<Vec<usize>>, usize), crate::NavmeshSearchError> {
+    if start_cell == goal_cell {
+        return Ok((Some(vec![start_cell]), 1));
+    }
+
+    const UNSEEN: usize = usize::MAX;
+    let mut parents = vec![UNSEEN; cell_count];
+    parents[start_cell] = start_cell;
+    let mut frontier = VecDeque::from([start_cell]);
+    let mut visited_nodes = 0usize;
+    let watch = condor_core::BudgetWatch::start(budget);
+
+    while let Some(cell_index) = frontier.pop_front() {
+        visited_nodes += 1;
+        if cell_index == goal_cell {
+            let mut cells = vec![goal_cell];
+            let mut current = goal_cell;
+            while current != start_cell {
+                current = parents[current];
+                cells.push(current);
+            }
+            cells.reverse();
+            return Ok((Some(cells), visited_nodes));
+        }
+
+        watch.check(visited_nodes)?;
+
+        for &neighbor in neighbors(cell_index) {
+            if neighbor >= cell_count || parents[neighbor] != UNSEEN {
+                continue;
+            }
             parents[neighbor] = cell_index;
             frontier.push_back(neighbor);
         }

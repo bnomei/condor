@@ -60,23 +60,43 @@ impl NavmeshCorridor {
         goal: Point2,
         cells: &[usize],
     ) -> Option<Self> {
+        Self::from_cells_with(start, goal, cells, |left, right| {
+            // First matching portal wins when multiple portals connect the same pair.
+            navmesh
+                .portals()
+                .iter()
+                .find(|p| {
+                    (p.left_cell == left && p.right_cell == right)
+                        || (p.left_cell == right && p.right_cell == left)
+                })
+                .copied()
+        })
+    }
+
+    pub(crate) fn from_cells_with(
+        start: Point2,
+        goal: Point2,
+        cells: &[usize],
+        portal_between: impl FnMut(usize, usize) -> Option<NavmeshPortal>,
+    ) -> Option<Self> {
+        Self::from_owned_cells_with(start, goal, cells.to_vec(), portal_between)
+    }
+
+    pub(crate) fn from_owned_cells_with(
+        start: Point2,
+        goal: Point2,
+        cells: Vec<usize>,
+        mut portal_between: impl FnMut(usize, usize) -> Option<NavmeshPortal>,
+    ) -> Option<Self> {
         if cells.is_empty() {
             return None;
         }
 
         let mut portals = Vec::with_capacity(cells.len().saturating_sub(1));
         for window in cells.windows(2) {
-            let left = window[0];
-            let right = window[1];
-
-            // First matching portal wins when multiple portals connect the same pair.
-            let portal = *navmesh.portals().iter().find(|p| {
-                (p.left_cell == left && p.right_cell == right)
-                    || (p.left_cell == right && p.right_cell == left)
-            })?;
-            portals.push(portal);
+            portals.push(portal_between(window[0], window[1])?);
         }
 
-        Some(Self::new(start, goal, portals, cells.to_vec()))
+        Some(Self::new(start, goal, portals, cells))
     }
 }

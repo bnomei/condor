@@ -9,13 +9,13 @@
 mod prepared;
 pub use prepared::{PolyanyaBuilder, PreparedPolyanya};
 
-use std::{cmp::Reverse, collections::BinaryHeap, num::NonZeroUsize};
+use std::{cmp::Reverse, collections::BinaryHeap, num::NonZeroU32};
 
 use condor_core::BudgetWatch;
 
 use crate::navmesh::{
-    ENDPOINT_PROBE_PARAMETER, EPSILON, interpolate_segment, orientation, point_on_segment,
-    points_equal, search_found, search_not_found,
+    ENDPOINT_PROBE_PARAMETER, EPSILON, EndpointCells, interpolate_segment, orientation,
+    point_on_segment, points_equal, search_found, search_not_found,
 };
 use crate::{
     Navmesh, NavmeshPathfinder, NavmeshPortal, NavmeshQuery, NavmeshQueryResult,
@@ -60,32 +60,6 @@ impl NavmeshPathfinder for Polyanya {
     }
 }
 
-/// Interior points usually have one containing cell. Keep all matches on
-/// boundaries and overlaps, where the BFS witness need not be optimal.
-enum EndpointCells {
-    Empty,
-    One(usize),
-    Many(Vec<usize>),
-}
-
-impl EndpointCells {
-    fn push(&mut self, cell: usize) {
-        match self {
-            Self::Empty => *self = Self::One(cell),
-            Self::One(first) => *self = Self::Many(vec![*first, cell]),
-            Self::Many(cells) => cells.push(cell),
-        }
-    }
-
-    fn as_slice(&self) -> &[usize] {
-        match self {
-            Self::Empty => &[],
-            Self::One(cell) => std::slice::from_ref(cell),
-            Self::Many(cells) => cells,
-        }
-    }
-}
-
 fn search_online<I: Iterator<Item = (usize, usize)>>(
     mesh: &Navmesh,
     query: NavmeshQuery,
@@ -109,6 +83,7 @@ fn search_online<I: Iterator<Item = (usize, usize)>>(
         starts.as_slice(),
         goals.as_slice(),
         None,
+        None,
         links,
     )
 }
@@ -117,6 +92,7 @@ fn search_online<I: Iterator<Item = (usize, usize)>>(
 /// some pair is reachable, but the cheapest route can use a different pair.
 /// Supply all containing cells in mesh order: source order breaks queue ties
 /// and the goal test uses binary search.
+#[allow(clippy::too_many_arguments)]
 fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     mesh: &Navmesh,
     query: NavmeshQuery,
@@ -124,6 +100,7 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     sources: &[usize],
     goals: &[usize],
     edges: Option<&[[usize; 2]]>,
+    prepared: Option<&crate::StaticPreparedNavmesh>,
     links: impl Fn(usize) -> I,
 ) -> NavmeshSearchResult {
     let NavmeshQuery {
@@ -161,19 +138,25 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
     let mut frontier = Frontier {
         goal,
         queue: BinaryHeap::new(),
-        nodes: Vec::new(),
-        heads: vec![None; mesh.portals().len()],
+        nodes: Vec::with_capacity(mesh.portals().len().min(64)),
+        heads: vec![None; mesh.portals().len() * 2],
     };
+    let portals = mesh.portals();
     for &source in sources {
         for (portal, cell) in links(source) {
-            frontier.push(Node {
-                portal,
-                cell,
-                root: start,
-                cost: 0.0,
-                interval: Interval::full(&mesh.portals()[portal]),
-                parent: None,
-            });
+            let p = &portals[portal];
+            let side = usize::from(cell == p.right_cell);
+            frontier.push(
+                Node {
+                    portal: portal as u32,
+                    cell: cell as u32,
+                    root: start,
+                    cost: 0.0,
+                    interval: Interval::full(p),
+                    parent: None,
+                },
+                portal * 2 + side,
+            );
         }
     }
 
@@ -182,9 +165,11 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
         watch.check(visited)?;
         visited += 1;
         let node = frontier.nodes[index.slot()].0;
-        if goals.binary_search(&node.cell).is_ok() {
+        let node_cell = node.cell as usize;
+        if goals.binary_search(&node_cell).is_ok() {
             let points = frontier.path(index);
-            if frontier.walk_corridor(mesh, index, &points, edges) || mesh.path_is_walkable(&points)
+            if frontier.walk_corridor(mesh, index, &points, edges)
+                || path_is_walkable_fallback(mesh, &points, prepared)
             {
                 return search_found(
                     PolygonPath::from_points(points).expect("start is present"),
@@ -194,39 +179,58 @@ fn search_intervals<I: Iterator<Item = (usize, usize)>>(
             continue;
         }
 
-        let entry = &mesh.portals()[node.portal];
-        for (portal, cell) in links(node.cell) {
+        let entry = &portals[node.portal as usize];
+        let prev_cell = entry.other_cell(node_cell);
+        for (portal, cell) in links(node_cell) {
             // A return to the previous convex cell can always be shortened.
-            if entry.other_cell(node.cell) == Some(cell) {
+            if prev_cell == Some(cell) {
                 continue;
             }
-            let full = Interval::full(&mesh.portals()[portal]);
+            let exit_portal = &portals[portal];
+            let bucket = portal * 2 + usize::from(cell == exit_portal.right_cell);
+            let full = Interval::full(exit_portal);
             let (visible, turns) = node.interval.project(node.root, full);
             if let Some(interval) = visible {
-                frontier.push(Node {
-                    portal,
-                    cell,
-                    interval,
-                    parent: Some(index),
-                    ..node
-                });
+                frontier.push(
+                    Node {
+                        portal: portal as u32,
+                        cell: cell as u32,
+                        interval,
+                        parent: Some(index),
+                        ..node
+                    },
+                    bucket,
+                );
             }
             // A projected cut inside an opening cannot force a turn.
             for (turn, root) in turns.into_iter().zip([node.interval.a, node.interval.b]) {
                 if turn && (root == entry.start || root == entry.end) {
-                    frontier.push(Node {
-                        portal,
-                        cell,
-                        interval: full,
-                        root,
-                        cost: node.cost + node.root.distance_to(root),
-                        parent: Some(index),
-                    });
+                    frontier.push(
+                        Node {
+                            portal: portal as u32,
+                            cell: cell as u32,
+                            interval: full,
+                            root,
+                            cost: node.cost + node.root.distance_to(root),
+                            parent: Some(index),
+                        },
+                        bucket,
+                    );
                 }
             }
         }
     }
     search_not_found(visited)
+}
+
+#[cold]
+fn path_is_walkable_fallback(
+    mesh: &Navmesh,
+    points: &[Point2],
+    prepared: Option<&crate::StaticPreparedNavmesh>,
+) -> bool {
+    let accel = prepared.map(crate::StaticPreparedNavmesh::walk_accel);
+    mesh.path_is_walkable_with(points, accel.as_ref(), &mut Vec::new())
 }
 
 /// Portal IDs shared by connectivity and interval expansion. Rows
@@ -266,13 +270,14 @@ impl PortalIndex {
     }
 }
 
-/// One-based so an optional parent or dominance link fits in one word.
+/// One-based so an optional parent or dominance link fits in 4 bytes.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct NodeId(NonZeroUsize);
+struct NodeId(NonZeroU32);
 
 impl NodeId {
+    #[inline(always)]
     fn slot(self) -> usize {
-        self.0.get() - 1
+        self.0.get() as usize - 1
     }
 }
 
@@ -280,8 +285,8 @@ impl NodeId {
 /// ends at `root`; the queue estimate accounts for crossing the interval.
 #[derive(Clone, Copy)]
 struct Node {
-    portal: usize,
-    cell: usize,
+    portal: u32,
+    cell: u32,
     interval: Interval,
     root: Point2,
     cost: f64,
@@ -289,7 +294,7 @@ struct Node {
 }
 
 /// The arena retains parent links for reconstruction and chains all labels
-/// on each portal for dominance checks. Queue ties follow insertion order.
+/// on each directed portal side for dominance checks. Queue ties follow insertion order.
 struct Frontier {
     goal: Point2,
     queue: BinaryHeap<Reverse<(u64, NodeId)>>,
@@ -298,8 +303,8 @@ struct Frontier {
 }
 
 impl Frontier {
-    fn push(&mut self, node: Node) {
-        let head = &mut self.heads[node.portal];
+    fn push(&mut self, node: Node, bucket: usize) {
+        let head = &mut self.heads[bucket];
         let mut cursor = *head;
         while let Some(index) = cursor {
             let (old, next) = &self.nodes[index.slot()];
@@ -314,7 +319,10 @@ impl Frontier {
         }
         let (remaining, _) = node.interval.to_goal(node.root, self.goal);
         self.nodes.push((node, *head));
-        let index = NodeId(NonZeroUsize::new(self.nodes.len()).expect("just pushed a node"));
+        let index = NodeId(
+            NonZeroU32::new(u32::try_from(self.nodes.len()).expect("polyanya node count fits u32"))
+                .expect("just pushed a node"),
+        );
         *head = Some(index);
         // IEEE bits sort in numeric order for nonnegative distances.
         self.queue
@@ -369,21 +377,48 @@ impl Frontier {
         let mut cursor = Some(index);
         while let Some(id) = cursor {
             let node = &self.nodes[id.slot()].0;
-            let portal = &mesh.portals()[node.portal];
-            let before = portal.other_cell(node.cell).expect("incident portal");
+            let node_portal = node.portal as usize;
+            let node_cell = node.cell as usize;
+            let portal = &mesh.portals()[node_portal];
+            let before = portal.other_cell(node_cell).expect("incident portal");
             let start = points[leg - 1];
             let end = points[leg];
             if leg > 1 && (start == portal.start || start == portal.end) {
+                let outgoing = interpolate_segment(start, end, ENDPOINT_PROBE_PARAMETER);
+                if !mesh.cells()[node_cell].contains_point_inclusive(outgoing)
+                    || (until == 1.0 && !mesh.cells()[node_cell].contains_point_inclusive(end))
+                {
+                    return false;
+                }
+                // Consume a fan of consecutive portals sharing the same explicit waypoint.
+                // Leave it to the general validator where rounding could change its answer.
+                let mut entry_cell = before;
+                let mut next_cursor = node.parent;
+                while let Some(parent_id) = next_cursor {
+                    let parent_node = &self.nodes[parent_id.slot()].0;
+                    if parent_node.cell as usize != entry_cell
+                        || !mesh.cells()[entry_cell].crossings_are_exact()
+                    {
+                        break;
+                    }
+                    let parent_portal = &mesh.portals()[parent_node.portal as usize];
+                    if start != parent_portal.start && start != parent_portal.end {
+                        break;
+                    }
+                    entry_cell = parent_portal
+                        .other_cell(entry_cell)
+                        .expect("incident portal");
+                    next_cursor = parent_node.parent;
+                }
                 let incoming =
                     interpolate_segment(points[leg - 2], start, 1.0 - ENDPOINT_PROBE_PARAMETER);
-                let outgoing = interpolate_segment(start, end, ENDPOINT_PROBE_PARAMETER);
-                if !mesh.cells()[before].contains_point_inclusive(incoming)
-                    || !mesh.cells()[node.cell].contains_point_inclusive(outgoing)
-                {
+                if !mesh.cells()[entry_cell].contains_point_inclusive(incoming) {
                     return false;
                 }
                 leg -= 1;
                 until = 1.0;
+                cursor = next_cursor;
+                continue;
             } else {
                 let a = orientation(start, end, portal.start);
                 let b = orientation(start, end, portal.end);
@@ -395,20 +430,20 @@ impl Frontier {
                 }
                 let crossing = |cell: usize| {
                     let edge =
-                        edges.map(|rows| rows[node.portal][usize::from(cell == portal.right_cell)]);
+                        edges.map(|rows| rows[node_portal][usize::from(cell == portal.right_cell)]);
                     mesh.cells()[cell].portal_crossing(start, end, portal, edge)
                 };
                 let Some(exit) = crossing(before) else {
                     return false;
                 };
-                let Some(entry) = crossing(node.cell) else {
+                let Some(entry) = crossing(node_cell) else {
                     return false;
                 };
                 if (entry - exit).abs() > EPSILON
                     || exit <= ENDPOINT_PROBE_PARAMETER
                     || entry >= until - ENDPOINT_PROBE_PARAMETER
                     || (until == 1.0
-                        && !mesh.cells()[node.cell]
+                        && !mesh.cells()[node_cell]
                             .contains_point_inclusive(interpolate_segment(start, end, 1.0)))
                 {
                     return false;
@@ -435,11 +470,20 @@ impl Interval {
         }
     }
 
+    #[inline(always)]
     fn covers(self, other: Self) -> bool {
-        [other.a, other.b].into_iter().all(|p| {
-            (self.a.x.min(self.b.x)..=self.a.x.max(self.b.x)).contains(&p.x)
-                && (self.a.y.min(self.b.y)..=self.a.y.max(self.b.y)).contains(&p.y)
-        })
+        let min_x = self.a.x.min(self.b.x);
+        let max_x = self.a.x.max(self.b.x);
+        let min_y = self.a.y.min(self.b.y);
+        let max_y = self.a.y.max(self.b.y);
+        other.a.x >= min_x
+            && other.a.x <= max_x
+            && other.a.y >= min_y
+            && other.a.y <= max_y
+            && other.b.x >= min_x
+            && other.b.x <= max_x
+            && other.b.y >= min_y
+            && other.b.y <= max_y
     }
 
     /// Clip an exit to the wedge between the rays through the entry. Only a
@@ -454,11 +498,12 @@ impl Interval {
                 (None, [true; 2])
             };
         }
+        let sign = area.signum();
         let mut lo = 0.0_f64;
         let mut hi = 1.0_f64;
         let mut clip = |a, b| {
-            let u = orientation(a, b, exit.a) * area.signum();
-            let v = orientation(a, b, exit.b) * area.signum();
+            let u = orientation(a, b, exit.a) * sign;
+            let v = orientation(a, b, exit.b) * sign;
             if u < 0.0 && v < 0.0 {
                 hi = 0.0;
             } else if u < 0.0 {

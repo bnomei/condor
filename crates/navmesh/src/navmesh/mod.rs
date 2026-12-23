@@ -39,10 +39,357 @@ pub mod prepared;
 
 use condor_core::{Point2, SearchOutcome, SearchVisitStats};
 use condor_geometry::continuous::PolygonPath;
+use condor_geometry::polygonal::WorldBounds;
+use condor_geometry::spatial::BoundsTree;
 pub use prepared::{
     PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
     StaticPreparedNavmeshBuilder,
 };
+
+/// Interior points usually have one containing cell. Keep all matches on
+/// boundaries and overlaps in ascending mesh order without allocating for 0/1 hits.
+pub(crate) enum EndpointCells {
+    Empty,
+    One(usize),
+    Many(Vec<usize>),
+}
+
+impl EndpointCells {
+    #[inline]
+    pub(crate) fn push(&mut self, cell: usize) {
+        match self {
+            Self::Empty => *self = Self::One(cell),
+            Self::One(first) => *self = Self::Many(vec![*first, cell]),
+            Self::Many(cells) => cells.push(cell),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn as_slice(&self) -> &[usize] {
+        match self {
+            Self::Empty => &[],
+            Self::One(cell) => std::slice::from_ref(cell),
+            Self::Many(cells) => cells,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn sort_if_many(&mut self) {
+        if let Self::Many(cells) = self {
+            cells.sort_unstable();
+        }
+    }
+}
+
+/// Lazily initialized cell broad-phase tree and per-cell disjointness cache for one-shot queries.
+pub(crate) struct LazyCellCache {
+    tree: BoundsTree,
+    /// `0` = unknown, `1` = interior disjoint from all other cells, `2` = may overlap.
+    disjoint_cell: Vec<std::cell::Cell<u8>>,
+}
+
+/// Optional borrowed or lazily initialized cell broad-phase tree.
+pub(crate) enum CellTree<'a> {
+    Borrowed {
+        tree: &'a BoundsTree,
+        all_disjoint: bool,
+    },
+    Lazy {
+        cell: &'a std::cell::OnceCell<Option<LazyCellCache>>,
+        navmesh: &'a Navmesh,
+    },
+}
+
+impl<'a> CellTree<'a> {
+    #[inline]
+    pub(crate) fn get(&self) -> Option<&'a BoundsTree> {
+        match self {
+            Self::Borrowed { tree, .. } => Some(tree),
+            Self::Lazy { cell, navmesh } => Self::get_or_init_lazy(cell, navmesh).map(|c| &c.tree),
+        }
+    }
+
+    fn get_or_init_lazy(
+        cell: &'a std::cell::OnceCell<Option<LazyCellCache>>,
+        navmesh: &'a Navmesh,
+    ) -> Option<&'a LazyCellCache> {
+        cell.get_or_init(|| {
+            (navmesh.cells.len() >= 16).then(|| LazyCellCache {
+                tree: BoundsTree::new(navmesh.cells.iter().map(cell_bounds)),
+                disjoint_cell: vec![std::cell::Cell::new(0); navmesh.cells.len()],
+            })
+        })
+        .as_ref()
+    }
+
+    /// Returns `true` only when `cell_index` is certified to have a strictly
+    /// disjoint interior from every other cell in `navmesh`.
+    pub(crate) fn cell_is_disjoint(&self, navmesh: &Navmesh, cell_index: usize) -> bool {
+        match self {
+            Self::Borrowed { all_disjoint, .. } => *all_disjoint,
+            Self::Lazy { cell, navmesh: nm } => {
+                let Some(cache) = Self::get_or_init_lazy(cell, nm) else {
+                    return false;
+                };
+                let Some(slot) = cache.disjoint_cell.get(cell_index) else {
+                    return false;
+                };
+                match slot.get() {
+                    1 => true,
+                    2 => false,
+                    _ => {
+                        let bounds = cell_bounds(&navmesh.cells[cell_index]);
+                        let ring = navmesh.cells[cell_index].vertices();
+                        let disjoint = cache.tree.overlapping(bounds).all(|other| {
+                            other == cell_index
+                                || convex_polygons_disjoint_interior(
+                                    ring,
+                                    navmesh.cells[other].vertices(),
+                                )
+                        });
+                        slot.set(if disjoint { 1 } else { 2 });
+                        disjoint
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Borrowed acceleration view for navmesh point location, walkability, and portal transitions.
+pub(crate) struct WalkAccel<'a> {
+    pub(crate) cells: Option<CellTree<'a>>,
+    pub(crate) portals: PortalAdjacency<'a>,
+}
+
+impl<'a> WalkAccel<'a> {
+    #[inline]
+    pub(crate) fn tree(&self) -> Option<&'a BoundsTree> {
+        self.cells.as_ref().and_then(CellTree::get)
+    }
+
+    #[inline]
+    pub(crate) fn cell_is_disjoint(&self, navmesh: &Navmesh, cell_index: usize) -> bool {
+        self.cells
+            .as_ref()
+            .is_some_and(|cells| cells.cell_is_disjoint(navmesh, cell_index))
+    }
+}
+
+/// Portal adjacency representation for a navmesh.
+pub(crate) enum PortalAdjacency<'a> {
+    /// Flat CSR portal lists from `StaticPreparedNavmesh`.
+    FlatPortals {
+        offsets: &'a [usize],
+        portals: &'a [NavmeshPortal],
+    },
+    /// Compact CSR indices into `Navmesh::portals()` built once per one-shot query.
+    Csr {
+        offsets: &'a [usize],
+        entries: &'a [(usize, usize)],
+    },
+}
+
+/// Per-query CSR portal index + lazy cell bounds tree for one-shot solvers
+/// (`ChannelSearch`, `TAStar`) on larger meshes.
+pub(crate) struct OneShotWalkIndex {
+    cells: std::cell::OnceCell<Option<LazyCellCache>>,
+    offsets: Vec<usize>,
+    /// `(portal_index, neighbor_cell)` in mesh portal order.
+    entries: Vec<(usize, usize)>,
+}
+
+impl OneShotWalkIndex {
+    pub(crate) fn maybe_new(navmesh: &Navmesh) -> Option<Self> {
+        let cell_count = navmesh.cells.len();
+        let portal_count = navmesh.portals.len();
+        if cell_count < 16 && portal_count < 16 {
+            return None;
+        }
+        // Build CSR in two allocations via backward-fill (preserves mesh portal order).
+        let mut offsets = vec![0usize; cell_count + 1];
+        for portal in &navmesh.portals {
+            if portal.left_cell < cell_count {
+                offsets[portal.left_cell] += 1;
+            }
+            if portal.right_cell < cell_count {
+                offsets[portal.right_cell] += 1;
+            }
+        }
+        let mut total = 0usize;
+        for slot in &mut offsets[..cell_count] {
+            let deg = *slot;
+            total += deg;
+            *slot = total;
+        }
+        offsets[cell_count] = total;
+        let mut entries = vec![(0usize, 0usize); total];
+        for (portal_idx, portal) in navmesh.portals.iter().enumerate().rev() {
+            if portal.right_cell < cell_count {
+                offsets[portal.right_cell] -= 1;
+                entries[offsets[portal.right_cell]] = (portal_idx, portal.left_cell);
+            }
+            if portal.left_cell < cell_count {
+                offsets[portal.left_cell] -= 1;
+                entries[offsets[portal.left_cell]] = (portal_idx, portal.right_cell);
+            }
+        }
+        Some(Self {
+            cells: std::cell::OnceCell::new(),
+            offsets,
+            entries,
+        })
+    }
+
+    pub(crate) fn accel<'a>(&'a self, navmesh: &'a Navmesh) -> WalkAccel<'a> {
+        WalkAccel {
+            cells: Some(CellTree::Lazy {
+                cell: &self.cells,
+                navmesh,
+            }),
+            portals: PortalAdjacency::Csr {
+                offsets: &self.offsets,
+                entries: &self.entries,
+            },
+        }
+    }
+
+    pub(crate) fn neighbors(&self, cell: usize) -> impl Iterator<Item = usize> + '_ {
+        let slice = if cell + 1 < self.offsets.len() {
+            &self.entries[self.offsets[cell]..self.offsets[cell + 1]]
+        } else {
+            &[]
+        };
+        slice.iter().map(|&(_, neighbor)| neighbor)
+    }
+
+    pub(crate) fn portal_between(
+        &self,
+        navmesh: &Navmesh,
+        left: usize,
+        right: usize,
+    ) -> Option<NavmeshPortal> {
+        if left + 1 >= self.offsets.len() || right + 1 >= self.offsets.len() {
+            return None;
+        }
+        let left_slice = &self.entries[self.offsets[left]..self.offsets[left + 1]];
+        let right_slice = &self.entries[self.offsets[right]..self.offsets[right + 1]];
+        let (row, target) = if left_slice.len() <= right_slice.len() {
+            (left_slice, right)
+        } else {
+            (right_slice, left)
+        };
+        row.iter().find_map(|&(portal_idx, neighbor)| {
+            (neighbor == target).then(|| navmesh.portals[portal_idx])
+        })
+    }
+
+    pub(crate) fn locate_endpoint_cells(&self, navmesh: &Navmesh, point: Point2) -> EndpointCells {
+        let mut found = EndpointCells::Empty;
+        if let Some(Some(cache)) = self.cells.get() {
+            for id in cache
+                .tree
+                .overlapping(WorldBounds::new(point, point))
+                .filter(|&id| navmesh.cells[id].contains_point_inclusive(point))
+            {
+                found.push(id);
+            }
+            found.sort_if_many();
+        } else {
+            for id in navmesh.containing_cells(point) {
+                found.push(id);
+            }
+        }
+        found
+    }
+}
+
+/// Returns `true` only when two convex polygons have strictly disjoint interiors
+/// (verified conservatively via a separating edge with `1e-12` slack).
+pub(crate) fn convex_polygons_disjoint_interior(a: &[Point2], b: &[Point2]) -> bool {
+    has_separating_edge(a, b) || has_separating_edge(b, a)
+}
+
+fn has_separating_edge(poly: &[Point2], other: &[Point2]) -> bool {
+    if poly.len() < 3 || other.len() < 3 {
+        return false;
+    }
+    let mut area2 = 0.0;
+    let mut prev = poly[poly.len() - 1];
+    for &curr in poly {
+        area2 += prev.x * curr.y - curr.x * prev.y;
+        prev = curr;
+    }
+    if area2.abs() <= EPSILON {
+        return false;
+    }
+    let sign = if area2 > 0.0 { 1.0 } else { -1.0 };
+    let mut edge_start = poly[poly.len() - 1];
+    for &edge_end in poly {
+        if other
+            .iter()
+            .all(|&q| orientation(edge_start, edge_end, q) * sign <= 1e-12)
+        {
+            return true;
+        }
+        edge_start = edge_end;
+    }
+    false
+}
+
+/// Membership tolerates an orientation error, not just a coordinate error.
+/// Scaling the cell about an interior point by `1 + tolerance / min_area`
+/// relaxes every supporting half-plane by at least that much signed area.
+/// Never cull rings without a reliable interior point.
+pub(crate) fn cell_bounds(cell: &NavmeshCell) -> WorldBounds {
+    let ring = cell.vertices();
+    if ring.len() < 3 {
+        return WorldBounds::new(
+            Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
+            Point2::new(f64::INFINITY, f64::INFINITY),
+        );
+    }
+    let first = ring[0];
+    let mut min_x = first.x;
+    let mut max_x = first.x;
+    let mut min_y = first.y;
+    let mut max_y = first.y;
+    let mut sum_x = first.x;
+    let mut sum_y = first.y;
+    for &v in &ring[1..] {
+        min_x = min_x.min(v.x);
+        max_x = max_x.max(v.x);
+        min_y = min_y.min(v.y);
+        max_y = max_y.max(v.y);
+        sum_x += v.x;
+        sum_y += v.y;
+    }
+    let inv_len = 1.0 / ring.len() as f64;
+    let center = Point2::new(sum_x * inv_len, sum_y * inv_len);
+    let span = (max_x - min_x).max(max_y - min_y);
+    let tolerance = EPSILON + 64.0 * f64::EPSILON * span * span;
+    let mut previous = ring[ring.len() - 1];
+    let area = orientation(previous, ring[0], center);
+    let mut min_area = area;
+    for &v in ring {
+        let side = orientation(previous, v, center);
+        if !side.is_finite() || side.abs() <= tolerance || side.signum() != area.signum() {
+            return WorldBounds::new(
+                Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
+                Point2::new(f64::INFINITY, f64::INFINITY),
+            );
+        }
+        if side.abs() < min_area.abs() {
+            min_area = side;
+        }
+        previous = v;
+    }
+    let pad = EPSILON.max(2.0 * span * tolerance / min_area.abs());
+    WorldBounds::new(
+        Point2::new(min_x - pad, min_y - pad),
+        Point2::new(max_x + pad, max_y + pad),
+    )
+}
 
 /// Static navmesh cell or portal validation failure.
 ///
@@ -254,14 +601,35 @@ impl NavmeshCell {
     /// The final index denotes the closing edge back to vertex zero.
     pub(crate) fn boundary_edge(&self, start: Point2, end: Point2) -> Option<usize> {
         polygon_edges(&self.vertices).position(|(edge_start, edge_end)| {
-            point_on_segment(start, edge_start, edge_end)
-                && point_on_segment(end, edge_start, edge_end)
+            (edge_start == start && edge_end == end)
+                || (edge_start == end && edge_end == start)
+                || (point_on_segment(start, edge_start, edge_end)
+                    && point_on_segment(end, edge_start, edge_end))
         })
+    }
+
+    /// Whether a segment that crosses this cell also passes the interval walk.
+    ///
+    /// The walk accepts a computed crossing within `EPSILON` of its edge. Rounding
+    /// moves it by at most about `4e-15 * edge length * coordinate`, so shortcuts
+    /// that skip the walk give the same answer only below this product.
+    pub(crate) fn crossings_are_exact(&self) -> bool {
+        const LIMIT: f64 = 2e5;
+        let Some(mut previous) = self.vertices.last().copied() else {
+            return false;
+        };
+        let mut edge = 0.0_f64;
+        let mut reach = 0.0_f64;
+        for &v in &self.vertices {
+            edge = edge.max((v.x - previous.x).abs() + (v.y - previous.y).abs());
+            reach = reach.max(v.x.abs()).max(v.y.abs());
+            previous = v;
+        }
+        edge * reach < LIMIT
     }
 
     /// Use the cell edge in the same direction as the segment validator. A
     /// shorter portal on that edge can round to a different crossing point.
-    #[cfg(feature = "polyanya")]
     pub(crate) fn portal_crossing(
         &self,
         start: Point2,
@@ -553,20 +921,355 @@ impl Navmesh {
     /// through different cells even when [`Self::query`] finds no connected route.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
-        self.is_walkable(start)
-            && self.is_walkable(end)
-            && self.walkable_between_endpoints(start, end)
+        let mut parameters = Vec::new();
+        self.segment_is_walkable_with(start, end, None, &mut parameters)
     }
 
-    fn walkable_between_endpoints(&self, start: Point2, end: Point2) -> bool {
-        let mut parameters = Vec::new();
-        for cell in &self.cells {
-            let Some(mut edge_start) = cell.vertices().last().copied() else {
-                continue;
+    pub(crate) fn segment_is_walkable_with(
+        &self,
+        start: Point2,
+        end: Point2,
+        accel: Option<&WalkAccel<'_>>,
+        parameters: &mut Vec<f64>,
+    ) -> bool {
+        self.segment_is_walkable_with_hints(start, end, None, None, accel, parameters)
+    }
+
+    pub(crate) fn segment_is_walkable_with_hints(
+        &self,
+        start: Point2,
+        end: Point2,
+        start_hint: Option<usize>,
+        end_hint: Option<usize>,
+        accel: Option<&WalkAccel<'_>>,
+        parameters: &mut Vec<f64>,
+    ) -> bool {
+        let start_cell = start_hint
+            .filter(|&c| {
+                self.cells
+                    .get(c)
+                    .is_some_and(|cell| cell.contains_point_inclusive(start))
+            })
+            .or_else(|| self.locate_any_cell_with(start, accel));
+        let Some(start_cell) = start_cell else {
+            return false;
+        };
+        if self.cells[start_cell].contains_point_inclusive(end)
+            && self.cells[start_cell].crossings_are_exact()
+        {
+            return true;
+        }
+        let end_cell = end_hint
+            .filter(|&c| {
+                self.cells
+                    .get(c)
+                    .is_some_and(|cell| cell.contains_point_inclusive(end))
+            })
+            .or_else(|| self.locate_any_cell_with(end, accel));
+        let Some(end_cell) = end_cell else {
+            return false;
+        };
+        if self.cells[end_cell].contains_point_inclusive(start)
+            && self.cells[end_cell].crossings_are_exact()
+        {
+            return true;
+        }
+        if let Some(accel_ref) = accel {
+            let march_start = self.choose_march_start(start, end, start_cell, accel_ref);
+            match self.march_portals_walkable(start, end, march_start, end_cell, accel_ref) {
+                MarchOutcome::Walkable(_) => return true,
+                MarchOutcome::Blocked => return false,
+                MarchOutcome::Indeterminate => {}
+            }
+        }
+        self.walkable_between_endpoints_with(start, end, accel, parameters)
+    }
+
+    fn choose_march_start(
+        &self,
+        start: Point2,
+        end: Point2,
+        start_cell: usize,
+        accel: &WalkAccel<'_>,
+    ) -> usize {
+        let probe = interpolate_segment(start, end, 1e-6);
+        if self.cells[start_cell].contains_point_inclusive(probe) {
+            return start_cell;
+        }
+        match &accel.portals {
+            PortalAdjacency::FlatPortals { offsets, portals } => {
+                if start_cell + 1 < offsets.len() {
+                    for portal in &portals[offsets[start_cell]..offsets[start_cell + 1]] {
+                        if let Some(next) = portal.other_cell(start_cell)
+                            && next < self.cells.len()
+                            && self.cells[next].contains_point_inclusive(start)
+                            && self.cells[next].contains_point_inclusive(probe)
+                        {
+                            return next;
+                        }
+                    }
+                }
+            }
+            PortalAdjacency::Csr { offsets, entries } => {
+                if start_cell + 1 < offsets.len() {
+                    for &(_, next) in &entries[offsets[start_cell]..offsets[start_cell + 1]] {
+                        if next < self.cells.len()
+                            && self.cells[next].contains_point_inclusive(start)
+                            && self.cells[next].contains_point_inclusive(probe)
+                        {
+                            return next;
+                        }
+                    }
+                }
+            }
+        }
+        self.locate_any_cell_with(probe, Some(accel))
+            .filter(|&c| self.cells[c].contains_point_inclusive(start))
+            .unwrap_or(start_cell)
+    }
+
+    /// Cell-to-cell portal-marching certification of walkability and wall hits.
+    /// Returns `Walkable(last_cell)` when a clean chain of interior portal crossings reaches `end`;
+    /// `Blocked` when the ray exits a certified interior-disjoint cell cleanly through
+    /// a non-portal boundary edge; or `Indeterminate` on any grazing, vertex,
+    /// overlapping-cell or rounding ambiguity so the caller falls back to the walk.
+    fn march_portals_walkable(
+        &self,
+        start: Point2,
+        end: Point2,
+        start_cell: usize,
+        end_cell: usize,
+        accel: &WalkAccel<'_>,
+    ) -> MarchOutcome {
+        let dx = end.x - start.x;
+        let dy = end.y - start.y;
+        let seg_len = (dx * dx + dy * dy).sqrt();
+        let bounded = seg_len > 1e-6;
+
+        let mut cur = start_cell;
+        let mut prev_cell = usize::MAX;
+        let mut t_prev = 0.0_f64;
+        let max_steps = self.cells.len().min(256);
+
+        for _ in 0..max_steps {
+            if !self.cells[cur].crossings_are_exact() {
+                return MarchOutcome::Indeterminate;
+            }
+            if cur == end_cell || self.cells[cur].contains_point_inclusive(end) {
+                return MarchOutcome::Walkable(cur);
+            }
+            let mut next_step: Option<(usize, f64)> = None;
+            let mut ambiguous = false;
+
+            let mut check_portal = |portal: &NavmeshPortal, next: usize| {
+                if ambiguous || next == prev_cell || next >= self.cells.len() {
+                    return;
+                }
+                let a = orientation(start, end, portal.start);
+                let b = orientation(start, end, portal.end);
+                if a.abs() <= EPSILON || b.abs() <= EPSILON {
+                    if a.abs() <= EPSILON && b.abs() <= EPSILON {
+                        if point_on_segment(portal.start, start, end)
+                            || point_on_segment(portal.end, start, end)
+                            || point_on_segment(start, portal.start, portal.end)
+                            || point_on_segment(end, portal.start, portal.end)
+                        {
+                            ambiguous = true;
+                        }
+                        return;
+                    }
+                    let collinear_pt = if a.abs() <= EPSILON {
+                        portal.start
+                    } else {
+                        portal.end
+                    };
+                    if !points_equal(collinear_pt, start)
+                        && !points_equal(collinear_pt, end)
+                        && point_on_segment(collinear_pt, start, end)
+                    {
+                        ambiguous = true;
+                    }
+                    return;
+                }
+                if a.is_sign_positive() == b.is_sign_positive() {
+                    return;
+                }
+                let Some(t) =
+                    (if has_exact_edge(self.cells[cur].vertices(), portal.start, portal.end)
+                        && has_exact_edge(self.cells[next].vertices(), portal.start, portal.end)
+                    {
+                        proper_intersection_parameter(start, end, portal.start, portal.end)
+                    } else {
+                        let Some(exit) = self.cells[cur].portal_crossing(start, end, portal, None)
+                        else {
+                            return;
+                        };
+                        let Some(entry) =
+                            self.cells[next].portal_crossing(start, end, portal, None)
+                        else {
+                            return;
+                        };
+                        if (entry - exit).abs() > EPSILON {
+                            return;
+                        }
+                        Some(exit.min(entry))
+                    })
+                else {
+                    return;
+                };
+                if t <= t_prev + 2.0 * EPSILON || t >= 1.0 - 2.0 * EPSILON {
+                    return;
+                }
+                let crossing_pt = interpolate_segment(start, end, t);
+                if !point_on_segment(crossing_pt, portal.start, portal.end)
+                    || !self.cells[cur].contains_point_inclusive(crossing_pt)
+                    || !self.cells[next].contains_point_inclusive(crossing_pt)
+                {
+                    return;
+                }
+                if next_step.is_some() {
+                    ambiguous = true;
+                } else {
+                    next_step = Some((next, t));
+                }
             };
-            for &edge_end in cell.vertices() {
-                append_intersection_parameters(start, end, edge_start, edge_end, &mut parameters);
-                edge_start = edge_end;
+
+            match &accel.portals {
+                PortalAdjacency::FlatPortals { offsets, portals } => {
+                    if cur + 1 < offsets.len() {
+                        for portal in &portals[offsets[cur]..offsets[cur + 1]] {
+                            if let Some(next) = portal.other_cell(cur) {
+                                check_portal(portal, next);
+                            }
+                        }
+                    }
+                }
+                PortalAdjacency::Csr { offsets, entries } => {
+                    if cur + 1 < offsets.len() {
+                        for &(portal_idx, next) in &entries[offsets[cur]..offsets[cur + 1]] {
+                            check_portal(&self.portals[portal_idx], next);
+                        }
+                    }
+                }
+            }
+
+            if ambiguous {
+                return MarchOutcome::Indeterminate;
+            }
+            if let Some((next, t)) = next_step {
+                prev_cell = cur;
+                cur = next;
+                t_prev = t;
+                continue;
+            }
+
+            // No clean portal exit from `cur`. If `cur` has disjoint interior from all
+            // other cells and the segment exits `cur` cleanly through a non-portal edge
+            // away from vertices and portals, certify the segment as blocked.
+            if bounded
+                && let Some((t_enter, t_exit, t_second_exit, exit_neg_denom, exit_edge_len)) =
+                    cyrus_beck_exit(self.cells[cur].vertices(), start, dx, dy, t_prev)
+                && t_exit > t_enter + 1e-5
+                && t_second_exit > t_exit + 1e-5
+                && 1.0 - t_exit > 1e-5
+                && exit_neg_denom > 1e-5 * seg_len * exit_edge_len
+            {
+                let exit_pt = interpolate_segment(start, end, t_exit);
+                let near_any_portal = match &accel.portals {
+                    PortalAdjacency::FlatPortals { offsets, portals } => {
+                        cur + 1 < offsets.len()
+                            && portals[offsets[cur]..offsets[cur + 1]].iter().any(|p| {
+                                point_segment_distance_sq(exit_pt, p.start, p.end) <= 1e-10
+                            })
+                    }
+                    PortalAdjacency::Csr { offsets, entries } => {
+                        cur + 1 < offsets.len()
+                            && entries[offsets[cur]..offsets[cur + 1]].iter().any(
+                                |&(portal_idx, _)| {
+                                    let p = &self.portals[portal_idx];
+                                    point_segment_distance_sq(exit_pt, p.start, p.end) <= 1e-10
+                                },
+                            )
+                    }
+                };
+                if !near_any_portal && accel.cell_is_disjoint(self, cur) {
+                    return MarchOutcome::Blocked;
+                }
+            }
+            return MarchOutcome::Indeterminate;
+        }
+        MarchOutcome::Indeterminate
+    }
+
+    fn locate_any_cell_with(&self, point: Point2, accel: Option<&WalkAccel<'_>>) -> Option<usize> {
+        if let Some(tree) = accel.and_then(WalkAccel::tree) {
+            tree.overlapping(WorldBounds::new(point, point))
+                .find(|&id| self.cells[id].contains_point_inclusive(point))
+        } else {
+            self.locate_point(point)
+        }
+    }
+
+    pub(crate) fn locate_point_with(
+        &self,
+        point: Point2,
+        accel: Option<&WalkAccel<'_>>,
+    ) -> Option<usize> {
+        if let Some(tree) = accel.and_then(WalkAccel::tree) {
+            tree.overlapping(WorldBounds::new(point, point))
+                .filter(|&id| self.cells[id].contains_point_inclusive(point))
+                .min()
+        } else {
+            self.locate_point(point)
+        }
+    }
+
+    fn locate_cells_with(&self, point: Point2, accel: Option<&WalkAccel<'_>>) -> Vec<usize> {
+        if let Some(tree) = accel.and_then(WalkAccel::tree) {
+            let mut cells: Vec<usize> = tree
+                .overlapping(WorldBounds::new(point, point))
+                .filter(|&id| self.cells[id].contains_point_inclusive(point))
+                .collect();
+            cells.sort_unstable();
+            cells
+        } else {
+            self.locate_cells(point)
+        }
+    }
+
+    fn walkable_between_endpoints_with(
+        &self,
+        start: Point2,
+        end: Point2,
+        accel: Option<&WalkAccel<'_>>,
+        parameters: &mut Vec<f64>,
+    ) -> bool {
+        parameters.clear();
+        let a_dx = end.x - start.x;
+        let a_dy = end.y - start.y;
+
+        if let Some(tree) = accel.and_then(WalkAccel::tree) {
+            let seg_len_sq = a_dx * a_dx + a_dy * a_dy;
+            let seg_pad = if seg_len_sq == 0.0 || !seg_len_sq.is_finite() {
+                f64::INFINITY
+            } else if seg_len_sq < 1.0 {
+                (2.0 * EPSILON) / seg_len_sq.sqrt()
+            } else {
+                0.0
+            };
+            for cell_idx in tree.overlapping_segment(start, end, seg_pad) {
+                append_cell_intersection_parameters(
+                    &self.cells[cell_idx],
+                    start,
+                    end,
+                    a_dx,
+                    a_dy,
+                    parameters,
+                );
+            }
+        } else {
+            for cell in &self.cells {
+                append_cell_intersection_parameters(cell, start, end, a_dx, a_dy, parameters);
             }
         }
 
@@ -574,13 +1277,13 @@ impl Navmesh {
             &[0.0, 1.0][..]
         } else {
             parameters.extend([0.0, 1.0]);
-            sort_and_dedup_parameters(&mut parameters);
+            sort_and_dedup_parameters(parameters);
             parameters.as_slice()
         };
 
         // Interpolation can round away from an endpoint. Only reuse exact matches.
         let mut boundary = interpolate_segment(start, end, parameters[0]);
-        if boundary != start && !self.is_walkable(boundary) {
+        if boundary != start && self.locate_any_cell_with(boundary, accel).is_none() {
             return false;
         }
 
@@ -592,13 +1295,29 @@ impl Navmesh {
             let current = if let Some((before, cell)) = previous {
                 // The last match is a hint. Overlapping cells can admit the two
                 // transitions on either side of an interval through different cells.
-                self.transition_cell(cell, boundary, midpoint).or_else(|| {
-                    self.containing_cells(before)
-                        .filter(|&other| other != cell)
-                        .find_map(|other| self.transition_cell(other, boundary, midpoint))
-                })
+                self.transition_cell_with(cell, boundary, midpoint, accel)
+                    .or_else(|| {
+                        if let Some(tree) = accel.and_then(WalkAccel::tree) {
+                            let mut others: Vec<usize> = tree
+                                .overlapping(WorldBounds::new(before, before))
+                                .filter(|&id| {
+                                    id != cell && self.cells[id].contains_point_inclusive(before)
+                                })
+                                .collect();
+                            others.sort_unstable();
+                            others.into_iter().find_map(|other| {
+                                self.transition_cell_with(other, boundary, midpoint, accel)
+                            })
+                        } else {
+                            self.containing_cells(before)
+                                .filter(|&other| other != cell)
+                                .find_map(|other| {
+                                    self.transition_cell_with(other, boundary, midpoint, accel)
+                                })
+                        }
+                    })
             } else {
-                self.locate_point(midpoint)
+                self.locate_point_with(midpoint, accel)
             };
             let Some(cell) = current else {
                 return false;
@@ -606,7 +1325,7 @@ impl Navmesh {
             boundary = interpolate_segment(start, end, end_parameter);
             if boundary != end
                 && !self.cells[cell].contains_point_inclusive(boundary)
-                && !self.is_walkable(boundary)
+                && self.locate_any_cell_with(boundary, accel).is_none()
             {
                 return false;
             }
@@ -616,16 +1335,50 @@ impl Navmesh {
         true
     }
 
-    fn transition_cell(&self, from: usize, boundary: Point2, to: Point2) -> Option<usize> {
+    fn transition_cell_with(
+        &self,
+        from: usize,
+        boundary: Point2,
+        to: Point2,
+        accel: Option<&WalkAccel<'_>>,
+    ) -> Option<usize> {
         if self.cells[from].contains_point_inclusive(to) {
             return Some(from);
         }
-        self.portals.iter().find_map(|portal| {
-            let next = portal.other_cell(from)?;
-            (point_on_segment(boundary, portal.start, portal.end)
-                && self.cells.get(next)?.contains_point_inclusive(to))
-            .then_some(next)
-        })
+        match accel.map(|a| &a.portals) {
+            Some(PortalAdjacency::FlatPortals { offsets, portals }) => {
+                if from + 1 >= offsets.len() {
+                    return None;
+                }
+                portals[offsets[from]..offsets[from + 1]]
+                    .iter()
+                    .find_map(|portal| {
+                        let next = portal.other_cell(from)?;
+                        (point_on_segment(boundary, portal.start, portal.end)
+                            && self.cells.get(next)?.contains_point_inclusive(to))
+                        .then_some(next)
+                    })
+            }
+            Some(PortalAdjacency::Csr { offsets, entries }) => {
+                if from + 1 >= offsets.len() {
+                    return None;
+                }
+                entries[offsets[from]..offsets[from + 1]]
+                    .iter()
+                    .find_map(|&(portal_idx, next)| {
+                        let portal = &self.portals[portal_idx];
+                        (point_on_segment(boundary, portal.start, portal.end)
+                            && self.cells.get(next)?.contains_point_inclusive(to))
+                        .then_some(next)
+                    })
+            }
+            None => self.portals.iter().find_map(|portal| {
+                let next = portal.other_cell(from)?;
+                (point_on_segment(boundary, portal.start, portal.end)
+                    && self.cells.get(next)?.contains_point_inclusive(to))
+                .then_some(next)
+            }),
+        }
     }
 
     /// Whether every consecutive segment of `path` is walkable and vertices admit portal transitions.
@@ -635,59 +1388,168 @@ impl Navmesh {
     /// cells must be linked by portals that all contain that exact waypoint.
     #[must_use]
     pub fn path_is_walkable(&self, path: &[Point2]) -> bool {
+        let mut parameters = Vec::new();
+        self.path_is_walkable_with(path, None, &mut parameters)
+    }
+
+    pub(crate) fn path_is_walkable_with(
+        &self,
+        path: &[Point2],
+        accel: Option<&WalkAccel<'_>>,
+        parameters: &mut Vec<f64>,
+    ) -> bool {
         match path {
             [] => return false,
-            [point] => return self.locate_point(*point).is_some(),
-            [start, end] => return self.segment_is_walkable(*start, *end),
+            [point] => return self.locate_point_with(*point, accel).is_some(),
+            [start, end] => return self.segment_is_walkable_with(*start, *end, accel, parameters),
             _ => {}
         }
 
-        let Some(mut cell) = self.locate_point(path[0]) else {
+        let Some(mut cell) = self.locate_point_with(path[0], accel) else {
             return false;
         };
-        for pair in path.windows(2) {
+        let mut stack_hints = [0usize; 16];
+        let mut overflow_hints = Vec::new();
+        let leg_count = path.len() - 1;
+        if leg_count > stack_hints.len() {
+            overflow_hints.reserve(leg_count);
+        }
+        for (leg_idx, pair) in path.windows(2).enumerate() {
             // Either endpoint's cell can certify the whole leg by convexity.
             // Keep the shared waypoint's cell for the next leg.
             if self.cells[cell].contains_point_inclusive(pair[1]) {
+                if leg_count <= stack_hints.len() {
+                    stack_hints[leg_idx] = cell;
+                } else {
+                    overflow_hints.push(cell);
+                }
                 continue;
             }
-            let Some(next) = self.locate_point(pair[1]) else {
+            let Some(mut next) = self.locate_point_with(pair[1], accel) else {
                 return false;
             };
-            if !self.cells[next].contains_point_inclusive(pair[0])
-                && !self.walkable_between_endpoints(pair[0], pair[1])
-            {
-                return false;
+            if !self.cells[next].contains_point_inclusive(pair[0]) {
+                let leg_ok = if let Some(accel_ref) = accel {
+                    let march_start = self.choose_march_start(pair[0], pair[1], cell, accel_ref);
+                    match self.march_portals_walkable(
+                        pair[0],
+                        pair[1],
+                        march_start,
+                        next,
+                        accel_ref,
+                    ) {
+                        MarchOutcome::Walkable(end_cell) => {
+                            next = end_cell;
+                            true
+                        }
+                        MarchOutcome::Blocked => false,
+                        MarchOutcome::Indeterminate => self
+                            .walkable_between_endpoints_with(pair[0], pair[1], accel, parameters),
+                    }
+                } else {
+                    self.walkable_between_endpoints_with(pair[0], pair[1], accel, parameters)
+                };
+                if !leg_ok {
+                    return false;
+                }
             }
             cell = next;
+            if leg_count <= stack_hints.len() {
+                stack_hints[leg_idx] = cell;
+            } else {
+                overflow_hints.push(cell);
+            }
         }
 
-        path.windows(3).all(|turn| {
+        let leg_cells: &[usize] = if leg_count <= stack_hints.len() {
+            &stack_hints[..leg_count]
+        } else {
+            &overflow_hints
+        };
+
+        path.windows(3).enumerate().all(|(turn_idx, turn)| {
             let vertex = turn[1];
             let incoming = interpolate_segment(turn[0], vertex, 1.0 - ENDPOINT_PROBE_PARAMETER);
             let outgoing = interpolate_segment(vertex, turn[2], ENDPOINT_PROBE_PARAMETER);
-            if self
-                .containing_cells(incoming)
-                .any(|cell| self.transition_cell(cell, vertex, outgoing).is_some())
+            let hint_cell = leg_cells[turn_idx];
+            if self.cells[hint_cell].contains_point_inclusive(incoming)
+                && self
+                    .transition_cell_with(hint_cell, vertex, outgoing, accel)
+                    .is_some()
             {
+                return true;
+            }
+            if let Some(tree) = accel.and_then(WalkAccel::tree) {
+                if tree
+                    .overlapping(WorldBounds::new(incoming, incoming))
+                    .any(|c| {
+                        c != hint_cell
+                            && self.cells[c].contains_point_inclusive(incoming)
+                            && self
+                                .transition_cell_with(c, vertex, outgoing, accel)
+                                .is_some()
+                    })
+                {
+                    return true;
+                }
+            } else if self.containing_cells(incoming).any(|c| {
+                c != hint_cell
+                    && self
+                        .transition_cell_with(c, vertex, outgoing, accel)
+                        .is_some()
+            }) {
                 return true;
             }
 
             // A route can spend zero length in a cell between two openings at
             // a corner. Merely touching another cell there is not a connection.
-            let mut reached = self.locate_cells(incoming);
+            let mut reached = self.locate_cells_with(incoming, accel);
             let mut index = 0;
             while index < reached.len() {
-                for portal in &self.portals {
-                    if let Some(next) = portal.other_cell(reached[index])
-                        && point_on_segment(vertex, portal.start, portal.end)
+                let current = reached[index];
+                let mut visit_portal = |portal: &NavmeshPortal, next: usize| -> bool {
+                    if point_on_segment(vertex, portal.start, portal.end)
                         && !reached.contains(&next)
-                        && let Some(cell) = self.cells.get(next)
+                        && let Some(next_cell) = self.cells.get(next)
                     {
-                        if cell.contains_point_inclusive(outgoing) {
+                        if next_cell.contains_point_inclusive(outgoing) {
                             return true;
                         }
                         reached.push(next);
+                    }
+                    false
+                };
+                match accel.map(|a| &a.portals) {
+                    Some(PortalAdjacency::FlatPortals { offsets, portals }) => {
+                        if current + 1 < offsets.len() {
+                            for portal in &portals[offsets[current]..offsets[current + 1]] {
+                                if let Some(next) = portal.other_cell(current)
+                                    && visit_portal(portal, next)
+                                {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                    Some(PortalAdjacency::Csr { offsets, entries }) => {
+                        if current + 1 < offsets.len() {
+                            for &(portal_idx, next) in
+                                &entries[offsets[current]..offsets[current + 1]]
+                            {
+                                if visit_portal(&self.portals[portal_idx], next) {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                    None => {
+                        for portal in &self.portals {
+                            if let Some(next) = portal.other_cell(current)
+                                && visit_portal(portal, next)
+                            {
+                                return true;
+                            }
+                        }
                     }
                 }
                 index += 1;
@@ -1076,36 +1938,42 @@ impl DynamicNavmeshState {
     /// Returns [`DynamicNavmeshError`] if the enabled subset does not form a
     /// valid navmesh.
     pub fn materialize(&self) -> Result<Navmesh, DynamicNavmeshError> {
-        let mut source_to_materialized = BTreeMap::new();
-        let mut cells = Vec::new();
-        for (source_index, cell) in self.base.cells().iter().enumerate() {
-            if self.disabled_cells.contains(cell.cell_id()) {
+        let base_cells = self.base.cells();
+        let mut source_to_materialized = vec![usize::MAX; base_cells.len()];
+        let mut cells = Vec::with_capacity(base_cells.len());
+        let has_disabled_cells = !self.disabled_cells.is_empty();
+        for (source_index, cell) in base_cells.iter().enumerate() {
+            if has_disabled_cells && self.disabled_cells.contains(cell.cell_id()) {
                 continue;
             }
 
-            let materialized_index = cells.len();
-            source_to_materialized.insert(source_index, materialized_index);
+            source_to_materialized[source_index] = cells.len();
             cells.push(cell.clone());
         }
 
-        let portals = self
-            .base
-            .portals()
-            .iter()
-            .filter_map(|portal| {
-                let left = &self.base.cells()[portal.left_cell];
-                let right = &self.base.cells()[portal.right_cell];
+        let has_disabled_portals = !self.disabled_portals.is_empty();
+        let mut portals = Vec::with_capacity(self.base.portals().len());
+        for portal in self.base.portals() {
+            let left_cell = source_to_materialized[portal.left_cell];
+            let right_cell = source_to_materialized[portal.right_cell];
+            if left_cell == usize::MAX || right_cell == usize::MAX {
+                continue;
+            }
+            if has_disabled_portals {
+                let left = &base_cells[portal.left_cell];
+                let right = &base_cells[portal.right_cell];
                 let portal_key = DynamicNavmeshPortalKey::new(left.cell_id(), right.cell_id());
-                let left_cell = *source_to_materialized.get(&portal.left_cell)?;
-                let right_cell = *source_to_materialized.get(&portal.right_cell)?;
-                (!self.disabled_portals.contains(&portal_key)).then_some(NavmeshPortal {
-                    left_cell,
-                    right_cell,
-                    start: portal.start,
-                    end: portal.end,
-                })
-            })
-            .collect::<Vec<_>>();
+                if self.disabled_portals.contains(&portal_key) {
+                    continue;
+                }
+            }
+            portals.push(NavmeshPortal {
+                left_cell,
+                right_cell,
+                start: portal.start,
+                end: portal.end,
+            });
+        }
 
         let navmesh = Navmesh::new(cells, portals);
         navmesh.validate()?;
@@ -1131,10 +1999,16 @@ impl DynamicNavmeshState {
         &self,
         portal: &DynamicNavmeshPortalKey,
     ) -> Result<(), DynamicNavmeshError> {
+        let base_cells = self.base.cells();
         if self.base.portals().iter().any(|candidate| {
-            let left = &self.base.cells()[candidate.left_cell];
-            let right = &self.base.cells()[candidate.right_cell];
-            DynamicNavmeshPortalKey::new(left.cell_id(), right.cell_id()) == *portal
+            let left = base_cells[candidate.left_cell].cell_id();
+            let right = base_cells[candidate.right_cell].cell_id();
+            let (lo, hi) = if left <= right {
+                (left, right)
+            } else {
+                (right, left)
+            };
+            lo == portal.left_cell_id && hi == portal.right_cell_id
         }) {
             Ok(())
         } else {
@@ -1304,8 +2178,118 @@ fn polygon_edges(vertices: &[Point2]) -> impl Iterator<Item = (Point2, Point2)> 
         .chain(vertices.last().copied().zip(vertices.first().copied()))
 }
 
+#[inline]
+fn has_exact_edge(vertices: &[Point2], start: Point2, end: Point2) -> bool {
+    let Some(mut prev) = vertices.last().copied() else {
+        return false;
+    };
+    for &curr in vertices {
+        if (prev == start && curr == end) || (prev == end && curr == start) {
+            return true;
+        }
+        prev = curr;
+    }
+    false
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MarchOutcome {
+    Walkable(usize),
+    Blocked,
+    Indeterminate,
+}
+
+fn cyrus_beck_exit(
+    vertices: &[Point2],
+    start: Point2,
+    dx: f64,
+    dy: f64,
+    t_prev: f64,
+) -> Option<(f64, f64, f64, f64, f64)> {
+    if vertices.len() < 3 {
+        return None;
+    }
+    let mut area2 = 0.0;
+    let mut prev = vertices[vertices.len() - 1];
+    for &curr in vertices {
+        area2 += prev.x * curr.y - curr.x * prev.y;
+        prev = curr;
+    }
+    if area2.abs() <= EPSILON {
+        return None;
+    }
+    let sign = if area2 > 0.0 { 1.0 } else { -1.0 };
+
+    let mut t_enter = t_prev;
+    let mut t_exit = f64::INFINITY;
+    let mut t_second_exit = f64::INFINITY;
+    let mut exit_neg_denom = 0.0;
+    let mut exit_edge_len = 0.0;
+
+    let mut v0 = vertices[vertices.len() - 1];
+    for &v1 in vertices {
+        let ex = v1.x - v0.x;
+        let ey = v1.y - v0.y;
+        let edge_len_sq = ex * ex + ey * ey;
+        let nx = -ey * sign;
+        let ny = ex * sign;
+        let num = (start.x - v0.x) * nx + (start.y - v0.y) * ny;
+        let denom = dx * nx + dy * ny;
+        if denom == 0.0 {
+            if num <= 0.0 || num * num <= 1e-12 * edge_len_sq {
+                return None;
+            }
+        } else if denom > 0.0 {
+            let t = -num / denom;
+            if t > t_enter {
+                t_enter = t;
+            }
+        } else {
+            let t = -num / denom;
+            if t < t_exit {
+                t_second_exit = t_exit;
+                t_exit = t;
+                exit_neg_denom = -denom;
+                exit_edge_len = edge_len_sq;
+            } else if t < t_second_exit {
+                t_second_exit = t;
+            }
+        }
+        v0 = v1;
+    }
+    if t_exit.is_finite() {
+        Some((
+            t_enter,
+            t_exit,
+            t_second_exit,
+            exit_neg_denom,
+            exit_edge_len.sqrt(),
+        ))
+    } else {
+        None
+    }
+}
+
+#[inline]
+fn point_segment_distance_sq(p: Point2, a: Point2, b: Point2) -> f64 {
+    let abx = b.x - a.x;
+    let aby = b.y - a.y;
+    let len_sq = abx * abx + aby * aby;
+    if len_sq <= 1e-24 {
+        let dx = p.x - a.x;
+        let dy = p.y - a.y;
+        return dx * dx + dy * dy;
+    }
+    let t = (((p.x - a.x) * abx + (p.y - a.y) * aby) / len_sq).clamp(0.0, 1.0);
+    let cx = a.x + t * abx;
+    let cy = a.y + t * aby;
+    let dx = p.x - cx;
+    let dy = p.y - cy;
+    dx * dx + dy * dy
+}
+
 fn sort_and_dedup_parameters(parameters: &mut Vec<f64>) {
-    parameters.sort_by(f64::total_cmp);
+    parameters.sort_unstable_by(f64::total_cmp);
     parameters.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
 }
 
@@ -1316,15 +2300,36 @@ pub(crate) fn interpolate_segment(start: Point2, end: Point2, parameter: f64) ->
     )
 }
 
+fn append_cell_intersection_parameters(
+    cell: &NavmeshCell,
+    start: Point2,
+    end: Point2,
+    a_dx: f64,
+    a_dy: f64,
+    parameters: &mut Vec<f64>,
+) {
+    let vertices = cell.vertices();
+    let Some(mut edge_start) = vertices.last().copied() else {
+        return;
+    };
+    let mut o1 = (a_dx * (edge_start.y - start.y)) - (a_dy * (edge_start.x - start.x));
+    for &edge_end in vertices {
+        let o2 = (a_dx * (edge_end.y - start.y)) - (a_dy * (edge_end.x - start.x));
+        append_intersection_parameters(start, end, edge_start, edge_end, o1, o2, parameters);
+        edge_start = edge_end;
+        o1 = o2;
+    }
+}
+
 fn append_intersection_parameters(
     a_start: Point2,
     a_end: Point2,
     b_start: Point2,
     b_end: Point2,
+    o1: f64,
+    o2: f64,
     parameters: &mut Vec<f64>,
 ) {
-    let o1 = orientation(a_start, a_end, b_start);
-    let o2 = orientation(a_start, a_end, b_end);
     if o1.abs() > EPSILON && o2.abs() > EPSILON {
         // Neither edge vertex touches the segment line. A contact at a segment
         // endpoint adds nothing beyond [0, 1], so only strict crossings matter.

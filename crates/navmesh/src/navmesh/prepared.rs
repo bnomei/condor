@@ -24,7 +24,13 @@
 
 use std::collections::VecDeque;
 
-use crate::navmesh::{NavmeshValidationError, corridor::NavmeshCorridor};
+use condor_geometry::polygonal::WorldBounds;
+use condor_geometry::spatial::BoundsTree;
+
+use crate::navmesh::{
+    CellTree, EndpointCells, NavmeshValidationError, PortalAdjacency, WalkAccel, cell_bounds,
+    convex_polygons_disjoint_interior, corridor::NavmeshCorridor,
+};
 use crate::{Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, Point2};
 
 /// Preprocesses a validated static navmesh into an immutable prepared map.
@@ -71,7 +77,11 @@ pub trait PreparedNavmesh {
 
     /// Cell-graph connectivity for `query`; see [`Navmesh::query`].
     fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
-        self.navmesh().query(query)
+        self.navmesh().query_cells(
+            self.locate_cells(query.start).into_iter(),
+            self.locate_cells(query.goal).into_iter(),
+            |cell| self.neighbors(cell).unwrap_or(&[]).iter().copied(),
+        )
     }
 
     /// Indexed neighbor cell list for `cell_index`, or `None` if out of range.
@@ -130,7 +140,9 @@ pub trait PreparedNavmesh {
         goal: Point2,
         cells: &[usize],
     ) -> Option<NavmeshCorridor> {
-        NavmeshCorridor::from_cells(self.navmesh(), start, goal, cells)
+        NavmeshCorridor::from_cells_with(start, goal, cells, |left, right| {
+            self.portal_between(left, right)
+        })
     }
 }
 
@@ -168,21 +180,123 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
             .validate()
             .map_err(PreparedNavmeshBuildError::from)?;
 
-        let mut neighbors = vec![Vec::new(); navmesh.cells().len()];
-        let mut portals_from = vec![Vec::new(); navmesh.cells().len()];
-
-        for &portal in navmesh.portals() {
-            neighbors[portal.left_cell].push(portal.right_cell);
-            neighbors[portal.right_cell].push(portal.left_cell);
-
-            portals_from[portal.left_cell].push(portal);
-            portals_from[portal.right_cell].push(portal);
+        let cell_count = navmesh.cells().len();
+        let mut offsets = vec![0usize; cell_count + 1];
+        for portal in navmesh.portals() {
+            offsets[portal.left_cell] += 1;
+            offsets[portal.right_cell] += 1;
         }
+        let mut total = 0usize;
+        for slot in &mut offsets[..cell_count] {
+            let deg = *slot;
+            total += deg;
+            *slot = total;
+        }
+        offsets[cell_count] = total;
+
+        let mut neighbors = vec![0usize; total];
+        let mut portals = vec![
+            NavmeshPortal {
+                left_cell: 0,
+                right_cell: 0,
+                start: Point2::new(0.0, 0.0),
+                end: Point2::new(0.0, 0.0),
+            };
+            total
+        ];
+        for &portal in navmesh.portals().iter().rev() {
+            offsets[portal.right_cell] -= 1;
+            let rpos = offsets[portal.right_cell];
+            neighbors[rpos] = portal.left_cell;
+            portals[rpos] = portal;
+
+            offsets[portal.left_cell] -= 1;
+            let lpos = offsets[portal.left_cell];
+            neighbors[lpos] = portal.right_cell;
+            portals[lpos] = portal;
+        }
+
+        // Pre-sorted deduplicated neighbor CSR for allocation-free corridor BFS.
+        let mut sorted_bfs_offsets = Vec::with_capacity(cell_count + 1);
+        let mut sorted_bfs_neighbors = Vec::with_capacity(total);
+        for cell in 0..cell_count {
+            sorted_bfs_offsets.push(sorted_bfs_neighbors.len());
+            let start = sorted_bfs_neighbors.len();
+            sorted_bfs_neighbors.extend_from_slice(&neighbors[offsets[cell]..offsets[cell + 1]]);
+            let slice = &mut sorted_bfs_neighbors[start..];
+            if slice.len() > 1 {
+                slice.sort_unstable();
+                let mut write = 1usize;
+                for read in 1..slice.len() {
+                    if slice[read] != slice[write - 1] {
+                        slice[write] = slice[read];
+                        write += 1;
+                    }
+                }
+                sorted_bfs_neighbors.truncate(start + write);
+            }
+        }
+        sorted_bfs_offsets.push(sorted_bfs_neighbors.len());
+
+        let mut component = vec![usize::MAX; cell_count];
+        let mut pending = Vec::new();
+        for root in 0..cell_count {
+            if component[root] != usize::MAX {
+                continue;
+            }
+            component[root] = root;
+            pending.push(root);
+            while let Some(cell) = pending.pop() {
+                for &next in
+                    &sorted_bfs_neighbors[sorted_bfs_offsets[cell]..sorted_bfs_offsets[cell + 1]]
+                {
+                    if component[next] == usize::MAX {
+                        component[next] = root;
+                        pending.push(next);
+                    }
+                }
+            }
+        }
+        let bounds: Vec<WorldBounds> = navmesh.cells().iter().map(cell_bounds).collect();
+        let cells = (cell_count >= 8).then(|| BoundsTree::new(bounds.iter().copied()));
+        let disjoint_cell_interiors = if let Some(ref tree) = cells {
+            let mut disjoint = true;
+            'outer: for (i, &bound) in bounds.iter().enumerate() {
+                let ring_i = navmesh.cells()[i].vertices();
+                for j in tree.overlapping(bound) {
+                    if j > i
+                        && !convex_polygons_disjoint_interior(ring_i, navmesh.cells()[j].vertices())
+                    {
+                        disjoint = false;
+                        break 'outer;
+                    }
+                }
+            }
+            disjoint
+        } else {
+            let mut disjoint = true;
+            'outer_small: for i in 0..cell_count {
+                let ring_i = navmesh.cells()[i].vertices();
+                for j in (i + 1)..cell_count {
+                    if !convex_polygons_disjoint_interior(ring_i, navmesh.cells()[j].vertices()) {
+                        disjoint = false;
+                        break 'outer_small;
+                    }
+                }
+            }
+            disjoint
+        };
 
         Ok(StaticPreparedNavmesh {
             navmesh: navmesh.clone(),
+            offsets,
             neighbors,
-            portals_from,
+            portals,
+            sorted_bfs_offsets,
+            sorted_bfs_neighbors,
+            cells,
+            disjoint_cell_interiors,
+            component,
         })
     }
 }
@@ -194,8 +308,14 @@ impl PreparedNavmeshBuilder for StaticPreparedNavmeshBuilder {
 #[derive(Debug, Clone, PartialEq)]
 pub struct StaticPreparedNavmesh {
     navmesh: Navmesh,
-    neighbors: Vec<Vec<usize>>,
-    portals_from: Vec<Vec<NavmeshPortal>>,
+    offsets: Vec<usize>,
+    neighbors: Vec<usize>,
+    portals: Vec<NavmeshPortal>,
+    sorted_bfs_offsets: Vec<usize>,
+    sorted_bfs_neighbors: Vec<usize>,
+    cells: Option<BoundsTree>,
+    disjoint_cell_interiors: bool,
+    component: Vec<usize>,
 }
 
 impl StaticPreparedNavmesh {
@@ -203,6 +323,63 @@ impl StaticPreparedNavmesh {
     #[must_use]
     pub fn builder() -> StaticPreparedNavmeshBuilder {
         StaticPreparedNavmeshBuilder
+    }
+
+    pub(crate) fn walk_accel(&self) -> WalkAccel<'_> {
+        WalkAccel {
+            cells: self.cells.as_ref().map(|tree| CellTree::Borrowed {
+                tree,
+                all_disjoint: self.disjoint_cell_interiors,
+            }),
+            portals: PortalAdjacency::FlatPortals {
+                offsets: &self.offsets,
+                portals: &self.portals,
+            },
+        }
+    }
+
+    #[inline]
+    pub(crate) fn sorted_neighbors(&self, cell: usize) -> &[usize] {
+        if cell + 1 < self.sorted_bfs_offsets.len() {
+            &self.sorted_bfs_neighbors
+                [self.sorted_bfs_offsets[cell]..self.sorted_bfs_offsets[cell + 1]]
+        } else {
+            &[]
+        }
+    }
+
+    pub(crate) fn endpoint_cells(&self, point: Point2) -> EndpointCells {
+        let mut found = EndpointCells::Empty;
+        if let Some(tree) = self.cells.as_ref() {
+            for id in tree
+                .overlapping(WorldBounds::new(point, point))
+                .filter(|&id| self.navmesh.cells()[id].contains_point_inclusive(point))
+            {
+                found.push(id);
+            }
+            found.sort_if_many();
+        } else {
+            for id in self.navmesh.containing_cells(point) {
+                found.push(id);
+            }
+        }
+        found
+    }
+
+    pub(crate) fn materialize_owned_corridor(
+        &self,
+        start: Point2,
+        goal: Point2,
+        cells: Vec<usize>,
+    ) -> Option<NavmeshCorridor> {
+        NavmeshCorridor::from_owned_cells_with(start, goal, cells, |left, right| {
+            self.portal_between(left, right)
+        })
+    }
+
+    #[cfg(feature = "polyanya")]
+    pub(crate) fn components(&self) -> &[usize] {
+        &self.component
     }
 }
 
@@ -215,25 +392,95 @@ impl PreparedNavmesh for StaticPreparedNavmesh {
         &self.navmesh
     }
 
+    fn locate_point(&self, point: Point2) -> Option<usize> {
+        if let Some(tree) = self.cells.as_ref() {
+            tree.overlapping(WorldBounds::new(point, point))
+                .filter(|&id| self.navmesh.cells()[id].contains_point_inclusive(point))
+                .min()
+        } else {
+            self.navmesh.locate_point(point)
+        }
+    }
+
+    fn locate_cells(&self, point: Point2) -> Vec<usize> {
+        if let Some(tree) = self.cells.as_ref() {
+            let mut found: Vec<usize> = tree
+                .overlapping(WorldBounds::new(point, point))
+                .filter(|&id| self.navmesh.cells()[id].contains_point_inclusive(point))
+                .collect();
+            found.sort_unstable();
+            found
+        } else {
+            self.navmesh.locate_cells(point)
+        }
+    }
+
+    fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
+        let starts = self.endpoint_cells(query.start);
+        if starts.as_slice().is_empty() {
+            return NavmeshQueryResult::InvalidStart;
+        }
+        let goals = self.endpoint_cells(query.goal);
+        if goals.as_slice().is_empty() {
+            return NavmeshQueryResult::InvalidGoal;
+        }
+        if let (&[start_cell], &[goal_cell]) = (starts.as_slice(), goals.as_slice()) {
+            return if self.component[start_cell] == self.component[goal_cell] {
+                NavmeshQueryResult::Connected {
+                    start_cell,
+                    goal_cell,
+                }
+            } else {
+                NavmeshQueryResult::NoPath {
+                    start_cell,
+                    goal_cell,
+                }
+            };
+        }
+        self.navmesh.query_cells(
+            starts.as_slice().iter().copied(),
+            goals.as_slice().iter().copied(),
+            |cell| {
+                self.neighbors[self.offsets[cell]..self.offsets[cell + 1]]
+                    .iter()
+                    .copied()
+            },
+        )
+    }
+
+    fn cells_connected(&self, start_cell: usize, goal_cell: usize) -> bool {
+        self.component
+            .get(start_cell)
+            .is_some_and(|label| Some(label) == self.component.get(goal_cell))
+    }
+
     fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.neighbors.get(cell_index).map(Vec::as_slice)
+        if cell_index + 1 < self.offsets.len() {
+            Some(&self.neighbors[self.offsets[cell_index]..self.offsets[cell_index + 1]])
+        } else {
+            None
+        }
     }
 
     fn portals_from(&self, cell_index: usize) -> Option<&[NavmeshPortal]> {
-        self.portals_from.get(cell_index).map(Vec::as_slice)
+        if cell_index + 1 < self.offsets.len() {
+            Some(&self.portals[self.offsets[cell_index]..self.offsets[cell_index + 1]])
+        } else {
+            None
+        }
     }
 
     fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<NavmeshPortal> {
         // Both rows follow mesh order, so the shorter one gives the same first opening.
-        let left = self.neighbors.get(left_cell)?;
-        let right = self.neighbors.get(right_cell)?;
+        let left = self.neighbors(left_cell)?;
+        let right = self.neighbors(right_cell)?;
         let (from, row, to) = if left.len() <= right.len() {
             (left_cell, left, right_cell)
         } else {
             (right_cell, right, left_cell)
         };
         let index = row.iter().position(|&neighbor| neighbor == to)?;
-        Some(self.portals_from[from][index])
+        Some(self.portals[self.offsets[from] + index])
     }
 }
 

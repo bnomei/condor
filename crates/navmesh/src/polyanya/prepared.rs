@@ -2,14 +2,11 @@
 //! connectivity labels and portal rows. Portal indices identify both supporting
 //! cell edges, even when several openings connect the same pair of cells.
 
-use condor_geometry::spatial::{BoundsTree, ring_bounds};
-
 use super::{EndpointCells, PortalIndex, search_intervals};
-use crate::navmesh::{EPSILON, orientation};
 use crate::{
-    Navmesh, NavmeshCell, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult,
-    Point2, PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder,
-    StaticPreparedNavmesh, StaticPreparedNavmeshBuilder, WorldBounds,
+    Navmesh, NavmeshPortal, NavmeshQuery, NavmeshQueryResult, NavmeshSearchResult, Point2,
+    PreparedNavmesh, PreparedNavmeshBuildError, PreparedNavmeshBuilder, StaticPreparedNavmesh,
+    StaticPreparedNavmeshBuilder,
 };
 
 /// Validates and indexes a static mesh for repeated exact interval searches.
@@ -41,29 +38,10 @@ impl PreparedNavmeshBuilder for PolyanyaBuilder {
                 })
             })
             .collect();
-        let mut component = vec![usize::MAX; mesh.cells().len()];
-        let mut pending = Vec::new();
-        for root in 0..component.len() {
-            if component[root] != usize::MAX {
-                continue;
-            }
-            component[root] = root;
-            pending.push(root);
-            while let Some(cell) = pending.pop() {
-                for (_, next) in portals.from(cell) {
-                    if component[next] == usize::MAX {
-                        component[next] = root;
-                        pending.push(next);
-                    }
-                }
-            }
-        }
         Ok(PreparedPolyanya {
             prepared,
             portals,
             edges,
-            component,
-            cells: BoundsTree::new(mesh.cells().iter().map(cell_bounds)),
         })
     }
 }
@@ -80,8 +58,6 @@ pub struct PreparedPolyanya {
     portals: PortalIndex,
     // First vertex of each supporting edge, in left/right cell order.
     edges: Vec<[usize; 2]>,
-    component: Vec<usize>,
-    cells: BoundsTree,
 }
 
 impl PreparedPolyanya {
@@ -103,56 +79,99 @@ impl PreparedPolyanya {
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
         let starts = self.endpoint_cells(query.start);
         let goals = self.endpoint_cells(query.goal);
+        let connectivity = self.search_connectivity(starts.as_slice(), goals.as_slice());
         search_intervals(
             self.navmesh(),
             query,
-            self.connectivity(starts.as_slice(), goals.as_slice()),
+            connectivity,
             starts.as_slice(),
             goals.as_slice(),
             Some(&self.edges),
+            Some(&self.prepared),
             |cell| self.portals.from(cell),
         )
     }
 
-    fn containing(&self, point: Point2) -> impl Iterator<Item = usize> + '_ {
-        self.cells
-            .overlapping(WorldBounds::new(point, point))
-            .filter(move |&id| self.navmesh().cells()[id].contains_point_inclusive(point))
+    fn endpoint_cells(&self, point: Point2) -> EndpointCells {
+        self.prepared.endpoint_cells(point)
     }
 
-    fn endpoint_cells(&self, point: Point2) -> EndpointCells {
-        let mut cells = EndpointCells::Empty;
-        for id in self.containing(point) {
-            cells.push(id);
+    /// Fast connectivity check for [`Self::search`], which only needs
+    /// `InvalidStart`, `InvalidGoal`, `NoPath`, or whether endpoints share a cell.
+    fn search_connectivity(&self, starts: &[usize], goals: &[usize]) -> NavmeshQueryResult {
+        if starts.is_empty() {
+            return NavmeshQueryResult::InvalidStart;
         }
-        // The bounds tree visits cells in spatial order, not mesh order.
-        if let EndpointCells::Many(ids) = &mut cells {
-            ids.sort_unstable();
+        if goals.is_empty() {
+            return NavmeshQueryResult::InvalidGoal;
         }
-        cells
+        let component = self.prepared.components();
+        // Fast path for interior endpoints (single cell each).
+        if let (&[start_cell], &[goal_cell]) = (starts, goals) {
+            return if component[start_cell] == component[goal_cell] {
+                NavmeshQueryResult::Connected {
+                    start_cell,
+                    goal_cell,
+                }
+            } else {
+                NavmeshQueryResult::NoPath {
+                    start_cell,
+                    goal_cell,
+                }
+            };
+        }
+        // Both slices are sorted in ascending mesh order. Check shared cell first.
+        let (mut i, mut j) = (0, 0);
+        while i < starts.len() && j < goals.len() {
+            match starts[i].cmp(&goals[j]) {
+                std::cmp::Ordering::Equal => {
+                    return NavmeshQueryResult::Connected {
+                        start_cell: starts[i],
+                        goal_cell: goals[j],
+                    };
+                }
+                std::cmp::Ordering::Less => i += 1,
+                std::cmp::Ordering::Greater => j += 1,
+            }
+        }
+        for &s in starts {
+            let cs = component[s];
+            for &g in goals {
+                if cs == component[g] {
+                    return NavmeshQueryResult::Connected {
+                        start_cell: s,
+                        goal_cell: g,
+                    };
+                }
+            }
+        }
+        NavmeshQueryResult::NoPath {
+            start_cell: starts[0],
+            goal_cell: goals[0],
+        }
     }
 
     fn connectivity(&self, starts: &[usize], goals: &[usize]) -> NavmeshQueryResult {
-        let (&[start_cell], &[goal_cell]) = (starts, goals) else {
-            // Component labels alone cannot recover the deterministic BFS
-            // witness when either endpoint lies on multiple cells.
-            return self.navmesh().query_cells(
-                starts.iter().copied(),
-                goals.iter().copied(),
-                |cell| self.portals.from(cell).map(|(_, neighbor)| neighbor),
-            );
-        };
-        if self.component[start_cell] == self.component[goal_cell] {
-            NavmeshQueryResult::Connected {
-                start_cell,
-                goal_cell,
-            }
-        } else {
-            NavmeshQueryResult::NoPath {
-                start_cell,
-                goal_cell,
-            }
+        if let (&[start_cell], &[goal_cell]) = (starts, goals) {
+            let component = self.prepared.components();
+            return if component[start_cell] == component[goal_cell] {
+                NavmeshQueryResult::Connected {
+                    start_cell,
+                    goal_cell,
+                }
+            } else {
+                NavmeshQueryResult::NoPath {
+                    start_cell,
+                    goal_cell,
+                }
+            };
         }
+        // Component labels alone cannot recover the deterministic BFS
+        // witness when either endpoint lies on multiple cells.
+        self.navmesh()
+            .query_cells(starts.iter().copied(), goals.iter().copied(), |cell| {
+                self.portals.from(cell).map(|(_, neighbor)| neighbor)
+            })
     }
 }
 
@@ -166,13 +185,11 @@ impl PreparedNavmesh for PreparedPolyanya {
     }
 
     fn locate_point(&self, point: Point2) -> Option<usize> {
-        self.containing(point).min()
+        self.prepared.locate_point(point)
     }
 
     fn locate_cells(&self, point: Point2) -> Vec<usize> {
-        let mut cells: Vec<_> = self.containing(point).collect();
-        cells.sort_unstable();
-        cells
+        self.prepared.locate_cells(point)
     }
 
     fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
@@ -183,9 +200,7 @@ impl PreparedNavmesh for PreparedPolyanya {
     }
 
     fn cells_connected(&self, start: usize, goal: usize) -> bool {
-        self.component
-            .get(start)
-            .is_some_and(|label| Some(label) == self.component.get(goal))
+        self.prepared.cells_connected(start, goal)
     }
 
     fn neighbors(&self, cell: usize) -> Option<&[usize]> {
@@ -199,38 +214,4 @@ impl PreparedNavmesh for PreparedPolyanya {
     fn portal_between(&self, left: usize, right: usize) -> Option<NavmeshPortal> {
         self.prepared.portal_between(left, right)
     }
-}
-
-/// Membership tolerates an orientation error, not just a coordinate error.
-/// Scaling the cell about an interior point by `1 + tolerance / min_area`
-/// relaxes every supporting half-plane by at least that much signed area.
-/// Never cull rings without a reliable interior point.
-fn cell_bounds(cell: &NavmeshCell) -> WorldBounds {
-    let ring = cell.vertices();
-    let mut center = Point2::new(0.0, 0.0);
-    for v in ring {
-        center.x += v.x;
-        center.y += v.y;
-    }
-    center.x /= ring.len() as f64;
-    center.y /= ring.len() as f64;
-    let bounds = ring_bounds(ring, 0.0);
-    let span = (bounds.max.x - bounds.min.x).max(bounds.max.y - bounds.min.y);
-    let tolerance = EPSILON + 64.0 * f64::EPSILON * span * span;
-    let mut previous = ring[ring.len() - 1];
-    let mut area = orientation(previous, ring[0], center);
-    for &v in ring {
-        let side = orientation(previous, v, center);
-        if !side.is_finite() || side.abs() <= tolerance || side.signum() != area.signum() {
-            return WorldBounds::new(
-                Point2::new(f64::NEG_INFINITY, f64::NEG_INFINITY),
-                Point2::new(f64::INFINITY, f64::INFINITY),
-            );
-        }
-        if side.abs() < area.abs() {
-            area = side;
-        }
-        previous = v;
-    }
-    ring_bounds(ring, EPSILON.max(2.0 * span * tolerance / area.abs()))
 }

@@ -126,7 +126,7 @@ impl PreparedTRAStar {
     /// Invalid endpoints and exhausted budgets return errors. Disconnected
     /// cells or an unwalkable midpoint route yield `NoPath` with visit stats.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, default_midpoint_seed)
+        search_with_midpoint_seed(&self.prepared, query, default_midpoint_seed)
     }
 }
 
@@ -137,6 +137,22 @@ impl PreparedNavmesh for PreparedTRAStar {
 
     fn navmesh(&self) -> &Navmesh {
         self.prepared.navmesh()
+    }
+
+    fn locate_point(&self, point: Point2) -> Option<usize> {
+        self.prepared.locate_point(point)
+    }
+
+    fn locate_cells(&self, point: Point2) -> Vec<usize> {
+        self.prepared.locate_cells(point)
+    }
+
+    fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
+        self.prepared.query(query)
+    }
+
+    fn cells_connected(&self, start_cell: usize, goal_cell: usize) -> bool {
+        self.prepared.cells_connected(start_cell, goal_cell)
     }
 
     fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
@@ -204,9 +220,11 @@ impl PreparedTRAStarPortalTransitionCache {
 
     /// Routes with precomputed portal-midpoint seeds and funnel string-pull.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, |corridor, cells| {
-            self.midpoint_seed_from_transitions(cells, corridor)
-        })
+        search_with_midpoint_seed(
+            self.prepared.prepared_navmesh(),
+            query,
+            |corridor, cells| self.midpoint_seed_from_transitions(cells, corridor),
+        )
     }
 
     fn from_prepared(prepared: PreparedTRAStar) -> Self {
@@ -510,12 +528,6 @@ impl PreparedNavmeshBuilder for TRAStarWaypointDatabasePolicyProfileBuilder {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-struct CellWaypointEntry {
-    to_cell: usize,
-    waypoint: Point2,
-}
-
 /// Prepared TRA* with an eager per-cell portal-midpoint waypoint database.
 ///
 /// Each cell's midpoints follow its prepared neighbor row. Parallel openings
@@ -614,13 +626,12 @@ struct WaypointSegmentedLruCache {
 
 impl WaypointSegmentedLruCache {
     fn get(&mut self, key: (usize, usize), protected_capacity: usize) -> Option<Point2> {
-        let waypoint = self.entries.get(&key)?.waypoint;
-        let tier = self.entries.get(&key)?.tier;
-        match tier {
+        let entry = *self.entries.get(&key)?;
+        match entry.tier {
             LruTier::Probation => {
                 Self::remove_from_order(&mut self.probation_order, key);
-                if let Some(entry) = self.entries.get_mut(&key) {
-                    entry.tier = LruTier::Protected;
+                if let Some(slot) = self.entries.get_mut(&key) {
+                    slot.tier = LruTier::Protected;
                 }
                 self.protected_order.push_back(key);
                 self.rebalance_protected(protected_capacity);
@@ -630,7 +641,7 @@ impl WaypointSegmentedLruCache {
                 self.protected_order.push_back(key);
             }
         }
-        Some(waypoint)
+        Some(entry.waypoint)
     }
 
     fn insert(
@@ -830,14 +841,14 @@ impl WaypointCostAwareCache {
             &self.protected_order
         };
 
-        let Some(key) = self.select_eviction_candidate(order) else {
+        let Some((index, key)) = self.select_eviction_candidate(order) else {
             return;
         };
 
         if from_probation {
-            Self::remove_from_order(&mut self.probation_order, key);
+            let _ = self.probation_order.remove(index);
         } else {
-            Self::remove_from_order(&mut self.protected_order, key);
+            let _ = self.protected_order.remove(index);
         }
         self.entries.remove(&key);
     }
@@ -845,7 +856,7 @@ impl WaypointCostAwareCache {
     fn select_eviction_candidate(
         &self,
         order: &VecDeque<(usize, usize)>,
-    ) -> Option<(usize, usize)> {
+    ) -> Option<(usize, (usize, usize))> {
         let len = order.len();
         order
             .iter()
@@ -857,11 +868,11 @@ impl WaypointCostAwareCache {
                     let low_cost_priority = 1.0 / (1.0 + entry.cost_signal);
                     let eviction_priority = recency_priority * (1.0 - COST_AWARE_EVICTION_WEIGHT)
                         + low_cost_priority * COST_AWARE_EVICTION_WEIGHT;
-                    (key, eviction_priority)
+                    (index, key, eviction_priority)
                 })
             })
-            .max_by(|(_, left), (_, right)| left.total_cmp(right))
-            .map(|(key, _)| key)
+            .max_by(|(_, _, left), (_, _, right)| left.total_cmp(right))
+            .map(|(index, key, _)| (index, key))
     }
 
     fn rebalance_protected(
@@ -974,9 +985,11 @@ impl PreparedTRAStarWaypointDatabaseStatic {
 
     /// Routes using the static waypoint database for funnel midpoint seeds.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, |corridor, cells| {
-            self.midpoint_seed_from_waypoint_database(cells, corridor)
-        })
+        search_with_midpoint_seed(
+            self.prepared.prepared_navmesh(),
+            query,
+            |corridor, cells| self.midpoint_seed_from_waypoint_database(cells, corridor),
+        )
     }
 
     fn from_prepared(prepared: PreparedTRAStar) -> Self {
@@ -1046,40 +1059,15 @@ impl PreparedTRAStarWaypointDatabaseLazyQuery {
 
     /// Routes with per-query lazy midpoint materialization (no cross-query cache).
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, |corridor, cells| {
-            self.midpoint_seed_from_lazy_waypoint_database(cells, corridor)
-        })
+        search_with_midpoint_seed(
+            self.prepared.prepared_navmesh(),
+            query,
+            |corridor, cells| self.midpoint_seed_from_lazy_waypoint_database(cells, corridor),
+        )
     }
 
     fn from_prepared(prepared: PreparedTRAStar) -> Self {
         Self { prepared }
-    }
-
-    fn lookup_or_insert_lazy_waypoint(
-        &self,
-        query_waypoint_database: &mut BTreeMap<usize, Vec<CellWaypointEntry>>,
-        from_cell: usize,
-        to_cell: usize,
-    ) -> Option<Point2> {
-        if let Some(entries) = query_waypoint_database.get(&from_cell)
-            && let Some(waypoint) = entries
-                .iter()
-                .find_map(|entry| (entry.to_cell == to_cell).then_some(entry.waypoint))
-        {
-            return Some(waypoint);
-        }
-
-        let waypoint = self
-            .prepared
-            .portal_between(from_cell, to_cell)
-            .map(|portal| crate::algorithms::channel_search::portal_midpoint(&portal))?;
-
-        query_waypoint_database
-            .entry(from_cell)
-            .or_default()
-            .push(CellWaypointEntry { to_cell, waypoint });
-
-        Some(waypoint)
     }
 
     fn midpoint_seed_from_lazy_waypoint_database(
@@ -1087,18 +1075,18 @@ impl PreparedTRAStarWaypointDatabaseLazyQuery {
         cells: &[usize],
         corridor: &crate::navmesh::corridor::NavmeshCorridor,
     ) -> Vec<Point2> {
-        let mut query_waypoint_database: BTreeMap<usize, Vec<CellWaypointEntry>> = BTreeMap::new();
-
+        // A BFS corridor visits each cell at most once, so every transition is
+        // already resolved into `corridor.portals` in mesh order.
         cells
             .windows(2)
             .enumerate()
             .map(|(index, pair)| {
-                self.lookup_or_insert_lazy_waypoint(&mut query_waypoint_database, pair[0], pair[1])
-                    .or_else(|| {
-                        corridor.portals.get(index).copied().map(|portal| {
-                            crate::algorithms::channel_search::portal_midpoint(&portal)
-                        })
-                    })
+                corridor
+                    .portals
+                    .get(index)
+                    .copied()
+                    .or_else(|| self.prepared.portal_between(pair[0], pair[1]))
+                    .map(|portal| crate::algorithms::channel_search::portal_midpoint(&portal))
                     .unwrap_or(corridor.goal)
             })
             .collect()
@@ -1135,9 +1123,11 @@ impl PreparedTRAStarWaypointDatabaseAdaptiveLru {
 
     /// Routes while updating the adaptive LRU midpoint cache.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, |corridor, cells| {
-            self.midpoint_seed_from_adaptive_lru(cells, corridor)
-        })
+        search_with_midpoint_seed(
+            self.prepared.prepared_navmesh(),
+            query,
+            |corridor, cells| self.midpoint_seed_from_adaptive_lru(cells, corridor),
+        )
     }
 
     fn from_prepared(prepared: PreparedTRAStar, capacity: usize) -> Self {
@@ -1148,42 +1138,35 @@ impl PreparedTRAStarWaypointDatabaseAdaptiveLru {
         }
     }
 
-    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
-        let mut cache = self
-            .waypoint_lru_cache
-            .lock()
-            .expect("adaptive waypoint cache lock should not be poisoned");
-        let key = (from_cell, to_cell);
-        if let Some(waypoint) = cache.get(key) {
-            return Some(waypoint);
-        }
-
-        let waypoint = self
-            .prepared
-            .portal_between(from_cell, to_cell)
-            .map(|portal| crate::algorithms::channel_search::portal_midpoint(&portal))?;
-        cache.insert(key, waypoint, self.capacity);
-        Some(waypoint)
-    }
-
     fn midpoint_seed_from_adaptive_lru(
         &self,
         cells: &[usize],
         corridor: &crate::navmesh::corridor::NavmeshCorridor,
     ) -> Vec<Point2> {
-        cells
-            .windows(2)
-            .enumerate()
-            .map(|(index, pair)| {
-                self.lookup_or_insert_waypoint(pair[0], pair[1])
-                    .or_else(|| {
-                        corridor.portals.get(index).copied().map(|portal| {
-                            crate::algorithms::channel_search::portal_midpoint(&portal)
-                        })
-                    })
-                    .unwrap_or(corridor.goal)
-            })
-            .collect()
+        let mut cache = self
+            .waypoint_lru_cache
+            .lock()
+            .expect("adaptive waypoint cache lock should not be poisoned");
+        let mut seed = Vec::with_capacity(corridor.portals.len());
+        for (index, pair) in cells.windows(2).enumerate() {
+            let key = (pair[0], pair[1]);
+            let waypoint = if let Some(cached) = cache.get(key) {
+                cached
+            } else if let Some(portal) = corridor
+                .portals
+                .get(index)
+                .copied()
+                .or_else(|| self.prepared.portal_between(pair[0], pair[1]))
+            {
+                let midpoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+                cache.insert(key, midpoint, self.capacity);
+                midpoint
+            } else {
+                corridor.goal
+            };
+            seed.push(waypoint);
+        }
+        seed
     }
 }
 
@@ -1241,9 +1224,11 @@ impl PreparedTRAStarWaypointDatabaseTwoTierLru {
 
     /// Routes while updating the two-tier midpoint LRU.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, |corridor, cells| {
-            self.midpoint_seed_from_two_tier_lru(cells, corridor)
-        })
+        search_with_midpoint_seed(
+            self.prepared.prepared_navmesh(),
+            query,
+            |corridor, cells| self.midpoint_seed_from_two_tier_lru(cells, corridor),
+        )
     }
 
     fn from_prepared(prepared: PreparedTRAStar, capacity: usize) -> Self {
@@ -1256,42 +1241,35 @@ impl PreparedTRAStarWaypointDatabaseTwoTierLru {
         }
     }
 
-    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
-        let mut cache = self
-            .waypoint_lru_cache
-            .lock()
-            .expect("segmented waypoint cache lock should not be poisoned");
-        let key = (from_cell, to_cell);
-        if let Some(waypoint) = cache.get(key, self.protected_capacity) {
-            return Some(waypoint);
-        }
-
-        let waypoint = self
-            .prepared
-            .portal_between(from_cell, to_cell)
-            .map(|portal| crate::algorithms::channel_search::portal_midpoint(&portal))?;
-        cache.insert(key, waypoint, self.capacity, self.protected_capacity);
-        Some(waypoint)
-    }
-
     fn midpoint_seed_from_two_tier_lru(
         &self,
         cells: &[usize],
         corridor: &crate::navmesh::corridor::NavmeshCorridor,
     ) -> Vec<Point2> {
-        cells
-            .windows(2)
-            .enumerate()
-            .map(|(index, pair)| {
-                self.lookup_or_insert_waypoint(pair[0], pair[1])
-                    .or_else(|| {
-                        corridor.portals.get(index).copied().map(|portal| {
-                            crate::algorithms::channel_search::portal_midpoint(&portal)
-                        })
-                    })
-                    .unwrap_or(corridor.goal)
-            })
-            .collect()
+        let mut cache = self
+            .waypoint_lru_cache
+            .lock()
+            .expect("segmented waypoint cache lock should not be poisoned");
+        let mut seed = Vec::with_capacity(corridor.portals.len());
+        for (index, pair) in cells.windows(2).enumerate() {
+            let key = (pair[0], pair[1]);
+            let waypoint = if let Some(cached) = cache.get(key, self.protected_capacity) {
+                cached
+            } else if let Some(portal) = corridor
+                .portals
+                .get(index)
+                .copied()
+                .or_else(|| self.prepared.portal_between(pair[0], pair[1]))
+            {
+                let midpoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+                cache.insert(key, midpoint, self.capacity, self.protected_capacity);
+                midpoint
+            } else {
+                corridor.goal
+            };
+            seed.push(waypoint);
+        }
+        seed
     }
 }
 
@@ -1349,9 +1327,11 @@ impl PreparedTRAStarWaypointDatabaseCostAwareEviction {
 
     /// Routes while updating the cost-aware midpoint cache.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, |corridor, cells| {
-            self.midpoint_seed_from_cost_aware_eviction(cells, corridor)
-        })
+        search_with_midpoint_seed(
+            self.prepared.prepared_navmesh(),
+            query,
+            |corridor, cells| self.midpoint_seed_from_cost_aware_eviction(cells, corridor),
+        )
     }
 
     fn from_prepared(prepared: PreparedTRAStar, capacity: usize) -> Self {
@@ -1364,52 +1344,47 @@ impl PreparedTRAStarWaypointDatabaseCostAwareEviction {
         }
     }
 
-    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
-        let mut cache = self
-            .waypoint_cost_cache
-            .lock()
-            .expect("cost-aware waypoint cache lock should not be poisoned");
-        let key = (from_cell, to_cell);
-        if let Some(waypoint) = cache.get(
-            key,
-            self.protected_capacity,
-            1,
-            ProtectedOverflowPolicy::DemoteToProbation,
-        ) {
-            return Some(waypoint);
-        }
-
-        let portal = self.prepared.portal_between(from_cell, to_cell)?;
-        let waypoint = crate::algorithms::channel_search::portal_midpoint(&portal);
-        let cost_signal = segment_cost(portal.start, portal.end);
-        cache.insert(
-            key,
-            waypoint,
-            cost_signal,
-            self.capacity,
-            self.protected_capacity,
-        );
-        Some(waypoint)
-    }
-
     fn midpoint_seed_from_cost_aware_eviction(
         &self,
         cells: &[usize],
         corridor: &crate::navmesh::corridor::NavmeshCorridor,
     ) -> Vec<Point2> {
-        cells
-            .windows(2)
-            .enumerate()
-            .map(|(index, pair)| {
-                self.lookup_or_insert_waypoint(pair[0], pair[1])
-                    .or_else(|| {
-                        corridor.portals.get(index).copied().map(|portal| {
-                            crate::algorithms::channel_search::portal_midpoint(&portal)
-                        })
-                    })
-                    .unwrap_or(corridor.goal)
-            })
-            .collect()
+        let mut cache = self
+            .waypoint_cost_cache
+            .lock()
+            .expect("cost-aware waypoint cache lock should not be poisoned");
+        let mut seed = Vec::with_capacity(corridor.portals.len());
+        for (index, pair) in cells.windows(2).enumerate() {
+            let key = (pair[0], pair[1]);
+            let waypoint = if let Some(cached) = cache.get(
+                key,
+                self.protected_capacity,
+                1,
+                ProtectedOverflowPolicy::DemoteToProbation,
+            ) {
+                cached
+            } else if let Some(portal) = corridor
+                .portals
+                .get(index)
+                .copied()
+                .or_else(|| self.prepared.portal_between(pair[0], pair[1]))
+            {
+                let midpoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+                let cost_signal = segment_cost(portal.start, portal.end);
+                cache.insert(
+                    key,
+                    midpoint,
+                    cost_signal,
+                    self.capacity,
+                    self.protected_capacity,
+                );
+                midpoint
+            } else {
+                corridor.goal
+            };
+            seed.push(waypoint);
+        }
+        seed
     }
 }
 
@@ -1473,9 +1448,11 @@ impl PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold {
 
     /// Routes while applying the fixed admission-threshold cache policy.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, |corridor, cells| {
-            self.midpoint_seed_from_fixed_admission_threshold(cells, corridor)
-        })
+        search_with_midpoint_seed(
+            self.prepared.prepared_navmesh(),
+            query,
+            |corridor, cells| self.midpoint_seed_from_fixed_admission_threshold(cells, corridor),
+        )
     }
 
     fn from_prepared(prepared: PreparedTRAStar, capacity: usize, admission_threshold: f64) -> Self {
@@ -1489,56 +1466,49 @@ impl PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold {
         }
     }
 
-    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
-        let mut cache = self
-            .waypoint_cost_cache
-            .lock()
-            .expect("fixed-threshold waypoint cache lock should not be poisoned");
-        let key = (from_cell, to_cell);
-        if let Some(waypoint) = cache.get(
-            key,
-            self.protected_capacity,
-            1,
-            ProtectedOverflowPolicy::DemoteToProbation,
-        ) {
-            return Some(waypoint);
-        }
-
-        let portal = self.prepared.portal_between(from_cell, to_cell)?;
-        let waypoint = crate::algorithms::channel_search::portal_midpoint(&portal);
-        let cost_signal = segment_cost(portal.start, portal.end);
-        if cost_signal < self.admission_threshold {
-            return Some(waypoint);
-        }
-
-        cache.insert(
-            key,
-            waypoint,
-            cost_signal,
-            self.capacity,
-            self.protected_capacity,
-        );
-        Some(waypoint)
-    }
-
     fn midpoint_seed_from_fixed_admission_threshold(
         &self,
         cells: &[usize],
         corridor: &crate::navmesh::corridor::NavmeshCorridor,
     ) -> Vec<Point2> {
-        cells
-            .windows(2)
-            .enumerate()
-            .map(|(index, pair)| {
-                self.lookup_or_insert_waypoint(pair[0], pair[1])
-                    .or_else(|| {
-                        corridor.portals.get(index).copied().map(|portal| {
-                            crate::algorithms::channel_search::portal_midpoint(&portal)
-                        })
-                    })
-                    .unwrap_or(corridor.goal)
-            })
-            .collect()
+        let mut cache = self
+            .waypoint_cost_cache
+            .lock()
+            .expect("fixed-threshold waypoint cache lock should not be poisoned");
+        let mut seed = Vec::with_capacity(corridor.portals.len());
+        for (index, pair) in cells.windows(2).enumerate() {
+            let key = (pair[0], pair[1]);
+            let waypoint = if let Some(cached) = cache.get(
+                key,
+                self.protected_capacity,
+                1,
+                ProtectedOverflowPolicy::DemoteToProbation,
+            ) {
+                cached
+            } else if let Some(portal) = corridor
+                .portals
+                .get(index)
+                .copied()
+                .or_else(|| self.prepared.portal_between(pair[0], pair[1]))
+            {
+                let midpoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+                let cost_signal = segment_cost(portal.start, portal.end);
+                if cost_signal >= self.admission_threshold {
+                    cache.insert(
+                        key,
+                        midpoint,
+                        cost_signal,
+                        self.capacity,
+                        self.protected_capacity,
+                    );
+                }
+                midpoint
+            } else {
+                corridor.goal
+            };
+            seed.push(waypoint);
+        }
+        seed
     }
 }
 
@@ -1608,9 +1578,11 @@ impl PreparedTRAStarWaypointDatabaseFixedPromotionRule {
 
     /// Routes while applying fixed admission + multi-hit promotion.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, |corridor, cells| {
-            self.midpoint_seed_from_fixed_promotion_rule(cells, corridor)
-        })
+        search_with_midpoint_seed(
+            self.prepared.prepared_navmesh(),
+            query,
+            |corridor, cells| self.midpoint_seed_from_fixed_promotion_rule(cells, corridor),
+        )
     }
 
     fn from_prepared(
@@ -1630,56 +1602,49 @@ impl PreparedTRAStarWaypointDatabaseFixedPromotionRule {
         }
     }
 
-    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
-        let mut cache = self
-            .waypoint_cost_cache
-            .lock()
-            .expect("fixed-promotion waypoint cache lock should not be poisoned");
-        let key = (from_cell, to_cell);
-        if let Some(waypoint) = cache.get(
-            key,
-            self.protected_capacity,
-            self.promotion_hits_required,
-            ProtectedOverflowPolicy::DemoteToProbation,
-        ) {
-            return Some(waypoint);
-        }
-
-        let portal = self.prepared.portal_between(from_cell, to_cell)?;
-        let waypoint = crate::algorithms::channel_search::portal_midpoint(&portal);
-        let cost_signal = segment_cost(portal.start, portal.end);
-        if cost_signal < self.admission_threshold {
-            return Some(waypoint);
-        }
-
-        cache.insert(
-            key,
-            waypoint,
-            cost_signal,
-            self.capacity,
-            self.protected_capacity,
-        );
-        Some(waypoint)
-    }
-
     fn midpoint_seed_from_fixed_promotion_rule(
         &self,
         cells: &[usize],
         corridor: &crate::navmesh::corridor::NavmeshCorridor,
     ) -> Vec<Point2> {
-        cells
-            .windows(2)
-            .enumerate()
-            .map(|(index, pair)| {
-                self.lookup_or_insert_waypoint(pair[0], pair[1])
-                    .or_else(|| {
-                        corridor.portals.get(index).copied().map(|portal| {
-                            crate::algorithms::channel_search::portal_midpoint(&portal)
-                        })
-                    })
-                    .unwrap_or(corridor.goal)
-            })
-            .collect()
+        let mut cache = self
+            .waypoint_cost_cache
+            .lock()
+            .expect("fixed-promotion waypoint cache lock should not be poisoned");
+        let mut seed = Vec::with_capacity(corridor.portals.len());
+        for (index, pair) in cells.windows(2).enumerate() {
+            let key = (pair[0], pair[1]);
+            let waypoint = if let Some(cached) = cache.get(
+                key,
+                self.protected_capacity,
+                self.promotion_hits_required,
+                ProtectedOverflowPolicy::DemoteToProbation,
+            ) {
+                cached
+            } else if let Some(portal) = corridor
+                .portals
+                .get(index)
+                .copied()
+                .or_else(|| self.prepared.portal_between(pair[0], pair[1]))
+            {
+                let midpoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+                let cost_signal = segment_cost(portal.start, portal.end);
+                if cost_signal >= self.admission_threshold {
+                    cache.insert(
+                        key,
+                        midpoint,
+                        cost_signal,
+                        self.capacity,
+                        self.protected_capacity,
+                    );
+                }
+                midpoint
+            } else {
+                corridor.goal
+            };
+            seed.push(waypoint);
+        }
+        seed
     }
 }
 
@@ -1749,9 +1714,11 @@ impl PreparedTRAStarWaypointDatabaseFixedDemotionRule {
 
     /// Routes while applying fixed demotion on protected overflow.
     pub fn search(&self, query: NavmeshQuery) -> NavmeshSearchResult {
-        search_with_midpoint_seed(self, query, |corridor, cells| {
-            self.midpoint_seed_from_fixed_demotion_rule(cells, corridor)
-        })
+        search_with_midpoint_seed(
+            self.prepared.prepared_navmesh(),
+            query,
+            |corridor, cells| self.midpoint_seed_from_fixed_demotion_rule(cells, corridor),
+        )
     }
 
     fn from_prepared(
@@ -1771,56 +1738,49 @@ impl PreparedTRAStarWaypointDatabaseFixedDemotionRule {
         }
     }
 
-    fn lookup_or_insert_waypoint(&self, from_cell: usize, to_cell: usize) -> Option<Point2> {
-        let mut cache = self
-            .waypoint_cost_cache
-            .lock()
-            .expect("fixed-demotion waypoint cache lock should not be poisoned");
-        let key = (from_cell, to_cell);
-        if let Some(waypoint) = cache.get(
-            key,
-            self.protected_capacity,
-            self.promotion_hits_required,
-            ProtectedOverflowPolicy::EvictLeastRecentProtected,
-        ) {
-            return Some(waypoint);
-        }
-
-        let portal = self.prepared.portal_between(from_cell, to_cell)?;
-        let waypoint = crate::algorithms::channel_search::portal_midpoint(&portal);
-        let cost_signal = segment_cost(portal.start, portal.end);
-        if cost_signal < self.admission_threshold {
-            return Some(waypoint);
-        }
-
-        cache.insert(
-            key,
-            waypoint,
-            cost_signal,
-            self.capacity,
-            self.protected_capacity,
-        );
-        Some(waypoint)
-    }
-
     fn midpoint_seed_from_fixed_demotion_rule(
         &self,
         cells: &[usize],
         corridor: &crate::navmesh::corridor::NavmeshCorridor,
     ) -> Vec<Point2> {
-        cells
-            .windows(2)
-            .enumerate()
-            .map(|(index, pair)| {
-                self.lookup_or_insert_waypoint(pair[0], pair[1])
-                    .or_else(|| {
-                        corridor.portals.get(index).copied().map(|portal| {
-                            crate::algorithms::channel_search::portal_midpoint(&portal)
-                        })
-                    })
-                    .unwrap_or(corridor.goal)
-            })
-            .collect()
+        let mut cache = self
+            .waypoint_cost_cache
+            .lock()
+            .expect("fixed-demotion waypoint cache lock should not be poisoned");
+        let mut seed = Vec::with_capacity(corridor.portals.len());
+        for (index, pair) in cells.windows(2).enumerate() {
+            let key = (pair[0], pair[1]);
+            let waypoint = if let Some(cached) = cache.get(
+                key,
+                self.protected_capacity,
+                self.promotion_hits_required,
+                ProtectedOverflowPolicy::EvictLeastRecentProtected,
+            ) {
+                cached
+            } else if let Some(portal) = corridor
+                .portals
+                .get(index)
+                .copied()
+                .or_else(|| self.prepared.portal_between(pair[0], pair[1]))
+            {
+                let midpoint = crate::algorithms::channel_search::portal_midpoint(&portal);
+                let cost_signal = segment_cost(portal.start, portal.end);
+                if cost_signal >= self.admission_threshold {
+                    cache.insert(
+                        key,
+                        midpoint,
+                        cost_signal,
+                        self.capacity,
+                        self.protected_capacity,
+                    );
+                }
+                midpoint
+            } else {
+                corridor.goal
+            };
+            seed.push(waypoint);
+        }
+        seed
     }
 }
 
@@ -1911,228 +1871,105 @@ impl PreparedTRAStarWaypointDatabasePolicyProfile {
     }
 }
 
-impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseStatic {
-    fn name(&self) -> &'static str {
-        "tra-star-waypoint-database-static"
-    }
+macro_rules! impl_delegating_prepared_navmesh {
+    ($ty:ty, $field:ident, $name_expr:expr) => {
+        impl PreparedNavmesh for $ty {
+            fn name(&self) -> &'static str {
+                $name_expr(self)
+            }
 
-    fn navmesh(&self) -> &Navmesh {
-        self.prepared.navmesh()
-    }
+            fn navmesh(&self) -> &Navmesh {
+                self.$field.navmesh()
+            }
 
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.prepared.neighbors(cell_index)
-    }
+            fn locate_point(&self, point: Point2) -> Option<usize> {
+                self.$field.locate_point(point)
+            }
 
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.prepared.portals_from(cell_index)
-    }
+            fn locate_cells(&self, point: Point2) -> Vec<usize> {
+                self.$field.locate_cells(point)
+            }
 
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.prepared.portal_between(left_cell, right_cell)
-    }
+            fn query(&self, query: NavmeshQuery) -> NavmeshQueryResult {
+                self.$field.query(query)
+            }
+
+            fn cells_connected(&self, start_cell: usize, goal_cell: usize) -> bool {
+                self.$field.cells_connected(start_cell, goal_cell)
+            }
+
+            fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
+                self.$field.neighbors(cell_index)
+            }
+
+            fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
+                self.$field.portals_from(cell_index)
+            }
+
+            fn portal_between(
+                &self,
+                left_cell: usize,
+                right_cell: usize,
+            ) -> Option<crate::NavmeshPortal> {
+                self.$field.portal_between(left_cell, right_cell)
+            }
+        }
+    };
 }
 
-impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseLazyQuery {
-    fn name(&self) -> &'static str {
-        "tra-star-waypoint-database-lazy-query"
-    }
-
-    fn navmesh(&self) -> &Navmesh {
-        self.prepared.navmesh()
-    }
-
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.prepared.neighbors(cell_index)
-    }
-
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.prepared.portals_from(cell_index)
-    }
-
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.prepared.portal_between(left_cell, right_cell)
-    }
-}
-
-impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseAdaptiveLru {
-    fn name(&self) -> &'static str {
-        "tra-star-waypoint-database-adaptive-lru"
-    }
-
-    fn navmesh(&self) -> &Navmesh {
-        self.prepared.navmesh()
-    }
-
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.prepared.neighbors(cell_index)
-    }
-
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.prepared.portals_from(cell_index)
-    }
-
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.prepared.portal_between(left_cell, right_cell)
-    }
-}
-
-impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseTwoTierLru {
-    fn name(&self) -> &'static str {
-        "tra-star-waypoint-database-two-tier-lru"
-    }
-
-    fn navmesh(&self) -> &Navmesh {
-        self.prepared.navmesh()
-    }
-
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.prepared.neighbors(cell_index)
-    }
-
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.prepared.portals_from(cell_index)
-    }
-
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.prepared.portal_between(left_cell, right_cell)
-    }
-}
-
-impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseCostAwareEviction {
-    fn name(&self) -> &'static str {
-        "tra-star-waypoint-database-cost-aware-eviction"
-    }
-
-    fn navmesh(&self) -> &Navmesh {
-        self.prepared.navmesh()
-    }
-
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.prepared.neighbors(cell_index)
-    }
-
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.prepared.portals_from(cell_index)
-    }
-
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.prepared.portal_between(left_cell, right_cell)
-    }
-}
-
-impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold {
-    fn name(&self) -> &'static str {
-        "tra-star-waypoint-database-fixed-admission-threshold"
-    }
-
-    fn navmesh(&self) -> &Navmesh {
-        self.prepared.navmesh()
-    }
-
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.prepared.neighbors(cell_index)
-    }
-
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.prepared.portals_from(cell_index)
-    }
-
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.prepared.portal_between(left_cell, right_cell)
-    }
-}
-
-impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseFixedPromotionRule {
-    fn name(&self) -> &'static str {
-        "tra-star-waypoint-database-fixed-promotion-rule"
-    }
-
-    fn navmesh(&self) -> &Navmesh {
-        self.prepared.navmesh()
-    }
-
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.prepared.neighbors(cell_index)
-    }
-
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.prepared.portals_from(cell_index)
-    }
-
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.prepared.portal_between(left_cell, right_cell)
-    }
-}
-
-impl PreparedNavmesh for PreparedTRAStarWaypointDatabaseFixedDemotionRule {
-    fn name(&self) -> &'static str {
-        "tra-star-waypoint-database-fixed-demotion-rule"
-    }
-
-    fn navmesh(&self) -> &Navmesh {
-        self.prepared.navmesh()
-    }
-
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.prepared.neighbors(cell_index)
-    }
-
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.prepared.portals_from(cell_index)
-    }
-
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.prepared.portal_between(left_cell, right_cell)
-    }
-}
-
-impl PreparedNavmesh for PreparedTRAStarWaypointDatabasePolicyProfile {
-    fn name(&self) -> &'static str {
-        self.profile.name()
-    }
-
-    fn navmesh(&self) -> &Navmesh {
-        self.waypoint_policy.navmesh()
-    }
-
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.waypoint_policy.neighbors(cell_index)
-    }
-
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.waypoint_policy.portals_from(cell_index)
-    }
-
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.waypoint_policy.portal_between(left_cell, right_cell)
-    }
-}
-
-impl PreparedNavmesh for PreparedTRAStarPortalTransitionCache {
-    fn name(&self) -> &'static str {
-        "tra-star-portal-transition-cache"
-    }
-
-    fn navmesh(&self) -> &Navmesh {
-        self.prepared.navmesh()
-    }
-
-    fn neighbors(&self, cell_index: usize) -> Option<&[usize]> {
-        self.prepared.neighbors(cell_index)
-    }
-
-    fn portals_from(&self, cell_index: usize) -> Option<&[crate::NavmeshPortal]> {
-        self.prepared.portals_from(cell_index)
-    }
-
-    fn portal_between(&self, left_cell: usize, right_cell: usize) -> Option<crate::NavmeshPortal> {
-        self.prepared.portal_between(left_cell, right_cell)
-    }
-}
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarWaypointDatabaseStatic,
+    prepared,
+    |_| "tra-star-waypoint-database-static"
+);
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarWaypointDatabaseLazyQuery,
+    prepared,
+    |_| "tra-star-waypoint-database-lazy-query"
+);
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarWaypointDatabaseAdaptiveLru,
+    prepared,
+    |_| "tra-star-waypoint-database-adaptive-lru"
+);
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarWaypointDatabaseTwoTierLru,
+    prepared,
+    |_| "tra-star-waypoint-database-two-tier-lru"
+);
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarWaypointDatabaseCostAwareEviction,
+    prepared,
+    |_| "tra-star-waypoint-database-cost-aware-eviction"
+);
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarWaypointDatabaseFixedAdmissionThreshold,
+    prepared,
+    |_| "tra-star-waypoint-database-fixed-admission-threshold"
+);
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarWaypointDatabaseFixedPromotionRule,
+    prepared,
+    |_| "tra-star-waypoint-database-fixed-promotion-rule"
+);
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarWaypointDatabaseFixedDemotionRule,
+    prepared,
+    |_| "tra-star-waypoint-database-fixed-demotion-rule"
+);
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarWaypointDatabasePolicyProfile,
+    waypoint_policy,
+    |this: &Self| this.profile.name()
+);
+impl_delegating_prepared_navmesh!(
+    PreparedTRAStarPortalTransitionCache,
+    prepared,
+    |_| "tra-star-portal-transition-cache"
+);
 
 fn search_with_midpoint_seed(
-    prepared: &impl PreparedNavmesh,
+    prepared: &StaticPreparedNavmesh,
     query: NavmeshQuery,
     midpoint_seed_builder: impl Fn(&crate::navmesh::corridor::NavmeshCorridor, &[usize]) -> Vec<Point2>,
 ) -> NavmeshSearchResult {
@@ -2158,29 +1995,31 @@ fn search_with_midpoint_seed(
         );
     }
 
-    let (Some(cells), visited_nodes) = super::channel_search::corridor_bfs(
+    let (Some(cells), visited_nodes) = super::channel_search::corridor_bfs_sorted(
         prepared.navmesh().cells().len(),
         start_cell,
         goal_cell,
         query.budget,
-        |cell| prepared.neighbors(cell).unwrap_or_default().iter().copied(),
+        |cell| prepared.sorted_neighbors(cell),
     )?
     else {
         return crate::navmesh::search_not_found(0);
     };
 
-    let Some(corridor) = prepared.materialize_corridor(query.start, query.goal, &cells) else {
+    let Some(corridor) = prepared.materialize_owned_corridor(query.start, query.goal, cells) else {
         return crate::navmesh::search_not_found(visited_nodes);
     };
 
     // Refine a query-local seed: a portal endpoint chosen for this turn must
     // never replace the cached midpoint for a future query.
-    let midpoint_seed = midpoint_seed_builder(&corridor, &cells);
+    let midpoint_seed = midpoint_seed_builder(&corridor, &corridor.cells);
+    let accel = prepared.walk_accel();
     super::ta_star::search_refined_corridor(
         prepared.navmesh(),
         &corridor,
         midpoint_seed,
         visited_nodes,
+        Some(&accel),
     )
 }
 

@@ -662,6 +662,45 @@ fn polyanya_checks_partial_portals_against_their_slanted_cell_edges() {
     }
 }
 
+#[test]
+fn connected_routes_survive_coordinates_in_the_thousands() {
+    let p = Point2::new;
+    let mesh = Navmesh::new(
+        vec![
+            NavmeshCell::new("lower", vec![p(0., 0.), p(5000., 0.), p(5000., 5000.)]),
+            NavmeshCell::new("upper", vec![p(0., 0.), p(5000., 5000.), p(0., 5000.)]),
+            NavmeshCell::new(
+                "top",
+                vec![
+                    p(0., 5000.),
+                    p(5000., 5000.),
+                    p(5000., 10000.),
+                    p(0., 10000.),
+                ],
+            ),
+        ],
+        vec![
+            NavmeshPortal {
+                left_cell: 0,
+                right_cell: 1,
+                start: p(0., 0.),
+                end: p(5000., 5000.),
+            },
+            NavmeshPortal {
+                left_cell: 1,
+                right_cell: 2,
+                start: p(1250., 5000.),
+                end: p(3750., 5000.),
+            },
+        ],
+    );
+    let query = NavmeshQuery::new(p(3720.7525541807922, 1911.8518946245326), p(5000., 10000.));
+    for solver in [&ChannelSearch as &dyn NavmeshPathfinder, &TAStar] {
+        let result = solver.search(&mesh, query).expect("valid query");
+        assert!(result.is_found(), "{} lost the route", solver.name());
+    }
+}
+
 fn two_cell_mesh() -> (Navmesh, NavmeshQuery) {
     let mesh = Navmesh::new(
         vec![
