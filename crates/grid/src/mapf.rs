@@ -134,16 +134,16 @@ impl MapfStarterPlanner {
     /// Manhattan distance to the goal, then [`Point`] order.
     #[must_use]
     pub fn plan(&self, problem: &MapfProblem) -> MapfStarterPlannerResult {
-        let mut reservations = ReservationTable {
-            height: problem.grid.height(),
-            cells: problem.grid.cell_count(),
-            departures: Vec::new(),
-            held_from: BTreeMap::new(),
-        };
+        let mut reservations = ReservationTable::new(
+            problem.grid.height(),
+            problem.grid.cell_count(),
+            problem.agents.len(),
+        );
+        let mut scratch = PlannerScratch::default();
         let mut planned_paths = Vec::with_capacity(problem.agents.len());
 
         for (index, agent) in problem.agents.iter().enumerate() {
-            let path = match self.plan_agent_path(problem, agent, &reservations) {
+            let path = match self.plan_agent_path(problem, agent, &reservations, &mut scratch) {
                 Ok(path) => path,
                 Err(reason) => {
                     return MapfStarterPlannerResult::failed(reason, MapfPlan::new(planned_paths));
@@ -176,6 +176,7 @@ impl MapfStarterPlanner {
         problem: &MapfProblem,
         agent: &MapfAgent,
         reservations: &ReservationTable,
+        scratch: &mut PlannerScratch,
     ) -> Result<Vec<Point>, MapfStarterPlannerFailure> {
         if !problem.grid.is_walkable(agent.start) {
             return Err(MapfStarterPlannerFailure::InvalidStart {
@@ -202,10 +203,10 @@ impl MapfStarterPlanner {
         };
         // Even an earlier arrival cannot hold a shared goal through the horizon.
         let distance = manhattan_distance(agent.start, agent.goal);
+        let min_hold = reservations.earliest_hold(agent.goal);
         if distance > self.max_timesteps
-            || reservations
-                .held_from
-                .contains_key(&reservations.index(agent.goal))
+            || min_hold > self.max_timesteps
+            || reservations.is_held(agent.goal)
         {
             return Err(no_path());
         }
@@ -274,10 +275,61 @@ impl MapfStarterPlanner {
         let top = ys.start().saturating_sub(margin);
         let width = grid.width().min(xs.end() + margin + 1) - left;
         let height = grid.height().min(ys.end() + margin + 1) - top;
+
+        // Bit-parallel spacetime forward+backward reachability finds the exact
+        // minimum arrival timestep and lexicographically first BFS path in one
+        // L1/L2-resident pass whenever the spacetime bitset fits within 4 MiB.
+        const MAX_BITSET_WORDS: usize = 524_288;
+        let full_wpr = grid.width().div_ceil(64);
+        let full_layer_words = grid.height().saturating_mul(full_wpr);
+        let sub_wpr = width.div_ceil(64);
+        let sub_layer_words = height.saturating_mul(sub_wpr);
+        let layers = self.max_timesteps + 1;
+        if full_layer_words > 0
+            && full_layer_words
+                .checked_mul(layers)
+                .is_some_and(|w| w <= MAX_BITSET_WORDS)
+        {
+            return self
+                .plan_agent_bit_parallel(
+                    grid,
+                    agent,
+                    reservations,
+                    scratch,
+                    0,
+                    0,
+                    grid.width(),
+                    grid.height(),
+                    min_hold,
+                    true,
+                )
+                .ok_or_else(no_path);
+        }
+        if sub_layer_words > 0
+            && sub_layer_words
+                .checked_mul(layers)
+                .is_some_and(|w| w <= MAX_BITSET_WORDS)
+        {
+            return self
+                .plan_agent_bit_parallel(
+                    grid,
+                    agent,
+                    reservations,
+                    scratch,
+                    left,
+                    top,
+                    width,
+                    height,
+                    min_hold,
+                    false,
+                )
+                .ok_or_else(no_path);
+        }
+
         let slot = |p: Point| (p.y - top) * width + (p.x - left);
         // Tiny searches cost less than building a distance field. Cap the
         // optional field at 4 MiB even on maps with a very large horizon.
-        let mut hops = Vec::new();
+        scratch.hops.clear();
         // In an open rectangle static distances would reproduce the same
         // greedy moves. Go straight to the timed search in that case.
         if (64..=1 << 20).contains(&(width * height))
@@ -286,32 +338,34 @@ impl MapfStarterPlanner {
             // Ignore reservations to lower-bound the remaining time around walls.
             // At start discovery, any still-unseen cell on a feasible route
             // is at least as far from the goal as the start.
-            hops = vec![u32::MAX; width * height];
-            hops[slot(agent.goal)] = 0;
+            scratch.hops.resize(width * height, u32::MAX);
+            scratch.hops[slot(agent.goal)] = 0;
             // A wave from a corner in an open rectangle spans its short side.
-            let mut frontier = Vec::with_capacity(width.min(height));
-            let mut next = Vec::with_capacity(width.min(height));
-            frontier.push(agent.goal);
+            scratch.frontier.clear();
+            scratch.next.clear();
+            scratch.frontier.push(agent.goal);
             let mut distance = 0;
-            while hops[slot(agent.start)] == u32::MAX {
-                if frontier.is_empty() {
+            while scratch.hops[slot(agent.start)] == u32::MAX {
+                if scratch.frontier.is_empty() {
                     return Err(no_path());
                 }
                 distance += 1;
-                next.clear();
-                for &point in &frontier {
+                scratch.next.clear();
+                for &point in &scratch.frontier {
                     grid.for_each_neighbor4(point, |neighbor, _| {
-                        if hops[slot(neighbor)] == u32::MAX
+                        let neighbor_slot = slot(neighbor);
+                        if scratch.hops[neighbor_slot] == u32::MAX
                             && manhattan_distance(agent.start, neighbor) + distance
                                 <= self.max_timesteps
                         {
-                            hops[slot(neighbor)] = distance as u32;
-                            next.push(neighbor);
+                            scratch.hops[neighbor_slot] = distance as u32;
+                            scratch.next.push(neighbor);
                         }
                     });
                 }
-                std::mem::swap(&mut frontier, &mut next);
+                std::mem::swap(&mut scratch.frontier, &mut scratch.next);
             }
+            let hops = scratch.hops.as_slice();
             let detour_step = |point, timestep| {
                 let mut best = None;
                 grid.for_each_neighbor4(point, |next, _| {
@@ -333,17 +387,26 @@ impl MapfStarterPlanner {
         }
         // Consult `hops` only below the start's distance, where every viable
         // cell has a label. A zero bound skips the lookup on an empty field.
+        let hops = scratch.hops.as_slice();
         let lower_bound = hops.get(slot(agent.start)).copied().unwrap_or_default();
         // Each breadth-first layer is one timestep. Append the next layer in
         // move order and keep earlier entries as stable parent links.
-        let mut states = vec![SearchNode {
+        let states = &mut scratch.states;
+        states.clear();
+        states.push(SearchNode {
             point: agent.start,
             parent: 0,
-        }];
-        let mut seen = vec![false; width * height];
+        });
+        let seen = &mut scratch.seen;
+        seen.clear();
+        seen.resize(width * height, false);
         // First allow a sidestep or one wait per earlier agent. This is
         // only an estimate: retry with the full horizon if it is too short.
-        let estimate = distance.max(lower_bound as usize) + reservations.held_from.len().max(2);
+        let min_arrival = distance.max(lower_bound as usize).max(min_hold);
+        if min_arrival > self.max_timesteps {
+            return Err(no_path());
+        }
+        let estimate = min_arrival + reservations.held_len().max(2);
         let mut deadline = if estimate < self.max_timesteps
             && !reservations.departures.is_empty()
             && !reservations.has_departure_from(estimate, agent.goal)
@@ -371,34 +434,49 @@ impl MapfStarterPlanner {
                 for index in first..end {
                     let point = states[index].point;
                     if point == agent.goal && !reservations.has_departure_from(timestep, point) {
-                        return Ok(reconstruct_timed_path(&states, index, timestep));
+                        return Ok(reconstruct_timed_path(states, index, timestep));
                     }
                     if timestep == deadline {
                         continue;
                     }
 
                     let remaining = deadline - timestep - 1;
-                    let begin = states.len();
-                    let mut enqueue = |next| {
-                        if !seen[slot(next)]
+                    let mut siblings = [(0usize, Point::new(0, 0)); 5];
+                    let mut sibling_count = 0usize;
+                    let mut enqueue = |next: Point| {
+                        let next_slot = slot(next);
+                        if !seen[next_slot]
                             && (lower_bound as usize <= remaining
-                                || hops[slot(next)] as usize <= remaining)
-                            && manhattan_distance(next, agent.goal) <= remaining
-                            && reservations.transition_allowed(timestep, point, next)
+                                || hops[next_slot] as usize <= remaining)
                         {
-                            seen[slot(next)] = true;
-                            states.push(SearchNode {
-                                point: next,
-                                parent: index,
-                            });
+                            let dist = manhattan_distance(next, agent.goal);
+                            if dist <= remaining
+                                && reservations.transition_allowed(timestep, point, next)
+                            {
+                                seen[next_slot] = true;
+                                siblings[sibling_count] = (dist, next);
+                                sibling_count += 1;
+                            }
                         }
                     };
                     enqueue(point); // Wait in place.
                     grid.for_each_neighbor4(point, |next, _| enqueue(next));
                     // Sort only siblings so earlier parents retain priority.
-                    states[begin..].sort_unstable_by_key(|node| {
-                        (manhattan_distance(node.point, agent.goal), node.point)
-                    });
+                    for i in 1..sibling_count {
+                        let item = siblings[i];
+                        let mut j = i;
+                        while j > 0 && siblings[j - 1] > item {
+                            siblings[j] = siblings[j - 1];
+                            j -= 1;
+                        }
+                        siblings[j] = item;
+                    }
+                    for &(_, next) in &siblings[..sibling_count] {
+                        states.push(SearchNode {
+                            point: next,
+                            parent: index,
+                        });
+                    }
                 }
                 first = end;
             }
@@ -409,6 +487,377 @@ impl MapfStarterPlanner {
             states.truncate(1);
             seen.fill(false);
         }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn plan_agent_bit_parallel(
+        &self,
+        grid: &Grid,
+        agent: &MapfAgent,
+        reservations: &ReservationTable,
+        scratch: &mut PlannerScratch,
+        left: usize,
+        top: usize,
+        sub_w: usize,
+        sub_h: usize,
+        min_hold: usize,
+        use_full_grid: bool,
+    ) -> Option<Vec<Point>> {
+        let wpr = sub_w.div_ceil(64);
+        let layer_words = sub_h * wpr;
+        let max_t = self.max_timesteps;
+
+        // Pack walkable cells into row-aligned u64 words (cached across agents for full grid).
+        if use_full_grid {
+            if !scratch.full_walkable_ready {
+                scratch.full_walkable.clear();
+                scratch.full_walkable.resize(layer_words, 0);
+                let cells = grid.cells();
+                for y in 0..sub_h {
+                    let row_cells = &cells[y * sub_w..(y + 1) * sub_w];
+                    let row_words = &mut scratch.full_walkable[y * wpr..(y + 1) * wpr];
+                    for (x, &cell) in row_cells.iter().enumerate() {
+                        if cell == crate::grid::Cell::Open {
+                            row_words[x >> 6] |= 1u64 << (x & 63);
+                        }
+                    }
+                }
+                scratch.full_walkable_ready = true;
+            }
+            scratch.open_mask.clear();
+            scratch.open_mask.extend_from_slice(&scratch.full_walkable);
+        } else {
+            scratch.open_mask.clear();
+            scratch.open_mask.resize(layer_words, 0);
+            let grid_w = grid.width();
+            let cells = grid.cells();
+            for ry in 0..sub_h {
+                let row_cells =
+                    &cells[(top + ry) * grid_w + left..(top + ry) * grid_w + left + sub_w];
+                let row_words = &mut scratch.open_mask[ry * wpr..(ry + 1) * wpr];
+                for (rx, &cell) in row_cells.iter().enumerate() {
+                    if cell == crate::grid::Cell::Open {
+                        row_words[rx >> 6] |= 1u64 << (rx & 63);
+                    }
+                }
+            }
+        }
+
+        let in_sub =
+            |p: Point| p.x >= left && p.x < left + sub_w && p.y >= top && p.y < top + sub_h;
+        let bit_pos = |p: Point| -> (usize, u64) {
+            let rx = p.x - left;
+            let ry = p.y - top;
+            (ry * wpr + (rx >> 6), 1u64 << (rx & 63))
+        };
+
+        // Sort holds by arrival timestep so we update open_mask incrementally.
+        scratch.hold_order.clear();
+        scratch.hold_order.extend_from_slice(&reservations.holds);
+        scratch.hold_order.sort_unstable_by_key(|&(t, _)| t);
+        let mut hold_cursor = 0usize;
+        while hold_cursor < scratch.hold_order.len() && scratch.hold_order[hold_cursor].0 == 0 {
+            let pt = scratch.hold_order[hold_cursor].1;
+            if in_sub(pt) {
+                let (w, m) = bit_pos(pt);
+                scratch.open_mask[w] &= !m;
+            }
+            hold_cursor += 1;
+        }
+
+        let s_ry = agent.start.y - top;
+        let g_ry = agent.goal.y - top;
+        let (start_word, start_mask) = bit_pos(agent.start);
+        let (goal_word, goal_mask) = bit_pos(agent.goal);
+
+        let total_words = layer_words * (max_t + 1);
+        scratch.reach_bits.clear();
+        scratch.reach_bits.resize(total_words, 0);
+        scratch.reach_bits[start_word] = start_mask;
+
+        let mut t_star = None;
+        for t in 0..max_t {
+            let next_t = t + 1;
+            while hold_cursor < scratch.hold_order.len()
+                && scratch.hold_order[hold_cursor].0 <= next_t
+            {
+                let pt = scratch.hold_order[hold_cursor].1;
+                if in_sub(pt) {
+                    let (w, m) = bit_pos(pt);
+                    scratch.open_mask[w] &= !m;
+                }
+                hold_cursor += 1;
+            }
+
+            let rem = max_t - next_t;
+            let y_lo = s_ry.saturating_sub(next_t).max(g_ry.saturating_sub(rem));
+            let y_hi = (s_ry + next_t).min(g_ry + rem).min(sub_h - 1);
+            if y_lo > y_hi {
+                return None;
+            }
+
+            let base_cur = t * layer_words;
+            let base_next = next_t * layer_words;
+            let (before, after) = scratch.reach_bits.split_at_mut(base_next);
+            let cur_layer = &before[base_cur..base_cur + layer_words];
+            let next_layer = &mut after[..layer_words];
+            let open = scratch.open_mask.as_slice();
+
+            let mut any_set = 0u64;
+            if wpr == 1 {
+                for ry in y_lo..=y_hi {
+                    let cur = cur_layer[ry];
+                    let up = if ry > 0 { cur_layer[ry - 1] } else { 0 };
+                    let down = if ry + 1 < sub_h { cur_layer[ry + 1] } else { 0 };
+                    let val = (cur | (cur << 1) | (cur >> 1) | up | down) & open[ry];
+                    next_layer[ry] = val;
+                    any_set |= val;
+                }
+            } else {
+                for ry in y_lo..=y_hi {
+                    let row_off = ry * wpr;
+                    let cur_row = &cur_layer[row_off..row_off + wpr];
+                    let up_row = if ry > 0 {
+                        Some(&cur_layer[row_off - wpr..row_off])
+                    } else {
+                        None
+                    };
+                    let down_row = if ry + 1 < sub_h {
+                        Some(&cur_layer[row_off + wpr..row_off + 2 * wpr])
+                    } else {
+                        None
+                    };
+                    let next_row = &mut next_layer[row_off..row_off + wpr];
+                    let open_row = &open[row_off..row_off + wpr];
+                    for wi in 0..wpr {
+                        let cur = cur_row[wi];
+                        let left_in = if wi > 0 { cur_row[wi - 1] >> 63 } else { 0 };
+                        let right_in = if wi + 1 < wpr {
+                            cur_row[wi + 1] << 63
+                        } else {
+                            0
+                        };
+                        let up = up_row.map_or(0, |r| r[wi]);
+                        let down = down_row.map_or(0, |r| r[wi]);
+                        let val = (cur | (cur << 1) | left_in | (cur >> 1) | right_in | up | down)
+                            & open_row[wi];
+                        next_row[wi] = val;
+                        any_set |= val;
+                    }
+                }
+            }
+
+            if any_set == 0 {
+                return None;
+            }
+
+            // Clear vertex reservations at next_t from moving agents.
+            if let Some(next_moves) = reservations.moves_at.get(next_t) {
+                for &(from_pt, _) in next_moves {
+                    if in_sub(from_pt) {
+                        let (w, m) = bit_pos(from_pt);
+                        next_layer[w] &= !m;
+                    }
+                }
+            }
+
+            // Exact O(A) edge-swap fixup for moves u -> v at timestep t.
+            // Earlier agent is at u at t (so u is absent from cur_layer);
+            // the only illegal bit v could set in next_layer is u.
+            if let Some(cur_moves) = reservations.moves_at.get(t) {
+                for &(u, v) in cur_moves {
+                    if u == v || !in_sub(u) || !in_sub(v) {
+                        continue;
+                    }
+                    let (uw, um) = bit_pos(u);
+                    if (next_layer[uw] & um) == 0 {
+                        continue;
+                    }
+                    let (vw, vm) = bit_pos(v);
+                    if (cur_layer[vw] & vm) == 0 {
+                        continue;
+                    }
+                    let mut supported = false;
+                    grid.for_each_neighbor4(u, |w_pt, _| {
+                        if !supported && w_pt != v && in_sub(w_pt) {
+                            let (ww, wm) = bit_pos(w_pt);
+                            if (cur_layer[ww] & wm) != 0 {
+                                supported = true;
+                            }
+                        }
+                    });
+                    if !supported {
+                        next_layer[uw] &= !um;
+                    }
+                }
+            }
+
+            if next_t >= min_hold && (next_layer[goal_word] & goal_mask) != 0 {
+                t_star = Some(next_t);
+                break;
+            }
+        }
+
+        let t_star = t_star?;
+
+        // Backward reachability pass: intersect backward dilation with forward
+        // reachability in-place so reach_bits[t] holds exact states that can
+        // reach (goal, t_star).
+        scratch.back_tmp.clear();
+        scratch.back_tmp.resize(layer_words, 0);
+        let goal_base = t_star * layer_words;
+        scratch.reach_bits[goal_base..goal_base + layer_words].fill(0);
+        scratch.reach_bits[goal_base + goal_word] = goal_mask;
+
+        let mut prev_lo = g_ry;
+        let mut prev_hi = g_ry;
+        for t in (0..t_star).rev() {
+            let rem = t_star - t;
+            let y_lo = s_ry.saturating_sub(t).max(g_ry.saturating_sub(rem));
+            let y_hi = (s_ry + t).min(g_ry + rem).min(sub_h - 1);
+
+            let base_t = t * layer_words;
+            let base_next = (t + 1) * layer_words;
+            let (before, after) = scratch.reach_bits.split_at_mut(base_next);
+            let fwd_layer = &mut before[base_t..base_t + layer_words];
+            let next_back = &after[..layer_words];
+            let tmp = scratch.back_tmp.as_mut_slice();
+
+            if wpr == 1 {
+                for ry in y_lo..=y_hi {
+                    let cur = if ry >= prev_lo && ry <= prev_hi {
+                        next_back[ry]
+                    } else {
+                        0
+                    };
+                    let up = if ry > prev_lo && ry - 1 <= prev_hi {
+                        next_back[ry - 1]
+                    } else {
+                        0
+                    };
+                    let down = if ry + 1 < sub_h && ry + 1 >= prev_lo && ry < prev_hi {
+                        next_back[ry + 1]
+                    } else {
+                        0
+                    };
+                    tmp[ry] = (cur | (cur << 1) | (cur >> 1) | up | down) & fwd_layer[ry];
+                }
+            } else {
+                for ry in y_lo..=y_hi {
+                    let row_off = ry * wpr;
+                    let cur_row = if ry >= prev_lo && ry <= prev_hi {
+                        Some(&next_back[row_off..row_off + wpr])
+                    } else {
+                        None
+                    };
+                    let up_row = if ry > prev_lo && ry - 1 <= prev_hi {
+                        Some(&next_back[row_off - wpr..row_off])
+                    } else {
+                        None
+                    };
+                    let down_row = if ry + 1 < sub_h && ry + 1 >= prev_lo && ry < prev_hi {
+                        Some(&next_back[row_off + wpr..row_off + 2 * wpr])
+                    } else {
+                        None
+                    };
+                    let fwd_row = &fwd_layer[row_off..row_off + wpr];
+                    let tmp_row = &mut tmp[row_off..row_off + wpr];
+                    for wi in 0..wpr {
+                        let (cur, left_in, right_in) = if let Some(cr) = cur_row {
+                            (
+                                cr[wi],
+                                if wi > 0 { cr[wi - 1] >> 63 } else { 0 },
+                                if wi + 1 < wpr { cr[wi + 1] << 63 } else { 0 },
+                            )
+                        } else {
+                            (0, 0, 0)
+                        };
+                        let up = up_row.map_or(0, |r| r[wi]);
+                        let down = down_row.map_or(0, |r| r[wi]);
+                        tmp_row[wi] =
+                            (cur | (cur << 1) | left_in | (cur >> 1) | right_in | up | down)
+                                & fwd_row[wi];
+                    }
+                }
+            }
+
+            // Symmetric O(A) backward edge-swap fixup for moves u -> v at timestep t.
+            // Earlier agent is at v at t + 1 (so v is absent from next_back);
+            // the only illegal bit u could set in tmp is v.
+            if let Some(cur_moves) = reservations.moves_at.get(t) {
+                for &(u, v) in cur_moves {
+                    if u == v || !in_sub(u) || !in_sub(v) {
+                        continue;
+                    }
+                    let v_ry = v.y - top;
+                    let u_ry = u.y - top;
+                    if v_ry < y_lo || v_ry > y_hi || u_ry < prev_lo || u_ry > prev_hi {
+                        continue;
+                    }
+                    let (vw, vm) = bit_pos(v);
+                    if (tmp[vw] & vm) == 0 {
+                        continue;
+                    }
+                    let (uw, um) = bit_pos(u);
+                    if (next_back[uw] & um) == 0 {
+                        continue;
+                    }
+                    let mut supported = false;
+                    grid.for_each_neighbor4(v, |w_pt, _| {
+                        if !supported && w_pt != u && in_sub(w_pt) {
+                            let w_ry = w_pt.y - top;
+                            if w_ry >= prev_lo && w_ry <= prev_hi {
+                                let (ww, wm) = bit_pos(w_pt);
+                                if (next_back[ww] & wm) != 0 {
+                                    supported = true;
+                                }
+                            }
+                        }
+                    });
+                    if !supported {
+                        tmp[vw] &= !vm;
+                    }
+                }
+            }
+
+            // Copy updated band back into fwd_layer (which becomes next_back for t - 1).
+            fwd_layer[y_lo * wpr..(y_hi + 1) * wpr]
+                .copy_from_slice(&tmp[y_lo * wpr..(y_hi + 1) * wpr]);
+            prev_lo = y_lo;
+            prev_hi = y_hi;
+        }
+
+        // Zero-backtrack greedy extraction of the exact lexicographically-first
+        // path matching timed BFS tie-breaking ((manhattan(next, goal), next)).
+        let mut path = Vec::with_capacity(t_star + 1);
+        let mut cur = agent.start;
+        path.push(cur);
+        for t in 0..t_star {
+            let rem = t_star - (t + 1);
+            let next_base = (t + 1) * layer_words;
+            let next_layer = &scratch.reach_bits[next_base..next_base + layer_words];
+            let mut best: Option<(usize, Point)> = None;
+            let mut consider = |cand: Point| {
+                let dist = manhattan_distance(cand, agent.goal);
+                if dist <= rem && in_sub(cand) {
+                    let key = (dist, cand);
+                    if best.is_none_or(|prior| key < prior) {
+                        let (cw, cm) = bit_pos(cand);
+                        if (next_layer[cw] & cm) != 0
+                            && reservations.transition_allowed(t, cur, cand)
+                        {
+                            best = Some(key);
+                        }
+                    }
+                }
+            };
+            consider(cur);
+            grid.for_each_neighbor4(cur, |next, _| consider(next));
+            let (_, next) = best?;
+            cur = next;
+            path.push(cur);
+        }
+        Some(path)
     }
 }
 
@@ -680,18 +1129,119 @@ pub struct MapfValidationReport {
     pub metrics: MapfPlanMetrics,
 }
 
+#[derive(Default)]
+struct PlannerScratch {
+    hops: Vec<u32>,
+    frontier: Vec<Point>,
+    next: Vec<Point>,
+    states: Vec<SearchNode>,
+    seen: Vec<bool>,
+    full_walkable: Vec<u64>,
+    full_walkable_ready: bool,
+    open_mask: Vec<u64>,
+    reach_bits: Vec<u64>,
+    back_tmp: Vec<u64>,
+    hold_order: Vec<(usize, Point)>,
+}
+
 struct SearchNode {
     point: Point,
     parent: usize,
 }
 
+enum HeldTable {
+    Dense { times: Vec<u32>, count: usize },
+    Sparse(BTreeMap<usize, usize>),
+}
+
+impl HeldTable {
+    fn len(&self) -> usize {
+        match self {
+            Self::Dense { count, .. } => *count,
+            Self::Sparse(map) => map.len(),
+        }
+    }
+
+    fn contains(&self, idx: usize) -> bool {
+        match self {
+            Self::Dense { times, .. } => times[idx] != u32::MAX,
+            Self::Sparse(map) => map.contains_key(&idx),
+        }
+    }
+
+    fn held_at_or_before(&self, idx: usize, timestep: usize) -> bool {
+        match self {
+            Self::Dense { times, .. } => (times[idx] as usize) <= timestep,
+            Self::Sparse(map) => map.get(&idx).is_some_and(|&t| t <= timestep),
+        }
+    }
+
+    fn insert(&mut self, idx: usize, arrival: usize) {
+        match self {
+            Self::Dense { times, count } => {
+                if times[idx] == u32::MAX {
+                    *count += 1;
+                }
+                times[idx] = arrival as u32;
+            }
+            Self::Sparse(map) => {
+                map.insert(idx, arrival);
+            }
+        }
+    }
+}
+
+enum LastDeparture {
+    Dense(Vec<u32>),
+    Sparse(BTreeMap<usize, usize>),
+}
+
+impl LastDeparture {
+    fn record(&mut self, idx: usize, timestep: usize) {
+        let marker = timestep + 1;
+        match self {
+            Self::Dense(times) => {
+                let slot = &mut times[idx];
+                if (*slot as usize) < marker {
+                    *slot = marker as u32;
+                }
+            }
+            Self::Sparse(map) => {
+                map.entry(idx)
+                    .and_modify(|prev| *prev = (*prev).max(marker))
+                    .or_insert(marker);
+            }
+        }
+    }
+
+    fn has_from(&self, idx: usize, timestep: usize) -> bool {
+        match self {
+            Self::Dense(times) => (times[idx] as usize) > timestep,
+            Self::Sparse(map) => map.get(&idx).is_some_and(|&marker| marker > timestep),
+        }
+    }
+
+    fn earliest_hold(&self, idx: usize) -> usize {
+        match self {
+            Self::Dense(times) => times[idx] as usize,
+            Self::Sparse(map) => map.get(&idx).copied().unwrap_or(0),
+        }
+    }
+}
+
+const MAX_DENSE_DEPARTURE_BYTES: usize = 4 * 1024 * 1024;
+
 struct ReservationTable {
     height: usize,
     cells: usize,
+    dense_bytes: usize,
     // At time t each occupied cell either has a departure at t (including a
     // wait) or a hold starting at or before t. Never reserve padded waits.
     departures: Vec<Departures>,
-    held_from: BTreeMap<usize, usize>,
+    moves_at: Vec<Vec<(Point, Point)>>,
+    holds: Vec<(usize, Point)>,
+    held_from: HeldTable,
+    last_departure: LastDeparture,
 }
 
 // The other end of a move is in a 3x3 neighborhood, so two bits per
@@ -702,31 +1252,63 @@ fn neighbor_tag(p: Point) -> u8 {
 
 enum Departures {
     Single(usize, u8),
+    Small(Vec<(u32, u8)>),
     Sparse(BTreeMap<usize, u8>),
     Dense(Vec<u8>),
 }
 
 impl Departures {
-    fn insert(&mut self, from: usize, to: u8, cells: usize) {
-        // Convert only populated timesteps, at most 32 bytes per move.
+    fn insert(&mut self, from: usize, to: u8, grid_cells: usize, dense_bytes: &mut usize) {
+        let can_dense = grid_cells <= 65_536
+            && dense_bytes.saturating_add(grid_cells) <= MAX_DENSE_DEPARTURE_BYTES;
         match self {
             Self::Single(cell, tag) => {
-                if cells <= 64 {
-                    let mut tags = vec![0; cells];
+                if grid_cells <= 64 {
+                    let mut tags = vec![0; grid_cells];
                     tags[*cell] = *tag;
                     tags[from] = to;
+                    *dense_bytes = dense_bytes.saturating_add(grid_cells);
                     *self = Self::Dense(tags);
+                } else if grid_cells <= u32::MAX as usize {
+                    let c0 = *cell as u32;
+                    let c1 = from as u32;
+                    let entries = match c0.cmp(&c1) {
+                        std::cmp::Ordering::Less => vec![(c0, *tag), (c1, to)],
+                        std::cmp::Ordering::Greater => vec![(c1, to), (c0, *tag)],
+                        std::cmp::Ordering::Equal => vec![(c0, to)],
+                    };
+                    *self = Self::Small(entries);
                 } else {
                     *self = Self::Sparse(BTreeMap::from([(*cell, *tag), (from, to)]));
                 }
             }
             Self::Dense(tags) => tags[from] = to,
-            Self::Sparse(moves) if moves.len() + 1 >= cells.div_ceil(32) => {
-                let mut tags = vec![0; cells];
+            Self::Small(entries)
+                if (can_dense && entries.len() + 1 >= 4)
+                    || entries.len() + 1 >= grid_cells.div_ceil(32) =>
+            {
+                let mut dense = vec![0; grid_cells];
+                for &(cell, tag) in entries.iter() {
+                    dense[cell as usize] = tag;
+                }
+                dense[from] = to;
+                *dense_bytes = dense_bytes.saturating_add(grid_cells);
+                *self = Self::Dense(dense);
+            }
+            Self::Small(entries) => {
+                let key = from as u32;
+                match entries.binary_search_by_key(&key, |&(c, _)| c) {
+                    Ok(idx) => entries[idx].1 = to,
+                    Err(idx) => entries.insert(idx, (key, to)),
+                }
+            }
+            Self::Sparse(moves) if moves.len() + 1 >= grid_cells.div_ceil(32) => {
+                let mut tags = vec![0; grid_cells];
                 for (&cell, &tag) in moves.iter() {
                     tags[cell] = tag;
                 }
                 tags[from] = to;
+                *dense_bytes = dense_bytes.saturating_add(grid_cells);
                 *self = Self::Dense(tags);
             }
             Self::Sparse(moves) => {
@@ -735,8 +1317,10 @@ impl Departures {
         }
     }
 
+    #[inline(always)]
     fn destination(&self, from: usize) -> u8 {
         match self {
+            Self::Dense(tags) => tags[from],
             Self::Single(cell, tag) => {
                 if *cell == from {
                     *tag
@@ -744,60 +1328,114 @@ impl Departures {
                     0
                 }
             }
-            Self::Dense(tags) => tags[from],
+            Self::Small(entries) => entries
+                .binary_search_by_key(&(from as u32), |&(c, _)| c)
+                .map_or(0, |idx| entries[idx].1),
             Self::Sparse(moves) => moves.get(&from).copied().unwrap_or_default(),
         }
     }
 }
 
 impl ReservationTable {
+    fn new(height: usize, cells: usize, agent_count: usize) -> Self {
+        let dense = agent_count > 1 && cells <= 65_536 && cells <= agent_count.saturating_mul(512);
+        let (held_from, last_departure) = if dense {
+            (
+                HeldTable::Dense {
+                    times: vec![u32::MAX; cells],
+                    count: 0,
+                },
+                LastDeparture::Dense(vec![0; cells]),
+            )
+        } else {
+            (
+                HeldTable::Sparse(BTreeMap::new()),
+                LastDeparture::Sparse(BTreeMap::new()),
+            )
+        };
+        Self {
+            height,
+            cells,
+            dense_bytes: 0,
+            departures: Vec::new(),
+            moves_at: Vec::new(),
+            holds: Vec::new(),
+            held_from,
+            last_departure,
+        }
+    }
+
     // Column-major keys preserve Point order in one word. All probes are in bounds.
+    #[inline(always)]
     fn index(&self, point: Point) -> usize {
         point.x * self.height + point.y
+    }
+
+    fn held_len(&self) -> usize {
+        self.held_from.len()
+    }
+
+    fn is_held(&self, point: Point) -> bool {
+        self.held_from.contains(self.index(point))
+    }
+
+    fn earliest_hold(&self, point: Point) -> usize {
+        self.last_departure.earliest_hold(self.index(point))
     }
 
     fn reserve_path(&mut self, path: &[Point]) {
         let arrival = path.len() - 1;
         self.departures
             .reserve(arrival.saturating_sub(self.departures.len()));
-        let mut from = self.index(path[0]);
+        if self.moves_at.len() < arrival {
+            self.moves_at.resize_with(arrival, Vec::new);
+        }
+        let mut prev_pt = path[0];
+        let mut from = self.index(prev_pt);
         for (timestep, &point) in path[1..].iter().enumerate() {
             let to = neighbor_tag(point);
+            self.moves_at[timestep].push((prev_pt, point));
             if let Some(moves) = self.departures.get_mut(timestep) {
-                moves.insert(from, to, self.cells);
+                moves.insert(from, to, self.cells, &mut self.dense_bytes);
             } else {
                 self.departures.push(Departures::Single(from, to));
             }
+            self.last_departure.record(from, timestep);
+            prev_pt = point;
             from = self.index(point);
         }
+        self.holds.push((arrival, prev_pt));
         self.held_from.insert(from, arrival);
     }
 
-    fn vertex_reserved(&self, timestep: usize, point: Point) -> bool {
-        let point = self.index(point);
-        self.held_from.get(&point).is_some_and(|&t| t <= timestep)
+    #[inline(always)]
+    fn vertex_reserved_idx(&self, timestep: usize, idx: usize) -> bool {
+        self.held_from.held_at_or_before(idx, timestep)
             || self
                 .departures
                 .get(timestep)
-                .is_some_and(|moves| moves.destination(point) != 0)
+                .is_some_and(|moves| moves.destination(idx) != 0)
+    }
+
+    fn vertex_reserved(&self, timestep: usize, point: Point) -> bool {
+        self.vertex_reserved_idx(timestep, self.index(point))
     }
 
     // Shared goals were rejected up front. Any remaining use of the goal
     // from this timestep onward would prevent a permanent hold there.
+    #[inline(always)]
     fn has_departure_from(&self, timestep: usize, point: Point) -> bool {
-        let point = self.index(point);
-        self.departures
-            .iter()
-            .skip(timestep)
-            .any(|moves| moves.destination(point) != 0)
+        self.last_departure.has_from(self.index(point), timestep)
     }
 
+    #[inline(always)]
     fn transition_allowed(&self, timestep: usize, from: Point, to: Point) -> bool {
-        !self.vertex_reserved(timestep + 1, to)
+        let to_idx = self.index(to);
+        !self.vertex_reserved_idx(timestep + 1, to_idx)
             && self
                 .departures
                 .get(timestep)
-                .is_none_or(|moves| moves.destination(self.index(to)) != neighbor_tag(from))
+                .is_none_or(|moves| moves.destination(to_idx) != neighbor_tag(from))
     }
 }
 
@@ -1030,23 +1668,34 @@ fn validate_agent_path(
 // On a possible collision, let the reporting passes enumerate every conflict
 // in their original order, including repeated collisions after arrival.
 fn proven_collision_free(grid: &Grid, plan: &MapfPlan, end: usize) -> bool {
-    // Cap both scratch space and clearing work at 64 bytes per path.
-    if grid.cell_count() > plan.agent_paths.len().saturating_mul(64) {
+    let budget = plan
+        .agent_paths
+        .len()
+        .saturating_mul(end.saturating_add(1))
+        .saturating_mul(16)
+        .clamp(4_096, 262_144);
+    if grid.cell_count() > budget {
         return false;
     }
-    let index = |p: Point| p.y * grid.width() + p.x;
-    let mut arrivals = vec![0; grid.cell_count()];
+    let width = grid.width();
+    let index = |p: Point| p.y * width + p.x;
+    let mut arrivals = vec![0u8; grid.cell_count()];
     for t in 0..=end {
-        arrivals.fill(0);
         for path in &plan.agent_paths {
             let last = path.positions.len() - 1;
             let from = path.positions[t.saturating_sub(1).min(last)];
             let to = path.positions[t.min(last)];
+            let to_idx = index(to);
             // A previous move ended here, or traversed this edge in reverse.
-            if arrivals[index(to)] != 0 || arrivals[index(from)] == neighbor_tag(to) {
+            if arrivals[to_idx] != 0 || arrivals[index(from)] == neighbor_tag(to) {
                 return false;
             }
-            arrivals[index(to)] = neighbor_tag(from);
+            arrivals[to_idx] = neighbor_tag(from);
+        }
+        // Clear only the cells touched at this timestep instead of the whole grid.
+        for path in &plan.agent_paths {
+            let last = path.positions.len() - 1;
+            arrivals[index(path.positions[t.min(last)])] = 0;
         }
     }
     true

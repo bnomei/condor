@@ -72,76 +72,96 @@ impl MapfTargetAssignment {
             });
         }
 
-        // cost[agent][goal] in hop distance; unreachable pairs stay forbidden.
-        let cost_matrix: Vec<Vec<Option<usize>>> = starts
-            .iter()
-            .map(|&start| hop_distances(grid, start, goals))
-            .collect();
-
-        hungarian(&cost_matrix).ok_or(TargetAssignmentError::Infeasible)
-    }
-}
-
-/// BFS hop distances from `start` to each goal (`None` when unreachable).
-fn hop_distances(grid: &Grid, start: Point, goals: &[Point]) -> Vec<Option<usize>> {
-    let start_index = grid
-        .index_of(start)
-        .expect("walkable starts are inside the grid");
-    let mut distances: Vec<Option<usize>> = vec![None; grid.cell_count()];
-    let mut frontier = VecDeque::from([start_index]);
-    distances[start_index] = Some(0);
-
-    while let Some(current_index) = frontier.pop_front() {
-        let current = grid.point_from_index(current_index);
-        let current_distance = distances[current_index].expect("frontier cells carry a distance");
-        for neighbor in grid.neighbors4(current) {
-            let neighbor_index = grid
-                .index_of(neighbor)
-                .expect("walkable neighbors must exist inside the grid");
-            if distances[neighbor_index].is_none() {
-                distances[neighbor_index] = Some(current_distance + 1);
-                frontier.push_back(neighbor_index);
+        // Flat cost[agent * goals + goal] in hop distance; unreachable pairs stay FORBIDDEN.
+        let rows = starts.len();
+        let columns = goals.len();
+        let cell_count = grid.cell_count();
+        let mut goal_indices = Vec::with_capacity(columns);
+        let mut is_goal_cell = vec![false; cell_count];
+        let mut unique_goals = 0usize;
+        for &goal in goals {
+            let idx = grid
+                .index_of(goal)
+                .expect("walkable goals are inside the grid");
+            goal_indices.push(idx);
+            if !is_goal_cell[idx] {
+                is_goal_cell[idx] = true;
+                unique_goals += 1;
             }
         }
-    }
 
-    goals
-        .iter()
-        .map(|&goal| {
-            grid.index_of(goal)
-                .and_then(|goal_index| distances[goal_index])
-        })
-        .collect()
+        let mut stamp = vec![0u32; cell_count];
+        let mut dist = vec![0u32; cell_count];
+        let mut frontier: VecDeque<(Point, usize)> = VecDeque::new();
+        let mut cost_matrix = vec![FORBIDDEN; rows * columns];
+
+        for (row, &start) in starts.iter().enumerate() {
+            let cur_stamp = (row + 1) as u32;
+            let start_index = grid
+                .index_of(start)
+                .expect("walkable starts are inside the grid");
+            stamp[start_index] = cur_stamp;
+            dist[start_index] = 0;
+            frontier.clear();
+            frontier.push_back((start, start_index));
+            let mut remaining = unique_goals - usize::from(is_goal_cell[start_index]);
+
+            while remaining > 0 {
+                let Some((current, current_index)) = frontier.pop_front() else {
+                    break;
+                };
+                let next_distance = dist[current_index] + 1;
+                grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
+                    if stamp[neighbor_index] != cur_stamp {
+                        stamp[neighbor_index] = cur_stamp;
+                        dist[neighbor_index] = next_distance;
+                        if is_goal_cell[neighbor_index] {
+                            remaining -= 1;
+                        }
+                        frontier.push_back((neighbor, neighbor_index));
+                    }
+                });
+            }
+
+            let row_slice = &mut cost_matrix[row * columns..(row + 1) * columns];
+            for (col, &goal_index) in goal_indices.iter().enumerate() {
+                if stamp[goal_index] == cur_stamp {
+                    row_slice[col] = u64::from(dist[goal_index]);
+                }
+            }
+        }
+
+        hungarian(&cost_matrix, rows, columns).ok_or(TargetAssignmentError::Infeasible)
+    }
 }
+
+const FORBIDDEN: u64 = 1 << 40;
 
 /// Rectangular Kuhn-Munkres over forbidden-aware costs (rows <= columns).
 ///
-/// Classic potential formulation in O(rows^2 * columns); `None` entries are
-/// modeled as a forbidden sentinel and rejected if any row must use one.
-fn hungarian(cost_matrix: &[Vec<Option<usize>>]) -> Option<TargetAssignment> {
-    let rows = cost_matrix.len();
-    let columns = cost_matrix[0].len();
-    const FORBIDDEN: u64 = 1 << 40;
-    let cost = |row: usize, column: usize| -> u64 {
-        cost_matrix[row][column].map_or(FORBIDDEN, |value| value as u64)
-    };
-
+/// Classic potential formulation in O(rows^2 * columns); unreachable entries use
+/// `FORBIDDEN` and are rejected if any row must use one.
+fn hungarian(cost_matrix: &[u64], rows: usize, columns: usize) -> Option<TargetAssignment> {
     // 1-based potentials over rows and columns; way[j] backtracks the
     // augmenting alternating chain of column j.
     let mut row_potential = vec![0i64; rows + 1];
     let mut column_potential = vec![0i64; columns + 1];
     let mut assigned_row = vec![0usize; columns + 1];
     let mut way = vec![0usize; columns + 1];
+    let mut min_values = vec![i64::MAX; columns + 1];
+    let mut used = vec![false; columns + 1];
 
     for row in 1..=rows {
         assigned_row[0] = row;
         let mut current_column = 0usize;
-        let mut min_values = vec![i64::MAX; columns + 1];
-        let mut used = vec![false; columns + 1];
+        min_values.fill(i64::MAX);
+        used.fill(false);
 
         loop {
             used[current_column] = true;
             let active_row = assigned_row[current_column];
+            let active_row_costs = &cost_matrix[(active_row - 1) * columns..active_row * columns];
+            let active_potential = row_potential[active_row];
             let mut delta = i64::MAX;
             let mut next_column = 0usize;
 
@@ -149,8 +169,8 @@ fn hungarian(cost_matrix: &[Vec<Option<usize>>]) -> Option<TargetAssignment> {
                 if used[column] {
                     continue;
                 }
-                let reduced = cost(active_row - 1, column - 1) as i64
-                    - row_potential[active_row]
+                let reduced = active_row_costs[column - 1] as i64
+                    - active_potential
                     - column_potential[column];
                 if reduced < min_values[column] {
                     min_values[column] = reduced;
@@ -193,7 +213,7 @@ fn hungarian(cost_matrix: &[Vec<Option<usize>>]) -> Option<TargetAssignment> {
         if row == 0 {
             continue;
         }
-        let pair_cost = cost(row - 1, column - 1);
+        let pair_cost = cost_matrix[(row - 1) * columns + (column - 1)];
         if pair_cost >= FORBIDDEN {
             return None;
         }

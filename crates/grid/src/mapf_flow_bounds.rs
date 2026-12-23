@@ -48,133 +48,56 @@ impl MapfFlowBounds {
             }
         }
 
-        // Node ids: 0 = source, 1..=starts = agents,
-        // starts+1..=starts+goals = goals, last = sink.
-        let source = 0usize;
-        let sink = starts.len() + goals.len() + 1;
-        let mut network = FlowNetwork::new(sink + 1);
+        if starts.is_empty() || goals.is_empty() {
+            return Ok(0);
+        }
 
-        for (agent, &start) in starts.iter().enumerate() {
-            network.add_edge(source, 1 + agent, 1);
-            let reachable = reachable_cells(grid, start);
-            for (goal_position, &goal) in goals.iter().enumerate() {
-                let goal_index = grid
-                    .index_of(goal)
-                    .expect("walkable goals are inside the grid");
-                if reachable[goal_index] {
-                    network.add_edge(1 + agent, 1 + starts.len() + goal_position, 1);
-                }
+        // 4-connected reachability is an equivalence relation, so the bipartite
+        // agent->goal graph decomposes into disjoint complete bipartite cliques
+        // whose maximum matching size is identically sum_c min(a_c, g_c).
+        let mut comp = vec![0u32; grid.cell_count()];
+        let mut start_counts: Vec<usize> = Vec::new();
+        let mut queue: VecDeque<(Point, usize)> = VecDeque::new();
+
+        for &start in starts {
+            let start_index = grid
+                .index_of(start)
+                .expect("walkable starts are inside the grid");
+            let cid = comp[start_index];
+            if cid != 0 {
+                start_counts[(cid - 1) as usize] += 1;
+                continue;
             }
-        }
-        for goal_position in 0..goals.len() {
-            network.add_edge(1 + starts.len() + goal_position, sink, 1);
-        }
-
-        Ok(network.max_flow(source, sink))
-    }
-}
-
-/// BFS reachability mask from `start` over walkable 4-connected cells.
-fn reachable_cells(grid: &Grid, start: Point) -> Vec<bool> {
-    let start_index = grid
-        .index_of(start)
-        .expect("walkable starts are inside the grid");
-    let mut reachable = vec![false; grid.cell_count()];
-    let mut frontier = VecDeque::from([start_index]);
-    reachable[start_index] = true;
-
-    while let Some(current_index) = frontier.pop_front() {
-        let current = grid.point_from_index(current_index);
-        for neighbor in grid.neighbors4(current) {
-            let neighbor_index = grid
-                .index_of(neighbor)
-                .expect("walkable neighbors must exist inside the grid");
-            if !reachable[neighbor_index] {
-                reachable[neighbor_index] = true;
-                frontier.push_back(neighbor_index);
-            }
-        }
-    }
-
-    reachable
-}
-
-/// Adjacency-list residual network with paired forward/backward edges.
-struct FlowNetwork {
-    adjacency: Vec<Vec<usize>>,
-    targets: Vec<usize>,
-    capacities: Vec<usize>,
-}
-
-impl FlowNetwork {
-    fn new(node_count: usize) -> Self {
-        Self {
-            adjacency: vec![Vec::new(); node_count],
-            targets: Vec::new(),
-            capacities: Vec::new(),
-        }
-    }
-
-    fn add_edge(&mut self, from: usize, to: usize, capacity: usize) {
-        self.adjacency[from].push(self.targets.len());
-        self.targets.push(to);
-        self.capacities.push(capacity);
-        self.adjacency[to].push(self.targets.len());
-        self.targets.push(from);
-        self.capacities.push(0);
-    }
-
-    /// Edmonds-Karp: repeated BFS augmenting paths in the residual network.
-    fn max_flow(&mut self, source: usize, sink: usize) -> usize {
-        let mut total_flow = 0usize;
-
-        loop {
-            let mut incoming_edge: Vec<Option<usize>> = vec![None; self.adjacency.len()];
-            let mut frontier = VecDeque::from([source]);
-
-            'bfs: while let Some(node) = frontier.pop_front() {
-                for &edge in &self.adjacency[node] {
-                    let target = self.targets[edge];
-                    if self.capacities[edge] > 0
-                        && incoming_edge[target].is_none()
-                        && target != source
-                    {
-                        incoming_edge[target] = Some(edge);
-                        if target == sink {
-                            break 'bfs;
-                        }
-                        frontier.push_back(target);
+            let new_id = (start_counts.len() + 1) as u32;
+            start_counts.push(1);
+            comp[start_index] = new_id;
+            queue.push_back((start, start_index));
+            while let Some((current, _)) = queue.pop_front() {
+                grid.for_each_neighbor4(current, |neighbor, neighbor_index| {
+                    if comp[neighbor_index] == 0 {
+                        comp[neighbor_index] = new_id;
+                        queue.push_back((neighbor, neighbor_index));
                     }
-                }
+                });
             }
-
-            let Some(mut edge) = incoming_edge[sink] else {
-                return total_flow;
-            };
-
-            let mut bottleneck = usize::MAX;
-            loop {
-                bottleneck = bottleneck.min(self.capacities[edge]);
-                let previous = self.targets[edge ^ 1];
-                match incoming_edge[previous] {
-                    Some(previous_edge) if previous != source => edge = previous_edge,
-                    _ => break,
-                }
-            }
-
-            let mut apply = incoming_edge[sink].expect("augmenting path was found");
-            loop {
-                self.capacities[apply] -= bottleneck;
-                self.capacities[apply ^ 1] += bottleneck;
-                let previous = self.targets[apply ^ 1];
-                match incoming_edge[previous] {
-                    Some(previous_edge) if previous != source => apply = previous_edge,
-                    _ => break,
-                }
-            }
-
-            total_flow += bottleneck;
         }
+
+        let mut goal_counts = vec![0usize; start_counts.len()];
+        for &goal in goals {
+            let goal_index = grid
+                .index_of(goal)
+                .expect("walkable goals are inside the grid");
+            let cid = comp[goal_index];
+            if cid != 0 {
+                goal_counts[(cid - 1) as usize] += 1;
+            }
+        }
+
+        Ok(start_counts
+            .iter()
+            .zip(&goal_counts)
+            .map(|(&a, &g)| a.min(g))
+            .sum())
     }
 }
 
