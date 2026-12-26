@@ -127,13 +127,12 @@ impl YenKShortest {
                     continue;
                 };
 
+                let Some(cost) = segment_cost(grid, root).checked_add(spur.cost) else {
+                    continue;
+                };
                 let mut nodes = root.to_vec();
                 nodes.extend_from_slice(&spur.nodes[1..]);
-                let root_cost = segment_cost(grid, root);
-                let candidate = RankedPath {
-                    cost: root_cost + spur.cost,
-                    nodes,
-                };
+                let candidate = RankedPath { cost, nodes };
 
                 if !accepted.contains(&candidate) {
                     candidates.insert(candidate);
@@ -375,6 +374,29 @@ mod tests {
             )
             .expect("endpoints are walkable");
         assert_eq!(outcome.path().map(Vec::len), Some(1));
+    }
+
+    #[test]
+    fn skips_overflowing_spur_and_keeps_later_max_cost_route() {
+        let [start, toll, fork, goal] = [0, 1, 2, 3].map(|x| Point::new(x, 0));
+        let mut grid = Grid::new(4, 2).unwrap();
+        grid.set_cell(Point::new(0, 1), Cell::Blocked).unwrap();
+        grid.set_traversal_cost(toll, usize::MAX - 4).unwrap();
+        // Detouring at the toll costs MAX + 1; detouring at the fork costs MAX.
+        grid.set_traversal_cost(Point::new(1, 1), 2).unwrap();
+
+        let outcome = YenKShortest { k: 3 }
+            .k_shortest(&grid, SearchRequest::new(start, goal))
+            .unwrap();
+        let paths = outcome.path().unwrap();
+        assert_eq!(paths.len(), 2);
+        assert_eq!(paths[0].cost(), usize::MAX - 2);
+        assert_eq!(paths[0].steps(), &[start, toll, fork, goal]);
+        assert_eq!(paths[1].cost(), usize::MAX);
+        assert_eq!(
+            paths[1].steps(),
+            &[start, toll, fork, Point::new(2, 1), Point::new(3, 1), goal]
+        );
     }
 
     #[test]
