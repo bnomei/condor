@@ -25,6 +25,8 @@ use crate::{
     search::{BudgetWatch, GridSearchError, SearchOutcome, SearchRequest, SearchStats},
 };
 
+mod classes;
+
 /// Count summary: the optimal cost and how many distinct paths realize it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OptimalPathCount {
