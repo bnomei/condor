@@ -119,8 +119,8 @@ impl PolygonPath {
 
 /// Work counters for polygonal search (typically expanded graph vertices).
 ///
-/// `visited_nodes` meaning is solver-specific (visibility nodes vs taut path
-/// keys); comparable within one algorithm, not across solvers.
+/// Visibility search counts settled vertices. Fracture search counts candidate
+/// pops and any vertices settled during the proof. Compare within one solver.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PolygonSearchStats {
     /// Algorithm-defined visit / expansion count for this search (lane-specific).

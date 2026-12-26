@@ -3,23 +3,22 @@
 //! # Surface
 //!
 //! Online [`crate::continuous::PolygonPathfinder`] alternative to the visibility
-//! graph. It searches candidate paths instead of scene vertices. A **taut**
+//! graph. It searches candidate paths before settling scene vertices. A **taut**
 //! candidate can still cross obstacles. The best-first search resolves collisions
 //! on demand:
 //!
 //! 1. Start with the straight segment from start to goal.
 //! 2. **Fracture** the first blocked segment around an obstacle. Try both
 //!    directions along its boundary and shortcut each chain where visible.
-//! 3. Queue each distinct taut path once, cheapest first. Stop when a fully
-//!    walkable path is dequeued.
+//! 3. Queue each distinct taut path once, cheapest first. Use the first legal
+//!    detour as an upper bound, then settle the goal in the visibility graph.
 //!
 //! # Cost and behavior
 //!
 //! **Cost model**: Euclidean length of the taut polyline. **Exactness**: same
-//! free-space contract as [`crate::visibility_graph::VisibilityGraph`]. Often
-//! cheaper on sparse pillar forests. The frontier can grow with the number of
-//! distinct ways around blocking obstacles, which the visibility graph does not
-//! enumerate.
+//! free-space contract as [`crate::visibility_graph::VisibilityGraph`]. A clear
+//! direct segment needs no proof search. For blocked segments, both phases
+//! share one expansion count and deadline.
 //!
 //! Use [`TopologicalFractureSearch::inspect`] for expansion counters
 //! (keep/revert); plain [`PolygonPathfinder::search`] stays lean.
@@ -34,6 +33,9 @@ use crate::spatial::BoundsTree;
 
 const EPSILON: f64 = 1e-9;
 const VISIBILITY_CACHE_CLEAR_THRESHOLD: usize = 4096;
+// Fracture paths can proliferate or cycle around a sealed passage. After a
+// short search, prove the answer without a bound rather than exhausting them.
+const FRACTURE_POP_LIMIT: usize = 8;
 
 /// Word-at-a-time hasher for keys made of coordinate bits. It does not resist chosen
 /// keys. The maps are never iterated, so hash order cannot affect a result.
@@ -89,7 +91,7 @@ pub struct TopologicalFractureSearch;
 /// Compare search work on the same scene, not elapsed time or heap bytes.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct TfsDiagnostics {
-    /// Nodes dequeued from the best-first frontier (including the solution node).
+    /// Fracture pops plus settled visibility vertices, including the solution.
     pub visited_nodes: usize,
     /// Times an obstructed taut path was fractured against an obstacle.
     pub fractures: usize,
@@ -102,10 +104,10 @@ pub struct TfsDiagnostics {
     pub max_anchors: usize,
     /// Peak taut polyline vertex count observed on any node.
     pub max_taut_len: usize,
-    /// Peak binary-heap size during search.
+    /// Peak fracture heap size, excluding the visibility proof.
     pub peak_frontier_len: usize,
-    /// Peak frontier size plus visited path keys, excluding the shortcut cache
-    /// and scratch space. Stays zero if the search exhausts its budget.
+    /// Peak fracture frontier size plus visited path keys, excluding the proof,
+    /// shortcut cache and scratch space. Stays zero on budget exhaustion.
     pub memory_proxy: usize,
 }
 
@@ -142,7 +144,7 @@ impl TopologicalFractureSearch {
                 diagnostics: TfsDiagnostics::default(),
             };
         }
-        let execution = search_impl::<true>(scene, request);
+        let execution = search_impl::<true, true>(scene, request);
         TfsInspection {
             result: execution.result,
             diagnostics: execution.diagnostics,
@@ -169,8 +171,20 @@ impl PolygonPathfinder for TopologicalFractureSearch {
                 point: request.goal,
             });
         }
-        search_impl::<false>(scene, request).result
+        search_impl::<false, true>(scene, request).result
     }
+}
+
+/// Only the private unseeded proof comparison needs a raw candidate.
+pub(super) fn unproven_path(
+    scene: &PolygonScene,
+    request: PolygonSearchRequest,
+) -> Option<PolygonPath> {
+    search_impl::<false, false>(scene, request)
+        .result
+        .ok()?
+        .path()
+        .cloned()
 }
 
 struct SearchExecution {
@@ -178,7 +192,7 @@ struct SearchExecution {
     diagnostics: TfsDiagnostics,
 }
 
-fn search_impl<const TRACK: bool>(
+fn search_impl<const TRACK: bool, const PROVE: bool>(
     scene: &PolygonScene,
     request: PolygonSearchRequest,
 ) -> SearchExecution {
@@ -270,6 +284,7 @@ fn search_impl<const TRACK: bool>(
             .unwrap_or(0);
     }
 
+    let mut incumbent = None;
     while let Some(node) = frontier.pop() {
         visited_nodes += 1;
         if TRACK {
@@ -278,21 +293,6 @@ fn search_impl<const TRACK: bool>(
             diagnostics.max_taut_len = diagnostics.max_taut_len.max(node.taut_path.len());
         }
 
-        let collision = first_collision(&mut ctx, node.taut_path());
-        if matches!(collision, Collision::Clear) {
-            if TRACK {
-                diagnostics.memory_proxy = diagnostics.peak_frontier_len + visited.len();
-            }
-            return SearchExecution {
-                result: crate::continuous::found(
-                    PolygonPath::from_points_with_cost(node.taut_path, node.cost)
-                        .expect("polygon path contains at least one point"),
-                    visited_nodes,
-                ),
-                diagnostics,
-            };
-        };
-
         if let Err(reason) = watch.check(visited_nodes) {
             return SearchExecution {
                 result: Err(crate::continuous::budget_error(reason)),
@@ -300,6 +300,18 @@ fn search_impl<const TRACK: bool>(
             };
         }
 
+        let collision = first_collision(&mut ctx, node.taut_path());
+        if matches!(collision, Collision::Clear) {
+            // A shortcut can erase a corner needed by a better route. Also,
+            // epsilon deduplication may have replaced the goal with a corner.
+            if node.taut_path.last() == Some(&request.goal) && node.cost.is_finite() {
+                incumbent = PolygonPath::from_points_with_cost(node.taut_path, node.cost).ok();
+            }
+            break;
+        }
+        if visited_nodes >= FRACTURE_POP_LIMIT {
+            break;
+        }
         let Collision::Fracture(segment_index, obstacle_index) = collision else {
             continue;
         };
@@ -337,13 +349,34 @@ fn search_impl<const TRACK: bool>(
         }
     }
 
+    if !PROVE {
+        return SearchExecution {
+            result: match incumbent {
+                Some(path) => crate::continuous::found(path, visited_nodes),
+                None => crate::continuous::not_found(visited_nodes),
+            },
+            diagnostics,
+        };
+    }
+    let memory_proxy = diagnostics.peak_frontier_len + visited.len();
+    let index = ctx.index.take();
+    drop((ctx, frontier, visited));
+    let result = crate::visibility_graph::shortest_path_lazy(
+        scene,
+        request,
+        index.as_ref(),
+        watch,
+        &mut visited_nodes,
+        incumbent,
+    );
     if TRACK {
         diagnostics.visited_nodes = visited_nodes;
-        diagnostics.memory_proxy = diagnostics.peak_frontier_len + visited.len();
+        if result.is_ok() {
+            diagnostics.memory_proxy = memory_proxy;
+        }
     }
-
     SearchExecution {
-        result: crate::continuous::not_found(visited_nodes),
+        result,
         diagnostics,
     }
 }

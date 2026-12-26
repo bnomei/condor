@@ -15,7 +15,7 @@
 //!
 //! Optimal under Condor's `f64` / epsilon walkability predicates (same cost
 //! contract as TFS). The number of visibility tests can still grow with the square
-//! of the vertex count; prefer TFS on sparse pillar forests. For many goals from
+//! of the vertex count. For many goals from
 //! one fixed source, use [`crate::shortest_path_map`] instead of re-running this
 //! online.
 //!
@@ -42,8 +42,7 @@ use std::collections::BinaryHeap;
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
 use crate::polygonal::{
-    LocalWedge, Point2, PolygonScene, PolygonSearchRequest, TautCone,
-    collect_scene_visibility_nodes,
+    Point2, PolygonScene, PolygonSearchRequest, TautCone, collect_scene_visibility_nodes,
 };
 use crate::spatial::BoundsTree;
 
@@ -98,33 +97,14 @@ impl PolygonPathfinder for VisibilityGraph {
             );
         }
 
-        let (nodes, traversable, wedges) =
-            collect_scene_visibility_nodes(scene, &[request.start, request.goal]);
-        let (cost, predecessors, visited_nodes) = match shortest_path_lazy(
+        shortest_path_lazy(
             scene,
-            &nodes,
-            &traversable,
-            &wedges,
+            request,
             index.as_ref(),
-            0,
-            1,
-            request.budget,
-        ) {
-            Ok(outcome) => outcome,
-            Err(reason) => return Err(crate::continuous::budget_error(reason)),
-        };
-
-        match cost {
-            Some(goal_cost) => {
-                let points = reconstruct_path(&nodes, &predecessors, 1);
-                crate::continuous::found(
-                    PolygonPath::from_points_with_cost(points, goal_cost)
-                        .expect("polygon path contains at least one point"),
-                    visited_nodes,
-                )
-            }
-            None => crate::continuous::not_found(visited_nodes),
-        }
+            condor_core::BudgetWatch::start(request.budget),
+            &mut 0,
+            None,
+        )
     }
 }
 
@@ -150,29 +130,33 @@ fn build_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(us
     adjacency
 }
 
-type ShortestPathOutcome = (Option<f64>, Vec<Option<usize>>, usize);
-
-/// Dijkstra that tests an edge only when a node is expanded. Neighbors relax in
-/// index order, so near ties resolve as in a search over the full adjacency.
-#[allow(clippy::too_many_arguments)]
-fn shortest_path_lazy(
+/// Dijkstra on an already validated scene. A legal fracture path is a tentative
+/// goal label, not a settled goal. Charge both searches to the same budget.
+pub(super) fn shortest_path_lazy(
     scene: &PolygonScene,
-    nodes: &[Point2],
-    traversable: &[bool],
-    wedges: &[LocalWedge],
+    request: PolygonSearchRequest,
     index: Option<&BoundsTree>,
-    start_index: usize,
-    goal_index: usize,
-    budget: condor_core::SearchBudget,
-) -> Result<ShortestPathOutcome, condor_core::BudgetExhausted> {
+    watch: condor_core::BudgetWatch,
+    visited_nodes: &mut usize,
+    incumbent: Option<PolygonPath>,
+) -> PolygonSearchResult {
+    let (nodes, traversable, wedges) =
+        collect_scene_visibility_nodes(scene, &[request.start, request.goal]);
+    let (start_index, goal_index) = (0, 1);
     let node_count = nodes.len();
     let mut distances = vec![f64::INFINITY; node_count];
     let mut predecessors = vec![None; node_count];
     let mut closed = vec![false; node_count];
     let mut parameters = Vec::new();
     let mut frontier = BinaryHeap::new();
-    let mut visited_nodes = 0usize;
-    let watch = condor_core::BudgetWatch::start(budget);
+
+    if let Some(path) = &incumbent {
+        distances[goal_index] = path.cost();
+        frontier.push(HeapEntry {
+            node_index: goal_index,
+            cost: path.cost(),
+        });
+    }
 
     distances[start_index] = 0.0;
     frontier.push(HeapEntry {
@@ -187,13 +171,22 @@ fn shortest_path_lazy(
         }
 
         closed[u] = true;
-        visited_nodes += 1;
+        *visited_nodes += 1;
 
         if u == goal_index {
-            return Ok((Some(entry.cost), predecessors, visited_nodes));
+            let path = if predecessors[u].is_none() {
+                incumbent.expect("only a seeded goal can lack a predecessor")
+            } else {
+                let points = reconstruct_path(&nodes, &predecessors, u);
+                PolygonPath::from_points_with_cost(points, entry.cost)
+                    .expect("polygon path contains at least one point")
+            };
+            return crate::continuous::found(path, *visited_nodes);
         }
 
-        watch.check(visited_nodes)?;
+        watch
+            .check(*visited_nodes)
+            .map_err(crate::continuous::budget_error)?;
 
         let u_pt = nodes[u];
         let u_wedge = wedges[u];
@@ -264,7 +257,7 @@ fn shortest_path_lazy(
         }
     }
 
-    Ok((None, predecessors, visited_nodes))
+    crate::continuous::not_found(*visited_nodes)
 }
 
 fn reconstruct_path(

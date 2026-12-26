@@ -1,9 +1,9 @@
 //! Fixture-free direct geometry contract smoke test.
 
-use condor_core::SearchOutcome;
+use condor_core::{BudgetExhausted, SearchBudget, SearchOutcome};
 use condor_geometry::{
     Point2, Polygon, PolygonScene, PolygonSearchRequest, WorldBounds,
-    continuous::PolygonPathfinder,
+    continuous::{PolygonPathfinder, PolygonSearchError},
     shortest_path_map::{
         ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuilder,
     },
@@ -44,6 +44,52 @@ fn check_directions(scene: &PolygonScene, end: Point2, direct: [bool; 2]) {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn a_clear_fracture_candidate_can_still_lose_at_an_aligned_corner() {
+    let p = Point2::new;
+    let scene = PolygonScene {
+        world_bounds: WorldBounds::new(p(-20., -10.), p(20., 10.)),
+        obstacles: vec![
+            rectangle(-5., -1., 3., 5.),
+            rectangle(0., -4., 2., 3.),
+            rectangle(4., -1., 4., 5.),
+        ],
+    };
+    // Turning at (-2,-1) reaches the last corner legally but loses to (0,-1).
+    for y in [2., 3.] {
+        let request = PolygonSearchRequest::new(p(-17., -3.), p(17., y));
+        let expected = 17_f64.hypot(2.) + 8. + 9_f64.hypot(y + 1.);
+        let result = TopologicalFractureSearch.search(&scene, request).unwrap();
+        let path = result.path().unwrap();
+        assert!((path.cost() - expected).abs() < 1e-9, "{path:?}");
+        assert!(
+            path.points()
+                .windows(2)
+                .all(|leg| scene.segment_is_walkable(leg[0], leg[1]))
+        );
+        let visits = result.stats().visited_nodes;
+        let capped = |n| {
+            TopologicalFractureSearch
+                .inspect(&scene, request.with_budget(SearchBudget::max_expansions(n)))
+        };
+        let last = capped(visits);
+        assert_eq!(last.diagnostics.visited_nodes, visits);
+        assert_eq!(last.result.unwrap(), result);
+        let limit = visits - 1;
+        let short = capped(limit);
+        assert_eq!(short.diagnostics.visited_nodes, limit);
+        assert_eq!(
+            short.result,
+            Err(PolygonSearchError::BudgetExhausted(
+                BudgetExhausted::Expansions {
+                    limit,
+                    expansions: limit
+                }
+            ))
+        );
     }
 }
 

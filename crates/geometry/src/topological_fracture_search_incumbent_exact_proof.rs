@@ -32,7 +32,7 @@
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
 use crate::polygonal::{PolygonScene, PolygonSearchRequest};
-use crate::topological_fracture_search::TopologicalFractureSearch;
+use crate::topological_fracture_search::unproven_path as tfs_incumbent_without_proof;
 use crate::visibility_graph::VisibilityGraph;
 
 const EPSILON: f64 = 1e-9;
@@ -109,23 +109,6 @@ impl PolygonPathfinder for TopologicalFractureSearchIncumbentExactProof {
             // Path without cost cannot occur for SearchOutcome helpers; treat as no-path.
             (_, Some(_), None) => crate::continuous::not_found(visited),
         }
-    }
-}
-
-/// Internal helper: raw TFS incumbent polyline **without** an exact proof.
-///
-/// This deliberately does **not** implement [`PolygonPathfinder`]. Callers that
-/// need a final exact answer must go through
-/// [`TopologicalFractureSearchIncumbentExactProof::search`], which closes the
-/// proof with [`VisibilityGraph`]. Returning this path as `Ok(Found)` from the
-/// public search surface would violate the candidate contract.
-fn tfs_incumbent_without_proof(
-    scene: &PolygonScene,
-    request: PolygonSearchRequest,
-) -> Option<PolygonPath> {
-    match TopologicalFractureSearch.search(scene, request) {
-        Ok(outcome) => outcome.path().cloned(),
-        Err(_) => None,
     }
 }
 
