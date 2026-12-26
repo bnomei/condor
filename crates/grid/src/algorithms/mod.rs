@@ -49,6 +49,11 @@ mod astar_arrows;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod astar_door_atlas;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod astar_memory;
 #[allow(
     dead_code,

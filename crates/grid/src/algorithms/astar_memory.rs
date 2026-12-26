@@ -824,5 +824,16 @@ mod tests {
         assert_eq!(result, AStar.search(&grid, request).unwrap());
         assert_eq!(result.cost(), Some(dear + 7_000));
         assert_eq!(result.stats().visited_nodes, 3 * width + 1);
+
+        let door = Point::new(width - 1, 2);
+        let atlas = crate::algorithms::astar_door_atlas::DoorAtlas::new(
+            &grid,
+            request.start,
+            request.goal,
+            &[door],
+        )
+        .unwrap();
+        let route = atlas.query(&[std::num::NonZeroUsize::new(2)]).unwrap();
+        assert_eq!(route.as_ref(), result.path());
     }
 }
