@@ -43,7 +43,8 @@ pub struct AStar;
 /// Open-set and relaxation counters from an instrumented [`AStar::inspect`] run.
 ///
 /// Bakeoff/inspect only; raw event tallies, not normalized rates. Not part of
-/// public [`crate::SearchStats`].
+/// public [`crate::SearchStats`]. The overall, before-discovery, after-discovery
+/// and first-touch slack sums each saturate independently at [`usize::MAX`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct AStarDiagnostics {
     pub frontier_pushes: usize,
@@ -290,12 +291,15 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
             && let Some(true_remaining_cost) = goal_distances[entry.index]
         {
             let heuristic_slack = true_remaining_cost.saturating_sub(entry.heuristic_cost);
-            diagnostics.heuristic_slack_sum += heuristic_slack;
-            if before_goal_discovery {
-                diagnostics.heuristic_slack_sum_before_goal_discovery += heuristic_slack;
+            diagnostics.heuristic_slack_sum = diagnostics
+                .heuristic_slack_sum
+                .saturating_add(heuristic_slack);
+            let phase_sum = if before_goal_discovery {
+                &mut diagnostics.heuristic_slack_sum_before_goal_discovery
             } else {
-                diagnostics.heuristic_slack_sum_after_goal_discovery += heuristic_slack;
-            }
+                &mut diagnostics.heuristic_slack_sum_after_goal_discovery
+            };
+            *phase_sum = phase_sum.saturating_add(heuristic_slack);
             diagnostics.max_heuristic_slack = diagnostics.max_heuristic_slack.max(heuristic_slack);
 
             match heuristic_slack {
@@ -406,9 +410,9 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
                             && let Some(true_remaining_cost) = goal_distances[neighbor_index]
                         {
                             let slack = true_remaining_cost.saturating_sub(heuristic_cost);
-                            diagnostics
-                                .relaxations_accepted_after_goal_discovery_first_touch_slack_sum +=
-                                slack;
+                            let first_touch_sum = &mut diagnostics
+                                .relaxations_accepted_after_goal_discovery_first_touch_slack_sum;
+                            *first_touch_sum = first_touch_sum.saturating_add(slack);
                             diagnostics
                                 .relaxations_accepted_after_goal_discovery_first_touch_max_slack =
                                 diagnostics
@@ -1096,6 +1100,43 @@ mod tests {
                 .cost(),
             usize::MAX
         );
+    }
+
+    #[test]
+    fn inspection_saturates_slack_sums_independently() {
+        let max = usize::MAX;
+        // Both non-goal pops have slack MAX - 2 before discovering the goal.
+        let mut grid = Grid::new(3, 1).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        grid.set_traversal_cost(request.goal, max - 1).unwrap();
+        let inspection = AStar.inspect(&grid, request);
+        assert_eq!(inspection.result, AStar.search(&grid, request));
+        let result = inspection.result.unwrap();
+        assert_eq!(result.cost(), Some(max));
+        assert_eq!(result.stats().visited_nodes, 3);
+        let stats = inspection.diagnostics;
+        assert_eq!(stats.heuristic_slack_sum, max);
+        assert_eq!(stats.heuristic_slack_sum_before_goal_discovery, max);
+        assert_eq!(stats.heuristic_slack_sum_after_goal_discovery, 0);
+        assert_eq!(stats.max_heuristic_slack, max - 2);
+
+        // The adjacent goal is discovered first. Two cheaper cells to the left
+        // are then discovered and popped, each with the same gap as the start.
+        let mut grid = Grid::new(4, 1).unwrap();
+        let request = SearchRequest::new(Point::new(2, 0), Point::new(3, 0));
+        for (gap, after) in [(max / 2, max - 1), (max / 2 + 1, max)] {
+            grid.set_traversal_cost(request.goal, gap + 1).unwrap();
+            let inspection = AStar.inspect(&grid, request);
+            assert_eq!(inspection.result, AStar.search(&grid, request));
+            let stats = inspection.diagnostics;
+            assert_eq!(stats.heuristic_slack_sum, max);
+            assert_eq!(stats.heuristic_slack_sum_before_goal_discovery, gap);
+            assert_eq!(stats.heuristic_slack_sum_after_goal_discovery, after);
+            assert_eq!(
+                stats.relaxations_accepted_after_goal_discovery_first_touch_slack_sum,
+                after
+            );
+        }
     }
 
     #[test]
