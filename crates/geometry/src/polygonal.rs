@@ -16,9 +16,8 @@
 //! geometry only; embedded public packs are a facade concern.
 //!
 //! One interval walk over the merged contacts of all obstacles defines segment
-//! legality. Solvers replace it with per-obstacle tests and corner pruning only
-//! while edge length times coordinate stays below `2e5`, where rounding stays
-//! within the contact tolerance.
+//! legality. Contacts within tolerance merge in travel order, so reversing a
+//! near-grazing segment can change the answer.
 
 use crate::spatial::{BoundsTree, ring_bounds};
 
@@ -363,6 +362,8 @@ impl PolygonScene {
     /// Unlike [`Self::is_walkable`], this rejects contact with a sealed edge,
     /// even at a single vertex. Obstacle edges split the segment into intervals;
     /// both the interval midpoints and the contacts must be traversable.
+    /// Check in travel order: near-coincident contacts can merge differently
+    /// when checked in reverse.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
         self.segment_is_walkable_with_scratch(start, end, &mut Vec::new())
@@ -399,31 +400,6 @@ impl PolygonScene {
         })
     }
 
-    /// Tree for the eager reference graph in tests. Solvers get theirs from
-    /// [`Self::validate_static_and_index`].
-    #[cfg(test)]
-    pub(crate) fn obstacle_index(&self) -> Option<BoundsTree> {
-        if self.obstacles.len() < 5 {
-            return None;
-        }
-        let WorldBounds { min, max } = self.world_bounds;
-        let scale = min
-            .x
-            .abs()
-            .max(min.y.abs())
-            .max(max.x.abs())
-            .max(max.y.abs());
-        if !(8.0 * scale * scale).is_finite() {
-            return None;
-        }
-        let padding = EPSILON + 8.0 * f64::EPSILON * scale;
-        Some(BoundsTree::new(
-            self.obstacles
-                .iter()
-                .map(|obstacle| ring_bounds(obstacle.vertices(), padding)),
-        ))
-    }
-
     /// Tests visibility between endpoints already checked by [`point_is_traversable`].
     /// [`Self::is_walkable`] alone does not rule out sealed endpoints.
     pub(crate) fn segment_interior_is_walkable(
@@ -433,237 +409,49 @@ impl PolygonScene {
         scratch: &mut Vec<f64>,
         index: Option<&BoundsTree>,
     ) -> bool {
-        let mut last_blocker = None;
-        self.segment_interior_is_walkable_cached(
-            start,
-            end,
-            scratch,
-            index,
-            None,
-            &mut last_blocker,
-        )
+        self.segment_samples(start, end, scratch, index)
+            .all(|point| self.point_is_traversable_with(point, index))
     }
 
-    /// Like [`Self::segment_interior_is_walkable`], but tests obstacle `last_blocker`
-    /// first, because rays from one origin often hit the same one. The hint saves
-    /// work and never changes the answer. Per-obstacle tests need both the tree and
-    /// the boxes; if either is missing, the merged walk runs and the hint is unused.
-    pub(crate) fn segment_interior_is_walkable_cached(
+    // Every ring contributes to the same merge. Even a vertex just outside
+    // the ray box can split a different ring's interval on a short ray.
+    pub(crate) fn segment_samples<'a>(
         &self,
         start: Point2,
         end: Point2,
-        scratch: &mut Vec<f64>,
+        scratch: &'a mut Vec<f64>,
         index: Option<&BoundsTree>,
-        obstacle_bounds: Option<&[WorldBounds]>,
-        last_blocker: &mut Option<usize>,
-    ) -> bool {
-        if let (Some(tree), Some(boxes)) = (index, obstacle_bounds) {
-            let mut skipped = usize::MAX;
-            if let Some(prev) = *last_blocker {
-                let b = boxes[prev];
-                if start.x.max(end.x) >= b.min.x
-                    && start.x.min(end.x) <= b.max.x
-                    && start.y.max(end.y) >= b.min.y
-                    && start.y.min(end.y) <= b.max.y
-                {
-                    if self.obstacle_blocks_segment(&self.obstacles[prev], start, end, scratch) {
-                        return false;
-                    }
-                    skipped = prev;
-                }
-            }
-            let mut hit_any = skipped != usize::MAX;
-            let flow = tree.for_each_overlapping_segment(start, end, 0.0, |i| {
-                if i == skipped {
-                    return std::ops::ControlFlow::Continue(());
-                }
-                hit_any = true;
-                if self.obstacle_blocks_segment(&self.obstacles[i], start, end, scratch) {
-                    *last_blocker = Some(i);
-                    return std::ops::ControlFlow::Break(());
-                }
-                std::ops::ControlFlow::Continue(())
-            });
-            if flow.is_break() {
-                return false;
-            }
-            // Obstacle tests also check the world bounds. Without one, do it here.
-            if !hit_any {
-                let midpoint = interpolate_segment(start, end, 0.5);
-                return self.world_bounds.contains(midpoint);
-            }
-            true
-        } else if let Some(tree) = index {
-            let hits = tree.overlapping(ring_bounds(&[start, end], 0.0));
-            let parameters =
-                segment_parameters(start, end, hits.map(|i| &self.obstacles[i]), scratch);
-            Self::intervals_are_walkable(start, end, parameters, |point| {
-                self.world_bounds.contains(point)
-                    && !tree
-                        .overlapping(WorldBounds::new(point, point))
-                        .any(|i| self.obstacles[i].blocks_point(point, Some(self.world_bounds)))
-            })
+    ) -> impl Iterator<Item = Point2> + 'a {
+        let span = (end.x - start.x).abs().max((end.y - start.y).abs());
+        let parameters = if let Some(tree) = index
+            && span > EPSILON
+        {
+            // The line iterator bounds the same cross product as the edge
+            // walk at box extrema. A rejected box can supply no contact.
+            let pad = (8.0 * EPSILON / span).max(EPSILON);
+            let hits = tree
+                .overlapping_segment(start, end, pad)
+                .map(|i| &self.obstacles[i]);
+            segment_parameters(start, end, hits, scratch)
         } else {
-            let parameters = segment_parameters(start, end, &self.obstacles, scratch);
-            Self::intervals_are_walkable(start, end, parameters, |point| {
-                point_is_traversable(self, point)
-            })
-        }
+            segment_parameters(start, end, &self.obstacles, scratch)
+        };
+        let midpoints = parameters
+            .windows(2)
+            .filter(|p| p[1] - p[0] > EPSILON)
+            .map(move |p| interpolate_segment(start, end, (p[0] + p[1]) / 2.0));
+        // Even with only two parameters, the last one need not be 1.
+        // And interpolation at 1 can round away from the endpoint.
+        let contacts = parameters
+            .iter()
+            .map(move |&t| interpolate_segment(start, end, t))
+            .filter(move |&point| point != start && point != end);
+        midpoints.chain(contacts)
     }
 
-    /// Runs the interval walk against one obstacle. Also returns `true` when an
-    /// interpolated point leaves `world_bounds`. The endpoints themselves are not
-    /// tested; callers check them separately.
-    pub(crate) fn obstacle_blocks_segment(
-        &self,
-        obstacle: &Polygon,
-        start: Point2,
-        end: Point2,
-        scratch: &mut Vec<f64>,
-    ) -> bool {
-        let vertices = obstacle.vertices();
-        let Some(mut edge_start) = vertices.last().copied() else {
-            let midpoint = interpolate_segment(start, end, 0.5);
-            return !self.world_bounds.contains(midpoint);
-        };
-        scratch.clear();
-        let a_dx = end.x - start.x;
-        let a_dy = end.y - start.y;
-        let finite_direction = a_dx.is_finite() && a_dy.is_finite();
-        let mut first = (a_dx * (edge_start.y - start.y)) - (a_dy * (edge_start.x - start.x));
-        let mut any_pos = first >= -EPSILON;
-        let mut any_neg = first <= EPSILON;
-        for &edge_end in vertices {
-            let second = (a_dx * (edge_end.y - start.y)) - (a_dy * (edge_end.x - start.x));
-            if second >= -EPSILON {
-                any_pos = true;
-            }
-            if second <= EPSILON {
-                any_neg = true;
-            }
-            append_intersection_parameters(
-                start,
-                end,
-                edge_start,
-                edge_end,
-                first,
-                second,
-                finite_direction,
-                scratch,
-            );
-            edge_start = edge_end;
-            first = second;
-        }
-        if scratch.is_empty() {
-            let midpoint = interpolate_segment(start, end, 0.5);
-            if !self.world_bounds.contains(midpoint) {
-                return true;
-            }
-            // With no contact between its ends, the segment is all inside or all
-            // outside. A ring on one side of the query line cannot contain it.
-            if finite_direction && !(any_pos && any_neg) {
-                return false;
-            }
-            return obstacle.blocks_point(midpoint, Some(self.world_bounds));
-        }
-        // One or two hits need no general sort. They merge by the same `EPSILON` rule
-        // as the last branch, so all three produce the same parameters.
-        let mut small_params = [0.0_f64; 4];
-        let parameters: &[f64] = if scratch.len() == 1 {
-            let t = scratch[0];
-            let mut n = 1usize;
-            small_params[0] = 0.0;
-            if (t - 0.0).abs() > EPSILON {
-                small_params[n] = t;
-                n += 1;
-            }
-            if (1.0 - small_params[n - 1]).abs() > EPSILON {
-                small_params[n] = 1.0;
-                n += 1;
-            }
-            &small_params[..n]
-        } else if scratch.len() == 2 {
-            let (t0, t1) = if scratch[0] <= scratch[1] {
-                (scratch[0], scratch[1])
-            } else {
-                (scratch[1], scratch[0])
-            };
-            let mut n = 1usize;
-            small_params[0] = 0.0;
-            if (t0 - 0.0).abs() > EPSILON {
-                small_params[n] = t0;
-                n += 1;
-            }
-            if (t1 - small_params[n - 1]).abs() > EPSILON {
-                small_params[n] = t1;
-                n += 1;
-            }
-            if (1.0 - small_params[n - 1]).abs() > EPSILON {
-                small_params[n] = 1.0;
-                n += 1;
-            }
-            &small_params[..n]
-        } else {
-            scratch.extend([0.0, 1.0]);
-            scratch.sort_unstable_by(f64::total_cmp);
-            scratch.dedup_by(|left, right| (*left - *right).abs() <= EPSILON);
-            scratch.as_slice()
-        };
-        if parameters.len() == 2 {
-            let midpoint = interpolate_segment(start, end, 0.5);
-            return !self.world_bounds.contains(midpoint)
-                || obstacle.blocks_point(midpoint, Some(self.world_bounds));
-        }
-        // Check odd intervals first: a convex obstacle crossed at `t1` and `t2`
-        // blocks the interval at index 1.
-        let count = parameters.len();
-        for idx in (1..count - 1).step_by(2) {
-            let t0 = parameters[idx];
-            let t1 = parameters[idx + 1];
-            if t1 - t0 <= EPSILON {
-                continue;
-            }
-            let midpoint = interpolate_segment(start, end, (t0 + t1) * 0.5);
-            if !self.world_bounds.contains(midpoint)
-                || obstacle.blocks_point(midpoint, Some(self.world_bounds))
-            {
-                return true;
-            }
-        }
-        for idx in (0..count - 1).step_by(2) {
-            let t0 = parameters[idx];
-            let t1 = parameters[idx + 1];
-            if t1 - t0 <= EPSILON {
-                continue;
-            }
-            let midpoint = interpolate_segment(start, end, (t0 + t1) * 0.5);
-            if !self.world_bounds.contains(midpoint)
-                || obstacle.blocks_point(midpoint, Some(self.world_bounds))
-            {
-                return true;
-            }
-        }
-        for &parameter in parameters {
-            let point = interpolate_segment(start, end, parameter);
-            if point != start
-                && point != end
-                && (!self.world_bounds.contains(point)
-                    || obstacle.blocks_point(point, Some(self.world_bounds)))
-            {
-                return true;
-            }
-        }
-        false
-    }
-
-    /// Validates like [`Self::validate_static`], with the same first error, and
-    /// returns the tree and padded obstacle boxes for reuse. The tree needs at least
-    /// 5 obstacles, the boxes at least 3, and both need coordinates whose squares
-    /// stay finite. Boxes permit per-obstacle segment tests, so they are withheld when
-    /// [`Self::crossings_are_exact`] fails; the tree is still returned.
     pub(crate) fn validate_static_and_index(
         &self,
-    ) -> Result<(Option<BoundsTree>, Option<Vec<WorldBounds>>), PolygonValidationError> {
+    ) -> Result<Option<BoundsTree>, PolygonValidationError> {
         self.world_bounds.validate()?;
 
         let WorldBounds { min, max } = self.world_bounds;
@@ -673,8 +461,11 @@ impl PolygonScene {
             .max(min.y.abs())
             .max(max.x.abs())
             .max(max.y.abs());
-        let build_boxes = self.obstacles.len() >= 3 && (8.0 * scale * scale).is_finite();
-        let base_padding = EPSILON + 8.0 * f64::EPSILON * scale;
+        // Bound absolute roundoff in cross, dot and length comparisons by
+        // 112 * 2^-53 * 256² < EPSILON. Above this scale use the full walk.
+        // Both perpendicular and longitudinal tolerances are then at most
+        // 2 * EPSILON / length; 8 leaves room for rounding and both axes.
+        let build_boxes = self.obstacles.len() >= 3 && scale + EPSILON <= 256.0;
         let mut boxes = if build_boxes {
             Vec::with_capacity(self.obstacles.len())
         } else {
@@ -686,25 +477,22 @@ impl PolygonScene {
             obstacle.validate_at(obstacle_index, self.world_bounds)?;
             if boxes_ok {
                 let vertices = obstacle.vertices();
-                let mut min_edge_sq = f64::INFINITY;
-                if let Some(mut prev) = vertices.last().copied() {
-                    for &curr in vertices {
-                        let dx = curr.x - prev.x;
-                        let dy = curr.y - prev.y;
-                        min_edge_sq = min_edge_sq.min(dx * dx + dy * dy);
-                        prev = curr;
+                let mut padding = EPSILON;
+                for (a, b) in polygon_edges(vertices) {
+                    let dx = b.x - a.x;
+                    let dy = b.y - a.y;
+                    padding = padding.max(8.0 * EPSILON / dx.abs().max(dy.abs()));
+                    // The winding comparison is monotone between endpoint y's.
+                    // Include its computed far endpoint, even for subnormal dy.
+                    if dy != 0.0 {
+                        padding = padding.max(((dx * dy / dy + a.x) - b.x).abs());
                     }
                 }
-                if min_edge_sq > 0.0 && min_edge_sq.is_finite() {
-                    // `point_on_segment` accepts points up to `EPSILON / edge length`
-                    // off an edge, so short edges need more padding than `EPSILON`.
-                    let padding = base_padding.max((2.0 * EPSILON) / min_edge_sq.sqrt());
-                    if padding.is_finite() {
-                        boxes.push(ring_bounds(vertices, padding));
-                        continue;
-                    }
+                if padding.is_finite() {
+                    boxes.push(ring_bounds(vertices, padding));
+                } else {
+                    boxes_ok = false;
                 }
-                boxes_ok = false;
             }
         }
 
@@ -743,7 +531,7 @@ impl PolygonScene {
             validate_obstacle_disjointness_with_boxes(&self.obstacles, boxes.as_deref())?;
         }
 
-        Ok((index, boxes.filter(|_| self.crossings_are_exact())))
+        Ok(index)
     }
 
     pub(crate) fn point_is_traversable_with(
@@ -751,50 +539,23 @@ impl PolygonScene {
         point: Point2,
         index: Option<&BoundsTree>,
     ) -> bool {
-        if !self.world_bounds.contains(point) {
-            return false;
-        }
-        if let Some(tree) = index {
-            !tree
-                .overlapping(WorldBounds::new(point, point))
-                .any(|i| self.obstacles[i].blocks_point(point, Some(self.world_bounds)))
-        } else {
-            !self
-                .obstacles
-                .iter()
-                .any(|obstacle| obstacle.blocks_point(point, Some(self.world_bounds)))
-        }
+        self.world_bounds.contains(point) && self.blocking_obstacle(point, index).is_none()
     }
 
-    fn intervals_are_walkable(
-        start: Point2,
-        end: Point2,
-        parameters: &[f64],
-        traversable: impl Fn(Point2) -> bool,
-    ) -> bool {
-        // A crossing usually fails on an interior interval, not on its boundary.
-        for interval in parameters.windows(2) {
-            let start_parameter = interval[0];
-            let end_parameter = interval[1];
-            if end_parameter - start_parameter <= EPSILON {
-                continue;
-            }
-
-            let midpoint = interpolate_segment(start, end, (start_parameter + end_parameter) / 2.0);
-            if !traversable(midpoint) {
-                return false;
-            }
+    pub(crate) fn blocking_obstacle(
+        &self,
+        point: Point2,
+        index: Option<&BoundsTree>,
+    ) -> Option<usize> {
+        if let Some(tree) = index {
+            tree.overlapping(WorldBounds::new(point, point))
+                .filter(|&i| self.obstacles[i].blocks_point(point, Some(self.world_bounds)))
+                .min()
+        } else {
+            self.obstacles
+                .iter()
+                .position(|obstacle| obstacle.blocks_point(point, Some(self.world_bounds)))
         }
-
-        for parameter in parameters {
-            let point = interpolate_segment(start, end, *parameter);
-            // Interpolation can round away from the endpoint even at t = 1.
-            if point != start && point != end && !traversable(point) {
-                return false;
-            }
-        }
-
-        true
     }
 
     /// Validates world bounds, obstacle geometry, and pairwise obstacle disjointness.
@@ -804,15 +565,7 @@ impl PolygonScene {
     /// Returns a [`PolygonValidationError`] for invalid bounds, obstacle
     /// geometry, or intersecting obstacles.
     pub fn validate_static(&self) -> Result<(), PolygonValidationError> {
-        self.world_bounds.validate()?;
-
-        for (obstacle_index, obstacle) in self.obstacles.iter().enumerate() {
-            obstacle.validate_at(obstacle_index, self.world_bounds)?;
-        }
-
-        validate_obstacle_disjointness(&self.obstacles, self.world_bounds)?;
-
-        Ok(())
+        self.validate_static_and_index().map(|_| ())
     }
 
     /// Validates static scene invariants and that `source` is traversable.
@@ -1003,56 +756,6 @@ fn proper_intersection_parameter(
     let offset_x = b_start.x - a_start.x;
     let offset_y = b_start.y - a_start.y;
     Some((cross(offset_x, offset_y, b_dx, b_dy) / denominator).clamp(0.0, 1.0))
-}
-
-fn validate_obstacle_disjointness(
-    obstacles: &[Polygon],
-    world_bounds: WorldBounds,
-) -> Result<(), PolygonValidationError> {
-    // Same padding as `validate_static_and_index`. If any box cannot be padded
-    // safely, every pair gets the full test.
-    let boxes = if obstacles.len() >= 3 {
-        let scale = world_bounds
-            .min
-            .x
-            .abs()
-            .max(world_bounds.min.y.abs())
-            .max(world_bounds.max.x.abs())
-            .max(world_bounds.max.y.abs());
-        if (8.0 * scale * scale).is_finite() {
-            let base_padding = EPSILON + 8.0 * f64::EPSILON * scale;
-            let mut list = Vec::with_capacity(obstacles.len());
-            let mut ok = true;
-            for obstacle in obstacles {
-                let vertices = obstacle.vertices();
-                let mut min_edge_sq = f64::INFINITY;
-                if let Some(mut prev) = vertices.last().copied() {
-                    for &curr in vertices {
-                        let dx = curr.x - prev.x;
-                        let dy = curr.y - prev.y;
-                        min_edge_sq = min_edge_sq.min(dx * dx + dy * dy);
-                        prev = curr;
-                    }
-                }
-                if min_edge_sq > 0.0 && min_edge_sq.is_finite() {
-                    let padding = base_padding.max((2.0 * EPSILON) / min_edge_sq.sqrt());
-                    if padding.is_finite() {
-                        list.push(ring_bounds(vertices, padding));
-                        continue;
-                    }
-                }
-                ok = false;
-                break;
-            }
-            ok.then_some(list)
-        } else {
-            None
-        }
-    } else {
-        None
-    };
-
-    validate_obstacle_disjointness_with_boxes(obstacles, boxes.as_deref())
 }
 
 fn validate_obstacle_disjointness_with_boxes(

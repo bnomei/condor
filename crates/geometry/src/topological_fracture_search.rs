@@ -29,11 +29,8 @@ use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
-use crate::polygonal::{
-    Point2, Polygon, PolygonScene, PolygonSearchRequest, WorldBounds, interpolate_segment,
-    segment_parameters,
-};
-use crate::spatial::{BoundsTree, ring_bounds};
+use crate::polygonal::{Point2, Polygon, PolygonScene, PolygonSearchRequest};
+use crate::spatial::BoundsTree;
 
 const EPSILON: f64 = 1e-9;
 const VISIBILITY_CACHE_CLEAR_THRESHOLD: usize = 4096;
@@ -187,7 +184,7 @@ fn search_impl<const TRACK: bool>(
 ) -> SearchExecution {
     let mut diagnostics = TfsDiagnostics::default();
 
-    let Ok((index, obstacle_bounds)) = scene.validate_static_and_index() else {
+    let Ok(index) = scene.validate_static_and_index() else {
         return SearchExecution {
             result: crate::continuous::not_found(0),
             diagnostics,
@@ -229,7 +226,6 @@ fn search_impl<const TRACK: bool>(
         request.start,
         request.goal,
         index.as_ref(),
-        obstacle_bounds.as_deref(),
         &mut parameters,
     );
     if direct_status == SEG_WALKABLE {
@@ -256,14 +252,7 @@ fn search_impl<const TRACK: bool>(
     let mut frontier = BinaryHeap::from([root]);
     let mut visited = FastHashSet::default();
     visited.insert(path_key(frontier.peek().expect("root node").taut_path()));
-    let mut ctx = QueryContext::new(
-        scene,
-        request.start,
-        request.goal,
-        index,
-        obstacle_bounds,
-        parameters,
-    );
+    let mut ctx = QueryContext::new(scene, request.start, request.goal, index, parameters);
     ctx.visibility
         .insert(segment_key(request.start, request.goal), direct_status);
     let mut key_buf = Vec::new();
@@ -289,11 +278,8 @@ fn search_impl<const TRACK: bool>(
             diagnostics.max_taut_len = diagnostics.max_taut_len.max(node.taut_path.len());
         }
 
-        let Some((segment_index, obstacle_index)) = (if visited_nodes == 1 {
-            (direct_status < SEG_BLOCKED_OTHER).then_some((0, direct_status as usize))
-        } else {
-            first_collision(&mut ctx, node.taut_path())
-        }) else {
+        let collision = first_collision(&mut ctx, node.taut_path());
+        if matches!(collision, Collision::Clear) {
             if TRACK {
                 diagnostics.memory_proxy = diagnostics.peak_frontier_len + visited.len();
             }
@@ -314,6 +300,9 @@ fn search_impl<const TRACK: bool>(
             };
         }
 
+        let Collision::Fracture(segment_index, obstacle_index) = collision else {
+            continue;
+        };
         if TRACK {
             diagnostics.fractures += 1;
         }
@@ -401,8 +390,7 @@ impl PartialOrd for FractureNode {
 
 // A segment status is the lowest index of a blocking obstacle or one of these two.
 // `SEG_BLOCKED_OTHER` means blocked with no obstacle to fracture: a sealed endpoint,
-// an interpolated point outside the world, or a merged walk that fails although no
-// single obstacle blocks.
+// or an interpolated point outside the world.
 const SEG_WALKABLE: u32 = u32::MAX;
 const SEG_BLOCKED_OTHER: u32 = u32::MAX - 1;
 
@@ -414,7 +402,6 @@ struct QueryContext<'a> {
     start_key: [u64; 2],
     goal_key: [u64; 2],
     index: Option<BoundsTree>,
-    obstacle_bounds: Option<Vec<WorldBounds>>,
     point_traversable: FastHashMap<[u64; 2], bool>,
     // Off for the smallest scenes, which test each point directly.
     cache_points: bool,
@@ -429,7 +416,6 @@ impl<'a> QueryContext<'a> {
         start: Point2,
         goal: Point2,
         index: Option<BoundsTree>,
-        obstacle_bounds: Option<Vec<WorldBounds>>,
         parameters: Vec<f64>,
     ) -> Self {
         let cache_points = scene.obstacles.len() >= 4;
@@ -439,7 +425,6 @@ impl<'a> QueryContext<'a> {
             start_key: point_key(start),
             goal_key: point_key(goal),
             index,
-            obstacle_bounds,
             point_traversable: FastHashMap::default(),
             cache_points,
             visibility: FastHashMap::default(),
@@ -474,30 +459,11 @@ impl<'a> QueryContext<'a> {
             return cached;
         }
         let endpoints_ok = self.is_point_traversable(a) && self.is_point_traversable(b);
-        let status = if endpoints_ok {
-            segment_interior_collision(
-                self.scene,
-                a,
-                b,
-                self.index.as_ref(),
-                self.obstacle_bounds.as_deref(),
-                &mut self.parameters,
-            )
-        } else {
-            let hit = segment_interior_collision(
-                self.scene,
-                a,
-                b,
-                self.index.as_ref(),
-                self.obstacle_bounds.as_deref(),
-                &mut self.parameters,
-            );
-            if hit == SEG_WALKABLE {
-                SEG_BLOCKED_OTHER
-            } else {
-                hit
-            }
-        };
+        let mut status =
+            segment_interior_collision(self.scene, a, b, self.index.as_ref(), &mut self.parameters);
+        if !endpoints_ok && status == SEG_WALKABLE {
+            status = SEG_BLOCKED_OTHER;
+        }
         self.visibility.insert(key, status);
         status
     }
@@ -516,89 +482,20 @@ fn segment_interior_collision(
     start: Point2,
     end: Point2,
     index: Option<&BoundsTree>,
-    obstacle_bounds: Option<&[WorldBounds]>,
     parameters: &mut Vec<f64>,
 ) -> u32 {
-    let Some(obstacle_bounds) = obstacle_bounds else {
-        // Without boxes, per-obstacle tests may disagree with the merged walk. The walk
-        // decides; the obstacle scan only names a blocker.
-        if scene.segment_interior_is_walkable(start, end, parameters, index) {
-            return SEG_WALKABLE;
-        }
-        return scene
-            .obstacles
-            .iter()
-            .position(|obstacle| segment_collides_obstacle(scene, start, end, obstacle, parameters))
-            .map_or(SEG_BLOCKED_OTHER, |i| i as u32);
-    };
-    if let Some(tree) = index {
-        let mut stack_hits = [0usize; 16];
-        let mut hit_count = 0usize;
-        let mut overflow = Vec::new();
-        let _ = tree.for_each_overlapping_segment(start, end, 0.0, |i| {
-            if overflow.is_empty() && hit_count < stack_hits.len() {
-                stack_hits[hit_count] = i;
-                hit_count += 1;
-            } else {
-                if overflow.is_empty() {
-                    overflow.extend_from_slice(&stack_hits[..hit_count]);
-                }
-                overflow.push(i);
-            }
-            std::ops::ControlFlow::<()>::Continue(())
-        });
-        let hits: &[usize] = if !overflow.is_empty() {
-            overflow.sort_unstable();
-            &overflow
-        } else {
-            let slice = &mut stack_hits[..hit_count];
-            for i in 1..slice.len() {
-                let key = slice[i];
-                let mut j = i;
-                while j > 0 && slice[j - 1] > key {
-                    slice[j] = slice[j - 1];
-                    j -= 1;
-                }
-                slice[j] = key;
-            }
-            slice
-        };
-        for &obs_idx in hits {
-            if scene.obstacle_blocks_segment(&scene.obstacles[obs_idx], start, end, parameters) {
-                return obs_idx as u32;
+    let mut status = SEG_WALKABLE;
+    for point in scene.segment_samples(start, end, parameters, index) {
+        if !scene.world_bounds.contains(point) {
+            status = status.min(SEG_BLOCKED_OTHER);
+        } else if let Some(i) = scene.blocking_obstacle(point, index) {
+            status = status.min(i as u32);
+            if status == 0 {
+                break;
             }
         }
-        if hits.is_empty()
-            && !scene
-                .world_bounds
-                .contains(interpolate_segment(start, end, 0.5))
-        {
-            return SEG_BLOCKED_OTHER;
-        }
-        SEG_WALKABLE
-    } else {
-        let seg_bounds = ring_bounds(&[start, end], 0.0);
-        for (obs_idx, obstacle) in scene.obstacles.iter().enumerate() {
-            if !bounds_overlap(obstacle_bounds[obs_idx], seg_bounds) {
-                continue;
-            }
-            if scene.obstacle_blocks_segment(obstacle, start, end, parameters) {
-                return obs_idx as u32;
-            }
-        }
-        if !scene
-            .world_bounds
-            .contains(interpolate_segment(start, end, 0.5))
-        {
-            return SEG_BLOCKED_OTHER;
-        }
-        SEG_WALKABLE
     }
-}
-
-#[inline]
-fn bounds_overlap(a: WorldBounds, b: WorldBounds) -> bool {
-    !(a.max.x < b.min.x || a.min.x > b.max.x || a.max.y < b.min.y || a.min.y > b.max.y)
+    status
 }
 
 #[inline]
@@ -634,20 +531,14 @@ fn fracture_node<const TRACK: bool>(
     // a collision with another obstacle can be resolved by a later fracture.
     let mut exits_computed = false;
     for (start_vertex_index, &branch_start) in vertices.iter().enumerate() {
-        if segment_collides_obstacle(
-            ctx.scene,
-            start,
-            branch_start,
-            obstacle,
-            &mut ctx.parameters,
-        ) {
+        if segment_collides_obstacle(ctx, start, branch_start, obstacle) {
             continue;
         }
 
         if !exits_computed {
             exits.clear();
             for (i, &v) in vertices.iter().enumerate() {
-                if !segment_collides_obstacle(ctx.scene, v, goal, obstacle, &mut ctx.parameters) {
+                if !segment_collides_obstacle(ctx, v, goal, obstacle) {
                     exits.push(i);
                 }
             }
@@ -739,20 +630,27 @@ fn segment_key(a: Point2, b: Point2) -> [u64; 4] {
     [a.x.to_bits(), a.y.to_bits(), b.x.to_bits(), b.y.to_bits()]
 }
 
-fn first_collision(ctx: &mut QueryContext<'_>, path: &[Point2]) -> Option<(usize, usize)> {
+enum Collision {
+    Clear,
+    Blocked,
+    Fracture(usize, usize),
+}
+
+fn first_collision(ctx: &mut QueryContext<'_>, path: &[Point2]) -> Collision {
+    let mut result = Collision::Clear;
     for (segment_index, pair) in path.windows(2).enumerate() {
         let status = ctx.segment_status(pair[0], pair[1]);
         if status == SEG_WALKABLE {
             continue;
         }
-        // `SEG_BLOCKED_OTHER` does not stop the scan. A chain that enters a sealed
-        // vertex continues along its sealed edge, which then reports the obstacle.
+        // A later sealed edge may name an obstacle we can still fracture.
         if status < SEG_BLOCKED_OTHER {
-            return Some((segment_index, status as usize));
+            return Collision::Fracture(segment_index, status as usize);
         }
+        result = Collision::Blocked;
     }
 
-    None
+    result
 }
 
 fn append_chain(
@@ -778,33 +676,18 @@ fn append_chain(
 }
 
 fn segment_collides_obstacle(
-    scene: &PolygonScene,
+    ctx: &mut QueryContext<'_>,
     start: Point2,
     end: Point2,
     obstacle: &Polygon,
-    scratch: &mut Vec<f64>,
 ) -> bool {
-    let parameters = segment_parameters(start, end, std::slice::from_ref(obstacle), scratch);
-
-    for interval in parameters.windows(2) {
-        if interval[1] - interval[0] <= EPSILON {
-            continue;
-        }
-
-        let midpoint = interpolate_segment(start, end, (interval[0] + interval[1]) / 2.0);
-        if obstacle.blocks_point(midpoint, Some(scene.world_bounds)) {
-            return true;
-        }
-    }
-
-    for parameter in parameters {
-        let point = interpolate_segment(start, end, *parameter);
-        if obstacle.blocks_point(point, Some(scene.world_bounds)) {
-            return true;
-        }
-    }
-
-    false
+    let blocks = |point| obstacle.blocks_point(point, Some(ctx.scene.world_bounds));
+    blocks(start)
+        || blocks(end)
+        || ctx
+            .scene
+            .segment_samples(start, end, &mut ctx.parameters, ctx.index.as_ref())
+            .any(blocks)
 }
 
 fn polyline_length(path: &[Point2]) -> f64 {

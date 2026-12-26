@@ -104,7 +104,6 @@ pub struct ContinuousShortestPathMap;
 pub struct PreparedContinuousShortestPathMap {
     scene: PolygonScene,
     index: Option<BoundsTree>,
-    obstacle_bounds: Option<Vec<crate::polygonal::WorldBounds>>,
     source: Point2,
     nodes: Vec<Point2>,
     wedges: Vec<LocalWedge>,
@@ -127,7 +126,7 @@ impl PolygonShortestPathMapBuilder for ContinuousShortestPathMap {
         scene: &PolygonScene,
         source: Point2,
     ) -> Result<Self::Map, PolygonShortestPathMapBuildError> {
-        let (index, obstacle_bounds) = scene.validate_static_and_index()?;
+        let index = scene.validate_static_and_index()?;
         if !scene.point_is_traversable_with(source, index.as_ref()) {
             return Err(PolygonValidationError::EndpointNotTraversable {
                 endpoint: PolygonEndpoint::Source,
@@ -140,15 +139,7 @@ impl PolygonShortestPathMapBuilder for ContinuousShortestPathMap {
         let (distances, predecessors) = if nodes.len() == 1 {
             (vec![0.0], vec![None])
         } else {
-            shortest_paths_from_source_lazy(
-                scene,
-                &nodes,
-                &traversable,
-                &wedges,
-                index.as_ref(),
-                obstacle_bounds.as_deref(),
-                0,
-            )
+            shortest_paths_from_source_lazy(scene, &nodes, &traversable, &wedges, index.as_ref(), 0)
         };
         let taut_cones = nodes
             .iter()
@@ -162,7 +153,6 @@ impl PolygonShortestPathMapBuilder for ContinuousShortestPathMap {
         Ok(PreparedContinuousShortestPathMap {
             scene: scene.clone(),
             index,
-            obstacle_bounds,
             source,
             nodes,
             wedges,
@@ -204,19 +194,16 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
         let mut best_cost = f64::INFINITY;
         let mut parameters = Vec::new();
 
-        let mut last_blocker = None;
         // Test the source first. If it sees the goal, the triangle inequality leaves no
         // cheaper terminal beyond rounding.
         let source_cost = self.distances[0] + self.nodes[0].distance_to(goal);
         if source_cost + EPSILON < best_cost
             && !self.wedges[0].blocks_ray(self.nodes[0], goal)
-            && self.scene.segment_interior_is_walkable_cached(
+            && self.scene.segment_interior_is_walkable(
                 self.nodes[0],
                 goal,
                 &mut parameters,
                 self.index.as_ref(),
-                self.obstacle_bounds.as_deref(),
-                &mut last_blocker,
             )
         {
             best_cost = source_cost;
@@ -265,13 +252,11 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
                 let pivot_cost = pivot.0;
                 head.sort_unstable_by(cmp_cand);
                 for (pos, &(candidate_cost, node_index)) in head.iter().enumerate() {
-                    if self.scene.segment_interior_is_walkable_cached(
+                    if self.scene.segment_interior_is_walkable(
                         self.nodes[node_index],
                         goal,
                         &mut parameters,
                         self.index.as_ref(),
-                        self.obstacle_bounds.as_deref(),
-                        &mut last_blocker,
                     ) {
                         // Unsorted candidates cost at least `pivot_cost`. A winner this far
                         // below it has no near tie among them.
@@ -294,13 +279,11 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
                     tail.sort_unstable_by(cmp_cand);
                     sorted_full = true;
                     for (offset, &(candidate_cost, node_index)) in tail.iter().enumerate() {
-                        if self.scene.segment_interior_is_walkable_cached(
+                        if self.scene.segment_interior_is_walkable(
                             self.nodes[node_index],
                             goal,
                             &mut parameters,
                             self.index.as_ref(),
-                            self.obstacle_bounds.as_deref(),
-                            &mut last_blocker,
                         ) {
                             winner = Some((TOP_K + offset, candidate_cost, node_index));
                             break;
@@ -311,13 +294,11 @@ impl PolygonShortestPathMap for PreparedContinuousShortestPathMap {
                 candidates.sort_unstable_by(cmp_cand);
                 sorted_full = true;
                 for (pos, &(candidate_cost, node_index)) in candidates.iter().enumerate() {
-                    if self.scene.segment_interior_is_walkable_cached(
+                    if self.scene.segment_interior_is_walkable(
                         self.nodes[node_index],
                         goal,
                         &mut parameters,
                         self.index.as_ref(),
-                        self.obstacle_bounds.as_deref(),
-                        &mut last_blocker,
                     ) {
                         winner = Some((pos, candidate_cost, node_index));
                         break;
@@ -387,7 +368,6 @@ fn shortest_paths_from_source_lazy(
     traversable: &[bool],
     wedges: &[LocalWedge],
     index: Option<&BoundsTree>,
-    obstacle_bounds: Option<&[crate::polygonal::WorldBounds]>,
     source_index: usize,
 ) -> (Vec<f64>, Vec<Option<usize>>) {
     let node_count = nodes.len();
@@ -417,7 +397,6 @@ fn shortest_paths_from_source_lazy(
             Some(pred) => u_wedge.taut_cone(u_pt, nodes[pred]),
             None => TautCone::Full,
         };
-        let mut last_blocker = None;
         for neighbor_index in 0..node_count {
             if closed[neighbor_index] || !traversable[neighbor_index] {
                 continue;
@@ -447,21 +426,7 @@ fn shortest_paths_from_source_lazy(
                 continue;
             }
 
-            // Test from the lower index. A reversed segment can round differently, and
-            // visibility must not depend on which end expands first.
-            let (lo_pt, hi_pt) = if u < neighbor_index {
-                (u_pt, v_pt)
-            } else {
-                (v_pt, u_pt)
-            };
-            if !scene.segment_interior_is_walkable_cached(
-                lo_pt,
-                hi_pt,
-                &mut parameters,
-                index,
-                obstacle_bounds,
-                &mut last_blocker,
-            ) {
+            if !scene.segment_interior_is_walkable(u_pt, v_pt, &mut parameters, index) {
                 continue;
             }
 

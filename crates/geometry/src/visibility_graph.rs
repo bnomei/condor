@@ -41,8 +41,6 @@ use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
 use crate::continuous::{PolygonPath, PolygonPathfinder, PolygonSearchResult};
-#[cfg(test)]
-use crate::polygonal::point_is_traversable;
 use crate::polygonal::{
     LocalWedge, Point2, PolygonScene, PolygonSearchRequest, TautCone,
     collect_scene_visibility_nodes,
@@ -83,7 +81,7 @@ impl PolygonPathfinder for VisibilityGraph {
                 point: request.goal,
             });
         }
-        let Ok((index, obstacle_bounds)) = scene.validate_static_and_index() else {
+        let Ok(index) = scene.validate_static_and_index() else {
             return crate::continuous::not_found(0);
         };
         if !scene.point_is_traversable_with(request.start, index.as_ref())
@@ -108,7 +106,6 @@ impl PolygonPathfinder for VisibilityGraph {
             &traversable,
             &wedges,
             index.as_ref(),
-            obstacle_bounds.as_deref(),
             0,
             1,
             request.budget,
@@ -140,28 +137,14 @@ fn collect_nodes(scene: &PolygonScene, request: PolygonSearchRequest) -> Vec<Poi
 /// search. Neighbors are listed in index order. Sealed vertices keep their indices
 /// but have no edges.
 #[cfg(test)]
-pub(crate) fn build_visibility_edges(
-    scene: &PolygonScene,
-    nodes: &[Point2],
-    index: Option<&BoundsTree>,
-) -> Vec<Vec<(usize, f64)>> {
+fn build_visibility_edges(scene: &PolygonScene, nodes: &[Point2]) -> Vec<Vec<(usize, f64)>> {
     let mut adjacency = vec![Vec::new(); nodes.len()];
-    let mut traversable = Vec::<usize>::with_capacity(nodes.len());
-    let mut parameters = Vec::new();
-
-    for (right_index, &end) in nodes.iter().enumerate() {
-        if !point_is_traversable(scene, end) {
-            continue;
-        }
-        for &left_index in &traversable {
-            let start = nodes[left_index];
-            if scene.segment_interior_is_walkable(start, end, &mut parameters, index) {
-                let cost = start.distance_to(end);
-                adjacency[left_index].push((right_index, cost));
-                adjacency[right_index].push((left_index, cost));
+    for (i, &start) in nodes.iter().enumerate() {
+        for (j, &end) in nodes.iter().enumerate() {
+            if i != j && scene.segment_is_walkable(start, end) {
+                adjacency[i].push((j, start.distance_to(end)));
             }
         }
-        traversable.push(right_index);
     }
 
     adjacency
@@ -178,7 +161,6 @@ fn shortest_path_lazy(
     traversable: &[bool],
     wedges: &[LocalWedge],
     index: Option<&BoundsTree>,
-    obstacle_bounds: Option<&[crate::polygonal::WorldBounds]>,
     start_index: usize,
     goal_index: usize,
     budget: condor_core::SearchBudget,
@@ -219,7 +201,6 @@ fn shortest_path_lazy(
             Some(pred) => u_wedge.taut_cone(u_pt, nodes[pred]),
             None => TautCone::Full,
         };
-        let mut last_blocker = None;
         for neighbor_index in 0..node_count {
             if closed[neighbor_index] || !traversable[neighbor_index] {
                 continue;
@@ -270,21 +251,7 @@ fn shortest_path_lazy(
                 continue;
             }
 
-            // Test from the lower index. A reversed segment can round differently, and
-            // visibility must not depend on which end expands first.
-            let (lo_pt, hi_pt) = if u < neighbor_index {
-                (u_pt, v_pt)
-            } else {
-                (v_pt, u_pt)
-            };
-            if !scene.segment_interior_is_walkable_cached(
-                lo_pt,
-                hi_pt,
-                &mut parameters,
-                index,
-                obstacle_bounds,
-                &mut last_blocker,
-            ) {
+            if !scene.segment_interior_is_walkable(u_pt, v_pt, &mut parameters, index) {
                 continue;
             }
 
@@ -418,8 +385,7 @@ mod tests {
         };
         let request = PolygonSearchRequest::new(Point2::new(0.5, 0.5), Point2::new(15.5, 15.5));
         let nodes = super::collect_nodes(&scene, request);
-        let index = scene.obstacle_index();
-        let adjacency = super::build_visibility_edges(&scene, &nodes, index.as_ref());
+        let adjacency = super::build_visibility_edges(&scene, &nodes);
 
         // Reference eager Dijkstra over full adjacency.
         let mut dist = vec![f64::INFINITY; adjacency.len()];

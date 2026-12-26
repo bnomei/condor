@@ -7,8 +7,123 @@ use condor_geometry::{
     shortest_path_map::{
         ContinuousShortestPathMap, PolygonShortestPathMap, PolygonShortestPathMapBuilder,
     },
+    topological_fracture_search::TopologicalFractureSearch,
     visibility_graph::VisibilityGraph,
 };
+
+fn rectangle(x: f64, y: f64, width: f64, height: f64) -> Polygon {
+    let p = Point2::new;
+    Polygon::new(vec![
+        p(x, y),
+        p(x + width, y),
+        p(x + width, y + height),
+        p(x, y + height),
+    ])
+}
+
+fn check_directions(scene: &PolygonScene, end: Point2, direct: [bool; 2]) {
+    let origin = Point2::new(0., 0.);
+    for ((start, goal), clear) in [(origin, end), (end, origin)].into_iter().zip(direct) {
+        let request = PolygonSearchRequest::new(start, goal);
+        scene.validate(request).unwrap();
+        assert_eq!(scene.segment_is_walkable(start, goal), clear);
+        let map = ContinuousShortestPathMap.preprocess(scene, start).unwrap();
+        for (name, result) in [
+            ("online", VisibilityGraph.search(scene, request)),
+            ("prepared", map.query(goal)),
+            ("fracture", TopologicalFractureSearch.search(scene, request)),
+        ] {
+            let result = result.unwrap();
+            let path = result.path().expect("a detour exists");
+            assert_eq!((path.start(), path.goal()), (start, goal));
+            assert_eq!(path.points().len() == 2, clear, "{name}: {path:?}");
+            for leg in path.points().windows(2) {
+                assert!(
+                    scene.segment_is_walkable(leg[0], leg[1]),
+                    "{name}: {path:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn contacts_merge_across_rings_in_travel_order() {
+    let p = Point2::new;
+    for (left, right, direct) in [(30., 110., [false, false]), (99.9, 200., [true, false])] {
+        let mut scene = PolygonScene {
+            world_bounds: WorldBounds::new(p(-5., -10.), p(105., 10.)),
+            obstacles: vec![
+                Polygon::new(vec![p(3., 0.), p(2., -2.), p(2.5, -2.)]),
+                rectangle(3. + left * 1e-9, -1., (right - left) * 1e-9, 2.),
+            ],
+        };
+        check_directions(&scene, p(100., 0.), direct);
+        for x in [15., 40., 70.] {
+            scene.obstacles.push(rectangle(x, 4., 1., 1.));
+            check_directions(&scene, p(100., 0.), direct);
+        }
+    }
+}
+
+#[test]
+fn a_detour_must_check_the_last_leg_toward_the_goal() {
+    let p = Point2::new;
+    let scene = PolygonScene {
+        world_bounds: WorldBounds::new(p(-5., -10.), p(105., 10.)),
+        obstacles: vec![
+            Polygon::new(vec![p(3., 0.), p(2., -2.), p(2.5, -2.)]),
+            rectangle(3. + 99.9e-9, -1., 100.1e-9, 2.),
+            rectangle(99., -1., 1., 1.),
+        ],
+    };
+    // The goal precedes the corner in the node array. Testing by node
+    // index would approve an illegal shortcut after the first bend.
+    assert!(scene.segment_is_walkable(p(0., 0.), p(100., 0.)));
+    assert!(!scene.segment_is_walkable(p(100., 0.), p(0., 0.)));
+    check_directions(&scene, p(101., -0.25), [false; 2]);
+}
+
+#[test]
+fn a_sealed_contact_can_replace_the_last_parameter() {
+    let p = Point2::new;
+    let end = p(131_072., 0.);
+    let mut scene = PolygonScene {
+        world_bounds: WorldBounds::new(p(-1., 0.), p(131_073., 10.)),
+        obstacles: vec![rectangle(end.x - 1. / 8192., 0., 1. / 16384., 1.)],
+    };
+    check_directions(&scene, end, [false, true]);
+    scene
+        .obstacles
+        .extend([1., 4., 7., 10.].map(|x| rectangle(x, 4., 1., 1.)));
+    check_directions(&scene, end, [false, true]);
+}
+
+#[test]
+fn a_short_ray_can_sample_a_vertex_outside_its_box() {
+    let p = Point2::new;
+    let d = 1. / 131_072.;
+    for (x, upper, clear) in [(-d, 3. * d / 8., false), (-55. * d / 64., d / 4., true)] {
+        let mut scene = PolygonScene {
+            world_bounds: WorldBounds::new(p(-2., -2.), p(2., 2.)),
+            obstacles: vec![
+                Polygon::new(vec![
+                    p(x, 6. * d),
+                    p(x + 14. / 64., 6. * d - 1.),
+                    p(x + 15. / 64., 6. * d - 1.),
+                ]),
+                Polygon::new(vec![p(upper, 10. * d), p(-0.3, 1.), p(0.3, 1.)]),
+            ],
+        };
+        check_directions(&scene, p(d, 0.), [clear; 2]);
+        scene.obstacles.extend(
+            [(-1.75, -1.75), (-1.75, 1.5), (1.5, 1.5)].map(|(a, b)| rectangle(a, b, 0.25, 0.25)),
+        );
+        check_directions(&scene, p(d, 0.), [clear; 2]);
+        scene.world_bounds.max.x = 1e6;
+        check_directions(&scene, p(d, 0.), [clear; 2]);
+    }
+}
 
 #[test]
 fn indexed_visibility_keeps_free_edges_and_blocks_sealed_contacts() {
