@@ -39,6 +39,11 @@ mod astar_all_optimal;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod astar_arrows;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod astar_monotone_bucket;
 #[allow(
     dead_code,
