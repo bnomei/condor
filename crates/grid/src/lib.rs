@@ -19,6 +19,7 @@
 //! | One static 4-connected query | [`AStar`] via [`Pathfinder`] |
 //! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
 //! | Many queries over one static grid | [`PreprocessedGridBuilder`] or a domain-specific prepared builder |
+//! | Independent previews of one trip | [`DoorAtlas`] for a fixed door list or [`EditBand`] for arbitrary edits |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
 //! | Multiple agents | [`MapfStarterPlanner`] |
 //!
@@ -75,9 +76,11 @@ mod mapf_target_assignment;
 
 pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};
 pub use algorithms::astar::{AStar, AStarDiagnostics, AStarInspection};
+pub use algorithms::astar_door_atlas::{DoorAtlas, DoorAtlasError};
 pub use algorithms::bfs::Bfs;
 pub use algorithms::bidirectional_bfs::BidirectionalBfs;
 pub use algorithms::dijkstra::Dijkstra;
+pub use algorithms::edit_band::{EditBand, EditBandError, EditBandRoute};
 pub use algorithms::hpa_star::{HPAStarBuilder, PreparedHPAStar};
 pub use algorithms::jps_plus::{JpsPlusBuilder, PreparedJpsPlus};
 pub use algorithms::jump_point_search::{

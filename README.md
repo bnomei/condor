@@ -240,6 +240,45 @@ let result = Dijkstra.search(
 assert!(result.is_found());
 ```
 
+### Preview one trip in a game editor
+
+**Checkout only:** the released `condor-for-games` 0.7.2 does not export
+`DoorAtlas` or `EditBand`. Both take time and memory to prepare, so reuse
+the same instance across proposals and include setup when comparing with
+a fresh search.
+
+Start with `AStar` for a single edit or frequent rebuilds. Try `DoorAtlas`
+when testing many distinct combinations of gates or tolls. If the same few
+combinations recur, caching their routes may be cheaper. Try `EditBand` for
+repeated short edits such as painting a road. Long strokes and openings into
+large disconnected areas can cost more than a fresh search.
+
+Use `condor::{DoorAtlas, EditBand}` with the existing `grid` feature to ask
+“what if?” without committing an edit. Both fix the start and goal, move in
+four directions, and charge for entering each cell after the free start.
+Each call stands alone. Neither accepts a budget nor reports visits.
+
+| | `DoorAtlas` | `EditBand` |
+| --- | --- | --- |
+| Prepare | `DoorAtlas::new(&grid, start, goal, &doors)` owns a snapshot. Rebuild for other cells, endpoints or a different door list. | `EditBand::new(&grid, start, goal)` borrows the base. Drop it before changing the base. |
+| Preview | `atlas.query(&states)` takes one state per door in the original order, even for initially blocked doors. | `band.preview(&writes)` takes absolute `(Point, state)` writes. Last write wins per cell. Omitted cells keep their base state. |
+| Found | An owned `Path` with exactly the steps and `usize` cost of unlimited `AStar`, even on ties. | An `EditBandRoute`: `(u128, Vec<Point>)` with any cheapest route and its full price, even above `usize::MAX`. |
+| `Ok(None)` | Disconnected or no route fits `usize`. | Disconnected only. |
+
+A state is `None` to close or `Some(NonZeroUsize)` to open, reopen or reprice.
+Both constructors check the start, then the goal, for bounds and walkability.
+`DoorAtlasError` distinguishes invalid endpoints, the first out-of-bounds,
+repeated or endpoint door, and a wrong state count. `EditBand::new` returns
+`GridSearchError` for invalid endpoints. On preview, `EditBandError` reports
+the first out-of-bounds write before checking for a final closure of the
+start, then the goal. A rejected preview leaves the next one unaffected.
+
+Try the [courtyard editor](examples/route_previews.rs) from this checkout:
+
+```sh
+cargo run --locked --no-default-features --features grid --example route_previews
+```
+
 ### Exact Polygonal Example
 
 ```rust
@@ -432,8 +471,8 @@ The developer-side `ConsumerSurfaceIndex` and
 solver-portfolio, fixed-goal, moving-goal, partial-path, and fallback capture
 surfaces.
 
-The nine focused caller-owned examples live under
-[`examples/`](examples/README.md): grid and weighted search, preprocessed and
+The caller-owned examples live under
+[`examples/`](examples/README.md): grid and weighted search, route previews, preprocessed and
 any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
 routing, dynamic navmesh updates, and solver selection.
 

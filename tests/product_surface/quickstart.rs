@@ -46,6 +46,45 @@ fn quickstart_suite_smoke() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+#[test]
+fn fixed_trip_previews_keep_distinct_tie_and_price_contracts() -> Result<(), Box<dyn Error>> {
+    use std::num::NonZeroUsize;
+
+    use condor::{DoorAtlas, EditBand, EditBandRoute};
+
+    let mut grid = condor::grid!["..", ".."]?;
+    let [start, east, south, goal] = [0, 1, 2, 3].map(|i| grid.point_from_index(i));
+    let open = NonZeroUsize::new(1);
+    let max = Some(NonZeroUsize::MAX);
+    let tied = AStar.search(&grid, SearchRequest::new(start, goal))?;
+    let atlas: condor_grid::DoorAtlas = DoorAtlas::new(&grid, start, goal, &[south, east])?;
+    grid.set_traversal_cost(goal, 3)?;
+    assert_eq!(atlas.query(&[None, None])?, None);
+    assert_eq!(
+        atlas.query(&[open, None])?.unwrap().steps(),
+        &[start, south, goal]
+    );
+    assert_eq!(atlas.query(&[open, open])?.as_ref(), tied.path());
+    assert_eq!(atlas.query(&[max, None])?, None);
+    let exact = atlas
+        .query(&[NonZeroUsize::new(usize::MAX - 1), None])?
+        .unwrap();
+    assert_eq!(exact.cost(), usize::MAX);
+
+    let mut band: condor_grid::EditBand<'_> = EditBand::new(&grid, start, goal)?;
+    let wide: EditBandRoute = band
+        .preview(&[(east, None), (south, None), (south, max)])?
+        .unwrap();
+    let (price, steps): condor_grid::EditBandRoute = wide;
+    assert_eq!(band.preview(&[(east, None), (south, None)])?, None);
+    let (base_price, base_steps) = band.preview(&[])?.unwrap();
+    assert_eq!(base_price, 4);
+    assert!(base_steps == [start, east, goal] || base_steps == [start, south, goal]);
+    assert_eq!(price, usize::MAX as u128 + 3);
+    assert_eq!(steps, [start, south, goal]);
+    Ok(())
+}
+
 fn quickstart_navmesh() -> (Navmesh, NavmeshQuery) {
     let navmesh = Navmesh::new(
         vec![

@@ -41,5 +41,5 @@ jobs:
       - name: Compile benchmarks
         run: just bench-compile-all
 
-      - name: Verify package dry run
-        run: cargo package
+      - name: Verify grid and facade packages together
+        run: cargo package -p condor-pathfinding-grid -p condor-for-games

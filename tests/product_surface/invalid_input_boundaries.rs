@@ -10,6 +10,63 @@ use condor::{
 };
 
 #[test]
+fn fixed_trip_previews_reject_invalid_input_without_committing_edits() {
+    use condor::{DoorAtlas, DoorAtlasError, EditBand, EditBandError};
+
+    let grid = condor::grid![".#."].unwrap();
+    let [start, door, goal, outside] = [0, 1, 2, 3].map(|x| Point::new(x, 0));
+    let invalid = GridSearchError::InvalidStart { point: door };
+    assert_eq!(
+        DoorAtlas::new(&grid, door, goal, &[outside]).err(),
+        Some(DoorAtlasError::Endpoint(invalid))
+    );
+    assert_eq!(EditBand::new(&grid, door, goal).err(), Some(invalid));
+    for bad in [start, goal, door, outside] {
+        assert_eq!(
+            DoorAtlas::new(&grid, start, goal, &[door, bad]).err(),
+            Some(DoorAtlasError::InvalidDoor(bad))
+        );
+    }
+    let atlas = DoorAtlas::new(&grid, start, goal, &[door]).unwrap();
+    let count: condor_grid::DoorAtlasError = DoorAtlasError::WrongDoorCount;
+    assert_eq!(atlas.query(&[]), Err(count));
+    assert_eq!(
+        atlas.query(&[None, None]),
+        Err(DoorAtlasError::WrongDoorCount)
+    );
+    let open = std::num::NonZeroUsize::new(1);
+    assert_eq!(atlas.query(&[open]).unwrap().unwrap().cost(), 2);
+
+    let mut band = EditBand::new(&grid, start, goal).unwrap();
+    let bounds: condor_grid::EditBandError = EditBandError::Edit(GridEditError::OutOfBounds {
+        point: outside,
+        width: 3,
+        height: 1,
+    });
+    assert_eq!(
+        band.preview(&[(door, open), (start, None), (outside, None)]),
+        Err(bounds)
+    );
+    assert_eq!(
+        band.preview(&[(goal, None), (start, None)]),
+        Err(EditBandError::Endpoint(GridSearchError::InvalidStart {
+            point: start
+        }))
+    );
+    assert_eq!(
+        band.preview(&[(goal, None), (start, None), (start, open)]),
+        Err(EditBandError::Endpoint(GridSearchError::InvalidGoal {
+            point: goal
+        }))
+    );
+    assert_eq!(band.preview(&[]), Ok(None));
+    assert_eq!(
+        band.preview(&[(door, open)]),
+        Ok(Some((2, vec![start, door, goal])))
+    );
+}
+
+#[test]
 fn grid_new_reports_invalid_dimensions_without_panicking() {
     for (width, height, expected) in [
         (0, 1, GridBuildError::ZeroWidth),

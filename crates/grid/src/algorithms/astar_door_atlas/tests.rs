@@ -139,22 +139,22 @@ fn absence_maximum_and_validation() {
     let mut grid = Grid::try_from_rows(["1##21"]).unwrap();
     let [s, a, b, t] = [0, 1, 2, 4].map(|i| grid.point_from_index(i));
     let atlas = DoorAtlas::new(&grid, s, t, &[b, a]).unwrap();
-    assert_eq!(atlas.query(&[None]), Err(AtlasError::WrongDoorCount));
+    assert_eq!(atlas.query(&[None]), Err(DoorAtlasError::WrongDoorCount));
     for door in [s, t, a, Point::new(5, 0)] {
         assert_eq!(
             DoorAtlas::new(&grid, s, t, &[a, door]).err(),
-            Some(AtlasError::InvalidDoor(door))
+            Some(DoorAtlasError::InvalidDoor(door))
         );
     }
     assert_eq!(
         DoorAtlas::new(&grid, a, b, &[]).err(),
-        Some(AtlasError::Endpoint(GridSearchError::InvalidStart {
+        Some(DoorAtlasError::Endpoint(GridSearchError::InvalidStart {
             point: a
         }))
     );
     assert_eq!(
         DoorAtlas::new(&grid, s, b, &[]).err(),
-        Some(AtlasError::Endpoint(GridSearchError::InvalidGoal {
+        Some(DoorAtlasError::Endpoint(GridSearchError::InvalidGoal {
             point: b
         }))
     );

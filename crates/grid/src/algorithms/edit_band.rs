@@ -4,11 +4,6 @@
 //! Bounds through each opened or cheaper cell keep distant edits narrow.
 //! Return any cheapest complete four-way route, never a quote or a partial path.
 //! Positive entry tolls, free start, no budgets, canonical ties or persistent edits.
-//! Next: seed openings straight from the old costs. Opening a large island
-//! still searches ground whose costs did not change. Then measure first answers
-//! and peak memory on recorded editor sessions.
-//! Require a repeatable whole-session win over fresh search and repair on target
-//! devices before promotion. `just test-grid-lib edit_band`, `just test-fast replanning`.
 
 use std::{
     cmp::Reverse,
@@ -25,15 +20,31 @@ use crate::{
 };
 
 type Write = (Point, Option<NonZeroUsize>);
-type Route = (u128, Vec<Point>);
 
-#[derive(Debug, PartialEq)]
-enum Error {
+/// Minimum entry price and owned steps from start through goal, inclusive.
+/// The start is free. The price can exceed `usize::MAX`.
+pub type EditBandRoute = (u128, Vec<Point>);
+
+/// Invalid input to [`EditBand::preview`].
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum EditBandError {
+    /// The first out-of-bounds write, in input order.
+    #[error(transparent)]
     Edit(GridEditError),
+    /// The final writes close the start or goal.
+    #[error(transparent)]
     Endpoint(GridSearchError),
 }
 
-struct EditBand<'a> {
+/// Independent four-way previews of one trip on a borrowed base grid.
+///
+/// Each call reuses scratch space but starts from the same base, even after
+/// an error. Previews take no budget and return no visit counts.
+/// Repeated short edits, such as painting a road, can reuse the prepared
+/// costs. Long write lists can require a fresh search, and opening a large
+/// disconnected region can require exploring it from scratch.
+pub struct EditBand<'a> {
     base: &'a Grid,
     trip: SearchRequest,
     index: Option<Index>,
@@ -53,7 +64,11 @@ const PATIENCE: u32 = 1024;
 const STEPS: usize = usize::BITS as usize;
 
 impl<'a> EditBand<'a> {
-    fn new(base: &'a Grid, start: Point, goal: Point) -> Result<Self, GridSearchError> {
+    /// Borrows the base for a fixed trip. The endpoints need not be connected.
+    ///
+    /// # Errors
+    /// Rejects a blocked or out-of-bounds start, then goal, on the base grid.
+    pub fn new(base: &'a Grid, start: Point, goal: Point) -> Result<Self, GridSearchError> {
         let trip = SearchRequest::new(start, goal);
         validate_request(base, trip)?;
         let index = if start != goal && base.max_assigned_cost() <= LIMIT / base.cell_count() {
@@ -64,14 +79,25 @@ impl<'a> EditBand<'a> {
         Ok(Self { base, trip, index })
     }
 
-    /// Absolute assignments: None closes, Some opens at that price or reprices.
-    /// The last assignment wins. Reject bad proposals before touching scratch.
-    fn preview(&mut self, writes: &[Write]) -> Result<Option<Route>, Error> {
+    /// Previews absolute cell assignments. `None` blocks a cell, `Some(toll)`
+    /// opens or reprices it. The last write per cell wins. Omitted cells keep
+    /// their base state. An empty slice queries the unmodified base.
+    ///
+    /// Returns any cheapest [`EditBandRoute`], even above `usize::MAX`, or
+    /// `Ok(None)` only if disconnected. Ties need not follow [`crate::AStar`].
+    ///
+    /// # Errors
+    /// Rejects the first out-of-bounds write before checking whether the final
+    /// assignments close the start, then the goal.
+    pub fn preview(
+        &mut self,
+        writes: &[(Point, Option<NonZeroUsize>)],
+    ) -> Result<Option<EditBandRoute>, EditBandError> {
         let base = self.base;
         let mut max = base.max_assigned_cost();
         for &(point, toll) in writes {
             if !base.contains(point) {
-                return Err(Error::Edit(GridEditError::OutOfBounds {
+                return Err(EditBandError::Edit(GridEditError::OutOfBounds {
                     point,
                     width: base.width(),
                     height: base.height(),
@@ -82,12 +108,12 @@ impl<'a> EditBand<'a> {
         let SearchRequest { start, goal, .. } = self.trip;
         let closed = |p| matches!(writes.iter().rfind(|w| w.0 == p), Some((_, None)));
         if closed(start) {
-            return Err(Error::Endpoint(GridSearchError::InvalidStart {
+            return Err(EditBandError::Endpoint(GridSearchError::InvalidStart {
                 point: start,
             }));
         }
         if closed(goal) {
-            return Err(Error::Endpoint(GridSearchError::InvalidGoal {
+            return Err(EditBandError::Endpoint(GridSearchError::InvalidGoal {
                 point: goal,
             }));
         }
@@ -110,7 +136,9 @@ impl<'a> EditBand<'a> {
             }
         }
         if max <= usize::MAX / grid.cell_count() {
-            let result = Dijkstra.search(&grid, self.trip).map_err(Error::Endpoint)?;
+            let result = Dijkstra
+                .search(&grid, self.trip)
+                .map_err(EditBandError::Endpoint)?;
             return Ok(result
                 .path()
                 .map(|p| (p.cost() as u128, p.steps().to_vec())));
@@ -121,7 +149,7 @@ impl<'a> EditBand<'a> {
 
 /// A connected trip can exceed Path's usize. Still emit its full witness.
 /// All arrivals at a cell pay the same toll, so the first offer is the least.
-fn wide(grid: &Grid, trip: SearchRequest) -> Option<Route> {
+fn wide(grid: &Grid, trip: SearchRequest) -> Option<EditBandRoute> {
     let [root, goal] = [trip.start, trip.goal].map(|p| grid.index_of(p).unwrap());
     let mut labels = vec![(u128::MAX, UNSEEN); grid.cell_count()];
     labels[root].0 = 0;
@@ -485,7 +513,7 @@ impl Index {
         }
     }
 
-    fn preview(&mut self, base: &Grid, writes: &[Write]) -> Option<Route> {
+    fn preview(&mut self, base: &Grid, writes: &[Write]) -> Option<EditBandRoute> {
         if self.nodes[self.start].cost[1] == UNMET {
             // Edits that touch no connected cell leave the old trip as it is.
             let connected = |cell: usize| self.nodes[cell].connected();

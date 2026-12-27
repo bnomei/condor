@@ -105,7 +105,7 @@ fn check_scratch(band: &EditBand<'_>) {
     }
 }
 
-fn check(band: &mut EditBand<'_>, batch: &[Write]) -> Option<Route> {
+fn check(band: &mut EditBand<'_>, batch: &[Write]) -> Option<EditBandRoute> {
     let trip = band.trip;
     let grid = edited(band.base, batch);
     let result = band.preview(batch).unwrap();
@@ -254,13 +254,15 @@ fn rejected_and_repeated_shortcuts_do_not_change_an_indexed_base() {
         rejected.extend([write(2, 0, usize::MAX), (t, None)]);
         assert_eq!(
             band.preview(&rejected),
-            Err(Error::Endpoint(GridSearchError::InvalidGoal { point: t }))
+            Err(EditBandError::Endpoint(GridSearchError::InvalidGoal {
+                point: t
+            }))
         );
         check_scratch(&band);
         rejected.push(write(5, 1, 1));
         assert_eq!(
             band.preview(&rejected),
-            Err(Error::Edit(GridEditError::OutOfBounds {
+            Err(EditBandError::Edit(GridEditError::OutOfBounds {
                 point: (5, 1).into(),
                 width: 5,
                 height: 2
@@ -285,15 +287,19 @@ fn resets_rejections_and_wide_routes() {
     assert_eq!(check(&mut band, &[]), None);
     assert!(matches!(
         band.preview(&[open, write(3, 0, 1)]),
-        Err(Error::Edit(GridEditError::OutOfBounds { .. }))
+        Err(EditBandError::Edit(GridEditError::OutOfBounds { .. }))
     ));
     assert_eq!(
         band.preview(&[open, (t, None), (s, None)]),
-        Err(Error::Endpoint(GridSearchError::InvalidStart { point: s }))
+        Err(EditBandError::Endpoint(GridSearchError::InvalidStart {
+            point: s
+        }))
     );
     assert_eq!(
         band.preview(&[(t, None)]),
-        Err(Error::Endpoint(GridSearchError::InvalidGoal { point: t }))
+        Err(EditBandError::Endpoint(GridSearchError::InvalidGoal {
+            point: t
+        }))
     );
     assert_eq!(check(&mut band, &[]), None);
     assert!(matches!(

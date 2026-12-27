@@ -26,6 +26,10 @@ pub mod rectangular_symmetry_reduction;
 pub mod subgoal_graph;
 pub mod theta_star;
 
+// Fixed-trip previews expose only their caller types at the crate root.
+pub(crate) mod astar_door_atlas;
+pub(crate) mod edit_band;
+
 // Private, not-ready candidates. They intentionally compile through the
 // ordinary owning family rather than a parallel experiment harness. Their
 // inline `#[cfg(test)]` tests run through `just test-grid-lib <filter>`;
@@ -45,11 +49,6 @@ mod astar_arrow_repair;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod astar_arrows;
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod astar_door_atlas;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
@@ -85,11 +84,6 @@ mod dstar_lite_damage_adaptive_portfolio;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod dstar_lite_exact_integer_core;
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod edit_band;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"

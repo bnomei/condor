@@ -8,6 +8,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 
 - **grid_pathfinding.rs** and **weighted_grid_pathfinding.rs** — basic grid search
 - **preprocessed_grid.rs** — build-once/query-many static grid workflow
+- **[route_previews.rs](route_previews.rs)** — compare a courier's gate settings and proposed map edits with `DoorAtlas` and `EditBand`
 - **any_angle_pathfinding.rs** — any-angle grid search
 - **polygonal_pathfinding.rs** and **fixed_source_polygonal.rs** — exact and repeated polygonal queries
 - **navmesh_pathfinding.rs** — exact online and prepared navmesh routing with Polyanya
@@ -23,6 +24,14 @@ Development and infrastructure tools (capture, seed, analysis, evaluation) have 
 ## Running Examples
 
 Each example can be run independently. Refer to the repository's main README for build and execution instructions.
+
+`route_previews` uses exports from this checkout that are absent from the
+0.7.2 release. Both previews take time and memory to prepare. The example
+reuses them across proposals and needs only `grid`:
+
+```sh
+cargo run --locked --no-default-features --features grid --example route_previews
+```
 
 ## Contributing Examples
 

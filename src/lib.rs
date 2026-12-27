@@ -25,8 +25,8 @@
 //! | Discrete grid | [`Grid`], [`SearchRequest`], [`Pathfinder`] | Cell-based static, any-angle, prepared, replanning, and MAPF work |
 //! | Continuous free space | [`PolygonScene`], [`PolygonSearchRequest`], [`PolygonPathfinder`] | Uses world-coordinate [`Point2`] values and Euclidean polyline paths |
 //! | Navmesh | [`Navmesh`], [`NavmeshPathfinder`], [`PreparedNavmeshBuilder`] | Reuses the continuous `Point2` / polygon-path vocabulary over convex cells and portals |
-//! | Shared outcome | [`SearchOutcome`] | Each lane distinguishes invalid requests (`Err`) from computed found/no-path outcomes with stats |
-//! | Search budget | [`SearchBudget`] on each request/query | Optional `max_expansions` / `max_duration`; default unlimited; exhaustion is `Err`, not no-path |
+//! | Shared outcome | [`SearchOutcome`] | Online searches distinguish invalid requests (`Err`) from computed found/no-path outcomes with stats |
+//! | Search budget | [`SearchBudget`] on online requests | Optional `max_expansions` / `max_duration`; default unlimited; exhaustion is `Err`, not no-path |
 //!
 //! The grid and continuous/navmesh lanes deliberately use their own request and
 //! path types. Choose the model that matches the caller's world representation;
@@ -36,7 +36,7 @@
 //!
 //! | Feature | Surface |
 //! | --- | --- |
-//! | `grid` | Grids, static search, any-angle, preprocessed grids, MAPF, replanning |
+//! | `grid` | Grids, static search, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
 //! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
@@ -90,6 +90,37 @@
 //!
 //! assert!(result.is_found());
 //! ```
+//!
+//! ## Preview a fixed four-way trip (`grid`)
+//!
+//! These previews are available in this checkout, not in the released
+//! `condor-for-games` 0.7.2. Preparation takes time and memory. Reuse the
+//! prepared instance across proposals for the same trip.
+//!
+//! Choose [`DoorAtlas`] for an owned snapshot and a complete list of door
+//! states in construction order. It matches unlimited [`AStar`] steps and
+//! `usize` cost exactly, including ties and absence on overflow. Choose
+//! [`EditBand`] for independent absolute writes on a borrowed base. The last
+//! write per cell wins, and any cheapest owned route with a `u128` cost is
+//! valid. Neither preview takes a budget or reports visits.
+//!
+//! ```
+//! use condor::{DoorAtlas, EditBand, Point};
+//! use std::num::NonZeroUsize;
+//!
+//! let base = condor::grid![".#."]?;
+//! let [start, gate, goal] = [0, 1, 2].map(|x| Point::new(x, 0));
+//! let atlas = DoorAtlas::new(&base, start, goal, &[gate])?;
+//! let mut band = EditBand::new(&base, start, goal)?;
+//! let toll = Some(NonZeroUsize::MAX);
+//! assert_eq!(atlas.query(&[toll])?, None);
+//! assert_eq!(band.preview(&[(gate, toll)])?,
+//!            Some((usize::MAX as u128 + 1, vec![start, gate, goal])));
+//! assert_eq!(band.preview(&[])?, None);
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! ## Online search budgets
 //!
 //! Cap expansions or wall-clock time on any online search request:
 //!
@@ -230,6 +261,8 @@ pub use condor_grid::flow_field::{
 pub use condor_grid::mapf::*;
 #[cfg(feature = "grid")]
 pub use condor_grid::replanning::*;
+#[cfg(feature = "grid")]
+pub use condor_grid::{DoorAtlas, DoorAtlasError, EditBand, EditBandError, EditBandRoute};
 #[cfg(feature = "polygonal")]
 pub use continuous::{
     PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchError, PolygonSearchResult,

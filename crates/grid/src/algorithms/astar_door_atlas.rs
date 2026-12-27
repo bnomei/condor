@@ -1,11 +1,9 @@
-//! Private candidate: one fixed four-way trip with independently priced doors.
+//! `static-weighted-grid/astar-door-atlas`: one trip with independently priced doors.
 //!
 //! Rebuild after changing the endpoints, any other cell or the door list. Each
 //! preview supplies all door tolls in list order. It returns unlimited Manhattan
 //! A*'s owned path and price or absence, never search statistics or a budget
-//! decision. Before promotion require continued `just test-grid-lib astar_door_atlas`
-//! parity and setup-inclusive gains over memoization and repair on real editor
-//! traces, including cold frames and peak memory. Family: grid_preprocessing.
+//! decision.
 
 use std::{
     cmp::Reverse, collections::BinaryHeap, hint::select_unpredictable, num::NonZeroUsize,
@@ -15,7 +13,13 @@ use std::{
 use super::{UNSEEN, jps_cardinal::manhattan_distance};
 use crate::{Cell, Grid, GridSearchError, Path, Point, SearchRequest, search::validate_request};
 
-pub(super) struct DoorAtlas {
+/// Independent four-way previews for one trip and an ordered list of doors.
+///
+/// The atlas owns its snapshot. Rebuild it to change the endpoints, the door
+/// list or any other cell. Queries take no budget and return no visit counts.
+/// Reuse it across many distinct door configurations. If only a few states
+/// recur, caching their [`crate::AStar`] results can cost less than preparation.
+pub struct DoorAtlas {
     start: Point,
     goal: Point,
     // Padded cells per row.
@@ -25,10 +29,18 @@ pub(super) struct DoorAtlas {
     incoming: Vec<Tree>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub(super) enum AtlasError {
+/// Invalid input to [`DoorAtlas::new`] or [`DoorAtlas::query`].
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum DoorAtlasError {
+    /// A trip endpoint is blocked or outside the grid.
+    #[error(transparent)]
     Endpoint(GridSearchError),
+    /// A door is outside the grid, repeated or at an endpoint.
+    #[error("invalid door at {0:?}")]
     InvalidDoor(Point),
+    /// The query did not supply exactly one state per door.
+    #[error("expected one state per door in the original order")]
     WrongDoorCount,
 }
 
@@ -90,15 +102,19 @@ struct Arrival {
 }
 
 impl DoorAtlas {
-    pub const CANDIDATE_ID: &str = "static-weighted-grid/astar-door-atlas";
-
-    pub(super) fn new(
+    /// Snapshots a trip. Doors may initially be open or blocked.
+    ///
+    /// # Errors
+    /// Checks that the start, then goal, are in bounds and open, then rejects
+    /// the first out-of-bounds, duplicate or endpoint door in list order.
+    pub fn new(
         grid: &Grid,
         start: Point,
         goal: Point,
         doors: &[Point],
-    ) -> Result<Self, AtlasError> {
-        validate_request(grid, SearchRequest::new(start, goal)).map_err(AtlasError::Endpoint)?;
+    ) -> Result<Self, DoorAtlasError> {
+        validate_request(grid, SearchRequest::new(start, goal))
+            .map_err(DoorAtlasError::Endpoint)?;
         let incoming = survey(grid, start, goal, doors)?;
         Ok(Self {
             start,
@@ -109,11 +125,20 @@ impl DoorAtlas {
         })
     }
 
-    /// None closes a door, including a previously open one. No edit history.
-    pub(super) fn query(&self, doors: &[Option<NonZeroUsize>]) -> Result<Option<Path>, AtlasError> {
+    /// Supplies every door in construction order. `None` closes it; `Some(toll)`
+    /// opens or reprices it. Neither the original door state nor earlier calls apply.
+    ///
+    /// Returns the exact owned steps (including ties) and `usize` price of
+    /// unlimited [`crate::AStar`] on that grid. The start is free. `Ok(None)`
+    /// means disconnected or every route costs more than `usize::MAX`.
+    ///
+    /// # Errors
+    /// Returns [`DoorAtlasError::WrongDoorCount`] for a short or long list,
+    /// even when start and goal coincide.
+    pub fn query(&self, doors: &[Option<NonZeroUsize>]) -> Result<Option<Path>, DoorAtlasError> {
         let n = self.incoming.len();
         if doors.len() != n - 2 {
-            return Err(AtlasError::WrongDoorCount);
+            return Err(DoorAtlasError::WrongDoorCount);
         }
         if self.start == self.goal {
             return Ok(Some(Path::from_steps(vec![self.start]).unwrap()));
@@ -451,7 +476,7 @@ fn survey(
     start: Point,
     goal: Point,
     doors: &[Point],
-) -> Result<Vec<Tree>, AtlasError> {
+) -> Result<Vec<Tree>, DoorAtlasError> {
     let stride = grid.width() + 1;
     let pad = |p: Point| p.y * stride + p.x;
     let mut marks = vec![0u8; stride * grid.height()];
@@ -460,7 +485,7 @@ fn survey(
     terminals.push(start);
     for &door in doors {
         if !grid.contains(door) || door == goal || marks[pad(door)] != 0 {
-            return Err(AtlasError::InvalidDoor(door));
+            return Err(DoorAtlasError::InvalidDoor(door));
         }
         marks[pad(door)] = 1;
         terminals.push(door);

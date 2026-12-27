@@ -107,6 +107,10 @@ name = "preprocessed_grid"
 required-features = ["full"]
 
 [[example]]
+name = "route_previews"
+required-features = ["grid"]
+
+[[example]]
 name = "any_angle_pathfinding"
 required-features = ["full"]
 
