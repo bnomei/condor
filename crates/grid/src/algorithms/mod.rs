@@ -64,6 +64,11 @@ mod astar_monotone_bucket;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod astar_visit_streams;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod bidirectional_bit_parallel_wavefront;
 #[allow(
     dead_code,
