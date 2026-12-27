@@ -2,7 +2,11 @@
 //! Count live Manhattan A* visits, not heap traffic or time. Rebuild for any
 //! other edit. A declined quote requires a real search, never a negative answer.
 
-use std::{cmp::Reverse, collections::BinaryHeap, num::NonZeroUsize};
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, VecDeque},
+    num::NonZeroUsize,
+};
 
 use super::{UNSEEN, jps_cardinal::manhattan_distance};
 use crate::{
@@ -22,202 +26,449 @@ pub(super) enum Invalid {
     Door(Point),
 }
 
-struct Index {
-    sources: [Stream; 2],
+enum Index {
+    Narrow(Table<u32>),
+    Wide(Table<usize>),
+}
+
+struct Table<W> {
+    sources: [Stream<W>; 2],
     overlap: Wavelet,
-    arrival: Option<Offer>, // nominal unit door, as a leaf of the first field
+    arrival: Option<(usize, W)>, // estimate and word of a nominal unit door
     door_h: usize,
     max_toll: usize,
 }
 
+// A settled cell and its word: the seed that opened its run at one estimate,
+// then the tied moves since. While searching, `word` holds the distance to the
+// goal, afterwards the word's preorder rank. The low bit marks a seed.
 #[derive(Clone, Copy)]
-struct Offer {
-    f: usize,
-    word: usize,
-    cell: usize,
+struct Offer<W> {
+    word: W,
+    cell: W,
 }
 
-struct Stream {
-    order: Vec<Offer>,
-    position: Vec<usize>,
+// One search in the order it settles, up to the goal: no reply looks further.
+struct Stream<W> {
+    order: Vec<Offer<W>>,
+    levels: Vec<(usize, usize)>, // rising estimates, each with its first offer
+    position: Vec<W>,            // by cell, no entries at all for an unused stream
 }
 
-// Preorder ranks are shared across both searches. Only the goalward unit
-// moves extend a word, so a physical prefix has at most two children.
-struct Node {
-    cell: usize,
-    children: [usize; 2],
+// Two streams settle each cell at most twice, so doubled ranks and seed flags
+// stay below four per cell. So do the queued seeds, one per cell and side.
+fn fits_narrow(cells: usize) -> bool {
+    cells <= u32::MAX as usize / 4
 }
 
-impl Node {
-    fn new(cell: usize) -> Self {
+// Table entries for cells, positions and words. A pair compares both at once.
+trait Word: Copy + Ord {
+    const NONE: Self;
+    type Pair: Copy + Ord;
+    fn pack(value: usize) -> Self;
+    fn get(self) -> usize;
+    fn pair(self, cell: Self) -> Self::Pair;
+    fn split(pair: Self::Pair) -> (usize, usize);
+}
+
+impl Word for u32 {
+    const NONE: Self = u32::MAX;
+    type Pair = u64;
+    fn pack(value: usize) -> Self {
+        value as u32
+    }
+    fn get(self) -> usize {
+        self as usize
+    }
+    fn pair(self, cell: Self) -> u64 {
+        u64::from(self) << 32 | u64::from(cell)
+    }
+    fn split(pair: u64) -> (usize, usize) {
+        ((pair >> 32) as usize, pair as u32 as usize)
+    }
+}
+
+impl Word for usize {
+    const NONE: Self = usize::MAX;
+    type Pair = (usize, usize);
+    fn pack(value: usize) -> Self {
+        value
+    }
+    fn get(self) -> usize {
+        self
+    }
+    fn pair(self, cell: Self) -> (usize, usize) {
+        (self, cell)
+    }
+    fn split(pair: (usize, usize)) -> (usize, usize) {
+        pair
+    }
+}
+
+// Seeds of later levels. Nearly all are a few steps ahead, so chain them by
+// estimate in a ring and keep a heap for the rest.
+struct Seeds<W: Word> {
+    heads: [W; 64],
+    filed: u64, // a bit per nonempty chain
+    links: Vec<Link<W>>,
+    spare: W,
+    far: BinaryHeap<Reverse<(usize, W::Pair)>>,
+}
+
+struct Link<W> {
+    h: W,
+    cell: W,
+    next: W,
+}
+
+impl<W: Word> Seeds<W> {
+    fn new() -> Self {
         Self {
-            cell,
-            children: [UNSEEN; 2],
+            heads: [W::NONE; 64],
+            filed: 0,
+            links: Vec::new(),
+            spare: W::NONE,
+            far: BinaryHeap::new(),
         }
     }
 
-    fn extend(nodes: &mut Vec<Self>, parent: usize, cell: usize) -> usize {
-        let [a, b] = nodes[parent].children;
-        for child in [a, b] {
-            if child != UNSEEN && nodes[child].cell == cell {
-                return child;
+    // `next` lies above the open level `f`.
+    fn push(&mut self, f: usize, next: usize, h: usize, cell: usize) {
+        let (h, cell) = (W::pack(h), W::pack(cell));
+        if next - f >= 64 {
+            self.far.push(Reverse((next, h.pair(cell))));
+            return;
+        }
+        let slot = next % 64;
+        let link = Link {
+            h,
+            cell,
+            next: self.heads[slot],
+        };
+        if self.spare == W::NONE {
+            self.heads[slot] = W::pack(self.links.len());
+            self.links.push(link);
+        } else {
+            let at = self.spare.get();
+            self.heads[slot] = self.spare;
+            self.spare = self.links[at].next;
+            self.links[at] = link;
+        }
+        self.filed |= 1 << slot;
+    }
+
+    // Move the seeds that still hold the next level's estimate into `level`,
+    // the closest last.
+    fn open(&mut self, f: usize, best: &[usize], level: &mut Vec<W::Pair>) -> Option<usize> {
+        let near = (self.filed != 0).then(|| {
+            let ahead = self.filed.rotate_right((f % 64) as u32);
+            f + ahead.trailing_zeros() as usize
+        });
+        let far = self.far.peek().map(|&Reverse((next, _))| next);
+        let next = near.into_iter().chain(far).min()?;
+        let mut add = |seed: W::Pair| {
+            if best[W::split(seed).1] == next {
+                level.push(seed);
+            }
+        };
+        if near == Some(next) {
+            let slot = next % 64;
+            let mut at = std::mem::replace(&mut self.heads[slot], W::NONE);
+            self.filed ^= 1 << slot;
+            while at != W::NONE {
+                let link = &mut self.links[at.get()];
+                add(link.h.pair(link.cell));
+                let after = std::mem::replace(&mut link.next, self.spare);
+                self.spare = std::mem::replace(&mut at, after);
             }
         }
-        let new = nodes.len();
-        debug_assert_eq!(b, UNSEEN);
-        nodes[parent].children = if a == UNSEEN || cell < nodes[a].cell {
-            [new, a]
-        } else {
-            [a, new]
-        };
-        nodes.push(Self::new(cell));
-        new
-    }
-
-    fn ranks(nodes: &[Self], grid: &Grid, goal: Point) -> Vec<usize> {
-        let mut stack: Vec<_> = (0..grid.cell_count()).collect();
-        stack.sort_unstable_by_key(|&v| {
-            Reverse((manhattan_distance(grid.point_from_index(v), goal), v))
-        });
-        let mut ranks = vec![0; nodes.len()];
-        let mut next = 0;
-        while let Some(node) = stack.pop() {
-            ranks[node] = next;
-            next += 1;
-            stack.extend(
-                nodes[node]
-                    .children
-                    .into_iter()
-                    .rev()
-                    .filter(|&v| v != UNSEEN),
-            );
+        while let Some(&Reverse((estimate, seed))) = self.far.peek()
+            && estimate == next
+        {
+            self.far.pop();
+            add(seed);
         }
-        ranks
+        level.sort_unstable_by(|a, b| b.cmp(a));
+        Some(next)
     }
 }
 
-impl Stream {
-    // Rooted at start or door, always aiming at the actual goal. Don't
-    // expand the goal or pass another terminal. Never pay to re-enter start.
+impl<W: Word> Stream<W> {
+    const UNUSED: Self = Self {
+        order: Vec::new(),
+        levels: Vec::new(),
+        position: Vec::new(),
+    };
+
+    fn at(&self, cell: usize) -> Option<usize> {
+        let &position = self.position.get(cell)?;
+        (position != W::NONE).then_some(position.get())
+    }
+
+    fn start(&self, level: usize) -> usize {
+        self.levels
+            .get(level)
+            .map_or(self.order.len(), |&(_, start)| start)
+    }
+
+    fn estimate(&self, position: usize) -> usize {
+        let after = |&(_, start): &(usize, usize)| start <= position;
+        self.levels[self.levels.partition_point(after) - 1].0
+    }
+
+    // Rooted at start or door, always aiming at the actual goal, with the door
+    // open for one. Don't pass another terminal. Never pay to re-enter start.
+    // Leave out estimates above `limit`.
     fn build(
         grid: &Grid,
         trip: SearchRequest,
         door: usize,
         root: usize,
-        nodes: &mut Vec<Node>,
-    ) -> (Self, Option<Offer>) {
-        let h = manhattan_distance(grid.point_from_index(root), trip.goal);
-        let mut heap = BinaryHeap::from([Reverse((h, h, root, UNSEEN))]);
-        let mut best = vec![UNSEEN; grid.cell_count()];
-        best[root] = h;
+        mut limit: usize,
+        best: &mut [usize],
+    ) -> Self {
+        let start = grid.index_of(trip.start).unwrap();
+        let (cells, costs) = (grid.cells(), grid.traversal_costs());
+        let (w, goal) = (grid.width(), trip.goal);
+        let mut f = manhattan_distance(grid.point_from_index(root), goal);
+        best.fill(UNSEEN);
+        best[root] = f;
         let mut stream = Self {
             order: Vec::new(),
-            position: vec![UNSEEN; grid.cell_count()],
+            levels: vec![(f, 0)],
+            position: vec![W::NONE; grid.cell_count()],
         };
-        let mut arrival = None;
-        while let Some(Reverse((f, h, cell, parent))) = heap.pop() {
-            if f != best[cell] {
+        // A tied child is closer than all waiting peers, so a level is a
+        // preorder walk. Only the seeds of later levels need sorting.
+        let mut run = vec![(root, f, true)];
+        let mut level = Vec::new();
+        let mut seeds = Seeds::<W>::new();
+        loop {
+            let (cell, h, seed) = if let Some(child) = run.pop() {
+                child
+            } else if let Some(seed) = level.pop() {
+                let (h, cell) = W::split(seed);
+                (cell, h, true)
+            } else if let Some(next) = seeds.open(f, best, &mut level) {
+                f = next;
+                if !level.is_empty() {
+                    stream.levels.push((f, stream.order.len()));
+                }
                 continue;
-            }
-            let word = if parent == UNSEEN {
-                cell
             } else {
-                Node::extend(nodes, parent, cell)
+                break;
             };
-            let offer = Offer { f, word, cell };
-            if cell == door && cell != root {
-                arrival = Some(offer);
-                continue;
-            }
-            stream.position[cell] = stream.order.len();
+            let offer = Offer {
+                word: W::pack(h << 1 | usize::from(seed)),
+                cell: W::pack(cell),
+            };
+            stream.position[cell] = W::pack(stream.order.len());
             stream.order.push(offer);
             if h == 0 {
+                break;
+            }
+            if cell == door && cell != root {
                 continue;
             }
-            grid.for_each_neighbor4(grid.point_from_index(cell), |p, v| {
-                if p == trip.start || v == root {
-                    return;
+            let (x, y) = (cell % w, cell / w);
+            // Descending, to walk tied children in index order.
+            for (inside, v, closer) in [
+                (cell + w < cells.len(), cell + w, y < goal.y),
+                (x + 1 < w, cell + 1, x < goal.x),
+                (x > 0, cell.wrapping_sub(1), x > goal.x),
+                (y > 0, cell.wrapping_sub(w), y > goal.y),
+            ] {
+                if !inside || v == start || v == root {
+                    continue;
                 }
-                let distance = manhattan_distance(p, trip.goal);
-                let next = f - h + grid.traversal_costs()[v] + distance;
-                if next < best[v] {
+                let toll = if v == door {
+                    1
+                } else if cells[v] == Cell::Open {
+                    costs[v]
+                } else {
+                    continue;
+                };
+                let distance = if closer { h - 1 } else { h + 1 };
+                let next = f - h + toll + distance;
+                if next < best[v] && next <= limit {
                     best[v] = next;
-                    heap.push(Reverse((
-                        next,
-                        distance,
-                        v,
-                        if f == next { word } else { UNSEEN },
-                    )));
+                    if distance == 0 {
+                        // It now settles before any later offer this dear.
+                        limit = next - 1;
+                    }
+                    if next == f {
+                        run.push((v, distance, false));
+                    } else {
+                        seeds.push(f, next, distance, v);
+                    }
                 }
-            });
+            }
         }
-        (stream, arrival)
+        stream.order.shrink_to_fit();
+        stream.levels.shrink_to_fit();
+        stream
     }
+}
+
+// Rank the words of both streams together. Seeds go by distance, then index.
+// Each stream lists the words of one seed in preorder, so merge the two lists:
+// the closer head is still inside a branch that the other has left or skipped,
+// and equally close heads are siblings, in index order, or the same word.
+fn rank<W: Word>(sources: &mut [Stream<W>; 2], grid: &Grid, goal: Point, chain: &mut [usize]) {
+    chain.fill(UNSEEN);
+    for x in sources.iter().flat_map(|s| &s.order) {
+        if x.word.get() & 1 == 1 {
+            chain[x.cell.get()] = 0;
+        }
+    }
+    let mut heads = vec![UNSEEN; grid.width() + grid.height()];
+    for (y, row) in chain.chunks_exact_mut(grid.width()).enumerate().rev() {
+        for (x, link) in row.iter_mut().enumerate().rev() {
+            if *link == 0 {
+                let head = &mut heads[manhattan_distance(Point::new(x, y), goal)];
+                *link = std::mem::replace(head, y * grid.width() + x);
+            }
+        }
+    }
+    let end = W::NONE.pair(W::NONE);
+    let mut next = 0;
+    for mut seed in heads {
+        while seed != UNSEEN {
+            let mut at = [0, 1].map(|i| {
+                let s = &sources[i];
+                s.at(seed).filter(|&p| s.order[p].word.get() & 1 == 1)
+            });
+            let mut low = 1;
+            loop {
+                let keys = [0, 1].map(|i| {
+                    at[i]
+                        .and_then(|p| sources[i].order.get(p))
+                        .filter(|x| x.word.get() & 1 == low)
+                        .map_or(end, |x| x.word.pair(x.cell))
+                });
+                let least = keys[0].min(keys[1]);
+                if least == end {
+                    break;
+                }
+                for i in 0..2 {
+                    if keys[i] == least
+                        && let Some(p) = &mut at[i]
+                    {
+                        sources[i].order[*p].word = W::pack(next << 1 | low);
+                        *p += 1;
+                    }
+                }
+                next += 1;
+                low = 0;
+            }
+            seed = chain[seed];
+        }
+    }
+}
+
+// The first search stopped at the goal with the door unsettled. Would it have
+// got there? Any cell it offered will do, but not through the goal. Head back
+// for the start and put off every step away from it.
+fn connects(grid: &Grid, trip: SearchRequest, door: Point, best: &mut [usize]) -> bool {
+    let mut open = VecDeque::from([door]);
+    let mut met = best[grid.index_of(door).unwrap()] != UNSEEN;
+    while !met && let Some(at) = open.pop_front() {
+        let distance = manhattan_distance(at, trip.start);
+        grid.for_each_neighbor4(at, |p, v| {
+            if p == trip.goal || best[v] == 0 {
+                return;
+            }
+            met |= best[v] != UNSEEN;
+            best[v] = 0;
+            if manhattan_distance(p, trip.start) < distance {
+                open.push_front(p);
+            } else {
+                open.push_back(p);
+            }
+        });
+    }
+    met
 }
 
 // At each bit, stable-partition by that bit and keep packed prefix ranks.
-// Values are second-stream positions in first-stream order, missing = len(B).
-struct Wavelet(Vec<Level>);
-
-struct Level {
-    zeros: usize,
-    words: Vec<(usize, usize)>, // ones before this word, then the bits
-}
-
-impl Level {
-    fn ones(&self, end: usize) -> usize {
-        let bits = usize::BITS as usize;
-        let (before, word) = self.words[end / bits];
-        before + (word & ((1 << (end % bits)) - 1)).count_ones() as usize
-    }
+// Values are B's positions in the order of A, the shorter, missing = len(B).
+struct Wavelet {
+    swapped: bool, // the second stream is shorter and comes first here
+    stride: usize,
+    zeros: Vec<usize>,          // one count per level, from the highest bit
+    words: Vec<(usize, usize)>, // per level, ones before this word, then the bits
 }
 
 impl Wavelet {
-    fn new(a: &Stream, b: &Stream) -> Self {
+    fn new<W: Word>([mut a, mut b]: [&Stream<W>; 2]) -> Self {
         let bits = usize::BITS as usize;
-        let m = b.order.len();
-        let mut values: Vec<_> = a.order.iter().map(|x| b.position[x.cell].min(m)).collect();
-        let mut levels = Vec::new();
-        for bit in (0..usize::BITS - m.leading_zeros()).rev() {
-            let mut words = vec![(0, 0usize); values.len() / bits + 1];
-            let mut low = Vec::new();
-            let mut high = Vec::new();
-            for (i, &value) in values.iter().enumerate() {
-                if i % bits == 0 {
-                    words[i / bits].0 = high.len();
-                }
-                if value >> bit & 1 == 0 {
-                    low.push(value);
-                } else {
-                    words[i / bits].1 |= 1 << (i % bits);
-                    high.push(value);
-                }
-            }
-            if values.len().is_multiple_of(bits) {
-                words.last_mut().unwrap().0 = high.len();
-            }
-            levels.push(Level {
-                zeros: low.len(),
-                words,
-            });
-            low.extend(high);
-            values = low;
+        let swapped = a.order.len() > b.order.len() && !b.order.is_empty();
+        if swapped {
+            std::mem::swap(&mut a, &mut b);
         }
-        Self(levels)
+        let (len, m) = (a.order.len(), b.order.len());
+        let mut values = Vec::with_capacity(len);
+        values.extend(
+            a.order
+                .iter()
+                .map(|x| W::pack(b.at(x.cell.get()).unwrap_or(m))),
+        );
+        let mut high = vec![W::NONE; len];
+        let depth = (usize::BITS - m.leading_zeros()) as usize;
+        let mut zeros = Vec::with_capacity(depth);
+        let stride = len / bits + 1;
+        let mut words = vec![(0, 0); depth * stride];
+        for (level, words) in words.chunks_exact_mut(stride).enumerate() {
+            let bit = depth - 1 - level;
+            let (mut low, mut ones) = (0, 0);
+            for (w, word) in words.iter_mut().enumerate() {
+                word.0 = ones;
+                for i in w * bits..len.min((w + 1) * bits) {
+                    // Keep the lows in place, they never overtake `i`.
+                    let value: W = values[i];
+                    let one = value.get() >> bit & 1;
+                    word.1 |= one << (i % bits);
+                    values[low] = value;
+                    high[ones] = value;
+                    low += 1 - one;
+                    ones += one;
+                }
+            }
+            values[low..].copy_from_slice(&high[..ones]);
+            zeros.push(low);
+        }
+        Self {
+            swapped,
+            stride,
+            zeros,
+            words,
+        }
     }
 
-    fn distinct(&self, [a, b]: [usize; 2]) -> usize {
+    fn distinct(&self, [mut a, mut b]: [usize; 2]) -> usize {
+        if a == 0 || b == 0 {
+            return a + b;
+        }
+        if self.swapped {
+            std::mem::swap(&mut a, &mut b);
+        }
+        let bits = usize::BITS as usize;
         let (mut left, mut right, mut common) = (0, a, 0);
-        for (bit, level) in self.0.iter().rev().enumerate().rev() {
-            let (l, r) = (level.ones(left), level.ones(right));
-            if b >> bit & 1 == 0 {
+        let depth = self.zeros.len();
+        for (level, &zeros) in self.zeros.iter().enumerate() {
+            let words = &self.words[level * self.stride..];
+            let ones = |end: usize| {
+                let (before, word) = words[end / bits];
+                before + (word & ((1 << (end % bits)) - 1)).count_ones() as usize
+            };
+            let (l, r) = (ones(left), ones(right));
+            if b >> (depth - 1 - level) & 1 == 0 {
                 left -= l;
                 right -= r;
             } else {
                 common += (right - left) - (r - l);
-                left = level.zeros + l;
-                right = level.zeros + r;
+                left = zeros + l;
+                right = zeros + r;
             }
         }
         a + (b - common)
@@ -225,6 +476,16 @@ impl Wavelet {
 }
 
 impl Index {
+    fn build(grid: &Grid, trip: SearchRequest, door: Point) -> Option<Self> {
+        if fits_narrow(grid.cell_count()) {
+            Table::build(grid, trip, door).map(Self::Narrow)
+        } else {
+            Table::build(grid, trip, door).map(Self::Wide)
+        }
+    }
+}
+
+impl<W: Word> Table<W> {
     fn build(grid: &Grid, trip: SearchRequest, door: Point) -> Option<Self> {
         let s = grid.index_of(trip.start)?;
         let d = grid.index_of(door)?;
@@ -242,44 +503,119 @@ impl Index {
         if max_toll == 0 {
             return None;
         }
-        let mut open = grid.clone();
-        open.set_cell(door, Cell::Open).unwrap();
-        open.set_traversal_cost(door, 1).unwrap();
-        let mut nodes: Vec<_> = (0..grid.cell_count()).map(Node::new).collect();
-        let (a, mut arrival) = Stream::build(&open, trip, d, s, &mut nodes);
-        let (b, _) = Stream::build(&open, trip, d, d, &mut nodes);
-        let ranks = Node::ranks(&nodes, grid, trip.goal);
+        let door_h = manhattan_distance(door, trip.goal);
+        let g = grid.index_of(trip.goal)?;
+        let mut best = vec![UNSEEN; grid.cell_count()];
+        let a = Stream::<W>::build(grid, trip, d, s, UNSEEN, &mut best);
+        let (door_at, goal_at) = (a.at(d), a.at(g));
+        let mut connected = door_at.is_some();
+        let b = if let Some(at) = door_at {
+            // The least offer through the door already costs its arrival.
+            let limit = goal_at.map_or(UNSEEN, |end| a.estimate(end) - a.estimate(at) + door_h);
+            Stream::build(grid, trip, d, d, limit, &mut best)
+        } else {
+            // Every offer through the door would follow the goal, or there is
+            // none. The arithmetic guard still needs to know which.
+            connected = s != g && goal_at.is_some() && connects(grid, trip, door, &mut best);
+            Stream::UNUSED
+        };
         let mut sources = [a, b];
-        for entry in sources
-            .iter_mut()
-            .flat_map(|s| &mut s.order)
-            .chain(&mut arrival)
-        {
-            entry.word = ranks[entry.word];
+        if sources[1].order.is_empty() {
+            for (x, word) in sources[0].order.iter_mut().zip(0..) {
+                x.word = W::pack(word << 1 | x.word.get() & 1);
+            }
+        } else {
+            rank(&mut sources, grid, trip.goal, &mut best);
         }
-        let overlap = Wavelet::new(&sources[0], &sources[1]);
+        drop(best);
+        // Take the nominal arrival out of the first stream, where it is a leaf.
+        let mut arrival = connected.then_some((door_h + 1, W::NONE));
+        if let Some(at) = door_at {
+            let a = &mut sources[0];
+            arrival = Some((a.estimate(at), a.order.remove(at).word));
+            a.position[d] = W::NONE;
+            for (i, x) in a.order.iter().enumerate().skip(at) {
+                a.position[x.cell.get()] = W::pack(i);
+            }
+            for (_, start) in &mut a.levels {
+                *start -= usize::from(*start > at);
+            }
+        }
+        let overlap = Wavelet::new(sources.each_ref());
         Some(Self {
             sources,
             overlap,
             arrival,
-            door_h: manhattan_distance(door, trip.goal),
+            door_h,
             max_toll,
         })
     }
 }
 
-// (estimate, shared word rank, optional continuation rank). A nominal
+// The point of the other offer if it is next to `at`, the point of `offer`.
+fn beside<W: Word>(at: Point, offer: Offer<W>, other: Offer<W>, width: usize) -> Option<Point> {
+    let (x, y) = (at.x, at.y);
+    let (cell, other) = (offer.cell.get(), other.cell.get());
+    if other + 1 == cell && x > 0 {
+        Some(Point::new(x - 1, y))
+    } else if cell + 1 == other && x + 1 < width {
+        Some(Point::new(x + 1, y))
+    } else if other + width == cell {
+        Some(Point::new(x, y - 1))
+    } else if cell + width == other {
+        Some(Point::new(x, y + 1))
+    } else {
+        None
+    }
+}
+
+// (estimate, shared word, optional continuation word). A nominal
 // arrival is a leaf: no first-stream word can continue through that door.
-type Key = (usize, usize, usize);
+type Key<W> = (usize, W, W);
+
+// A level on the way back through one stream, cut to the live offers.
+struct Cursor {
+    level: usize,
+    f: usize,
+    start: usize,
+    end: usize,
+}
+
+impl Cursor {
+    // Go down to the last level at `f` or below. Zero stands for none.
+    fn lower(&mut self, levels: &[(usize, usize)], shift: usize, f: usize) {
+        while self.f > f {
+            self.end = self.start;
+            (self.f, self.start) = (0, 0);
+            if self.level > 0 {
+                self.level -= 1;
+                let (estimate, start) = levels[self.level];
+                (self.f, self.start) = (estimate + shift, start);
+            } else {
+                self.end = 0;
+            }
+        }
+    }
+}
 
 pub(super) struct Quote<'a> {
     session: &'a VisitStreams,
-    index: &'a Index,
-    shift: Option<usize>,
-    splice: Option<usize>,
-    ends: [usize; 2],
+    view: View<'a>,
     pub(super) visits: usize,
     pub(super) cost: Option<usize>,
+}
+
+enum View<'a> {
+    Narrow(Live<'a, u32>),
+    Wide(Live<'a, usize>),
+}
+
+// The live part of both streams at one price.
+struct Live<'a, W> {
+    index: &'a Table<W>,
+    shift: Option<usize>,
+    splice: Option<W>,
+    ends: [usize; 2],
 }
 
 impl VisitStreams {
@@ -316,95 +652,60 @@ impl VisitStreams {
     /// None declines arithmetic outside the certificate. A quoted miss is
     /// Some with cost None, and might itself exhaust an expansion budget.
     pub(super) fn quote(&self) -> Option<Quote<'_>> {
-        let index = self.index.as_ref()?;
-        let mut q = Quote {
-            session: self,
+        match self.index.as_ref()? {
+            Index::Narrow(index) => self.view(index, View::Narrow),
+            Index::Wide(index) => self.view(index, View::Wide),
+        }
+    }
+
+    fn view<'a, W: Word>(
+        &'a self,
+        index: &'a Table<W>,
+        wrap: fn(Live<'a, W>) -> View<'a>,
+    ) -> Option<Quote<'a>> {
+        let mut live = Live {
             index,
             shift: None,
             splice: None,
             ends: [0, 0],
-            visits: 0,
-            cost: None,
         };
-        if !self.grid.is_reachable(self.trip.start, self.trip.goal) {
-            return Some(q);
-        }
-        q.ends[0] = index.sources[0].order.len();
-        if let (Some(arrival), Some(price)) = (index.arrival, self.grid.traversal_cost(self.door)) {
-            if price > index.max_toll {
-                return None;
+        let mut cost = None;
+        if self.grid.is_reachable(self.trip.start, self.trip.goal) {
+            live.ends[0] = index.sources[0].order.len();
+            if let (Some((f, word)), Some(price)) =
+                (index.arrival, self.grid.traversal_cost(self.door))
+            {
+                if price > index.max_toll {
+                    return None;
+                }
+                live.ends[1] = index.sources[1].order.len();
+                live.shift = Some(f - index.door_h - 1 + price);
+                live.splice = (price == 1).then_some(word);
             }
-            q.ends[1] = index.sources[1].order.len();
-            q.shift = Some(arrival.f - index.door_h - 1 + price);
-            q.splice = (price == 1).then_some(arrival.word);
+            if let Some(key) = live.physical(self.grid.index_of(self.trip.goal).unwrap()) {
+                cost = Some(key.0);
+                live.ends = live.prefixes(key);
+            }
         }
-        if let Some(key) = q.physical(self.grid.index_of(self.trip.goal).unwrap()) {
-            q.cost = Some(key.0);
-            q.ends = q.prefixes(key);
-        }
-        q.visits = index.overlap.distinct(q.ends);
-        Some(q)
+        Some(Quote {
+            session: self,
+            visits: index.overlap.distinct(live.ends),
+            cost,
+            view: wrap(live),
+        })
     }
 }
 
 impl Quote<'_> {
-    fn key(&self, source: usize, x: Offer) -> Key {
-        if source == 0 {
-            return (x.f, x.word, 0);
-        }
-        let f = x.f + self.shift.unwrap();
-        if x.f == self.index.door_h
-            && let Some(word) = self.splice
-        {
-            (f, word, x.word)
-        } else {
-            (f, x.word, 0)
-        }
-    }
-
-    fn physical(&self, v: usize) -> Option<Key> {
-        self.index
-            .sources
-            .iter()
-            .enumerate()
-            .filter_map(|(i, s)| {
-                let pos = s.position[v];
-                (pos < self.ends[i]).then(|| self.key(i, s.order[pos]))
-            })
-            .min()
-    }
-
-    fn prefixes(&self, bound: Key) -> [usize; 2] {
-        std::array::from_fn(|i| {
-            self.index.sources[i].order[..self.ends[i]]
-                .partition_point(|&x| self.key(i, x) <= bound)
-        })
-    }
-
-    /// One-based live rank. Even equality can mean a late duplicate; find
-    /// the *least* successful key. Halve the longer remaining interval.
+    /// One-based live rank.
     pub(super) fn select(&self, rank: usize) -> Option<usize> {
         if rank == 0 || rank > self.visits {
             return None;
         }
-        let mut lo = [0, 0];
-        let mut hi = self.ends;
-        let mut answer = None;
-        while lo != hi {
-            let i = usize::from(hi[1] - lo[1] > hi[0] - lo[0]);
-            let mid = lo[i] + (hi[i] - lo[i]) / 2;
-            let pivot = self.index.sources[i].order[mid];
-            let key = self.key(i, pivot);
-            if self.index.overlap.distinct(self.prefixes(key)) >= rank {
-                if answer.is_none_or(|(old, _)| key < old) {
-                    answer = Some((key, pivot.cell));
-                }
-                hi[i] = mid;
-            } else {
-                lo[i] = mid + 1;
-            }
+        match &self.view {
+            View::Narrow(live) => live.select(rank),
+            View::Wide(live) => live.select(rank),
         }
-        answer.map(|(_, v)| v)
     }
 
     pub(super) fn exhausted(&self, cap: usize) -> bool {
@@ -412,8 +713,7 @@ impl Quote<'_> {
         stop < self.visits || (stop == self.visits && self.cost.is_none())
     }
 
-    /// Optional owned output. A strict step forgets the prefix, so select
-    /// the first tight physical parent, not an arbitrary winning source.
+    /// Optional owned output.
     pub(super) fn result(&self, cap: Option<usize>) -> SearchResult {
         if let Some(limit) = cap
             && self.exhausted(limit)
@@ -426,30 +726,170 @@ impl Quote<'_> {
         let Some(cost) = self.cost else {
             return search::not_found(self.visits);
         };
-        let grid = &self.session.grid;
-        let trip = self.session.trip;
-        let mut steps = vec![trip.goal];
+        let VisitStreams { grid, trip, .. } = self.session;
+        let path = match &self.view {
+            View::Narrow(live) => live.path(grid, *trip, cost),
+            View::Wide(live) => live.path(grid, *trip, cost),
+        };
+        search::found(path, self.visits)
+    }
+}
+
+impl<W: Word> Live<'_, W> {
+    // The words that break a tie at local estimate `f`.
+    fn words(&self, source: usize, f: usize, x: Offer<W>) -> (W, W) {
+        match self.splice {
+            Some(word) if source == 1 && f == self.index.door_h => (word, x.word),
+            _ => (x.word, W::pack(0)),
+        }
+    }
+
+    fn shift(&self, source: usize) -> usize {
+        if source == 0 { 0 } else { self.shift.unwrap() }
+    }
+
+    fn key(&self, source: usize, position: usize) -> Key<W> {
+        let stream = &self.index.sources[source];
+        let f = stream.estimate(position);
+        let (word, next) = self.words(source, f, stream.order[position]);
+        (f + self.shift(source), word, next)
+    }
+
+    fn physical(&self, v: usize) -> Option<Key<W>> {
+        self.index
+            .sources
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| {
+                let pos = s.at(v)?;
+                (pos < self.ends[i]).then(|| self.key(i, pos))
+            })
+            .min()
+    }
+
+    fn prefix(&self, source: usize, (f, word, next): Key<W>) -> usize {
+        let s = &self.index.sources[source];
+        let end = self.ends[source];
+        if end == 0 || f < self.shift(source) {
+            return 0;
+        }
+        let f = f - self.shift(source);
+        let level = s.levels.partition_point(|&(estimate, _)| estimate < f);
+        let start = s.start(level).min(end);
+        if s.levels
+            .get(level)
+            .is_none_or(|&(estimate, _)| estimate > f)
+        {
+            return start;
+        }
+        let tied = &s.order[start..s.start(level + 1).min(end)];
+        start + tied.partition_point(|&x| self.words(source, f, x) <= (word, next))
+    }
+
+    fn prefixes(&self, bound: Key<W>) -> [usize; 2] {
+        [0, 1].map(|i| self.prefix(i, bound))
+    }
+
+    // Even equality can mean a late duplicate; find the *least* successful
+    // key. Halve the longer remaining interval.
+    fn select(&self, rank: usize) -> Option<usize> {
+        if self.ends[1] == 0 {
+            return Some(self.index.sources[0].order[rank - 1].cell.get());
+        }
+        let mut lo = [0, 0];
+        let mut hi = self.ends;
+        let mut answer = None;
+        while lo != hi {
+            let i = usize::from(hi[1] - lo[1] > hi[0] - lo[0]);
+            let mid = lo[i] + (hi[i] - lo[i]) / 2;
+            let key = self.key(i, mid);
+            let mut ends = [mid + 1; 2];
+            ends[1 - i] = self.prefix(1 - i, key);
+            if self.index.overlap.distinct(ends) >= rank {
+                if answer.is_none_or(|(old, _)| key < old) {
+                    answer = Some((key, self.index.sources[i].order[mid].cell));
+                }
+                hi[i] = mid;
+            } else {
+                lo[i] = mid + 1;
+            }
+        }
+        answer.map(|(_, v)| v.get())
+    }
+
+    // A strict step forgets the prefix, so select the first tight physical
+    // parent, not an arbitrary winning source.
+    fn path(&self, grid: &Grid, trip: SearchRequest, cost: usize) -> Path {
+        let mut steps = Vec::with_capacity(manhattan_distance(trip.start, trip.goal) + 1);
+        steps.push(trip.goal);
         let mut at = trip.goal;
         let mut g = cost;
+        let shifts = [0, self.shift.unwrap_or(0)];
+        // Estimates never rise on the way back, so neither do the levels.
+        let mut cursors = [0, 1].map(|i| {
+            let live = self.ends[i];
+            let before = |&(_, start): &(usize, usize)| start < live;
+            Cursor {
+                level: self.index.sources[i].levels.partition_point(before),
+                f: UNSEEN,
+                start: live,
+                end: live,
+            }
+        });
+        let mut h = 0;
+        let mut offer: Option<(usize, usize)> = None;
         while at != trip.start {
             g -= grid.traversal_cost(at).unwrap();
+            // The word of a tied child names its parent, usually the offer just
+            // before it. Any other offer there is no farther than the child.
+            if let Some((i, position)) = offer
+                && let order = &self.index.sources[i].order
+                && let Some(&[before, x]) = order.get(position.wrapping_sub(1)..=position)
+                && x.word.get() & 1 == 0
+                && let Some(p) = beside(at, x, before, grid.width())
+                && manhattan_distance(p, trip.goal) == h + 1
+            {
+                h += 1;
+                at = p;
+                offer = Some((i, position - 1));
+                steps.push(at);
+                continue;
+            }
             let mut parent = None;
-            grid.for_each_neighbor4(at, |p, v| {
-                if let Some(key) = self.physical(v)
-                    && key.0 - manhattan_distance(p, trip.goal) == g
-                    && parent.is_none_or(|(old, _)| key < old)
-                {
-                    parent = Some((key, p));
+            for (i, s) in self.index.sources.iter().enumerate() {
+                // A tight parent is one step farther or closer.
+                let cursor = &mut cursors[i];
+                cursor.lower(&s.levels, shifts[i], g + h + 1);
+                if cursor.end == 0 || cursor.f + 1 < g + h {
+                    continue;
                 }
-            });
-            at = parent.expect("a live tight predecessor").1;
+                let &mut Cursor { f, start, end, .. } = cursor;
+                grid.for_each_neighbor4(at, |p, v| {
+                    let position = s.position[v].get();
+                    if position >= end {
+                        return;
+                    }
+                    let f = if position >= start {
+                        f
+                    } else {
+                        s.estimate(position) + shifts[i]
+                    };
+                    if g + manhattan_distance(p, trip.goal) == f {
+                        let key = (f, self.words(i, f - shifts[i], s.order[position]));
+                        if parent.is_none_or(|(old, _)| key < old) {
+                            parent = Some((key, p));
+                            offer = Some((i, position));
+                        }
+                    }
+                });
+            }
+            let ((f, _), p) = parent.expect("a live tight predecessor");
+            h = f - g;
+            at = p;
             steps.push(at);
         }
         steps.reverse();
-        search::found(
-            Path::from_steps_with_cost(steps, cost).unwrap(),
-            self.visits,
-        )
+        Path::from_steps_with_cost(steps, cost).unwrap()
     }
 }
 
@@ -500,6 +940,62 @@ mod tests {
             for cap in [0, visits, visits + 1] {
                 let request = trip.with_budget(SearchBudget::max_expansions(cap));
                 assert_eq!(q.result(Some(cap)), AStar.search(preview.grid(), request));
+            }
+        }
+    }
+
+    #[test]
+    fn wide_tables_take_over_past_the_narrow_limit_with_the_same_replies() {
+        let limit = (1 << 30) - 1;
+        assert!(fits_narrow(limit) && !fits_narrow(limit + 1));
+        // Every entry stays clear of the sentinel up to there.
+        let entry = u32::pack(4 * limit - 1);
+        assert_eq!(entry.get(), 4 * limit - 1);
+        assert!(entry < u32::NONE);
+        assert_eq!(
+            u32::split(entry.pair(entry)),
+            (4 * limit - 1, 4 * limit - 1)
+        );
+
+        let grid = Grid::try_from_rows(["112#", "1131", "2111"]).unwrap();
+        let (start, goal, door) = (Point::new(0, 0), Point::new(3, 2), Point::new(1, 1));
+        let mut narrow = VisitStreams::new(grid.clone(), start, goal, door).unwrap();
+        assert!(matches!(narrow.index, Some(Index::Narrow(_))));
+        let mut wide = VisitStreams::new(grid, start, goal, door).unwrap();
+        wide.index = Table::build(&wide.grid, wide.trip, door).map(Index::Wide);
+        for price in [1, 2, 0, 5, usize::MAX, 1] {
+            narrow.edit(NonZeroUsize::new(price));
+            wide.edit(NonZeroUsize::new(price));
+            let (a, b) = (narrow.quote(), wide.quote());
+            assert_eq!(a.is_some(), price != usize::MAX);
+            assert_eq!(a.is_some(), b.is_some());
+            if let (Some(a), Some(b)) = (a, b) {
+                assert_eq!(a.result(None), AStar.search(narrow.grid(), narrow.trip));
+                assert_eq!(a.result(None), b.result(None));
+                for rank in 0..=a.visits + 1 {
+                    assert_eq!(a.select(rank), b.select(rank));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_door_beyond_the_goal_keeps_its_arithmetic_guard() {
+        // Search never expands the goal, so it reaches the door in the second
+        // grid only, after the goal and without any effect on it.
+        for (rows, guarded) in [(["1111", "###1"], false), (["1111", "1111"], true)] {
+            let grid = Grid::try_from_rows(rows).unwrap();
+            let trip = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+            let bound = usize::MAX - grid.cell_count() - 2 * if guarded { 6 } else { 3 };
+            let mut preview =
+                VisitStreams::new(grid, trip.start, trip.goal, Point::new(3, 1)).unwrap();
+            for price in [1, bound, bound + 1, usize::MAX] {
+                preview.edit(NonZeroUsize::new(price));
+                let quote = preview.quote();
+                assert_eq!(quote.is_none(), guarded && price > bound);
+                if let Some(q) = quote {
+                    assert_eq!(q.result(None), AStar.search(preview.grid(), trip));
+                }
             }
         }
     }
