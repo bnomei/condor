@@ -139,6 +139,11 @@ mod shortest_path_count;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod terrain_skeleton;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod weighted_bidirectional_radix_dijkstra;
 #[allow(
     dead_code,
