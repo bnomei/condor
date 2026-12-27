@@ -47,7 +47,7 @@ enum RouteClasses<'a> {
 }
 
 impl<'a> RouteClasses<'a> {
-    const CANDIDATE_ID: &str = "static-weighted-grid/distinct-cheapest-route-classes";
+    const CANDIDATE_ID: &'static str = "static-weighted-grid/distinct-cheapest-route-classes";
 
     fn build(grid: &'a Grid, goal: Point) -> Result<Self, GridSearchError> {
         if !grid.is_walkable(goal) {

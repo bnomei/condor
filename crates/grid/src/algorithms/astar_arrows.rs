@@ -955,7 +955,7 @@ impl<W: Word> Ties<W> {
         let slot = |a: usize, b: usize| ((a + b) / 8) & mask;
         let mut known = None;
         while anchors[a] != anchors[b] {
-            if (a + b) % 8 == 0 {
+            if (a + b).is_multiple_of(8) {
                 let (winner, loser) = self.settled[slot(a, b)];
                 let (winner, loser) = (winner.get(), loser.get());
                 if (winner, loser) == (a, b) || (loser, winner) == (a, b) {

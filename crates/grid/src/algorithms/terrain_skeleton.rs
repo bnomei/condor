@@ -178,7 +178,7 @@ fn window(grid: &Grid, start: Point, goal: Point) -> Option<[Range<usize>; 2]> {
 }
 
 impl<'a> TerrainSkeleton<'a> {
-    pub const CANDIDATE_ID: &str = "grid-preprocessing/terrain-skeleton";
+    pub const CANDIDATE_ID: &'static str = "grid-preprocessing/terrain-skeleton";
 
     pub(super) fn new(grid: &'a Grid) -> Self {
         Self {

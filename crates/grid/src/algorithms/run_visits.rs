@@ -157,7 +157,7 @@ fn count(row: &[usize], x: usize) -> usize {
 }
 
 impl<'g> RunVisits<'g> {
-    pub const CANDIDATE_ID: &str = "static-weighted-grid/run-visits";
+    pub const CANDIDATE_ID: &'static str = "static-weighted-grid/run-visits";
 
     pub(super) fn new(grid: &'g Grid) -> Self {
         Self {
