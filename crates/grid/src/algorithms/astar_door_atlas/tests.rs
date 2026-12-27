@@ -66,33 +66,29 @@ fn eight_drawbridges() {
             .iter()
             .map(|&p| grid.index_of(p).unwrap())
             .collect();
-        if mask == 0x53 {
-            println!(
-                "bridges open={mask:08b} cost={} courier={ids:?}",
-                answer.cost()
-            );
-        }
         assert!(routes.insert(ids));
     }
-    println!(
-        "drawbridges: {} distinct cost-48 routes, one atlas",
-        routes.len()
-    );
     for tolls in [[1, 3, 0, 7, 1, 4, 2, 1], [4, 1, 1, 0, 1, 2, 1, 0]] {
         let prices = tolls.map(NonZeroUsize::new);
         edit(&mut grid, &doors, &prices);
         let answer = atlas.query(&prices).unwrap().unwrap();
         assert_eq!(live(&grid, trip).unwrap().path(), Some(&answer));
-        let crossed: Vec<_> = doors
-            .iter()
-            .enumerate()
-            .filter_map(|(i, p)| answer.steps().contains(p).then_some(i))
-            .collect();
-        println!(
-            "tolls={tolls:?} bridges taken={crossed:?} cost={}",
-            answer.cost()
-        );
     }
+}
+
+#[test]
+fn door_order_preserves_wide_totals_and_list_ties() {
+    // Rank the coordinates without allocating the entire row. The last two
+    // totals are 2^BITS + 17 and 2^BITS + 49, so clamping loses the winner.
+    let far = (1usize << (usize::BITS - 5)) + 16;
+    let doors: Vec<_> = (0..32)
+        .chain([far, far + 1])
+        .map(|x| Point::new(x, 0))
+        .collect();
+    let open: Vec<_> = (0..doors.len()).collect();
+    let farthest = |open: &[usize]| farthest_door(&reaches(&doors, open), open);
+    assert_eq!(farthest(&open), 33);
+    assert_eq!(farthest(&[33, 32]), 0);
 }
 
 #[test]
@@ -134,9 +130,7 @@ fn leg_and_merge_ties() {
                 .search(&grid, SearchRequest::new(p(s), doors[0]))
                 .unwrap();
             assert_eq!(wrong.path().unwrap().steps()[1], p(2));
-            println!("leg-goal A* starts 1,2; true goal starts 1,4");
         }
-        println!("{rows} {expected:?} cost={}", route.cost());
     }
 }
 
@@ -189,7 +183,6 @@ fn absence_maximum_and_validation() {
                 .unwrap(),
             got
         );
-        println!("adjacent doors={pair:?} total={expected:?}");
     }
 }
 
@@ -232,10 +225,6 @@ fn long_cheap_approaches_to_a_costly_join() {
             result.as_ref().map(Path::cost),
             expected.map(|_| price + 67)
         );
-        println!(
-            "gantry charge={price}, arm={expected:?}, total={:?}",
-            result.as_ref().map(Path::cost)
-        );
     }
 }
 
@@ -249,7 +238,6 @@ fn output_includes_the_entire_approach() {
         let route = atlas.query(&prices).unwrap().unwrap();
         assert_eq!(route.len(), 19 + tail);
         assert_eq!(live(&grid, trip).unwrap().path(), Some(&route));
-        println!("tail={tail} points={} cost={}", route.len(), route.cost());
     }
 }
 
@@ -274,9 +262,67 @@ fn same_route_different_budgets() {
         } else {
             assert!(matches!(capped, Err(GridSearchError::BudgetExhausted(_))));
         }
-        println!(
-            "{tolls:?} same cost-{} route, live visits={visits}, cap4={capped:?}",
-            route.cost()
-        );
     }
+}
+
+#[test]
+fn random_boards_match_fresh_search() {
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let mut draw = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 24) as usize % n
+    };
+    let (mut crossings, mut detours, mut misses) = (0, 0, 0);
+    for board in 0..1200 {
+        // From open ground, where most legs tie, to rubble. Tolls reach the 64
+        // queue lanes, 16 bits and the maximum.
+        let (w, h, rubble) = (1 + draw(16), 1 + draw(16), draw(4));
+        let top = [1, 1, 2, 3, 9, 63, 64, 65, 70_000, usize::MAX][board % 10];
+        let mut grid = Grid::new(w, h).unwrap();
+        for i in 0..w * h {
+            let p = grid.point_from_index(i);
+            if draw(3) == 0 {
+                let toll = top - draw(top.min(4));
+                grid.set_traversal_cost(p, toll).unwrap();
+            }
+            if draw(12) < rubble {
+                grid.set_cell(p, Cell::Blocked).unwrap();
+            }
+        }
+        // Up to two walls that only doors pass, and doors in the open.
+        let mut doors = Vec::new();
+        for _ in 0..draw(3) {
+            let wall = draw(w);
+            for y in 0..h {
+                grid.set_cell(Point::new(wall, y), Cell::Blocked).unwrap();
+            }
+            doors.extend([0; 3].map(|_| Point::new(wall, draw(h))));
+        }
+        doors.extend((0..draw(4)).map(|_| Point::new(draw(w), draw(h))));
+        let [s, t] = [0; 2].map(|_| Point::new(draw(w), draw(h)));
+        doors.sort_unstable();
+        doors.dedup();
+        doors.retain(|&p| p != s && p != t);
+        for p in [s, t] {
+            grid.set_cell(p, Cell::Open).unwrap();
+        }
+        let atlas = DoorAtlas::new(&grid, s, t, &doors).unwrap();
+        for _ in 0..8 {
+            let prices: Vec<_> = (doors.iter())
+                .map(|_| NonZeroUsize::new([0, 1, 1, 2, 3, top][draw(6)]))
+                .collect();
+            edit(&mut grid, &doors, &prices);
+            let route = atlas.query(&prices).unwrap();
+            let fresh = AStar.search(&grid, SearchRequest::new(s, t)).unwrap();
+            assert_eq!(fresh.path(), route.as_ref(), "board {board} {prices:?}");
+            match route.map(|route| doors.iter().any(|d| route.steps().contains(d))) {
+                Some(true) => crossings += 1,
+                Some(false) => detours += usize::from(!doors.is_empty()),
+                None => misses += 1,
+            }
+        }
+    }
+    assert!(crossings.min(detours).min(misses) > 1000);
 }
