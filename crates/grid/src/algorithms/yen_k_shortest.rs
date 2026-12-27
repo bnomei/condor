@@ -9,7 +9,9 @@
 //! established weighted cost model (sum of entered-cell `traversal_cost`),
 //! deterministic under cost ties, and the first path always equals the
 //! Dijkstra optimum. Standard invalid/found/no-path outcome; a shared
-//! [`BudgetWatch`] spans all inner searches.
+//! [`BudgetWatch`] spans all inner searches. A fork whose root and bans have not
+//! changed keeps its answer, so its earlier visits are counted against the budget
+//! and in the statistics again without repeating the search.
 //!
 //! **Evidence and promotion:** ordinary `grid_core` route
 //! (`just test-fast grid_core`, `just clippy-target grid_core`). Not a
@@ -23,8 +25,10 @@
 use std::{
     cmp::Ordering,
     collections::{BTreeSet, BinaryHeap},
+    ops::Range,
 };
 
+use super::bfs::Parent;
 use crate::{
     grid::Grid,
     path::Path,
@@ -77,67 +81,89 @@ impl YenKShortest {
             ));
         }
 
-        let watch = BudgetWatch::start(request.budget);
-        let mut visited_nodes = 0usize;
-        let no_bans = Bans::none(grid.cell_count());
-
-        let Some(first) = shortest_with_bans(
-            grid,
-            start_index,
-            goal_index,
-            &no_bans,
-            &watch,
-            &mut visited_nodes,
-        )?
-        else {
-            return Ok(SearchOutcome::no_path(SearchStats { visited_nodes }));
+        let mut search = SpurSearch::new(grid, goal_index, BudgetWatch::start(request.budget));
+        let Some(cost) = search.run(start_index, &[])? else {
+            return Ok(SearchOutcome::no_path(SearchStats {
+                visited_nodes: search.visited_nodes,
+            }));
         };
+        let mut route = RankedPath {
+            cost,
+            nodes: Vec::new(),
+        };
+        search.write_route(&[start_index], &mut route.nodes);
 
-        let mut accepted: Vec<RankedPath> = vec![first];
+        let mut accepted: Vec<RankedPath> = vec![route.clone()];
         let mut candidates: BTreeSet<RankedPath> = BTreeSet::new();
+        // Visits at every fork of each accepted path but the last.
+        let mut fork_visits: Vec<Vec<usize>> = Vec::new();
+        let mut banned_next = Vec::new();
 
         while accepted.len() < self.k {
-            let previous = accepted.last().expect("at least the first path exists");
-
-            for spur_position in 0..previous.nodes.len() - 1 {
-                let root = &previous.nodes[..=spur_position];
-                let mut bans = Bans::none(grid.cell_count());
-
-                for path in &accepted {
-                    if path.nodes.len() > spur_position + 1 && path.nodes[..=spur_position] == *root
-                    {
-                        bans.edges
-                            .insert((path.nodes[spur_position], path.nodes[spur_position + 1]));
-                    }
+            let (previous, earlier) = accepted.split_last().expect("at least the first path");
+            let nodes = previous.nodes.as_slice();
+            let mut visits = vec![0; nodes.len() - 1];
+            // Cells shared with the closest earlier paths, and where those go next.
+            let mut shared = 0;
+            for (path, path_visits) in earlier.iter().zip(&fork_visits) {
+                let common = path.nodes.iter().zip(nodes);
+                let common = common.take_while(|(a, b)| a == b).count();
+                // Later paths overwrite these with the latest visits from each root.
+                visits[..common].copy_from_slice(&path_visits[..common]);
+                if common > shared {
+                    shared = common;
+                    banned_next.clear();
                 }
-                for &node in &root[..spur_position] {
-                    bans.nodes[node] = true;
-                }
-
-                let spur_start = root[spur_position];
-                let Some(spur) = shortest_with_bans(
-                    grid,
-                    spur_start,
-                    goal_index,
-                    &bans,
-                    &watch,
-                    &mut visited_nodes,
-                )?
-                else {
-                    continue;
-                };
-
-                let Some(cost) = segment_cost(grid, root).checked_add(spur.cost) else {
-                    continue;
-                };
-                let mut nodes = root.to_vec();
-                nodes.extend_from_slice(&spur.nodes[1..]);
-                let candidate = RankedPath { cost, nodes };
-
-                if !accepted.contains(&candidate) {
-                    candidates.insert(candidate);
+                if common == shared {
+                    banned_next.push(path.nodes[common]);
                 }
             }
+
+            // Forks before the last shared cell have the same root and bans as in
+            // their latest search, whose route was already considered. Charge the
+            // same visits without searching again.
+            let first_new = shared.saturating_sub(1);
+            for &count in &visits[..first_new] {
+                search.charge(count)?;
+            }
+            search.set_root(&nodes[..first_new], Parent::Root);
+            let mut root_cost = segment_cost(grid, &nodes[..=first_new]);
+
+            // No more candidates than this can still be accepted.
+            let wanted = self.k - accepted.len();
+            for fork in first_new..nodes.len() - 1 {
+                if fork > first_new {
+                    root_cost += segment_cost(grid, &nodes[fork - 1..=fork]);
+                    // No earlier path shares this root.
+                    banned_next.clear();
+                }
+                banned_next.push(nodes[fork + 1]);
+
+                let before = search.visited_nodes;
+                let spur_cost = search.run(nodes[fork], &banned_next)?;
+                visits[fork] = search.visited_nodes - before;
+                let Some(cost) = spur_cost.and_then(|spur| root_cost.checked_add(spur)) else {
+                    continue;
+                };
+
+                // Every accepted path with this root has its next step banned, so
+                // the route is new. Copy it only when it can still be accepted.
+                let worst = candidates.last().filter(|_| candidates.len() == wanted);
+                if worst.is_some_and(|worst| cost > worst.cost) {
+                    continue;
+                }
+                route.cost = cost;
+                search.write_route(&nodes[..=fork], &mut route.nodes);
+                if worst.is_none() {
+                    candidates.insert(route.clone());
+                } else if worst.is_some_and(|worst| route < *worst) {
+                    let worst = candidates.pop_last().expect("the set is full");
+                    candidates.insert(std::mem::replace(&mut route, worst));
+                }
+            }
+            search.set_root(&nodes[..nodes.len() - 1], Parent::Unseen);
+            banned_next.clear();
+            fork_visits.push(visits);
 
             let Some(next_best) = candidates.pop_first() else {
                 break;
@@ -145,6 +171,9 @@ impl YenKShortest {
             accepted.push(next_best);
         }
 
+        // Release the search storage before building the answer.
+        let visited_nodes = search.visited_nodes;
+        drop((search, fork_visits, route));
         let paths = accepted
             .into_iter()
             .map(|ranked| {
@@ -169,113 +198,161 @@ struct RankedPath {
     nodes: Vec<usize>,
 }
 
-/// Banned nodes and directed edges for one spur search.
-struct Bans {
-    nodes: Vec<bool>,
-    edges: BTreeSet<(usize, usize)>,
-}
-
-impl Bans {
-    fn none(cell_count: usize) -> Self {
-        Self {
-            nodes: vec![false; cell_count],
-            edges: BTreeSet::new(),
-        }
-    }
-}
-
 /// Sum of entered-cell costs along `nodes` (the first node costs nothing).
 fn segment_cost(grid: &Grid, nodes: &[usize]) -> usize {
     nodes[1..]
         .iter()
         .map(|&index| {
-            grid.traversal_cost(grid.point_from_index(index))
+            grid.traversal_cost_at_index(index)
                 .expect("path nodes are walkable")
         })
         .sum()
 }
 
-/// Dijkstra from `start_index` to `goal_index` honoring `bans`.
-fn shortest_with_bans(
-    grid: &Grid,
-    start_index: usize,
-    goal_index: usize,
-    bans: &Bans,
-    watch: &BudgetWatch,
-    visited_nodes: &mut usize,
-) -> Result<Option<RankedPath>, GridSearchError> {
-    if bans.nodes[start_index] || bans.nodes[goal_index] {
-        return Ok(None);
+/// Dijkstra searches to one goal that share storage, a budget and a visit count.
+struct SpurSearch<'a> {
+    grid: &'a Grid,
+    goal: usize,
+    watch: BudgetWatch,
+    visited_nodes: usize,
+    /// `Root` cells are on the root path, which no spur may enter.
+    parents: Vec<Parent>,
+    /// Bounds the cells the latest search expanded. It marked at most one row more.
+    expanded: Range<usize>,
+    frontier: BinaryHeap<FrontierEntry>,
+}
+
+impl<'a> SpurSearch<'a> {
+    fn new(grid: &'a Grid, goal: usize, watch: BudgetWatch) -> Self {
+        Self {
+            grid,
+            goal,
+            watch,
+            visited_nodes: 0,
+            parents: vec![Parent::Unseen; grid.cell_count()],
+            expanded: 0..0,
+            frontier: BinaryHeap::new(),
+        }
     }
 
-    let mut frontier = BinaryHeap::from([FrontierEntry {
-        cost_so_far: 0,
-        index: start_index,
-    }]);
-    let mut best_costs: Vec<Option<usize>> = vec![None; grid.cell_count()];
-    let mut parents: Vec<Option<usize>> = vec![None; grid.cell_count()];
-    best_costs[start_index] = Some(0);
+    fn visit(&mut self) -> Result<(), GridSearchError> {
+        self.visited_nodes += 1;
+        self.watch
+            .check(self.visited_nodes)
+            .map_err(crate::search::budget_error)
+    }
 
-    while let Some(entry) = frontier.pop() {
-        if best_costs[entry.index] != Some(entry.cost_so_far) {
-            continue;
+    /// A reused fork must still stop at the same visit as a fresh search.
+    /// In particular, a deadline can expire even when the counter wraps to zero.
+    fn charge(&mut self, visits: usize) -> Result<(), GridSearchError> {
+        if self.watch.is_unlimited() {
+            self.visited_nodes += visits;
+        } else {
+            for _ in 0..visits {
+                self.visit()?;
+            }
         }
+        Ok(())
+    }
 
-        *visited_nodes += 1;
-        if let Err(reason) = watch.check(*visited_nodes) {
-            return Err(crate::search::budget_error(reason));
+    /// Marks the cells before the next fork, or releases them after a round.
+    fn set_root(&mut self, nodes: &[usize], mark: Parent) {
+        for &index in nodes {
+            self.parents[index] = mark;
         }
+    }
 
-        if entry.index == goal_index {
-            break;
+    /// Adds `start` to the root and returns the least cost from there to the
+    /// goal, avoiding the root and a first step to `banned_next`.
+    fn run(
+        &mut self,
+        start: usize,
+        banned_next: &[usize],
+    ) -> Result<Option<usize>, GridSearchError> {
+        // Forget the latest search but keep the root and known walls.
+        let width = self.grid.width();
+        let from = self.expanded.start.saturating_sub(width);
+        let to = self.parents.len().min(self.expanded.end + width);
+        for parent in &mut self.parents[from..to] {
+            if !matches!(parent, Parent::Root | Parent::Blocked) {
+                *parent = Parent::Unseen;
+            }
         }
+        self.expanded = start..start + 1;
+        self.parents[start] = Parent::Root;
+        self.frontier.clear();
 
-        let current = grid.point_from_index(entry.index);
-        for neighbor in grid.neighbors4(current) {
-            let neighbor_index = grid
-                .index_of(neighbor)
-                .expect("walkable neighbors must exist inside the grid");
-            if bans.nodes[neighbor_index] || bans.edges.contains(&(entry.index, neighbor_index)) {
-                continue;
+        let mut entry = FrontierEntry {
+            cost_so_far: 0,
+            index: start,
+        };
+        loop {
+            self.visit()?;
+            let FrontierEntry { cost_so_far, index } = entry;
+            if index == self.goal {
+                return Ok(Some(cost_so_far));
             }
 
-            let edge_cost = grid
-                .traversal_cost(neighbor)
-                .expect("walkable neighbors must have a traversal cost");
-            let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
-                continue;
+            self.expanded.start = self.expanded.start.min(index);
+            self.expanded.end = self.expanded.end.max(index + 1);
+
+            // All steps into a cell cost the same, so the first cell to reach it
+            // in visit order is its cheapest parent and wins every tie.
+            let mut reach = |next: usize, parent: Parent| {
+                if self.parents.get(next) != Some(&Parent::Unseen)
+                    || (index == start && banned_next.contains(&next))
+                {
+                    return;
+                }
+                let Some(step) = self.grid.traversal_cost_at_index(next) else {
+                    self.parents[next] = Parent::Blocked;
+                    return;
+                };
+                let Some(cost_so_far) = cost_so_far.checked_add(step) else {
+                    return;
+                };
+                self.parents[next] = parent;
+                self.frontier.push(FrontierEntry {
+                    cost_so_far,
+                    index: next,
+                });
             };
-
-            if best_costs[neighbor_index].is_some_and(|best| next_cost >= best) {
-                continue;
+            let x = index % width;
+            if x > 0 {
+                reach(index - 1, Parent::Right);
             }
+            if x + 1 < width {
+                reach(index + 1, Parent::Left);
+            }
+            reach(index.wrapping_sub(width), Parent::Down);
+            reach(index + width, Parent::Up);
 
-            best_costs[neighbor_index] = Some(next_cost);
-            parents[neighbor_index] = Some(entry.index);
-            frontier.push(FrontierEntry {
-                cost_so_far: next_cost,
-                index: neighbor_index,
-            });
+            let Some(next) = self.frontier.pop() else {
+                return Ok(None);
+            };
+            entry = next;
         }
     }
 
-    let Some(goal_cost) = best_costs[goal_index] else {
-        return Ok(None);
-    };
-
-    let mut nodes = vec![goal_index];
-    let mut current = goal_index;
-    while let Some(parent) = parents[current] {
-        nodes.push(parent);
-        current = parent;
+    /// Writes `root` and the spur that the latest search found from its end.
+    fn write_route(&self, root: &[usize], nodes: &mut Vec<usize>) {
+        nodes.clear();
+        nodes.extend_from_slice(root);
+        let mut index = self.goal;
+        loop {
+            let parent = match self.parents[index] {
+                Parent::Root => break,
+                Parent::Left => index - 1,
+                Parent::Right => index + 1,
+                Parent::Up => index - self.grid.width(),
+                Parent::Down => index + self.grid.width(),
+                Parent::Unseen | Parent::Blocked => unreachable!("only reached cells have a path"),
+            };
+            nodes.push(index);
+            index = parent;
+        }
+        nodes[root.len()..].reverse();
     }
-    nodes.reverse();
-    debug_assert_eq!(current, start_index);
-
-    Ok(Some(RankedPath {
-        cost: goal_cost,
-        nodes,
-    }))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -286,10 +363,10 @@ struct FrontierEntry {
 
 impl Ord for FrontierEntry {
     fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .cost_so_far
-            .cmp(&self.cost_so_far)
-            .then_with(|| other.index.cmp(&self.index))
+        // Compare cost, then row-major index, in one step.
+        let rank =
+            |entry: &Self| ((entry.cost_so_far as u128) << usize::BITS) | entry.index as u128;
+        rank(other).cmp(&rank(self))
     }
 }
 
@@ -304,8 +381,9 @@ mod tests {
     use crate::{
         algorithms::{dijkstra::Dijkstra, yen_k_shortest::YenKShortest},
         grid::{Cell, Grid},
+        path::Path,
         point::Point,
-        search::{Pathfinder, SearchRequest},
+        search::{BudgetExhausted, GridSearchError, Pathfinder, SearchBudget, SearchRequest},
     };
 
     #[test]
@@ -397,6 +475,44 @@ mod tests {
             paths[1].steps(),
             &[start, toll, fork, Point::new(2, 1), Point::new(3, 1), goal]
         );
+    }
+
+    #[test]
+    fn repeated_forks_count_against_the_shared_budget() {
+        const MAX: usize = usize::MAX;
+        let cell = |index: usize| Point::new(index % 5, index / 5);
+        let mut grid = Grid::new(5, 2).unwrap();
+        grid.set_cell(cell(5), Cell::Blocked).unwrap();
+        for (index, cost) in [(1, MAX - 7), (6, 3), (7, 2), (8, 2)] {
+            grid.set_traversal_cost(cell(index), cost).unwrap();
+        }
+        let search = |limit| {
+            let budget = SearchBudget::max_expansions(limit);
+            let request = SearchRequest::new(cell(0), cell(4)).with_budget(budget);
+            YenKShortest { k: 8 }.k_shortest(&grid, request)
+        };
+
+        for limit in 1..=72 {
+            let expansions = limit;
+            let stopped = BudgetExhausted::Expansions { limit, expansions };
+            assert_eq!(
+                search(limit),
+                Err(GridSearchError::BudgetExhausted(stopped))
+            );
+        }
+        let outcome = search(73).unwrap();
+        assert_eq!(outcome.stats().visited_nodes, 72);
+        let routes: [(usize, &[usize]); 4] = [
+            (MAX - 4, &[0, 1, 2, 3, 4]),
+            (MAX - 1, &[0, 1, 2, 3, 8, 9, 4]),
+            (MAX, &[0, 1, 2, 7, 8, 3, 4]),
+            (MAX, &[0, 1, 2, 7, 8, 9, 4]),
+        ];
+        let expected = routes.map(|(cost, route)| {
+            let steps = route.iter().map(|&index| cell(index)).collect();
+            Path::from_steps_with_cost(steps, cost).unwrap()
+        });
+        assert_eq!(outcome.path().unwrap(), &expected);
     }
 
     #[test]
