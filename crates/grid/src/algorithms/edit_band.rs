@@ -298,9 +298,15 @@ impl Index {
         let cells = (self.nodes.iter().enumerate()).filter(|(_, node)| node.connected());
         self.settled = settle || span > self.nodes.len();
         if self.settled {
-            self.order = Vec::new();
-            let mut order = Vec::with_capacity(self.nodes.len());
-            order.extend(cells.map(|(i, node)| (node.progress(), i as u32)));
+            let known = take(&mut self.order).len().max(self.old.len());
+            let mut order = Vec::with_capacity(known);
+            for (i, node) in cells {
+                let n = order.len();
+                if n == order.capacity() {
+                    order.reserve_exact(n.min(self.nodes.len() - n));
+                }
+                order.push((node.progress(), i as u32));
+            }
             order.sort_unstable_by_key(|p| p.0);
             self.order = order.into_iter().map(|p| p.1).collect();
             // Collecting reuses the pairs' buffer.
