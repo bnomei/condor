@@ -82,7 +82,7 @@ impl YenKShortest {
         }
 
         let mut search = SpurSearch::new(grid, goal_index, BudgetWatch::start(request.budget));
-        let Some(cost) = search.run(start_index, &[])? else {
+        let Some(cost) = search.run(start_index, &[], 0, self.k == 1)? else {
             return Ok(SearchOutcome::no_path(SearchStats {
                 visited_nodes: search.visited_nodes,
             }));
@@ -140,9 +140,10 @@ impl YenKShortest {
                 banned_next.push(nodes[fork + 1]);
 
                 let before = search.visited_nodes;
-                let spur_cost = search.run(nodes[fork], &banned_next)?;
+                let last_fork = wanted == 1 && fork + 2 == nodes.len();
+                let cost = search.run(nodes[fork], &banned_next, root_cost, last_fork)?;
                 visits[fork] = search.visited_nodes - before;
-                let Some(cost) = spur_cost.and_then(|spur| root_cost.checked_add(spur)) else {
+                let Some(cost) = cost else {
                     continue;
                 };
 
@@ -262,12 +263,14 @@ impl<'a> SpurSearch<'a> {
         }
     }
 
-    /// Adds `start` to the root and returns the least cost from there to the
-    /// goal, avoiding the root and a first step to `banned_next`.
+    /// Adds `start` to the root and returns the least total route cost,
+    /// avoiding the root and a first step to `banned_next`.
     fn run(
         &mut self,
         start: usize,
         banned_next: &[usize],
+        root_cost: usize,
+        last_fork: bool,
     ) -> Result<Option<usize>, GridSearchError> {
         // Forget the latest search but keep the root and known walls.
         let width = self.grid.width();
@@ -287,11 +290,18 @@ impl<'a> SpurSearch<'a> {
             index: start,
         };
         loop {
-            self.visit()?;
             let FrontierEntry { cost_so_far, index } = entry;
             if index == self.goal {
-                return Ok(Some(cost_so_far));
+                let cost = root_cost.checked_add(cost_so_far);
+                // Only a valid goal that finishes the whole request wins at the cap.
+                if last_fork && cost.is_some() {
+                    self.visited_nodes += 1;
+                } else {
+                    self.visit()?;
+                }
+                return Ok(cost);
             }
+            self.visit()?;
 
             self.expanded.start = self.expanded.start.min(index);
             self.expanded.end = self.expanded.end.max(index + 1);
@@ -475,6 +485,39 @@ mod tests {
             paths[1].steps(),
             &[start, toll, fork, Point::new(2, 1), Point::new(3, 1), goal]
         );
+    }
+
+    #[test]
+    fn only_a_goal_finishing_the_request_wins_at_the_cap() {
+        let mut grid = Grid::new(2, 2).unwrap();
+        let detour = Point::new(0, 1);
+        grid.set_cell(detour, Cell::Blocked).unwrap();
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(1, 0));
+        let capped = |limit| request.with_budget(SearchBudget::max_expansions(limit));
+        let first = Dijkstra.search(&grid, capped(2)).unwrap();
+        assert_eq!(first.stats().visited_nodes, 2);
+        let one = YenKShortest { k: 1 }.k_shortest(&grid, capped(2)).unwrap();
+        assert_eq!(one.path().unwrap(), &[first.path().unwrap().clone()]);
+        assert_eq!(one.stats(), first.stats());
+
+        // The second route takes four more visits around the square.
+        grid.set_cell(detour, Cell::Open).unwrap();
+        let two = YenKShortest { k: 2 };
+        for limit in [2, 5] {
+            assert_eq!(
+                two.k_shortest(&grid, capped(limit)),
+                Err(GridSearchError::BudgetExhausted(
+                    BudgetExhausted::Expansions {
+                        limit,
+                        expansions: limit,
+                    }
+                ))
+            );
+        }
+        let both = two.k_shortest(&grid, capped(6)).unwrap();
+        assert_eq!(both.stats().visited_nodes, 6);
+        assert_eq!(both.path().unwrap().len(), 2);
+        assert_eq!(both.path().unwrap()[1].cost(), 3);
     }
 
     #[test]
