@@ -11,7 +11,7 @@
 //! `just test-fast grid_preprocessing`) and repeatable wins over fresh A*
 //! and applicable fields including setup and output, within frame and heap limits.
 
-use std::{cmp::Reverse, collections::BinaryHeap, hint::select_unpredictable};
+use std::{cmp::Reverse, collections::BinaryHeap, hint::select_unpredictable, ops::Range};
 
 use super::{bfs::bfs_stride, jps_cardinal::manhattan_distance};
 use crate::{Cell, Grid, GridSearchError, Path, Point};
@@ -43,11 +43,12 @@ impl CanonicalAStarField {
         let bound = arrows.codes.len().checked_mul(grid.max_assigned_cost());
         let costs = match uniform_toll(grid, goal) {
             Some(toll) if bound.is_some() => {
-                flood_uniform(&mut arrows, goal, toll);
+                let (_, offers) = arrows.settle_straight(grid, goal);
+                flood_uniform(&mut arrows, &offers, toll);
                 let goal = grid.traversal_cost(goal).expect("walkable goal");
                 Costs::Uniform { goal, toll }
             }
-            _ if bound.is_some_and(|bound| bound <= u32::MAX as usize) => {
+            _ if bound.is_some_and(|bound| bound < u32::MAX as usize) => {
                 Costs::Narrow(flood_priced(grid, goal, &mut arrows))
             }
             _ => Costs::Wide(flood_priced(grid, goal, &mut arrows)),
@@ -123,6 +124,249 @@ const fn away(arrow: u8) -> u8 {
     arrow << 4
 }
 
+// A straight cell's offer to a neighbor that has no straight way. The arrow leads from that
+// neighbor to the straight cell, whose distance from the goal gives the price.
+#[derive(Clone, Copy)]
+struct Offer {
+    distance: usize,
+    cell: usize,
+    arrow: u8,
+}
+
+// Eight cells of a row, outward from the goal's column on one side. The lowest bit is the
+// nearest cell.
+#[derive(Clone, Copy, Default)]
+struct Group {
+    // Cells with a straight way to the goal.
+    straight: u8,
+    // Open cells without a straight neighbor on the way in.
+    shadow: u8,
+}
+
+// The states of the last row swept.
+#[derive(Clone)]
+struct States {
+    left: Vec<Group>,
+    middle: Group,
+    right: Vec<Group>,
+    // Whether every cell is straight.
+    full: bool,
+}
+
+const ONES: u64 = u64::MAX / 255;
+
+// Gathers the lowest bit of each byte.
+fn gather(bytes: u64) -> u32 {
+    ((bytes & ONES).wrapping_mul(0x0102_0408_1020_4080) >> 56) as u32
+}
+
+// Spreads eight bits to the lowest bit of each byte.
+fn spread(bits: u32) -> u64 {
+    let bytes = (u64::from(bits) * ONES) & 0x8040_2010_0804_0201;
+    ((bytes + 0x7f * ONES) >> 7) & ONES
+}
+
+// Packs up to eight cells with the one nearest the goal's column in the lowest byte.
+#[inline(always)]
+fn load(cells: &[u8], leftward: bool) -> u64 {
+    let push = |word: u64, code: &u8| word << 8 | u64::from(*code);
+    match (<[u8; 8]>::try_from(cells), leftward) {
+        (Ok(cells), true) => u64::from_be_bytes(cells),
+        (Ok(cells), false) => u64::from_le_bytes(cells),
+        (_, true) => cells.iter().fold(0, push),
+        (_, false) => cells.iter().rev().fold(0, push),
+    }
+}
+
+#[inline(always)]
+fn store(cells: &mut [u8], word: u64, leftward: bool) {
+    let count = cells.len();
+    if let Ok(cells) = <&mut [u8; 8]>::try_from(&mut *cells) {
+        *cells = if leftward {
+            word.to_be_bytes()
+        } else {
+            word.to_le_bytes()
+        };
+        return;
+    }
+    for (i, code) in cells.iter_mut().enumerate() {
+        let near = if leftward { count - 1 - i } else { i };
+        *code = (word >> (8 * near)) as u8;
+    }
+}
+
+// Sweeps rows outward from the goal's to find every cell with a straight way there: one that
+// never steps away from the goal and crosses only unit cells. No other way is as cheap. All
+// straight ways to a cell keep cost - h from the goal on, so A* settles each tie between
+// them by the lower index: the step along the row above the goal, the step up below it.
+struct Sweep<'a> {
+    grid: &'a Grid,
+    goal: Point,
+    stride: usize,
+    // Whether every open cell is a unit cell, and whether every straight price fits.
+    unit: bool,
+    fits: bool,
+    // What straight cells can still do for their other neighbors.
+    offers: Vec<Offer>,
+}
+
+impl Sweep<'_> {
+    // One side of a row. `ACROSS` leads back along it, `VERTICAL` to the row before.
+    // `ahead` is the state of the cell in the goal's column. Returns whether any cell here
+    // is straight, and whether all are.
+    #[inline(never)]
+    fn side<const ACROSS: u8, const VERTICAL: u8>(
+        &mut self,
+        y: usize,
+        codes: &mut [u8],
+        tolls: &[usize],
+        groups: &mut [Group],
+        ahead: Group,
+    ) -> (bool, bool) {
+        let leftward = ACROSS == RIGHT;
+        let aside = y.abs_diff(self.goal.y);
+        let center = y * self.stride + self.goal.x;
+        let cells = codes.len();
+        let mut ahead = (u32::from(ahead.straight), u32::from(ahead.shadow));
+        let (mut any, mut all) = (false, true);
+        for (at, group) in (0..cells).step_by(8).zip(groups) {
+            let count = (cells - at).min(8);
+            let range = if leftward {
+                cells - at - count..cells - at
+            } else {
+                at..at + count
+            };
+            let codes = &mut codes[range.clone()];
+            let word = load(codes, leftward);
+            // Rows not swept yet hold only unseen and blocked cells.
+            let open = gather(word >> 1);
+            let behind = (u32::from(group.straight), u32::from(group.shadow));
+            if behind.0 | ahead.0 == 0 {
+                group.shadow = open as u8;
+                ahead.1 = open >> 7;
+                all = false;
+                continue;
+            }
+            let plain = if self.unit {
+                open
+            } else {
+                let unit = |sum: u32, (i, toll): (usize, &usize)| sum | u32::from(*toll == 1) << i;
+                let tolls = tolls[range].iter();
+                let units = if leftward {
+                    tolls.rev().enumerate().fold(0, unit)
+                } else {
+                    tolls.enumerate().fold(0, unit)
+                };
+                if self.fits { open & units } else { 0 }
+            };
+            // The carries of a sum run outward from each straight neighbor through plain cells.
+            let seeds = plain & (behind.0 | ahead.0);
+            let straight = (((plain + seeds) ^ plain) | seeds) & plain;
+            let inner = (straight << 1 | ahead.0) & 255;
+            let reached = open & (inner | behind.0);
+            let shadow = open & !reached;
+            let inner_shadow = (shadow << 1 | ahead.1) & 255;
+            let along = if VERTICAL == DOWN { inner } else { !behind.0 };
+            let (across, vertical) = (spread(straight & along), spread(straight & !along));
+            let arrows = (across * u64::from(ACROSS)) | (vertical * u64::from(VERTICAL));
+            store(
+                codes,
+                word & !((across | vertical) * 255) | arrows,
+                leftward,
+            );
+
+            let heavy = reached & !plain;
+            let mut givers = heavy | (straight & (inner_shadow | behind.1));
+            while givers != 0 {
+                let bit = givers.trailing_zeros() as usize;
+                givers &= givers - 1;
+                let has = |set: u32| set >> bit & 1 != 0;
+                let off = at + bit + 1;
+                let index = if leftward { center - off } else { center + off };
+                self.offers.push(if has(heavy) {
+                    Offer {
+                        distance: aside + off - 1,
+                        cell: index,
+                        arrow: if has(along) { ACROSS } else { VERTICAL },
+                    }
+                } else {
+                    // The arrow back out has the other bit of its pair.
+                    let (inward, pair) = if has(inner_shadow) {
+                        (ACROSS, LEFT | RIGHT)
+                    } else {
+                        (VERTICAL, UP | DOWN)
+                    };
+                    Offer {
+                        distance: aside + off,
+                        cell: index.wrapping_add(offset(inward, self.stride)),
+                        arrow: inward ^ pair,
+                    }
+                });
+            }
+            *group = Group {
+                straight: straight as u8,
+                shadow: shadow as u8,
+            };
+            ahead = (straight >> 7, shadow >> 7);
+            any |= straight != 0;
+            all &= straight == 255 >> (8 - count);
+        }
+        (any, all)
+    }
+
+    // Returns whether any cell of the row is straight.
+    #[inline(always)]
+    fn row<const VERTICAL: u8>(&mut self, y: usize, codes: &mut [u8], states: &mut States) -> bool {
+        let (width, x) = (self.grid.width(), self.goal.x);
+        let row = &mut codes[y * self.stride..][..width];
+        let tolls = &self.grid.traversal_costs()[y * width..][..width];
+        if states.full
+            && row.iter().fold(UNSEEN, |all, code| all & code) == UNSEEN
+            && (self.unit || tolls.iter().fold(0, |any, toll| any | (toll ^ 1)) == 0)
+        {
+            if VERTICAL == UP {
+                row.fill(UP);
+            } else {
+                row[..x].fill(RIGHT);
+                row[x] = DOWN;
+                row[x + 1..].fill(LEFT);
+            }
+            return true;
+        }
+        let (left, rest) = row.split_at_mut(x);
+        let (middle, right) = rest.split_first_mut().expect("goal column");
+        if y != self.goal.y {
+            let open = *middle & ARROW == UNSEEN;
+            let reached = open & (states.middle.straight != 0);
+            let straight = reached & self.fits & (tolls[x] == 1);
+            if straight {
+                *middle = VERTICAL;
+            } else if reached {
+                self.offers.push(Offer {
+                    distance: y.abs_diff(self.goal.y) - 1,
+                    cell: y * self.stride + x,
+                    arrow: VERTICAL,
+                });
+            }
+            states.middle = Group {
+                straight: straight.into(),
+                shadow: (open & !reached).into(),
+            };
+        }
+        let middle = states.middle;
+        // List offers right to left above the goal, where rows come bottom up.
+        let mut right = |sweep: &mut Self| {
+            sweep.side::<LEFT, VERTICAL>(y, right, &tolls[x + 1..], &mut states.right, middle)
+        };
+        let first = (VERTICAL == DOWN).then(|| right(self));
+        let left = self.side::<RIGHT, VERTICAL>(y, left, &tolls[..x], &mut states.left, middle);
+        let right = first.unwrap_or_else(|| right(self));
+        let middle = middle.straight != 0;
+        states.full = self.fits & middle & left.1 & right.1;
+        middle | left.0 | right.0
+    }
+}
+
 struct Arrows {
     // Distance between vertical neighbors. A blocked gap ends each row, so probes need no
     // column checks.
@@ -159,6 +403,45 @@ impl Arrows {
         Self { stride, codes }
     }
 
+    // Points every cell with a straight way to the goal along the one A* takes. Returns the
+    // rows that have any, and the offers left to make by distance, then by straight cell.
+    #[inline(never)]
+    fn settle_straight(&mut self, grid: &Grid, goal: Point) -> (Range<usize>, Vec<Offer>) {
+        let toll = grid.traversal_cost(goal).expect("walkable goal");
+        let mut sweep = Sweep {
+            grid,
+            goal,
+            stride: self.stride,
+            unit: grid.is_unit_cost(),
+            fits: toll.checked_add(self.codes.len()).is_some(),
+            offers: Vec::new(),
+        };
+        let mut below = States {
+            left: vec![Group::default(); goal.x.div_ceil(8)],
+            middle: Group {
+                straight: 1,
+                shadow: 0,
+            },
+            right: vec![Group::default(); (grid.width() - goal.x - 1).div_ceil(8)],
+            full: false,
+        };
+        sweep.row::<DOWN>(goal.y, &mut self.codes, &mut below);
+        let mut above = below.clone();
+        let mut rows = goal.y..goal.y + 1;
+        while rows.start > 0 && sweep.row::<DOWN>(rows.start - 1, &mut self.codes, &mut above) {
+            rows.start -= 1;
+        }
+        // Rows above came out bottom up and right to left.
+        sweep.offers.reverse();
+        while rows.end < grid.height() && sweep.row::<UP>(rows.end, &mut self.codes, &mut below) {
+            rows.end += 1;
+        }
+        (
+            rows,
+            by_distance(sweep.offers, grid.width() + grid.height()),
+        )
+    }
+
     // Inlined into the query this loop runs at half the speed.
     #[inline(never)]
     fn append_route(&self, mut index: usize, steps: &mut Vec<Point>) {
@@ -184,6 +467,37 @@ impl Arrows {
     }
 }
 
+// A stable counting sort. On long lists the standard one takes several times as long.
+fn by_distance(mut offers: Vec<Offer>, limit: usize) -> Vec<Offer> {
+    if offers.len() <= 20 {
+        offers.sort_by_key(|offer| offer.distance);
+        return offers;
+    }
+    let mut starts = vec![0; limit];
+    for offer in &offers {
+        starts[offer.distance + 1] += 1;
+    }
+    for distance in 1..limit {
+        starts[distance] += starts[distance - 1];
+    }
+    let mut sorted = offers.clone();
+    for offer in offers {
+        let start = &mut starts[offer.distance];
+        sorted[*start] = offer;
+        *start += 1;
+    }
+    sorted
+}
+
+fn offset(arrow: u8, stride: usize) -> usize {
+    match arrow {
+        LEFT => usize::MAX,
+        RIGHT => 1,
+        UP => stride.wrapping_neg(),
+        _ => stride,
+    }
+}
+
 // On one toll a breadth-first flood suffices if each level lists its cells in the order
 // A* ranks their branches: the first offer to a cell is then the one A* keeps.
 //
@@ -194,78 +508,143 @@ impl Arrows {
 // On any other toll every step raises cost - h, more so toward the goal, and each cell
 // is a group of its own.
 //
-// Kept out of line: merged into `new`, both floods lose registers and run slower.
-#[inline(never)]
-fn flood_uniform(arrows: &mut Arrows, goal: Point, toll: usize) {
-    let stride = arrows.stride;
-    let codes = &mut arrows.codes[..];
-    // Each level's cells, and the ranges that hold its groups in rank order.
-    let (mut level, mut groups) = (vec![goal.y * stride + goal.x], vec![(0, 1)]);
-    let (mut next, mut next_groups) = (vec![], vec![]);
-    let mut cells = 1;
-    while !groups.is_empty() {
-        // Only the goal can reach four new cells. Runs that go on fill the upper half, so
-        // the groups behind finished runs can still be listed first.
-        let half = 3 * cells + 1;
-        if next.len() < 2 * half {
-            next.resize(2 * half, 0);
-        }
-        let (mut turned, mut ran) = (0, half);
-        for &(begin, end) in &groups {
-            for group in level[begin..end].chunks(if toll == 1 { usize::MAX } else { 1 }) {
-                let run = ran;
-                for &index in group {
-                    let turn = turned;
-                    let mut offer = |cell: usize, arrow| {
-                        let Some(code) = codes.get_mut(cell) else {
-                            return;
+// Straight ways are the runs that never turned, so their cells are always the last group,
+// and the flood only takes their offers. Once those are made it goes on without the checks.
+fn flood_uniform(arrows: &mut Arrows, offers: &[Offer], toll: usize) {
+    let wave = Wave::default().spread::<true>(arrows, offers, toll);
+    wave.spread::<false>(arrows, &[], toll);
+}
+
+#[derive(Default)]
+struct Wave {
+    // The cells of one level, and the ranges that hold its groups in rank order.
+    level: Vec<usize>,
+    groups: Vec<(usize, usize)>,
+    cells: usize,
+    // Buffers for the level after.
+    next: Vec<usize>,
+    next_groups: Vec<(usize, usize)>,
+}
+
+impl Wave {
+    // Kept out of line: merged into `new`, both floods lose registers and run slower.
+    #[inline(never)]
+    fn spread<const JOIN: bool>(
+        self,
+        arrows: &mut Arrows,
+        mut offers: &[Offer],
+        toll: usize,
+    ) -> Self {
+        let stride = arrows.stride;
+        let codes = &mut arrows.codes[..];
+        let Self {
+            mut level,
+            mut groups,
+            mut cells,
+            mut next,
+            mut next_groups,
+        } = self;
+        let mut distance = 0;
+        while if JOIN {
+            !offers.is_empty()
+        } else {
+            !groups.is_empty()
+        } {
+            let mut due = &[][..];
+            if JOIN {
+                if groups.is_empty() {
+                    distance = offers[0].distance;
+                }
+                let count = offers
+                    .iter()
+                    .take_while(|offer| offer.distance == distance)
+                    .count();
+                (due, offers) = offers.split_at(count);
+                distance += 1;
+            }
+            // No cell reaches more than three new ones. Runs that go on fill the upper half, so
+            // the groups behind finished runs can still be listed first.
+            let half = 3 * cells + due.len() + 1;
+            if next.len() < 2 * half {
+                next.resize(2 * half, 0);
+            }
+            let (mut turned, mut ran) = (0, half);
+            for &(begin, end) in &groups {
+                for group in level[begin..end].chunks(if toll == 1 { usize::MAX } else { 1 }) {
+                    let run = ran;
+                    for &index in group {
+                        let turn = turned;
+                        let mut offer = |cell: usize, arrow| {
+                            let Some(code) = codes.get_mut(cell) else {
+                                return;
+                            };
+                            let unseen = *code;
+                            if unseen & ARROW != UNSEEN {
+                                return;
+                            }
+                            *code = arrow;
+                            if unseen & away(arrow) == 0 {
+                                next[turned] = cell;
+                                turned += 1;
+                                return;
+                            }
+                            // Neighboring rows interleave by a few cells at most.
+                            let mut at = ran;
+                            while at > run && next[at - 1] > cell {
+                                next[at] = next[at - 1];
+                                at -= 1;
+                            }
+                            next[at] = cell;
+                            ran += 1;
                         };
-                        let unseen = *code;
-                        if unseen & ARROW != UNSEEN {
-                            return;
+                        offer(index.wrapping_sub(stride), DOWN);
+                        offer(index.wrapping_sub(1), RIGHT);
+                        offer(index + 1, LEFT);
+                        offer(index + stride, UP);
+                        if turned > turn {
+                            next_groups.push((turn, turned));
                         }
-                        *code = arrow;
-                        if unseen & away(arrow) == 0 {
-                            next[turned] = cell;
-                            turned += 1;
-                            return;
-                        }
-                        // Neighboring rows interleave by a few cells at most.
-                        let mut at = ran;
-                        while at > run && next[at - 1] > cell {
-                            next[at] = next[at - 1];
-                            at -= 1;
-                        }
-                        next[at] = cell;
-                        ran += 1;
-                    };
-                    offer(index.wrapping_sub(stride), DOWN);
-                    offer(index.wrapping_sub(1), RIGHT);
-                    offer(index + 1, LEFT);
-                    offer(index + stride, UP);
-                    if turned > turn {
-                        next_groups.push((turn, turned));
+                    }
+                    if ran > run {
+                        next_groups.push((run, ran));
                     }
                 }
-                if ran > run {
-                    next_groups.push((run, ran));
+            }
+            for offer in due {
+                if codes[offer.cell] & ARROW == UNSEEN {
+                    codes[offer.cell] = offer.arrow;
+                    next[turned] = offer.cell;
+                    next_groups.push((turned, turned + 1));
+                    turned += 1;
                 }
             }
+            cells = turned + ran - half;
+            groups.clear();
+            std::mem::swap(&mut level, &mut next);
+            std::mem::swap(&mut groups, &mut next_groups);
         }
-        cells = turned + ran - half;
-        groups.clear();
-        std::mem::swap(&mut level, &mut next);
-        std::mem::swap(&mut groups, &mut next_groups);
+        Self {
+            level,
+            groups,
+            cells,
+            next,
+            next_groups,
+        }
     }
 }
 
 // Table entries for costs, cell indices and depths.
 trait Word: Copy + Ord {
+    // Whether every price plus a toll stays below the largest value. An unseen cell's cost
+    // then holds its toll counted down from there, above every price, and one look tells
+    // the cells still open to offers.
+    const SPARE: bool;
     fn pack(value: usize) -> Self;
     fn get(self) -> usize;
 }
 
 impl Word for u32 {
+    const SPARE: bool = true;
     fn pack(value: usize) -> Self {
         value as u32
     }
@@ -275,6 +654,7 @@ impl Word for u32 {
 }
 
 impl Word for usize {
+    const SPARE: bool = false;
     fn pack(value: usize) -> Self {
         value
     }
@@ -297,7 +677,10 @@ impl Word for usize {
 fn flood_priced<W: Word>(grid: &Grid, goal: Point, arrows: &mut Arrows) -> Vec<W> {
     let (width, stride) = (grid.width(), arrows.stride);
     let size = arrows.codes.len();
+    let root = goal.y * stride + goal.x;
+    let first = grid.traversal_cost(goal).expect("walkable goal");
     let mut costs = vec![W::pack(0); size];
+    let mut heavy = 0;
     for ((costs, tolls), cells) in costs
         .chunks_exact_mut(stride)
         .zip(grid.traversal_costs().chunks_exact(width))
@@ -305,12 +688,36 @@ fn flood_priced<W: Word>(grid: &Grid, goal: Point, arrows: &mut Arrows) -> Vec<W
     {
         // Blocked cells cost zero, which no offer matches.
         for ((cost, &toll), &cell) in costs.iter_mut().zip(tolls).zip(cells) {
+            heavy += usize::from(toll != 1);
+            let toll = if W::SPARE {
+                u32::MAX as usize - toll
+            } else {
+                toll
+            };
             *cost = W::pack(if cell == Cell::Open { toll } else { 0 });
         }
     }
-    let root = goal.y * stride + goal.x;
-    let mut price = std::mem::replace(&mut costs[root], W::pack(0)).get();
+    // Where heavy cells are common, listing their offers costs more than the sweep saves.
+    let straight = (heavy <= size / 10).then(|| arrows.settle_straight(grid, goal));
+    let rows = straight.as_ref().map_or(0..0, |(rows, _)| rows.clone());
     let mut anchors = vec![W::pack(0); size];
+    for y in rows {
+        let aside = first.wrapping_add(y.abs_diff(goal.y));
+        let row = y * stride..y * stride + width;
+        // Straight ways never leave the goal's run.
+        anchors[row.clone()].fill(W::pack(root));
+        for (x, (cost, code)) in (costs[row.clone()].iter_mut().zip(&arrows.codes[row])).enumerate()
+        {
+            let price = W::pack(aside.wrapping_add(x.abs_diff(goal.x)).wrapping_sub(1));
+            let arrow = code & ARROW;
+            *cost = if (arrow != UNSEEN) & (arrow != BLOCKED) {
+                price
+            } else {
+                *cost
+            };
+        }
+    }
+    costs[root] = W::pack(0);
     let mut offsets = [0; 16];
     offsets[usize::from(LEFT)] = usize::MAX;
     offsets[usize::from(RIGHT)] = 1;
@@ -331,35 +738,12 @@ fn flood_priced<W: Word>(grid: &Grid, goal: Point, arrows: &mut Arrows) -> Vec<W
             passed: Vec::new(),
         },
     };
-    flood.queue(price, root);
-    loop {
-        let bucket = price % 64;
-        flood.due &= !(1 << bucket);
-        let last = flood.soon[bucket].get();
-        let mut index = flood.anchors[last].get();
-        loop {
-            let after = flood.settle(index);
-            flood.offer(price, index, index.wrapping_sub(stride), DOWN);
-            flood.offer(price, index, index.wrapping_sub(1), RIGHT);
-            flood.offer(price, index, index + 1, LEFT);
-            flood.offer(price, index, index + stride, UP);
-            if index == last {
-                break;
-            }
-            index = after;
-        }
-        let wait = flood.due.rotate_right(bucket as u32).trailing_zeros() as usize;
-        let far = flood.later.peek().map(|Reverse((price, _))| price.get());
-        price = match far {
-            _ if wait < 64 && far.is_none_or(|far| far - price > wait) => price + wait,
-            Some(far) => {
-                // Another cell waiting at this price comes next, as a level of its own.
-                let Reverse((_, index)) = flood.later.pop().expect("peeked");
-                flood.queue(far, index.get());
-                far
-            }
-            None => break,
-        };
+    if let Some((_, offers)) = straight {
+        let (flood, price) = flood.run::<true>(first, first, stride, &offers);
+        flood.run::<false>(first, price, stride, &[]);
+    } else {
+        flood.queue(first, root);
+        flood.run::<false>(first, first, stride, &[]);
     }
     costs
 }
@@ -368,7 +752,7 @@ struct Flood<'a, W> {
     // How far each arrow leads.
     offsets: [usize; 16],
     codes: &'a mut [u8],
-    // Holds the toll until the first offer.
+    // Holds the toll until the first offer. See `Word::SPARE`.
     costs: &'a mut [W],
     // The cell where each settled cell's current run of constant cost - h branched off.
     // Until then, the next cell queued at the same price, in a ring.
@@ -384,6 +768,67 @@ struct Flood<'a, W> {
 
 // Keep the four probes in the level loop, not behind a call per edge.
 impl<W: Word> Flood<'_, W> {
+    // Floods on from a price until the last offer is made, or without offers to the end.
+    // `first` is the price of the goal.
+    #[inline(never)]
+    fn run<const JOIN: bool>(
+        mut self,
+        first: usize,
+        mut price: usize,
+        stride: usize,
+        mut offers: &[Offer],
+    ) -> (Self, usize) {
+        loop {
+            if JOIN {
+                if offers
+                    .first()
+                    .is_some_and(|offer| first + offer.distance == price)
+                {
+                    offers = self.join(price, offers);
+                }
+                if offers.is_empty() {
+                    break;
+                }
+            }
+            let bucket = price % 64;
+            if self.due & (1 << bucket) != 0 {
+                self.due &= !(1 << bucket);
+                let last = self.soon[bucket].get();
+                let mut index = self.anchors[last].get();
+                loop {
+                    let after = self.settle(index);
+                    self.offer(price, index, index.wrapping_sub(stride), DOWN);
+                    self.offer(price, index, index.wrapping_sub(1), RIGHT);
+                    self.offer(price, index, index + 1, LEFT);
+                    self.offer(price, index, index + stride, UP);
+                    if index == last {
+                        break;
+                    }
+                    index = after;
+                }
+            }
+            let wait = self.due.rotate_right(bucket as u32).trailing_zeros() as usize;
+            let wait = if wait < 64 { wait } else { usize::MAX };
+            // Offers may be further ahead than the buckets reach.
+            let gap = offers
+                .first()
+                .map_or(usize::MAX, |offer| first + offer.distance - price);
+            let wait = wait.min(gap);
+            let far = self.later.peek().map(|Reverse((price, _))| price.get());
+            price = match far {
+                _ if wait < usize::MAX && far.is_none_or(|far| far - price > wait) => price + wait,
+                Some(far) => {
+                    // Another cell waiting at this price comes next, as a level of its own.
+                    let Reverse((_, index)) = self.later.pop().expect("peeked");
+                    self.queue(far, index.get());
+                    far
+                }
+                None => break,
+            };
+        }
+        (self, price)
+    }
+
     #[inline(always)]
     fn follow(&self, index: usize) -> usize {
         index.wrapping_add(self.offsets[usize::from(self.codes[index] & ARROW)])
@@ -418,12 +863,18 @@ impl<W: Word> Flood<'_, W> {
 
     #[inline(always)]
     fn offer(&mut self, price: usize, index: usize, next: usize, arrow: u8) {
-        if next >= self.codes.len() {
+        let Some(entry) = self.costs.get(next).map(|entry| entry.get()) else {
             return;
-        }
-        let code = self.codes[next];
-        if code & ARROW == UNSEEN {
-            let toll = self.costs[next].get();
+        };
+        let (unseen, toll) = if W::SPARE {
+            if entry < price {
+                return;
+            }
+            (entry > price, u32::MAX as usize - entry)
+        } else {
+            (self.codes[next] & ARROW == UNSEEN, entry)
+        };
+        if unseen {
             self.costs[next] = W::pack(price);
             if let Some(offer) = price.checked_add(toll) {
                 if toll < 64 {
@@ -432,14 +883,26 @@ impl<W: Word> Flood<'_, W> {
                     self.later.push(Reverse((W::pack(offer), W::pack(next))));
                 }
             }
-        } else if self.costs[next].get() != price {
-            return;
-        } else {
-            let wins = self.takes_over(index, next, arrow);
-            self.codes[next] = select_unpredictable(wins, code & !ARROW | arrow, code);
+        } else if entry != price || !self.takes_over(index, next, arrow) {
             return;
         }
-        self.codes[next] = code & !ARROW | arrow;
+        self.codes[next] = self.codes[next] & !ARROW | arrow;
+    }
+
+    // Makes the straight cells' offers at the lowest distance. Returns the others.
+    #[inline(never)]
+    fn join<'b>(&mut self, price: usize, offers: &'b [Offer]) -> &'b [Offer] {
+        let distance = offers[0].distance;
+        for (at, offer) in offers.iter().enumerate() {
+            if offer.distance != distance {
+                return &offers[at..];
+            }
+            let from = offer
+                .cell
+                .wrapping_add(self.offsets[usize::from(offer.arrow)]);
+            self.offer(price, from, offer.cell, offer.arrow);
+        }
+        &[]
     }
 
     // Whether A* expands `index` before the cell that `next` already points to,
@@ -597,6 +1060,35 @@ mod tests {
         }
     }
 
+    // Open ground around the goal, with walls or mud beyond it on every side.
+    #[test]
+    fn matches_astar_steps_out_of_open_ground() {
+        for goal_toll in [1, 5, usize::MAX - 9] {
+            for toll in [0, 3] {
+                for (x, y) in [(0, 0), (4, 5), (9, 2), (12, 10)] {
+                    let mut grid = Grid::new(13, 11).unwrap();
+                    for point in [(2, 1), (11, 1), (7, 4), (1, 8), (6, 9), (10, 8)] {
+                        match toll {
+                            0 => grid.set_cell(point.into(), Cell::Blocked).unwrap(),
+                            _ => grid.set_traversal_cost(point.into(), toll).unwrap(),
+                        }
+                    }
+                    let goal = Point::new(x, y);
+                    grid.set_traversal_cost(goal, goal_toll).unwrap();
+                    let map = CanonicalAStarField::new(&grid, goal).unwrap();
+                    for start in (0..grid.cell_count()).map(|i| grid.point_from_index(i)) {
+                        let request = SearchRequest::new(start, goal);
+                        assert_eq!(
+                            map.query(start),
+                            AStar.search(&grid, request).map(|r| r.path().cloned()),
+                            "{toll} {goal_toll} {request:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn matches_astar_steps_across_ties_detours_and_overflow() {
         let mut limits = Grid::new(4, 1).unwrap();
@@ -607,6 +1099,8 @@ mod tests {
             Grid::try_from_rows(["121", "121", "111"]).unwrap(),
             Grid::try_from_rows(["12", "41", "11"]).unwrap(),
             Grid::try_from_rows(["#..", "...", ".#.", "..."]).unwrap(),
+            // Two pairs of rivals share a cell and a slot in the settled table.
+            Grid::try_from_rows(["211", "1#1", "112"]).unwrap(),
             Grid::try_from_rows(["..#2.", ".##.#", "31..#", "####."]).unwrap(),
             limits,
         ] {

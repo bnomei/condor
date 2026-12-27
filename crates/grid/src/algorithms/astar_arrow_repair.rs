@@ -19,6 +19,7 @@
 use std::{
     cmp::Reverse,
     collections::{BinaryHeap, binary_heap::PeekMut},
+    hint::select_unpredictable,
     num::NonZeroUsize,
 };
 
@@ -34,8 +35,23 @@ pub(super) struct ArrowRepair {
 }
 
 enum Tables {
-    Narrow(Field<u32>),
-    Wide(Field<usize>),
+    // Every toll fits in one byte, or in two.
+    Small(Field<u32, u8>),
+    Medium(Field<u32, u16>),
+    Narrow(Field<u32, u32>),
+    Wide(Field<usize, usize>),
+}
+
+// Runs the same code on whichever tables are in use.
+macro_rules! each {
+    ($tables:expr, $field:ident => $body:expr) => {
+        match $tables {
+            Tables::Small($field) => $body,
+            Tables::Medium($field) => $body,
+            Tables::Narrow($field) => $body,
+            Tables::Wide($field) => $body,
+        }
+    };
 }
 
 impl ArrowRepair {
@@ -51,10 +67,15 @@ impl ArrowRepair {
             cells.map(|(&cell, &toll)| if cell == Cell::Open { toll } else { 0 })
         };
         let width = grid.width();
-        let tables = if fits_narrow(grid.cell_count(), grid.max_assigned_cost()) {
-            Tables::Narrow(Field::new(tolls(), width, goal, goal_toll > 0))
-        } else {
+        let max_toll = grid.max_assigned_cost();
+        let tables = if !fits_narrow(grid.cell_count(), max_toll) {
             Tables::Wide(Field::new(tolls(), width, goal, goal_toll > 0))
+        } else if max_toll > u16::MAX.into() {
+            Tables::Narrow(Field::new(tolls(), width, goal, goal_toll > 0))
+        } else if max_toll > u8::MAX.into() {
+            Tables::Medium(Field::new(tolls(), width, goal, goal_toll > 0))
+        } else {
+            Tables::Small(Field::new(tolls(), width, goal, goal_toll > 0))
         };
         Ok(Self {
             height: grid.height(),
@@ -64,10 +85,7 @@ impl ArrowRepair {
     }
 
     pub(super) fn query(&self, start: Point) -> Result<Option<Path>, GridSearchError> {
-        match &self.tables {
-            Tables::Narrow(field) => field.query(start, self.goal_toll),
-            Tables::Wide(field) => field.query(start, self.goal_toll),
-        }
+        each!(&self.tables, field => field.query(start, self.goal_toll))
     }
 
     /// Last write wins. `None` closes; a positive price opens or reprices.
@@ -76,10 +94,7 @@ impl ArrowRepair {
         &mut self,
         edits: &[(Point, Option<NonZeroUsize>)],
     ) -> Result<(), GridEditError> {
-        let (width, goal) = match &self.tables {
-            Tables::Narrow(field) => (field.width, field.goal),
-            Tables::Wide(field) => (field.width, field.goal),
-        };
+        let (width, goal) = each!(&self.tables, field => (field.width, field.goal));
         let height = self.height;
         let mut max_toll = 1;
         let mut goal_toll = self.goal_toll;
@@ -99,18 +114,24 @@ impl ArrowRepair {
             }
         }
         let mut was_open = std::mem::replace(&mut self.goal_toll, goal_toll) > 0;
-        if let Tables::Narrow(field) = &self.tables
-            && !fits_narrow(field.rows.len(), max_toll)
-        {
-            let tolls = field.rows.iter().map(|row| row.toll.get());
-            self.tables = Tables::Wide(Field::new(tolls, width, goal, false));
+        let cells = each!(&self.tables, field => field.cells.len());
+        if !matches!(self.tables, Tables::Wide(_)) && !fits_narrow(cells, max_toll) {
+            self.tables = Tables::Wide(each!(&self.tables, field => {
+                Field::new(field.cells.iter().map(|cell| cell.toll.get()), width, goal, false)
+            }));
             was_open = false;
+        } else {
+            // The routes stand; only the tolls need more room.
+            let (medium, narrow) = (max_toll > u8::MAX.into(), max_toll > u16::MAX.into());
+            match &mut self.tables {
+                Tables::Small(field) if narrow => self.tables = Tables::Narrow(field.widen()),
+                Tables::Small(field) if medium => self.tables = Tables::Medium(field.widen()),
+                Tables::Medium(field) if narrow => self.tables = Tables::Narrow(field.widen()),
+                _ => {}
+            }
         }
         let open = goal_toll > 0;
-        match &mut self.tables {
-            Tables::Narrow(field) => field.apply(edits, was_open, open),
-            Tables::Wide(field) => field.apply(edits, was_open, open),
-        }
+        each!(&mut self.tables, field => field.apply(edits, was_open, open));
         Ok(())
     }
 }
@@ -122,13 +143,35 @@ fn fits_narrow(cells: usize, max_toll: usize) -> bool {
         .is_some_and(|bound| bound < u32::MAX as usize)
 }
 
-// Table entries for prices and cell indices.
+// Table entries for tolls, prices and cell indices.
 trait Word: Copy + Ord {
     const MAX: Self;
     // Whether MAX can be a price.
     const WIDE: bool;
     fn pack(value: usize) -> Self;
     fn get(self) -> usize;
+}
+
+impl Word for u8 {
+    const MAX: Self = u8::MAX;
+    const WIDE: bool = false;
+    fn pack(value: usize) -> Self {
+        value as u8
+    }
+    fn get(self) -> usize {
+        self as usize
+    }
+}
+
+impl Word for u16 {
+    const MAX: Self = u16::MAX;
+    const WIDE: bool = false;
+    fn pack(value: usize) -> Self {
+        value as u16
+    }
+    fn get(self) -> usize {
+        self as usize
+    }
 }
 
 impl Word for u32 {
@@ -166,17 +209,25 @@ const QUEUED: u8 = 8;
 // Its route changed, so cells that already point to it must choose again.
 const CHANGED: u8 = 16;
 
-struct Field<W> {
+struct Field<W, T> {
     width: usize,
     goal: Point,
+    cells: Vec<Ground<T>>,
+    // Empty until the goal first opens.
     rows: Vec<Row<W>>,
-    arrows: Vec<u8>,
+}
+
+// Packed, so that a wide toll does not pad the arrow.
+#[derive(Clone, Copy)]
+#[repr(Rust, packed)]
+struct Ground<T> {
+    // Zero is a wall.
+    toll: T,
+    arrow: u8,
 }
 
 #[derive(Clone, Copy)]
 struct Row<W> {
-    // Zero is a wall.
-    toll: W,
     // Price without the cell's own toll. MAX until a route is known. Zero at walls
     // and the goal, which no offer matches. A free start can cost MAX even when
     // entering it would overflow; such a cell makes no offers.
@@ -185,31 +236,25 @@ struct Row<W> {
     anchor: W,
 }
 
-impl<W: Word> Row<W> {
-    fn forget(&mut self) {
-        self.cost = if self.toll.get() == 0 {
-            W::pack(0)
-        } else {
-            W::MAX
-        };
-    }
+// The price of a cell without a route.
+fn unseen<W: Word>(toll: impl Word) -> W {
+    if toll.get() == 0 { W::pack(0) } else { W::MAX }
 }
 
-impl<W: Word> Field<W> {
+impl<W: Word, T: Word> Field<W, T> {
     fn new(tolls: impl Iterator<Item = usize>, width: usize, goal: Point, open: bool) -> Self {
         let root = goal.y * width + goal.x;
-        let rows = tolls.map(|toll| Row {
-            toll: W::pack(toll),
-            cost: W::MAX,
-            anchor: W::pack(root),
+        let cells = tolls.map(|toll| Ground {
+            toll: T::pack(toll),
+            arrow: UNSEEN,
         });
-        let mut rows: Vec<_> = rows.collect();
-        rows[root].toll = W::pack(1);
+        let mut cells: Vec<_> = cells.collect();
+        cells[root].toll = T::pack(1);
         let mut field = Self {
             width,
             goal,
-            arrows: vec![UNSEEN; rows.len()],
-            rows,
+            rows: Vec::new(),
+            cells,
         };
         if open {
             field.rebuild();
@@ -217,16 +262,30 @@ impl<W: Word> Field<W> {
         field
     }
 
+    // Moves the routes to a table with larger tolls.
+    fn widen<U: Word>(&mut self) -> Field<W, U> {
+        let cells = self.cells.iter().map(|cell| Ground {
+            toll: U::pack(cell.toll.get()),
+            arrow: cell.arrow,
+        });
+        Field {
+            width: self.width,
+            goal: self.goal,
+            cells: cells.collect(),
+            rows: std::mem::take(&mut self.rows),
+        }
+    }
+
     fn query(&self, start: Point, goal_toll: usize) -> Result<Option<Path>, GridSearchError> {
         let mut index = start.y.saturating_mul(self.width).saturating_add(start.x);
-        let toll = self.rows.get(index).map_or(0, |row| row.toll.get());
+        let toll = self.cells.get(index).map_or(0, |cell| cell.toll.get());
         if start.x >= self.width || toll == 0 || (start == self.goal && goal_toll == 0) {
             return Err(GridSearchError::InvalidStart { point: start });
         }
         if goal_toll == 0 {
             return Err(GridSearchError::InvalidGoal { point: self.goal });
         }
-        if self.arrows[index] == UNSEEN {
+        if self.cells[index].arrow == UNSEEN {
             return Ok(None);
         }
         let cost = match self.rows[index].cost.get() {
@@ -239,9 +298,10 @@ impl<W: Word> Field<W> {
         // Only a detour outgrows this.
         let mut steps = Vec::with_capacity(manhattan_distance(start, self.goal) + 1);
         let mut point = start;
+        let cells = &self.cells[..];
         steps.push(point);
         loop {
-            let arrow = self.arrows[index];
+            let arrow = cells[index].arrow;
             let (offset, dx, dy) = match arrow {
                 LEFT => (-1, -1, 0),
                 RIGHT => (1, 1, 0),
@@ -251,7 +311,7 @@ impl<W: Word> Field<W> {
             };
             // Measure each straight run before writing it out.
             let mut run = 0;
-            while self.arrows[index] == arrow {
+            while cells[index].arrow == arrow {
                 index = index.wrapping_add_signed(offset);
                 run += 1;
             }
@@ -273,10 +333,11 @@ impl<W: Word> Field<W> {
         let mut written = Vec::with_capacity(edits.len());
         for &(point, toll) in edits {
             let index = point.y * self.width + point.x;
-            let toll = W::pack(toll.map_or(0, NonZeroUsize::get));
-            let row = &mut self.rows[index];
-            if point != self.goal && row.toll != toll {
-                written.push((index, std::mem::replace(&mut row.toll, toll)));
+            let toll = T::pack(toll.map_or(0, NonZeroUsize::get));
+            let old = self.cells[index].toll;
+            if point != self.goal && old != toll {
+                self.cells[index].toll = toll;
+                written.push((W::pack(index), old));
             }
         }
         if !open {
@@ -291,63 +352,84 @@ impl<W: Word> Field<W> {
         // work in cells: six per written cell, one per orphan, two per seed and four
         // per renewed choice. The slack lets tiny boards repair too.
         let limit = self.rows.len() / 2 + 256;
-        let mut orphans = Vec::new();
+        let root = self.root();
+        let mut orphans = Orphans {
+            last: root,
+            count: 0,
+        };
         for &(index, old) in &written {
-            let toll = self.rows[index].toll;
-            if self.arrows[index] == UNSEEN || toll.get() == 0 {
-                if self.arrows[index] != UNSEEN {
-                    orphans.push(index);
-                }
-                self.forget(index);
+            let index = index.get();
+            let toll = self.cells[index].toll;
+            if toll.get() == 0 {
+                let seen = self.cells[index].arrow != UNSEEN;
+                self.cells[index].arrow = UNSEEN;
+                self.link(index, seen, &mut orphans);
+            }
+            if self.cells[index].arrow == UNSEEN {
+                self.rows[index].cost = unseen(toll);
             } else if toll > old {
                 self.orphan(index, &mut orphans);
             }
         }
-        let mut cursor = 0;
-        loop {
-            if orphans.len() + 6 * written.len() > limit {
+        let mut index = root;
+        for cursor in 0.. {
+            if orphans.count + 6 * written.len() > limit {
+                drop(written);
                 self.rebuild();
                 return;
             }
-            let Some(&index) = orphans.get(cursor) else {
+            if cursor == orphans.count {
                 break;
-            };
+            }
+            index = self.rows[index].anchor.get();
+            self.rows[index].cost = unseen(self.cells[index].toll);
             self.orphan(index, &mut orphans);
-            cursor += 1;
         }
 
         // Surviving routes avoid every increase, so their prices are upper bounds.
         // Let the survivors around the damage and at discounts repeat their offers.
-        let mut spent = orphans.len();
+        // Stop once too few choices remain to repair anything.
         let mut flood = Flood::new(self);
-        for index in orphans.into_iter().chain(written.iter().map(|&(i, _)| i)) {
-            if flood.field.arrows[index] != UNSEEN {
-                flood.repeat(index);
-            } else if flood.field.rows[index].toll.get() > 0 {
-                for arrow in [LEFT, RIGHT, UP, DOWN] {
-                    if let Some(next) = flood.field.step(index, index % flood.field.width, arrow)
-                        && flood.field.arrows[next] != UNSEEN
-                    {
-                        flood.repeat(next);
-                    }
-                }
+        let choices = |flood: &Flood<W, T>| {
+            let spent = orphans.count + 2 * flood.seeds.len();
+            limit.saturating_sub(spent) / 4
+        };
+        let mut index = root;
+        for _ in 0..orphans.count {
+            if choices(&flood) == 0 {
+                break;
             }
+            index = flood.field.rows[index].anchor.get();
+            flood.surround(index);
         }
-        spent += 2 * flood.seeds.len();
-        flood.choices = limit.saturating_sub(spent) / 4;
+        flood.field.rows[root].anchor = W::pack(root);
+        for (index, _) in written {
+            flood.surround(index.get());
+        }
+        flood.choices = choices(&flood);
         if flood.choices == 0 {
+            drop(flood);
             self.rebuild();
         } else if let Some(price) = flood.settle::<false>() {
+            drop(flood);
             self.resume(price);
         }
     }
 
+    fn root(&self) -> usize {
+        self.goal.y * self.width + self.goal.x
+    }
+
     fn rebuild(&mut self) {
-        self.rows.iter_mut().for_each(Row::forget);
-        self.arrows.fill(UNSEEN);
-        let root = self.goal.y * self.width + self.goal.x;
+        let root = self.root();
+        self.rows.clear();
+        self.rows.extend(self.cells.iter().map(|cell| Row {
+            cost: unseen(cell.toll),
+            anchor: W::pack(root),
+        }));
+        self.cells.iter_mut().for_each(|cell| cell.arrow = UNSEEN);
         self.rows[root].cost = W::pack(0);
-        self.arrows[root] = ROOT;
+        self.cells[root].arrow = ROOT;
         self.flood(vec![Reverse((W::pack(1), W::pack(root)))]);
     }
 
@@ -355,14 +437,14 @@ impl<W: Word> Field<W> {
     // can still change the first step, so discard that entire level too.
     fn resume(&mut self, price: usize) {
         let mut edge = Vec::new();
-        for (index, (row, arrow)) in self.rows.iter_mut().zip(&mut self.arrows).enumerate() {
-            let (toll, cost) = (row.toll.get(), row.cost.get());
-            *arrow &= ARROW;
+        for (index, (row, cell)) in self.rows.iter_mut().zip(&mut self.cells).enumerate() {
+            let cost = row.cost.get();
+            cell.arrow &= ARROW;
             if cost >= price {
-                row.forget();
-                *arrow = UNSEEN;
-            } else if *arrow != UNSEEN
-                && let Some(next) = cost.checked_add(toll)
+                row.cost = unseen(cell.toll);
+                cell.arrow = UNSEEN;
+            } else if cell.arrow != UNSEEN
+                && let Some(next) = cost.checked_add(cell.toll.get())
                 && next >= price
             {
                 edge.push(Reverse((W::pack(next), W::pack(index))));
@@ -379,25 +461,45 @@ impl<W: Word> Field<W> {
         flood.settle::<true>();
     }
 
-    fn forget(&mut self, index: usize) {
-        self.arrows[index] = UNSEEN;
-        self.rows[index].forget();
-    }
-
     // Forgets the cells that step to `index`. No arrow leaves the grid, so a match
-    // is always a neighbor.
-    fn orphan(&mut self, index: usize, orphans: &mut Vec<usize>) {
+    // is always a neighbor. Matches are hard to predict, so nothing branches on them.
+    #[inline(always)]
+    fn orphan(&mut self, index: usize, orphans: &mut Orphans) {
         for (next, arrow) in [
             (index.wrapping_sub(1), RIGHT),
             (index + 1, LEFT),
             (index.wrapping_sub(self.width), DOWN),
             (index + self.width, UP),
         ] {
-            if self.arrows.get(next) == Some(&arrow) {
-                self.forget(next);
-                orphans.push(next);
+            if let Some(cell) = self.cells.get_mut(next) {
+                let lost = cell.arrow == arrow;
+                cell.arrow = select_unpredictable(lost, UNSEEN, cell.arrow);
+                self.link(next, lost, orphans);
             }
         }
+    }
+
+    #[inline(always)]
+    fn link(&mut self, index: usize, lost: bool, orphans: &mut Orphans) {
+        self.rows[orphans.last].anchor = W::pack(index);
+        orphans.last = select_unpredictable(lost, index, orphans.last);
+        orphans.count += usize::from(lost);
+    }
+}
+
+// The tables, borrowed for a flood without another pointer in between.
+struct Board<'a, W, T> {
+    width: usize,
+    goal: Point,
+    cells: &'a mut [Ground<T>],
+    rows: &'a mut [Row<W>],
+}
+
+impl<W: Word, T: Word> Board<'_, W, T> {
+    fn seen(&self, index: usize) -> bool {
+        self.cells
+            .get(index)
+            .is_some_and(|cell| cell.arrow != UNSEEN)
     }
 
     fn step(&self, index: usize, x: usize, arrow: u8) -> Option<usize> {
@@ -410,7 +512,7 @@ impl<W: Word> Field<W> {
     }
 
     fn follow(&self, index: usize) -> usize {
-        match self.arrows[index] & ARROW {
+        match self.cells[index].arrow & ARROW {
             LEFT => index - 1,
             RIGHT => index + 1,
             UP => index - self.width,
@@ -421,10 +523,9 @@ impl<W: Word> Field<W> {
 
     // The anchor for a step from `index` away from the goal. A unit cell keeps cost - h.
     // Every other step raises it.
-    fn run(&self, index: usize) -> W {
-        let row = self.rows[index];
-        if row.toll.get() == 1 {
-            row.anchor
+    fn run(&self, index: usize, toll: T) -> W {
+        if toll.get() == 1 {
+            self.rows[index].anchor
         } else {
             W::pack(index)
         }
@@ -442,6 +543,13 @@ impl<W: Word> Field<W> {
     }
 }
 
+// The cells an edit forgets, in order. The goal's anchor names the first and each
+// one's unused anchor the next.
+struct Orphans {
+    last: usize,
+    count: usize,
+}
+
 // Settle cells by price including their own toll. Every neighbor receives the
 // same offer, so the first offer fixes its cost.
 //
@@ -451,11 +559,10 @@ impl<W: Word> Field<W> {
 // worst-ranked interior vertex loses: until the other branch finishes, it always
 // exposes a better vertex. All offers to a cell arrive before it settles, so
 // its arrow is final before any other cell depends on it.
-struct Flood<'a, W> {
-    field: &'a mut Field<W>,
-    // Depth and a far ancestor along the anchors. Stays empty until a climb needs it.
-    jumps: Vec<(W, W)>,
-    path: Vec<usize>,
+struct Flood<'a, W, T> {
+    field: Board<'a, W, T>,
+    // Far ancestors along the anchors. Stays empty until a climb needs it.
+    jumps: Jumps<W>,
     // Anchors followed one by one so far.
     walked: usize,
     // How many more cells may choose again before a rebuild is cheaper.
@@ -491,12 +598,20 @@ impl<W: Word> Settled<W> {
     }
 }
 
-impl<'a, W: Word> Flood<'a, W> {
-    fn new(field: &'a mut Field<W>) -> Self {
+impl<'a, W: Word, T: Word> Flood<'a, W, T> {
+    fn new(field: &'a mut Field<W, T>) -> Self {
         Self {
-            field,
-            jumps: Vec::new(),
-            path: Vec::new(),
+            field: Board {
+                width: field.width,
+                goal: field.goal,
+                cells: &mut field.cells,
+                rows: &mut field.rows,
+            },
+            jumps: Jumps {
+                far: Vec::new(),
+                size: Vec::new(),
+                path: Vec::new(),
+            },
             walked: 0,
             choices: 0,
             seeds: Vec::new(),
@@ -508,14 +623,41 @@ impl<'a, W: Word> Flood<'a, W> {
         }
     }
 
+    // Queues a cell that still has a route, or else the neighbors that do.
+    fn surround(&mut self, index: usize) {
+        if self.field.seen(index) {
+            self.repeat(index);
+            return;
+        }
+        let width = self.field.width;
+        let around = [
+            index.wrapping_sub(1),
+            index + 1,
+            index.wrapping_sub(width),
+            index + width,
+        ];
+        if !around.into_iter().any(|next| self.field.seen(next))
+            || self.field.cells[index].toll.get() == 0
+        {
+            return;
+        }
+        for next in around {
+            if self.field.seen(next)
+                && (next.abs_diff(index) == width || next / width == index / width)
+            {
+                self.repeat(next);
+            }
+        }
+    }
+
     // Queues a cell whose route still stands.
     fn repeat(&mut self, index: usize) {
-        let field = &mut *self.field;
+        let field = &mut self.field;
         let row = field.rows[index];
-        if field.arrows[index] & QUEUED == 0
-            && let Some(price) = row.cost.get().checked_add(row.toll.get())
+        if field.cells[index].arrow & QUEUED == 0
+            && let Some(price) = row.cost.get().checked_add(field.cells[index].toll.get())
         {
-            field.arrows[index] |= QUEUED;
+            field.cells[index].arrow |= QUEUED;
             self.seeds.push((W::pack(price), W::pack(index)));
         }
     }
@@ -569,21 +711,19 @@ impl<'a, W: Word> Flood<'a, W> {
             }
             for &(index, x) in &level {
                 let (index, x) = (index.get(), x.get());
-                let mut changed = false;
+                let cell = self.field.cells[index];
                 if !FIRST {
-                    let arrow = self.field.arrows[index];
-                    if arrow & QUEUED == 0 {
+                    if cell.arrow & QUEUED == 0 {
                         // Already settled for less.
                         continue;
                     }
-                    self.field.arrows[index] = arrow & ARROW;
-                    changed = arrow & CHANGED != 0;
+                    self.field.cells[index].arrow = cell.arrow & ARROW;
                 }
                 let from = Settled {
                     index,
                     price,
-                    changed,
-                    run: self.field.run(index),
+                    changed: !FIRST && cell.arrow & CHANGED != 0,
+                    run: self.field.run(index, cell.toll),
                 };
                 if x > 0 {
                     self.offer::<FIRST>(from, (index - 1, x - 1), RIGHT, x <= goal.x);
@@ -617,16 +757,15 @@ impl<'a, W: Word> Flood<'a, W> {
             return;
         }
         let mut flags = QUEUED | CHANGED;
-        let unseen_max = || self.field.arrows[next] & ARROW == UNSEEN;
-        if price < known || (W::WIDE && price == usize::MAX && unseen_max()) {
+        let cell = self.field.cells[next];
+        let (toll, old) = (cell.toll.get(), cell.arrow);
+        if price < known || (W::WIDE && price == usize::MAX && old & ARROW == UNSEEN) {
             row.cost = W::pack(price);
             row.anchor = from.anchor(farther);
-            let toll = row.toll.get();
             if !self.queue(next, x, price, toll) {
                 flags = 0;
             }
         } else {
-            let old = self.field.arrows[next];
             if !FIRST && old & ARROW == arrow {
                 // The route behind this arrow changed. A rival it used to beat may win now.
                 if from.changed {
@@ -635,7 +774,6 @@ impl<'a, W: Word> Flood<'a, W> {
                 }
                 return;
             }
-            let toll = row.toll.get();
             let wins = self.beats(
                 (from.index, from.anchor(farther)),
                 (next, x),
@@ -650,7 +788,7 @@ impl<'a, W: Word> Flood<'a, W> {
             }
             self.field.rows[next].anchor = from.anchor(farther);
         }
-        self.field.arrows[next] = if FIRST { arrow } else { arrow | flags };
+        self.field.cells[next].arrow = if FIRST { arrow } else { arrow | flags };
     }
 
     // Returns whether the cell can make offers of its own.
@@ -676,7 +814,7 @@ impl<'a, W: Word> Flood<'a, W> {
 
     fn choose(&mut self, price: usize, (next, x): (usize, usize)) {
         self.choices = self.choices.saturating_sub(1);
-        let old = self.field.arrows[next];
+        let old = self.field.cells[next].arrow;
         for arrow in [UP, LEFT, RIGHT, DOWN] {
             if arrow == old & ARROW {
                 continue;
@@ -684,23 +822,23 @@ impl<'a, W: Word> Flood<'a, W> {
             let Some(index) = self.field.step(next, x, arrow) else {
                 continue;
             };
-            let row = self.field.rows[index];
-            if row.cost.get().checked_add(row.toll.get()) == Some(price) {
+            let toll = self.field.cells[index].toll;
+            if self.field.rows[index].cost.get().checked_add(toll.get()) == Some(price) {
                 let farther = self.field.nearer(next, x, arrow);
                 let anchor = if farther {
-                    self.field.run(index)
+                    self.field.run(index, toll)
                 } else {
                     W::pack(index)
                 };
                 if self.beats((index, anchor), (next, x), arrow, farther) {
-                    self.field.arrows[next] = arrow | old & QUEUED;
+                    self.field.cells[next].arrow = arrow | old & QUEUED;
                     self.field.rows[next].anchor = anchor;
                 }
             }
         }
-        let toll = self.field.rows[next].toll.get();
+        let toll = self.field.cells[next].toll.get();
         if old & QUEUED != 0 || self.queue(next, x, price, toll) {
-            self.field.arrows[next] |= QUEUED | CHANGED;
+            self.field.cells[next].arrow |= QUEUED | CHANGED;
         }
     }
 
@@ -714,19 +852,24 @@ impl<'a, W: Word> Flood<'a, W> {
         farther: bool,
     ) -> bool {
         if anchor == self.field.rows[next].anchor {
-            arrow < self.field.arrows[next] & ARROW
+            arrow < self.field.cells[next].arrow & ARROW
         } else {
-            self.takes_over(index, (next, x), farther)
+            self.takes_over(index, (next, x), arrow, farther)
         }
     }
 
     // Whether A* expands `index` before the cell that `next` already points to,
     // given that both offered it the same price.
-    fn takes_over(&mut self, index: usize, (next, x): (usize, usize), farther: bool) -> bool {
+    fn takes_over(
+        &mut self,
+        index: usize,
+        (next, x): (usize, usize),
+        arrow: u8,
+        farther: bool,
+    ) -> bool {
         let Self {
             field,
             jumps,
-            path,
             walked,
             ..
         } = self;
@@ -734,9 +877,10 @@ impl<'a, W: Word> Flood<'a, W> {
         let rival = field.follow(next);
         let mut favorite = None;
         if rows[index].cost == rows[rival].cost {
+            let against = field.cells[next].arrow & ARROW;
             if rows[index].anchor == rows[rival].anchor {
                 // At equal cost the nearer cell ranks first, then the lower index.
-                let nearer = field.nearer(next, x, field.arrows[next] & ARROW);
+                let nearer = field.nearer(next, x, against);
                 return if farther == nearer {
                     index < rival
                 } else {
@@ -746,44 +890,46 @@ impl<'a, W: Word> Flood<'a, W> {
             // Rivals on a corner share a diagonal cell, which offered both the same price.
             // If just one took it, the other found a better branch. That branch still goes
             // first unless its last step extended the run that decides this tie too.
-            let shared = index + rival - next;
-            let (mine, other) = (field.follow(index), field.follow(rival));
-            if other == shared && mine != shared {
-                if rows[index].anchor.get() == mine {
-                    return true;
+            let mine = field.cells[index].arrow & ARROW == against;
+            let other = field.cells[rival].arrow & ARROW == arrow;
+            if mine != other {
+                let better = if other { index } else { rival };
+                if rows[better].anchor.get() == field.follow(better) {
+                    return other;
                 }
-                favorite = Some(index);
-            } else if mine == shared && other != shared {
-                if rows[rival].anchor.get() == other {
-                    return false;
-                }
-                favorite = Some(rival);
+                favorite = Some(other);
             }
         }
         // Cost - h never falls away from the goal, so each branch is worst in its first
         // run after the two split. Lift both cells until their runs share an anchor.
         let (mut a, mut b) = (index, rival);
+        let lift = |cell: usize| {
+            let up = rows[cell].anchor.get();
+            (up, rows[up].cost)
+        };
+        let (mut up_a, mut up_b) = (lift(a), lift(b));
         // Jumps need a table, so wait until single steps add up to one per cell.
         let limit = if *walked < rows.len() { usize::MAX } else { 32 };
         let mut steps = 0;
-        while rows[a].anchor != rows[b].anchor {
+        while up_a.0 != up_b.0 {
             if steps == limit {
-                (a, b) = climb(rows, jumps, path, a, b);
+                (a, b) = jumps.climb(rows, a, b);
                 break;
             }
             steps += 1;
-            let (up_a, up_b) = (rows[a].anchor.get(), rows[b].anchor.get());
-            let (branch, up) = if rows[up_a].cost >= rows[up_b].cost {
-                (&mut a, up_a)
-            } else {
-                (&mut b, up_b)
-            };
-            if Some(*branch) == favorite {
+            let first = up_a.1 >= up_b.1;
+            if favorite == Some(first) {
                 // The branches split below its first run.
                 *walked += steps;
-                return *branch == index;
+                return first;
             }
-            *branch = up;
+            if first {
+                a = up_a.0;
+                up_a = lift(a);
+            } else {
+                b = up_b.0;
+                up_b = lift(b);
+            }
         }
         *walked += steps;
         let rank = |index: usize| {
@@ -795,48 +941,79 @@ impl<'a, W: Word> Flood<'a, W> {
     }
 }
 
-// Finishes a long climb in logarithmic steps. Uniform heavy ground with scattered
-// walls has many ties between branches that split near the goal. A jump's length
-// depends only on its depth, so cells at equal depth can compare jumps.
-fn climb<W: Word>(
-    rows: &[Row<W>],
-    jumps: &mut Vec<(W, W)>,
-    path: &mut Vec<usize>,
-    a: usize,
-    b: usize,
-) -> (usize, usize) {
-    // Zero depth marks a cell without a jump. The goal is its own anchor.
-    jumps.resize(rows.len(), (W::pack(0), W::pack(0)));
-    let up = |cell: usize| rows[cell].anchor.get();
-    for mut cell in [a, b] {
-        while jumps[cell].0.get() == 0 && up(cell) != cell {
-            path.push(cell);
-            cell = up(cell);
-        }
-        if jumps[cell].0.get() == 0 {
-            jumps[cell] = (W::pack(1), W::pack(cell));
-        }
-        while let Some(cell) = path.pop() {
-            let (depth, far) = jumps[up(cell)];
-            let (far_depth, farther) = jumps[far.get()];
-            let even = depth.get() + jumps[farther.get()].0.get() == 2 * far_depth.get();
-            let jump = if even { farther } else { rows[cell].anchor };
-            jumps[cell] = (W::pack(depth.get() + 1), jump);
-        }
+struct Jumps<W> {
+    far: Vec<W>,
+    // Zero marks a cell without a jump, one the goal, which is its own anchor. Any
+    // other size s passes 2^(s - 1) - 1 anchors.
+    size: Vec<u8>,
+    path: Vec<W>,
+}
+
+impl<W: Word> Jumps<W> {
+    fn length(&self, cell: usize) -> usize {
+        (1 << (self.size[cell] - 1)) - 1
     }
-    let lift = |mut cell: usize, depth| {
-        while jumps[cell].0 > depth {
-            let far = jumps[cell].1.get();
-            cell = if jumps[far].0 >= depth { far } else { up(cell) };
+
+    // Finishes a long climb in logarithmic steps. Uniform heavy ground with scattered
+    // walls has many ties between branches that split near the goal. A jump's length
+    // depends only on its depth, so cells at equal depth can compare jumps.
+    fn climb(&mut self, rows: &[Row<W>], a: usize, b: usize) -> (usize, usize) {
+        if self.far.is_empty() {
+            self.far = vec![W::pack(0); rows.len()];
+            self.size = vec![0; rows.len()];
         }
-        cell
-    };
-    let (mut a, mut b) = (lift(a, jumps[b].0), lift(b, jumps[a].0));
-    while up(a) != up(b) {
-        let (x, y) = (jumps[a].1.get(), jumps[b].1.get());
-        (a, b) = if x != y { (x, y) } else { (up(a), up(b)) };
+        let up = |cell: usize| rows[cell].anchor.get();
+        for mut cell in [a, b] {
+            while self.size[cell] == 0 && up(cell) != cell {
+                self.path.push(W::pack(cell));
+                cell = up(cell);
+            }
+            if self.size[cell] == 0 {
+                (self.far[cell], self.size[cell]) = (W::pack(cell), 1);
+            }
+            while let Some(cell) = self.path.pop() {
+                let cell = cell.get();
+                let near = up(cell);
+                let far = self.far[near].get();
+                // Two jumps of one size in a row merge into the next size.
+                (self.far[cell], self.size[cell]) = if self.size[near] == self.size[far] {
+                    (self.far[far], self.size[near] + 1)
+                } else {
+                    (W::pack(near), 2)
+                };
+            }
+        }
+        // Only the difference in depth matters, so stop where the jumps meet.
+        let (mut far_a, mut far_b) = (a, b);
+        let (mut above, mut below) = (0, 0);
+        while far_a != far_b {
+            if rows[far_a].cost >= rows[far_b].cost {
+                above += self.length(far_a);
+                far_a = self.far[far_a].get();
+            } else {
+                below += self.length(far_b);
+                far_b = self.far[far_b].get();
+            }
+        }
+        let lift = |mut cell: usize, mut extra: usize| {
+            while extra > 0 {
+                let length = self.length(cell);
+                (cell, extra) = if length <= extra {
+                    (self.far[cell].get(), extra - length)
+                } else {
+                    (up(cell), extra - 1)
+                };
+            }
+            cell
+        };
+        let mut a = lift(a, above.saturating_sub(below));
+        let mut b = lift(b, below.saturating_sub(above));
+        while up(a) != up(b) {
+            let (x, y) = (self.far[a].get(), self.far[b].get());
+            (a, b) = if x != y { (x, y) } else { (up(a), up(b)) };
+        }
+        (a, b)
     }
-    (a, b)
 }
 
 #[cfg(test)]

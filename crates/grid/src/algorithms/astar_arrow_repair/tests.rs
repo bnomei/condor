@@ -136,9 +136,12 @@ fn mixed_edits_preserve_order_and_errors() {
     // The larger boards also reach every limit where a repair becomes a rebuild.
     let tiny: &[usize] = &[0, 0, 1, 2, 4, usize::MAX - 2, usize::MAX];
     let large: &[usize] = &[0, 1, 1, 1, 1, 1, 1, 2];
+    // The first toll above 255 or 65535 needs wider tables, without a new flood.
+    let middle: &[usize] = &[0, 0, 1, 2, 255, 256, 65_535, 65_536];
     for i in 0..18 {
         let (mut grid, tolls, stride) = if i < 12 {
-            (Grid::new(7, 6).unwrap(), tiny, 1)
+            let tolls = if i % 3 == 2 { middle } else { tiny };
+            (Grid::new(7, 6).unwrap(), tolls, 1)
         } else {
             (Grid::new(40, 30).unwrap(), large, 31)
         };
