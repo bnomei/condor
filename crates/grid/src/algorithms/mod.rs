@@ -129,6 +129,11 @@ mod prepared_separator_portal_hierarchy;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod run_visits;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod shortest_path_count;
 #[allow(
     dead_code,
