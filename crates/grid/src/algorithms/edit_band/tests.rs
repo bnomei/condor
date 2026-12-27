@@ -86,8 +86,11 @@ fn check_scratch(band: &EditBand<'_>) {
     let mut fresh = EditBand::new(band.base, band.trip.start, band.trip.goal).unwrap();
     assert_eq!(band.index.is_some(), fresh.index.is_some());
     if let (Some(used), Some(fresh)) = (&band.index, &mut fresh.index) {
+        if used.nodes[used.start].cost[1] != UNMET {
+            fresh.flood::<1>(fresh.goal);
+        }
         if !used.order.is_empty() {
-            fresh.finish();
+            fresh.gather(used.settled);
         }
         assert_eq!(used.order, fresh.order);
         assert_eq!(used.nodes, fresh.nodes);
@@ -203,6 +206,37 @@ fn missed_bridges_retreats_and_tied_reroutes() {
     let after = check(&mut band, &[(before.1[1], None)]).unwrap();
     assert_eq!(before.0, after.0);
     assert_ne!(before.1, after.1);
+
+    // Closing the cheap gate leaves equal crossings, one of them at the start,
+    // or a dearer one ahead of them.
+    for (rows, s, g, gate) in [
+        (&["191", "191", "112"][..], (0, 1), (2, 0), (1, 2)),
+        (&["181", "192", "182", "111"][..], (0, 3), (2, 1), (1, 3)),
+    ] {
+        let grid = Grid::try_from_rows(rows).unwrap();
+        let mut band = EditBand::new(&grid, s.into(), g.into()).unwrap();
+        check(&mut band, &[write(gate.0, gate.1, 0)]);
+    }
+}
+
+#[test]
+fn a_far_wall_shuts_the_goal_in_until_a_gate_opens() {
+    let mut grid = Grid::new(90, 40).unwrap();
+    for y in (0..40).filter(|&y| y != 15) {
+        for x in [10, 80] {
+            grid.set_cell(Point::new(x, y), Cell::Blocked).unwrap();
+        }
+    }
+    // Moving the west gate leaves much ground to search before the east wall.
+    let shut = [write(10, 15, 0), write(10, 38, 1), write(80, 15, 0)];
+    for (s, g) in [((0, 15), (89, 15)), ((89, 15), (0, 15))] {
+        let mut band = EditBand::new(&grid, s.into(), g.into()).unwrap();
+        assert_eq!(check(&mut band, &shut), None);
+        let mut open = shut.to_vec();
+        open.push(write(80, 2, 1));
+        assert_eq!(check(&mut band, &open).unwrap().0, 89 + 23 + 36 + 13);
+        assert_eq!(check(&mut band, &[]).unwrap().0, 89);
+    }
 }
 
 #[test]

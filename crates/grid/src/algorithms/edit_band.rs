@@ -10,7 +10,13 @@
 //! Require a repeatable whole-session win over fresh search and repair on target
 //! devices before promotion. `just test-grid-lib edit_band`, `just test-fast replanning`.
 
-use std::{cmp::Reverse, collections::BinaryHeap, num::NonZeroUsize};
+use std::{
+    cmp::Reverse,
+    collections::BinaryHeap,
+    hint::select_unpredictable,
+    mem::{replace, take},
+    num::NonZeroUsize,
+};
 
 use super::UNSEEN;
 use crate::{
@@ -37,8 +43,14 @@ struct EditBand<'a> {
 // Leave room for two gains, signed progress, both tree legs and a middle walk.
 const LIMIT: usize = i32::MAX as usize / 16;
 const INF: i32 = i32::MAX;
+// An open cell that a flood did not reach, or not yet.
+const UNMET: i32 = -1;
 const NONE: u32 = u32::MAX;
 const MAX_WRITES: usize = 16;
+// Searched cells before each look at half as many around the goal.
+const PATIENCE: u32 = 1024;
+// Costs one word of flags can tell apart.
+const STEPS: usize = usize::BITS as usize;
 
 impl<'a> EditBand<'a> {
     fn new(base: &'a Grid, start: Point, goal: Point) -> Result<Self, GridSearchError> {
@@ -141,7 +153,7 @@ struct Node {
     // The price in this proposal. Zero is closed.
     toll: i32,
     // Complete old costs outward from the start and from the goal, whose own
-    // tolls are free. INF off the old component.
+    // tolls are free. Off the old component, INF if closed and UNMET if open.
     cost: [i32; 2],
     // Queue link of a flood, then the search label. NONE between proposals.
     label: u32,
@@ -152,10 +164,20 @@ struct Index {
     stride: usize,
     start: usize,
     goal: usize,
-    // Connected cells by progress. Empty until a proposal needs the goal costs.
+    // Connected cells by progress. Empty until a proposal needs some.
     order: Vec<u32>,
+    // Whether tolls mostly differ from cell to cell, so that a flood meets its
+    // next cells in an order that is hard to guess.
+    rough: bool,
+    // Cells up to each progress from the start's on, unless the range is wide.
+    ends: Vec<u32>,
+    // Whether cells of equal progress stand in their lasting order.
+    settled: bool,
     // The cheapest old trip.
     old: Vec<Point>,
+    // Empty buffers of the last search.
+    touched: Vec<u32>,
+    links: Vec<(u32, u32)>,
     max_toll: i32,
     goal_toll: i32,
 }
@@ -164,6 +186,11 @@ struct Zone {
     lo: i32,
     hi: i32,
     doors: Vec<Door>,
+    // Bounds on any trip through a door from another old cell, by its start
+    // cost and goal price: max(.0 - start, goal - .1, .2). Only the useful ones.
+    guides: Vec<(i32, i32, i32)>,
+    // Bit cell % STEPS is set for every door.
+    marks: usize,
 }
 
 /// An opened contact or discounted old cell. No walk between two of them can
@@ -204,10 +231,9 @@ enum Side {
 impl Index {
     fn build(base: &Grid, trip: SearchRequest) -> Option<Self> {
         let stride = base.width() + 1;
-        // Closed cells look settled until their flood is done.
         let shut = Node {
             toll: 0,
-            cost: [-1; 2],
+            cost: [INF; 2],
             label: NONE,
         };
         let mut nodes = Vec::with_capacity(stride * (base.height() + 2));
@@ -218,7 +244,7 @@ impl Index {
                 if cell == Cell::Open {
                     Node {
                         toll: toll as i32,
-                        cost: [INF; 2],
+                        cost: [UNMET; 2],
                         label: NONE,
                     }
                 } else {
@@ -228,20 +254,31 @@ impl Index {
             nodes.push(shut);
         }
         nodes.resize(nodes.len() + stride, shut);
+        // A sample of neighbors will do. It only picks the faster of two loops.
+        let mut sample = [0; 2];
+        for pair in nodes.windows(2).step_by(31) {
+            let [a, b] = [pair[0].toll, pair[1].toll];
+            sample[usize::from(a != b)] += u32::from(a != 0 && b != 0);
+        }
         let mut index = Self {
             nodes,
+            rough: sample[1] > sample[0],
             stride,
             start: 0,
             goal: 0,
             order: Vec::new(),
+            ends: Vec::new(),
+            settled: false,
             old: Vec::new(),
+            touched: Vec::new(),
+            links: Vec::new(),
             max_toll: base.max_assigned_cost() as i32,
             goal_toll: base.traversal_cost(trip.goal)? as i32,
         };
         index.start = index.cell(trip.start);
         index.goal = index.cell(trip.goal);
         index.flood::<0>(index.start);
-        if index.nodes[index.goal].cost[0] == INF {
+        if !index.nodes[index.goal].connected() {
             return None;
         }
         let mut old = Vec::new();
@@ -251,18 +288,54 @@ impl Index {
         Some(index)
     }
 
-    /// Index the way to the goal for the first proposal that needs it.
-    fn finish(&mut self) {
-        let mut order = Vec::with_capacity(self.flood::<1>(self.goal));
-        for (i, node) in self.nodes.iter().enumerate() {
-            if node.cost[0] != INF {
-                order.push((node.progress(), i as u32));
-            }
+    /// List connected cells by progress. Sorting decides which of several equal
+    /// cells comes first, but few routes can tell. Count them into place until
+    /// one can.
+    fn gather(&mut self, settle: bool) {
+        // Both triangle inequalities put every cell between the endpoints.
+        let first = self.nodes[self.start].progress();
+        let span = (self.nodes[self.goal].progress() - first) as usize + 1;
+        let cells = (self.nodes.iter().enumerate()).filter(|(_, node)| node.connected());
+        self.settled = settle || span > self.nodes.len();
+        if self.settled {
+            self.order = Vec::new();
+            let mut order = Vec::with_capacity(self.nodes.len());
+            order.extend(cells.map(|(i, node)| (node.progress(), i as u32)));
+            order.sort_unstable_by_key(|p| p.0);
+            self.order = order.into_iter().map(|p| p.1).collect();
+            // Collecting reuses the pairs' buffer.
+            self.order.shrink_to_fit();
+            return;
         }
-        order.sort_unstable_by_key(|p| p.0);
-        self.order = order.into_iter().map(|p| p.1).collect();
-        // Collecting reuses the pairs' buffer.
-        self.order.shrink_to_fit();
+        let mut ends = vec![0u32; span];
+        for (_, node) in cells.clone() {
+            ends[(node.progress() - first) as usize] += 1;
+        }
+        let mut total = 0;
+        for end in &mut ends {
+            total += *end;
+            *end = total - *end;
+        }
+        let mut order = vec![0; total as usize];
+        for (i, node) in cells {
+            let end = &mut ends[(node.progress() - first) as usize];
+            order[*end as usize] = i as u32;
+            *end += 1;
+        }
+        self.order = order;
+        self.ends = ends;
+    }
+
+    /// Count the ordered cells before some progress.
+    fn rank(&self, progress: i32) -> usize {
+        let ahead = progress - self.nodes[self.start].progress();
+        if self.ends.is_empty() {
+            (self.order).partition_point(|&i| self.nodes[i as usize].progress() < progress)
+        } else if ahead <= 0 {
+            0
+        } else {
+            self.ends[ahead as usize - 1] as usize
+        }
     }
 
     fn cell(&self, p: Point) -> usize {
@@ -276,21 +349,27 @@ impl Index {
     // Settling cells by cost offers each cell its lowest entry price first: all
     // arrivals pay the same toll. So one label per cell suffices, and the links
     // of a timing wheel can hold every queued cell without growing.
-    fn flood<const K: usize>(&mut self, root: usize) -> usize {
+    fn flood<const K: usize>(&mut self, root: usize) {
+        if (self.max_toll as usize) < STEPS {
+            return if self.rough {
+                self.flood_near::<K, true>(root)
+            } else {
+                self.flood_near::<K, false>(root)
+            };
+        }
         let (stride, nodes) = (self.stride, &mut self.nodes[..]);
         nodes[root].cost[K] = 0;
-        nodes[root].label = NONE;
         // A cost waits at the highest base 64 digit where it differs from now.
         // Digits in a level's wheel are later than now's. LIMIT fits 5 levels.
         let mut wheels = [[NONE; 64]; 5];
         let mut used = [0u64; 5];
         wheels[0][0] = root as u32;
         used[0] = 1;
-        let (mut now, mut settled) = (0, 0);
+        let mut now = 0;
         while let Some(level) = used.iter().position(|&slots| slots != 0) {
             let slot = used[level].trailing_zeros() as usize;
             used[level] &= used[level] - 1;
-            let mut u = std::mem::replace(&mut wheels[level][slot], NONE);
+            let mut u = replace(&mut wheels[level][slot], NONE);
             let shift = 6 * level;
             now = (now >> shift >> 6 << 6 | slot as i32) << shift;
             let mut link = |node: &mut Node, v: usize| {
@@ -301,33 +380,78 @@ impl Index {
                     ahead.ilog2() as usize / 6
                 };
                 let slot = (node.cost[K] >> (6 * level)) as usize % 64;
-                node.label = std::mem::replace(&mut wheels[level][slot], v as u32);
+                node.label = replace(&mut wheels[level][slot], v as u32);
                 used[level] |= 1 << slot;
             };
             while u != NONE {
                 let i = u as usize;
-                u = nodes[i].label;
+                u = replace(&mut nodes[i].label, NONE);
                 if level > 0 {
                     link(&mut nodes[i], i);
                     continue;
                 }
-                settled += 1;
                 for v in around(stride, i) {
                     let node = &mut nodes[v];
-                    if node.cost[K] == INF {
+                    if node.cost[K] == UNMET {
                         node.cost[K] = now + node.toll;
                         link(node, v);
                     }
                 }
             }
         }
-        for node in nodes {
-            node.label = NONE;
-            if node.toll == 0 {
-                node.cost[K] = INF;
+    }
+
+    /// The same flood where every queued cost is less than a word ahead of now.
+    fn flood_near<const K: usize, const ROUGH: bool>(&mut self, root: usize) {
+        let (stride, nodes) = (self.stride, &mut self.nodes[..]);
+        nodes[root].cost[K] = 0;
+        // The list for cost c starts at heads[c % STEPS]. Bit k of ahead tells
+        // whether any cell waits at now + k.
+        let mut heads = [NONE; STEPS];
+        heads[0] = root as u32;
+        let mut ahead = 1usize;
+        let mut met = [0; 256];
+        let mut now = 0;
+        while ahead != 0 {
+            let step = ahead.trailing_zeros();
+            now += step as i32;
+            ahead = ahead >> step & !1;
+            let mut u = replace(&mut heads[now as usize % STEPS], NONE);
+            while u != NONE && !ROUGH {
+                let i = u as usize;
+                u = replace(&mut nodes[i].label, NONE);
+                for v in around(stride, i) {
+                    let node = &mut nodes[v];
+                    if node.cost[K] == UNMET {
+                        let cost = now + node.toll;
+                        node.cost[K] = cost;
+                        node.label = replace(&mut heads[cost as usize % STEPS], v as u32);
+                        ahead |= 1 << (node.toll as usize % STEPS);
+                    }
+                }
+            }
+            // Collect the unmet cells before linking any, without a branch on each.
+            while u != NONE {
+                let mut n = 0;
+                while u != NONE && n <= met.len() - 4 {
+                    let i = u as usize;
+                    u = replace(&mut nodes[i].label, NONE);
+                    for v in around(stride, i) {
+                        let node = &mut nodes[v];
+                        let unmet = node.cost[K] == UNMET;
+                        node.cost[K] = select_unpredictable(unmet, now + node.toll, node.cost[K]);
+                        met[n % 256] = v as u32;
+                        n += usize::from(unmet);
+                    }
+                }
+                for &v in &met[..n] {
+                    let node = &mut nodes[v as usize];
+                    let head = &mut heads[node.cost[K] as usize % STEPS];
+                    node.label = replace(head, v);
+                    ahead |= 1 << (node.toll as usize % STEPS);
+                }
             }
         }
-        settled
     }
 
     /// Append a cell's old path to the root of a flood. Cells settle by (cost,
@@ -356,9 +480,9 @@ impl Index {
     }
 
     fn preview(&mut self, base: &Grid, writes: &[Write]) -> Option<Route> {
-        if self.order.is_empty() {
+        if self.nodes[self.start].cost[1] == UNMET {
             // Edits that touch no connected cell leave the old trip as it is.
-            let connected = |cell: usize| self.nodes[cell].cost[0] != INF;
+            let connected = |cell: usize| self.nodes[cell].connected();
             if !writes.iter().any(|&(p, _)| {
                 let cell = self.cell(p);
                 connected(cell) || around(self.stride, cell).into_iter().any(connected)
@@ -366,7 +490,7 @@ impl Index {
                 let price = self.nodes[self.goal].cost[0];
                 return Some((price as u128, self.old.clone()));
             }
-            self.finish();
+            self.flood::<1>(self.goal);
         }
         // Leaving the start is free, and every trip pays the goal once. Keep
         // their old tolls in the search and settle the goal's at the end.
@@ -391,11 +515,15 @@ impl Index {
     /// Never more than the new price from a cell, once entered, to the goal.
     fn quote(&self, zone: &Zone, cell: usize) -> i32 {
         let node = &self.nodes[cell];
-        let (own, island) = if node.cost[0] == INF {
+        let (own, island) = if !node.connected() {
             ((0, INF), Some(self.point(cell)))
         } else {
-            let rest = node.cost[1] - node.toll + self.goal_toll;
-            ((node.cost[0], rest), None)
+            let (s, g) = (node.cost[0], node.cost[1] - node.toll + self.goal_toll);
+            if zone.marks >> (cell % STEPS) & 1 == 0 {
+                return (zone.guides.iter())
+                    .fold(g, |rest, d| rest.min((d.0 - s).max(g - d.1).max(d.2)));
+            }
+            ((s, g), None)
         };
         zone.doors.iter().fold(own.1, |rest, d| {
             rest.min(if d.cell == cell {
@@ -431,12 +559,15 @@ impl Index {
             if old == toll {
                 continue;
             }
-            if s != INF {
+            if node.connected() {
                 mark(node);
-                // Start costs increase along the old trip.
-                let i = (self.old).partition_point(|&p| nodes[self.cell(p)].cost[0] < s);
-                if self.old[i..].first() == Some(&at) && price != INF {
-                    price = if toll == 0 { INF } else { price + toll - old };
+                // Start costs increase along the old trip, whose cells all lie on
+                // some cheapest one.
+                if price != INF && s + g - old + self.goal_toll == nodes[self.goal].cost[0] {
+                    let i = (self.old).partition_point(|&p| nodes[self.cell(p)].cost[0] < s);
+                    if self.old[i] == at {
+                        price = if toll == 0 { INF } else { price + toll - old };
+                    }
                 }
                 if toll != 0 && toll < old {
                     discounts += old - toll;
@@ -459,7 +590,7 @@ impl Index {
                         continue;
                     }
                     let [s, g] = node.cost;
-                    if s == INF {
+                    if !node.connected() {
                         island = true;
                         continue;
                     }
@@ -513,6 +644,19 @@ impl Index {
                 doors[i].rest = rest;
             }
         }
+        let mut guides: Vec<(i32, i32, i32)> = Vec::with_capacity(doors.len());
+        let mut marks = 0;
+        for d in &doors {
+            marks |= 1 << (d.cell % STEPS);
+            let on = d.toll + d.rest;
+            let new = (d.near.0 + on, d.near.1 - on, on);
+            let covers =
+                |a: (i32, i32, i32), b: (i32, i32, i32)| a.0 <= b.0 && a.1 >= b.1 && a.2 <= b.2;
+            if !guides.iter().any(|&old| covers(old, new)) {
+                guides.retain(|&old| !covers(new, old));
+                guides.push(new);
+            }
+        }
         // Progress never decreases on the old start tree. Retreating by r
         // after the last mark costs at least r above the old field by the
         // goal triangle inequality. Strict improvement needs r < forward.
@@ -521,6 +665,8 @@ impl Index {
             lo: lo - (forward - 1).max(0),
             hi: hi + (back_gain - 1).max(0),
             doors,
+            guides,
+            marks,
         };
         (Some(zone), price)
     }
@@ -532,7 +678,7 @@ impl Index {
         if v == self.goal {
             return Side::Suffix;
         }
-        if node.cost[0] == INF {
+        if !node.connected() {
             return Side::Middle;
         }
         let x = node.progress();
@@ -554,39 +700,96 @@ impl Index {
         if let Some(zone) = zone
             && floor < price
         {
+            let (touched, links) = (take(&mut self.touched), take(&mut self.links));
             let mut work = Search {
                 index: self,
                 zone,
-                touched: Vec::with_capacity(128),
+                touched,
                 queue: Queue {
                     floor,
-                    heads: [NONE; 64],
+                    heads: [NONE; STEPS],
                     used: 0,
-                    links: Vec::with_capacity(128),
+                    links,
                     spare: NONE,
                     far: BinaryHeap::new(),
                 },
                 bound: price - 1,
                 best: (price, -1, 0),
                 exit: None,
+                tied: false,
             };
             work.run();
+            if work.tied && !work.index.settled {
+                work.settle();
+            }
             best = work.best.0;
-            let (exit, touched) = (work.exit, work.touched);
+            let exit = work.exit;
+            let (mut touched, mut links) = (work.touched, work.queue.links);
             route = exit.map(|exit| self.route(exit));
-            for i in touched {
+            for i in touched.drain(..) {
                 self.nodes[i as usize].label = NONE;
             }
+            links.clear();
+            (self.touched, self.links) = (touched, links);
         }
         (best != INF).then(|| (best, route.unwrap_or_else(|| self.old.clone())))
     }
 
+    /// Look at more cells around the goal. Answer whether they shut it in, once
+    /// none are left or the search has reached one.
+    fn shut_in(&self, seen: &mut Vec<usize>, stack: &mut Vec<u32>) -> Option<bool> {
+        if seen.is_empty() {
+            seen.resize(self.nodes.len() / STEPS + 1, 0);
+            stack.push(self.goal as u32);
+        }
+        for _ in 0..PATIENCE / 2 {
+            let Some(u) = stack.pop() else {
+                return Some(true);
+            };
+            let u = u as usize;
+            if u == self.start || self.nodes[u].label != NONE {
+                return Some(false);
+            }
+            // Turn toward the start first.
+            let mut near = around(self.stride, u);
+            if self.start < self.goal {
+                near.reverse();
+            }
+            for v in near {
+                let bit = 1 << (v % STEPS);
+                if self.nodes[v].toll != 0 && seen[v / STEPS] & bit == 0 {
+                    seen[v / STEPS] |= bit;
+                    stack.push(v as u32);
+                }
+            }
+        }
+        None
+    }
+
     /// Join the start tree, labeled middle and goal tree at the winning crossing.
-    fn route(&self, (mut u, v): (usize, usize)) -> Vec<Point> {
+    fn route(&mut self, (mut u, v): (usize, usize)) -> Vec<Point> {
         let mut steps = Vec::with_capacity(2 * self.old.len());
         while self.nodes[u].label != NONE {
             steps.push(self.point(u));
-            u = around(self.stride, u)[(self.nodes[u].label & 3) as usize];
+            let near = around(self.stride, u);
+            let label = self.nodes[u].label;
+            u = near[(label & 3) as usize];
+            if label & 4 == 0 && !self.settled {
+                // The first of several equal prefix cells labels the middle.
+                let node = self.nodes[u];
+                let equal = |v: usize| near.contains(&v) && self.nodes[v].cost == node.cost;
+                if near.into_iter().filter(|&v| equal(v)).count() > 1 {
+                    self.gather(true);
+                    let (nodes, order) = (&self.nodes, &self.order);
+                    let k = self.rank(node.progress());
+                    let equal = |v: usize| near.contains(&v) && nodes[v].cost == node.cost;
+                    u = order[k..]
+                        .iter()
+                        .map(|&i| i as usize)
+                        .find(|&v| equal(v))
+                        .unwrap();
+                }
+            }
         }
         self.trace::<0>(u, &mut steps);
         steps.reverse();
@@ -596,6 +799,11 @@ impl Index {
 }
 
 impl Node {
+    /// Whether the start flood came here, so both costs are known.
+    fn connected(&self) -> bool {
+        (self.cost[0] as u32) < INF as u32
+    }
+
     fn progress(&self) -> i32 {
         self.cost[0] - self.cost[1]
     }
@@ -610,9 +818,9 @@ fn around(stride: usize, cell: usize) -> [usize; 4] {
 /// the floor. Prices close above it have a list each. Others wait in a heap.
 struct Queue {
     floor: i32,
-    // The list for price p starts at heads[p % 64], as (cell, next) links.
-    heads: [u32; 64],
-    used: u64,
+    // The list for price p starts at heads[p % STEPS], as (cell, next) links.
+    heads: [u32; STEPS],
+    used: usize,
     links: Vec<(u32, u32)>,
     // Links to use again.
     spare: u32,
@@ -622,17 +830,17 @@ struct Queue {
 impl Queue {
     fn push(&mut self, quote: i32, cell: u32) {
         let quote = quote.max(self.floor);
-        if quote - self.floor < 64 {
-            let head = &mut self.heads[quote as usize % 64];
+        if quote - self.floor < STEPS as i32 {
+            let head = &mut self.heads[quote as usize % STEPS];
             let link = (cell, *head);
             if let Some(spare) = self.links.get_mut(self.spare as usize) {
-                *head = std::mem::replace(&mut self.spare, spare.1);
+                *head = replace(&mut self.spare, spare.1);
                 *spare = link;
             } else {
                 *head = self.links.len() as u32;
                 self.links.push(link);
             }
-            self.used |= 1 << (quote % 64);
+            self.used |= 1 << (quote as usize % STEPS);
         } else {
             self.far.push(Reverse((quote, cell)));
         }
@@ -640,7 +848,7 @@ impl Queue {
 
     /// Take a cell with the least price and raise the floor to it.
     fn pop(&mut self) -> Option<u32> {
-        let ahead = self.used.rotate_right(self.floor as u32 % 64);
+        let ahead = self.used.rotate_right(self.floor as u32 % STEPS as u32);
         if let Some(&Reverse((quote, cell))) = self.far.peek()
             && (ahead == 0 || quote < self.floor + ahead.trailing_zeros() as i32)
         {
@@ -652,11 +860,11 @@ impl Queue {
             return None;
         }
         self.floor += ahead.trailing_zeros() as i32;
-        let slot = self.floor as usize % 64;
+        let slot = self.floor as usize % STEPS;
         let i = self.heads[slot];
         let (cell, next) = self.links[i as usize];
         self.heads[slot] = next;
-        self.links[i as usize].1 = std::mem::replace(&mut self.spare, i);
+        self.links[i as usize].1 = replace(&mut self.spare, i);
         if next == NONE {
             self.used ^= 1 << slot;
         }
@@ -675,18 +883,22 @@ struct Search<'a> {
     // Complete price, then the middle label and cell that offered it first.
     best: (i32, i32, usize),
     exit: Option<(usize, usize)>,
+    // Whether the order of equal prefix cells picked the exit.
+    tied: bool,
 }
 
 impl Search<'_> {
     fn run(&mut self) {
         let (start, max_toll) = (self.index.start, self.index.max_toll);
-        self.expand(start, 0, 0);
+        self.expand::<false>(start, 0);
+        // The start comes before all other cells.
+        if self.index.order.is_empty() && self.index.nodes[start].progress() < self.zone.lo {
+            self.index.gather(false);
+        }
         // A direct crossing or seed must leave an old prefix. Across one
         // old edge progress can rise by at most the sum of its two tolls.
         // Include this strip even if no middle cell survives.
-        let nodes = &self.index.nodes;
-        let left = self.zone.lo - 2 * max_toll;
-        let mut k = (self.index.order).partition_point(|&i| nodes[i as usize].progress() < left);
+        let mut k = self.index.rank(self.zone.lo - 2 * max_toll);
         while let Some(&i) = self.index.order.get(k) {
             let u = i as usize;
             let node = self.index.nodes[u];
@@ -694,21 +906,48 @@ impl Search<'_> {
                 break;
             }
             if u != start && node.progress() + node.toll + max_toll >= self.zone.lo {
-                self.expand(u, node.cost[0], 0);
+                self.expand::<false>(u, node.cost[0]);
             }
             k += 1;
         }
+        let (mut spent, mut shut) = (0u32, None);
+        let (mut seen, mut stack) = (Vec::new(), Vec::new());
         while let Some(u) = self.queue.pop()
             && self.queue.floor <= self.bound
         {
             let u = u as usize;
-            self.expand(u, (self.index.nodes[u].label >> 3) as i32, 4);
+            self.expand::<true>(u, (self.index.nodes[u].label >> 3) as i32);
+            // A long search without any trip may face a goal that is shut in.
+            spent += 1;
+            if spent % PATIENCE == 0 && self.best.0 == INF && shut.is_none() {
+                shut = (self.index).shut_in(&mut seen, &mut stack);
+                if shut == Some(true) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Pick the exit again among equal prefix cells, now in their lasting order.
+    fn settle(&mut self) {
+        let Some((first, _)) = self.exit.take() else {
+            return;
+        };
+        self.index.gather(true);
+        // Only an offer at the best price passes.
+        self.best.0 += 1;
+        let mut k = self.index.rank(self.index.nodes[first].progress());
+        while self.exit.is_none() {
+            let u = self.index.order[k] as usize;
+            self.expand::<false>(u, self.index.nodes[u].cost[0]);
+            k += 1;
         }
     }
 
     /// Offer a settled cell to its neighbors. Offers from the prefix come
-    /// first (late = 0), in order, then those of the middle by (cost, cell).
-    fn expand(&mut self, u: usize, d: i32, late: u32) {
+    /// first, in order, then the LATE ones of the middle by (cost, cell).
+    fn expand<const LATE: bool>(&mut self, u: usize, d: i32) {
+        let late = if LATE { 4 } else { 0 };
         let [up, left, right, down] = around(self.index.stride, u);
         // Ties at the same crossing keep this order.
         for (v, back) in [(left, 2), (right, 1), (up, 3), (down, 0)] {
@@ -722,21 +961,26 @@ impl Search<'_> {
                 Side::Suffix => {
                     // Entry at v cancels the toll subtracted when reversing G.
                     let price = d + node.cost[1] + index.goal_toll;
-                    let offer = if late == 0 {
-                        (price, -1, 0)
-                    } else {
-                        (price, d, u)
-                    };
-                    if price <= self.bound && offer < self.best {
+                    let offer = if LATE { (price, d, u) } else { (price, -1, 0) };
+                    if price > self.bound {
+                        continue;
+                    }
+                    if offer < self.best {
                         self.best = offer;
                         self.bound = price;
                         self.exit = Some((u, v));
+                        self.tied = false;
+                    } else if !LATE && let Some((first, _)) = self.exit {
+                        let nodes = &index.nodes;
+                        self.tied |= first != index.start
+                            && u != first
+                            && nodes[u].progress() == nodes[first].progress();
                     }
                 }
                 Side::Middle => {
                     let cost = (d + node.toll) as u32;
                     let offer = cost << 3 | late | back;
-                    if offer >= node.label || (late == 0 && cost == node.label >> 3) {
+                    if offer >= node.label || (!LATE && cost == node.label >> 3) {
                         continue;
                     }
                     if cost < node.label >> 3 {
