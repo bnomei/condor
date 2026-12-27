@@ -57,6 +57,8 @@ mod continuous_map_prepared_geometry_kernel;
 #[allow(dead_code)]
 mod continuous_map_terminal_lower_bound_hierarchy;
 #[allow(dead_code)]
+mod reversing_gates;
+#[allow(dead_code)]
 mod topological_fracture_search_incumbent_exact_proof;
 #[allow(dead_code)]
 mod visibility_graph_lazy_indexed;
