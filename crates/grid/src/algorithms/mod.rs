@@ -84,6 +84,11 @@ mod dstar_lite_exact_integer_core;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod edit_band;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod field_d_star_certified_adaptive_intervals;
 #[allow(
     dead_code,
