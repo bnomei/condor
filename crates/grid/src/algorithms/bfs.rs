@@ -377,7 +377,7 @@ pub(super) fn reconstruct_path(
 }
 
 /// Extends a reverse path from its last cell to the root, excluding that last cell.
-/// Use the parent table's stride: BFS pads rows, while A* and Dijkstra use grid indices.
+/// Use the parent table's stride: BFS and Dijkstra pad rows, while A* uses grid indices.
 pub(super) fn append_ancestors(
     stride: usize,
     parents: &[Parent],
