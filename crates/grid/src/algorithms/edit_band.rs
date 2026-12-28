@@ -7,7 +7,7 @@
 
 use std::{
     cmp::Reverse,
-    collections::BinaryHeap,
+    collections::{BinaryHeap, VecDeque},
     hint::select_unpredictable,
     mem::{replace, take},
     num::NonZeroUsize,
@@ -206,6 +206,7 @@ struct Index {
     // Empty buffers of the last search.
     touched: Vec<u32>,
     links: Vec<(u32, u32)>,
+    level: VecDeque<u32>,
     max_toll: i32,
     goal_toll: i32,
 }
@@ -300,6 +301,7 @@ impl Index {
             old: Vec::new(),
             touched: Vec::new(),
             links: Vec::new(),
+            level: VecDeque::new(),
             max_toll: base.max_assigned_cost() as i32,
             goal_toll: base.traversal_cost(trip.goal)? as i32,
         };
@@ -547,18 +549,22 @@ impl Index {
     }
 
     /// Never more than the new price from a cell, once entered, to the goal.
-    fn quote(&self, zone: &Zone, cell: usize) -> i32 {
-        let node = &self.nodes[cell];
-        let (own, island) = if !node.connected() {
-            ((0, INF), Some(self.point(cell)))
+    #[inline(always)]
+    fn quote(&self, zone: &Zone, cell: usize, node: &Node) -> i32 {
+        if !node.connected() {
+            return self.quote_doors(zone, cell, (0, INF), Some(self.point(cell)));
+        }
+        let (s, g) = (node.cost[0], node.cost[1] - node.toll + self.goal_toll);
+        if zone.marks >> (cell % STEPS) & 1 != 0 {
+            self.quote_doors(zone, cell, (s, g), None)
         } else {
-            let (s, g) = (node.cost[0], node.cost[1] - node.toll + self.goal_toll);
-            if zone.marks >> (cell % STEPS) & 1 == 0 {
-                return (zone.guides.iter())
-                    .fold(g, |rest, d| rest.min((d.0 - s).max(g - d.1).max(d.2)));
-            }
-            ((s, g), None)
-        };
+            (zone.guides.iter()).fold(g, |rest, d| rest.min((d.0 - s).max(g - d.1).max(d.2)))
+        }
+    }
+
+    /// The same bound for a cell off the old component or perhaps a door itself.
+    #[inline(never)]
+    fn quote_doors(&self, zone: &Zone, cell: usize, own: (i32, i32), island: Option<Point>) -> i32 {
         zone.doors.iter().fold(own.1, |rest, d| {
             rest.min(if d.cell == cell {
                 d.rest
@@ -664,18 +670,15 @@ impl Index {
             gain + discounts
         });
         // A cheapest trip leaves its last door over old ground. Settle the
-        // doors before it from their distance to a next door.
-        let mut changed = doors.len() > 1;
-        while changed {
-            changed = false;
-            for i in 0..doors.len() {
-                let d = &doors[i];
+        // doors before it from their distance to a next door, cheapest first:
+        // no walk through a waiting door can undercut the least of them.
+        for k in 1..doors.len() {
+            let least = (k - 1..doors.len()).min_by_key(|&i| doors[i].rest).unwrap();
+            doors.swap(k - 1, least);
+            let (settled, waiting) = doors.split_at_mut(k);
+            for d in waiting {
                 let island = d.island.then_some(d.at);
-                let rest = (doors.iter())
-                    .filter(|e| e.cell != d.cell)
-                    .fold(d.rest, |rest, e| rest.min(e.via(d.own, island)));
-                changed |= rest < d.rest;
-                doors[i].rest = rest;
+                d.rest = d.rest.min(settled[k - 1].via(d.own, island));
             }
         }
         let mut guides: Vec<(i32, i32, i32)> = Vec::with_capacity(doors.len());
@@ -730,11 +733,14 @@ impl Index {
         // The old trip is an upper bound while it is legal.
         let mut best = price;
         let mut route = None;
-        let floor = zone.as_ref().map_or(INF, |z| self.quote(z, self.start));
+        let floor = zone
+            .as_ref()
+            .map_or(INF, |z| self.quote(z, self.start, &self.nodes[self.start]));
         if let Some(zone) = zone
             && floor < price
         {
             let (touched, links) = (take(&mut self.touched), take(&mut self.links));
+            let level = take(&mut self.level);
             let mut work = Search {
                 index: self,
                 zone,
@@ -746,6 +752,7 @@ impl Index {
                     links,
                     spare: NONE,
                     far: BinaryHeap::new(),
+                    level,
                 },
                 bound: price - 1,
                 best: (price, -1, 0),
@@ -759,12 +766,14 @@ impl Index {
             best = work.best.0;
             let exit = work.exit;
             let (mut touched, mut links) = (work.touched, work.queue.links);
+            let mut level = work.queue.level;
             route = exit.map(|exit| self.route(exit));
             for i in touched.drain(..) {
                 self.nodes[i as usize].label = NONE;
             }
             links.clear();
-            (self.touched, self.links) = (touched, links);
+            level.clear();
+            (self.touched, self.links, self.level) = (touched, links, level);
         }
         (best != INF).then(|| (best, route.unwrap_or_else(|| self.old.clone())))
     }
@@ -859,11 +868,21 @@ struct Queue {
     // Links to use again.
     spare: u32,
     far: BinaryHeap<Reverse<(i32, u32)>>,
+    // Cells met at the floor. First in, first out mostly offers a cell its
+    // least cost first, which saves another push.
+    level: VecDeque<u32>,
 }
 
 impl Queue {
     fn push(&mut self, quote: i32, cell: u32) {
-        let quote = quote.max(self.floor);
+        if quote <= self.floor {
+            self.level.push_back(cell);
+        } else {
+            self.defer(quote, cell);
+        }
+    }
+
+    fn defer(&mut self, quote: i32, cell: u32) {
         if quote - self.floor < STEPS as i32 {
             let head = &mut self.heads[quote as usize % STEPS];
             let link = (cell, *head);
@@ -882,6 +901,9 @@ impl Queue {
 
     /// Take a cell with the least price and raise the floor to it.
     fn pop(&mut self) -> Option<u32> {
+        if let Some(cell) = self.level.pop_front() {
+            return Some(cell);
+        }
         let ahead = self.used.rotate_right(self.floor as u32 % STEPS as u32);
         if let Some(&Reverse((quote, cell))) = self.far.peek()
             && (ahead == 0 || quote < self.floor + ahead.trailing_zeros() as i32)
@@ -981,54 +1003,59 @@ impl Search<'_> {
     /// Offer a settled cell to its neighbors. Offers from the prefix come
     /// first, in order, then the LATE ones of the middle by (cost, cell).
     fn expand<const LATE: bool>(&mut self, u: usize, d: i32) {
-        let late = if LATE { 4 } else { 0 };
         let [up, left, right, down] = around(self.index.stride, u);
         // Ties at the same crossing keep this order.
-        for (v, back) in [(left, 2), (right, 1), (up, 3), (down, 0)] {
-            let index = &mut *self.index;
-            let node = index.nodes[v];
-            if node.toll == 0 {
-                continue;
+        self.offer::<LATE>(u, d, left, 2);
+        self.offer::<LATE>(u, d, right, 1);
+        self.offer::<LATE>(u, d, up, 3);
+        self.offer::<LATE>(u, d, down, 0);
+    }
+
+    #[inline(always)]
+    fn offer<const LATE: bool>(&mut self, u: usize, d: i32, v: usize, back: u32) {
+        let index = &mut *self.index;
+        let node = index.nodes[v];
+        // Only middle cells carry labels. Most repeat visits end here.
+        let cost = (d + node.toll) as u32;
+        let offer = cost << 3 | if LATE { 4 } else { 0 } | back;
+        if node.toll == 0 || offer >= node.label {
+            return;
+        }
+        match index.side(&self.zone, v, &node) {
+            Side::Prefix => (),
+            Side::Suffix => {
+                // Entry at v cancels the toll subtracted when reversing G.
+                let price = d + node.cost[1] + index.goal_toll;
+                let offer = if LATE { (price, d, u) } else { (price, -1, 0) };
+                if price > self.bound {
+                    return;
+                }
+                if offer < self.best {
+                    self.best = offer;
+                    self.bound = price;
+                    self.exit = Some((u, v));
+                    self.tied = false;
+                } else if !LATE && let Some((first, _)) = self.exit {
+                    let nodes = &index.nodes;
+                    self.tied |= first != index.start
+                        && u != first
+                        && nodes[u].progress() == nodes[first].progress();
+                }
             }
-            match index.side(&self.zone, v, &node) {
-                Side::Prefix => (),
-                Side::Suffix => {
-                    // Entry at v cancels the toll subtracted when reversing G.
-                    let price = d + node.cost[1] + index.goal_toll;
-                    let offer = if LATE { (price, d, u) } else { (price, -1, 0) };
-                    if price > self.bound {
-                        continue;
+            Side::Middle => {
+                if cost < node.label >> 3 {
+                    let quote = cost as i32 + index.quote(&self.zone, v, &node);
+                    if quote > self.bound {
+                        return;
                     }
-                    if offer < self.best {
-                        self.best = offer;
-                        self.bound = price;
-                        self.exit = Some((u, v));
-                        self.tied = false;
-                    } else if !LATE && let Some((first, _)) = self.exit {
-                        let nodes = &index.nodes;
-                        self.tied |= first != index.start
-                            && u != first
-                            && nodes[u].progress() == nodes[first].progress();
+                    if node.label == NONE {
+                        self.touched.push(v as u32);
                     }
+                    self.queue.push(quote, v as u32);
+                } else if !LATE {
+                    return;
                 }
-                Side::Middle => {
-                    let cost = (d + node.toll) as u32;
-                    let offer = cost << 3 | late | back;
-                    if offer >= node.label || (!LATE && cost == node.label >> 3) {
-                        continue;
-                    }
-                    if cost < node.label >> 3 {
-                        let quote = cost as i32 + index.quote(&self.zone, v);
-                        if quote > self.bound {
-                            continue;
-                        }
-                        if node.label == NONE {
-                            self.touched.push(v as u32);
-                        }
-                        self.queue.push(quote, v as u32);
-                    }
-                    index.nodes[v].label = offer;
-                }
+                index.nodes[v].label = offer;
             }
         }
     }
