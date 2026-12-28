@@ -77,6 +77,20 @@ fn eight_drawbridges() {
 }
 
 #[test]
+fn many_doors_beyond_the_goal() {
+    // The first terminal count whose square exceeds one Vec<usize> on i686.
+    let grid = Grid::new(23_171, 1).unwrap();
+    let doors: Vec<_> = (2..grid.width()).map(|x| Point::new(x, 0)).collect();
+    let (start, goal) = (Point::new(0, 0), Point::new(1, 0));
+    let atlas = DoorAtlas::new(&grid, start, goal, &doors).unwrap();
+    for toll in [None, NonZeroUsize::new(1)] {
+        let path = atlas.query(&vec![toll; doors.len()]).unwrap().unwrap();
+        assert_eq!(path.steps(), &[start, goal]);
+        assert_eq!(path.cost(), 1);
+    }
+}
+
+#[test]
 fn door_order_preserves_wide_totals_and_list_ties() {
     // Rank the coordinates without allocating the entire row. The last two
     // totals are 2^BITS + 17 and 2^BITS + 49, so clamping loses the winner.

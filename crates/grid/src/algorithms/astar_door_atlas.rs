@@ -26,7 +26,7 @@ pub struct DoorAtlas {
     stride: usize,
     goal_toll: usize,
     // Terminal zero is the free start. The last terminal is the fixed goal.
-    incoming: Vec<Tree>,
+    trees: Vec<Tree>,
 }
 
 /// Invalid input to [`DoorAtlas::new`] or [`DoorAtlas::query`].
@@ -46,8 +46,9 @@ pub enum DoorAtlasError {
 
 #[derive(Default)]
 struct Tree {
-    // Entry at the root costs one in preparation. Zero means no such leg.
-    nominal: Vec<usize>,
+    // Nominal prices out to each door and the goal. Zero means no leg.
+    outgoing: Box<[usize]>,
+    // Branches into this terminal.
     arcs: Vec<Arc>,
     // One way per step, arc after arc. The last of an arc has the flags below.
     steps: Vec<u8>,
@@ -79,24 +80,53 @@ const NEARER: u8 = 4;
 const CARRIES: u8 = 8;
 
 impl Tree {
-    fn way(&self, arc: usize) -> &[u8] {
+    // Allocate one row only when it has a leg. Even on a small grid the square
+    // of the terminal count can exceed a single allocation's limit on 32 bits.
+    fn record(&mut self, target: usize, nominal: usize, last: usize) {
+        if self.outgoing.is_empty() {
+            self.outgoing = vec![0; last].into_boxed_slice();
+        }
+        self.outgoing[target - 1] = nominal;
+    }
+
+    // Remove the nominal unit toll. A missing leg becomes usize::MAX.
+    fn interior(&self, target: usize) -> usize {
+        self.outgoing
+            .get(target - 1)
+            .copied()
+            .unwrap_or(0)
+            .wrapping_sub(1)
+    }
+
+    // The steps from an arc on to the end of its branch, and the arc they join.
+    fn branch(&self, arc: usize) -> Option<(&[u8], usize)> {
         let begin = arc.checked_sub(1).map_or(0, |i| self.arcs[i].until);
-        &self.steps[begin..self.arcs[arc].until]
+        // A branch is a leaf and the merges after it. No arc leads to a leaf.
+        let rest = self.arcs.get(arc..)?;
+        let last = (rest.iter().zip(arc + 1..))
+            .find(|&(arc, i)| arc.next != i)
+            .map_or(rest.last(), |(arc, _)| Some(arc))?;
+        Some((&self.steps[begin..last.until], last.next))
     }
 }
 
-#[derive(Clone, Copy)]
+// The start, an open door or the goal.
 struct Stop {
-    // Zero once a trip can no longer enter.
+    terminal: usize,
     toll: usize,
-    // Its own toll included.
-    cost: Option<usize>,
+    // Its own toll included. One less until the trip is settled up to here, so that
+    // usize::MAX is always out of reach.
+    price: usize,
+    // The settled stop before it, and whether another is as good.
+    source: usize,
+    tied: bool,
 }
 
 #[derive(Clone, Copy)]
 struct Arrival {
     // The cell where the current run of constant f began.
     seed: usize,
+    // The settled stop before this one.
     source: usize,
     leaf: usize,
 }
@@ -115,13 +145,13 @@ impl DoorAtlas {
     ) -> Result<Self, DoorAtlasError> {
         validate_request(grid, SearchRequest::new(start, goal))
             .map_err(DoorAtlasError::Endpoint)?;
-        let incoming = survey(grid, start, goal, doors)?;
+        let trees = survey(grid, start, goal, doors)?;
         Ok(Self {
             start,
             goal,
             stride: grid.width() + 1,
             goal_toll: grid.traversal_cost(goal).unwrap(),
-            incoming,
+            trees,
         })
     }
 
@@ -136,185 +166,159 @@ impl DoorAtlas {
     /// Returns [`DoorAtlasError::WrongDoorCount`] for a short or long list,
     /// even when start and goal coincide.
     pub fn query(&self, doors: &[Option<NonZeroUsize>]) -> Result<Option<Path>, DoorAtlasError> {
-        let n = self.incoming.len();
+        let n = self.trees.len();
         if doors.len() != n - 2 {
             return Err(DoorAtlasError::WrongDoorCount);
         }
         if self.start == self.goal {
             return Ok(Some(Path::from_steps(vec![self.start]).unwrap()));
         }
-        let goal = n - 1;
-        let toll = |b: usize| {
-            if b == goal {
-                Some(self.goal_toll)
-            } else {
-                doors[b - 1].map(NonZeroUsize::get)
-            }
+        let wait = |terminal, toll| Stop {
+            terminal,
+            toll,
+            price: usize::MAX,
+            source: 0,
+            tied: false,
         };
+        // Settled stops by price, then the waiting ones.
         let mut stops = Vec::with_capacity(n);
         stops.push(Stop {
-            toll: 0,
-            cost: Some(0),
+            price: 0,
+            ..wait(0, 0)
         });
-        stops.extend(doors.iter().map(|door| Stop {
-            toll: door.map_or(0, NonZeroUsize::get),
-            cost: None,
-        }));
-        stops.push(Stop {
-            toll: self.goal_toll,
-            cost: None,
-        });
-        let mut next = Some((0usize, 0usize));
-        loop {
-            let Some((price, b)) = next.take() else {
-                return Ok(None);
-            };
-            stops[b].toll = 0;
-            if b == goal {
-                break;
+        for (door, b) in doors.iter().zip(1..) {
+            if let Some(toll) = door {
+                stops.push(wait(b, toll.get()));
             }
-            // In list order, so the first of equal prices goes next.
-            let mut offer = |c: usize, stop: &mut Stop, nominal: usize| {
-                if stop.toll == 0 {
-                    return;
-                }
-                if let Some(interior) = nominal.checked_sub(1)
-                    && let Some(entry) = price.checked_add(interior)
-                    && let Some(cost) = entry.checked_add(stop.toll)
-                    && stop.cost.is_none_or(|old| cost < old)
-                {
-                    stop.cost = Some(cost);
-                }
-                if let Some(cost) = stop.cost
-                    && next.is_none_or(|(least, _)| cost < least)
-                {
-                    next = Some((cost, c));
-                }
-            };
-            // A leg between two doors costs the same either way. Read b's row.
-            let row = self.incoming[b].nominal.iter().skip(1);
-            let (between, end) = stops[1..].split_at_mut(goal - 1);
-            let between = between.iter_mut().zip(1..);
-            if b == 0 {
-                between.for_each(|(stop, c)| offer(c, stop, self.incoming[c].nominal[0]));
-            } else {
-                between
-                    .zip(row)
-                    .for_each(|((stop, c), &nominal)| offer(c, stop, nominal));
-            }
-            offer(goal, &mut end[0], self.incoming[goal].nominal[b]);
         }
+        stops.push(wait(n - 1, self.goal_toll));
+        let mut last = 0;
+        while stops[last].terminal != n - 1 {
+            let (settled, waiting) = stops.split_at_mut(last + 1);
+            let Stop {
+                terminal, price, ..
+            } = settled[last];
+            let tree = &self.trees[terminal];
+            // Prices follow no pattern that a branch could learn.
+            let (mut least, mut next) = (usize::MAX, 0);
+            for (i, stop) in waiting.iter_mut().enumerate() {
+                let entry = price.saturating_add(tree.interior(stop.terminal));
+                let offer = entry.saturating_add(stop.toll - 1);
+                let better = offer < stop.price;
+                stop.tied = !better & (stop.tied | (offer == stop.price));
+                stop.source = select_unpredictable(better, last, stop.source);
+                stop.price = select_unpredictable(better, offer, stop.price);
+                next = select_unpredictable(stop.price < least, i, next);
+                least = least.min(stop.price);
+            }
+            if least == usize::MAX {
+                return Ok(None);
+            }
+            // Tolls are positive, so stops at one price never lead to each other.
+            waiting.swap(0, next);
+            waiting[0].price += 1;
+            last += 1;
+        }
+        let cost = stops[last].price;
 
-        // Walk back over tight legs. Most tolls leave one way to arrive. Only a
-        // tie needs the runs that decide it.
+        // Walk back. Most tolls leave one way to arrive. Only a tie needs the runs
+        // that decide it.
         let mut arrivals = Vec::new();
-        let mut legs = Vec::with_capacity(8);
+        let mut branches = Vec::with_capacity(16);
         let mut length = 1;
-        let mut b = goal;
-        while b != 0 {
-            let tree = &self.incoming[b];
-            let mut tight = self.tight(b, &stops, stops[b].cost.unwrap() - toll(b).unwrap());
-            let (mut leaf, arc) = tight.next().expect("settled terminal has a tight leg");
-            let mut source = arc.source;
-            if tight.next().is_some() {
+        while last != 0 {
+            let Stop {
+                terminal,
+                mut source,
+                tied,
+                ..
+            } = stops[last];
+            let tree = &self.trees[terminal];
+            let mut arc = if tied {
                 if arrivals.is_empty() {
-                    arrivals = self.arrivals(b, &stops, toll);
+                    arrivals = self.arrivals(&stops[..=last]);
                 }
-                let arrival = arrivals[b].expect("settled");
-                (leaf, source) = (arrival.leaf, arrival.source);
+                let arrival = arrivals[terminal].expect("settled");
+                source = arrival.source;
+                arrival.leaf
+            } else {
+                let from = stops[source].terminal;
+                let leaf = tree.arcs.iter().position(|arc| arc.source == from);
+                leaf.expect("each leg has a leaf")
+            };
+            let end = branches.len();
+            while let Some((ways, next)) = tree.branch(arc) {
+                length += ways.len();
+                branches.push(ways);
+                arc = next;
             }
-            legs.push((b, leaf));
-            while let Some(arc) = tree.arcs.get(leaf) {
-                length += tree.way(leaf).len();
-                leaf = arc.next;
-            }
-            b = source;
+            branches[end..].reverse();
+            last = source;
         }
         let mut steps = Vec::with_capacity(length);
         let mut p = self.start;
         steps.push(p);
-        for (b, mut i) in legs.into_iter().rev() {
-            let tree = &self.incoming[b];
-            while let Some(arc) = tree.arcs.get(i) {
-                steps.extend(tree.way(i).iter().map(|&way| {
-                    p = moved(p, way);
-                    p
-                }));
-                i = arc.next;
-            }
+        for ways in branches.into_iter().rev() {
+            steps.extend(ways.iter().map(|&way| {
+                p = moved(p, way);
+                p
+            }));
         }
-        Ok(Some(
-            Path::from_steps_with_cost(steps, stops[goal].cost.unwrap()).unwrap(),
-        ))
+        Ok(Some(Path::from_steps_with_cost(steps, cost).unwrap()))
     }
 
-    // The arcs that begin the cheapest legs to b, for a trip that enters it at this price.
-    fn tight(&self, b: usize, stops: &[Stop], entry: usize) -> impl Iterator<Item = (usize, &Arc)> {
-        let tree = &self.incoming[b];
-        tree.arcs.iter().enumerate().filter(move |(_, arc)| {
-            arc.source != UNSEEN
-                && stops[arc.source]
-                    .cost
-                    .is_some_and(|c| c.checked_add(tree.nominal[arc.source] - 1) == Some(entry))
-        })
-    }
-
-    // How A* arrives at b and every terminal on a cheapest way there, in order of price.
+    // How A* arrives at the last of these settled stops and every other on a cheapest
+    // way there, by terminal.
     #[inline(never)]
-    fn arrivals(
-        &self,
-        b: usize,
-        stops: &[Stop],
-        toll: impl Fn(usize) -> Option<usize>,
-    ) -> Vec<Option<Arrival>> {
+    fn arrivals(&self, stops: &[Stop]) -> Vec<Option<Arrival>> {
         // Which run of constant f A* exhausts first.
         let site = |cell: usize| {
             let p = Point::new(cell % self.stride, cell / self.stride);
             (manhattan_distance(p, self.goal), cell)
         };
-        let entry = |b: usize| stops[b].cost.unwrap() - toll(b).unwrap();
-        let cheapest = |a: usize, tree: &Tree, entry: usize| {
-            let interior = tree.nominal[a].wrapping_sub(1);
-            stops[a].cost.unwrap().checked_add(interior) == Some(entry)
+        let n = self.trees.len();
+        let cheapest = |a: &Stop, b: &Stop| {
+            let interior = self.trees[a.terminal].interior(b.terminal);
+            a.price.checked_add(interior) == Some(b.price - b.toll)
         };
-        // Tight sources cost strictly less.
-        let mut order: Vec<_> = (0..stops.len())
-            .filter(|&a| a == b || stops[a].cost.is_some_and(|cost| Some(cost) < stops[b].cost))
-            .collect();
-        order.sort_unstable_by_key(|&a| stops[a].cost);
         let mut wanted = vec![false; stops.len()];
-        wanted[b] = true;
-        for (i, &b) in order.iter().enumerate().skip(1).rev() {
-            if wanted[b] {
-                let (tree, entry) = (&self.incoming[b], entry(b));
-                for &a in &order[..i] {
-                    wanted[a] |= cheapest(a, tree, entry);
+        wanted[stops.len() - 1] = true;
+        for (i, b) in stops.iter().enumerate().skip(1).rev() {
+            if wanted[i] {
+                for (a, wanted) in stops[..i].iter().zip(&mut wanted) {
+                    *wanted |= cheapest(a, b);
                 }
             }
         }
-        let mut settled = vec![None::<Arrival>; self.incoming.len()];
+        let mut places = vec![UNSEEN; n];
+        let mut settled = vec![None::<Arrival>; n];
         settled[0] = Some(Arrival {
             seed: self.start.y * self.stride + self.start.x,
             source: 0,
             leaf: 0,
         });
+        places[0] = 0;
         let mut winners = Vec::<Option<(u8, usize, Arrival)>>::new();
-        for &b in order[1..].iter().filter(|&&b| wanted[b]) {
-            let (tree, entry) = (&self.incoming[b], entry(b));
+        for (i, stop) in stops.iter().enumerate().skip(1) {
+            if !wanted[i] {
+                continue;
+            }
+            places[stop.terminal] = i;
+            let tree = &self.trees[stop.terminal];
             winners.clear();
             winners.resize(tree.arcs.len() + 1, None);
             for (leaf, arc) in tree.arcs.iter().enumerate() {
-                let source = arc.source;
-                let mut offer = if source == UNSEEN {
+                let mut offer = if arc.source == UNSEEN {
                     let Some((.., prior)) = winners[leaf] else {
                         continue;
                     };
                     prior
                 } else {
-                    let Some(Arrival { seed, .. }) = settled[source] else {
+                    let Some(Arrival { seed, .. }) = settled[arc.source] else {
                         continue;
                     };
-                    if !cheapest(source, tree, entry) {
+                    let source = places[arc.source];
+                    if !cheapest(&stops[source], stop) {
                         continue;
                     }
                     Arrival { seed, source, leaf }
@@ -341,7 +345,7 @@ impl DoorAtlas {
                 }) {
                     // Even a costly merge must pick its parent BEFORE reset.
                     let carries = way & CARRIES != 0;
-                    offer.seed = if carries && (arc.next < tree.arcs.len() || toll(b) == Some(1)) {
+                    offer.seed = if carries && (arc.next < tree.arcs.len() || stop.toll == 1) {
                         seed
                     } else {
                         arc.end
@@ -349,53 +353,76 @@ impl DoorAtlas {
                     *best = Some((way, seed, offer));
                 }
             }
-            settled[b] = winners[tree.arcs.len()].map(|(.., arrival)| arrival);
+            settled[stop.terminal] = winners[tree.arcs.len()].map(|(.., arrival)| arrival);
         }
         settled
     }
 }
 
 // Prices are packed when no path can outgrow 32 bits, tolls when none outgrows 16.
-trait Word: Copy + Ord {
+trait Word: Copy + Default + Ord {
+    // Two words in one integer, so that a single comparison orders them.
+    type Pair: Copy + Ord;
     const ZERO: Self;
-    const TOP: Self;
     fn pack(value: usize) -> Self;
     fn get(self) -> usize;
+    fn pair(high: Self, low: Self) -> Self::Pair;
+    fn split(pair: Self::Pair) -> (Self, Self);
 }
 
 impl Word for u16 {
+    type Pair = u32;
     const ZERO: Self = 0;
-    const TOP: Self = u16::MAX;
     fn pack(value: usize) -> Self {
         value as u16
     }
     fn get(self) -> usize {
         self.into()
     }
+    fn pair(high: Self, low: Self) -> u32 {
+        u32::from(high) << 16 | u32::from(low)
+    }
+    fn split(pair: u32) -> (Self, Self) {
+        ((pair >> 16) as u16, pair as u16)
+    }
 }
 
 impl Word for u32 {
+    type Pair = u64;
     const ZERO: Self = 0;
-    const TOP: Self = u32::MAX;
     fn pack(value: usize) -> Self {
         value as u32
     }
     fn get(self) -> usize {
         self as usize
     }
+    fn pair(high: Self, low: Self) -> u64 {
+        u64::from(high) << 32 | u64::from(low)
+    }
+    fn split(pair: u64) -> (Self, Self) {
+        ((pair >> 32) as u32, pair as u32)
+    }
 }
 
 impl Word for usize {
+    type Pair = u128;
     const ZERO: Self = 0;
-    const TOP: Self = usize::MAX;
     fn pack(value: usize) -> Self {
         value
     }
     fn get(self) -> usize {
         self
     }
+    fn pair(high: Self, low: Self) -> u128 {
+        (high as u128) << 64 | low as u128
+    }
+    fn split(pair: u128) -> (Self, Self) {
+        ((pair >> 64) as usize, pair as usize)
+    }
 }
 
+// No flood may enter the cell: a wall, a gap, a terminal or a cell already offered.
+const SHUT: u8 = 1;
 // A settled cell's mark holds its way to the root in the low two bits and its way
 // back for travel from the root in the next but two.
 const TAKEN: u8 = 4;
@@ -408,16 +435,55 @@ const MERGE: u8 = 128;
 // toward the root and are indices into `Survey::nodes`.
 struct Node<W> {
     cell: W,
-    price: W,
+    // Its price without its own toll.
+    entry: W,
     // To the trip goal.
     hops: W,
-    // For travel from the root, the first cell of the run of constant f.
-    origin: W,
+    // For travel from the root, where the run of constant f began: hops, then cell.
+    run: [W; 2],
     // For travel to the root, the next cell where f rises. Then the number of such
     // links down to the root and a link that skips many.
     anchor: W,
     depth: W,
     jump: W,
+}
+
+// Where cells lie in the padded tables.
+#[derive(Clone, Copy)]
+struct Layout {
+    stride: usize,
+    offsets: [usize; 4],
+}
+
+impl Layout {
+    #[inline(always)]
+    fn step(self, v: usize, way: u8) -> usize {
+        v.wrapping_add(self.offsets[usize::from(way & 3)])
+    }
+
+    #[inline(always)]
+    fn point(self, u: usize) -> Point {
+        Point::new(u % self.stride, u / self.stride)
+    }
+}
+
+// The latest step of a walk. A branch that expects another like it lets the walk go
+// on while the mark that decides is still loading.
+#[derive(Default)]
+struct Course {
+    way: u8,
+    offset: usize,
+}
+
+impl Course {
+    #[inline(always)]
+    fn step(&mut self, layout: Layout, v: usize, way: u8) -> usize {
+        if way != self.way || self.offset == 0 {
+            self.way = way;
+            self.offset = layout.offsets[usize::from(way & 3)];
+        }
+        v.wrapping_add(self.offset)
+    }
 }
 
 // The physical steps from a flood's root to a terminal still to flood, as ways.
@@ -428,10 +494,12 @@ struct Leg {
 }
 
 // Where a flood still has to go, and the least a trip pays outside that leg.
-struct Target {
+struct Target<W> {
     terminal: usize,
     cell: usize,
     rest: usize,
+    // Once the flood is over, the cheapest price up to there.
+    nominal: W,
 }
 
 // Scratch tables shared by all floods. A blocked gap ends each row, so probes
@@ -446,14 +514,14 @@ struct Survey<'a, W: Word, T: Word> {
     // Nominal price of the trip without doors. It is always open.
     bound: Option<usize>,
     goal: Point,
-    stride: usize,
-    offsets: [usize; 4],
+    layout: Layout,
     // Zero for walls and terminals.
     tolls: Vec<T>,
     // Cheapest way from the root through this cell, its own toll included. A
-    // terminal's toll is left out. Zero until the first offer, TOP for walls.
-    // Also lends its slots to room names, queue links, nodes and arc numbers.
+    // terminal's toll is left out. Zero until the first offer, and for walls.
+    // Also lends its slots to queue links, nodes and arc numbers.
     prices: Vec<W>,
+    // Between floods SHUT where there is no toll.
     marks: Vec<u8>,
     legs: Vec<Leg>,
     ways: Vec<u8>,
@@ -468,7 +536,21 @@ struct Survey<'a, W: Word, T: Word> {
     // branches. Then their cells, and the terminals that leaves stand for.
     joints: Vec<(usize, usize, usize)>,
     // Cells more than 63 ahead of a flood, by price. Its links count from one.
-    later: BinaryHeap<Reverse<(W, W)>>,
+    later: BinaryHeap<Reverse<W::Pair>>,
+}
+
+// The tables of a settled flood, all of one length so that one check covers a cell.
+struct Field<'a, W: Word, T: Word> {
+    prices: &'a mut [W],
+    tolls: &'a [T],
+    marks: &'a mut [u8],
+    nodes: &'a mut Vec<Node<W>>,
+    region: &'a mut Vec<W>,
+    path: &'a mut Vec<W>,
+    goal: Point,
+    layout: Layout,
+    inward: bool,
+    outward: bool,
 }
 
 fn survey(
@@ -551,19 +633,24 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
     fn trees(grid: &Grid, terminals: &'a [Point], mut marks: Vec<u8>) -> Vec<Tree> {
         let stride = grid.width() + 1;
         let size = marks.len();
+        // One table at a time, which the compiler can copy in blocks.
         let mut tolls = vec![T::ZERO; size];
-        for (((out, marks), cells), costs) in tolls
-            .chunks_exact_mut(stride)
-            .zip(marks.chunks_exact(stride))
-            .zip(grid.cells().chunks_exact(grid.width()))
-            .zip(grid.traversal_costs().chunks_exact(grid.width()))
-        {
-            for (((out, &mark), &cell), &cost) in out.iter_mut().zip(marks).zip(cells).zip(costs) {
-                let inside = mark == 0 && cell == Cell::Open;
-                *out = T::pack(if inside { cost } else { 0 });
+        let costs = grid.traversal_costs().chunks_exact(grid.width());
+        for (tolls, costs) in tolls.chunks_exact_mut(stride).zip(costs) {
+            for (toll, &cost) in tolls.iter_mut().zip(costs) {
+                *toll = T::pack(cost);
             }
         }
-        marks.fill(0);
+        let cells = grid.cells().chunks_exact(grid.width());
+        for (marks, cells) in marks.chunks_exact_mut(stride).zip(cells) {
+            for (mark, &cell) in marks.iter_mut().zip(cells) {
+                *mark |= u8::from(cell != Cell::Open);
+            }
+            marks[grid.width()] = SHUT;
+        }
+        for (toll, &mark) in tolls.iter_mut().zip(&marks) {
+            *toll = select_unpredictable(mark == SHUT, T::ZERO, *toll);
+        }
         let count = terminals.len();
         let last = count - 1;
         let hops = |a: usize, b: usize| manhattan_distance(terminals[a], terminals[b]);
@@ -574,8 +661,10 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
             ends: (0..count).map(|b| [hops(0, b), hops(b, last)]).collect(),
             bound: None,
             goal: terminals[last],
-            stride,
-            offsets: [stride.wrapping_neg(), usize::MAX, 1, stride],
+            layout: Layout {
+                stride,
+                offsets: [stride.wrapping_neg(), usize::MAX, 1, stride],
+            },
             tolls,
             prices: vec![W::ZERO; size],
             marks,
@@ -590,43 +679,45 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
             joints: Vec::new(),
         };
         survey.find_rooms();
-        let mut trees: Vec<_> = (0..count)
-            .map(|b| Tree {
-                nominal: vec![0; if b == 0 { 0 } else { count - 1 }],
-                ..Tree::default()
-            })
-            .collect();
+        let mut trees = Vec::new();
+        trees.resize_with(count, Tree::default);
         // One flood settles both directions between its root and every target.
         // The goal's also prices the trip without doors, which bounds every other
         // useful leg. After the start, the terminal farthest from the rest goes
         // first and leaves short floods.
         let mut open: Vec<_> = (0..count).collect();
-        let mut reaches = reaches(terminals, &open[1..last]);
+        let mut distances = Vec::new();
         while open.len() > 1 {
             let i = if open.len() == count {
                 last
             } else if open[0] == 0 {
                 0
             } else {
-                farthest_door(&reaches, &open)
+                farthest_door(&distances, &open)
             };
             let a = open.remove(i);
-            // Only doors count.
-            if a != 0 && a != last {
+            survey.explore(a, &open, &mut trees);
+            if a == last {
+                // Every trip using doors needs a final leg from one to the goal.
+                // Without one, the goal flood alone has answered every preview.
+                if trees[1..last].iter().all(|tree| tree.outgoing.is_empty()) {
+                    return trees;
+                }
+                distances = reaches(terminals, &open[1..]);
+            } else if a != 0 {
                 for &b in &open {
-                    reaches[b] -= hops(a, b) as u128;
+                    distances[b] -= hops(a, b) as u128;
                 }
             }
-            survey.explore(a, &open, &mut trees);
             // Every useful trip through another door leaves the start and reaches
             // the goal by legs that these two floods priced.
             if survey.bound.is_some() && (a == 0 || a == last) {
                 let side = usize::from(a == last);
                 for (b, ends) in survey.ends.iter_mut().enumerate().take(last).skip(1) {
                     ends[side] = (1..last)
-                        .map(|door| (door, trees[door.max(a)].nominal[door.min(a)]))
-                        .filter(|&(_, nominal)| nominal != 0)
-                        .map(|(door, nominal)| nominal.saturating_add(hops(door, b)))
+                        .map(|door| (door, trees[door.min(a)].interior(door.max(a))))
+                        .filter(|&(_, interior)| interior != usize::MAX)
+                        .map(|(door, interior)| (interior + 1).saturating_add(hops(door, b)))
                         .min()
                         .unwrap_or(usize::MAX);
                 }
@@ -639,7 +730,7 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
     fn explore(&mut self, a: usize, targets: &[usize], trees: &mut [Tree]) {
         let last = self.terminals.len() - 1;
         let root = self.cells[a];
-        let sides = self.offsets.map(|offset| root.wrapping_add(offset));
+        let sides = self.layout.offsets.map(|offset| root.wrapping_add(offset));
         let mut used = [false; 4];
         let mut wanted = Vec::with_capacity(targets.len());
         for &b in targets {
@@ -667,69 +758,89 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
                     terminal: b,
                     cell: self.cells[b],
                     rest,
+                    nominal: W::ZERO,
                 });
             }
         }
         if wanted.is_empty() {
-            self.harvest(&mut trees[a], a, &[]);
+            let reach = self.harvest(&mut trees[a], a, &[]);
+            self.reset(a, reach);
             return;
         }
-        for (price, &toll) in self.prices.iter_mut().zip(&self.tolls) {
-            *price = if toll == T::ZERO { W::TOP } else { W::ZERO };
-        }
         for target in &wanted {
-            self.prices[target.cell] = W::ZERO;
+            self.marks[target.cell] = 0;
         }
         for (side, used) in sides.into_iter().zip(used) {
-            if !used && let Some(price) = self.prices.get_mut(side) {
-                *price = W::TOP;
+            if !used && let Some(mark) = self.marks.get_mut(side) {
+                *mark = SHUT;
             }
         }
-        // Nominal toll of the root while it can end a leg.
-        self.prices[root] = W::pack(1);
         let pivot = wanted
             .iter()
             .any(|target| a == last && target.terminal == 0)
             .then_some(self.cells[0]);
-        self.flood(root, pivot, &wanted);
+        let far = self.flood(root, pivot, &wanted);
+        for target in &wanted {
+            self.marks[target.cell] = SHUT;
+        }
+        // Nominal toll of the root while it can end a leg.
         self.tolls[root] = T::pack(1);
         // Nothing travels to the start or from the goal.
         (self.inward, self.outward) = (a > 0, a < last);
+        let hops = W::pack(manhattan_distance(self.terminals[a], self.goal));
         self.nodes.push(Node {
             cell: W::pack(root),
-            price: self.prices[root],
-            hops: W::pack(manhattan_distance(self.terminals[a], self.goal)),
-            origin: W::ZERO,
+            entry: W::ZERO,
+            hops,
+            run: [hops, W::pack(root)],
             anchor: W::ZERO,
             depth: W::ZERO,
             jump: W::ZERO,
         });
         self.prices[root] = W::ZERO;
         self.marks[root] = TAKEN | LINKED;
-        wanted.retain(|&Target { cell, rest, .. }| {
-            let nominal = self.prices[cell].get();
+        // Like walls, targets now have no price, for no leg leads through one.
+        wanted.retain_mut(|target| {
+            target.nominal = std::mem::take(&mut self.prices[target.cell]);
+            let nominal = target.nominal.get();
             let dear = self
                 .bound
-                .is_some_and(|bound| bound < rest.saturating_add(nominal));
+                .is_some_and(|bound| bound < target.rest.saturating_add(nominal));
             nominal != 0 && !dear
         });
+        let size = self.prices.len();
         for &Target {
-            terminal: b, cell, ..
+            terminal: b,
+            cell,
+            nominal,
+            ..
         } in &wanted
         {
-            let nominal = self.prices[cell].get();
             if self.inward {
-                trees[a].nominal[b] = nominal;
+                trees[b].record(a, nominal.get(), last);
             }
-            self.settle(cell);
+            Field {
+                prices: &mut self.prices[..size],
+                tolls: &self.tolls[..size],
+                marks: &mut self.marks[..size],
+                nodes: &mut self.nodes,
+                region: &mut self.region,
+                path: &mut self.path,
+                goal: self.goal,
+                layout: self.layout,
+                inward: self.inward,
+                outward: self.outward,
+            }
+            .settle(cell, nominal);
             if self.outward {
-                trees[b].nominal[a] = nominal;
+                trees[a].record(b, nominal.get(), last);
                 let begin = self.ways.len();
                 let mut v = cell;
+                let mut course = Course::default();
                 while v != root {
                     let way = self.marks[v] >> 4;
                     self.ways.push(3 - way);
-                    v = self.step(v, way);
+                    v = course.step(self.layout, v, way);
                 }
                 self.ways[begin..].reverse();
                 self.legs.push(Leg {
@@ -741,12 +852,37 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
         }
         self.tolls[root] = T::ZERO;
         self.nodes.clear();
-        self.harvest(&mut trees[a], a, if self.inward { &wanted } else { &[] });
+        let reach = self.harvest(&mut trees[a], a, if self.inward { &wanted } else { &[] });
+        self.reset(a, reach.max(far));
     }
 
+    // Clears what a flood from a terminal and its harvest left in the tables. No step
+    // is free, so neither went farther than this many.
+    fn reset(&mut self, a: usize, reach: usize) {
+        let Point { x, y } = self.terminals[a];
+        let stride = self.layout.stride;
+        let around = |at: usize, end: usize| {
+            at.saturating_sub(reach)..end.min(at.saturating_add(reach).saturating_add(1))
+        };
+        let (mut columns, mut rows) = (around(x, stride), around(y, self.marks.len() / stride));
+        if columns.len() == stride {
+            // Whole rows are one stretch.
+            columns = rows.start * stride..rows.end * stride;
+            rows = 0..1;
+        }
+        for row in rows {
+            let cells = row * stride + columns.start..row * stride + columns.end;
+            self.prices[cells.clone()].fill(W::ZERO);
+            for (mark, &toll) in self.marks[cells.clone()].iter_mut().zip(&self.tolls[cells]) {
+                *mark = u8::from(toll == T::ZERO);
+            }
+        }
+    }
+
+    // Joins stretches of open cells from row to row.
     #[inline(never)]
     fn find_rooms(&mut self) {
-        // Provisional names in the price table. A name's parent is never larger.
+        // Provisional names. A name's parent is never larger.
         let mut parents = vec![0usize];
         fn find(parents: &mut [usize], mut a: usize) -> usize {
             while parents[a] != a {
@@ -755,53 +891,108 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
             }
             a
         }
-        for y in 0..self.tolls.len() / self.stride {
-            let begin = y * self.stride;
-            let (above, row) = self.prices.split_at_mut(begin);
-            let above = above.get(begin.wrapping_sub(self.stride)..).unwrap_or(&[]);
-            let tolls = &self.tolls[begin..][..self.stride];
-            let (mut left, mut joined) = (0, 0);
-            for (x, (name, &toll)) in row.iter_mut().zip(tolls).enumerate() {
-                if toll == T::ZERO {
-                    left = 0;
-                } else {
-                    let up = above.get(x).map_or(0, |name| name.get());
-                    if left == 0 {
-                        (left, joined) = (up, 0);
-                        if up == 0 {
-                            left = parents.len();
-                            parents.push(left);
-                        }
-                    } else if up != 0 && up != left && up != joined {
-                        let (a, b) = (find(&mut parents, left), find(&mut parents, up));
-                        left = a.min(b);
-                        parents[a.max(b)] = left;
-                        joined = up;
-                    }
+        #[inline(never)]
+        fn join(parents: &mut [usize], a: usize, b: usize) -> usize {
+            let (a, b) = (find(parents, a), find(parents, b));
+            parents[a.max(b)] = a.min(b);
+            a.min(b)
+        }
+        // Drops the stretches before this one if they are half of all or more, and
+        // counts them.
+        #[inline(never)]
+        fn forget(runs: &mut Vec<(usize, usize, usize)>, above: usize) -> usize {
+            let past = if above < runs.len() / 2 { 0 } else { above };
+            runs.drain(..past);
+            past
+        }
+        // The cells beside terminals in order, then a last one that no stretch reaches.
+        let mut rooms = vec![[0; 4]; self.cells.len()];
+        let slots = rooms.as_flattened_mut();
+        let mut beside = Vec::with_capacity(slots.len() + 1);
+        beside.extend((0..slots.len()).map(|slot| {
+            let v = self.cells[slot / 4];
+            (self.layout.step(v, (slot % 4) as u8), slot)
+        }));
+        beside.push((usize::MAX, 0));
+        beside.sort_unstable();
+        let mut beside = &beside[..];
+        // Open stretches as the cells below them, and their names. Those before `above`
+        // end too early to touch another.
+        let mut runs = Vec::<(usize, usize, usize)>::with_capacity(16);
+        let mut above = 0;
+        let stride = self.layout.stride;
+        let (blocks, rest) = self.marks.as_chunks::<64>();
+        let mut tail = [SHUT; 64];
+        tail[..rest.len()].copy_from_slice(rest);
+        let mut before = 1;
+        let mut begin = UNSEEN;
+        for (i, block) in blocks.iter().chain([&tail]).enumerate() {
+            let mut shut = 0u64;
+            for (j, &eight) in block.as_chunks().0.iter().enumerate() {
+                // Gathers the low bits of eight bytes in the highest byte.
+                let bits = u64::from_le_bytes(eight).wrapping_mul(0x0102_0408_1020_4080) >> 56;
+                shut |= bits << (8 * j);
+            }
+            // The cells that differ from the one before. The gap shuts each row, so every
+            // stretch ends in its own.
+            let mut edges = shut ^ (shut << 1 | before);
+            before = shut >> 63;
+            while edges != 0 {
+                let end = 64 * i + edges.trailing_zeros() as usize;
+                edges &= edges - 1;
+                if begin == UNSEEN {
+                    begin = end;
+                    continue;
                 }
-                *name = W::pack(left);
+                let mut name = 0;
+                while let Some(&(from, to, up)) = runs.get(above)
+                    && from < end
+                {
+                    if to > begin {
+                        if name == 0 {
+                            name = up;
+                        } else if name != up {
+                            name = join(&mut parents, name, up);
+                        }
+                    }
+                    if to > end {
+                        break;
+                    }
+                    above += 1;
+                }
+                if name == 0 {
+                    name = parents.len();
+                    parents.push(name);
+                }
+                if runs.len() == runs.capacity() {
+                    above -= forget(&mut runs, above);
+                }
+                runs.push((begin + stride, end + stride, name));
+                while beside[0].0 < end {
+                    let (u, slot) = beside[0];
+                    if u >= begin {
+                        slots[slot] = name;
+                    }
+                    beside = &beside[1..];
+                }
+                begin = UNSEEN;
             }
         }
-        self.rooms = (self.cells.iter())
-            .map(|&v| {
-                self.offsets.map(|offset| {
-                    let name = self
-                        .prices
-                        .get(v.wrapping_add(offset))
-                        .map_or(0, |a| a.get());
-                    find(&mut parents, name)
-                })
-            })
-            .collect();
+        for room in slots {
+            *room = find(&mut parents, *room);
+        }
+        self.rooms = rooms;
     }
 
     // Queue the price INCLUDING the cell about to offer it. Thus every
     // neighbor's first offer is cheapest, and the last target's ends the flood.
-    // No cell of a cheapest leg is still missing then.
+    // No cell of a cheapest leg is still missing then. Returns the last price that
+    // made offers, which is one at the root.
     #[inline(never)]
-    fn flood(&mut self, root: usize, pivot: Option<usize>, targets: &[Target]) {
+    fn flood(&mut self, root: usize, pivot: Option<usize>, targets: &[Target<W>]) -> usize {
         let size = self.prices.len();
         let (prices, tolls) = (&mut self.prices[..size], &self.tolls[..size]);
+        let seen = &mut self.marks[..size];
         // The price past which no target still to find can help. Zero after the last.
         let reach = |bound: Option<usize>, prices: &[W]| {
             let missing = targets
@@ -815,55 +1006,61 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
         let mut limit = reach(self.bound, prices);
         // One stack per price up to 63 ahead, by the low bits of the price. A
         // set bit in `due` marks one in use. A waiting cell's slot names the one
-        // below, counted from one, or itself at the end.
+        // below, counted from one, or zero at the end.
         let mut soon = [W::ZERO; 64];
         let mut due = 0u64;
+        let mut probes = [[W::ZERO; 4]; 16];
         let later = &mut self.later;
         later.clear();
         let mut price = 1usize;
         let mut link = W::pack(root + 1);
-        prices[root] = link;
-        let [up, .., down] = self.offsets;
+        let [up, .., down] = self.layout.offsets;
         loop {
             let mut found = false;
-            loop {
-                let v = link.get() - 1;
-                let below = std::mem::replace(&mut prices[v], W::pack(price));
-                // About one probe in four finds a new cell, in no pattern a
-                // branch could learn. Gather them first.
-                let around = [v.wrapping_add(up), v.wrapping_sub(1), v + 1, v + down];
-                let new = |u: usize| u32::from(u < size && prices[u] == W::ZERO);
-                let mut fresh = new(around[0])
-                    | new(around[1]) << 1
-                    | new(around[2]) << 2
-                    | new(around[3]) << 3;
-                while fresh != 0 {
-                    let u = around[fresh.trailing_zeros() as usize & 3];
-                    fresh &= fresh - 1;
+            while link != W::ZERO {
+                // Mark all neighbors, whatever they are, but give each its own slot. A
+                // probe can wait for every older store whose address is unknown, so
+                // none here may depend on another probe.
+                let mut new = 0u64;
+                for (i, slots) in probes.iter_mut().enumerate() {
+                    let v = link.get() - 1;
+                    link = std::mem::replace(&mut prices[v], W::pack(price));
+                    let around = [v.wrapping_add(up), v.wrapping_sub(1), v + 1, v + down];
+                    let mut bits = 0;
+                    for (way, (slot, u)) in slots.iter_mut().zip(around).enumerate() {
+                        if u < size {
+                            *slot = W::pack(u + 1);
+                            bits |= u64::from(std::mem::replace(&mut seen[u], SHUT) == 0) << way;
+                        }
+                    }
+                    new |= bits << (4 * i);
+                    if link == W::ZERO {
+                        break;
+                    }
+                }
+                // One bit per slot with a new cell, about one in four in no pattern a branch
+                // could learn.
+                while new != 0 {
+                    let own = probes.as_flattened()[new.trailing_zeros() as usize & 63];
+                    new &= new - 1;
+                    let u = own.get() - 1;
                     let toll = tolls[u].get();
                     let Some(total) = price.checked_add(toll) else {
                         continue;
                     };
                     if toll.wrapping_sub(1) < 63 {
                         let bucket = total % 64;
-                        let used = due >> bucket & 1 != 0;
-                        let own = W::pack(u + 1);
-                        prices[u] = select_unpredictable(used, soon[bucket], own);
-                        soon[bucket] = own;
+                        prices[u] = std::mem::replace(&mut soon[bucket], own);
                         due |= 1 << bucket;
                     } else {
                         prices[u] = W::pack(total);
                         if toll == 0 {
                             found = true;
                         } else {
-                            later.push(Reverse((W::pack(total), W::pack(u + 1))));
+                            later.push(Reverse(W::pair(W::pack(total), own)));
                         }
                     }
                 }
-                if below == link {
-                    break;
-                }
-                link = below;
             }
             if found {
                 if self.bound.is_none() && pivot.is_some_and(|cell| prices[cell] != W::ZERO) {
@@ -872,7 +1069,7 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
                 limit = reach(self.bound, prices);
             }
             let ahead = due.rotate_right((price % 64) as u32).trailing_zeros() as usize;
-            let far = later.peek().map(|Reverse((total, _))| W::get(*total));
+            let far = later.peek().map(|&Reverse(pair)| W::split(pair).0.get());
             let near = (due != 0).then(|| price + ahead);
             let Some(next) = near
                 .into_iter()
@@ -885,80 +1082,97 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
             price = next;
             let bucket = price % 64;
             if far == Some(price) {
-                let Reverse((_, own)) = later.pop().unwrap();
-                let used = due >> bucket & 1 != 0;
-                prices[own.get() - 1] = if used { soon[bucket] } else { own };
-                soon[bucket] = own;
+                let Reverse(pair) = later.pop().unwrap();
+                let (_, own) = W::split(pair);
+                prices[own.get() - 1] = std::mem::replace(&mut soon[bucket], own);
             }
             due &= !(1 << bucket);
-            link = soon[bucket];
+            link = std::mem::take(&mut soon[bucket]);
         }
+        let last = price;
         // Cells still waiting get their price back.
         while due != 0 {
             let ahead = due.rotate_right((price % 64) as u32).trailing_zeros() as usize;
             let bucket = (price + ahead) % 64;
             due &= !(1 << bucket);
             let mut link = soon[bucket];
-            loop {
+            while link != W::ZERO {
                 let slot = &mut prices[link.get() - 1];
-                let below = std::mem::replace(slot, W::pack(price + ahead));
-                if below == link {
-                    break;
-                }
-                link = below;
+                link = std::mem::replace(slot, W::pack(price + ahead));
             }
         }
+        last
     }
+}
 
+impl<W: Word, T: Word> Field<'_, W, T> {
+    // The ways a cheapest leg can go on to the root from v, which it enters at this
+    // price, one bit each. Then those of them that lead to unsettled cells.
     #[inline(always)]
-    fn step(&self, v: usize, way: u8) -> usize {
-        v.wrapping_add(self.offsets[usize::from(way & 3)])
-    }
-
-    // The ways a cheapest leg can go on from v to the root, one bit each.
-    #[inline(always)]
-    fn ways_on(&self, v: usize) -> u8 {
+    fn ways_on(&self, v: usize, entry: W) -> (u8, u8) {
         let size = self.prices.len();
         let (prices, tolls, marks) = (&self.prices, &self.tolls[..size], &self.marks[..size]);
-        let cost = W::pack(prices[v].get() - tolls[v].get());
-        let mut ways = 0;
+        let (mut ways, mut marked) = (0, 0);
         for way in 0..4 {
-            let u = self.step(v, way);
+            let u = self.layout.step(v, way);
             if u < size {
-                let linked = marks[u] & LINKED != 0;
-                let node = select_unpredictable(linked, prices[u], W::ZERO);
-                let price = self.nodes[node.get()].price;
-                let price = select_unpredictable(linked, price, prices[u]);
-                ways |= u8::from(price == cost && tolls[u] != T::ZERO) << way;
+                let mut price = prices[u];
+                if marks[u] & LINKED != 0 {
+                    price = W::pack(self.nodes[price.get()].entry.get() + tolls[u].get());
+                }
+                ways |= u8::from(price == entry) << way;
+                marked |= u8::from(marks[u] & TAKEN != 0) << way;
             }
         }
-        ways
+        if ways & (ways - 1) != 0 {
+            let p = self.layout.point(v);
+            let (hops, root) = (manhattan_distance(p, self.goal), self.nodes[0].hops.get());
+            if entry.get() == root.abs_diff(hops) {
+                // No step costs less than one, so all of the rest cost that and gain on the
+                // trip goal, or all lose. Then f and hops never tell the ways on apart. By
+                // index alone, travel either way keeps to the upper edge of all of them,
+                // and the lowest index stays on it.
+                ways &= ways.wrapping_neg();
+            } else if !self.inward {
+                // Trips from the root alone prefer a nearer neighbor to any other. Leave
+                // out the cells that only the others lead to.
+                let near = ways & self.homeward(p);
+                if near != 0 {
+                    ways = near;
+                }
+            }
+        }
+        (ways, ways & !marked)
     }
 
-    fn point(&self, u: usize) -> Point {
-        Point::new(u % self.stride, u / self.stride)
+    #[inline(always)]
+    fn entry(&self, v: usize) -> W {
+        W::pack(self.prices[v].get() - self.tolls[v].get())
     }
 
     // Settles A*'s ties at every cell on a cheapest way from a target to the root,
     // for travel either way. The rest of a trip through a cell does not depend on
     // where it began, so later targets share the cells of earlier ones.
     #[inline(never)]
-    fn settle(&mut self, mut v: usize) {
-        let mut ways = self.ways_on(v);
+    fn settle(mut self, mut v: usize, nominal: W) {
+        let mut entry = nominal;
+        // At most the price of any cell waiting below.
+        let mut least = nominal;
+        let (mut ways, mut fresh) = self.ways_on(v, entry);
         'on: loop {
             while ways & (ways - 1) == 0 {
                 let way = ways.trailing_zeros() as u8;
                 // Branch on a straight run. Then no load decides the next.
                 loop {
                     self.marks[v] = TAKEN | way | way << 4;
-                    v = self.step(v, way);
+                    v = self.layout.step(v, way);
                     // Falling prices rule out a cycle, so an unmarked cell is new.
-                    if self.marks[v] != 0 {
+                    if self.marks[v] & TAKEN != 0 {
                         break 'on;
                     }
-                    let next = self.ways_on(v);
-                    if next != 1 << way {
-                        ways = next;
+                    entry = self.entry(v);
+                    (ways, fresh) = self.ways_on(v, entry);
+                    if ways != 1 << way {
                         break;
                     }
                 }
@@ -970,24 +1184,27 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
             loop {
                 self.marks[v] = TAKEN | ways << 4;
                 taken += 1;
-                for way in 0..4 {
-                    let w = self.step(v, way);
-                    if ways >> way & 1 != 0 && self.marks[w] == 0 {
-                        self.marks[w] = TAKEN;
-                        let price = self.prices[w];
-                        let mut i = self.region.len();
-                        self.region.push(W::pack(w));
-                        while i > taken && self.prices[self.region[i - 1].get()] < price {
+                while fresh != 0 {
+                    let w = self.layout.step(v, fresh.trailing_zeros() as u8);
+                    fresh &= fresh - 1;
+                    self.marks[w] = TAKEN;
+                    // All ways on cost the same, seldom more than another cell's.
+                    let mut i = self.region.len();
+                    self.region.push(W::pack(w));
+                    if least < entry {
+                        while i > taken && self.prices[self.region[i - 1].get()] < entry {
                             self.region.swap(i - 1, i);
                             i -= 1;
                         }
                     }
+                    least = least.min(entry);
                 }
                 let Some(next) = self.region.get(taken) else {
                     break 'on;
                 };
                 v = next.get();
-                ways = self.ways_on(v);
+                entry = self.entry(v);
+                (ways, fresh) = self.ways_on(v, entry);
                 if taken + 1 == self.region.len() {
                     self.region.pop();
                     break;
@@ -995,18 +1212,22 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
             }
         }
         self.make_room(self.region.len());
-        while let Some(v) = self.region.pop() {
+        let mut region = std::mem::take(self.region);
+        for v in region.iter().rev() {
             let v = v.get();
             self.untie(v, self.marks[v] >> 4);
         }
+        region.clear();
+        *self.region = region;
     }
 
     // Picks the ways that A* takes through v once all its ways on are settled.
+    #[inline(always)]
     fn untie(&mut self, v: usize, mut ways: u8) {
-        let homeward = self.homeward(self.point(v));
+        let homeward = self.homeward(self.layout.point(v));
         let mut to = ways.trailing_zeros() as u8;
         let mut from = to;
-        let mut next = self.node(self.step(v, to));
+        let mut next = self.node(self.layout.step(v, to));
         let mut last = next;
         loop {
             ways &= ways - 1;
@@ -1014,30 +1235,35 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
                 break;
             }
             let way = ways.trailing_zeros() as u8;
-            let rival = self.node(self.step(v, way));
+            let rival = self.node(self.layout.step(v, way));
             if self.inward && self.sooner(rival, next) {
                 (to, next) = (way, rival);
             }
             // From the root the nearer neighbor has the lower f. Next the earlier
             // run of constant f goes first. Within a run monotone branches keep
             // their index order.
-            let run = |way: u8, node: usize| {
-                let origin = &self.nodes[self.nodes[node].origin.get()];
-                (!homeward >> way & 1, origin.hops, origin.cell)
-            };
+            let run = |way: u8, node: usize| (!homeward >> way & 1, self.nodes[node].run);
             if self.outward && run(way, rival) < run(from, last) {
                 (from, last) = (way, rival);
             }
         }
-        self.marks[v] = TAKEN | to | from << 4;
-        self.link(v, homeward, next, last);
+        self.link(v, [to, from], homeward, next, last);
     }
 
     // The node of a settled cell. Cells with one way on get theirs on demand.
     #[inline(always)]
     fn node(&mut self, v: usize) -> usize {
         if self.marks[v] & LINKED == 0 {
-            self.link_run(v);
+            // Lend a copy, so that `self` stays in registers.
+            Field {
+                prices: self.prices,
+                marks: self.marks,
+                nodes: self.nodes,
+                region: self.region,
+                path: self.path,
+                ..*self
+            }
+            .link_run(v);
         }
         self.prices[v].get()
     }
@@ -1046,47 +1272,49 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
     fn link_run(&mut self, mut v: usize) {
         while self.marks[v] & LINKED == 0 {
             self.path.push(W::pack(v));
-            v = self.step(v, self.marks[v] & 3);
+            v = self.layout.step(v, self.marks[v] & 3);
         }
         self.make_room(self.path.len());
-        let mut p = self.point(v);
+        let mut p = self.layout.point(v);
         while let Some(v) = self.path.pop() {
             let v = v.get();
-            p = moved(p, 3 - (self.marks[v] & 3));
-            let next = self.prices[self.step(v, self.marks[v] & 3)].get();
-            self.link(v, self.homeward(p), next, next);
+            let mark = self.marks[v];
+            p = moved(p, 3 - (mark & 3));
+            let next = self.prices[self.layout.step(v, mark & 3)].get();
+            self.link(v, [mark & 3, mark >> 4], self.homeward(p), next, next);
         }
     }
 
     // Grow the largest scratch table by little more than it needs.
+    #[inline(always)]
     fn make_room(&mut self, more: usize) {
         if self.nodes.capacity() - self.nodes.len() < more {
-            self.nodes.reserve_exact(more.max(self.nodes.len() / 4));
+            self.nodes.reserve_exact(more.max(self.nodes.len() / 16));
         }
     }
 
     #[inline(always)]
-    fn link(&mut self, v: usize, homeward: u8, next: usize, last: usize) {
-        let (to, from) = (self.marks[v] & 3, self.marks[v] >> 4);
+    fn link(&mut self, v: usize, [to, from]: [u8; 2], homeward: u8, next: usize, last: usize) {
         let nearer = |way: u8| homeward >> way & 1 != 0;
         let (nodes, one) = (&self.nodes, T::pack(1));
-        let hops = nodes[next].hops.get();
+        let below = &nodes[next];
+        let cell = W::pack(v);
+        let hops = W::pack(below.hops.get() + 2 * usize::from(nearer(to)) - 1);
         let mut node = Node {
-            cell: W::pack(v),
-            price: self.prices[v],
-            hops: W::pack(if nearer(to) { hops + 1 } else { hops - 1 }),
-            origin: W::pack(nodes.len()),
+            cell,
+            entry: self.entry(v),
+            hops,
+            run: [hops, cell],
             anchor: W::ZERO,
             depth: W::ZERO,
             jump: W::ZERO,
         };
         if self.outward && self.tolls[v] == one && !nearer(from) {
-            node.origin = nodes[last].origin;
+            node.run = nodes[last].run;
         }
         if self.inward {
-            let below = &nodes[next];
             // The root alone is its own anchor.
-            if next != 0 && nearer(to) && self.tolls[self.step(v, to)] == one {
+            if next != 0 && nearer(to) && self.tolls[self.layout.step(v, to)] == one {
                 (node.anchor, node.depth, node.jump) = (below.anchor, below.depth, below.jump);
             } else {
                 // A jump's length depends only on its depth.
@@ -1098,12 +1326,14 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
                 node.jump = select_unpredictable(even, far.jump, node.anchor);
             }
         }
-        self.prices[v] = W::pack(self.nodes.len());
-        self.marks[v] |= LINKED;
+        self.prices[v] = W::pack(nodes.len());
+        self.marks[v] = TAKEN | LINKED | to | from << 4;
+        self.make_room(1);
         self.nodes.push(node);
     }
 
     // The ways that lead from p nearer to the trip goal, one bit each.
+    #[inline(always)]
     fn homeward(&self, p: Point) -> u8 {
         let goal = self.goal;
         u8::from(p.y > goal.y)
@@ -1123,12 +1353,8 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
             let lift = |mut a: usize, depth: W| {
                 while nodes[a].depth > depth {
                     let far = nodes[a].jump;
-                    a = if nodes[far.get()].depth >= depth {
-                        far
-                    } else {
-                        nodes[a].anchor
-                    }
-                    .get();
+                    let short = nodes[far.get()].depth < depth;
+                    a = select_unpredictable(short, nodes[a].anchor, far).get();
                 }
                 a
             };
@@ -1146,8 +1372,7 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
         // Price less hops, then hops, then index. Both runs began at one price, so
         // only the differences are sure to be small.
         let (a, b) = (&nodes[a], &nodes[b]);
-        let cost = |node: &Node<W>| node.price.get() - self.tolls[node.cell.get()].get();
-        let climb = cost(a).wrapping_sub(cost(b));
+        let climb = a.entry.get().wrapping_sub(b.entry.get());
         let away = a.hops.get().wrapping_sub(b.hops.get());
         if climb == away {
             (a.hops, a.cell) < (b.hops, b.cell)
@@ -1155,10 +1380,13 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
             climb.wrapping_sub(away) as isize > 0
         }
     }
+}
 
+impl<W: Word, T: Word> Survey<'_, W, T> {
     // Joins all legs to b, once every other terminal's flood or b's own has settled them.
+    // Returns the length of the longest leg from another flood.
     #[inline(never)]
-    fn harvest(&mut self, tree: &mut Tree, b: usize, settled: &[Target]) {
+    fn harvest(&mut self, tree: &mut Tree, b: usize, settled: &[Target<W>]) -> usize {
         let root = self.cells[b];
         // Each leaf marks only its new branch. Retain every confluence once. A
         // branch only ever joins an earlier one, so later branches go first.
@@ -1167,10 +1395,12 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
         let mut length = 0;
         let own = settled.iter().map(|target| (target.terminal, None));
         let legs = self.legs.iter().filter(|leg| leg.to == b);
+        let reach = legs.clone().map(|leg| leg.ways.len()).max().unwrap_or(0);
         let legs = legs.map(|leg| (leg.from, Some(self.ways[leg.ways.clone()].iter())));
         for (source, mut ways) in own.chain(legs) {
             let mut v = self.cells[source];
             nodes.push((length, v, source));
+            let mut course = Course::default();
             while v != root {
                 let mark = self.marks[v];
                 if mark & GROWN != 0 {
@@ -1184,7 +1414,7 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
                 self.marks[v] = GROWN | way;
                 self.prices[v] = W::pack(length);
                 length += 1;
-                v = v.wrapping_add(self.offsets[usize::from(way & 3)]);
+                v = course.step(self.layout, v, way);
             }
         }
         self.legs.retain(|leg| leg.to != b);
@@ -1213,11 +1443,12 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
         tree.arcs.reserve_exact(nodes.len());
         for &(_, mut v, source) in branches() {
             let mut last_reset = UNSEEN;
-            let mut p = self.point(v);
+            let mut p = self.layout.point(v);
             let mut hops = manhattan_distance(p, self.goal);
+            let mut course = Course::default();
             loop {
                 let way = self.marks[v] & 3;
-                let u = self.step(v, way);
+                let u = course.step(self.layout, v, way);
                 p = moved(p, way);
                 let before = std::mem::replace(&mut hops, manhattan_distance(p, self.goal));
                 let nearer = before > hops;
@@ -1239,8 +1470,8 @@ impl<'a, W: Word, T: Word> Survey<'a, W, T> {
                 v = u;
             }
         }
-        self.marks.fill(0);
         self.joints = nodes;
+        reach
     }
 }
 
