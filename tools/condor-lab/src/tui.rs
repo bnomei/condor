@@ -117,13 +117,12 @@ fn render_sidebar(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
         .sections()
         .iter()
         .map(|section| {
-            ListItem::new(Line::from(vec![
-                Span::raw(section.title()),
-                Span::styled(
-                    format!(" ({})", section.rows().len()),
-                    Style::default().fg(Color::DarkGray),
-                ),
-            ]))
+            let mut label = Line::from(section.title());
+            let count = format!(" ({})", section.rows().len());
+            if label.width() + count.len() + 4 <= usize::from(area.width) {
+                label.push_span(Span::styled(count, Style::default().fg(Color::DarkGray)));
+            }
+            ListItem::new(label)
         })
         .collect::<Vec<_>>();
 
@@ -139,17 +138,19 @@ fn render_sidebar(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
 }
 
 fn render_rows(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
-    let rows = app
-        .selected_section()
-        .map(|section| section.rows())
-        .unwrap_or_default()
+    let Some(section) = app.selected_section() else {
+        return;
+    };
+    let surfaces = section.id() == "consumer-surfaces";
+    let rows = section
+        .rows()
         .iter()
         .map(|row| {
-            Row::new([
-                Cell::from(row.title().to_owned()),
-                Cell::from(row.summary().to_owned()),
-                Cell::from(compact_metadata(row)),
-            ])
+            let mut cells = vec![Cell::from(row.title()), Cell::from(row.summary())];
+            if !surfaces {
+                cells.push(Cell::from(compact_metadata(row)));
+            }
+            Row::new(cells)
         })
         .collect::<Vec<_>>();
 
@@ -158,27 +159,37 @@ fn render_rows(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
         state.select(Some(app.selected_row_index()));
     }
 
-    let selected_title = app
-        .selected_section()
-        .map_or("Rows", |section| section.title());
-    let table = Table::new(
-        rows,
-        [
+    let selected_title = if surfaces {
+        format!(
+            "{} ({}/{})",
+            section.title(),
+            app.selected_row_index() + 1,
+            section.rows().len()
+        )
+    } else {
+        section.title().to_owned()
+    };
+    // Keep packet IDs whole. Long commands belong in the wrapping details pane.
+    let widths: &[Constraint] = match (surfaces, area.width) {
+        (true, 84..) => &[Constraint::Length(42), Constraint::Fill(1)],
+        (true, _) => &[Constraint::Fill(1)],
+        _ => &[
             Constraint::Percentage(28),
             Constraint::Percentage(36),
             Constraint::Percentage(36),
         ],
-    )
-    .header(
-        Row::new(["Title", "Summary", "Metadata"]).style(
-            Style::default()
-                .fg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
-        ),
-    )
-    .block(Block::default().title(selected_title).borders(Borders::ALL))
-    .row_highlight_style(selection_style())
-    .highlight_symbol(">> ");
+    };
+    let table = Table::new(rows, widths)
+        .header(
+            Row::new(["Title", "Summary", "Metadata"]).style(
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD),
+            ),
+        )
+        .block(Block::default().title(selected_title).borders(Borders::ALL))
+        .row_highlight_style(selection_style())
+        .highlight_symbol(">> ");
 
     frame.render_stateful_widget(table, area, &mut state);
 }
@@ -186,7 +197,22 @@ fn render_rows(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
 fn render_detail(frame: &mut Frame<'_>, area: Rect, app: &CondorLabApp) {
     let lines = app
         .selected_row()
-        .map(detail_lines)
+        .map(|row| {
+            if app
+                .selected_section()
+                .is_some_and(|s| s.id() == "consumer-surfaces")
+            {
+                let mut lines: Vec<_> = row.detail().text().lines().map(Line::from).collect();
+                if let Some(title) = lines.first_mut() {
+                    title.style = Style::default()
+                        .fg(Color::Yellow)
+                        .add_modifier(Modifier::BOLD);
+                }
+                lines
+            } else {
+                detail_lines(row)
+            }
+        })
         .unwrap_or_else(|| vec![Line::from("No row selected")]);
 
     let detail = Paragraph::new(lines)

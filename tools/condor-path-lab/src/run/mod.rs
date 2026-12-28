@@ -18,6 +18,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::document::{AssignmentConfig, WorldSession};
+use crate::solver::preview::{Request, run_preview};
 use crate::solver::{
     SelectionIntent, SolverSession, all_descriptors, default_case_selection_with_agent,
     descriptor_compatibility_with_case, ensure_legal_case_selection, run_solver_in_session,
@@ -32,6 +33,8 @@ pub struct RunArgs {
     pub project: PathBuf,
     /// Registry solver id (for example `grid-astar`).
     pub solver: String,
+    /// Single-trip editor request instead of a registry solve.
+    pub preview: Option<String>,
     /// Raw `--level` values (each may be comma-separated). Empty means all.
     pub levels: Vec<String>,
     /// Raw `--agent` values (each may be comma-separated). Empty means all agents.
@@ -55,6 +58,7 @@ impl Default for RunArgs {
         Self {
             project: PathBuf::new(),
             solver: String::new(),
+            preview: None,
             levels: Vec::new(),
             agents: Vec::new(),
             agent_identifier: "Agent".into(),
@@ -88,18 +92,28 @@ pub fn execute_run(args: &RunArgs) -> Result<RunResult, Box<dyn std::error::Erro
     }
     world.refresh_assignments()?;
 
-    let desc = all_descriptors()
-        .iter()
-        .find(|d| d.id.0 == args.solver)
-        .ok_or_else(|| {
+    let mut session = SolverSession {
+        selection_intent: SelectionIntent::UserPinned,
+        ..Default::default()
+    };
+    let id = if let Some(input) = &args.preview {
+        if !args.solver.is_empty() || args.budget_expansions.is_some() {
+            return Err("--preview cannot use --solver or --budget".into());
+        }
+        Request::parse(input)?.id()
+    } else {
+        if !session.select_by_id(&args.solver) {
             let known: Vec<_> = all_descriptors().iter().map(|d| d.id.0).collect();
-            format!(
+            return Err(format!(
                 "unknown solver `{}`; known: {}",
                 args.solver,
                 known.join(", ")
             )
-        })?
-        .clone();
+            .into());
+        }
+        session.settings.budget_expansions = args.budget_expansions;
+        session.descriptor().id
+    };
 
     let level_tokens = if args.levels.is_empty() {
         vec![select::LevelToken::All]
@@ -111,18 +125,6 @@ pub fn execute_run(args: &RunArgs) -> Result<RunResult, Box<dyn std::error::Erro
         tokens
     };
     let level_indices = resolve_level_indices(&world.levels, &level_tokens)?;
-
-    let mut session = SolverSession {
-        selection_intent: SelectionIntent::UserPinned,
-        selected: all_descriptors()
-            .iter()
-            .position(|d| d.id.0 == desc.id.0)
-            .unwrap_or(0),
-        ..Default::default()
-    };
-    if let Some(budget) = args.budget_expansions {
-        session.settings.budget_expansions = Some(budget);
-    }
 
     let mut levels_out: Vec<LevelProfile> = Vec::new();
     let mut summary = RunSummary::default();
@@ -208,26 +210,30 @@ pub fn execute_run(args: &RunArgs) -> Result<RunResult, Box<dyn std::error::Erro
             &mut session.case_selection,
         );
 
-        if let Err(reason) = descriptor_compatibility_with_case(
-            &desc,
-            &surface,
-            &session.projection_ids,
-            &session.case_selection,
-        ) {
-            let row = incompatible_level(&handle.identifier, &handle.iid, index, reason);
-            summary.absorb_level(&row);
-            levels_out.push(row);
-            continue;
-        }
-
-        let report = run_solver_in_session(
-            &mut session,
-            &desc,
-            &surface,
-            &world.assignment,
-            world.surface_key(),
-        );
-        let row = profile_from_report(&report, &handle.identifier, &handle.iid, index);
+        let report = if let Some(input) = &args.preview {
+            run_preview(&world, &surface, &session, None, input, &mut None)
+        } else {
+            let desc = session.descriptor();
+            descriptor_compatibility_with_case(
+                desc,
+                &surface,
+                &session.projection_ids,
+                &session.case_selection,
+            )
+            .map(|()| {
+                run_solver_in_session(
+                    &mut session,
+                    desc,
+                    &surface,
+                    &world.assignment,
+                    world.surface_key(),
+                )
+            })
+        };
+        let row = match report {
+            Ok(report) => profile_from_report(&report, &handle.identifier, &handle.iid, index),
+            Err(reason) => incompatible_level(&handle.identifier, &handle.iid, index, reason),
+        };
         eprintln!(
             "run: level {} ({}) · {} · agents={} · {:.2} ms",
             handle.identifier,
@@ -244,7 +250,7 @@ pub fn execute_run(args: &RunArgs) -> Result<RunResult, Box<dyn std::error::Erro
     let document = Doc {
         schema: PROFILE_SCHEMA,
         project: project_label,
-        solver: desc.id.0.to_string(),
+        solver: id.0.to_string(),
         levels: levels_out,
         summary: summary.clone(),
     };

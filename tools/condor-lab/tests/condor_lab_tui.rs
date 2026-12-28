@@ -23,6 +23,8 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert_eq!(sections[4].id(), "stability");
     assert_eq!(sections[5].id(), "atlas-families");
     assert_eq!(sections[6].id(), "atlas-scenarios");
+    assert_eq!(sections[0].rows().len(), 8);
+    assert_eq!(sections[1].rows().len(), 10);
 
     assert!(sections[0].rows().iter().any(|row| {
         row.title() == "exact-navmesh-routing"
@@ -248,11 +250,49 @@ fn condor_lab_tui_renders_120x40_stability_statuses() {
 
 #[test]
 fn condor_lab_tui_prioritizes_actionable_metadata() {
-    let snapshot = render_app_to_string(&app_with_section("consumer-surfaces"), 160, 40);
+    let mut app = app_with_section("consumer-surfaces");
+    let snapshot = render_app_to_string(&app, 160, 40);
 
     assert!(snapshot.contains("Consumer Surfaces"));
     assert!(snapshot.contains("command: cargo run"));
     assert!(snapshot.contains("doc:"));
+
+    for _ in 0..4 {
+        app.move_next_row();
+    }
+    let compact = render_app_to_string(&app, 80, 24);
+    assert!(compact.contains("interpolated-replanning-capture-catalog-v0"));
+    assert!(compact.contains("capture_interpolated_replanning_catalog"));
+}
+
+#[test]
+fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
+    let mut app = app_with_section("consumer-surfaces");
+    let summary = render_summary(app.model());
+    app.select_last_row();
+    for (name, example, limit) in [
+        ("TollWindows", "toll_windows", "replan"),
+        ("RoutePins", "route_pins", "conflict"),
+        ("EditBand", "route_previews", "u128"),
+        ("DoorAtlas", "route_previews", "usize"),
+    ] {
+        let command =
+            format!("cargo run --locked --no-default-features --features grid --example {example}");
+        assert!(summary.contains(&command));
+        assert!(summary.contains(limit));
+        for (width, height) in [(80, 24), (160, 40)] {
+            let screen = render_app_to_string(&app, width, height);
+            assert!(screen.contains(&format!("condor::{name}")));
+            assert!(screen.contains("Checkout only"));
+            assert!(screen.contains(limit));
+            assert!(screen.contains(&format!("--example {example}")));
+            if width == 160 {
+                assert!(screen.contains(&command));
+                assert!(screen.contains("interpolated-replanning-capture-catalog-v0"));
+            }
+        }
+        app.move_previous_row();
+    }
 }
 
 #[test]

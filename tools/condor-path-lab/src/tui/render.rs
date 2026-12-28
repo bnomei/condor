@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use condor_tui::{
-    KeyBinding, Tone, footer_line, inactive_selection_style, panel_block, selection_style,
-    tone_name_style,
+    KeyBinding, Tone, fit_width, footer_line, inactive_selection_style, panel_block,
+    selection_style, tone_name_style,
 };
 use ratatui::{
     Frame,
@@ -18,6 +18,7 @@ use crate::{
     app::{App, Mode},
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
+    solver::preview::HELP as PREVIEW_HELP,
 };
 
 use super::{
@@ -102,6 +103,38 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or("project");
+    if let Some(report) = &app.solver.last_report
+        && let Some(preview) = report.preview()
+    {
+        let tone = if report.outcome == crate::BatchRunOutcome::AllFound {
+            Tone::Success
+        } else {
+            Tone::Warning
+        };
+        let agent = report.agents.keys().next().expect("single trip");
+        let mut context = format!(
+            "{mode}{dirty} · {} · Agent {agent:.8} · {focus:?}",
+            app.world.active_handle().identifier
+        );
+        let solver = format!(" · r: {}", app.solver.descriptor().title);
+        if context.chars().count() + solver.chars().count() <= area.width as usize {
+            context.push_str(&solver);
+        }
+        let mut lines = Vec::new();
+        if area.height >= 2 {
+            lines.push(Line::from(vec![
+                Span::styled("Preview  ", tone_name_style(Tone::Accent, true)),
+                Span::raw(fit_width(
+                    &preview.input,
+                    area.width.saturating_sub(9) as usize,
+                )),
+            ]));
+        }
+        lines.push(Line::styled(preview.summary(), tone_name_style(tone, true)));
+        lines.push(Line::from(fit_width(&context, area.width as usize)));
+        frame.render_widget(Paragraph::new(lines), area);
+        return;
+    }
     let line = Line::from(vec![
         Span::styled(
             format!(
@@ -352,6 +385,12 @@ fn render_timeline(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) 
     let metrics = app.solver.last_report.as_ref().map_or_else(
         || "! no result".into(),
         |report| {
+            if report.preview().is_some() {
+                return format!(
+                    "{} · {final_turn} steps · {:.2} ms",
+                    report.solver, report.solve_ms
+                );
+            }
             let warning = report
                 .budget_disclosure
                 .as_ref()
@@ -379,19 +418,34 @@ fn render_timeline(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) 
 }
 
 fn render_context_footer(frame: &mut Frame<'_>, area: Rect, app: &App, focus: PathFocus) {
-    let mut bindings = Vec::new();
-    bindings.extend_from_slice(match focus {
+    let pane = match focus {
         PathFocus::Canvas => CANVAS,
         PathFocus::Browser => BROWSER,
         PathFocus::Detail => DETAIL,
         PathFocus::Timeline => TIMELINE,
-    });
-    if app.workspace.mode == Mode::Edit {
-        bindings.extend_from_slice(EDIT);
+    };
+    let edit = if app.workspace.mode == Mode::Edit {
+        EDIT
+    } else {
+        &[]
+    };
+    // Keep a shortcut and its key together, even on a narrow canvas.
+    let mut room = usize::from(area.width);
+    let mut line = Line::default();
+    for binding in pane.iter().chain(edit).chain(GLOBAL) {
+        let hint = footer_line(std::slice::from_ref(binding));
+        let width = hint.width();
+        if width == 0 || width + 2 > room {
+            continue;
+        }
+        if !line.spans.is_empty() {
+            line.push_span("  ");
+        }
+        line.spans.extend(hint.spans);
+        room -= width + 2;
     }
-    bindings.extend_from_slice(GLOBAL);
     frame.render_widget(
-        Paragraph::new(footer_line(&bindings)).block(Block::default().borders(Borders::ALL)),
+        Paragraph::new(line).block(Block::default().borders(Borders::ALL)),
         area,
     );
 }
@@ -417,7 +471,15 @@ fn render_status(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 .map(|edit| edit.draft.text())
                 .unwrap_or_default()
         ),
-        _ => format!("{} · {}", app.workspace.status, app.assignment_summary()),
+        _ => {
+            let status = &app.workspace.status;
+            let full = format!("{status} · {}", app.assignment_summary());
+            if Line::raw(&full).width() <= usize::from(area.width) {
+                full
+            } else {
+                fit_width(status, area.width as usize)
+            }
+        }
     };
     frame.render_widget(
         Paragraph::new(Span::styled(
@@ -505,6 +567,33 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
         Overlay::Search(search) => {
             render_prompt(frame, area, "Browser search", search.draft.text(), app)
         }
+        Overlay::Command(edit) if edit.text().starts_with("preview ") => {
+            let area = if area.height < 15 || area.width < 48 {
+                screen
+            } else {
+                area
+            };
+            frame.render_widget(Clear, area);
+            let block = modal_block("Preview · Enter run · Esc cancel", area);
+            let inner = block.inner(area);
+            frame.render_widget(block, area);
+            let [input, hints] =
+                Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(inner);
+            let offset = (edit.cursor() + 2).saturating_sub(input.width as usize);
+            frame.render_widget(
+                Paragraph::new(format!(":{}", edit.text()))
+                    .style(tone_name_style(Tone::Accent, true))
+                    .scroll((0, offset.min(u16::MAX as usize) as u16)),
+                input,
+            );
+            if input.width > 0 && input.height > 0 {
+                frame.set_cursor_position((input.x + (edit.cursor() + 1 - offset) as u16, input.y));
+            }
+            frame.render_widget(
+                Paragraph::new(preview_help()).wrap(Wrap { trim: false }),
+                hints,
+            );
+        }
         Overlay::Command(edit) => {
             render_prompt(frame, area, "Command", &format!(":{}", edit.text()), app)
         }
@@ -523,6 +612,31 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
             app,
         ),
     }
+}
+
+fn preview_help() -> Vec<Line<'static>> {
+    let mut lines = vec![
+        Line::styled(
+            "P or :preview KIND CELLS",
+            tone_name_style(Tone::Reference, true),
+        ),
+        Line::from(":preview pins → retry  :preview clear → reset"),
+    ];
+    lines.extend(
+        PREVIEW_HELP
+            .lines()
+            .map(|line| match line.split_once("  ") {
+                Some((example, label)) => Line::from(vec![
+                    Span::styled(
+                        format!("{example}  "),
+                        Style::default().fg(Tone::Accent.color()),
+                    ),
+                    Span::raw(label),
+                ]),
+                None => Line::from(line),
+            }),
+    );
+    lines
 }
 
 fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
@@ -557,6 +671,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
             Style::default().fg(Tone::Muted.color()),
         ),
     ]);
+    lines.extend(preview_help());
     frame.render_widget(
         Paragraph::new(lines)
             .scroll((scroll.min(u16::MAX as usize) as u16, 0))

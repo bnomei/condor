@@ -1,8 +1,4 @@
-//! Private grid_core study: keep signed choices at stationary, versioned posts
-//! among the cheapest four-way routes. Rebuild on edits; only pins persist.
-//! No premium detours, turn or class ordering, moving endpoints or budgets.
-//! Before promotion, require game-owned identity and traces, plus repeatable
-//! `just test-grid-lib route_pins::` and device frame and memory evidence.
+//! Keep player choices at stationary posts among the cheapest four-way routes.
 
 use std::{
     borrow::Cow,
@@ -12,27 +8,42 @@ use std::{
 
 use crate::{Cell, Grid, GridSearchError, Path, Point, SearchRequest, search::validate_request};
 
-/// Keys are map-scoped. The game changes the generation on replacement or
-/// motion (even if the post is back when next queried) and never recycles it.
+/// A blocked cell whose identity the game tracks across edits.
+///
+/// Keep pins scoped to one map. Change the generation on replacement or
+/// motion, even if the post returns before the next query. Never reuse a
+/// key and generation for another post.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Post {
-    key: u64,
-    generation: u64,
-    cell: Point,
+pub struct RoutePost {
+    /// Unique key within the map.
+    pub key: u64,
+    /// Game-assigned version of this post.
+    pub generation: u64,
+    /// Current blocked cell.
+    pub cell: Point,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Pin {
-    post: Post,
+/// An owned choice of how to pass a post on one directed trip.
+///
+/// The choice preserves the net number of eastward minus westward crossings
+/// above the post (between its column and the next). It does not fix a
+/// waypoint or the rest of the walk. Keep the pin when rebuilding [`RoutePins`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct RoutePin {
+    post: RoutePost,
     start: Point,
     goal: Point,
     crossing: i64,
 }
 
-impl Pin {
-    /// Pick from a displayed simple path. Its price must be right, but the
-    /// path need not be optimal or the same one used for another pick.
-    fn pick(grid: &Grid, post: Post, path: &Path) -> Option<Self> {
+impl RoutePin {
+    /// Pick from a displayed path. Different pins can come from different
+    /// walks, even ones that are no longer cheapest.
+    ///
+    /// Returns `None` unless the post is blocked and the walk visits distinct
+    /// open cells in cardinal steps, priced exactly on entry after the start.
+    #[must_use]
+    pub fn pick(grid: &Grid, post: RoutePost, path: &Path) -> Option<Self> {
         if grid.cell(post.cell) != Some(Cell::Blocked) || !grid.is_walkable(path.start()) {
             return None;
         }
@@ -87,15 +98,53 @@ enum Refusal {
     },
 }
 
-struct Routes<'a> {
+/// Why [`RoutePins::query`] could not honor the choices. Indices are zero-based
+/// positions in the supplied slice. `price` is the cheapest unpinned cost.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum RoutePinError {
+    /// The pin belongs to another start or goal, including a reversed trip.
+    #[error("pin {0} belongs to a different trip")]
+    DifferentTrip(usize),
+    /// The game could not resolve the exact post, or its cell is no longer blocked.
+    #[error("pin {0} lost its post")]
+    Lost(usize),
+    /// The endpoints are disconnected, even without pins.
+    #[error("no route connects the endpoints")]
+    NoRoute,
+    /// A route exists, but even its minimum price exceeds `usize::MAX`.
+    #[error("the cheapest route costs more than usize::MAX")]
+    PriceOverflow,
+    /// This pin alone rules out every cheapest walk.
+    #[error("pin {pin} cannot be kept at price {price}")]
+    NotAtBest { price: usize, pin: usize },
+    /// Each pin works alone, but the indicated pair cannot coexist at this price.
+    #[error("pins {from} and {to} conflict at price {price}")]
+    Conflict {
+        price: usize,
+        from: usize,
+        to: usize,
+    },
+}
+
+/// Reusable choices for one directed four-way trip on a borrowed grid.
+///
+/// Rebuild and query again after any map edit, even when the edit preserves
+/// every [`crate::AStar`] path. Another tied walk may no longer be cheapest.
+/// Picks and paths can outlive the grid. No budgets, visit counts or tie order.
+pub struct RoutePins<'a> {
     grid: &'a Grid,
     start: Point,
     goal: Point,
     network: Result<Network, Refusal>,
 }
 
-impl<'a> Routes<'a> {
-    fn prepare(grid: &'a Grid, start: Point, goal: Point) -> Result<Self, GridSearchError> {
+impl<'a> RoutePins<'a> {
+    /// Prepare one trip. Disconnection and price overflow are query outcomes.
+    ///
+    /// # Errors
+    /// Rejects a blocked or out-of-bounds start, then goal.
+    pub fn new(grid: &'a Grid, start: Point, goal: Point) -> Result<Self, GridSearchError> {
         validate_request(grid, SearchRequest::new(start, goal))?;
         Ok(Self {
             grid,
@@ -105,9 +154,37 @@ impl<'a> Routes<'a> {
         })
     }
 
-    /// Supply None for missing or ambiguous keys. The first failed binding
-    /// precedes disconnection, which precedes single and then pair failures.
-    fn route(&self, pins: &[Pin], live: impl Fn(u64) -> Option<Post>) -> Result<Path, Refusal> {
+    /// Return an owned cheapest path that keeps every pin. The start is free;
+    /// no choice can authorize a more expensive detour. Pass `&[]` to retry
+    /// without pins. Resolve each key against the same current map, returning
+    /// `None` for missing or ambiguous keys.
+    ///
+    /// # Errors
+    /// Checks trip then post for each pin in order, before reporting disconnection
+    /// or overflow. The first individually impossible pin precedes any pair conflict.
+    pub fn query(
+        &self,
+        pins: &[RoutePin],
+        live: impl Fn(u64) -> Option<RoutePost>,
+    ) -> Result<Path, RoutePinError> {
+        // Keep the signed bounds and corner proof private to the solver.
+        self.route(pins, live).map_err(|reason| match reason {
+            Refusal::DifferentTrip(i) => RoutePinError::DifferentTrip(i),
+            Refusal::Lost(i) => RoutePinError::Lost(i),
+            Refusal::NoRoute => RoutePinError::NoRoute,
+            Refusal::PriceOverflow => RoutePinError::PriceOverflow,
+            Refusal::NotAtBest { price, pin, .. } => RoutePinError::NotAtBest { price, pin },
+            Refusal::Conflict {
+                price, from, to, ..
+            } => RoutePinError::Conflict { price, from, to },
+        })
+    }
+
+    fn route(
+        &self,
+        pins: &[RoutePin],
+        live: impl Fn(u64) -> Option<RoutePost>,
+    ) -> Result<Path, Refusal> {
         for (i, pin) in pins.iter().enumerate() {
             if (pin.start, pin.goal) != (self.start, self.goal) {
                 return Err(Refusal::DifferentTrip(i));
@@ -539,8 +616,8 @@ impl Network {
         })
     }
 
-    fn solve(&self, pins: &[Pin]) -> Result<Cow<'_, [i32]>, Refusal> {
-        let corner = |p: &Pin| {
+    fn solve(&self, pins: &[RoutePin]) -> Result<Cow<'_, [i32]>, Refusal> {
+        let corner = |p: &RoutePin| {
             let Point { x, y } = p.post.cell;
             self.dual.corner(Point::new(x + 1, y))
         };
@@ -678,23 +755,23 @@ mod tests {
         let mut grid = Grid::try_from_rows(["...3.", ".#.#.", ".3..."]).unwrap();
         let s = Point::new(4, 1);
         let t = Point::new(0, 1);
-        let posts = [1, 3].map(|x| Post {
+        let posts = [1, 3].map(|x| RoutePost {
             key: x as u64,
             generation: 8,
             cell: Point::new(x, 1),
         });
         let live = |k| posts.iter().copied().find(|p| p.key == k);
         let picked = display(s, "DLLUULLD", 8);
-        let locks = posts.map(|p| Pin::pick(&grid, p, &picked).unwrap());
+        let locks = posts.map(|p| RoutePin::pick(&grid, p, &picked).unwrap());
         assert_eq!(locks.map(|p| p.crossing), [-1, 0]);
         assert_eq!(
-            Routes::prepare(&grid, s, t).unwrap().route(&locks, live),
+            RoutePins::new(&grid, s, t).unwrap().route(&locks, live),
             Ok(picked)
         );
 
         // The mixed walk now costs 9. Both straight alternatives still cost 8.
         grid.set_traversal_cost(Point::new(2, 1), 2).unwrap();
-        let preview = Routes::prepare(&grid, s, t).unwrap();
+        let preview = RoutePins::new(&grid, s, t).unwrap();
         for (pin, moves) in locks.into_iter().zip(["ULLLLD", "DLLLLU"]) {
             assert_eq!(preview.route(&[pin], live), Ok(display(s, moves, 8)));
         }
@@ -711,7 +788,7 @@ mod tests {
 
         grid.set_traversal_cost(Point::new(3, 0), 1).unwrap();
         assert_eq!(
-            Routes::prepare(&grid, s, t).unwrap().route(&locks, live),
+            RoutePins::new(&grid, s, t).unwrap().route(&locks, live),
             Err(Refusal::NotAtBest {
                 price: 6,
                 pin: 1,
@@ -740,15 +817,15 @@ mod tests {
         let picked = display(s, "DLLUULLD", 8);
         // Two real choices, then posts below, above and past either side.
         let cells = [(8, 7), (10, 7), (9, 13), (9, 1), (2, 7), (16, 7), (6, 14)];
-        let posts = cells.map(|(x, y)| Post {
+        let posts = cells.map(|(x, y)| RoutePost {
             key: x as u64 * 100 + y as u64,
             generation: 1,
             cell: Point::new(x, y),
         });
         let live = |k| posts.iter().copied().find(|p| p.key == k);
-        let locks = posts.map(|p| Pin::pick(&big, p, &picked).unwrap());
+        let locks = posts.map(|p| RoutePin::pick(&big, p, &picked).unwrap());
         assert_eq!(locks.map(|p| p.crossing), [-1, 0, -1, 0, 0, 0, 0]);
-        let routes = Routes::prepare(&big, s, t).unwrap();
+        let routes = RoutePins::new(&big, s, t).unwrap();
         assert_eq!(routes.route(&locks, live), Ok(picked));
         for (pin, lock) in locks.iter().enumerate().skip(2) {
             let mut turned = locks;
@@ -766,7 +843,7 @@ mod tests {
         big.set_traversal_cost(shift(Point::new(2, 1)), 2).unwrap();
         let chain = [(2, 1), (3, 1), (4, 1)].map(|(x, y)| shift(Point::new(x, y)));
         assert_eq!(
-            Routes::prepare(&big, s, t).unwrap().route(&locks, live),
+            RoutePins::new(&big, s, t).unwrap().route(&locks, live),
             Err(Refusal::Conflict {
                 price: 8,
                 from: 0,
@@ -782,16 +859,16 @@ mod tests {
         let grid = Grid::try_from_rows([".....", ".#.#.", ".###.", "....."]).unwrap();
         let s = Point::new(2, 1);
         let t = Point::new(2, 3);
-        let posts = [(1, 1), (2, 2)].map(|(x, y)| Post {
+        let posts = [(1, 1), (2, 2)].map(|(x, y)| RoutePost {
             key: x as u64,
             generation: 0,
             cell: Point::new(x, y),
         });
         let live = |k| posts.iter().copied().find(|p| p.key == k);
-        let routes = Routes::prepare(&grid, s, t).unwrap();
+        let routes = RoutePins::new(&grid, s, t).unwrap();
         let ways = ["ULLDDDRR", "URRDDDLL"].map(|moves| display(s, moves, 8));
         let [left, right] = ways.map(|way| {
-            let locks = posts.map(|p| Pin::pick(&grid, p, &way).unwrap());
+            let locks = posts.map(|p| RoutePin::pick(&grid, p, &way).unwrap());
             assert_eq!(routes.route(&locks, live), Ok(way));
             locks
         });
@@ -812,18 +889,18 @@ mod tests {
         let grid = Grid::try_from_rows([".....#", ".#.#..", ".#....", "..#...", "......"]).unwrap();
         let s = Point::new(0, 1);
         let t = Point::new(4, 3);
-        let posts = [(3, 1), (2, 3)].map(|(x, y)| Post {
+        let posts = [(3, 1), (2, 3)].map(|(x, y)| RoutePost {
             key: x as u64,
             generation: 0,
             cell: Point::new(x, y),
         });
         let live = |k| posts.iter().copied().find(|p| p.key == k);
-        let above = Pin::pick(&grid, posts[0], &display(s, "URRRRDDD", 8)).unwrap();
-        let below = Pin::pick(&grid, posts[1], &display(s, "DDDRRRRU", 8)).unwrap();
+        let above = RoutePin::pick(&grid, posts[0], &display(s, "URRRRDDD", 8)).unwrap();
+        let below = RoutePin::pick(&grid, posts[1], &display(s, "DDDRRRRU", 8)).unwrap();
         // Going west around (2, 2) and (2, 1) is as tight but was never named.
         let chain = [(3, 3), (3, 2), (3, 1), (4, 1)].map(|(x, y)| Point::new(x, y));
         assert_eq!(
-            Routes::prepare(&grid, s, t)
+            RoutePins::new(&grid, s, t)
                 .unwrap()
                 .route(&[above, below], live),
             Err(Refusal::Conflict {
@@ -841,51 +918,51 @@ mod tests {
         let mut grid = Grid::try_from_rows(["...", ".#.", "..."]).unwrap();
         let s = Point::new(0, 1);
         let t = Point::new(2, 1);
-        let post = Post {
+        let post = RoutePost {
             key: 2,
             generation: 4,
             cell: Point::new(1, 1),
         };
-        let pin = Pin::pick(&grid, post, &display(s, "URRD", 4)).unwrap();
+        let pin = RoutePin::pick(&grid, post, &display(s, "URRD", 4)).unwrap();
         for path in [
             display(s, "URRD", 5),
             display(s, "UDDRRU", 6),
             display(s, "RR", 2),
             Path::from_steps(vec![s, s, t]).unwrap(),
         ] {
-            assert!(Pin::pick(&grid, post, &path).is_none());
+            assert!(RoutePin::pick(&grid, post, &path).is_none());
         }
-        let routes = Routes::prepare(&grid, s, t).unwrap();
+        let routes = RoutePins::new(&grid, s, t).unwrap();
         for absent in [
             None,
-            Some(Post {
+            Some(RoutePost {
                 cell: Point::new(1, 0),
                 ..post
             }),
-            Some(Post { key: 3, ..post }),
+            Some(RoutePost { key: 3, ..post }),
         ] {
             assert_eq!(routes.route(&[pin], |_| absent), Err(Refusal::Lost(0)));
         }
         assert_eq!(
-            Routes::prepare(&grid, t, s)
+            RoutePins::new(&grid, t, s)
                 .unwrap()
                 .route(&[pin], |_| Some(post)),
             Err(Refusal::DifferentTrip(0))
         );
         assert!(matches!(
-            Routes::prepare(&grid, post.cell, post.cell),
+            RoutePins::new(&grid, post.cell, post.cell),
             Err(GridSearchError::InvalidStart { .. })
         ));
         assert!(matches!(
-            Routes::prepare(&grid, s, post.cell),
+            RoutePins::new(&grid, s, post.cell),
             Err(GridSearchError::InvalidGoal { .. })
         ));
         for y in [0, 2] {
             grid.set_cell(Point::new(1, y), Cell::Blocked).unwrap();
         }
-        let cut = Routes::prepare(&grid, s, t).unwrap();
+        let cut = RoutePins::new(&grid, s, t).unwrap();
         assert_eq!(cut.route(&[pin], |_| Some(post)), Err(Refusal::NoRoute));
-        let replacement = Post {
+        let replacement = RoutePost {
             generation: 5,
             ..post
         };
@@ -895,7 +972,7 @@ mod tests {
         );
         grid.set_cell(post.cell, Cell::Open).unwrap();
         assert_eq!(
-            Routes::prepare(&grid, s, t)
+            RoutePins::new(&grid, s, t)
                 .unwrap()
                 .route(&[pin], |_| Some(post)),
             Err(Refusal::Lost(0))
@@ -924,7 +1001,7 @@ mod tests {
             .costs([(s, usize::MAX), (m, usize::MAX)])
             .build()
             .unwrap();
-        let query = |g: &Grid, goal| Routes::prepare(g, s, goal).unwrap().route(&[], |_| None);
+        let query = |g: &Grid, goal| RoutePins::new(g, s, goal).unwrap().route(&[], |_| None);
         assert_eq!(query(&grid, s), Ok(display(s, "", 0)));
         assert_eq!(query(&grid, m), Ok(display(s, "R", usize::MAX)));
         assert_eq!(query(&grid, t), Err(Refusal::PriceOverflow));

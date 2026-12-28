@@ -15,6 +15,37 @@ fn corpus_grid() -> PathBuf {
 }
 
 #[test]
+fn editor_profiles_keep_exact_prices_and_omit_visits() {
+    let mut args = RunArgs {
+        project: fixtures().join("world.ldtk"),
+        levels: vec!["0".into()],
+        agents: vec!["aaaa".into()],
+        preview: Some(format!("band 3,4=x 3,1=1 3,1={}", usize::MAX)),
+        strict: true,
+        ..Default::default()
+    };
+    let run = execute_run(&args).unwrap();
+    assert!(!run.strict_failed);
+    let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+    assert_eq!(
+        row["preview"]["price"],
+        (usize::MAX as u128 + 4).to_string()
+    );
+    assert_eq!(row["agents"][0]["steps"], 5);
+    assert!(row["agents"][0].get("visits").is_none());
+    assert!(row["agents"][0]["cost"].is_null());
+    args.preview = Some("doors 3,4=x 3,1=x".into());
+    let run = execute_run(&args).unwrap();
+    assert!(run.strict_failed);
+    assert_eq!(run.document.levels[0].agents[0].status, "no_path");
+    args.preview = Some("toll 3,4=0".into());
+    assert!(execute_run(&args).is_err());
+    args.preview = Some("toll 3,4=2".into());
+    args.budget_expansions = Some(3);
+    assert!(execute_run(&args).is_err());
+}
+
+#[test]
 fn fixture_level_zero_profiles_agents() {
     let result = execute_run(&RunArgs {
         project: fixtures().join("world.ldtk"),

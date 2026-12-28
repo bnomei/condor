@@ -36,7 +36,7 @@
 //!
 //! | Feature | Surface |
 //! | --- | --- |
-//! | `grid` | Grids, static search, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews |
+//! | `grid` | Grids, static search, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, route pins and all-start toll windows |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
 //! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
@@ -119,6 +119,24 @@
 //! assert_eq!(band.preview(&[])?, None);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
+//!
+//! ## Keep player choices or check a toll (`grid`, checkout only)
+//!
+//! These preparations borrow the grid. Rebuild after edits, including undo.
+//! Paths are owned, the start is free, and exact `usize::MAX` costs fit.
+//! Neither takes a search budget or reports expansion counts.
+//!
+//! - [`RoutePins`] keeps [`RoutePin`] choices from displayed walks for one
+//!   directed trip without paying extra. The game resolves each [`RoutePost`]
+//!   by key and changes its generation on movement or replacement. Handle a
+//!   [`RoutePinError`] before deciding whether to drop a choice.
+//! - [`TollWindows`] fixes the goal. A [`TollSlider`] gives the inclusive
+//!   prices for one open cell that keep every start's unlimited [`AStar`]
+//!   steps or absence. A [`TollPreview`] reprices those steps, returning
+//!   `Ok(None)` for disconnection or a cost above `usize::MAX`. Outside the
+//!   range you get an affected start, not a new path. Even an accepted toll
+//!   can make a different, player-chosen walk more expensive than the minimum.
+//!   Recheck saved choices on the edited map.
 //!
 //! ## Online search budgets
 //!
@@ -263,6 +281,10 @@ pub use condor_grid::mapf::*;
 pub use condor_grid::replanning::*;
 #[cfg(feature = "grid")]
 pub use condor_grid::{DoorAtlas, DoorAtlasError, EditBand, EditBandError, EditBandRoute};
+#[cfg(feature = "grid")]
+pub use condor_grid::{RoutePin, RoutePinError, RoutePins, RoutePost};
+#[cfg(feature = "grid")]
+pub use condor_grid::{TollPreview, TollSlider, TollWindows};
 #[cfg(feature = "polygonal")]
 pub use continuous::{
     PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchError, PolygonSearchResult,

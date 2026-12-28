@@ -1,17 +1,19 @@
-//! Private all-start sensitivity index for one fixed four-way A* destination.
-//!
-//! Each preview changes one open cell's positive entry price relative to the
-//! borrowed grid. Preserve the exact uncapped steps, including absence, even at
-//! a tie or the arithmetic limit. No cumulative edits, visits or deadlines.
-//! Family: grid_preprocessing. Run `just test-grid-lib toll_windows`; require
-//! independent replay and affordable setup on real editor traces before use.
+//! Independent entry-price previews for all starts and one destination.
 
 use std::{hint::select_unpredictable, num::NonZeroUsize, ops::RangeInclusive};
 
 use super::{ARROW, Arrows, CanonicalAStarField, DOWN, LEFT, RIGHT, UP, Word};
 use crate::{Cell, Grid, GridSearchError, Path, Point};
 
-struct TollWindows<'g> {
+/// Find which tolls keep every open start's unlimited four-way [`crate::AStar`]
+/// steps to one goal, including ties and absence. Prices can still change.
+/// A player's alternative walk may lose a tie even inside the window.
+/// Recheck saved choices against the edited map before using them.
+///
+/// Reuse across proposals for different cells. Each preview changes just one
+/// positive entry price relative to the borrowed grid. Rebuild on any committed
+/// edit, undo or goal change. No budget or visit-count guarantee.
+pub struct TollWindows<'g> {
     routes: Routes<'g>,
 }
 
@@ -152,13 +154,17 @@ impl Limits {
     };
 }
 
-struct Slider<'a> {
+/// The range of safe entry prices for one open cell in [`TollWindows`].
+pub struct TollSlider<'a> {
     routes: &'a Routes<'a>,
     door: Point,
     limits: Limits,
 }
 
-struct Preview<'a> {
+/// An accepted proposal borrowing the prepared [`TollWindows`], not the slider.
+/// The start is free even when its own toll changes. An exact `usize::MAX`
+/// price is valid; disconnection and higher minimum prices both mean absence.
+pub struct TollPreview<'a> {
     routes: &'a Routes<'a>,
     door: Point,
     toll: usize,
@@ -176,16 +182,23 @@ impl Routes<'_> {
     }
 }
 
-impl<'a> Slider<'a> {
+impl<'a> TollSlider<'a> {
+    /// Inclusive positive tolls preserving all starts' steps or absence.
     #[inline(always)]
-    fn prices(&self) -> RangeInclusive<usize> {
+    #[must_use]
+    pub fn prices(&self) -> RangeInclusive<usize> {
         let old = self.routes.toll(self.door);
         old.saturating_sub(self.limits.cut.0).max(1)..=old.saturating_add(self.limits.raise.0)
     }
 
-    /// Err identifies a start whose ordered result differs, not a failed search.
+    /// Try an absolute entry toll without changing the map.
+    ///
+    /// # Errors
+    /// Outside [`Self::prices`], returns one start whose steps or route availability
+    /// would change. It need not be the first affected start. Search the edited
+    /// map for a replacement route, even if the old and new costs are equal.
     #[inline(always)]
-    fn preview(&self, toll: NonZeroUsize) -> Result<Preview<'a>, Point> {
+    pub fn preview(&self, toll: NonZeroUsize) -> Result<TollPreview<'a>, Point> {
         let prices = self.prices();
         if toll.get() < *prices.start() {
             return Err(self.routes.start(self.limits.cut));
@@ -193,7 +206,7 @@ impl<'a> Slider<'a> {
         if toll.get() > *prices.end() {
             return Err(self.routes.start(self.limits.raise));
         }
-        Ok(Preview {
+        Ok(TollPreview {
             routes: self.routes,
             door: self.door,
             toll: toll.get(),
@@ -201,8 +214,12 @@ impl<'a> Slider<'a> {
     }
 }
 
-impl Preview<'_> {
-    fn price(&self, start: Point) -> Result<Option<usize>, GridSearchError> {
+impl TollPreview<'_> {
+    /// Return the new price without building a path, or `None` for absence.
+    ///
+    /// # Errors
+    /// Rejects a blocked or out-of-bounds start.
+    pub fn price(&self, start: Point) -> Result<Option<usize>, GridSearchError> {
         if !self.routes.grid.is_walkable(start) {
             return Err(GridSearchError::InvalidStart { point: start });
         }
@@ -217,7 +234,12 @@ impl Preview<'_> {
         }))
     }
 
-    fn query(&self, start: Point) -> Result<Option<Path>, GridSearchError> {
+    /// Return the unchanged steps and new price as an owned path, or `None`
+    /// for absence.
+    ///
+    /// # Errors
+    /// Rejects a blocked or out-of-bounds start.
+    pub fn query(&self, start: Point) -> Result<Option<Path>, GridSearchError> {
         let Some(price) = self.price(start)? else {
             return Ok(None);
         };
@@ -791,7 +813,11 @@ impl<W: Pack> Build<W> {
 }
 
 impl<'g> TollWindows<'g> {
-    fn new(grid: &'g Grid, goal: Point) -> Result<Self, GridSearchError> {
+    /// Prepare all starts for one destination.
+    ///
+    /// # Errors
+    /// Rejects a blocked or out-of-bounds goal.
+    pub fn new(grid: &'g Grid, goal: Point) -> Result<Self, GridSearchError> {
         let arrows = CanonicalAStarField::new(grid, goal)?.arrows;
         // No cost, slack or index reaches this product.
         let bound = arrows.codes.len().checked_mul(grid.max_assigned_cost());
@@ -805,10 +831,12 @@ impl<'g> TollWindows<'g> {
         })
     }
 
-    // Blocked and out-of-bounds cells have no slider. A disconnected open cell does.
+    /// Select any open cell, including the goal or a disconnected cell.
+    /// Returns `None` for blocked and out-of-bounds cells.
     #[inline(always)]
-    fn slider(&self, door: Point) -> Option<Slider<'_>> {
-        self.routes.grid.is_walkable(door).then(|| Slider {
+    #[must_use]
+    pub fn slider(&self, door: Point) -> Option<TollSlider<'_>> {
+        self.routes.grid.is_walkable(door).then(|| TollSlider {
             routes: &self.routes,
             door,
             limits: each!(&self.routes.index, tree => tree.limits(door)),

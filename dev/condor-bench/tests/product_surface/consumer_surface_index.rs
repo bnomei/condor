@@ -8,6 +8,7 @@ use std::{
 use condor_bench::consumer_surface_index::{
     ConsumerSurfaceDomain, ConsumerSurfaceIndex, ConsumerSurfaceKind,
 };
+use condor_bench::public_surface_audit::PublicSurfaceAudit;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -25,7 +26,7 @@ struct ConsumerSurfaceIndexRow {
 #[test]
 fn consumer_surface_index_covers_current_packet_set() {
     let catalog = ConsumerSurfaceIndex::catalog();
-    assert_eq!(catalog.len(), 6, "index should expose six landed packets");
+    assert_eq!(catalog.len(), 10);
 
     let solver_portfolio_rows = catalog
         .iter()
@@ -43,6 +44,28 @@ fn consumer_surface_index_covers_current_packet_set() {
     assert_eq!(solver_portfolio_rows, 4);
     assert_eq!(benchmarking_rows, 1);
     assert_eq!(replanning_rows, 1);
+
+    for (id, name, example) in [
+        ("door-atlas-v0", "DoorAtlas", "route_previews"),
+        ("edit-band-v0", "EditBand", "route_previews"),
+        ("route-pins-v0", "RoutePins", "route_pins"),
+        ("toll-windows-v0", "TollWindows", "toll_windows"),
+    ] {
+        let entry = catalog.iter().find(|row| row.packet_id() == id).unwrap();
+        assert_eq!(entry.domain(), ConsumerSurfaceDomain::Grid);
+        assert_eq!(entry.kind(), ConsumerSurfaceKind::Specialist);
+        assert_eq!(entry.rust_entrypoint(), Some(name));
+        let command =
+            format!("cargo run --locked --no-default-features --features grid --example {example}");
+        assert_eq!(entry.example_command(), Some(command.as_str()));
+        assert_eq!(entry.evidence_id(), None);
+        let audited = PublicSurfaceAudit::catalog()
+            .iter()
+            .find(|row| row.surface_name() == name)
+            .unwrap();
+        assert_eq!(audited.example_command(), entry.example_command());
+        assert_eq!(audited.evidence_id(), None);
+    }
 
     assert!(
         catalog.iter().any(|row| {
@@ -97,11 +120,16 @@ fn capture_consumer_surface_index_writes_json() {
     let rows: Vec<ConsumerSurfaceIndexRow> =
         serde_json::from_str(&raw).expect("consumer surface export should parse as JSON");
 
-    assert_eq!(
-        rows.len(),
-        6,
-        "export should contain the current six packets"
-    );
+    assert_eq!(rows.len(), ConsumerSurfaceIndex::catalog().len());
+    for (row, entry) in rows.iter().zip(ConsumerSurfaceIndex::catalog()) {
+        assert_eq!(row.packet_id, entry.packet_id());
+        assert_eq!(row.domain, entry.domain().slug());
+        assert_eq!(row.kind, entry.kind().slug());
+        assert_eq!(row.rust_entrypoint.as_deref(), entry.rust_entrypoint());
+        assert_eq!(row.example_command.as_deref(), entry.example_command());
+        assert_eq!(row.evidence_id.as_deref(), entry.evidence_id());
+        assert_eq!(row.rationale, entry.rationale());
+    }
     assert!(rows.iter().all(|row| !row.rationale.is_empty()));
 
     let replanning = rows

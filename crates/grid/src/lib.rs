@@ -20,6 +20,8 @@
 //! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
 //! | Many queries over one static grid | [`PreprocessedGridBuilder`] or a domain-specific prepared builder |
 //! | Independent previews of one trip | [`DoorAtlas`] for a fixed door list or [`EditBand`] for arbitrary edits |
+//! | Keep player choices on a cheapest trip | [`RoutePins`] with [`RoutePin`] picks at game-owned [`RoutePost`]s |
+//! | Reprice one cell without changing routes to a goal | [`TollWindows`] for all open starts |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
 //! | Multiple agents | [`MapfStarterPlanner`] |
 //!
@@ -93,8 +95,10 @@ pub use algorithms::jump_point_search::{
 };
 pub use algorithms::lazy_theta_star::LazyThetaStar;
 pub use algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction;
+pub use algorithms::route_pins::{RoutePin, RoutePinError, RoutePins, RoutePost};
 pub use algorithms::subgoal_graph::{PreparedSubgoalGraph, SubgoalGraphBuilder};
 pub use algorithms::theta_star::ThetaStar;
+pub use algorithms::toll_windows::{TollPreview, TollSlider, TollWindows};
 pub use any_angle::{
     AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,
     AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, has_line_of_sight,

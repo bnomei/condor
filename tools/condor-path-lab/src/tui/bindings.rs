@@ -9,6 +9,7 @@ pub(crate) enum UiCommand {
     Quit,
     Help,
     Command,
+    Preview,
     NextFocus,
     PreviousFocus,
     ToggleEdit,
@@ -61,6 +62,13 @@ pub(crate) enum UiCommand {
 }
 
 pub(crate) const GLOBAL: &[KeyBinding<UiCommand>] = &[
+    KeyBinding::visible(
+        UiCommand::Preview,
+        "preview",
+        "Preview",
+        "P",
+        KeyMatch::Press(KeyCode::Char('P')),
+    ),
     KeyBinding::visible(
         UiCommand::Quit,
         "quit",

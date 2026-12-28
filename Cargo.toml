@@ -111,6 +111,14 @@ name = "route_previews"
 required-features = ["grid"]
 
 [[example]]
+name = "route_pins"
+required-features = ["grid"]
+
+[[example]]
+name = "toll_windows"
+required-features = ["grid"]
+
+[[example]]
 name = "any_angle_pathfinding"
 required-features = ["full"]
 

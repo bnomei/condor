@@ -67,6 +67,49 @@ fn fixed_trip_previews_reject_invalid_input_without_committing_edits() {
 }
 
 #[test]
+fn pinned_trips_distinguish_invalid_endpoints_overflow_and_disconnection() {
+    use condor::{RoutePinError, RoutePins};
+
+    let mut grid = condor::grid!["...#"].unwrap();
+    let [a, b, c, wall] = [0, 1, 2, 3].map(|x| Point::new(x, 0));
+    assert_eq!(
+        RoutePins::new(&grid, wall, wall).err(),
+        Some(GridSearchError::InvalidStart { point: wall })
+    );
+    grid.set_traversal_cost(b, usize::MAX).unwrap();
+    let trip = |goal| RoutePins::new(&grid, a, goal).unwrap().query(&[], |_| None);
+    assert_eq!(trip(b).unwrap().cost(), usize::MAX);
+    assert_eq!(trip(c), Err(RoutePinError::PriceOverflow));
+    grid.set_cell(b, Cell::Blocked).unwrap();
+    assert_eq!(
+        RoutePins::new(&grid, a, c).unwrap().query(&[], |_| None),
+        Err(RoutePinError::NoRoute)
+    );
+}
+
+#[test]
+fn toll_previews_distinguish_invalid_cells_and_absent_routes() {
+    use condor::{TollPreview, TollSlider, TollWindows};
+
+    let grid = condor::grid!["..#."].unwrap();
+    let [a, goal, wall, island] = [0, 1, 2, 3].map(|x| Point::new(x, 0));
+    assert_eq!(
+        TollWindows::new(&grid, wall).err(),
+        Some(GridSearchError::InvalidGoal { point: wall })
+    );
+    let windows = TollWindows::new(&grid, goal).unwrap();
+    assert!(windows.slider(wall).is_none());
+    let slider: TollSlider<'_> = windows.slider(goal).unwrap();
+    let view: TollPreview<'_> = slider.preview(std::num::NonZeroUsize::MAX).unwrap();
+    assert_eq!(view.price(a), Ok(Some(usize::MAX)));
+    assert_eq!(
+        view.query(wall),
+        Err(GridSearchError::InvalidStart { point: wall })
+    );
+    assert_eq!(view.query(island), Ok(None));
+}
+
+#[test]
 fn grid_new_reports_invalid_dimensions_without_panicking() {
     for (width, height, expected) in [
         (0, 1, GridBuildError::ZeroWidth),

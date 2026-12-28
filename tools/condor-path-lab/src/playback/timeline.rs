@@ -52,6 +52,9 @@ impl RouteTimeline {
         let mut final_turn = 0usize;
         for (agent_iid, outcome) in &report.agents {
             let (points, quality, hold_at_goal) = match outcome {
+                AgentOutcome::Preview { route, .. } => {
+                    (route.clone(), outcome.quality(), !route.is_empty())
+                }
                 AgentOutcome::Found { route, .. } => (route.clone(), RouteQuality::Found, true),
                 AgentOutcome::Partial { route, .. } => {
                     (route.clone(), RouteQuality::Partial, false)

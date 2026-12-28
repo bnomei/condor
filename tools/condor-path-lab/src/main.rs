@@ -21,6 +21,7 @@ condor-path-lab
 USAGE:
     condor-path-lab [WORLD.LDTK]                 interactive TUI
     condor-path-lab [WORLD.LDTK] --run --solver <id> [options]
+    condor-path-lab [WORLD.LDTK] --run --preview 'doors 1,1=2 1,0=x' [options]
     condor-path-lab --list-solvers
     condor-path-lab --help
 
@@ -31,7 +32,9 @@ Resolves the project path from, in order:
 
 HEADLESS RUN:
     --run                    solve without TUI; write compact JSON profile to stdout
-    --solver <id>            registry solver id (required with --run)
+    --solver <id>            registry solver id
+    --preview 'KIND CELLS'   instead of --solver; one independent preview per level
+                             levels[].preview.price is exact decimal text
     --level <spec>           level filter (repeatable / comma-separated); default: all
                              specs: all | * | INDEX | START-END | START..END | START..=END
                                     | IDENTIFIER | IDENT*GLOB | level-iid-or-prefix
@@ -65,7 +68,10 @@ fn main() -> ExitCode {
 fn run(args: impl IntoIterator<Item = String>) -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<String> = args.into_iter().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        print!("{HELP}");
+        println!(
+            "{HELP}\n{}\nTUI: :preview KIND CELLS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
+            condor_path_lab::solver::preview::HELP
+        );
         return Ok(ExitCode::SUCCESS);
     }
     if args.iter().any(|a| a == "--list-solvers") {
@@ -112,6 +118,18 @@ fn parse_run_args(args: &[String]) -> Result<RunArgs, Box<dyn Error>> {
         match arg.as_str() {
             "--run" => {}
             "--strict" => run.strict = true,
+            flag if flag == "--preview" || flag.starts_with("--preview=") => {
+                if run.preview.is_some() {
+                    return Err("supply one --preview".into());
+                }
+                let value = if let Some(value) = arg.strip_prefix("--preview=") {
+                    value
+                } else {
+                    i += 1;
+                    args.get(i).ok_or("--preview requires a value")?
+                };
+                run.preview = Some(value.to_owned());
+            }
             "--solver" => {
                 i += 1;
                 run.solver = args.get(i).ok_or("--solver requires a value")?.clone();
@@ -188,8 +206,10 @@ fn parse_run_args(args: &[String]) -> Result<RunArgs, Box<dyn Error>> {
         i += 1;
     }
 
-    if run.solver.is_empty() {
-        return Err(format!("--run requires --solver <id>\n\n{HELP}").into());
+    if run.solver.is_empty() && run.preview.is_none() {
+        return Err(
+            format!("--run requires --solver <id> or --preview 'KIND CELLS'\n\n{HELP}").into(),
+        );
     }
 
     run.project = resolve_project_path(project.as_deref())?;

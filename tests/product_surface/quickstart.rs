@@ -85,6 +85,95 @@ fn fixed_trip_previews_keep_distinct_tie_and_price_contracts() -> Result<(), Box
     Ok(())
 }
 
+#[test]
+fn route_pins_survive_edits_but_do_not_rebind_or_buy_detours() -> Result<(), Box<dyn Error>> {
+    use condor::{Path, RoutePin, RoutePinError, RoutePins, RoutePost};
+
+    let mut grid = condor::grid!["...", ".#.", "..."]?;
+    let [start, tower, goal] = [0, 1, 2].map(|x| Point::new(x, 1));
+    let post: condor_grid::RoutePost = RoutePost {
+        key: 42,
+        generation: 7,
+        cell: tower,
+    };
+    let live = |key| (key == post.key).then_some(post);
+    let [north, south] = [0, 2].map(|y| {
+        let [a, b, c] = [0, 1, 2].map(|x| Point::new(x, y));
+        Path::from_steps(vec![start, a, b, c, goal]).unwrap()
+    });
+    let pins: [condor_grid::RoutePin; 2] =
+        [&north, &south].map(|path| RoutePin::pick(&grid, post, path).unwrap());
+    let trip: condor_grid::RoutePins<'_> = RoutePins::new(&grid, start, goal)?;
+    assert_eq!(trip.query(&pins[..1], live)?, north);
+    assert_eq!(trip.query(&pins[1..], live)?, south);
+    let conflict: condor_grid::RoutePinError = trip.query(&pins, live).unwrap_err();
+    assert!(matches!(
+        conflict,
+        RoutePinError::Conflict {
+            price: 4,
+            from: 1,
+            to: 0
+        }
+    ));
+    let reverse = RoutePins::new(&grid, goal, start)?;
+    assert_eq!(
+        reverse.query(&pins, |_| None),
+        Err(RoutePinError::DifferentTrip(0))
+    );
+
+    grid.set_traversal_cost(Point::new(1, 2), 2)?;
+    assert!(RoutePin::pick(&grid, post, &south).is_none()); // Stale displayed price.
+    let rebuilt = RoutePins::new(&grid, start, goal)?;
+    assert_eq!(
+        rebuilt.query(&pins, live),
+        Err(RoutePinError::NotAtBest { price: 4, pin: 1 })
+    );
+    assert_eq!(rebuilt.query(&[], live)?, north);
+    let replacement = RoutePost {
+        generation: 8,
+        ..post
+    };
+    assert_eq!(
+        rebuilt.query(&pins, |_| Some(replacement)),
+        Err(RoutePinError::Lost(0))
+    );
+    Ok(())
+}
+
+#[test]
+fn toll_windows_keep_steps_and_report_a_changed_start() -> Result<(), Box<dyn Error>> {
+    use std::num::NonZeroUsize;
+
+    use condor::TollWindows;
+
+    let mut grid = condor::grid!["141", "612"]?;
+    let [west, ramp, east, depot] = [0, 1, 2, 4].map(|i| grid.point_from_index(i));
+    let windows: condor_grid::TollWindows<'_> = TollWindows::new(&grid, depot)?;
+    let slider: condor_grid::TollSlider<'_> = windows.slider(ramp).unwrap();
+    assert_eq!(slider.prices(), 3..=6);
+    let fee = |n| NonZeroUsize::new(n).unwrap();
+    assert_eq!(slider.preview(fee(2)).err(), Some(east));
+    let witness = slider.preview(fee(7)).err().unwrap();
+    assert_eq!(witness, west);
+    for price in [3, 6] {
+        let view: condor_grid::TollPreview<'_> = slider.preview(fee(price)).unwrap();
+        let order = view.query(west)?.unwrap();
+        assert_eq!(order.steps(), &[west, ramp, depot]);
+        assert_eq!(order.cost(), price + 1);
+        assert_eq!(view.price(west)?, Some(order.cost()));
+        assert_eq!(view.price(ramp)?, Some(1));
+    }
+    grid.set_traversal_cost(ramp, 7)?;
+    let changed = AStar.search(&grid, SearchRequest::new(witness, depot))?;
+    assert!(!changed.path().unwrap().steps().contains(&ramp));
+    let rebuilt = TollWindows::new(&grid, depot)?;
+    assert_eq!(
+        rebuilt.slider(ramp).unwrap().preview(fee(6)).err(),
+        Some(west)
+    );
+    Ok(())
+}
+
 fn quickstart_navmesh() -> (Navmesh, NavmeshQuery) {
     let navmesh = Navmesh::new(
         vec![

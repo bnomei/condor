@@ -13,6 +13,7 @@ mod mapf;
 mod navmesh;
 mod polygon;
 mod prepared;
+pub mod preview;
 mod replanning;
 
 pub use compatibility::{
@@ -222,6 +223,11 @@ pub fn benchmark_evidence(descriptor: &SolverDescriptor) -> Option<&'static Benc
 /// Fallback; NoPath and Error contribute quality only.
 #[derive(Debug, Clone)]
 pub enum AgentOutcome {
+    /// Editor decision. Only an accepted proposal has a playable route.
+    Preview {
+        preview: preview::Preview,
+        route: Vec<RoutePoint>,
+    },
     /// Complete path from Agent start to Goal.
     Found {
         route: Vec<RoutePoint>,
@@ -253,6 +259,7 @@ impl AgentOutcome {
     /// Maps this outcome to the playback [`RouteQuality`] enum.
     pub fn quality(&self) -> RouteQuality {
         match self {
+            Self::Preview { preview, .. } => preview.quality(),
             Self::Found { .. } => RouteQuality::Found,
             Self::Partial { .. } => RouteQuality::Partial,
             Self::Fallback { .. } => RouteQuality::Fallback,
@@ -264,6 +271,7 @@ impl AgentOutcome {
     /// Playable polyline when present; `None` for NoPath and Error.
     pub fn route(&self) -> Option<&[RoutePoint]> {
         match self {
+            Self::Preview { route, .. } => (!route.is_empty()).then_some(route),
             Self::Found { route, .. }
             | Self::Partial { route, .. }
             | Self::Fallback { route, .. } => Some(route),
@@ -337,6 +345,13 @@ pub struct RunReport {
 }
 
 impl RunReport {
+    pub(crate) fn preview(&self) -> Option<&preview::Preview> {
+        match self.agents.values().next()? {
+            AgentOutcome::Preview { preview, .. } => Some(preview),
+            _ => None,
+        }
+    }
+
     /// Builds a multi-Agent [`RouteTimeline`] for playback from this report.
     pub fn to_timeline(&self) -> RouteTimeline {
         RouteTimeline::from_report(self)
@@ -1613,11 +1628,11 @@ pub(crate) fn batch_from_agents(
     let total = agents.len();
     let found = agents
         .values()
-        .filter(|o| matches!(o, AgentOutcome::Found { .. }))
+        .filter(|o| o.quality() == RouteQuality::Found)
         .count();
     let failed = agents
         .values()
-        .filter(|o| matches!(o, AgentOutcome::NoPath { .. } | AgentOutcome::Error { .. }))
+        .filter(|o| matches!(o.quality(), RouteQuality::NoPath | RouteQuality::Error))
         .count();
     let outcome = if found == total && total > 0 {
         BatchRunOutcome::AllFound

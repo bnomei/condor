@@ -44,6 +44,9 @@ pub struct LevelProfile {
     pub solve_ms: f64,
     /// Per-agent compact stats for selected agents.
     pub agents: Vec<AgentProfile>,
+    /// Single-trip editor decision. Exact prices are in `preview.price`, never `cost`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preview: Option<crate::solver::preview::Preview>,
     /// MAPF makespan when the joint planner reported one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mapf_makespan: Option<usize>,
@@ -148,6 +151,7 @@ pub fn profile_from_report(
         reason: first_error_reason(report),
         solve_ms: report.solve_ms,
         agents,
+        preview: report.preview().cloned(),
         mapf_makespan: report.mapf_makespan,
         mapf_sum_of_costs: report.mapf_sum_of_costs,
     }
@@ -168,6 +172,7 @@ pub fn skipped_level(
         reason: Some(reason.into()),
         solve_ms: 0.0,
         agents: Vec::new(),
+        preview: None,
         mapf_makespan: None,
         mapf_sum_of_costs: None,
     }
@@ -188,6 +193,7 @@ pub fn incompatible_level(
         reason: Some(reason.into()),
         solve_ms: 0.0,
         agents: Vec::new(),
+        preview: None,
         mapf_makespan: None,
         mapf_sum_of_costs: None,
     }
@@ -195,6 +201,23 @@ pub fn incompatible_level(
 
 fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
     match outcome {
+        AgentOutcome::Preview { preview, .. } => {
+            use crate::solver::preview::Decision;
+            let status = match preview.decision {
+                Decision::Route { .. } => "found",
+                Decision::NoPath => "no_path",
+                Decision::Replan { .. } => "replan",
+                Decision::Refused { .. } => "refused",
+            };
+            AgentProfile {
+                iid: iid.into(),
+                status: status.into(),
+                steps: outcome.route().map(|r| steps_from_route(r.len())),
+                visits: None,
+                cost: None,
+                error: None,
+            }
+        }
         AgentOutcome::Found {
             route,
             cost,
@@ -273,6 +296,7 @@ fn batch_outcome_slug(outcome: BatchRunOutcome) -> String {
 
 fn first_error_reason(report: &RunReport) -> Option<String> {
     report.agents.values().find_map(|outcome| match outcome {
+        AgentOutcome::Preview { preview, route } if route.is_empty() => Some(preview.summary()),
         AgentOutcome::Error { stage, message } => Some(format!("{stage}: {message}")),
         AgentOutcome::Partial { reason, .. } | AgentOutcome::Fallback { reason, .. } => {
             Some(reason.clone())

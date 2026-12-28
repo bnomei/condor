@@ -401,7 +401,7 @@ condor-path-lab path/to/world.ldtk --run --solver grid-astar --strict | jq '.sum
 condor-path-lab --list-solvers
 ```
 
-Same project path resolution as the TUI. `--solver` is required with `--run`.
+Same project path resolution as the TUI. Pair `--run` with either `--solver` or `--preview 'KIND CELLS'`. Previews use one Agent per level, reject budgets and start without saved pins. Keep them separate from Auto and the solver registry. See `src/solver/preview.rs` and the root README walkthrough.
 
 ### Level selection (`--level`, repeatable / comma-separated)
 
@@ -443,8 +443,9 @@ Schema id: `condor-path-lab-run/v1`.
 - Per level: identifier, iid, index, `outcome`
   (`all_found` | `mixed` | `all_failed` | `skipped` | `incompatible`),
   optional `reason`, `solve_ms`, optional MAPF fields, `agents[]`.
+- For a completed proposal, `levels[].preview` holds the decision, exact decimal `price` on success and any toll window. A warning or refusal has no route. Leave agent `cost` null and omit visits for previews.
 - Per agent: full `iid`, `status` (`found` | `partial` | `fallback` |
-  `no_path` | `error`), `steps` (polyline segments when a route exists),
+  `no_path` | `error` | `replan` | `refused`), `steps` (polyline segments when a route exists),
   `cost`, optional `visits` / `error` text.
 - **No** path polylines or IntGrid dumps — keep profiles small.
 

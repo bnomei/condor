@@ -17,6 +17,7 @@ use crate::document::{
     reroll_assignment_seed,
 };
 use crate::playback::{PlaybackState, TurnClock};
+use crate::solver::preview::{SavedPins, run_preview};
 use crate::solver::{
     SolverSession, all_descriptors, descriptor_compatibility_with_case,
     ensure_legal_case_selection, run_solver_in_session,
@@ -106,6 +107,7 @@ pub struct App {
     pub solver: SolverSession,
     /// Route playback clock and timeline.
     pub playback: PlaybackState,
+    saved_pins: Option<SavedPins>,
     /// Consumed by the terminal owner so it can suspend raw/alternate mode first.
     pub external_editor_requested: bool,
 }
@@ -120,6 +122,7 @@ impl App {
             workspace: WorkspaceState::default(),
             solver: SolverSession::default(),
             playback: PlaybackState::default(),
+            saved_pins: None,
             external_editor_requested: false,
         };
         app.workspace.status = format!(
@@ -386,6 +389,7 @@ impl App {
         let Some(position) = position else {
             return false;
         };
+        self.dismiss_preview();
         self.workspace.selected_entity = Some(iid.to_owned());
         self.workspace.selected_field = 0;
         self.workspace.selected_point = 0;
@@ -572,6 +576,7 @@ impl App {
     }
 
     fn reset_level_workspace(&mut self) {
+        self.saved_pins = None;
         self.workspace.cursor = (0, 0);
         self.workspace.camera = (0, 0);
         self.workspace.selected_entity = None;
@@ -584,10 +589,71 @@ impl App {
     /// Drops the last solver report and clears playback after authored or
     /// session input changes.
     pub fn invalidate_results(&mut self) {
+        if let Some(pins) = &mut self.saved_pins {
+            pins.observe(&self.world);
+        }
         self.solver.last_report = None;
         self.playback.clear();
         self.workspace.browser.selected_path_agent = None;
         self.workspace.browser.path_step_nav.reset();
+    }
+
+    fn dismiss_preview(&mut self) {
+        if self
+            .solver
+            .last_report
+            .as_ref()
+            .is_some_and(|r| r.preview().is_some())
+        {
+            self.invalidate_results();
+        }
+    }
+
+    fn preview(&mut self, input: &str) {
+        if input == "clear" {
+            self.dismiss_preview();
+            self.saved_pins = None;
+            self.workspace.status = "preview and pins cleared".into();
+            self.workspace.status_tone = Tone::Reference;
+            return;
+        }
+        self.invalidate_results();
+        let result = self
+            .world
+            .active_surface()
+            .map_err(|e| e.to_string())
+            .and_then(|surface| {
+                self.sync_case_selection(&surface);
+                run_preview(
+                    &self.world,
+                    &surface,
+                    &self.solver,
+                    self.workspace.selected_entity.as_deref(),
+                    input,
+                    &mut self.saved_pins,
+                )
+            });
+        match result {
+            Ok(report) => {
+                let preview = report.preview().expect("editor report");
+                let accepted = report.outcome == crate::BatchRunOutcome::AllFound;
+                if accepted {
+                    self.playback.load(report.to_timeline());
+                }
+                self.workspace.focus.focus(&PathFocus::Canvas);
+                self.workspace.status = format!("{} · {}", preview.summary(), preview.input);
+                self.workspace.status_tone = if accepted {
+                    Tone::Success
+                } else {
+                    Tone::Warning
+                };
+                self.solver.last_report = Some(report);
+            }
+            Err(reason) => {
+                self.workspace.status = reason;
+                self.workspace.status_tone = Tone::Error;
+            }
+        }
     }
 
     /// Sync session case selection to a legal value for the active surface.
@@ -605,6 +671,7 @@ impl App {
     /// Refuses incompatible descriptors (projection / identifier remaps)
     /// without mutating playback.
     pub fn run_selected_solver(&mut self) {
+        self.dismiss_preview();
         let surface = match self.world.active_surface() {
             Ok(s) => s,
             Err(err) => {
@@ -743,6 +810,10 @@ impl App {
             }
             Command::ExternalEdit => {
                 self.request_external_editor();
+                false
+            }
+            Command::Preview(input) => {
+                self.preview(&input);
                 false
             }
             Command::Set { name, value } => {
@@ -955,6 +1026,7 @@ impl App {
 
     /// Selects an entity at the cursor, cycling overlapping entities deterministically.
     pub fn select_entity_at_cursor(&mut self) {
+        self.dismiss_preview();
         let Ok(surface) = self.world.active_surface() else {
             return;
         };
@@ -1407,6 +1479,7 @@ impl App {
     /// Replaces session identifier remaps, re-resolves Agent→Goal, and
     /// invalidates results.
     pub fn set_assignment_config(&mut self, config: AssignmentConfig) {
+        self.saved_pins = None;
         self.world.assignment.config = config;
         let _ = self.world.refresh_assignments();
         self.invalidate_results();
@@ -1476,10 +1549,11 @@ impl App {
         };
         if updated {
             self.world.assignment.config = assignment.clone();
+            self.saved_pins = None;
+            self.invalidate_results();
             if let Err(err) = self.world.refresh_assignments() {
                 self.workspace.status = format!("identifier mapping rejected: {err}");
             } else {
-                self.invalidate_results();
                 self.workspace.status = format!("session mapping {name} = {value}");
             }
             return;

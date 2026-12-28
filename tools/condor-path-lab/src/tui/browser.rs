@@ -814,6 +814,9 @@ fn point_text(point: RoutePoint) -> String {
 }
 fn outcome_summary(o: &AgentOutcome) -> String {
     match o {
+        AgentOutcome::Preview { preview, .. } => {
+            format!("{} · {}", preview.summary(), preview.input)
+        }
         AgentOutcome::Found {
             route,
             cost,
@@ -849,6 +852,8 @@ fn outcome_summary(o: &AgentOutcome) -> String {
 }
 fn outcome_tone_for_agent(o: &AgentOutcome) -> Tone {
     match o {
+        AgentOutcome::Preview { route, .. } if route.is_empty() => Tone::Warning,
+        AgentOutcome::Preview { .. } => Tone::Success,
         AgentOutcome::Found { .. } => Tone::Success,
         AgentOutcome::Partial { .. } | AgentOutcome::Fallback { .. } => Tone::Warning,
         AgentOutcome::NoPath { .. } | AgentOutcome::Error { .. } => Tone::Error,

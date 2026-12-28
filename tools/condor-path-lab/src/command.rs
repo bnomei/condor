@@ -21,6 +21,8 @@ pub enum Command {
     ExternalEdit,
     /// Session-only identifier or solver-setting update: `:set <name> <value>`.
     Set { name: String, value: String },
+    /// Single-trip grid proposal or saved pin operation.
+    Preview(String),
     /// Show the in-TUI help overlay.
     Help,
     /// Unrecognized command text (surfaced in the status line).
@@ -39,6 +41,8 @@ pub fn parse_command(input: &str) -> Command {
         "e!" | "discard" => Command::Discard,
         "reroll-goals" => Command::RerollGoals,
         "edit" | "external-edit" => Command::ExternalEdit,
+        "preview" => Command::Preview(String::new()),
+        command if command.starts_with("preview ") => Command::Preview(command[8..].trim().into()),
         command if command.starts_with("set ") => {
             let mut parts = command[4..].splitn(2, char::is_whitespace);
             let Some(name) = parts.next().filter(|part| !part.is_empty()) else {

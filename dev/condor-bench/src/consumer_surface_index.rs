@@ -1,7 +1,7 @@
 //! Discovery catalog for Condor's public-facing productization surfaces.
 //!
 //! Enumerates higher-level **consumer surfaces** (recommendation APIs, guides,
-//! catalogs, catalog exports) layered on top of solver entrypoints. Each row
+//! specialists, catalogs, catalog exports) layered on top of solver entrypoints. Each row
 //! is a landed productization packet with doc path, optional Rust entrypoint,
 //! example command, and logical evidence identifier.
 //!
@@ -21,6 +21,8 @@
 /// Top-level domain for a consumer-facing discovery surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConsumerSurfaceDomain {
+    /// Four-way grid workflows.
+    Grid,
     /// Solver-selection and recommendation surfaces.
     SolverPortfolio,
     /// Benchmark transparency and progress-tracking surfaces.
@@ -34,6 +36,7 @@ impl ConsumerSurfaceDomain {
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
+            Self::Grid => "grid",
             Self::SolverPortfolio => "solver-portfolio",
             Self::Benchmarking => "benchmarking",
             Self::Replanning => "replanning",
@@ -44,6 +47,8 @@ impl ConsumerSurfaceDomain {
 /// Kind of consumer-facing surface tracked in the index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConsumerSurfaceKind {
+    /// A task-specific API outside the default solver picks.
+    Specialist,
     /// A direct recommendation API surface.
     RecommendationApi,
     /// A narrative guide intended for human onboarding.
@@ -59,6 +64,7 @@ impl ConsumerSurfaceKind {
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
+            Self::Specialist => "specialist",
             Self::RecommendationApi => "recommendation-api",
             Self::IntegrationGuide => "integration-guide",
             Self::Catalog => "catalog",
@@ -130,7 +136,32 @@ impl ConsumerSurfaceEntry {
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
+pub(crate) const ROUTE_PREVIEWS: &str =
+    "cargo run --locked --no-default-features --features grid --example route_previews";
+pub(crate) const ROUTE_PINS: &str =
+    "cargo run --locked --no-default-features --features grid --example route_pins";
+pub(crate) const TOLL_WINDOWS: &str =
+    "cargo run --locked --no-default-features --features grid --example toll_windows";
+
+const fn specialist(
+    packet_id: &'static str,
+    entrypoint: &'static str,
+    command: &'static str,
+    rationale: &'static str,
+) -> ConsumerSurfaceEntry {
+    ConsumerSurfaceEntry {
+        packet_id,
+        domain: ConsumerSurfaceDomain::Grid,
+        kind: ConsumerSurfaceKind::Specialist,
+        doc_path: "README.md",
+        rust_entrypoint: Some(entrypoint),
+        example_command: Some(command),
+        evidence_id: None,
+        rationale,
+    }
+}
+
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 10] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -203,6 +234,30 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 6] = [
         evidence_id: Some("catalog:benchmark-progress-tracker-v0"),
         rationale: "Static export-first benchmark progress tracker with stable row ids, status labels, and evidence pointers.",
     },
+    specialist(
+        "door-atlas-v0",
+        "DoorAtlas",
+        ROUTE_PREVIEWS,
+        "Door Atlas: try closed or priced gates for one trip. Set every gate in order. Matches A* ties; no route if disconnected or over usize::MAX.",
+    ),
+    specialist(
+        "edit-band-v0",
+        "EditBand",
+        ROUTE_PREVIEWS,
+        "Edit Band: try independent road strokes on one trip. Last absolute write wins. Returns any cheapest route at its full u128 price.",
+    ),
+    specialist(
+        "route-pins-v0",
+        "RoutePins",
+        ROUTE_PINS,
+        "Route Pins: keep sides of blocked posts from drawn walks at the cheapest price only. Track post generations. Choices can conflict.",
+    ),
+    specialist(
+        "toll-windows-v0",
+        "TollWindows",
+        TOLL_WINDOWS,
+        "Toll Windows: try one positive toll for one goal. The inclusive range protects all A* routes. Recheck pins. Outside, replan the flagged start.",
+    ),
 ];
 
 /// Static discovery index over Condor's consumer-facing surfaces.

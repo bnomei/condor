@@ -9,6 +9,9 @@ use condor::{
 use condor_harness::benchmark_scenario_pack::{self, ScenarioPackKind};
 use criterion::{Criterion, criterion_group, criterion_main};
 
+#[path = "grid_lab/specialists.rs"]
+mod specialists;
+
 fn enabled(pack: &str) -> bool {
     std::env::var("CONDOR_BENCH_PACKS").map_or(true, |raw| {
         raw.split(',')
@@ -41,6 +44,10 @@ fn grid_lab(c: &mut Criterion) {
         let scenarios: Vec<_> = pack.scenarios.iter().collect();
         benchmark(c, &scenarios, Dijkstra);
         benchmark(c, &scenarios, AStar);
+    }
+    // Do not add editor sessions to the default story runs.
+    if std::env::var_os("CONDOR_BENCH_PACKS").is_some() && enabled("specialists") {
+        specialists::run(c);
     }
 }
 

@@ -15,6 +15,7 @@ It currently exposes public APIs for:
 
 - grid search through the `Pathfinder` trait
 - static grid preprocessing through `PreprocessedGridBuilder`
+- [grid editor previews and player choices](#grid-editor-workflows-checkout-only) in this checkout
 - exact polygonal search through the `PolygonPathfinder` trait
 - exact navmesh search with `Polyanya` through the `NavmeshPathfinder` trait
 - repeated-query polygonal preprocessing through `ContinuousShortestPathMap`
@@ -63,6 +64,20 @@ repeat it.
 
 - `StaticPreparedGridBuilder`: build-once/query-many contract proof that owns a
   grid snapshot and delegates queries to A*
+
+### Grid editor workflows (checkout only)
+
+These `grid` APIs answer different questions. Choose `AStar` for an ordinary
+trip. The four workflows below are available in source, ahead of a release.
+
+| Question | Prepare |
+| --- | --- |
+| Which route will A* take if several gates change? | [`DoorAtlas`](#preview-one-trip-in-a-game-editor) for one trip and a fixed list of gates |
+| What would this road or wall stroke cost? | [`EditBand`](#preview-one-trip-in-a-game-editor) for independent edits on one trip |
+| Can the player still pass a tower on their chosen side at the best price? | [`RoutePins`](#keep-player-choices-or-check-a-toll) for one directed trip |
+| Will a new price change anyone’s A* route to the depot? | [`TollWindows`](#keep-player-choices-or-check-a-toll) for all starts and one goal |
+
+[Try all four in Path Lab](#try-grid-previews-in-path-lab) on the same map.
 
 ### Exact Polygonal Scenes (`PolygonPathfinder`)
 
@@ -279,6 +294,43 @@ Try the [courtyard editor](examples/route_previews.rs) from this checkout:
 cargo run --locked --no-default-features --features grid --example route_previews
 ```
 
+### Keep player choices or check a toll
+
+These **checkout-only** APIs use `condor` with `grid` alone. Each borrows the
+map, moves in four directions and charges on entry after a free start. Rebuild
+after every committed edit, including undo. Returned paths are yours to keep.
+Neither accepts a budget or reports visits. Invalid trip endpoints return
+`GridSearchError`, and a price of exactly `usize::MAX` is valid.
+
+- [Player choices](examples/route_pins.rs): use `RoutePin::pick` on a correctly
+  priced, simple displayed walk at a blocked `RoutePost`. A pin remembers how
+  the walk passes the post, not its exact steps. The game owns map-local keys
+  and must change the generation whenever a post moves or is replaced, even
+  if it returns. `RoutePins::new(&grid, start, goal)?.query(&pins, live)`
+  asks for a cheapest walk keeping every choice. Resolve each key to the
+  current post, or `None` for a missing or ambiguous key. `RoutePinError`
+  separates a different trip (including reversal), lost post, disconnection,
+  price overflow, one unaffordable choice and two conflicting choices. The
+  caller decides which choices to relax. No pin permits a premium detour. A
+  pin is an in-memory choice, not a save format. If you cannot establish the
+  post’s identity after loading, ask the player to pick again.
+- [Toll changes](examples/toll_windows.rs): `TollWindows::new(&grid, goal)?`
+  prepares all starts. Select an open cell with `slider(cell)` and try one
+  absolute `NonZeroUsize` entry price at a time. Within `TollSlider::prices`,
+  including both endpoints, `preview` preserves unlimited `AStar` steps or
+  absence for every start. `TollPreview::price` and `query` use the new cost.
+  `Ok(None)` means disconnected or too expensive for `usize`.
+  Outside the window, `Err(start)` identifies one affected start. Search the
+  proposed map for a replacement order. **Recheck saved choices even inside
+  the window.** Two routes around a tower can both cost 4. Raising the south
+  toll can leave every A* route unchanged while the player's southern choice
+  now costs 5. Rebuild and recheck the player's choices after commit or undo.
+
+Reuse the preparation across choices or proposals. For a small menu of known
+alternatives, compare against checking those walks directly. If you only need
+to reissue a few orders, search those trips instead of preparing all starts.
+See [running the examples](examples/README.md#running-examples).
+
 ### Exact Polygonal Example
 
 ```rust
@@ -431,8 +483,9 @@ preferred external entrypoints for their stated problem models:
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces
+- [Grid editor workflows](#grid-editor-workflows-checkout-only): `DoorAtlas`, `EditBand`, `RoutePins` and `TollWindows`.
 - [`examples/solver_selection.rs`](examples/solver_selection.rs) shows how to choose a curated entrypoint.
-- `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendation, guide, catalog, and export packets.
+- `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendations, guides, catalogs, exports and grid editor examples.
 - `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
 - `condor_bench::public_surface_audit::PublicSurfaceAudit::catalog` publishes the audit baseline that anchors this curation.
 
@@ -472,7 +525,8 @@ solver-portfolio, fixed-goal, moving-goal, partial-path, and fallback capture
 surfaces.
 
 The caller-owned examples live under
-[`examples/`](examples/README.md): grid and weighted search, route previews, preprocessed and
+[`examples/`](examples/README.md): grid and weighted search, route previews,
+player choices, toll changes, preprocessed and
 any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
 routing, dynamic navmesh updates, and solver selection.
 
@@ -558,6 +612,7 @@ compile or execute every benchmark family. Select the narrowest owner:
 | --- | --- | --- |
 | `grid_core` | uniform, weighted, atlas, community grids | `just bench-grid-core` |
 | `grid_lab` | story-grid scenarios; stress is opt-in | `just bench-grid-lab` |
+| `grid_lab` | editor previews and player choices | `just bench-grid-lab specialists` |
 | `continuous_core` | ordinary polygonal routing | `just bench-continuous-core` |
 | `continuous_stress` | polygonal stress scenarios | `just bench-continuous-stress` |
 | `navmesh_direct` / `navmesh_prepared` | direct and prepared navmesh work | `just bench-navmesh-direct` / `just bench-navmesh-prepared` |
@@ -566,6 +621,13 @@ compile or execute every benchmark family. Select the narrowest owner:
 
 For compile-only coverage, use `just bench-compile-one <lane>`; the full suite is
 reserved for CI with `just bench-compile-all`.
+
+Check the editor comparisons without measuring time with
+`just bench-grid-lab specialists -- --test`. Each iteration processes a batch
+of proposals. `session` includes preparation and `reuse` starts prepared.
+Door Atlas and Edit Band compare against fresh A* searches on edited copies.
+Route Pins compares against rebuilding the same constrained trip for each
+choice. Toll Windows compares against checking A* orders from every open start.
 
 The report capture tool at
 [`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
@@ -605,6 +667,8 @@ The canonical machine-readable export can be regenerated with
 Condor includes a read-only terminal lab for repeated inspection of the current
 solver picks, consumer surfaces, benchmark coverage, benchmark progress,
 stability rows, and community atlas families and scenarios.
+Open **Consumer Surfaces** for the four grid editor examples and their limits.
+They leave the recommendations in **Solver Picks** unchanged.
 
 Run the full-screen TUI:
 
@@ -630,6 +694,38 @@ paths, example commands, benchmark artifacts, capture targets, explicit
 statuses, and atlas provenance notes. It does not execute benchmarks, mutate
 artifacts, download datasets, claim upstream benchmark parity, or perform
 graphical playback.
+
+### Try grid previews in Path Lab
+
+Run `just open-path-lab-corpus grid`. Press `L`, then `/`, type `tiny-atlas-1`
+and press Enter twice. The trip runs from `(0,0)` to `(3,3)` around a blocked
+post at `(1,1)`. Press `P`, type any proposal below and press Enter. Each one
+uses the current map without writing to it. Coordinates start at the top left.
+
+| Proposal | What to look for |
+| --- | --- |
+| `doors 1,0=x 0,1=3` | Close the east gate and charge 3 at the south gate. The trip costs 8. |
+| `band 1,0=x 0,1=x 0,1=3` | Close both exits, then reopen the south exit in the same stroke. The last write wins. |
+| `pins 1,1=SSSEEE` | Choose the south side with a walk from the Agent to its Goal. A route on that side costs 6. |
+| `toll 0,1=2` | All A* orders stay valid. If you apply this price, the southern choice is no longer cheapest. |
+| `toll 1,0=2` | The price lies outside the safe range. Replan from `(0,0)` instead of playing a stale route. |
+
+Use `A` to select one Agent on a multi-trip grid. Give each pin a blocked
+cell and a simple walk in `N`, `E`, `S`, `W` steps. Separate multiple picks
+with spaces. After editing or undoing, use `:preview pins` to recheck them.
+Replacing a post requires a new pick. `:preview clear` forgets the preview
+and pins. Press `r` to run the ordinary solver.
+
+For JSON, pass the same proposal instead of `--solver`, without `--budget`:
+
+```sh
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level tiny-atlas-1 --preview 'toll 1,0=2'
+```
+
+Use `--agent <iid>` if needed. Each run starts without saved choices.
+Read `levels[].preview` for the decision, exact decimal price on success,
+and the inclusive range and affected start when applicable.
 
 ## Useful Commands
 

@@ -11,7 +11,7 @@ use condor_bench::{
     benchmark_progress_tracker::BenchmarkProgressTracker,
     benchmark_scorecard::{BenchmarkScorecard, BenchmarkScorecardRow},
     community_benchmark_atlas::CommunityBenchmarkAtlas,
-    consumer_surface_index::ConsumerSurfaceIndex,
+    consumer_surface_index::{ConsumerSurfaceIndex, ConsumerSurfaceKind},
     solver_portfolio::SolverPortfolioCatalog,
     stability_matrix::StabilityMatrix,
 };
@@ -207,26 +207,44 @@ fn consumer_surface_section() -> CondorLabSection {
         .iter()
         .copied()
         .map(|entry| {
-            let mut metadata = vec![
+            let mut metadata = Vec::new();
+            push_optional(&mut metadata, "command", entry.example_command());
+            push_optional(&mut metadata, "entrypoint", entry.rust_entrypoint());
+            metadata.extend([
                 ("domain", entry.domain().slug().to_owned()),
                 ("kind", entry.kind().slug().to_owned()),
                 ("doc", entry.doc_path().to_owned()),
-            ];
-            push_optional(&mut metadata, "entrypoint", entry.rust_entrypoint());
-            push_optional(&mut metadata, "command", entry.example_command());
+            ]);
             push_optional(&mut metadata, "evidence", entry.evidence_id());
 
+            if entry.kind() == ConsumerSurfaceKind::Specialist {
+                let name = entry.rust_entrypoint().expect("specialist entrypoint");
+                let command = entry.example_command().expect("checkout example");
+                let scope = "Checkout only. No budgets or visit counts.";
+                metadata.push(("packet", entry.packet_id().to_owned()));
+                metadata.push(("scope", scope.to_owned()));
+                metadata.push(("use", entry.rationale().to_owned()));
+                return CondorLabRow::new(
+                    name,
+                    "grid specialist",
+                    metadata,
+                    CondorLabDetail::new(format!(
+                        "condor::{name}\n{scope}\n\n{}\n\n{command}",
+                        entry.rationale()
+                    )),
+                );
+            }
+
+            let mut detail = String::from("Consumer surface");
+            for (label, value) in &metadata {
+                detail.push_str(&format!("\n{label}: {value}"));
+            }
+            detail.push_str(&format!("\n\n{}", entry.rationale()));
             CondorLabRow::new(
                 entry.packet_id(),
                 format!("{} {}", entry.domain().slug(), entry.kind().slug()),
                 metadata,
-                CondorLabDetail::new(format!(
-                    "Consumer surface\nDomain: {}\nKind: {}\nDocumentation: {}\nRationale: {}",
-                    entry.domain().slug(),
-                    entry.kind().slug(),
-                    entry.doc_path(),
-                    entry.rationale()
-                )),
+                CondorLabDetail::new(detail),
             )
         })
         .collect();

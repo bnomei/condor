@@ -60,6 +60,117 @@ fn rendered_text(app: &mut App, width: u16, height: u16) -> String {
 }
 
 #[test]
+fn pins_preserve_a_non_default_side_but_never_rebind_a_replaced_post() {
+    let mut app = sample_app();
+    app.execute_command_text(":preview band 3,1=1");
+    assert!(app.workspace.status.contains("select one Agent"));
+    let agent = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    app.apply_picker_selection(condor_path_lab::PickerKind::Assignment, agent);
+    app.enter_edit();
+    // Open both sides of (3,1) in the fixture wall. A* uses the north gap.
+    for y in [0, 2] {
+        app.workspace.cursor = (3, y);
+        app.toggle_blocked();
+    }
+    let base = app.world.surface_key();
+    let through = |app: &App, y| {
+        app.playback.timeline.as_ref().unwrap().agents[0]
+            .points
+            .iter()
+            .any(|p| p.as_grid_cell() == Some((3, y)))
+    };
+    app.run_selected_solver();
+    assert!(through(&app, 0));
+    app.execute_command_text(":preview pins 3,1=SEEEEEN 3,3=SEEEEEN");
+    assert!(through(&app, 2));
+    assert_eq!(app.world.surface_key(), base);
+    for (width, height) in [(120, 32), (48, 14)] {
+        let view = rendered_text(&mut app, width, height);
+        assert!(
+            view.contains("pins 3,1=SEEEEEN") && view.contains("price 7"),
+            "{view}"
+        );
+    }
+    app.execute_command_text(":preview toll 3,0=2");
+    assert!(app.workspace.status.contains("replan"));
+    assert!(app.playback.timeline.is_none());
+    app.execute_command_text(":preview pins");
+    assert!(through(&app, 2));
+    app.paint_cycle(false);
+    assert!(app.playback.timeline.is_none());
+    app.execute_command_text(":preview pins");
+    assert!(app.workspace.status.contains("cannot be kept at price 7"));
+    assert!(app.playback.timeline.is_none());
+    let undo = KeyEvent::new(KeyCode::Char('u'), KeyModifiers::NONE);
+    handle_key(&mut app, undo);
+    app.execute_command_text(":preview pins");
+    assert!(through(&app, 2));
+    app.workspace.cursor = (3, 1);
+    app.toggle_blocked();
+    handle_key(&mut app, undo);
+    app.execute_command_text(":preview pins");
+    assert!(app.workspace.status.contains("lost its post"));
+    assert!(app.playback.timeline.is_none());
+    app.execute_command_text(":preview clear");
+    app.execute_command_text(":preview pins");
+    assert!(app.workspace.status.contains("no saved pins"));
+}
+
+#[test]
+fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
+    let mut app = sample_app();
+    let base = app.world.surface_key();
+    let solver = app.solver.descriptor().id;
+    app.apply_picker_selection(
+        condor_path_lab::PickerKind::Assignment,
+        "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    );
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('P'), KeyModifiers::NONE),
+    );
+    let hints = rendered_text(&mut app, 48, 15);
+    for label in [
+        "Door Atlas",
+        "Edit Band",
+        "Route Pins",
+        "Toll Windows",
+        ":preview clear",
+    ] {
+        assert!(hints.contains(label), "{hints}");
+    }
+    for key in "band 3,1=1"
+        .chars()
+        .map(KeyCode::Char)
+        .chain([KeyCode::Enter])
+    {
+        handle_key(&mut app, KeyEvent::new(key, KeyModifiers::NONE));
+    }
+    assert_eq!(app.playback.final_turn(), 5);
+    app.execute_command_text(":preview band 3,4=x");
+    assert!(app.workspace.status.contains("no path"));
+    assert!(app.playback.timeline.is_none());
+    app.execute_command_text(":preview doors 3,1=1 3,4=x");
+    assert_eq!(app.playback.final_turn(), 5);
+    app.execute_command_text(":preview toll 3,1=2");
+    assert!(app.workspace.status.contains("open cell"));
+    assert!(app.playback.timeline.is_none());
+    assert!(!app.world.is_dirty());
+    assert_eq!(app.world.surface_key(), base);
+    app.run_selected_solver();
+    let report = app.solver.last_report.unwrap();
+    assert_eq!(report.solver, solver);
+    assert_eq!(report.agents.len(), 2);
+    assert_eq!(
+        report.agents["aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"]
+            .route()
+            .unwrap()
+            .len(),
+        12
+    );
+}
+
+#[test]
 fn command_parser_covers_handoff_verbs() {
     assert_eq!(parse_command(":reroll-goals"), Command::RerollGoals);
     assert_eq!(parse_command(":w"), Command::Write);

@@ -22,6 +22,8 @@
 //! assert!(primary_rows > 0);
 //! ```
 
+use crate::consumer_surface_index::{ROUTE_PINS, ROUTE_PREVIEWS, TOLL_WINDOWS};
+
 /// Category assigned to one audited public surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PublicSurfaceCategory {
@@ -184,7 +186,20 @@ impl PublicSurfaceAuditRow {
     }
 }
 
-const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 34] = [
+const fn grid_specialist(name: &'static str, command: &'static str) -> PublicSurfaceAuditRow {
+    PublicSurfaceAuditRow {
+        surface_name: name,
+        category: PublicSurfaceCategory::DirectSolverEntrypoint,
+        role: PublicSurfaceRole::Supporting,
+        domain: PublicSurfaceDomain::Grid,
+        source_path: "src/lib.rs",
+        primary_doc_path: "README.md",
+        example_command: Some(command),
+        evidence_id: None,
+    }
+}
+
+const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 38] = [
     PublicSurfaceAuditRow {
         surface_name: "Pathfinder",
         category: PublicSurfaceCategory::ProblemModelApi,
@@ -355,6 +370,10 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 34] = [
         example_command: None,
         evidence_id: None,
     },
+    grid_specialist("DoorAtlas", ROUTE_PREVIEWS),
+    grid_specialist("EditBand", ROUTE_PREVIEWS),
+    grid_specialist("RoutePins", ROUTE_PINS),
+    grid_specialist("TollWindows", TOLL_WINDOWS),
     PublicSurfaceAuditRow {
         surface_name: "ThetaStar",
         category: PublicSurfaceCategory::DirectSolverEntrypoint,

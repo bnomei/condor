@@ -26,9 +26,11 @@ pub mod rectangular_symmetry_reduction;
 pub mod subgoal_graph;
 pub mod theta_star;
 
-// Fixed-trip previews expose only their caller types at the crate root.
+// Prepared queries expose only their caller types at the crate root.
+pub(crate) use astar_arrows::toll_windows;
 pub(crate) mod astar_door_atlas;
 pub(crate) mod edit_band;
+pub(crate) mod route_pins;
 
 // Private, not-ready candidates. They intentionally compile through the
 // ordinary owning family rather than a parallel experiment harness. Their
@@ -129,11 +131,6 @@ mod iterative_deepening_dfs;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod prepared_separator_portal_hierarchy;
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod route_pins;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"

@@ -216,6 +216,9 @@ fn dispatch(app: &mut App, command: UiCommand) -> bool {
         UiCommand::Quit => return app.request_quit(),
         UiCommand::Help => app.open_help(),
         UiCommand::Command => app.open_command(),
+        UiCommand::Preview => {
+            app.workspace.overlay = Some(Overlay::Command(super::state::LineEdit::new("preview ")));
+        }
         UiCommand::NextFocus => {
             app.workspace.focus.next_focus();
         }
