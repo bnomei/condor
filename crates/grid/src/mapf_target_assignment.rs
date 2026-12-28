@@ -19,6 +19,8 @@ use std::collections::VecDeque;
 
 use crate::{grid::Grid, point::Point};
 
+mod bay_delays;
+
 /// Failure to compute a complete distinct-goal assignment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TargetAssignmentError {
@@ -63,6 +65,18 @@ impl MapfTargetAssignment {
         starts: &[Point],
         goals: &[Point],
     ) -> Result<TargetAssignment, TargetAssignmentError> {
+        self.assign_with_dual(grid, starts, goals)
+            .map(|(assignment, _)| assignment)
+    }
+
+    // Bay preparation also needs the one-based column potentials. Keep them
+    // separate so ordinary assignments retain only their chosen goal indices.
+    fn assign_with_dual(
+        &self,
+        grid: &Grid,
+        starts: &[Point],
+        goals: &[Point],
+    ) -> Result<(TargetAssignment, Vec<i64>), TargetAssignmentError> {
         if starts.len() > goals.len() {
             return Err(TargetAssignmentError::NotEnoughGoals {
                 agents: starts.len(),
@@ -75,10 +89,11 @@ impl MapfTargetAssignment {
             }
         }
         if starts.is_empty() {
-            return Ok(TargetAssignment {
+            let assignment = TargetAssignment {
                 goal_of: Vec::new(),
                 total_distance: 0,
-            });
+            };
+            return Ok((assignment, Vec::new()));
         }
 
         // Flat cost[agent * goals + goal] in hop distance; unreachable pairs stay FORBIDDEN.
@@ -156,7 +171,11 @@ const FORBIDDEN: u64 = 1 << 40;
 ///
 /// Classic potential formulation in O(rows^2 * columns); unreachable entries use
 /// `FORBIDDEN` and are rejected if any row must use one.
-fn hungarian(cost_matrix: &[u64], rows: usize, columns: usize) -> Option<TargetAssignment> {
+fn hungarian(
+    cost_matrix: &[u64],
+    rows: usize,
+    columns: usize,
+) -> Option<(TargetAssignment, Vec<i64>)> {
     // 1-based potentials over rows and columns; way[j] backtracks the
     // augmenting alternating chain of column j.
     let mut row_potential = vec![0i64; rows + 1];
@@ -240,10 +259,11 @@ fn hungarian(cost_matrix: &[u64], rows: usize, columns: usize) -> Option<TargetA
         return None;
     }
 
-    Some(TargetAssignment {
+    let assignment = TargetAssignment {
         goal_of,
         total_distance: usize::try_from(total).expect("hop totals fit in usize"),
-    })
+    };
+    Some((assignment, column_potential))
 }
 
 #[cfg(test)]

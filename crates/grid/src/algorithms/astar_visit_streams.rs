@@ -13,6 +13,8 @@ use crate::{
     BudgetExhausted, Cell, Grid, GridSearchError, Path, Point, SearchRequest, SearchResult, search,
 };
 
+mod door_visits;
+
 pub(super) struct VisitStreams {
     grid: Grid,
     trip: SearchRequest,

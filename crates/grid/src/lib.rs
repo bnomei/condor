@@ -72,6 +72,11 @@ mod mapf_flow_bounds;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod mapf_room_priorities;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod mapf_target_assignment;
 
 pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};

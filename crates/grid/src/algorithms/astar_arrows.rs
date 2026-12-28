@@ -16,6 +16,9 @@ use std::{cmp::Reverse, collections::BinaryHeap, hint::select_unpredictable, ops
 use super::{bfs::bfs_stride, jps_cardinal::manhattan_distance};
 use crate::{Cell, Grid, GridSearchError, Path, Point};
 
+mod load_split;
+mod toll_windows;
+
 pub(super) struct CanonicalAStarField {
     width: usize,
     height: usize,

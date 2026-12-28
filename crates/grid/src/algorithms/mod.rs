@@ -108,6 +108,11 @@ mod fixed_goal_reverse_distance_field;
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
 )]
+mod floor_landmark;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
 mod fringe_search;
 #[allow(
     dead_code,
@@ -124,6 +129,11 @@ mod iterative_deepening_dfs;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod prepared_separator_portal_hierarchy;
+#[allow(
+    dead_code,
+    reason = "private candidate retained for normal-family evaluation"
+)]
+mod route_pins;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"

@@ -1,0 +1,526 @@
+//! Private editor query: all minimal one- and two-door failures of one
+//! cheapest trip. Two witness paths and monotone partner windows avoid a
+//! search per door. No path counts, replacement prices or tie guarantees.
+//! Evaluate through `just test-grid-lib door_pairs` and `grid_preprocessing`.
+//! Require full-session wins over repeated tight searches on game traces
+//! before promotion. Recompute after any edit or endpoint change.
+
+use std::{
+    cmp::Reverse,
+    collections::{BinaryHeap, TryReserveError},
+    ops::{Add, Sub},
+};
+
+use crate::{Cell, Grid, GridSearchError, Point, SearchRequest, search::validate_request};
+
+#[derive(Debug, PartialEq, Eq)]
+struct Cuts {
+    price: u128,
+    // Offsets into the supplied list. Pair members are ordered; the list
+    // itself is in sweep order so output costs linear time, not a sort.
+    singles: Vec<usize>,
+    pairs: Vec<[usize; 2]>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Failure {
+    Endpoint(GridSearchError),
+    InvalidDoor(usize),
+    DuplicateDoor(usize),
+    PairLimit,
+    Capacity,
+}
+
+impl From<TryReserveError> for Failure {
+    fn from(_: TryReserveError) -> Self {
+        Self::Capacity
+    }
+}
+
+fn filled<T: Copy>(n: usize, value: T) -> Result<Vec<T>, Failure> {
+    let mut out = Vec::new();
+    out.try_reserve_exact(n)?;
+    out.resize(n, value);
+    Ok(out)
+}
+
+/// A price, cell, door or path position. `MAX` stands for none of them.
+trait Word: Copy + Ord + Add<Output = Self> + Sub<Output = Self> {
+    const MAX: Self;
+    fn pack(value: usize) -> Self;
+    fn get(self) -> usize;
+}
+
+macro_rules! words {
+    ($($word:ty),*) => {$(
+        impl Word for $word {
+            const MAX: Self = Self::MAX;
+            fn pack(value: usize) -> Self {
+                value as Self
+            }
+            fn get(self) -> usize {
+                self as usize
+            }
+        }
+    )*};
+}
+words!(u32, usize, u128);
+
+/// The start is free. Every step pays the positive toll of the entered
+/// cell. `None` means the original trip is disconnected. A cut destroys
+/// the original price, even when a more expensive route still exists.
+fn discover(
+    grid: &Grid,
+    start: Point,
+    goal: Point,
+    doors: &[Point],
+    pair_limit: usize,
+) -> Result<Option<Cuts>, Failure> {
+    validate_request(grid, SearchRequest::new(start, goal)).map_err(Failure::Endpoint)?;
+    // No offer exceeds a toll per cell, and no estimate adds more than a
+    // step per cell. Even maximum tolls fit in u128.
+    let top = (grid.max_assigned_cost() as u128 + 1) * grid.cell_count() as u128;
+    if top < u32::MAX.into() {
+        sweep::<u32, u32>(grid, start, goal, doors, pair_limit)
+    } else {
+        sweep::<u128, usize>(grid, start, goal, doors, pair_limit)
+    }
+}
+
+fn sweep<P: Word + Into<u128>, I: Word>(
+    grid: &Grid,
+    start: Point,
+    goal: Point,
+    doors: &[Point],
+    pair_limit: usize,
+) -> Result<Option<Cuts>, Failure> {
+    let mut id = filled(grid.cell_count(), I::MAX)?;
+    for (i, &p) in doors.iter().enumerate() {
+        if p == start || p == goal || !grid.is_walkable(p) {
+            return Err(Failure::InvalidDoor(i));
+        }
+        let slot = &mut id[grid.index_of(p).unwrap()];
+        if *slot != I::MAX {
+            return Err(Failure::DuplicateDoor(i));
+        }
+        *slot = I::pack(i);
+    }
+    if !grid.is_reachable(start, goal) {
+        return Ok(None);
+    }
+
+    // One worklist serves every pass.
+    let mut stack = Vec::new();
+    stack.try_reserve(grid.width() + grid.height())?;
+    let price = flood::<P, I>(grid, start, goal, &mut stack)?;
+    stack.clear();
+    let s = grid.index_of(start).unwrap();
+    let t = grid.index_of(goal).unwrap();
+    if price[t] == P::MAX {
+        return Ok(None);
+    }
+    let mut cuts = Cuts {
+        price: price[t].into(),
+        singles: Vec::new(),
+        pairs: Vec::new(),
+    };
+
+    // Every cut hits every cheapest path. Walk back around the doors, close
+    // to the diagonal to keep a choice, and stop if that reaches the start.
+    let mut free = Some(t);
+    while let Some(v) = free {
+        if v == s {
+            return Ok(Some(cuts));
+        }
+        let p = grid.point_from_index(v);
+        let tall = p.y.abs_diff(start.y) > p.x.abs_diff(start.x);
+        free = None;
+        before(grid, &price, v, |u, way| {
+            if id[u] == I::MAX && (free.is_none() || tall == matches!(way, 1 | 8)) {
+                free = Some(u);
+            }
+        });
+    }
+    let mut spine = Vec::new();
+    spine.try_reserve(grid.width() + grid.height())?;
+    let mut v = t;
+    while v != s {
+        push(&mut spine, I::pack(v))?;
+        let mut next = None;
+        before(grid, &price, v, |u, _| {
+            next.get_or_insert(u);
+        });
+        v = next.unwrap();
+    }
+    push(&mut spine, I::pack(s))?;
+    spine.reverse();
+
+    // Doors along either witness, and each door's one-based rank there.
+    // The start follows the listed doors, as a gate that nothing passes.
+    let mut lanes = [Vec::new(), Vec::new()];
+    let mut rank = filled(doors.len() + 1, [I::pack(0); 2])?;
+    let mut trip = Trip::new(grid, id, doors.len())?;
+    trip.witnesses(&price, &spine, &mut stack, |i, side| {
+        push(&mut lanes[side], i)?;
+        rank[i][side] = I::pack(lanes[side].len());
+        Ok(())
+    })?;
+    drop(price);
+    let both = |[a, b]: [I; 2]| a.min(b) != I::pack(0);
+    for (i, &at) in rank.iter().enumerate() {
+        if both(at) {
+            push(&mut cuts.singles, i)?;
+        }
+    }
+    for lane in &mut lanes {
+        lane.retain(|&i| !both(rank[i]));
+        if lane.is_empty() {
+            return Ok(Some(cuts));
+        }
+    }
+
+    // A minimal pair must hit both witnesses, one exclusive door each.
+    // Compress the rest into links to the next such door (or the goal).
+    // An avoiding path must cross from either strict prefix to either
+    // strict suffix in a single link, which also suffices by splicing.
+    // Prefix maxima make both partner-window boundaries monotone.
+    let cell = |i: usize| grid.index_of(doors[i]).unwrap();
+    for v in lanes.iter().flatten().map(|&i| cell(i)).chain([s]) {
+        trip.arcs[v] |= SIDES[0] | SIDES[1];
+    }
+    let mut links = filled(rank.len(), [I::pack(0); 2])?;
+    let mut spread = |v: usize, seen: u8, far: [I; 2]| {
+        push(&mut stack, I::pack(v))?;
+        trip.walk_back(&mut stack, seen, |i| {
+            if let Some(best) = links.get_mut(i) {
+                *best = [best[0].max(far[0]), best[1].max(far[1])];
+            }
+        })
+    };
+    // Farthest first, so every cell only passes on the first link it finds.
+    spread(t, SIDES[0] | SIDES[1], [I::MAX; 2])?;
+    for (side, lane) in lanes.iter().enumerate() {
+        for &i in lane.iter().rev() {
+            spread(cell(i), SIDES[side], rank[i])?;
+        }
+    }
+    let mut rows = [Vec::new(), Vec::new()];
+    for (side, lane) in lanes.iter().enumerate() {
+        rows[side].try_reserve_exact(lane.len())?;
+        let mut prefix = links[doors.len()];
+        for &i in lane {
+            let own = rank[i][side];
+            // A link jumping strictly over this door on its own witness
+            // rules it out. A cross-link imposes a lower bound on its mate.
+            if prefix[side] <= own {
+                rows[side].push(Gate {
+                    id: i,
+                    rank: own,
+                    other: prefix[1 - side],
+                });
+            }
+            prefix = [prefix[0].max(links[i][0]), prefix[1].max(links[i][1])];
+        }
+    }
+    // The answer can outgrow every table. Free them first.
+    drop((trip, links));
+    let [left, right] = rows;
+    // Count before exporting so a refusal costs no answer.
+    let mut windows = Vec::new();
+    windows.try_reserve_exact(left.len())?;
+    let (mut lo, mut hi, mut total) = (0, 0, 0);
+    for a in &left {
+        while lo < right.len() && right[lo].rank < a.other {
+            lo += 1;
+        }
+        while hi < right.len() && right[hi].other <= a.rank {
+            hi += 1;
+        }
+        let count = hi.saturating_sub(lo);
+        if count > pair_limit - total {
+            return Err(Failure::PairLimit);
+        }
+        total += count;
+        windows.push(lo..lo + count);
+    }
+    cuts.pairs.try_reserve_exact(total)?;
+    for (a, window) in left.iter().zip(windows) {
+        let row = right[window].iter();
+        cuts.pairs
+            .extend(row.map(|b| [a.id.min(b.id), a.id.max(b.id)]));
+    }
+    Ok(Some(cuts))
+}
+
+struct Gate<I> {
+    id: usize,
+    rank: I,
+    other: I,
+}
+
+fn push<T>(row: &mut Vec<T>, item: T) -> Result<(), Failure> {
+    row.try_reserve(1)?;
+    row.push(item);
+    Ok(())
+}
+
+/// Every toll is at least one, so distance left is a bound that skips
+/// whatever cannot be on a cheapest trip. Cells that share the least
+/// estimate need no order: none can lower the price of another.
+fn flood<P: Word, I: Word>(
+    grid: &Grid,
+    start: Point,
+    goal: Point,
+    ready: &mut Vec<I>,
+) -> Result<Vec<P>, Failure> {
+    let left = |p: Point| P::pack(p.x.abs_diff(goal.x) + p.y.abs_diff(goal.y));
+    let s = grid.index_of(start).unwrap();
+    let t = grid.index_of(goal).unwrap();
+    let mut price = filled(grid.cell_count(), P::MAX)?;
+    price[s] = P::pack(0);
+    let unit = grid.is_unit_cost();
+    let mut least = left(start);
+    // On unit floors every detour step adds two, so one list is enough.
+    let mut detours = Vec::new();
+    let mut later = BinaryHeap::new();
+    push(ready, I::pack(s))?;
+    loop {
+        while let Some(u) = ready.pop() {
+            let u = u.get();
+            if u == t {
+                continue;
+            }
+            ready.try_reserve(4)?;
+            if unit {
+                detours.try_reserve(4)?;
+            } else {
+                later.try_reserve(4)?;
+            }
+            let paid = price[u];
+            let u = grid.point_from_index(u);
+            for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                let p = Point::new(u.x.wrapping_add_signed(dx), u.y.wrapping_add_signed(dy));
+                let Some(v) = grid.index_of(p) else { continue };
+                let toll = if unit { 1 } else { grid.traversal_costs()[v] };
+                let offer = paid + P::pack(toll);
+                if offer < price[v] && grid.cells()[v] == Cell::Open {
+                    price[v] = offer;
+                    let estimate = offer + left(p);
+                    if estimate == least {
+                        ready.push(I::pack(v));
+                    } else if unit {
+                        detours.push(I::pack(v));
+                    } else {
+                        later.push(Reverse((estimate, I::pack(v))));
+                    }
+                }
+            }
+        }
+        if let Some(Reverse((estimate, u))) = later.pop() {
+            least = estimate;
+            ready.push(u);
+        } else if !detours.is_empty() {
+            least = least + P::pack(2);
+            std::mem::swap(ready, &mut detours);
+        } else {
+            break;
+        }
+        if least > price[t] {
+            break;
+        }
+    }
+    Ok(price)
+}
+
+/// Visit the cheapest ways into `v` from above, left, right and below, so in
+/// index order. All of them paid the same before the toll of `v`.
+#[inline(always)]
+fn before<P: Word>(grid: &Grid, price: &[P], v: usize, mut visit: impl FnMut(usize, u8)) {
+    if price[v] == P::pack(0) {
+        return;
+    }
+    let paid = price[v] - P::pack(grid.traversal_costs()[v]);
+    let (w, x) = (grid.width(), v % grid.width());
+    if v >= w && price[v - w] == paid {
+        visit(v - w, 1);
+    }
+    if x > 0 && price[v - 1] == paid {
+        visit(v - 1, 2);
+    }
+    if x + 1 < w && price[v + 1] == paid {
+        visit(v + 1, 4);
+    }
+    if v + w < price.len() && price[v + w] == paid {
+        visit(v + w, 8);
+    }
+}
+
+/// The cells and steps of all cheapest trips.
+struct Trip<'a, I> {
+    grid: &'a Grid,
+    // Low four bits: the ways found by `before`. High four: marks of the
+    // passes that saw the cell.
+    arcs: Vec<u8>,
+    // The offset of a listed door. For other cells marked SPINE or DETOUR,
+    // the number of doors plus their place, so the start follows all doors.
+    id: Vec<I>,
+    // The same place for each door marked SPINE or DETOUR.
+    at: Vec<I>,
+}
+
+const SPINE: u8 = 16;
+const DETOUR: u8 = 32;
+const SIDES: [u8; 2] = [64, 128];
+
+impl<'a, I: Word> Trip<'a, I> {
+    fn new(grid: &'a Grid, id: Vec<I>, doors: usize) -> Result<Self, Failure> {
+        Ok(Self {
+            grid,
+            arcs: filled(id.len(), 0)?,
+            at: filled(doors, I::MAX)?,
+            id,
+        })
+    }
+
+    /// Remember where a cell is on the spine, or where its detour returns.
+    fn put(&mut self, v: usize, place: usize) {
+        match self.at.get_mut(self.id[v].get()) {
+            Some(at) => *at = I::pack(place),
+            None => self.id[v] = I::pack(self.at.len() + place),
+        }
+    }
+
+    fn place(&self, v: usize) -> usize {
+        let i = self.id[v].get();
+        self.at
+            .get(i)
+            .map_or_else(|| i - self.at.len(), |at| at.get())
+    }
+
+    /// Go back from the stack over all cells not `seen`, and report the
+    /// `id` of the others that lead there.
+    fn walk_back(
+        &mut self,
+        stack: &mut Vec<I>,
+        seen: u8,
+        mut stop: impl FnMut(usize),
+    ) -> Result<(), Failure> {
+        while let Some(v) = stack.pop() {
+            stack.try_reserve(4)?;
+            let (v, w) = (v.get(), self.grid.width());
+            let ways = self.arcs[v];
+            let mut visit = |u: usize| {
+                if self.arcs[u] & seen == 0 {
+                    self.arcs[u] |= seen;
+                    stack.push(I::pack(u));
+                } else {
+                    stop(self.id[u].get());
+                }
+            };
+            if ways & 1 != 0 {
+                visit(v - w);
+            }
+            if ways & 2 != 0 {
+                visit(v - 1);
+            }
+            if ways & 4 != 0 {
+                visit(v + 1);
+            }
+            if ways & 8 != 0 {
+                visit(v + w);
+            }
+        }
+        Ok(())
+    }
+
+    /// Mark the departures on two tight paths sharing precisely the
+    /// mandatory vertices. The goal itself cannot be a door.
+    fn witnesses<P: Word>(
+        &mut self,
+        price: &[P],
+        spine: &[I],
+        stack: &mut Vec<I>,
+        mut mark: impl FnMut(usize, usize) -> Result<(), Failure>,
+    ) -> Result<(), Failure> {
+        for (i, &v) in spine.iter().enumerate() {
+            self.arcs[v.get()] |= SPINE;
+            self.put(v.get(), i);
+        }
+        // For every possible departure, find the farthest first return
+        // to the spine. Going back from the farthest return first, every
+        // detour cell and departure keeps the first one that finds it.
+        let mut jump = filled(spine.len(), 0)?;
+        for (end, &v) in spine.iter().enumerate().rev() {
+            push(stack, v)?;
+            while let Some(v) = stack.pop() {
+                stack.try_reserve(4)?;
+                let v = v.get();
+                before(self.grid, price, v, |u, way| {
+                    self.arcs[v] |= way;
+                    if self.arcs[u] & SPINE != 0 {
+                        let from = &mut jump[self.place(u)];
+                        *from = end.max(*from);
+                    } else if self.arcs[u] & DETOUR == 0 {
+                        self.arcs[u] |= DETOUR;
+                        self.put(u, end);
+                        stack.push(I::pack(u));
+                    }
+                });
+            }
+        }
+        // The first successor, left, right, up, down, that returns so far.
+        let step = |v: usize, end: usize| {
+            let w = self.grid.width();
+            [
+                (v.wrapping_sub(1), 4),
+                (v + 1, 2),
+                (v.wrapping_sub(w), 8),
+                (v + w, 1),
+            ]
+            .into_iter()
+            .find(|&(u, arc)| {
+                self.arcs
+                    .get(u)
+                    .is_some_and(|a| a & arc != 0 && a & (SPINE | DETOUR) != 0)
+                    && self.place(u) == end
+            })
+            .unwrap()
+            .0
+        };
+
+        // Leapfrog. Extend the trailing path from a past the leader b,
+        // leaving the spine before b. Earlier tails cannot beat b. If
+        // no jump succeeds b is mandatory, so catch up there. Two jumps
+        // cannot meet off-spine: the earlier could have returned farther.
+        let (mut a, mut b, mut side) = (0, 0, 0);
+        while a + 1 < spine.len() {
+            let (mut tail, mut end) = (b, b);
+            for (i, &j) in (a..).zip(&jump[a..b.max(a + 1)]) {
+                if j > end {
+                    (tail, end) = (i, j);
+                }
+            }
+            let mut mark = |v: usize| {
+                let i = self.id[v].get();
+                if i < self.at.len() {
+                    mark(i, side)
+                } else {
+                    Ok(())
+                }
+            };
+            for &v in &spine[a..tail] {
+                mark(v.get())?;
+            }
+            let mut v = spine[tail].get();
+            while v != spine[end].get() {
+                mark(v)?;
+                v = step(v, end);
+            }
+            (a, b, side) = (b, end, 1 - side);
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

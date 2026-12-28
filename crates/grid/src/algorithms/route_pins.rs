@@ -1,0 +1,934 @@
+//! Private grid_core study: keep signed choices at stationary, versioned posts
+//! among the cheapest four-way routes. Rebuild on edits; only pins persist.
+//! No premium detours, turn or class ordering, moving endpoints or budgets.
+//! Before promotion, require game-owned identity and traces, plus repeatable
+//! `just test-grid-lib route_pins::` and device frame and memory evidence.
+
+use std::{
+    borrow::Cow,
+    cmp::Reverse,
+    collections::{BinaryHeap, VecDeque},
+};
+
+use crate::{Cell, Grid, GridSearchError, Path, Point, SearchRequest, search::validate_request};
+
+/// Keys are map-scoped. The game changes the generation on replacement or
+/// motion (even if the post is back when next queried) and never recycles it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Post {
+    key: u64,
+    generation: u64,
+    cell: Point,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Pin {
+    post: Post,
+    start: Point,
+    goal: Point,
+    crossing: i64,
+}
+
+impl Pin {
+    /// Pick from a displayed simple path. Its price must be right, but the
+    /// path need not be optimal or the same one used for another pick.
+    fn pick(grid: &Grid, post: Post, path: &Path) -> Option<Self> {
+        if grid.cell(post.cell) != Some(Cell::Blocked) || !grid.is_walkable(path.start()) {
+            return None;
+        }
+        let mut cells = Vec::with_capacity(path.len());
+        cells.push(grid.index_of(path.start())?);
+        let mut price = 0usize;
+        let mut crossing = 0;
+        for pair in path.steps().windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let cell = grid.index_of(b)?;
+            price = price.checked_add(grid.traversal_cost_at_index(cell)?)?;
+            if a.x.abs_diff(b.x) + a.y.abs_diff(b.y) != 1 {
+                return None;
+            }
+            cells.push(cell);
+            // East minus west, on the upward ray from the post's NE corner.
+            if a.y < post.cell.y {
+                crossing += i64::from(b.x > post.cell.x) - i64::from(a.x > post.cell.x);
+            }
+        }
+        cells.sort_unstable();
+        let simple = cells.windows(2).all(|pair| pair[0] != pair[1]);
+        (simple && price == path.cost()).then_some(Self {
+            post,
+            start: path.start(),
+            goal: path.goal(),
+            crossing,
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Refusal {
+    DifferentTrip(usize),
+    Lost(usize),
+    NoRoute,
+    PriceOverflow,
+    NotAtBest {
+        price: usize,
+        pin: usize,
+        min: i64,
+        max: i64,
+    },
+    /// Each pin works alone. Along the corner chain, the sum of local upper
+    /// bounds on crossing changes is `limit`, below the requested to - from.
+    Conflict {
+        price: usize,
+        from: usize,
+        to: usize,
+        limit: i64,
+        chain: Vec<Point>,
+    },
+}
+
+struct Routes<'a> {
+    grid: &'a Grid,
+    start: Point,
+    goal: Point,
+    network: Result<Network, Refusal>,
+}
+
+impl<'a> Routes<'a> {
+    fn prepare(grid: &'a Grid, start: Point, goal: Point) -> Result<Self, GridSearchError> {
+        validate_request(grid, SearchRequest::new(start, goal))?;
+        Ok(Self {
+            grid,
+            start,
+            goal,
+            network: Network::build(grid, start, goal),
+        })
+    }
+
+    /// Supply None for missing or ambiguous keys. The first failed binding
+    /// precedes disconnection, which precedes single and then pair failures.
+    fn route(&self, pins: &[Pin], live: impl Fn(u64) -> Option<Post>) -> Result<Path, Refusal> {
+        for (i, pin) in pins.iter().enumerate() {
+            if (pin.start, pin.goal) != (self.start, self.goal) {
+                return Err(Refusal::DifferentTrip(i));
+            }
+            if live(pin.post.key) != Some(pin.post)
+                || self.grid.cell(pin.post.cell) != Some(Cell::Blocked)
+            {
+                return Err(Refusal::Lost(i));
+            }
+        }
+        let net = self.network.as_ref().map_err(Clone::clone)?;
+        let potential = net.solve(pins)?;
+        let mut steps = Vec::with_capacity(net.length);
+        steps.push(self.start);
+        let mut a = self.start;
+        let (stride, mut nw) = (net.dual.stride, net.dual.corner(a));
+        while a != self.goal {
+            // A tight edge is used iff its upper bound is attained.
+            let used = |l: usize, dir: usize| {
+                let (r, cost) = net.dual.edge(l, dir);
+                net.dual.masks[l] & (TIED << dir) != 0 && potential[r] - potential[l] == cost
+            };
+            if used(nw + 1, 1) {
+                a.x += 1;
+                nw += 1;
+            } else if used(nw + stride + 1, 2) {
+                a.y += 1;
+                nw += stride;
+            } else if used(nw + stride, 3) {
+                a.x -= 1;
+                nw -= 1;
+            } else {
+                assert!(used(nw, 0), "unit flow on a DAG has a unique continuation");
+                a.y -= 1;
+                nw -= stride;
+            }
+            steps.push(a);
+        }
+        Ok(Path::from_steps_with_cost(steps, net.price).unwrap())
+    }
+}
+
+/// Search marks in a window that grows with the search, so a board pays for
+/// what the start can reach within the price, not for its padding. A mark is
+/// zero until its cell is offered a price. The stage identifies offers from
+/// the current settled price. Bits 0 to 3 name the neighbors to the S, W, N
+/// and E that tied for the cheapest offer.
+struct Window {
+    low: Point,
+    /// Exclusive.
+    high: Point,
+    marks: Vec<usize>,
+}
+
+/// A cheapest route passes through the cell.
+const ON_ROUTE: usize = 16;
+const STAGE: usize = 32;
+
+impl Window {
+    /// Only offers from the same price can tie. Between prices we can retire
+    /// all old tags to STAGE (also used by the start) before reusing any tag.
+    fn next_stage(&mut self, stage: usize) -> usize {
+        stage.checked_add(STAGE).unwrap_or_else(|| {
+            for mark in &mut self.marks {
+                if *mark != 0 {
+                    *mark = STAGE | (*mark & (STAGE - 1));
+                }
+            }
+            2 * STAGE
+        })
+    }
+
+    fn width(&self) -> usize {
+        self.high.x - self.low.x
+    }
+
+    fn slot(&self, p: Point) -> usize {
+        (p.y - self.low.y) * self.width() + p.x - self.low.x
+    }
+
+    /// Make room for every neighbor of `p`, doubling the sides that lack it.
+    fn surround(&mut self, grid: &Grid, p: Point) {
+        let (width, height) = (self.width(), self.high.y - self.low.y);
+        let (mut low, mut high) = (self.low, self.high);
+        if p.x == low.x {
+            low.x = low.x.saturating_sub(width);
+        }
+        if p.y == low.y {
+            low.y = low.y.saturating_sub(height);
+        }
+        if p.x + 1 == high.x {
+            high.x = (high.x + width).min(grid.width());
+        }
+        if p.y + 1 == high.y {
+            high.y = (high.y + height).min(grid.height());
+        }
+        if (low, high) == (self.low, self.high) {
+            return;
+        }
+        let stride = high.x - low.x;
+        let mut marks = vec![0; stride * (high.y - low.y)];
+        let first = (self.low.y - low.y) * stride + self.low.x - low.x;
+        for (old, new) in self
+            .marks
+            .chunks_exact(width)
+            .zip(marks[first..].chunks_mut(stride))
+        {
+            new[..width].copy_from_slice(old);
+        }
+        *self = Self { low, high, marks };
+    }
+}
+
+/// Lattice of grid corners around the cells on cheapest routes. No such route
+/// crosses the rim or anything beyond it, so all of that is exterior. No face
+/// IDs: crossing any absent edge imposes equality, including across blocked
+/// cells. Directions are E, S, W, N. Bit d means cost 1, otherwise 0. Bit d + 4
+/// marks a tied step.
+struct Dual {
+    low: Point,
+    stride: usize,
+    masks: Vec<u8>,
+}
+
+const TIED: u8 = 16;
+
+impl Dual {
+    /// The nearest corner of the lattice. All corners past a side share its
+    /// potential and, below the last row, its reference crossings.
+    fn corner(&self, p: Point) -> usize {
+        let last = Point::new(self.stride - 1, self.masks.len() / self.stride - 1);
+        p.y.saturating_sub(self.low.y).min(last.y) * self.stride
+            + p.x.saturating_sub(self.low.x).min(last.x)
+    }
+
+    fn steps(&self) -> [usize; 4] {
+        [1, self.stride, usize::MAX, self.stride.wrapping_neg()]
+    }
+
+    fn edge(&self, i: usize, dir: usize) -> (usize, i32) {
+        let bit = (self.masks[i] >> dir) & 1;
+        (i.wrapping_add(self.steps()[dir]), i32::from(bit))
+    }
+
+    // Upper bounds from the exterior; reversing gives negated lower bounds.
+    // Every rim corner starts at zero, which no offer improves.
+    fn distances(&self, reverse: bool) -> Vec<i32> {
+        let (n, stride) = (self.masks.len(), self.stride);
+        let mut distances = vec![0; n];
+        let mut rim = Vec::from_iter((0..stride).chain(n - stride..n));
+        for row in (stride..n - stride).step_by(stride) {
+            distances[row + 1..row + stride - 1].fill(i32::MAX);
+            rim.extend([row, row + stride - 1]);
+        }
+        self.spread(&mut distances, 0, rim, vec![], reverse);
+        distances
+    }
+
+    /// Lower `values` to the least seed plus distance from it. All of `near`
+    /// starts at `level`; the other seeds are ordered from last to first.
+    fn spread(
+        &self,
+        values: &mut [i32],
+        mut level: i32,
+        mut near: Vec<usize>,
+        mut seeds: Vec<(i32, usize)>,
+        reverse: bool,
+    ) {
+        let steps = self.steps();
+        let mut far = vec![];
+        loop {
+            while let Some((_, i)) = seeds.pop_if(|seed| seed.0 == level) {
+                near.push(i);
+            }
+            while let Some(i) = near.pop() {
+                if values[i] < level {
+                    continue;
+                }
+                for (dir, step) in steps.into_iter().enumerate() {
+                    let j = i.wrapping_add(step);
+                    let Some(known) = values.get_mut(j) else {
+                        continue;
+                    };
+                    let bits = if reverse {
+                        self.masks[j] >> (dir ^ 2)
+                    } else {
+                        self.masks[i] >> dir
+                    };
+                    let value = level + i32::from(bits & 1);
+                    if value < *known {
+                        *known = value;
+                        if value == level { &mut near } else { &mut far }.push(j);
+                    }
+                }
+            }
+            std::mem::swap(&mut near, &mut far);
+            level = if near.is_empty() {
+                match seeds.last() {
+                    Some(seed) => seed.0,
+                    None => break,
+                }
+            } else {
+                level + 1
+            };
+        }
+    }
+}
+
+struct Network {
+    price: usize,
+    /// Cells on the reference path. Other cheapest paths are often as long.
+    length: usize,
+    dual: Dual,
+    // A net crossing of k takes k nested turns around the corner, so more than
+    // k * k cells. No board in memory gets near i32::MAX.
+    reference: Vec<i32>,
+    upper: Vec<i32>,
+    to_zero: Vec<i32>,
+}
+
+impl Network {
+    fn build(grid: &Grid, start: Point, goal: Point) -> Result<Self, Refusal> {
+        let mut window = Window {
+            low: Point::new(
+                start.x.min(goal.x).saturating_sub(2),
+                start.y.min(goal.y).saturating_sub(2),
+            ),
+            high: Point::new(
+                (start.x.max(goal.x) + 3).min(grid.width()),
+                (start.y.max(goal.y) + 3).min(grid.height()),
+            ),
+            marks: vec![],
+        };
+        window.marks = vec![0; window.width() * (window.high.y - window.low.y)];
+        let from = window.slot(start);
+        window.marks[from] = STAGE;
+        let s = grid.index_of(start).unwrap();
+        let t = grid.index_of(goal).unwrap();
+        // Positive destination tolls: the first settled neighbor gives the
+        // final price. Keep *every* tied arc, even if it is off the goal DAG.
+        // Offers through toll one arrive in price order and need no heap.
+        let mut line = VecDeque::from([(0usize, s)]);
+        let mut heap = BinaryHeap::<Reverse<(usize, usize)>>::new();
+        // Prices past usize::MAX only tell overflow from disconnection.
+        let mut beyond = vec![];
+        let mut best = (start == goal).then_some(0);
+        let (mut stage, mut settled) = (2 * STAGE, 0);
+        let price = loop {
+            let next = match (line.front(), heap.peek()) {
+                (Some(a), Some(Reverse(b))) if a.0 <= b.0 => line.pop_front(),
+                (_, Some(_)) => heap.pop().map(|Reverse(b)| b),
+                _ => line.pop_front(),
+            };
+            if let Some(best) = best {
+                match next {
+                    // Ties with the goal's price settle up to its cell index.
+                    Some(next) if next < (best, t) => {}
+                    Some((price, _)) if price == best => continue,
+                    _ => break best,
+                }
+            }
+            let Some((price, u)) = next.or_else(|| Some((usize::MAX, beyond.pop()?))) else {
+                return Err(Refusal::NoRoute);
+            };
+            if u == t {
+                return Err(Refusal::PriceOverflow);
+            }
+            if price != settled {
+                settled = price;
+                stage = window.next_stage(stage);
+            }
+            let a = grid.point_from_index(u);
+            window.surround(grid, a);
+            let (slot, width) = (window.slot(a), window.width());
+            grid.for_each_neighbor4(a, |b, v| {
+                // The step arrives from the N, S, W or E of b.
+                let (slot, tie) = if a.y < b.y {
+                    (slot + width, 4)
+                } else if a.y > b.y {
+                    (slot - width, 1)
+                } else if a.x < b.x {
+                    (slot + 1, 2)
+                } else {
+                    (slot - 1, 8)
+                };
+                let mark = &mut window.marks[slot];
+                if *mark == 0 {
+                    *mark = stage;
+                    match price.checked_add(grid.traversal_costs()[v]) {
+                        Some(offer) => {
+                            if v == t {
+                                best = Some(offer);
+                            }
+                            if offer - price == 1 {
+                                line.push_back((offer, v));
+                            } else {
+                                heap.push(Reverse((offer, v)));
+                            }
+                        }
+                        None => beyond.push(v),
+                    }
+                }
+                if *mark & !(STAGE - 1) == stage {
+                    *mark |= tie;
+                }
+            });
+        };
+        drop((line, heap, beyond));
+        // The box of cells on some cheapest route.
+        let width = window.width();
+        let behind = [width, usize::MAX, width.wrapping_neg(), 1];
+        let from = window.slot(start);
+        let first = window.slot(goal);
+        window.marks[first] |= ON_ROUTE;
+        let (mut low, mut high) = (goal, goal);
+        let mut todo = vec![first];
+        while let Some(i) = todo.pop() {
+            let p = Point::new(window.low.x + i % width, window.low.y + i / width);
+            low = Point::new(low.x.min(p.x), low.y.min(p.y));
+            high = Point::new(high.x.max(p.x), high.y.max(p.y));
+            for (d, step) in behind.into_iter().enumerate() {
+                let j = i.wrapping_add(step);
+                if window.marks[i] & (1 << d) != 0 && window.marks[j] & ON_ROUTE == 0 {
+                    window.marks[j] |= ON_ROUTE;
+                    todo.push(j);
+                }
+            }
+        }
+        drop(todo);
+        // Each tied step crosses from its left corner to its right corner.
+        let stride = high.x - low.x + 2;
+        let n = stride * (high.y - low.y + 2);
+        let mut dual = Dual {
+            low,
+            stride,
+            masks: vec![0; n],
+        };
+        let lefts = [stride, 0, 1, stride + 1];
+        for y in low.y..=high.y {
+            let row = window.slot(Point::new(low.x, y));
+            let corner = (y - low.y) * stride;
+            for x in 0..stride - 1 {
+                let mark = window.marks[row + x];
+                for (d, l) in lefts.into_iter().enumerate() {
+                    dual.masks[corner + x + l] |= (((mark >> d) & 1) as u8 * (TIED | 1)) << d;
+                }
+            }
+        }
+        let (mut reference, mut length) = (vec![0; n], 1);
+        // Follow one tight path R back. On each forward arc e the selected
+        // flow is R(e) + f(right) - f(left). Its upper bound is 1 - R(e),
+        // its reverse bound R(e). Both bounds are zero off the support.
+        let mut v = first;
+        let mut nw = dual.corner(goal);
+        while v != from {
+            let mark = window.marks[v];
+            let d = [0, 2, 3, 1]
+                .into_iter()
+                .find(|d| mark & (1 << d) != 0)
+                .unwrap();
+            let l = nw + lefts[d];
+            let (r, _) = dual.edge(l, d);
+            dual.masks[l] &= !(1 << d);
+            dual.masks[r] |= 1 << (d ^ 2);
+            if d % 2 == 1 {
+                reference[l.max(r)] = if d == 1 { 1 } else { -1 };
+            }
+            length += 1;
+            v = v.wrapping_add(behind[d]);
+            nw = nw.wrapping_add([stride, usize::MAX, stride.wrapping_neg(), 1][d]);
+        }
+        // Integrate a path down each column to translate post crossings.
+        let integrate = |crossings: &mut [i32]| {
+            for i in stride..n {
+                crossings[i] += crossings[i - stride];
+            }
+        };
+        integrate(&mut reference);
+        // The heading, E, S, W or N, that enters a cell from the exterior.
+        let enter = |p: Point| {
+            [p.x == low.x, p.y == low.y, p.x == high.x, p.y == high.y]
+                .iter()
+                .position(|&rim| rim)
+        };
+        let (upper, to_zero) = if let (Some(from_rim), Some(_)) = (enter(start), enter(goal)) {
+            // Every path then cuts the lattice in two. Another can only leave
+            // it to the left and rejoin after raising all corners between, so
+            // the path that keeps left has every upper bound at once, and the
+            // one that keeps right every lower bound.
+            let keep = |turns: [usize; 3]| {
+                let mut crossings = vec![0; n];
+                let (mut v, mut nw, mut heading) = (from, dual.corner(start), from_rim);
+                while v != first {
+                    (heading, v) = turns
+                        .into_iter()
+                        .map(|turn| (heading + turn) % 4)
+                        .map(|h| (h, v.wrapping_sub(behind[(h + 1) % 4])))
+                        .find(|&(h, next)| {
+                            let tie = ON_ROUTE | 1 << ((h + 1) % 4);
+                            window.marks.get(next).is_some_and(|m| m & tie == tie)
+                        })
+                        .unwrap();
+                    match heading {
+                        0 => crossings[nw + stride + 1] = 1,
+                        2 => crossings[nw + stride] = -1,
+                        _ => {}
+                    }
+                    nw = dual.edge(nw, heading).0;
+                }
+                integrate(&mut crossings);
+                crossings
+            };
+            let (mut upper, mut to_zero) = (keep([3, 0, 1]), keep([1, 0, 3]));
+            for (i, r) in reference.iter().enumerate() {
+                upper[i] -= r;
+                to_zero[i] = r - to_zero[i];
+            }
+            (upper, to_zero)
+        } else {
+            (dual.distances(false), dual.distances(true))
+        };
+        Ok(Self {
+            price,
+            length,
+            upper,
+            to_zero,
+            reference,
+            dual,
+        })
+    }
+
+    fn solve(&self, pins: &[Pin]) -> Result<Cow<'_, [i32]>, Refusal> {
+        let corner = |p: &Pin| {
+            let Point { x, y } = p.post.cell;
+            self.dual.corner(Point::new(x + 1, y))
+        };
+        let mut values = Cow::Borrowed(&self.upper[..]);
+        let mut seeds = vec![];
+        for (pin, p) in pins.iter().enumerate() {
+            let i = corner(p);
+            let [reference, to_zero, upper] =
+                [&self.reference, &self.to_zero, &self.upper].map(|v| i64::from(v[i]));
+            let value = p.crossing - reference;
+            if value < -to_zero || value > upper {
+                return Err(Refusal::NotAtBest {
+                    price: self.price,
+                    pin,
+                    min: reference - to_zero,
+                    max: reference + upper,
+                });
+            }
+            let value = value as i32;
+            if value < values[i] {
+                values.to_mut()[i] = value;
+                seeds.push((value, i));
+            }
+        }
+        if seeds.is_empty() {
+            return Ok(values);
+        }
+        // Greatest feasible extension: min over the exterior and each pin
+        // of seed + directed distance. The exterior stays at zero, so no offer
+        // leaves the lattice.
+        seeds.sort_unstable_by(|a, b| b.cmp(a));
+        let first = seeds[seeds.len() - 1].0;
+        self.dual
+            .spread(values.to_mut(), first, vec![], seeds.clone(), false);
+        let crossing = |i: usize| i64::from(values[i] + self.reference[i]);
+        for (to, p) in pins.iter().enumerate() {
+            let actual = crossing(corner(p));
+            if actual < p.crossing {
+                let chain = self.chain(&values, seeds, corner(p));
+                // Singleton checks exclude the exterior as a cause. The
+                // source may even be the same corner with a different lock.
+                let from = pins
+                    .iter()
+                    .position(|q| corner(q) == chain[0] && q.crossing == crossing(chain[0]))
+                    .unwrap();
+                let Dual { low, stride, .. } = self.dual;
+                return Err(Refusal::Conflict {
+                    price: self.price,
+                    from,
+                    to,
+                    limit: actual - pins[from].crossing,
+                    chain: chain
+                        .into_iter()
+                        .map(|i| Point::new(low.x + i % stride, low.y + i / stride))
+                        .collect(),
+                });
+            }
+        }
+        Ok(values)
+    }
+
+    /// Corners from the pin that caps `to`. Each is reached from the first
+    /// corner that attains its value, in order of value and then position.
+    /// Corners still at their upper bound owe nothing to a pin.
+    fn chain(&self, values: &[i32], mut seeds: Vec<(i32, usize)>, to: usize) -> Vec<usize> {
+        let mut parent = vec![UNREACHED; values.len()];
+        seeds.retain(|&(value, i)| value == values[i]);
+        for &(_, i) in &seeds {
+            parent[i] = SEED;
+        }
+        let (mut near, mut far, mut level) = (BinaryHeap::new(), vec![], 0);
+        while parent[to] == UNREACHED {
+            let Some(Reverse(i)) = near.pop() else {
+                level = if far.is_empty() {
+                    seeds[seeds.len() - 1].0
+                } else {
+                    level + 1
+                };
+                near = std::mem::take(&mut far).into();
+                while let Some((_, i)) = seeds.pop_if(|seed| seed.0 == level) {
+                    near.push(Reverse(i));
+                }
+                continue;
+            };
+            for dir in 0..4 {
+                let (j, cost) = self.dual.edge(i, dir);
+                let lowered = values[j] < self.upper[j];
+                if lowered && level + cost == values[j] && parent[j] == UNREACHED {
+                    parent[j] = dir as u8;
+                    if cost == 0 {
+                        near.push(Reverse(j));
+                    } else {
+                        far.push(Reverse(j));
+                    }
+                }
+            }
+        }
+        let mut chain = vec![to];
+        let mut i = to;
+        while parent[i] != SEED {
+            i = self.dual.edge(i, usize::from(parent[i] ^ 2)).0;
+            chain.push(i);
+        }
+        chain.reverse();
+        chain
+    }
+}
+
+// Otherwise the direction of the step from the parent.
+const SEED: u8 = 4;
+const UNREACHED: u8 = 5;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn display(start: Point, moves: &str, price: usize) -> Path {
+        let mut p = start;
+        let mut steps = vec![p];
+        for step in moves.bytes() {
+            match step {
+                b'R' => p.x += 1,
+                b'L' => p.x -= 1,
+                b'D' => p.y += 1,
+                b'U' => p.y -= 1,
+                _ => unreachable!(),
+            }
+            steps.push(p);
+        }
+        Path::from_steps_with_cost(steps, price).unwrap()
+    }
+
+    #[test]
+    fn signed_pins_can_conflict_only_at_the_new_best_price() {
+        let mut grid = Grid::try_from_rows(["...3.", ".#.#.", ".3..."]).unwrap();
+        let s = Point::new(4, 1);
+        let t = Point::new(0, 1);
+        let posts = [1, 3].map(|x| Post {
+            key: x as u64,
+            generation: 8,
+            cell: Point::new(x, 1),
+        });
+        let live = |k| posts.iter().copied().find(|p| p.key == k);
+        let picked = display(s, "DLLUULLD", 8);
+        let locks = posts.map(|p| Pin::pick(&grid, p, &picked).unwrap());
+        assert_eq!(locks.map(|p| p.crossing), [-1, 0]);
+        assert_eq!(
+            Routes::prepare(&grid, s, t).unwrap().route(&locks, live),
+            Ok(picked)
+        );
+
+        // The mixed walk now costs 9. Both straight alternatives still cost 8.
+        grid.set_traversal_cost(Point::new(2, 1), 2).unwrap();
+        let preview = Routes::prepare(&grid, s, t).unwrap();
+        for (pin, moves) in locks.into_iter().zip(["ULLLLD", "DLLLLU"]) {
+            assert_eq!(preview.route(&[pin], live), Ok(display(s, moves, 8)));
+        }
+        assert!(matches!(
+            preview.route(&locks, live),
+            Err(Refusal::Conflict {
+                price: 8,
+                from: 0,
+                to: 1,
+                limit: 0,
+                chain,
+            }) if chain.first() == Some(&Point::new(2, 1)) && chain.last() == Some(&Point::new(4, 1))
+        ));
+
+        grid.set_traversal_cost(Point::new(3, 0), 1).unwrap();
+        assert_eq!(
+            Routes::prepare(&grid, s, t).unwrap().route(&locks, live),
+            Err(Refusal::NotAtBest {
+                price: 6,
+                pin: 1,
+                min: -1,
+                max: -1,
+            })
+        );
+    }
+
+    #[test]
+    fn padding_only_shifts_answers() {
+        let small = Grid::try_from_rows(["...3.", ".#.#.", ".3..."]).unwrap();
+        let shift = |p: Point| Point::new(p.x + 7, p.y + 6);
+        let mut big = Grid::builder(19, 15)
+            .blocked((0..19 * 15).map(|i| (i % 19, i / 19)))
+            .build()
+            .unwrap();
+        for p in (0..15).map(|i| Point::new(i % 5, i / 5)) {
+            if let Some(toll) = small.traversal_cost(p) {
+                big.set_cell(shift(p), Cell::Open).unwrap();
+                big.set_traversal_cost(shift(p), toll).unwrap();
+            }
+        }
+        let s = shift(Point::new(4, 1));
+        let t = shift(Point::new(0, 1));
+        let picked = display(s, "DLLUULLD", 8);
+        // Two real choices, then posts below, above and past either side.
+        let cells = [(8, 7), (10, 7), (9, 13), (9, 1), (2, 7), (16, 7), (6, 14)];
+        let posts = cells.map(|(x, y)| Post {
+            key: x as u64 * 100 + y as u64,
+            generation: 1,
+            cell: Point::new(x, y),
+        });
+        let live = |k| posts.iter().copied().find(|p| p.key == k);
+        let locks = posts.map(|p| Pin::pick(&big, p, &picked).unwrap());
+        assert_eq!(locks.map(|p| p.crossing), [-1, 0, -1, 0, 0, 0, 0]);
+        let routes = Routes::prepare(&big, s, t).unwrap();
+        assert_eq!(routes.route(&locks, live), Ok(picked));
+        for (pin, lock) in locks.iter().enumerate().skip(2) {
+            let mut turned = locks;
+            turned[pin].crossing += 1;
+            assert_eq!(
+                routes.route(&turned, live),
+                Err(Refusal::NotAtBest {
+                    price: 8,
+                    pin,
+                    min: lock.crossing,
+                    max: lock.crossing,
+                })
+            );
+        }
+        big.set_traversal_cost(shift(Point::new(2, 1)), 2).unwrap();
+        let chain = [(2, 1), (3, 1), (4, 1)].map(|(x, y)| shift(Point::new(x, y)));
+        assert_eq!(
+            Routes::prepare(&big, s, t).unwrap().route(&locks, live),
+            Err(Refusal::Conflict {
+                price: 8,
+                from: 0,
+                to: 1,
+                limit: 0,
+                chain: chain.to_vec(),
+            })
+        );
+    }
+
+    #[test]
+    fn a_start_among_its_routes_keeps_both_ways_round() {
+        let grid = Grid::try_from_rows([".....", ".#.#.", ".###.", "....."]).unwrap();
+        let s = Point::new(2, 1);
+        let t = Point::new(2, 3);
+        let posts = [(1, 1), (2, 2)].map(|(x, y)| Post {
+            key: x as u64,
+            generation: 0,
+            cell: Point::new(x, y),
+        });
+        let live = |k| posts.iter().copied().find(|p| p.key == k);
+        let routes = Routes::prepare(&grid, s, t).unwrap();
+        let ways = ["ULLDDDRR", "URRDDDLL"].map(|moves| display(s, moves, 8));
+        let [left, right] = ways.map(|way| {
+            let locks = posts.map(|p| Pin::pick(&grid, p, &way).unwrap());
+            assert_eq!(routes.route(&locks, live), Ok(way));
+            locks
+        });
+        assert!(matches!(
+            routes.route(&[left[0], right[1]], live),
+            Err(Refusal::Conflict {
+                price: 8,
+                from: 0,
+                to: 1,
+                limit: 1,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn a_conflict_names_the_same_chain_among_equals() {
+        let grid = Grid::try_from_rows([".....#", ".#.#..", ".#....", "..#...", "......"]).unwrap();
+        let s = Point::new(0, 1);
+        let t = Point::new(4, 3);
+        let posts = [(3, 1), (2, 3)].map(|(x, y)| Post {
+            key: x as u64,
+            generation: 0,
+            cell: Point::new(x, y),
+        });
+        let live = |k| posts.iter().copied().find(|p| p.key == k);
+        let above = Pin::pick(&grid, posts[0], &display(s, "URRRRDDD", 8)).unwrap();
+        let below = Pin::pick(&grid, posts[1], &display(s, "DDDRRRRU", 8)).unwrap();
+        // Going west around (2, 2) and (2, 1) is as tight but was never named.
+        let chain = [(3, 3), (3, 2), (3, 1), (4, 1)].map(|(x, y)| Point::new(x, y));
+        assert_eq!(
+            Routes::prepare(&grid, s, t)
+                .unwrap()
+                .route(&[above, below], live),
+            Err(Refusal::Conflict {
+                price: 8,
+                from: 1,
+                to: 0,
+                limit: 0,
+                chain: chain.to_vec(),
+            })
+        );
+    }
+
+    #[test]
+    fn no_silent_rebinding_or_bad_picks() {
+        let mut grid = Grid::try_from_rows(["...", ".#.", "..."]).unwrap();
+        let s = Point::new(0, 1);
+        let t = Point::new(2, 1);
+        let post = Post {
+            key: 2,
+            generation: 4,
+            cell: Point::new(1, 1),
+        };
+        let pin = Pin::pick(&grid, post, &display(s, "URRD", 4)).unwrap();
+        for path in [
+            display(s, "URRD", 5),
+            display(s, "UDDRRU", 6),
+            display(s, "RR", 2),
+            Path::from_steps(vec![s, s, t]).unwrap(),
+        ] {
+            assert!(Pin::pick(&grid, post, &path).is_none());
+        }
+        let routes = Routes::prepare(&grid, s, t).unwrap();
+        for absent in [
+            None,
+            Some(Post {
+                cell: Point::new(1, 0),
+                ..post
+            }),
+            Some(Post { key: 3, ..post }),
+        ] {
+            assert_eq!(routes.route(&[pin], |_| absent), Err(Refusal::Lost(0)));
+        }
+        assert_eq!(
+            Routes::prepare(&grid, t, s)
+                .unwrap()
+                .route(&[pin], |_| Some(post)),
+            Err(Refusal::DifferentTrip(0))
+        );
+        assert!(matches!(
+            Routes::prepare(&grid, post.cell, post.cell),
+            Err(GridSearchError::InvalidStart { .. })
+        ));
+        assert!(matches!(
+            Routes::prepare(&grid, s, post.cell),
+            Err(GridSearchError::InvalidGoal { .. })
+        ));
+        for y in [0, 2] {
+            grid.set_cell(Point::new(1, y), Cell::Blocked).unwrap();
+        }
+        let cut = Routes::prepare(&grid, s, t).unwrap();
+        assert_eq!(cut.route(&[pin], |_| Some(post)), Err(Refusal::NoRoute));
+        let replacement = Post {
+            generation: 5,
+            ..post
+        };
+        assert_eq!(
+            cut.route(&[pin], |_| Some(replacement)),
+            Err(Refusal::Lost(0))
+        );
+        grid.set_cell(post.cell, Cell::Open).unwrap();
+        assert_eq!(
+            Routes::prepare(&grid, s, t)
+                .unwrap()
+                .route(&[pin], |_| Some(post)),
+            Err(Refusal::Lost(0))
+        );
+    }
+
+    #[test]
+    fn stage_reuse_preserves_ties_without_reopening_old_offers() {
+        let last = usize::MAX & !(STAGE - 1);
+        let mut window = Window {
+            low: Point::new(0, 0),
+            high: Point::new(4, 1),
+            marks: vec![STAGE, (2 * STAGE) | 5, last | 10, 0],
+        };
+        assert_eq!(window.next_stage(last - STAGE), last);
+        assert_eq!(window.next_stage(last), 2 * STAGE);
+        assert_eq!(window.marks, [STAGE, STAGE | 5, STAGE | 10, 0]);
+    }
+
+    #[test]
+    fn price_boundary_is_not_disconnection() {
+        let s = Point::new(0, 0);
+        let m = Point::new(1, 0);
+        let t = Point::new(2, 0);
+        let mut grid = Grid::builder(3, 1)
+            .costs([(s, usize::MAX), (m, usize::MAX)])
+            .build()
+            .unwrap();
+        let query = |g: &Grid, goal| Routes::prepare(g, s, goal).unwrap().route(&[], |_| None);
+        assert_eq!(query(&grid, s), Ok(display(s, "", 0)));
+        assert_eq!(query(&grid, m), Ok(display(s, "R", usize::MAX)));
+        assert_eq!(query(&grid, t), Err(Refusal::PriceOverflow));
+        grid.set_cell(m, Cell::Blocked).unwrap();
+        assert_eq!(query(&grid, t), Err(Refusal::NoRoute));
+    }
+}
