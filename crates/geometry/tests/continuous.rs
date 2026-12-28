@@ -21,9 +21,15 @@ fn rectangle(x: f64, y: f64, width: f64, height: f64) -> Polygon {
     ])
 }
 
-fn check_directions(scene: &PolygonScene, end: Point2, direct: [bool; 2]) {
-    let origin = Point2::new(0., 0.);
-    for ((start, goal), clear) in [(origin, end), (end, origin)].into_iter().zip(direct) {
+enum Route {
+    Direct,
+    Detour,
+    NoPath,
+}
+
+fn check_directions(scene: &PolygonScene, origin: Point2, end: Point2, expected: Route) {
+    let clear = matches!(expected, Route::Direct);
+    for (start, goal) in [(origin, end), (end, origin)] {
         let request = PolygonSearchRequest::new(start, goal);
         scene.validate(request).unwrap();
         assert_eq!(scene.segment_is_walkable(start, goal), clear);
@@ -34,7 +40,14 @@ fn check_directions(scene: &PolygonScene, end: Point2, direct: [bool; 2]) {
             ("fracture", TopologicalFractureSearch.search(scene, request)),
         ] {
             let result = result.unwrap();
-            let path = result.path().expect("a detour exists");
+            if matches!(expected, Route::NoPath) {
+                assert!(
+                    matches!(result, SearchOutcome::NoPath { .. }),
+                    "{name}: {result:?}"
+                );
+                continue;
+            }
+            let path = result.path().expect("a route exists");
             assert_eq!((path.start(), path.goal()), (start, goal));
             assert_eq!(path.points().len() == 2, clear, "{name}: {path:?}");
             for leg in path.points().windows(2) {
@@ -94,9 +107,9 @@ fn a_clear_fracture_candidate_can_still_lose_at_an_aligned_corner() {
 }
 
 #[test]
-fn contacts_merge_across_rings_in_travel_order() {
+fn a_contact_from_another_ring_cannot_hide_a_crossing() {
     let p = Point2::new;
-    for (left, right, direct) in [(30., 110., [false, false]), (99.9, 200., [true, false])] {
+    for (left, right) in [(30., 110.), (99.9, 200.)] {
         let mut scene = PolygonScene {
             world_bounds: WorldBounds::new(p(-5., -10.), p(105., 10.)),
             obstacles: vec![
@@ -104,10 +117,10 @@ fn contacts_merge_across_rings_in_travel_order() {
                 rectangle(3. + left * 1e-9, -1., (right - left) * 1e-9, 2.),
             ],
         };
-        check_directions(&scene, p(100., 0.), direct);
+        check_directions(&scene, p(0., 0.), p(100., 0.), Route::Detour);
         for x in [15., 40., 70.] {
             scene.obstacles.push(rectangle(x, 4., 1., 1.));
-            check_directions(&scene, p(100., 0.), direct);
+            check_directions(&scene, p(0., 0.), p(100., 0.), Route::Detour);
         }
     }
 }
@@ -123,33 +136,34 @@ fn a_detour_must_check_the_last_leg_toward_the_goal() {
             rectangle(99., -1., 1., 1.),
         ],
     };
-    // The goal precedes the corner in the node array. Testing by node
-    // index would approve an illegal shortcut after the first bend.
-    assert!(scene.segment_is_walkable(p(0., 0.), p(100., 0.)));
+    // The shortcut through the strip is illegal even as a leg of a detour.
+    assert!(!scene.segment_is_walkable(p(0., 0.), p(100., 0.)));
     assert!(!scene.segment_is_walkable(p(100., 0.), p(0., 0.)));
-    check_directions(&scene, p(101., -0.25), [false; 2]);
+    check_directions(&scene, p(0., 0.), p(101., -0.25), Route::Detour);
 }
 
 #[test]
-fn a_sealed_contact_can_replace_the_last_parameter() {
+fn a_sealed_contact_blocks_even_when_merged_with_an_endpoint() {
     let p = Point2::new;
     let end = p(131_072., 0.);
     let mut scene = PolygonScene {
         world_bounds: WorldBounds::new(p(-1., 0.), p(131_073., 10.)),
         obstacles: vec![rectangle(end.x - 1. / 8192., 0., 1. / 16384., 1.)],
     };
-    check_directions(&scene, end, [false, true]);
+    check_directions(&scene, p(0., 0.), end, Route::Detour);
     scene
         .obstacles
         .extend([1., 4., 7., 10.].map(|x| rectangle(x, 4., 1., 1.)));
-    check_directions(&scene, end, [false, true]);
+    check_directions(&scene, p(0., 0.), end, Route::Detour);
+    scene.world_bounds.min.y = -1.;
+    check_directions(&scene, p(0., 0.), end, Route::Direct);
 }
 
 #[test]
-fn a_short_ray_can_sample_a_vertex_outside_its_box() {
+fn an_off_ray_vertex_cannot_hide_a_short_crossing() {
     let p = Point2::new;
     let d = 1. / 131_072.;
-    for (x, upper, clear) in [(-d, 3. * d / 8., false), (-55. * d / 64., d / 4., true)] {
+    for (x, upper) in [(-d, 3. * d / 8.), (-55. * d / 64., d / 4.)] {
         let mut scene = PolygonScene {
             world_bounds: WorldBounds::new(p(-2., -2.), p(2., 2.)),
             obstacles: vec![
@@ -161,13 +175,54 @@ fn a_short_ray_can_sample_a_vertex_outside_its_box() {
                 Polygon::new(vec![p(upper, 10. * d), p(-0.3, 1.), p(0.3, 1.)]),
             ],
         };
-        check_directions(&scene, p(d, 0.), [clear; 2]);
+        check_directions(&scene, p(0., 0.), p(d, 0.), Route::Detour);
         scene.obstacles.extend(
             [(-1.75, -1.75), (-1.75, 1.5), (1.5, 1.5)].map(|(a, b)| rectangle(a, b, 0.25, 0.25)),
         );
-        check_directions(&scene, p(d, 0.), [clear; 2]);
+        check_directions(&scene, p(0., 0.), p(d, 0.), Route::Detour);
         scene.world_bounds.max.x = 1e6;
-        check_directions(&scene, p(d, 0.), [clear; 2]);
+        check_directions(&scene, p(0., 0.), p(d, 0.), Route::Detour);
+    }
+}
+
+#[test]
+fn a_full_height_wall_still_separates_a_farther_goal() {
+    let p = Point2::new;
+    let scene = PolygonScene {
+        world_bounds: WorldBounds::new(p(-1., -1.), p(3., 1.)),
+        obstacles: vec![rectangle(0., -1., 2_f64.powi(-28), 2.)],
+    };
+    // Only the farther goal merges the two wall contacts.
+    for x in [1., 3.] {
+        check_directions(&scene, p(-1., 0.), p(x, 0.), Route::NoPath);
+    }
+}
+
+#[test]
+fn the_halo_of_a_short_seal_does_not_extend_the_wall() {
+    let p = Point2::new;
+    let scene = PolygonScene {
+        world_bounds: WorldBounds::new(p(-1., 0.), p(3., 1.)),
+        obstacles: vec![Polygon::new(vec![
+            p(0., 0.),
+            p(2_f64.powi(-28), 0.),
+            p(0.5, 0.125),
+            p(-0.5, 0.125),
+        ])],
+    };
+    check_directions(&scene, p(-1., 0.25), p(3., 0.25), Route::Direct);
+}
+
+#[test]
+fn touching_free_bands_allow_travel_but_a_one_ulp_gap_blocks_it() {
+    let p = Point2::new;
+    // Both cuts round to the same travel parameter even when a gap exists.
+    for (width, expected) in [(2e-9, Route::Direct), (2e-9_f64.next_up(), Route::Detour)] {
+        let scene = PolygonScene {
+            world_bounds: WorldBounds::new(p(-2., -1.), p(2., 2.)),
+            obstacles: vec![rectangle(0., 0., width, 1.)],
+        };
+        check_directions(&scene, p(-1., 0.5), p(1., 0.5), expected);
     }
 }
 

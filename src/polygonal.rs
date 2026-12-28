@@ -14,8 +14,12 @@
 //! - [`PolygonScene::is_walkable`]: a point is inside world bounds and not strictly
 //!   inside any obstacle interior. Obstacle boundary points (non-sealed) count
 //!   as free space.
-//! - [`PolygonScene::segment_is_walkable`]: every sample of the open segment
-//!   (endpoints, edge intersections, interval midpoints) must be traversable.
+//! - [`PolygonScene::segment_is_walkable`]: endpoints, contacts merged in travel
+//!   order and interval midpoints must be traversable. Even if sampling passes,
+//!   a physical touch of a finite sealed edge blocks travel, as does a positive
+//!   interval inside one obstacle outside its own free-edge tolerance bands
+//!   with points outside that uncovered interior on both sides. These extra
+//!   checks use the exact stored coordinates; they do not change endpoint tests.
 //! - **Sealed edges**: obstacle edges that lie on the world boundary are
 //!   non-traversable. Endpoints on sealed edges fail
 //!   [`PolygonScene::validate`] / `validate_source` / `validate_goal` even when

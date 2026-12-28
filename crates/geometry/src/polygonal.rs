@@ -15,9 +15,12 @@
 //! legality rule for online solvers and prepared maps. This module owns runtime
 //! geometry only; embedded public packs are a facade concern.
 //!
-//! One interval walk over the merged contacts of all obstacles defines segment
-//! legality. Contacts within tolerance merge in travel order, so reversing a
-//! near-grazing segment can change the answer.
+//! Segment legality requires a directed walk over the merged contacts of all
+//! obstacles. Reversing a near-graze can still change the answer. A merge
+//! cannot excuse physical contact with a sealed edge or a crossing of an
+//! obstacle's uncovered interior; see [`PolygonScene::segment_is_walkable`].
+
+mod crossing;
 
 use crate::spatial::{BoundsTree, ring_bounds};
 
@@ -359,11 +362,18 @@ impl PolygonScene {
 
     /// Whether the entire segment is traversable, including both endpoints.
     ///
-    /// Unlike [`Self::is_walkable`], this rejects contact with a sealed edge,
-    /// even at a single vertex. Obstacle edges split the segment into intervals;
-    /// both the interval midpoints and the contacts must be traversable.
+    /// Endpoints, merged contacts and interval midpoints must be traversable.
     /// Check in travel order: near-coincident contacts can merge differently
-    /// when checked in reverse.
+    /// in reverse. Passing those checks is necessary but not sufficient.
+    ///
+    /// On finite valid scenes, even a single physical touch of a closed sealed
+    /// edge blocks travel. So does a positive interval strictly inside a ring
+    /// outside its own free-edge bands, bracketed on both sides by points not
+    /// in that uncovered interior (possibly the endpoints). For these extra
+    /// checks the stored coordinates are exact. A free edge covers points with
+    /// absolute cross product at most `1e-9` and dot product from `-1e-9` to
+    /// squared edge length plus `1e-9`, inclusive. Endpoint validation retains
+    /// its rounded comparisons.
     #[must_use]
     pub fn segment_is_walkable(&self, start: Point2, end: Point2) -> bool {
         self.segment_is_walkable_with_scratch(start, end, &mut Vec::new())
@@ -411,6 +421,27 @@ impl PolygonScene {
     ) -> bool {
         self.segment_samples(start, end, scratch, index)
             .all(|point| self.point_is_traversable_with(point, index))
+            && self
+                .first_crossing(start, end, index, self.obstacles.len())
+                .is_none()
+    }
+
+    // TFS already has a sampled blocker. Only an earlier ring can change it.
+    pub(crate) fn first_crossing(
+        &self,
+        start: Point2,
+        end: Point2,
+        index: Option<&BoundsTree>,
+        before: usize,
+    ) -> Option<usize> {
+        let blocks = |i: usize| self.obstacles[i].vetoes_segment(start, end, self.world_bounds);
+        if let Some(tree) = index {
+            tree.overlapping_segment(start, end, EPSILON)
+                .filter(|&i| i < before && blocks(i))
+                .min()
+        } else {
+            (0..before.min(self.obstacles.len())).find(|&i| blocks(i))
+        }
     }
 
     // Every ring contributes to the same merge. Even a vertex just outside

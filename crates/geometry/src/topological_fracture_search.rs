@@ -524,11 +524,13 @@ fn segment_interior_collision(
         } else if let Some(i) = scene.blocking_obstacle(point, index) {
             status = status.min(i as u32);
             if status == 0 {
-                break;
+                return status;
             }
         }
     }
-    status
+    scene
+        .first_crossing(start, end, index, status as usize)
+        .map_or(status, |i| i as u32)
 }
 
 #[inline]
@@ -721,6 +723,7 @@ fn segment_collides_obstacle(
             .scene
             .segment_samples(start, end, &mut ctx.parameters, ctx.index.as_ref())
             .any(blocks)
+        || obstacle.vetoes_segment(start, end, ctx.scene.world_bounds)
 }
 
 fn polyline_length(path: &[Point2]) -> f64 {
