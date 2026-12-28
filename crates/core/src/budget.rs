@@ -117,9 +117,12 @@ pub struct BudgetWatch {
 
 impl BudgetWatch {
     /// Captures the wall-clock deadline for `budget` (if any).
+    /// A deadline beyond the platform's `Instant` range cannot be reached.
     #[must_use]
     pub fn start(budget: SearchBudget) -> Self {
-        let deadline = budget.max_duration.map(|limit| Instant::now() + limit);
+        let deadline = budget
+            .max_duration
+            .and_then(|limit| Instant::now().checked_add(limit));
         Self { budget, deadline }
     }
 
@@ -185,6 +188,26 @@ mod tests {
             Err(BudgetExhausted::Expansions {
                 limit: 3,
                 expansions: 3
+            })
+        );
+    }
+
+    #[test]
+    fn maximum_duration_preserves_the_budget_and_expansion_limit() {
+        let budget = SearchBudget::max_duration(Duration::MAX);
+        let watch = BudgetWatch::start(budget);
+        assert_eq!(watch.budget(), budget);
+        assert!(watch.has_limits());
+        assert!(!watch.is_unlimited());
+        assert_eq!(watch.check(usize::MAX), Ok(()));
+
+        let mixed = BudgetWatch::start(budget.with_max_expansions(1));
+        assert_eq!(mixed.check(0), Ok(()));
+        assert_eq!(
+            mixed.check(1),
+            Err(BudgetExhausted::Expansions {
+                limit: 1,
+                expansions: 1,
             })
         );
     }
