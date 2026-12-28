@@ -476,7 +476,7 @@ fn search_impl<const TRACK_DIAGNOSTICS: bool>(
 }
 
 /// Priority queue for A*, cardinal JPS and JPS+ searches that need full-width
-/// costs or diagnostics. Their compact searches use a plain `u64` heap instead.
+/// costs or diagnostics. Their compact searches order plain `u64` keys instead.
 ///
 /// `compact` takes estimates up to `max_compact_estimate`, `packed` larger ones
 /// on grids whose indices fit `u32`, and `full` the rest, including saturated
@@ -643,7 +643,11 @@ const TAG_RIGHT: u32 = 3;
 const TAG_UP: u32 = 4;
 const TAG_DOWN: u32 = 5;
 
-/// A* with one `u32` state per cell. Heap keys hold the estimate, heuristic and
+// The first key that has to wait takes room for this many. That skips the two
+// smallest reallocations, and later growth still doubles.
+const FIRST_KEYS: usize = 16;
+
+/// A* with one `u32` state per cell. Open keys hold the estimate, heuristic and
 /// cell index from high to low bits, the last two in `cell_bits` each. This
 /// ranks cells like `FrontierEntry`, so both searches expand the same sequence.
 ///
@@ -666,22 +670,33 @@ fn search_fast<const UNIT_COST: bool>(
     let shift2 = 2 * cell_bits;
     let mask = (1u64 << cell_bits) - 1;
     // With `ceil(2^64 / width)`, the high half of a product is the exact row
-    // of any `u32` index. Zero selects ordinary arithmetic.
-    let recip = if width >= 2 && width <= u32::MAX as usize {
-        (1u128 << 64).div_ceil(width as u128) as u64
-    } else {
-        0
-    };
+    // of any `u32` index. It wraps to zero for a width of one.
+    let recip = (u64::MAX / width as u64).wrapping_add(1);
 
+    // A step at unit cost keeps the estimate or adds two. If all costs are one,
+    // `level` therefore holds the open keys at the current estimate in descending
+    // order, and `later` collects the next estimate unsorted. Any other costs use
+    // the heap. None of them allocates before a key has to wait.
     let mut heap: BinaryHeap<Reverse<u64>> = BinaryHeap::new();
-    // The preferred slot holds the next pop outside the heap, unless `pref_idx`
-    // is `usize::MAX`. Only a unit step toward the goal keeps the estimate. Its
-    // heuristic is lower than that of every tied heap entry, so it ranks first,
-    // and two such steps differ only by index.
-    let mut pref_idx = start_index;
-    let mut pref_g = 0usize;
-    let mut pref_h = initial_heuristic;
-    let mut pref_f = initial_heuristic;
+    let mut level: Vec<u64> = Vec::new();
+    let mut later: Vec<u64> = Vec::new();
+    let cost_of = |key: u64| (key >> shift2) - ((key >> shift1) & mask);
+
+    // Each expansion holds back one new key as `preferred`. With unit costs that is
+    // the best step toward the goal, and it comes next: it keeps the estimate, and
+    // its heuristic is lower than that of every tied open key. Any other costs hold
+    // back the smallest key and trade it for the top of the heap if that ranks
+    // first, so one sift replaces a push and a pop. The bound on estimates keeps
+    // every key below `NONE`.
+    const NONE: u64 = u64::MAX;
+    let mut key = ((initial_heuristic as u64) << shift2)
+        | ((initial_heuristic as u64) << shift1)
+        | start_index as u64;
+    let mut g = 0usize;
+
+    // What a step adds to a key, besides the index and any cost above one.
+    let step_closer = (1u64 << shift1).wrapping_neg();
+    let step_away = (2u64 << shift2) + (1 << shift1);
 
     // A state is `((cost + 1) << 3) | tag`, or zero for an unseen cell.
     // `st.wrapping_sub(1)` maps unseen to `u32::MAX` and keeps a seen state below
@@ -694,26 +709,14 @@ fn search_fast<const UNIT_COST: bool>(
     let check_budget = watch.has_limits();
 
     loop {
-        let (idx, g, h, f) = if pref_idx != usize::MAX {
-            let entry = (pref_idx, pref_g, pref_h, pref_f);
-            pref_idx = usize::MAX;
-            entry
-        } else if let Some(Reverse(key)) = heap.pop() {
-            let idx = (key & mask) as usize;
-            let h = ((key >> shift1) & mask) as usize;
-            let f = (key >> shift2) as usize;
-            (idx, f - h, h, f)
-        } else {
-            break;
-        };
-
-        if (states[idx] >> 3) as usize != g + 1 {
-            continue;
-        }
-
+        let idx = (key & mask) as usize;
         visited_nodes += 1;
         if idx == goal_index {
-            let mut steps = Vec::with_capacity(initial_heuristic + 1);
+            // With unit costs the path has exactly `g` steps.
+            let min_steps = if UNIT_COST { g } else { initial_heuristic };
+            // Free the queue first, so that it never adds to the route's memory.
+            drop((heap, level, later));
+            let mut steps = Vec::with_capacity(min_steps + 1);
             steps.push(request.goal);
             append_ancestors_packed(width, &states, goal_index, &mut steps);
             steps.reverse();
@@ -730,95 +733,113 @@ fn search_fast<const UNIT_COST: bool>(
         let (x, y) = if recip != 0 {
             let y = ((u128::from(idx as u32) * u128::from(recip)) >> 64) as usize;
             (idx - y * width, y)
-        } else if width == 1 {
-            (0, idx)
         } else {
-            (idx % width, idx / width)
+            (0, idx)
         };
 
+        let mut preferred = NONE;
         let min_next = g + 1;
         let min_next_key = (((min_next + 1) as u32) << 3) | 7;
 
-        // Same order as `ordered_neighbors4::<false>`: right, left, down, up.
-        // `states.get` rejects the `usize::MAX` of a neighbor outside the grid.
-        let neighbors = [
-            (
-                if x + 1 < width { idx + 1 } else { usize::MAX },
-                TAG_LEFT,
-                x < goal_x,
-            ),
-            (
-                if x > 0 { idx - 1 } else { usize::MAX },
-                TAG_RIGHT,
-                x > goal_x,
-            ),
-            (
-                if y + 1 < height {
-                    idx + width
-                } else {
-                    usize::MAX
-                },
-                TAG_UP,
-                y < goal_y,
-            ),
-            (
-                if y > 0 { idx - width } else { usize::MAX },
-                TAG_DOWN,
-                y > goal_y,
-            ),
-        ];
-
-        for (nidx, tag, closer) in neighbors {
-            let Some(&st) = states.get(nidx) else {
-                continue;
-            };
-            let st_adj = st.wrapping_sub(1);
-            // Entering a cell costs at least one, so this neighbor cannot improve
-            // whatever its actual cost.
-            if min_next_key >= st_adj {
-                continue;
-            }
-            if cells[nidx] != Cell::Open {
-                continue;
-            }
-            let next_g = if UNIT_COST {
-                min_next
-            } else {
-                let c = g + costs[nidx];
-                if ((((c + 1) as u32) << 3) | 7) >= st_adj {
-                    continue;
+        // Expand the step in place for each direction. As a loop over an array,
+        // its speed depends on whether the compiler unrolls it.
+        macro_rules! enter {
+            ($inside:expr, $neighbor:expr, $tag:expr, $closer:expr) => {
+                if $inside {
+                    let (nidx, closer) = ($neighbor, $closer);
+                    // Entering a cell costs at least one, so this neighbor cannot
+                    // improve whatever its actual cost.
+                    let limit = states[nidx].wrapping_sub(1);
+                    if min_next_key < limit && cells[nidx] == Cell::Open {
+                        let cost = if UNIT_COST { 1 } else { costs[nidx] };
+                        let state = ((g + cost + 1) as u32) << 3;
+                        if UNIT_COST || (state | 7) < limit {
+                            states[nidx] = state | $tag;
+                            let mut next = key
+                                .wrapping_add(if closer { step_closer } else { step_away })
+                                .wrapping_add(((cost - 1) as u64) << shift2)
+                                .wrapping_add(nidx as u64)
+                                .wrapping_sub(idx as u64);
+                            if UNIT_COST && !closer {
+                                if later.len() == later.capacity() {
+                                    later.reserve(FIRST_KEYS);
+                                }
+                                later.push(next);
+                            } else {
+                                if next < preferred {
+                                    std::mem::swap(&mut next, &mut preferred);
+                                }
+                                if UNIT_COST && next != NONE {
+                                    level.push(next);
+                                } else if next != NONE {
+                                    push_heap(&mut heap, next);
+                                }
+                            }
+                        }
+                    }
                 }
-                c
             };
-            states[nidx] = (((next_g + 1) as u32) << 3) | tag;
-            let next_h = if closer { h - 1 } else { h + 1 };
-            let next_f = next_g + next_h;
-            let push_key = if next_f == f {
-                if pref_idx == usize::MAX {
-                    pref_idx = nidx;
-                    pref_g = next_g;
-                    pref_h = next_h;
-                    pref_f = next_f;
-                    continue;
-                } else if nidx < pref_idx {
-                    let old_key =
-                        ((pref_f as u64) << shift2) | ((pref_h as u64) << shift1) | pref_idx as u64;
-                    pref_idx = nidx;
-                    pref_g = next_g;
-                    pref_h = next_h;
-                    pref_f = next_f;
-                    old_key
-                } else {
-                    ((next_f as u64) << shift2) | ((next_h as u64) << shift1) | nidx as u64
-                }
-            } else {
-                ((next_f as u64) << shift2) | ((next_h as u64) << shift1) | nidx as u64
-            };
-            heap.push(Reverse(push_key));
         }
-    }
+        // Same order as `ordered_neighbors4::<false>`.
+        enter!(x + 1 < width, idx + 1, TAG_LEFT, x < goal_x);
+        enter!(x > 0, idx - 1, TAG_RIGHT, x > goal_x);
+        enter!(y + 1 < height, idx + width, TAG_UP, y < goal_y);
+        enter!(y > 0, idx - width, TAG_DOWN, y > goal_y);
 
-    crate::search::not_found(visited_nodes)
+        if UNIT_COST && preferred != NONE {
+            // The cell was just improved, so its key is current.
+            key = preferred;
+            g = min_next;
+            continue;
+        }
+        let is_current =
+            |key: u64| u64::from(states[(key & mask) as usize] >> 3) == cost_of(key) + 1;
+        if preferred != NONE {
+            if let Some(mut top) = heap.peek_mut()
+                && top.0 < preferred
+            {
+                std::mem::swap(&mut top.0, &mut preferred);
+            }
+            if is_current(preferred) {
+                key = preferred;
+                g = cost_of(key) as usize;
+                continue;
+            }
+        }
+        let next = if UNIT_COST {
+            if level.is_empty() {
+                // Estimates never fall, so no cell at the new estimate can still
+                // improve. Drop stale keys once here, without a branch for each.
+                let mut kept = 0;
+                for i in 0..later.len() {
+                    let key = later[i];
+                    later[kept] = key;
+                    kept += usize::from(is_current(key));
+                }
+                later.truncate(kept);
+                std::mem::swap(&mut level, &mut later);
+                level.sort_unstable_by(|a, b| b.cmp(a));
+            }
+            level.pop()
+        } else {
+            std::iter::from_fn(|| heap.pop())
+                .map(|Reverse(key)| key)
+                .find(|&key| is_current(key))
+        };
+        let Some(next) = next else {
+            return crate::search::not_found(visited_nodes);
+        };
+        key = next;
+        g = cost_of(key) as usize;
+    }
+}
+
+#[inline(always)]
+fn push_heap(heap: &mut BinaryHeap<Reverse<u64>>, key: u64) {
+    if heap.len() == heap.capacity() {
+        heap.reserve(FIRST_KEYS);
+    }
+    heap.push(Reverse(key));
 }
 
 fn append_ancestors_packed(
@@ -1221,6 +1242,38 @@ mod tests {
         let stats = inspection.diagnostics;
         assert_eq!(stats.goal_first_discovery_frontier_len, Some(2));
         assert_eq!(stats.goal_first_discovery_frontier_at_goal_cost, Some(2));
+    }
+
+    #[test]
+    fn search_visits_and_breaks_ties_like_inspection() {
+        // Inspection always uses the shared full-width frontier. Both agree on
+        // paths and visits only if their queues rank every tie alike.
+        let mut state = 1u32;
+        let mut below = |bound: usize| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state >> 16) as usize % bound
+        };
+        for round in 0..60 {
+            let (width, height) = (1 + below(16), 1 + below(16));
+            let mut grid = Grid::new(width, height).unwrap();
+            for index in 0..width * height {
+                let point = Point::new(index % width, index / width);
+                if below(4) == 0 {
+                    grid.set_cell(point, Cell::Blocked).unwrap();
+                } else if round % 3 > 0 {
+                    grid.set_traversal_cost(point, 1 + below(5)).unwrap();
+                }
+            }
+            for _ in 0..20 {
+                let start = Point::new(below(width), below(height));
+                let goal = Point::new(below(width), below(height));
+                let request = SearchRequest::new(start, goal);
+                assert_eq!(
+                    AStar.search(&grid, request),
+                    AStar.inspect(&grid, request).result
+                );
+            }
+        }
     }
 
     #[test]
