@@ -118,36 +118,61 @@ fn sweep<P: Word + Into<u128>, I: Word>(
     doors: &[Point],
     pair_limit: usize,
 ) -> Result<Option<DoorCuts>, DoorCutsError> {
-    let mut id = filled(grid.cell_count(), I::MAX)?;
+    // A straight trip across an open unit floor has exactly one cheapest path.
+    let direct = start == goal
+        || (grid.is_all_open()
+            && grid.is_unit_cost()
+            && (doors.is_empty() || start.x == goal.x || start.y == goal.y));
+    let need_ids = !direct || doors.len() > 1;
+    let mut id = filled(if need_ids { grid.cell_count() } else { 0 }, I::MAX)?;
     for (i, &p) in doors.iter().enumerate() {
         if p == start || p == goal || !grid.is_walkable(p) {
             return Err(DoorCutsError::InvalidDoor(i));
         }
-        let slot = &mut id[grid.index_of(p).unwrap()];
-        if *slot != I::MAX {
-            return Err(DoorCutsError::DuplicateDoor(i));
+        if need_ids {
+            let slot = &mut id[grid.index_of(p).unwrap()];
+            if *slot != I::MAX {
+                return Err(DoorCutsError::DuplicateDoor(i));
+            }
+            *slot = I::pack(i);
         }
-        *slot = I::pack(i);
     }
     if !grid.is_reachable(start, goal) {
         return Ok(None);
     }
 
+    let distance = start.x.abs_diff(goal.x) + start.y.abs_diff(goal.y);
+    let mut cuts = DoorCuts {
+        price: distance as u128,
+        singles: Vec::new(),
+        pairs: Vec::new(),
+    };
+    if direct {
+        let x = start.x.min(goal.x)..=start.x.max(goal.x);
+        let y = start.y.min(goal.y)..=start.y.max(goal.y);
+        for (i, p) in doors.iter().enumerate() {
+            if x.contains(&p.x) && y.contains(&p.y) {
+                push(&mut cuts.singles, i)?;
+            }
+        }
+        return Ok(Some(cuts));
+    }
+
     // One worklist serves every pass.
     let mut stack = Vec::new();
     stack.try_reserve(grid.width() + grid.height())?;
-    let price = flood::<P, I>(grid, start, goal, &mut stack)?;
+    let price = if grid.is_unit_cost() {
+        flood::<P, I, true>(grid, start, goal, &mut stack)?
+    } else {
+        flood::<P, I, false>(grid, start, goal, &mut stack)?
+    };
     stack.clear();
     let s = grid.index_of(start).unwrap();
     let t = grid.index_of(goal).unwrap();
     if price[t] == P::MAX {
         return Ok(None);
     }
-    let mut cuts = DoorCuts {
-        price: price[t].into(),
-        singles: Vec::new(),
-        pairs: Vec::new(),
-    };
+    cuts.price = price[t].into();
 
     // Every cut hits every cheapest path. Walk back around the doors, close
     // to the diagonal to keep a choice, and stop if that reaches the start.
@@ -164,6 +189,27 @@ fn sweep<P: Word + Into<u128>, I: Word>(
                 free = Some(u);
             }
         });
+        // At the Manhattan bound every trip must start towards the goal.
+        // If both first steps join this door-free suffix, either can be
+        // taken without any other door. Together they are the only cut.
+        if free.is_none()
+            && price[v] == P::pack(2)
+            && p.x != start.x
+            && p.y != start.y
+            && price[t] == P::pack(distance)
+        {
+            let a = grid.index_of(Point::new(p.x, start.y)).unwrap();
+            let b = grid.index_of(Point::new(start.x, p.y)).unwrap();
+            if price[a] == P::pack(1) && price[b] == P::pack(1) {
+                if pair_limit == 0 {
+                    return Err(DoorCutsError::PairLimit);
+                }
+                let (i, j) = (id[a].get(), id[b].get());
+                cuts.pairs.try_reserve_exact(1)?;
+                cuts.pairs.push([i.min(j), i.max(j)]);
+                return Ok(Some(cuts));
+            }
+        }
     }
     let mut spine = Vec::new();
     spine.try_reserve(grid.width() + grid.height())?;
@@ -291,7 +337,7 @@ fn push<T>(row: &mut Vec<T>, item: T) -> Result<(), DoorCutsError> {
 /// Every toll is at least one, so distance left is a bound that skips
 /// whatever cannot be on a cheapest trip. Cells that share the least
 /// estimate need no order: none can lower the price of another.
-fn flood<P: Word, I: Word>(
+fn flood<P: Word, I: Word, const UNIT: bool>(
     grid: &Grid,
     start: Point,
     goal: Point,
@@ -301,23 +347,53 @@ fn flood<P: Word, I: Word>(
     let s = grid.index_of(start).unwrap();
     let t = grid.index_of(goal).unwrap();
     let mut price = filled(grid.cell_count(), P::MAX)?;
+    if UNIT && grid.is_all_open() {
+        // Keep the two outer layers of the endpoint rectangle. A pair
+        // must hit both perimeter routes. An inner row or column bypasses
+        // hits on opposite edges. For adjacent edges it bypasses both
+        // unless they are the two first or two last steps. Those pairs
+        // keep their travel order. Thin rectangles keep every cell.
+        let (x0, x1) = (start.x.min(goal.x), start.x.max(goal.x));
+        let (y0, y1) = (start.y.min(goal.y), start.y.max(goal.y));
+        for y in y0..=y1 {
+            let row = y * grid.width();
+            let set = |x: usize| {
+                price[row + x] = P::pack(x.abs_diff(start.x) + y.abs_diff(start.y));
+            };
+            if x1 - x0 >= 4 && y - y0 >= 2 && y1 - y >= 2 {
+                [x0, x0 + 1, x1 - 1, x1].into_iter().for_each(set);
+            } else {
+                (x0..=x1).for_each(set);
+            }
+        }
+        return Ok(price);
+    }
     price[s] = P::pack(0);
-    let unit = grid.is_unit_cost();
     let mut least = left(start);
     // On unit floors every detour step adds two, so one list is enough.
     let mut detours = Vec::new();
+    // Each move changes the estimate by its toll plus or minus one.
+    // For small tolls the next sixteen estimates fit in a circular queue.
+    // Pending bit d means a bucket at least + d. Ties need no heap order.
+    let small = grid.max_assigned_cost() < 16;
+    let mask = (grid.max_assigned_cost().min(15) + 1).next_power_of_two() - 1;
+    let mut buckets = [const { Vec::new() }; 16];
+    let mut pending = 0u32;
     let mut later = BinaryHeap::new();
     push(ready, I::pack(s))?;
-    loop {
+    'search: loop {
         while let Some(u) = ready.pop() {
             let u = u.get();
             if u == t {
+                if UNIT {
+                    break 'search;
+                }
                 continue;
             }
             ready.try_reserve(4)?;
-            if unit {
+            if UNIT {
                 detours.try_reserve(4)?;
-            } else {
+            } else if !small {
                 later.try_reserve(4)?;
             }
             let paid = price[u];
@@ -325,15 +401,22 @@ fn flood<P: Word, I: Word>(
             for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
                 let p = Point::new(u.x.wrapping_add_signed(dx), u.y.wrapping_add_signed(dy));
                 let Some(v) = grid.index_of(p) else { continue };
-                let toll = if unit { 1 } else { grid.traversal_costs()[v] };
+                let toll = if UNIT { 1 } else { grid.traversal_costs()[v] };
                 let offer = paid + P::pack(toll);
                 if offer < price[v] && grid.cells()[v] == Cell::Open {
                     price[v] = offer;
                     let estimate = offer + left(p);
                     if estimate == least {
                         ready.push(I::pack(v));
-                    } else if unit {
+                    } else if UNIT {
                         detours.push(I::pack(v));
+                    } else if small {
+                        let bucket = &mut buckets[estimate.get() & mask];
+                        if bucket.len() == bucket.capacity() {
+                            bucket.try_reserve(grid.width().min(grid.height()))?;
+                        }
+                        bucket.push(I::pack(v));
+                        pending |= 1 << (estimate - least).get();
                     } else {
                         later.push(Reverse((estimate, I::pack(v))));
                     }
@@ -346,11 +429,39 @@ fn flood<P: Word, I: Word>(
         } else if !detours.is_empty() {
             least = least + P::pack(2);
             std::mem::swap(ready, &mut detours);
+        } else if pending != 0 {
+            let step = pending.trailing_zeros();
+            least = least + P::pack(step as usize);
+            pending = ((pending - 1) & pending) >> step;
+            std::mem::swap(ready, &mut buckets[least.get() & mask]);
         } else {
-            break;
+            return Ok(price);
         }
         if least > price[t] {
-            break;
+            return Ok(price);
+        }
+    }
+    // On a unit floor, drain the last layer using only steps towards the goal.
+    while let Some(u) = ready.pop() {
+        ready.try_reserve(2)?;
+        let u = u.get();
+        let p = grid.point_from_index(u);
+        let offer = price[u] + P::pack(1);
+        let mut visit = |v: usize| {
+            if offer < price[v] && grid.cells()[v] == Cell::Open {
+                price[v] = offer;
+                ready.push(I::pack(v));
+            }
+        };
+        if p.x != goal.x {
+            visit(if p.x < goal.x { u + 1 } else { u - 1 });
+        }
+        if p.y != goal.y {
+            visit(if p.y < goal.y {
+                u + grid.width()
+            } else {
+                u - grid.width()
+            });
         }
     }
     Ok(price)
@@ -363,7 +474,12 @@ fn before<P: Word>(grid: &Grid, price: &[P], v: usize, mut visit: impl FnMut(usi
     if price[v] == P::pack(0) {
         return;
     }
-    let paid = price[v] - P::pack(grid.traversal_costs()[v]);
+    let toll = if grid.is_unit_cost() {
+        1
+    } else {
+        grid.traversal_costs()[v]
+    };
+    let paid = price[v] - P::pack(toll);
     let (w, x) = (grid.width(), v % grid.width());
     if v >= w && price[v - w] == paid {
         visit(v - w, 1);

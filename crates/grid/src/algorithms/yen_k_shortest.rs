@@ -6,7 +6,7 @@ use std::{
     ops::Range,
 };
 
-use super::bfs::Parent;
+use super::bfs::{Parent, bfs_stride, check_first_expansion};
 use crate::{
     grid::Grid,
     path::Path,
@@ -60,11 +60,6 @@ impl YenKShortest {
     /// zero cap after counting the first visit.
     pub fn k_shortest(&self, grid: &Grid, request: SearchRequest) -> KShortestPathsResult {
         crate::search::validate_request(grid, request)?;
-        let (Some(start_index), Some(goal_index)) =
-            (grid.index_of(request.start), grid.index_of(request.goal))
-        else {
-            return Ok(SearchOutcome::no_path(SearchStats { visited_nodes: 0 }));
-        };
 
         if self.k == 0 {
             return Ok(SearchOutcome::no_path(SearchStats { visited_nodes: 0 }));
@@ -79,19 +74,23 @@ impl YenKShortest {
             ));
         }
 
-        let mut search = SpurSearch::new(grid, goal_index, BudgetWatch::start(request.budget));
+        check_first_expansion(request.budget)?;
+        let mut search = SpurSearch::new(grid, request);
+        let stride = search.stride;
+        let start_index = request.start.y * stride + request.start.x;
         let (Some(cost), _) = search.run(start_index, &[], 0, self.k == 1)? else {
             return Ok(SearchOutcome::no_path(SearchStats {
                 visited_nodes: search.visited_nodes,
             }));
         };
+        let mut nodes = Vec::new();
+        search.write_route(&[start_index], cost, &mut nodes);
+
+        let mut accepted = vec![RankedPath { cost, nodes }];
         let mut route = RankedPath {
-            cost,
+            cost: 0,
             nodes: Vec::new(),
         };
-        search.write_route(&[start_index], &mut route.nodes);
-
-        let mut accepted: Vec<RankedPath> = vec![route.clone()];
         let mut candidates: BTreeSet<RankedPath> = BTreeSet::new();
         // Visits at every fork of each accepted path but the last.
         let mut fork_visits: Vec<Vec<usize>> = Vec::new();
@@ -151,7 +150,7 @@ impl YenKShortest {
                     continue;
                 }
                 route.cost = cost;
-                search.write_route(&nodes[..=fork], &mut route.nodes);
+                search.write_route(&nodes[..=fork], cost, &mut route.nodes);
                 if worst.is_none() {
                     candidates.insert(route.clone());
                 } else if worst.is_some_and(|worst| route < *worst) {
@@ -178,7 +177,7 @@ impl YenKShortest {
                 let steps: Vec<_> = ranked
                     .nodes
                     .iter()
-                    .map(|&index| grid.point_from_index(index))
+                    .map(|&index| crate::Point::new(index % stride, index / stride))
                     .collect();
                 Path::from_steps_with_cost(steps, ranked.cost)
                     .expect("path contains at least one point")
@@ -198,6 +197,9 @@ struct RankedPath {
 
 /// Sum of entered-cell costs along `nodes` (the first node costs nothing).
 fn segment_cost(grid: &Grid, nodes: &[usize]) -> usize {
+    if grid.is_unit_cost() {
+        return nodes.len() - 1;
+    }
     nodes[1..]
         .iter()
         .map(|&index| {
@@ -211,25 +213,65 @@ fn segment_cost(grid: &Grid, nodes: &[usize]) -> usize {
 struct SpurSearch<'a> {
     grid: &'a Grid,
     goal: usize,
+    /// Only unit layers use padded rows. Padding preserves row-major ties.
+    stride: usize,
     watch: BudgetWatch,
     visited_nodes: usize,
     /// `Root` cells are on the root path, which no spur may enter.
     parents: Vec<Parent>,
-    /// Bounds the cells the latest search expanded. It marked at most one row more.
+    /// This range plus a stride on either side covers every marked parent.
     expanded: Range<usize>,
     frontier: BinaryHeap<FrontierEntry>,
+    /// For small weights, replace the heap with a ring of equal-price layers.
+    buckets: Vec<Vec<usize>>,
+    current: Vec<usize>,
+    next: Vec<usize>,
+    start_y: usize,
+    prepared_depth: usize,
 }
 
 impl<'a> SpurSearch<'a> {
-    fn new(grid: &'a Grid, goal: usize, watch: BudgetWatch) -> Self {
+    fn new(grid: &'a Grid, request: SearchRequest) -> Self {
+        const BUCKET_CAPACITY: usize = 16;
+        let watch = BudgetWatch::start(request.budget);
+        // A deadline needs individual visits in Dijkstra order, even on unit grids.
+        let unit = grid.is_unit_cost() && request.budget.max_duration.is_none();
+        let (stride, parents) = if unit {
+            (bfs_stride(grid), Parent::for_bfs(grid, request.start.y))
+        } else {
+            (grid.width(), vec![Parent::Unseen; grid.cell_count()])
+        };
+        let bound = grid.max_assigned_cost();
+        // Only reserve a ring if its prices fit the occupancy mask and
+        // there are enough cells to amortize the per-bucket storage.
+        let buckets =
+            if !unit && bound <= u64::BITS as usize && BUCKET_CAPACITY * bound <= grid.cell_count()
+            {
+                (0..bound.next_power_of_two())
+                    .map(|_| Vec::with_capacity(BUCKET_CAPACITY))
+                    .collect()
+            } else {
+                Vec::new()
+            };
+        let capacity = if unit || !buckets.is_empty() {
+            grid.width().min(grid.height()).clamp(4, 64)
+        } else {
+            0
+        };
         Self {
             grid,
-            goal,
+            goal: request.goal.y * stride + request.goal.x,
+            stride,
             watch,
             visited_nodes: 0,
-            parents: vec![Parent::Unseen; grid.cell_count()],
+            parents,
             expanded: 0..0,
             frontier: BinaryHeap::new(),
+            buckets,
+            current: Vec::with_capacity(capacity),
+            next: Vec::with_capacity(if unit { capacity } else { 0 }),
+            start_y: request.start.y,
+            prepared_depth: 0,
         }
     }
 
@@ -239,12 +281,22 @@ impl<'a> SpurSearch<'a> {
             .map_err(crate::search::budget_error)
     }
 
+    /// First visit in this fork that could exhaust the shared budget. A
+    /// deadline still needs every check, even after the total saturates.
+    fn first_check(&self) -> usize {
+        let budget = self.watch.budget();
+        if budget.max_duration.is_some() {
+            return 1;
+        }
+        budget.max_expansions.map_or(usize::MAX, |limit| {
+            limit.saturating_sub(self.visited_nodes).max(1)
+        })
+    }
+
     /// A reused fork must still stop at the same visit as a fresh search.
     fn charge(&mut self, visits: usize) -> Result<(), GridSearchError> {
-        if !self.watch.is_unlimited() {
-            for count in 1..=visits {
-                self.check_budget(count)?;
-            }
+        for count in self.first_check()..=visits {
+            self.check_budget(count)?;
         }
         self.visited_nodes = self.visited_nodes.saturating_add(visits);
         Ok(())
@@ -267,28 +319,37 @@ impl<'a> SpurSearch<'a> {
         last_fork: bool,
     ) -> Result<(Option<usize>, usize), GridSearchError> {
         // Forget the latest search but keep the root and known walls.
-        let width = self.grid.width();
-        let from = self.expanded.start.saturating_sub(width);
-        let to = self.parents.len().min(self.expanded.end + width);
-        for parent in &mut self.parents[from..to] {
-            if !matches!(parent, Parent::Root | Parent::Blocked) {
-                *parent = Parent::Unseen;
+        let width = self.stride;
+        if !self.expanded.is_empty() {
+            let from = self.expanded.start.saturating_sub(width);
+            let to = self.parents.len().min(self.expanded.end + width);
+            for parent in &mut self.parents[from..to] {
+                *parent = match *parent {
+                    Parent::Root | Parent::Blocked => *parent,
+                    _ => Parent::Unseen,
+                };
             }
         }
         self.expanded = start..start + 1;
         self.parents[start] = Parent::Root;
+        if self.stride != self.grid.width() {
+            return self.unit_layers(start, banned_next, root_cost, last_fork);
+        }
         self.frontier.clear();
-
-        let mut entry = FrontierEntry {
-            cost_so_far: 0,
-            index: start,
-        };
+        for bucket in &mut self.buckets {
+            bucket.clear();
+        }
+        self.current.clear();
+        let mut cost_so_far = 0usize;
+        let mut index = start;
+        let mut waiting = 0u64;
+        let mask = self.buckets.len().saturating_sub(1);
         // A fork visits each cell at most once. Its count still fits even
         // when the request total has saturated and cannot give us a delta.
         let mut visits = 0;
+        let check_at = self.first_check();
         let cost = loop {
             visits += 1;
-            let FrontierEntry { cost_so_far, index } = entry;
             if index == self.goal {
                 let cost = root_cost.checked_add(cost_so_far);
                 // Only a valid goal that finishes the whole request wins at the cap.
@@ -297,7 +358,9 @@ impl<'a> SpurSearch<'a> {
                 }
                 break cost;
             }
-            self.check_budget(visits)?;
+            if visits >= check_at {
+                self.check_budget(visits)?;
+            }
 
             self.expanded.start = self.expanded.start.min(index);
             self.expanded.end = self.expanded.end.max(index + 1);
@@ -318,10 +381,15 @@ impl<'a> SpurSearch<'a> {
                     return;
                 };
                 self.parents[next] = parent;
-                self.frontier.push(FrontierEntry {
-                    cost_so_far,
-                    index: next,
-                });
+                if self.buckets.is_empty() {
+                    self.frontier.push(FrontierEntry {
+                        cost_so_far,
+                        index: next,
+                    });
+                } else {
+                    self.buckets[cost_so_far & mask].push(next);
+                    waiting |= 1 << (step - 1);
+                }
             };
             let x = index % width;
             if x > 0 {
@@ -333,18 +401,116 @@ impl<'a> SpurSearch<'a> {
             reach(index.wrapping_sub(width), Parent::Down);
             reach(index + width, Parent::Up);
 
-            let Some(next) = self.frontier.pop() else {
+            if let Some(next) = self.current.pop() {
+                index = next;
+            } else if waiting != 0 {
+                // With costs bounded by the ring size, bit i means at least
+                // one visit is waiting at distance cost_so_far + i + 1.
+                let advance = waiting.trailing_zeros() + 1;
+                waiting = waiting.checked_shr(advance).unwrap_or(0);
+                cost_so_far += advance as usize;
+                std::mem::swap(&mut self.current, &mut self.buckets[cost_so_far & mask]);
+                // Pop the smallest row-major index first, even across different step prices.
+                self.current.sort_unstable_by(|a, b| b.cmp(a));
+                index = self.current.pop().expect("occupied bucket");
+            } else if let Some(next) = self.frontier.pop() {
+                cost_so_far = next.cost_so_far;
+                index = next.index;
+            } else {
                 break None;
-            };
-            entry = next;
+            }
         };
         self.visited_nodes = self.visited_nodes.saturating_add(visits);
         Ok((cost, visits))
     }
 
+    fn unit_layers(
+        &mut self,
+        start: usize,
+        banned_next: &[usize],
+        root_cost: usize,
+        last_fork: bool,
+    ) -> Result<(Option<usize>, usize), GridSearchError> {
+        let width = self.stride;
+        let check_at = self.first_check();
+        self.current.clear();
+        self.current.push(start);
+        // Banned successors are walkable. Exclude just the edge from this fork.
+        self.set_root(banned_next, Parent::Root);
+        let mut visits = 0;
+        let mut cost = root_cost;
+        let found = loop {
+            if cost != root_cost && self.parents[self.goal] != Parent::Unseen {
+                // Count this price only through the goal. A finishing goal
+                // wins at the cap, but any earlier visit must still stop.
+                visits += self.current.iter().filter(|&&i| i < self.goal).count() + 1;
+                if visits - usize::from(last_fork) >= check_at {
+                    self.check_budget(check_at)?;
+                }
+                break Some(cost);
+            }
+            visits += self.current.len();
+            if visits >= check_at {
+                self.check_budget(check_at)?;
+            }
+            // Including the root, the layer is `cost` steps from the original
+            // start. Fold in each row's walls only the first time it can matter.
+            if cost == self.prepared_depth && cost < self.grid.height() {
+                self.prepared_depth += 1;
+                Parent::prepare_layer(
+                    self.grid,
+                    &mut self.parents,
+                    self.start_y,
+                    self.prepared_depth,
+                );
+            }
+            self.next.clear();
+            let mut reach = |next: usize, parent: Parent| {
+                if let Some(slot @ Parent::Unseen) = self.parents.get_mut(next) {
+                    *slot = parent;
+                    self.next.push(next);
+                    // The row on either side of the range is reset too, so
+                    // only vertical steps can extend the rows to clear.
+                    if parent == Parent::Up {
+                        self.expanded.end = self.expanded.end.max(next + 1);
+                    } else if parent == Parent::Down {
+                        self.expanded.start = self.expanded.start.min(next);
+                    }
+                }
+            };
+            // For each destination the cheapest parent with the lowest index
+            // wins: above, left, right, below. No need to sort the layer.
+            for &index in &self.current {
+                reach(index + width, Parent::Up);
+            }
+            for &index in &self.current {
+                reach(index + 1, Parent::Left);
+            }
+            for &index in &self.current {
+                reach(index.wrapping_sub(1), Parent::Right);
+            }
+            for &index in &self.current {
+                reach(index.wrapping_sub(width), Parent::Down);
+            }
+            if cost == root_cost {
+                self.set_root(banned_next, Parent::Unseen);
+            }
+            if self.next.is_empty() {
+                break None;
+            }
+            std::mem::swap(&mut self.current, &mut self.next);
+            cost += 1;
+        };
+        self.visited_nodes = self.visited_nodes.saturating_add(visits);
+        Ok((found, visits))
+    }
+
     /// Writes `root` and the spur that the latest search found from its end.
-    fn write_route(&self, root: &[usize], nodes: &mut Vec<usize>) {
+    fn write_route(&self, root: &[usize], cost: usize, nodes: &mut Vec<usize>) {
         nodes.clear();
+        if self.grid.is_unit_cost() {
+            nodes.reserve(cost + 1);
+        }
         nodes.extend_from_slice(root);
         let mut index = self.goal;
         loop {
@@ -352,8 +518,8 @@ impl<'a> SpurSearch<'a> {
                 Parent::Root => break,
                 Parent::Left => index - 1,
                 Parent::Right => index + 1,
-                Parent::Up => index - self.grid.width(),
-                Parent::Down => index + self.grid.width(),
+                Parent::Up => index - self.stride,
+                Parent::Down => index + self.stride,
                 Parent::Unseen | Parent::Blocked => unreachable!("only reached cells have a path"),
             };
             nodes.push(index);
@@ -412,6 +578,48 @@ mod tests {
         assert_eq!(paths.first(), dijkstra.path());
         for window in paths.windows(2) {
             assert!(window[0].cost() <= window[1].cost());
+        }
+    }
+
+    #[test]
+    fn equal_prices_preserve_fork_order_and_count_the_last_failed_fork() {
+        // A forced first step leads into a 3x3 room. Scaling all prices
+        // must not change which side wins each tie or how many visits we pay.
+        let mut grid = Grid::new(32, 32).unwrap();
+        let cell = |i: usize| Point::new(i % 4, i / 4);
+        for i in [0, 8, 12, 13, 14, 15] {
+            grid.set_cell(cell(i), Cell::Blocked).unwrap();
+        }
+        for y in 0..3 {
+            grid.set_cell(Point::new(4, y), Cell::Blocked).unwrap();
+        }
+        let trip = SearchRequest::new(cell(4), cell(7));
+        let patrol = YenKShortest::default();
+        for price in [1, 64, 65] {
+            for i in 0..12 {
+                if grid.is_walkable(cell(i)) {
+                    grid.set_traversal_cost(cell(i), price).unwrap();
+                }
+            }
+            let paths: [&[usize]; 3] = [&[4, 5, 6, 7], &[4, 5, 1, 2, 3, 7], &[4, 5, 1, 2, 6, 7]];
+            let expected = paths.map(|path| {
+                let steps = path.iter().copied().map(cell).collect();
+                Path::from_steps_with_cost(steps, (path.len() - 1) * price).unwrap()
+            });
+            // 7 initial visits, then 1+9+8 and 1+7+1+3+1 including the reused fork.
+            let capped = trip.with_budget(SearchBudget::max_expansions(38));
+            assert_eq!(
+                patrol.k_shortest(&grid, capped),
+                Err(GridSearchError::BudgetExhausted(
+                    BudgetExhausted::Expansions {
+                        limit: 38,
+                        expansions: 38,
+                    }
+                ))
+            );
+            let outcome = patrol.k_shortest(&grid, trip).unwrap();
+            assert_eq!(outcome.stats().visited_nodes, 38);
+            assert_eq!(outcome.path().unwrap(), &expected);
         }
     }
 
@@ -521,8 +729,8 @@ mod tests {
     fn saturated_total_preserves_the_fork_charge_and_explicit_limit() {
         // Seed the total instead of making billions of visits on a 32-bit grid.
         let grid = Grid::new(3, 1).unwrap();
-        let mut search =
-            super::SpurSearch::new(&grid, 2, super::BudgetWatch::start(SearchBudget::UNLIMITED));
+        let request = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+        let mut search = super::SpurSearch::new(&grid, request);
         search.visited_nodes = usize::MAX - 1;
         let (cost, visits) = search.run(0, &[], 0, false).unwrap();
         assert_eq!((cost, visits), (Some(2), 3));
