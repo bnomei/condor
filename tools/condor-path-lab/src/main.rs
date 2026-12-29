@@ -35,6 +35,7 @@ HEADLESS RUN:
     --solver <id>            registry solver id
     --preview 'KIND ARGS'    instead of --solver; one independent preview per level
                              levels[].preview uses exact decimal prices
+                             Yen: alternatives with rank, price and NESW walk
                              Door Pairs: base price, singles and pairs with effects
     --level <spec>           level filter (repeatable / comma-separated); default: all
                              specs: all | * | INDEX | START-END | START..END | START..=END

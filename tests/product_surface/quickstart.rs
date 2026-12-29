@@ -47,12 +47,17 @@ fn quickstart_suite_smoke() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
-fn door_cuts_keep_exact_prices_beyond_usize() -> Result<(), Box<dyn Error>> {
-    use condor::{DoorCuts, DoorCutsError};
+fn patrols_and_door_cuts_share_the_grid_but_have_different_price_ranges()
+-> Result<(), Box<dyn Error>> {
+    use condor::{DoorCuts, DoorCutsError, KShortestPathsResult, YenKShortest};
 
     let mut grid = condor::grid!["..."]?;
     let [start, gate, goal] = [0, 1, 2].map(|x| Point::new(x, 0));
     grid.set_traversal_cost(gate, usize::MAX)?;
+    let patrol: condor_grid::YenKShortest = YenKShortest { k: 2 };
+    let ranked: KShortestPathsResult = patrol.k_shortest(&grid, SearchRequest::new(start, goal));
+    assert!(!ranked?.is_found());
+
     let cuts: condor_grid::DoorCuts = DoorCuts::find(&grid, start, goal, &[gate], 0)?.unwrap();
     assert_eq!(cuts.price, usize::MAX as u128 + 1);
     assert_eq!(cuts.singles, [0]);

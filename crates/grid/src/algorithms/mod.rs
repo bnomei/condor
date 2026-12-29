@@ -32,6 +32,7 @@ pub(crate) mod astar_door_atlas;
 pub(crate) mod edit_band;
 pub(crate) use fixed_goal_reverse_distance_field::door_pairs;
 pub(crate) mod route_pins;
+pub(crate) mod yen_k_shortest;
 
 // Private, not-ready candidates. They intentionally compile through the
 // ordinary owning family rather than a parallel experiment harness. Their
@@ -152,11 +153,6 @@ mod terrain_skeleton;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod weighted_bidirectional_radix_dijkstra;
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod yen_k_shortest;
 
 /// Crate-private any-angle visibility-graph oracle used by family tests.
 pub(crate) mod any_angle_visibility_graph;

@@ -107,6 +107,10 @@ name = "preprocessed_grid"
 required-features = ["full"]
 
 [[example]]
+name = "patrol_routes"
+required-features = ["grid"]
+
+[[example]]
 name = "door_cuts"
 required-features = ["grid"]
 

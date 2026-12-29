@@ -5,13 +5,14 @@
 use std::{hint::black_box, num::NonZeroUsize};
 
 use condor::{
-    AStar, Cell, DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid, Path, Pathfinder, Point,
-    RoutePin, RoutePinError, RoutePins, RoutePost, SearchOutcome, SearchRequest, TollWindows,
+    AStar, Cell, Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid, Path, Pathfinder,
+    Point, RoutePin, RoutePinError, RoutePins, RoutePost, SearchOutcome, SearchRequest,
+    TollWindows, YenKShortest,
 };
 use criterion::Criterion;
 
 pub(super) fn run(c: &mut Criterion) {
-    door_cuts(c);
+    patrol(c);
     crossings(c);
     pins(c);
     tolls(c);
@@ -60,10 +61,50 @@ fn trial(base: &Grid, writes: impl IntoIterator<Item = (Point, Option<NonZeroUsi
     grid
 }
 
-fn door_cuts(c: &mut Criterion) {
+fn patrol(c: &mut Criterion) {
+    // Exactly three loopless routes: tied detours and a shorter, dearer road.
     let mut grid = condor::grid!["#.....#", "#.###.#", ".......", "#.###.#", "#.....#"].unwrap();
     let [start, toll, goal] = [0, 3, 6].map(|x| Point::new(x, 2));
     grid.set_traversal_cost(toll, 7).unwrap();
+    let request = SearchRequest::new(start, goal);
+    let first = || {
+        Dijkstra
+            .search(black_box(&grid), black_box(request))
+            .unwrap()
+    };
+    let ranked = |k| {
+        YenKShortest { k }
+            .k_shortest(black_box(&grid), black_box(request))
+            .unwrap()
+    };
+    let reference = first();
+    let mut visits = 0;
+    for k in 1..=3 {
+        let result = ranked(k);
+        let paths = result.path().unwrap();
+        assert_eq!(paths.first(), reference.path());
+        assert_eq!(paths.len(), k);
+        assert!(result.visited_nodes() > visits);
+        visits = result.visited_nodes();
+        for (i, path) in paths.iter().enumerate() {
+            let steps = path.steps();
+            assert_eq!((path.start(), path.goal()), (start, goal));
+            assert!(grid.path_is_walkable(steps));
+            assert!(
+                steps
+                    .iter()
+                    .enumerate()
+                    .all(|(j, p)| !steps[..j].contains(p))
+            );
+            assert!(!paths[..i].contains(path));
+            let paid: usize = steps[1..]
+                .iter()
+                .map(|&p| grid.traversal_cost(p).unwrap())
+                .sum();
+            assert_eq!(path.cost(), paid);
+            assert_eq!(paid, [10, 10, 12][i]);
+        }
+    }
 
     // Closing the junction disconnects the trip. One door on each detour
     // merely raises its price. The toll itself belongs to no minimal cut.
@@ -117,6 +158,26 @@ fn door_cuts(c: &mut Criterion) {
         assert_eq!(result, expected);
     }
 
+    // Dijkstra only prices one route. Charge each larger request for all
+    // spur searches, visits and drawn segments, not just the additional path.
+    c.bench_function("yen/dijkstra", |b| {
+        b.iter(|| {
+            let result = first();
+            black_box(result.visited_nodes());
+            show(result.path());
+        })
+    });
+    for k in 1..=3 {
+        c.bench_function(&format!("yen/k{k}"), |b| {
+            b.iter(|| {
+                let result = ranked(k);
+                black_box(result.visited_nodes());
+                for path in result.path().unwrap() {
+                    show(Some(path));
+                }
+            })
+        });
+    }
     // Both sessions include setup and owned output. A retry pays for both calls.
     for (name, solve) in solvers {
         c.bench_function(&format!("door-cuts/{name}/session"), |b| {

@@ -66,6 +66,7 @@ fn public_surface_audit_catalog_has_expected_surface_set() {
             "EditBand",
             "RoutePins",
             "TollWindows",
+            "YenKShortest",
             "DoorCuts",
             "ThetaStar",
             "LazyThetaStar",
@@ -102,7 +103,7 @@ fn public_surface_audit_category_split_remains_stable() {
         rows.iter()
             .filter(|row| row.category() == PublicSurfaceCategory::DirectSolverEntrypoint)
             .count(),
-        25
+        26
     );
     assert_eq!(
         rows.iter()
@@ -140,13 +141,14 @@ fn public_surface_audit_category_split_remains_stable() {
 fn public_surface_audit_export_shape_remains_parseable() {
     let rows = export_rows();
 
-    assert_eq!(rows.len(), 39);
+    assert_eq!(rows.len(), 40);
 
     for (name, role, domain) in [
         ("DoorAtlas", "supporting", "grid"),
         ("EditBand", "supporting", "grid"),
         ("RoutePins", "supporting", "grid"),
         ("TollWindows", "supporting", "grid"),
+        ("YenKShortest", "supporting", "grid"),
         ("DoorCuts", "supporting", "grid"),
         ("Polyanya", "primary", "exact-navmesh"),
         ("PolyanyaBuilder", "supporting", "prepared-navmesh"),

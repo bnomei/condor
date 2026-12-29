@@ -36,7 +36,7 @@
 //!
 //! | Feature | Surface |
 //! | --- | --- |
-//! | `grid` | Grids, static search, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, route pins and all-start toll windows |
+//! | `grid` | Grids, static search, ranked routes, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, route pins and all-start toll windows |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
 //! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
@@ -90,6 +90,15 @@
 //!
 //! assert!(result.is_found());
 //! ```
+//!
+//! ## Rank patrols (`grid`, checkout only)
+//!
+//! [`YenKShortest::k_shortest`] returns up to `k` distinct loopless routes
+//! in price order. The first matches unlimited [`Dijkstra`] steps and cost.
+//! A shared [`SearchBudget`] can stop the whole request. Only the reported
+//! visit count saturates at `usize::MAX`. Routes above that price are skipped.
+//! With `k = 0`, valid endpoints yield `NoPath` without a search.
+//! See [`KShortestPathsResult`] and `examples/patrol_routes.rs`.
 //!
 //! ## Plan door repairs (`grid`, checkout only)
 //!
@@ -291,7 +300,7 @@ pub use condor_grid::replanning::*;
 #[cfg(feature = "grid")]
 pub use condor_grid::{DoorAtlas, DoorAtlasError, EditBand, EditBandError, EditBandRoute};
 #[cfg(feature = "grid")]
-pub use condor_grid::{DoorCuts, DoorCutsError};
+pub use condor_grid::{DoorCuts, DoorCutsError, KShortestPathsResult, YenKShortest};
 #[cfg(feature = "grid")]
 pub use condor_grid::{RoutePin, RoutePinError, RoutePins, RoutePost};
 #[cfg(feature = "grid")]

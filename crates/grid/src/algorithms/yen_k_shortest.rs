@@ -1,26 +1,4 @@
-//! Private candidate contract: Yen k-shortest loopless paths for static weighted grids.
-//!
-//! **Hypothesis:** ranked loopless alternatives (Yen's algorithm over the
-//! family Dijkstra kernel) give patrol-variation and corridor-redundancy
-//! evidence that single-path and all-optimal enumeration cannot: the k best
-//! paths may have *different* costs.
-//!
-//! **Non-negotiable behavior:** paths are loopless, strictly ranked by the
-//! established weighted cost model (sum of entered-cell `traversal_cost`),
-//! deterministic under cost ties, and the first path always equals the
-//! Dijkstra optimum. Standard invalid/found/no-path outcome; a shared
-//! [`BudgetWatch`] spans all inner searches. A fork whose root and bans have not
-//! changed keeps its answer, so its earlier visits are counted against the budget
-//! and in the statistics again without repeating the search.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` route
-//! (`just test-fast grid_core`, `just clippy-target grid_core`). Not a
-//! [`crate::Pathfinder`], so grid conformance and the bench lane do not cover
-//! it directly: promotion is a product-need decision (G-GRID sign-off) plus a
-//! small bench-lane extension bounding k-path overhead against a single
-//! Dijkstra query; the first returned path must stay pinned to the Dijkstra
-//! optimum. This remains
-//! private: no feature, fixture, target, or separate harness route.
+//! Yen's algorithm with shared storage for Dijkstra spur searches.
 
 use std::{
     cmp::Ordering,
@@ -38,11 +16,10 @@ use crate::{
 /// Result type for ranked-path search: up to `k` paths or no-path, with stats.
 pub type KShortestPathsResult = Result<SearchOutcome<Vec<Path>, SearchStats>, GridSearchError>;
 
-/// Candidate ranked enumerator of the `k` shortest loopless paths.
+/// Ranks distinct four-way paths without repeated cells. Defaults to three.
 ///
-/// Cost model: sums per-cell `traversal_cost` on 4-connected edges, matching
-/// [`super::dijkstra::Dijkstra`]. Returns fewer than `k` paths when the grid
-/// admits fewer loopless routes.
+/// Each entered cell costs its traversal cost; the start is free. Routes
+/// can overlap. Use [`crate::AStar`] for a single route instead.
 #[derive(Debug, Clone, Copy)]
 pub struct YenKShortest {
     /// Maximum number of ranked paths to return.
@@ -56,10 +33,31 @@ impl Default for YenKShortest {
 }
 
 impl YenKShortest {
-    /// Stable algorithm identifier for logs and future portfolio wiring.
+    /// Algorithm identifier for logs.
     pub const NAME: &str = "yen-k-shortest";
 
     /// Finds up to `k` ranked loopless paths for `request`.
+    ///
+    /// Costs never decrease. The first path matches unlimited [`crate::Dijkstra`]
+    /// in steps and price. Other ties are deterministic, without a global
+    /// lexicographic guarantee. Totals through `usize::MAX` are valid; larger
+    /// totals are skipped. Fewer than `k` may exist. With no representable
+    /// route, returns `NoPath`. With `k == 0`, validates endpoints and returns
+    /// `NoPath` with zero visits regardless of connectivity. Otherwise a valid
+    /// stationary trip returns one path with one visit, without checking caps.
+    ///
+    /// One budget spans the initial search and every fork. Counts include
+    /// replayed visits for reused forks. `visited_nodes` saturates at
+    /// `usize::MAX`, meaning at least that many visits. A deadline still
+    /// applies after saturation. An explicit expansion cap, even `usize::MAX`,
+    /// remains an exact limit. The budget does not bound memory or total
+    /// call time. Rerun on the current grid after edits.
+    ///
+    /// # Errors
+    /// Invalid endpoints or an exhausted shared search budget return
+    /// [`GridSearchError`] without partial results. Only a valid goal completing
+    /// the entire search wins at the visit cap. A moving trip checks even a
+    /// zero cap after counting the first visit.
     pub fn k_shortest(&self, grid: &Grid, request: SearchRequest) -> KShortestPathsResult {
         crate::search::validate_request(grid, request)?;
         let (Some(start_index), Some(goal_index)) =
@@ -82,7 +80,7 @@ impl YenKShortest {
         }
 
         let mut search = SpurSearch::new(grid, goal_index, BudgetWatch::start(request.budget));
-        let Some(cost) = search.run(start_index, &[], 0, self.k == 1)? else {
+        let (Some(cost), _) = search.run(start_index, &[], 0, self.k == 1)? else {
             return Ok(SearchOutcome::no_path(SearchStats {
                 visited_nodes: search.visited_nodes,
             }));
@@ -139,10 +137,9 @@ impl YenKShortest {
                 }
                 banned_next.push(nodes[fork + 1]);
 
-                let before = search.visited_nodes;
                 let last_fork = wanted == 1 && fork + 2 == nodes.len();
-                let cost = search.run(nodes[fork], &banned_next, root_cost, last_fork)?;
-                visits[fork] = search.visited_nodes - before;
+                let (cost, count) = search.run(nodes[fork], &banned_next, root_cost, last_fork)?;
+                visits[fork] = count;
                 let Some(cost) = cost else {
                     continue;
                 };
@@ -236,23 +233,20 @@ impl<'a> SpurSearch<'a> {
         }
     }
 
-    fn visit(&mut self) -> Result<(), GridSearchError> {
-        self.visited_nodes += 1;
+    fn check_budget(&self, visits: usize) -> Result<(), GridSearchError> {
         self.watch
-            .check(self.visited_nodes)
+            .check(self.visited_nodes.saturating_add(visits))
             .map_err(crate::search::budget_error)
     }
 
     /// A reused fork must still stop at the same visit as a fresh search.
-    /// In particular, a deadline can expire even when the counter wraps to zero.
     fn charge(&mut self, visits: usize) -> Result<(), GridSearchError> {
-        if self.watch.is_unlimited() {
-            self.visited_nodes += visits;
-        } else {
-            for _ in 0..visits {
-                self.visit()?;
+        if !self.watch.is_unlimited() {
+            for count in 1..=visits {
+                self.check_budget(count)?;
             }
         }
+        self.visited_nodes = self.visited_nodes.saturating_add(visits);
         Ok(())
     }
 
@@ -263,15 +257,15 @@ impl<'a> SpurSearch<'a> {
         }
     }
 
-    /// Adds `start` to the root and returns the least total route cost,
-    /// avoiding the root and a first step to `banned_next`.
+    /// Returns the least total cost avoiding the root and a first step to
+    /// `banned_next`, plus the exact visits to charge if this fork is reused.
     fn run(
         &mut self,
         start: usize,
         banned_next: &[usize],
         root_cost: usize,
         last_fork: bool,
-    ) -> Result<Option<usize>, GridSearchError> {
+    ) -> Result<(Option<usize>, usize), GridSearchError> {
         // Forget the latest search but keep the root and known walls.
         let width = self.grid.width();
         let from = self.expanded.start.saturating_sub(width);
@@ -289,19 +283,21 @@ impl<'a> SpurSearch<'a> {
             cost_so_far: 0,
             index: start,
         };
-        loop {
+        // A fork visits each cell at most once. Its count still fits even
+        // when the request total has saturated and cannot give us a delta.
+        let mut visits = 0;
+        let cost = loop {
+            visits += 1;
             let FrontierEntry { cost_so_far, index } = entry;
             if index == self.goal {
                 let cost = root_cost.checked_add(cost_so_far);
                 // Only a valid goal that finishes the whole request wins at the cap.
-                if last_fork && cost.is_some() {
-                    self.visited_nodes += 1;
-                } else {
-                    self.visit()?;
+                if !last_fork || cost.is_none() {
+                    self.check_budget(visits)?;
                 }
-                return Ok(cost);
+                break cost;
             }
-            self.visit()?;
+            self.check_budget(visits)?;
 
             self.expanded.start = self.expanded.start.min(index);
             self.expanded.end = self.expanded.end.max(index + 1);
@@ -338,10 +334,12 @@ impl<'a> SpurSearch<'a> {
             reach(index + width, Parent::Up);
 
             let Some(next) = self.frontier.pop() else {
-                return Ok(None);
+                break None;
             };
             entry = next;
-        }
+        };
+        self.visited_nodes = self.visited_nodes.saturating_add(visits);
+        Ok((cost, visits))
     }
 
     /// Writes `root` and the spur that the latest search found from its end.
@@ -411,8 +409,7 @@ mod tests {
             .expect("endpoints are walkable");
 
         let paths = outcome.path().expect("open detour exists");
-        assert!(!paths.is_empty());
-        assert_eq!(Some(paths[0].cost()), dijkstra.cost());
+        assert_eq!(paths.first(), dijkstra.path());
         for window in paths.windows(2) {
             assert!(window[0].cost() <= window[1].cost());
         }
@@ -518,6 +515,32 @@ mod tests {
         assert_eq!(both.stats().visited_nodes, 6);
         assert_eq!(both.path().unwrap().len(), 2);
         assert_eq!(both.path().unwrap()[1].cost(), 3);
+    }
+
+    #[test]
+    fn saturated_total_preserves_the_fork_charge_and_explicit_limit() {
+        // Seed the total instead of making billions of visits on a 32-bit grid.
+        let grid = Grid::new(3, 1).unwrap();
+        let mut search =
+            super::SpurSearch::new(&grid, 2, super::BudgetWatch::start(SearchBudget::UNLIMITED));
+        search.visited_nodes = usize::MAX - 1;
+        let (cost, visits) = search.run(0, &[], 0, false).unwrap();
+        assert_eq!((cost, visits), (Some(2), 3));
+        assert_eq!(search.visited_nodes, usize::MAX);
+        search.charge(visits).unwrap();
+        assert_eq!(search.visited_nodes, usize::MAX);
+
+        search.watch = super::BudgetWatch::start(SearchBudget::max_expansions(usize::MAX));
+        search.visited_nodes = usize::MAX - 2;
+        assert_eq!(
+            search.charge(visits),
+            Err(GridSearchError::BudgetExhausted(
+                BudgetExhausted::Expansions {
+                    limit: usize::MAX,
+                    expansions: usize::MAX,
+                }
+            ))
+        );
     }
 
     #[test]

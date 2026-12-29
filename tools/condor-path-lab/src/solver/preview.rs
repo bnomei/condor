@@ -1,16 +1,16 @@
-//! One independent, unbudgeted editor proposal, never a solver recommendation.
+//! One independent editor proposal, never a solver recommendation.
 
 use std::{num::NonZeroUsize, time::Instant};
 
 use condor_grid::{
     DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid, Path, Point, RoutePin, RoutePins,
-    RoutePost, TollWindows,
+    RoutePost, SearchBudget, SearchRequest, TollWindows, YenKShortest,
 };
 use serde::Serialize;
 
 use super::{
     AgentOutcome, RunReport, SolverId, SolverSession, all_descriptors, batch_from_agents,
-    collect_pairs_for_case, compatibility, project_grid, stamp_report_identity,
+    collect_pairs_for_case, compatibility, grid_route_points, project_grid, stamp_report_identity,
 };
 use crate::{
     document::{ActiveSurface, WorldSession},
@@ -18,17 +18,19 @@ use crate::{
 };
 
 pub const HELP: &str = "Examples on tiny-atlas-1 (grid):
+yen 10              Yen · 1–16 loopless paths
 cuts 4 1,0 0,1      Door Pairs · cap then x,y
-< > cycle cuts · X marks the closed cells
+< > ranks/cuts · Space plays Yen on Canvas
 doors 1,0=x 0,1=3   Door Atlas · unique gates
 band 0,1=x 0,1=3    Edit Band · last wins
 pins 1,1=SSSEEE     Route Pins · post=walk
 toll 1,0=2          Toll Windows · open cell
-One Agent (A or --agent). No budgets.
+One Agent (A or --agent). No custom budgets.
 x,y from top left (0,0). x shuts, >0 opens.
-cuts: up to 16,384 grid cells.
+Yen/cuts: up to 16,384 grid cells.
+Yen: 8,388,608 visits shared. Try fewer paths.
 cuts: 0–32 pairs, 1–32 distinct open doors.
-Exclude endpoints. Cuts have no playback.
+Exclude endpoints. X marks cuts. No playback.
 Over the pair cap? No partial report.
 Each cut raises the price or disconnects.
 N/E/S/W to Goal, no repeats. - stays put.
@@ -38,6 +40,7 @@ Trials start fresh. Safe tolls can break pins.";
 type Write = (Point, Option<NonZeroUsize>);
 
 pub(crate) enum Request<'a> {
+    Yen(usize),
     Cuts(usize, Vec<Point>),
     Doors(Vec<Write>),
     Band(Vec<Write>),
@@ -49,6 +52,12 @@ impl<'a> Request<'a> {
     pub(crate) fn parse(input: &'a str) -> Result<Self, String> {
         let mut parts = input.split_whitespace();
         let kind = parts.next().unwrap_or_default();
+        if kind == "yen" {
+            return match (parts.next().and_then(|s| s.parse().ok()), parts.next()) {
+                (Some(k @ 1..=16), None) => Ok(Self::Yen(k)),
+                _ => Err("yen needs one count from 1 to 16".into()),
+            };
+        }
         let point = |xy: &str| {
             let (x, y) = xy.split_once(',')?;
             Some(Point::new(x.parse().ok()?, y.parse().ok()?))
@@ -80,7 +89,7 @@ impl<'a> Request<'a> {
             })
             .collect::<Result<Vec<_>, String>>()?;
         if cells.is_empty() {
-            return Err("use cuts, doors, band, pins or toll".into());
+            return Err("use yen, cuts, doors, band, pins or toll".into());
         }
         if kind == "pins" {
             if cells.iter().any(|(_, walk)| {
@@ -111,12 +120,13 @@ impl<'a> Request<'a> {
                 &[(cell, Some(price))] => Ok(Self::Toll(cell, price)),
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
-            _ => Err("expected cuts, doors, band, pins or toll".into()),
+            _ => Err("expected yen, cuts, doors, band, pins or toll".into()),
         }
     }
 
     pub(crate) fn id(&self) -> SolverId {
         SolverId(match self {
+            Self::Yen(_) => YenKShortest::NAME,
             Self::Cuts(..) => "door-pairs",
             Self::Doors(_) => "door-atlas",
             Self::Band(_) => "edit-band",
@@ -139,6 +149,32 @@ pub struct Preview {
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub struct Alternative {
+    rank: usize,
+    price: String,
+    #[serde(serialize_with = "serialize_walk")]
+    walk: Path,
+}
+
+// Compact, replayable directions distinguish equal-cost routes without polylines.
+fn serialize_walk<S: serde::Serializer>(path: &Path, serializer: S) -> Result<S::Ok, S::Error> {
+    let mut walk = String::with_capacity(path.steps().len());
+    for pair in path.steps().windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        walk.push(if b.x > a.x {
+            'E'
+        } else if b.x < a.x {
+            'W'
+        } else if b.y > a.y {
+            'S'
+        } else {
+            'N'
+        });
+    }
+    serializer.serialize_str(if walk.is_empty() { "-" } else { &walk })
+}
+
+#[derive(Debug, Clone, Serialize)]
 pub struct Cut {
     pub cells: Vec<[usize; 2]>,
     #[serde(flatten)]
@@ -155,6 +191,10 @@ pub enum Effect {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
+    Ranked {
+        requested: usize,
+        alternatives: Vec<Alternative>,
+    },
     DoorPairs {
         price: String,
         singles: Vec<Cut>,
@@ -175,7 +215,9 @@ pub enum Decision {
 impl Preview {
     pub fn quality(&self) -> RouteQuality {
         match self.decision {
-            Decision::Route { .. } | Decision::DoorPairs { .. } => RouteQuality::Found,
+            Decision::Route { .. } | Decision::Ranked { .. } | Decision::DoorPairs { .. } => {
+                RouteQuality::Found
+            }
             Decision::NoPath => RouteQuality::NoPath,
             _ => RouteQuality::Error,
         }
@@ -183,6 +225,22 @@ impl Preview {
 
     pub fn summary(&self) -> String {
         let result = match &self.decision {
+            Decision::Ranked {
+                requested,
+                alternatives,
+            } => {
+                let choice = &alternatives[self.selected];
+                let mut text = format!(
+                    "Yen · rank {}/{} · cost {}",
+                    choice.rank,
+                    alternatives.len(),
+                    choice.price
+                );
+                if alternatives.len() < *requested {
+                    text.push_str(&format!(" · asked {requested}"));
+                }
+                text
+            }
             Decision::DoorPairs {
                 price,
                 singles,
@@ -198,6 +256,7 @@ impl Preview {
             Decision::NoPath if self.input.starts_with("cuts") => {
                 "original trip disconnected".into()
             }
+            Decision::NoPath if self.input.starts_with("yen") => "no representable path".into(),
             Decision::NoPath => "no path".into(),
             Decision::Replan { start: [x, y] } => format!("replan ({x},{y})"),
             Decision::Refused { reason } => reason.clone(),
@@ -220,8 +279,9 @@ impl Preview {
         }
     }
 
-    pub(crate) fn cycle(&mut self, forward: bool) -> bool {
+    pub(crate) fn cycle(&mut self, forward: bool, route: &mut Vec<RoutePoint>) -> bool {
         let count = match &self.decision {
+            Decision::Ranked { alternatives, .. } => alternatives.len(),
             Decision::DoorPairs { singles, pairs, .. } => singles.len() + pairs.len(),
             _ => return false,
         };
@@ -229,6 +289,9 @@ impl Preview {
             return false;
         }
         self.selected = (self.selected + if forward { 1 } else { count - 1 }) % count;
+        if let Decision::Ranked { alternatives, .. } = &self.decision {
+            *route = grid_route_points(&alternatives[self.selected].walk);
+        }
         true
     }
 }
@@ -435,8 +498,12 @@ pub(crate) fn run_preview(
     } else {
         Request::parse(input)?
     };
-    if matches!(request, Request::Cuts(..)) && surface.int_grid_csv.len() > 16_384 {
-        return Err("Door Pairs: limit 16384 grid cells".into());
+    if surface.int_grid_csv.len() > 16_384 {
+        match request {
+            Request::Yen(_) => return Err("Yen: limit 16384 grid cells".into()),
+            Request::Cuts(..) => return Err("Door Pairs: limit 16384 grid cells".into()),
+            _ => {}
+        }
     }
     let grid = &project_grid(surface).map_err(|e| e.to_string())?.grid;
     if !grid.is_walkable(start) || !grid.is_walkable(goal) {
@@ -446,6 +513,43 @@ pub(crate) fn run_preview(
     let mut input = input.to_owned();
     let mut inclusive_window = None;
     let (decision, route) = match request {
+        Request::Yen(k) => {
+            let request = SearchRequest::new(start, goal)
+                .with_budget(SearchBudget::max_expansions(8_388_608));
+            match (YenKShortest { k }).k_shortest(grid, request) {
+                Ok(condor_grid::SearchOutcome::Found { path, .. }) => {
+                    let route = grid_route_points(&path[0]);
+                    let alternatives = path
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, walk)| Alternative {
+                            rank: i + 1,
+                            price: walk.cost().to_string(),
+                            walk,
+                        })
+                        .collect();
+                    (
+                        Decision::Ranked {
+                            requested: k,
+                            alternatives,
+                        },
+                        route,
+                    )
+                }
+                Ok(_) => (Decision::NoPath, vec![]),
+                Err(e) => (
+                    Decision::Refused {
+                        reason: match e {
+                            condor_grid::GridSearchError::BudgetExhausted(_) => {
+                                "Yen: 8388608 visit limit; try fewer paths".into()
+                            }
+                            _ => e.to_string(),
+                        },
+                    },
+                    vec![],
+                ),
+            }
+        }
         Request::Cuts(limit, doors) => (door_pairs(grid, &trip, limit, &doors)?, vec![]),
         Request::Doors(writes) => {
             let (cells, tolls): (Vec<_>, Vec<_>) = writes.into_iter().unzip();

@@ -46,13 +46,48 @@ fn editor_profiles_keep_exact_prices_and_omit_visits() {
 }
 
 #[test]
-fn complete_door_reports_stay_under_one_agent() {
+fn ranked_walks_and_complete_door_reports_stay_under_one_agent() {
     let mut args = RunArgs {
         project: corpus_grid(),
         levels: vec!["tiny-atlas-1".into()],
+        preview: Some("yen 10".into()),
         strict: true,
         ..Default::default()
     };
+    let run = execute_run(&args).unwrap();
+    let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+    assert!(!run.strict_failed);
+    assert_eq!(row["preview"]["decision"], "ranked");
+    assert_eq!(row["preview"]["requested"], 10);
+    assert_eq!(row["agents"].as_array().unwrap().len(), 1);
+    let agent = &row["agents"][0];
+    assert_eq!(agent["steps"], 6);
+    assert!(agent["cost"].is_null() && agent.get("visits").is_none());
+    let walks = row["preview"]["alternatives"].as_array().unwrap();
+    assert_eq!(walks.len(), 10);
+    let mut unique = std::collections::HashSet::new();
+    for (i, path) in walks.iter().enumerate() {
+        let walk = path["walk"].as_str().unwrap();
+        assert!(unique.insert(walk));
+        assert_eq!(path["rank"], i + 1);
+        assert_eq!(path["price"], if i < 8 { "6" } else { "8" });
+        let mut p = (0, 0);
+        let mut seen = std::collections::HashSet::from([p]);
+        for step in walk.bytes() {
+            match step {
+                b'N' => p.1 -= 1,
+                b'S' => p.1 += 1,
+                b'E' => p.0 += 1,
+                b'W' => p.0 -= 1,
+                _ => panic!("unexpected direction"),
+            }
+            assert!(
+                (0..4).contains(&p.0) && (0..4).contains(&p.1) && p != (1, 1) && seen.insert(p)
+            );
+        }
+        assert_eq!(p, (3, 3));
+        assert_eq!(path["price"], walk.len().to_string());
+    }
     for (request, decision) in [
         ("cuts 0 1,0", "door_pairs"),
         ("cuts 0 1,0 0,1", "refused"),

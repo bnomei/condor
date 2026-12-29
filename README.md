@@ -72,6 +72,7 @@ trip. The workflows below are available in source, ahead of a release.
 
 | Question | Use |
 | --- | --- |
+| Which routes could a patrol take, including more expensive ones? | [`YenKShortest`](#rank-patrols) for up to `k` loopless routes |
 | Which single gates or pairs would eliminate every cheapest route? | [`DoorCuts::find`](#plan-door-repairs) for one trip and a list of open gates |
 | Which route will A* take if several gates change? | [`DoorAtlas`](#preview-one-trip-in-a-game-editor) for one trip and a fixed list of gates |
 | What would this road or wall stroke cost? | [`EditBand`](#preview-one-trip-in-a-game-editor) for independent edits on one trip |
@@ -255,6 +256,50 @@ let result = Dijkstra.search(
 
 assert!(result.is_found());
 ```
+
+### Rank patrols
+
+The [patrol example](examples/patrol_routes.rs) ranks two cheap streets and
+a shorter, pricier crossing. `YenKShortest` needs only `grid` in this checkout
+and is absent from `condor-for-games` 0.7.2. Trips move in four directions
+and pay for each cell after the free start. Rerun after edits.
+
+```rust
+use condor::{Point, SearchRequest, YenKShortest};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let town = condor::grid!["...", ".5.", "..."]?;
+    let (start, goal) = (Point::new(0, 1), Point::new(2, 1));
+    let routes = YenKShortest { k: 3 }.k_shortest(&town, SearchRequest::new(start, goal))?;
+    let paths = routes.path().unwrap();
+    assert_eq!([paths[0].cost(), paths[1].cost(), paths[2].cost()], [4, 4, 6]);
+    Ok(())
+}
+```
+
+`YenKShortest` returns up to `k` distinct loopless paths (default 3) in
+nondecreasing price order. They may overlap. The first matches unlimited
+`Dijkstra` in steps and price. Ties are deterministic without a global
+lexicographic order. Exactly `usize::MAX` fits; larger prices are skipped.
+`NoPath` means no representable route, except that `k = 0` validates the
+endpoints and returns `NoPath` with zero visits even on a connected map.
+For positive `k`, staying put costs zero and counts one visit without a budget check.
+
+Keep `k` small. One `SearchBudget` covers the whole search, counting reused
+forks again. Only a goal that finishes the request wins at the cap. Invalid
+endpoints or exhaustion return `GridSearchError` without partial paths.
+`visited_nodes` stops growing at `usize::MAX`: that value means at least
+that many visits. This does not stop an unlimited search, relax a deadline
+or round a route price. An explicit expansion limit, even `usize::MAX`,
+still applies. A moving trip counts one visit before checking a zero cap.
+The budget does not bound memory or total call time.
+
+```sh
+cargo run --locked --no-default-features --features grid --example patrol_routes
+```
+
+A short list alone cannot tell you whether closing two gates eliminates
+every cheapest route. Use `DoorCuts` for that question.
 
 ### Plan door repairs
 
@@ -528,7 +573,7 @@ preferred external entrypoints for their stated problem models:
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces
-- [Grid editor workflows](#grid-editor-workflows-checkout-only): `DoorCuts`, `DoorAtlas`, `EditBand`, `RoutePins` and `TollWindows`.
+- [Grid editor workflows](#grid-editor-workflows-checkout-only): `YenKShortest`, `KShortestPathsResult`, `DoorCuts`, `DoorAtlas`, `EditBand`, `RoutePins` and `TollWindows`.
 - [`examples/solver_selection.rs`](examples/solver_selection.rs) shows how to choose a curated entrypoint.
 - `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendations, guides, catalogs, exports and grid editor examples.
 - `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
@@ -570,7 +615,7 @@ solver-portfolio, fixed-goal, moving-goal, partial-path, and fallback capture
 surfaces.
 
 The caller-owned examples live under
-[`examples/`](examples/README.md): grid and weighted search, route previews,
+[`examples/`](examples/README.md): grid and weighted search, ranked patrols, door cuts, route previews,
 player choices, toll changes, preprocessed and
 any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
 routing, dynamic navmesh updates, and solver selection.
@@ -657,7 +702,7 @@ compile or execute every benchmark family. Select the narrowest owner:
 | --- | --- | --- |
 | `grid_core` | uniform, weighted, atlas, community grids | `just bench-grid-core` |
 | `grid_lab` | story-grid scenarios; stress is opt-in | `just bench-grid-lab` |
-| `grid_lab` | critical doors, editor previews and player choices | `just bench-grid-lab specialists` |
+| `grid_lab` | ranked routes, critical doors, editor previews and player choices | `just bench-grid-lab specialists` |
 | `continuous_core` | ordinary polygonal routing | `just bench-continuous-core` |
 | `continuous_stress` | polygonal stress scenarios | `just bench-continuous-stress` |
 | `navmesh_direct` / `navmesh_prepared` | direct and prepared navmesh work | `just bench-navmesh-direct` / `just bench-navmesh-prepared` |
@@ -668,7 +713,8 @@ For compile-only coverage, use `just bench-compile-one <lane>`; the full suite i
 reserved for CI with `just bench-compile-all`.
 
 Check the comparisons without measuring time with
-`just bench-grid-lab specialists -- --test`. Door Pairs compares a full
+`just bench-grid-lab specialists -- --test`. Yen compares one, two and three
+ranked routes with the cost of one Dijkstra route. Door Pairs compares a full
 report with repeated Edit Band previews, including a separate rejected call
 and retry. `session` includes preparation and `reuse` starts prepared.
 Door Atlas and Edit Band compare against fresh A* searches on edited copies.
@@ -750,12 +796,19 @@ uses the current map without writing to it. Coordinates start at the top left.
 
 | Proposal | What to look for |
 | --- | --- |
+| `yen 10` | Eight patrols cost 6. The ninth and tenth cost 8. Use `<` and `>` to change rank and Space to play the selected route. |
 | `cuts 4 1,0 0,1 2,0 0,2` | Four different pairs cut off the goal. Use `<` and `>` to inspect the marked cells. Try a limit of 3 to see the whole report refused. |
 | `doors 1,0=x 0,1=3` | Close the east gate and charge 3 at the south gate. The trip costs 8. |
 | `band 1,0=x 0,1=x 0,1=3` | Close both exits, then reopen the south exit in the same stroke. The last write wins. |
 | `pins 1,1=SSSEEE` | Choose the south side with a walk from the Agent to its Goal. A route on that side costs 6. |
 | `toll 0,1=2` | All A* orders stay valid. If you apply this price, the southern choice is no longer cheapest. |
 | `toll 1,0=2` | The price lies outside the safe range. Replan from `(0,0)` instead of playing a stale route. |
+
+Path Lab accepts `yen 1` through `yen 16` on grids of at most 16,384 cells.
+All ranks share 8,388,608 visits. Exhaustion refuses the entire preview;
+try fewer paths. If fewer routes exist, you can play the ones found.
+Changing rank pauses playback and rewinds to the start. Press Space on
+the Canvas or Timeline to play or pause. These limits apply only to Path Lab.
 
 To see why losing a price differs from losing a route, switch to
 `weighted-gap-wall-9x9` and try `cuts 0 1,4 4,4`. Closing `(1,4)` raises the
@@ -776,11 +829,16 @@ For JSON, pass the same proposal instead of `--solver`, without `--budget`:
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'toll 1,0=2'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level tiny-atlas-1 --preview 'yen 10'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-gap-wall-9x9 --preview 'cuts 0 1,4 4,4'
 ```
 
 Use `--agent <iid>` if needed. Each run starts without saved choices.
 Read `levels[].preview` for the decision and prices as decimal strings.
+Yen returns `requested` and `alternatives` with one-based `rank`, `price`
+and a `walk` from the Agent in `N`, `E`, `S`, `W` steps (`-` to stay put).
+The single Agent's `steps` describes rank one. A refusal has no alternatives.
 Door Pairs returns `singles` and `pairs` with cells and effects, without a
 playable route.
 Toll Windows reports the inclusive range and affected start when applicable.

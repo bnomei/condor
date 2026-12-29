@@ -168,7 +168,23 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             ]));
         }
         lines.push(Line::styled(preview.summary(), tone_name_style(tone, true)));
-        lines.push(Line::from(fit_width(&context, area.width as usize)));
+        if let Decision::Ranked { alternatives, .. } = &preview.decision {
+            let rank = if alternatives.len() > 1 {
+                "< > rank · "
+            } else {
+                ""
+            };
+            let play = if matches!(focus, PathFocus::Canvas | PathFocus::Timeline) {
+                "Space play/pause"
+            } else {
+                "Tab to Timeline"
+            };
+            lines.push(Line::from(format!(
+                "{rank}{play} · {mode}{dirty} · {agent:.8}"
+            )));
+        } else {
+            lines.push(Line::from(fit_width(&context, area.width as usize)));
+        }
         frame.render_widget(Paragraph::new(lines), area);
         return;
     }
@@ -209,6 +225,11 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
     let moving: BTreeSet<&str> = positions.keys().map(String::as_str).collect();
     let preview = app.solver.last_report.as_ref().and_then(|r| r.preview());
     let cut = preview.and_then(|p| p.selected_cut());
+    let pending = if preview.is_some_and(|p| matches!(p.decision, Decision::Ranked { .. })) {
+        Tone::Accent
+    } else {
+        Tone::Muted
+    };
     let routes = app
         .playback
         .timeline
@@ -220,6 +241,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 surface.grid_size,
                 surface.layer_offset,
                 app.workspace.browser.selected_path_agent.as_deref(),
+                pending,
             )
         })
         .unwrap_or_default();
@@ -612,7 +634,7 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
             render_prompt(frame, area, "Browser search", search.draft.text(), app)
         }
         Overlay::Command(edit) if edit.text().starts_with("preview ") => {
-            let area = if area.height < 21 || area.width < 50 {
+            let area = if area.height < 25 || area.width < 50 {
                 screen
             } else {
                 area
@@ -781,6 +803,7 @@ fn rasterize_routes(
     grid_size: i64,
     layer_offset: (i64, i64),
     selected_agent: Option<&str>,
+    pending: Tone,
 ) -> BTreeMap<(usize, usize), RouteCell> {
     let mut connections = RouteConnections::new();
     for agent in &timeline.agents {
@@ -843,7 +866,7 @@ fn rasterize_routes(
                     color: if elapsed {
                         route_color(quality)
                     } else {
-                        Tone::Muted.color()
+                        pending.color()
                     },
                     modifiers: if selected {
                         Modifier::BOLD
@@ -953,7 +976,7 @@ mod tests {
             final_turn: 2,
             ..RouteTimeline::default()
         };
-        let cells = rasterize_routes(&timeline, 1, 16, (0, 0), Some("a"));
+        let cells = rasterize_routes(&timeline, 1, 16, (0, 0), Some("a"), Tone::Muted);
         assert_eq!(cells[&(1, 0)].glyph, "─");
         assert_eq!(cells[&(2, 0)].glyph, "╮");
         assert_eq!(cells[&(1, 0)].color, Tone::Warning.color());

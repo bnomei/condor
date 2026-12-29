@@ -220,7 +220,11 @@ fn consumer_surface_section() -> CondorLabSection {
             if entry.kind() == ConsumerSurfaceKind::Specialist {
                 let name = entry.rust_entrypoint().expect("specialist entrypoint");
                 let command = entry.example_command().expect("checkout example");
-                let scope = "Checkout only. No budgets or visit counts.";
+                let scope = if name == "YenKShortest" {
+                    "Checkout only. Shared budget; no partial ranks."
+                } else {
+                    "Checkout only. No budgets or visit counts."
+                };
                 metadata.push(("packet", entry.packet_id().to_owned()));
                 metadata.push(("scope", scope.to_owned()));
                 metadata.push(("use", entry.rationale().to_owned()));

@@ -17,6 +17,7 @@
 //! | Need | Start with |
 //! | --- | --- |
 //! | One static 4-connected query | [`AStar`] via [`Pathfinder`] |
+//! | Several loopless routes in price order | [`YenKShortest::k_shortest`] |
 //! | Which door closures eliminate every cheapest route? | [`DoorCuts::find`] |
 //! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
 //! | Many queries over one static grid | [`PreprocessedGridBuilder`] or a domain-specific prepared builder |
@@ -101,6 +102,7 @@ pub use algorithms::route_pins::{RoutePin, RoutePinError, RoutePins, RoutePost};
 pub use algorithms::subgoal_graph::{PreparedSubgoalGraph, SubgoalGraphBuilder};
 pub use algorithms::theta_star::ThetaStar;
 pub use algorithms::toll_windows::{TollPreview, TollSlider, TollWindows};
+pub use algorithms::yen_k_shortest::{KShortestPathsResult, YenKShortest};
 pub use any_angle::{
     AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,
     AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, has_line_of_sight,

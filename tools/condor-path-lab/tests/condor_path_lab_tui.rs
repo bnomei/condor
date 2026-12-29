@@ -117,6 +117,61 @@ fn pins_preserve_a_non_default_side_but_never_rebind_a_replaced_post() {
 }
 
 #[test]
+fn yen_cycles_real_walks_and_rewinds_playback() {
+    let mut app = sample_app();
+    let solver = app.solver.descriptor().id;
+    let base = app.world.surface_key();
+    let press =
+        |app: &mut App, c| handle_key(app, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    app.execute_command_text(":preview yen 3");
+    assert!(app.workspace.status.contains("select one Agent"));
+    app.apply_picker_selection(
+        condor_path_lab::PickerKind::Assignment,
+        "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    );
+    app.execute_command_text(":preview yen 3");
+    let first = app.playback.timeline.as_ref().unwrap().agents[0]
+        .points
+        .clone();
+    press(&mut app, ' ');
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 2);
+    press(&mut app, '>');
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 0);
+    assert_ne!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points,
+        first
+    );
+    for (w, h) in [(48, 15), (120, 32)] {
+        let view = rendered_text(&mut app, w, h);
+        assert!(
+            view.contains("rank 2/3") && view.contains("cost 11"),
+            "{view}"
+        );
+    }
+    press(&mut app, '<');
+    assert_eq!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points,
+        first
+    );
+    assert_eq!(app.world.surface_key(), base);
+    assert!(!app.world.is_dirty());
+    press(&mut app, 'r');
+    let report = app.solver.last_report.as_ref().unwrap();
+    assert_eq!((report.solver, report.agents.len()), (solver, 2));
+    app.execute_command_text(":preview yen 2");
+    app.enter_edit();
+    app.workspace.cursor = (3, 4);
+    app.toggle_blocked();
+    press(&mut app, '>');
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    app.execute_command_text(":preview yen 2");
+    assert!(app.workspace.status.contains("no representable path"));
+    assert!(app.playback.timeline.is_none());
+}
+
+#[test]
 fn cuts_replace_playback_until_the_next_edit() {
     let mut app = sample_app();
     let solver = app.solver.descriptor().id;
@@ -211,6 +266,7 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
     );
     let hints = rendered_text(&mut app, 48, 15);
     for label in [
+        "Yen",
         "Door Pairs",
         "Door Atlas",
         "Edit Band",
@@ -219,6 +275,10 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
         ":preview clear",
     ] {
         assert!(hints.contains(label), "{hints}");
+    }
+    let help = rendered_text(&mut app, 80, 24);
+    for hint in ["8,388,608", "0–32 pairs", "Safe tolls can break pins"] {
+        assert!(help.contains(hint), "{help}");
     }
     for key in "band 3,1=1"
         .chars()

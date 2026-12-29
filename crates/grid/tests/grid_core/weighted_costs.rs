@@ -13,6 +13,60 @@ fn point(x: usize, y: usize) -> Point {
     Point::new(x, y)
 }
 
+#[test]
+fn ranked_search_validates_before_zero_k_and_counts_before_checking_caps() {
+    use condor_grid::{BudgetExhausted, GridSearchError, SearchBudget, YenKShortest};
+
+    let grid = Grid::new(2, 1).unwrap();
+    let start = point(0, 0);
+    let request =
+        |goal| SearchRequest::new(start, goal).with_budget(SearchBudget::max_expansions(0));
+    let none = YenKShortest { k: 0 };
+    let outside = point(2, 0);
+    assert_eq!(
+        none.k_shortest(&grid, request(outside)),
+        Err(GridSearchError::InvalidGoal { point: outside })
+    );
+    let empty = none.k_shortest(&grid, request(start)).unwrap();
+    assert!(!empty.is_found());
+    assert_eq!(empty.visited_nodes(), 0);
+
+    let patrol = YenKShortest::default();
+    let stationary = patrol.k_shortest(&grid, request(start)).unwrap();
+    assert_eq!(stationary.path().unwrap()[0].steps(), [start]);
+    assert_eq!(stationary.visited_nodes(), 1);
+    assert_eq!(
+        patrol.k_shortest(&grid, request(point(1, 0))),
+        Err(GridSearchError::BudgetExhausted(
+            BudgetExhausted::Expansions {
+                limit: 0,
+                expansions: 1
+            }
+        ))
+    );
+}
+
+#[test]
+fn ranked_ties_keep_dijkstra_steps_and_rerank_after_edits() {
+    use condor_grid::{Path, YenKShortest};
+
+    let mut grid = Grid::try_from_rows(["131", "111"]).unwrap();
+    let trip = SearchRequest::new(point(0, 0), point(2, 0));
+    let patrol = YenKShortest::default();
+    let routes = patrol.k_shortest(&grid, trip).unwrap();
+    let paths = routes.path().unwrap();
+    assert_eq!(paths.first(), Dijkstra.search(&grid, trip).unwrap().path());
+    assert_eq!(paths.iter().map(Path::cost).collect::<Vec<_>>(), [4, 4, 6]);
+    assert_eq!(patrol.k_shortest(&grid, trip).unwrap().path(), Some(paths));
+
+    grid.set_traversal_cost(point(1, 0), usize::MAX).unwrap();
+    let revised = patrol.k_shortest(&grid, trip).unwrap();
+    assert_eq!(revised.path().unwrap().len(), 1);
+    assert_eq!(revised.path().unwrap()[0].cost(), 4);
+    grid.set_cell(point(1, 1), Cell::Blocked).unwrap();
+    assert!(!patrol.k_shortest(&grid, trip).unwrap().is_found());
+}
+
 fn with_weighted_pathfinders(mut f: impl FnMut(&str, &dyn Pathfinder)) {
     let astar = AStar;
     let dijkstra = Dijkstra;

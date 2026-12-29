@@ -664,16 +664,20 @@ impl App {
         let Some(report) = &mut self.solver.last_report else {
             return;
         };
-        let Some(crate::solver::AgentOutcome::Preview { preview, .. }) =
+        let Some(crate::solver::AgentOutcome::Preview { preview, route }) =
             report.agents.values_mut().next()
         else {
             return;
         };
-        if !preview.cycle(forward) {
+        if !preview.cycle(forward, route) {
             return;
         }
         self.workspace.status = format!("{} · {}", preview.summary(), preview.input);
         self.workspace.status_tone = Tone::Success;
+        self.workspace.browser.path_step_nav.reset();
+        if !route.is_empty() {
+            self.playback.load(report.to_timeline());
+        }
     }
 
     /// Sync session case selection to a legal value for the active surface.

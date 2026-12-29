@@ -18,7 +18,7 @@ pub struct RunDocument {
     pub schema: &'static str,
     /// Resolved project path string as loaded.
     pub project: String,
-    /// Registry solver id that was dispatched.
+    /// Registry solver id or the id of the requested preview.
     pub solver: String,
     /// Per-selected-level profile rows in run order.
     pub levels: Vec<LevelProfile>,
@@ -26,7 +26,7 @@ pub struct RunDocument {
     pub summary: RunSummary,
 }
 
-/// One level's compact profile row (stats only, no routes).
+/// One level's compact profile row. Ranked previews encode walks as directions.
 #[derive(Debug, Clone, Serialize)]
 pub struct LevelProfile {
     /// LDtk level identifier.
@@ -62,7 +62,7 @@ pub struct AgentProfile {
     pub iid: String,
     /// Outcome slug: `found`, `partial`, `fallback`, `no_path`, `error`, ….
     pub status: String,
-    /// Polyline waypoint count minus one when a route exists; otherwise null.
+    /// Waypoint count minus one (rank one for Yen); null without a route.
     pub steps: Option<usize>,
     /// Solver cost when known.
     pub cost: Option<f64>,
@@ -204,7 +204,7 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
         AgentOutcome::Preview { preview, .. } => {
             use crate::solver::preview::Decision;
             let status = match preview.decision {
-                Decision::Route { .. } => "found",
+                Decision::Route { .. } | Decision::Ranked { .. } => "found",
                 Decision::DoorPairs { .. } => "report",
                 Decision::NoPath => "no_path",
                 Decision::Replan { .. } => "replan",

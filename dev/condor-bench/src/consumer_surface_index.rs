@@ -142,6 +142,8 @@ pub(crate) const ROUTE_PINS: &str =
     "cargo run --locked --no-default-features --features grid --example route_pins";
 pub(crate) const TOLL_WINDOWS: &str =
     "cargo run --locked --no-default-features --features grid --example toll_windows";
+pub(crate) const PATROL_ROUTES: &str =
+    "cargo run --locked --no-default-features --features grid --example patrol_routes";
 pub(crate) const DOOR_CUTS: &str =
     "cargo run --locked --no-default-features --features grid --example door_cuts";
 
@@ -163,7 +165,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 11] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 12] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -259,6 +261,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 11] = [
         "TollWindows",
         TOLL_WINDOWS,
         "Toll Windows: try one positive toll for one goal. The inclusive range protects all A* routes. Recheck pins. Outside, replan the flagged start.",
+    ),
+    specialist(
+        "yen-k-shortest-v0",
+        "YenKShortest",
+        PATROL_ROUTES,
+        "Yen: rank up to k loopless routes by cost. Routes can overlap. First matches Dijkstra. Costs above usize::MAX are skipped.",
     ),
     specialist(
         "door-cuts-v0",
