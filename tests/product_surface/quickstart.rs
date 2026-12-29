@@ -47,6 +47,50 @@ fn quickstart_suite_smoke() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn route_menus_preserve_grid_owner_types() -> Result<(), Box<dyn Error>> {
+    use condor::{
+        DetourCount, DetourError, DetourRank, GridSearchError, RouteClassCount, RouteClassError,
+        RouteClasses, TwoStepDetours,
+    };
+
+    let mut grid = Grid::new(3, 2)?;
+    let (start, goal) = (Point::new(0, 0), Point::new(2, 0));
+    let choices: condor_grid::RouteClasses<'_> = RouteClasses::build(&grid, goal)?;
+    let point = Point::new(3, 0);
+    let error: condor_grid::RouteClassError = choices.select(point, 0).unwrap_err();
+    assert_eq!(
+        error,
+        RouteClassError::Endpoint(GridSearchError::InvalidStart { point })
+    );
+    let count: condor_grid::RouteClassCount = choices.count(start)?.unwrap();
+    assert_eq!(
+        count,
+        RouteClassCount {
+            cost: 2,
+            classes: 1
+        }
+    );
+    let late: condor_grid::TwoStepDetours<'_> =
+        TwoStepDetours::build(&grid, start, goal, Some(1))?.unwrap();
+    let count: condor_grid::DetourCount = late.count();
+    assert_eq!(
+        count,
+        DetourCount {
+            value: 1,
+            clipped: true
+        }
+    );
+    let rank: condor_grid::DetourRank = late.rank(late.select(0)?.unwrap().steps());
+    assert_eq!(rank, DetourRank::At(0));
+    grid.set_traversal_cost(goal, 2)?;
+    let error: condor_grid::DetourError = TwoStepDetours::build(&grid, start, goal, None)
+        .err()
+        .unwrap();
+    assert_eq!(error, DetourError::Weighted);
+    Ok(())
+}
+
+#[test]
 fn patrols_and_door_cuts_share_the_grid_but_have_different_price_ranges()
 -> Result<(), Box<dyn Error>> {
     use condor::{DoorCuts, DoorCutsError, KShortestPathsResult, YenKShortest};

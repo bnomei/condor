@@ -100,6 +100,22 @@
 //! With `k = 0`, valid endpoints yield `NoPath` without a search.
 //! See [`KShortestPathsResult`] and `examples/patrol_routes.rs`.
 //!
+//! ## Browse routes by shape or length (`grid`, checkout only)
+//!
+//! [`RouteClasses::build`] borrows a weighted grid for one goal. For each
+//! start, [`RouteClassCount`] counts cheapest choices up to `u64::MAX`.
+//! Equal-toll corner swaps connect walks in the same class. Select one
+//! representative by zero-based `(x, y)` sequence order. [`RouteClassError`]
+//! distinguishes invalid endpoints from failure to reserve index or path
+//! storage. See `examples/route_classes.rs`.
+//!
+//! [`TwoStepDetours::build`] borrows a unit grid for one trip. It indexes
+//! simple walks exactly two moves longer than shortest in zero-based left,
+//! right, up, down order. [`DetourCount`] reports strict excess over the
+//! prefix, [`DetourRank`] identifies a played walk and [`DetourError`] reports
+//! preparation failures. See `examples/two_step_detours.rs`. Rebuild either
+//! index after edits. Ranks belong to one snapshot and trip.
+//!
 //! ## Plan door repairs (`grid`, checkout only)
 //!
 //! [`DoorCuts::find`] checks *all* cheapest routes, even when the `u128`
@@ -334,11 +350,15 @@ pub use condor_grid::{
     CanonicalAStarField, LoadSplit, LoadSplitError, LoadSplitPlan, RepairableAStarField,
 };
 #[cfg(feature = "grid")]
+pub use condor_grid::{DetourCount, DetourError, DetourRank, TwoStepDetours};
+#[cfg(feature = "grid")]
 pub use condor_grid::{DoorAtlas, DoorAtlasError, EditBand, EditBandError, EditBandRoute};
 #[cfg(feature = "grid")]
 pub use condor_grid::{DoorCuts, DoorCutsError, KShortestPathsResult, YenKShortest};
 #[cfg(feature = "grid")]
 pub use condor_grid::{DoorVisitQuote, DoorVisits, DoorVisitsError};
+#[cfg(feature = "grid")]
+pub use condor_grid::{RouteClassCount, RouteClassError, RouteClasses};
 #[cfg(feature = "grid")]
 pub use condor_grid::{RoutePin, RoutePinError, RoutePins, RoutePost};
 #[cfg(feature = "grid")]

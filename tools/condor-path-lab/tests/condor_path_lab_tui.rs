@@ -131,7 +131,11 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
         if let Some(input) = preview {
             let before = read();
             app.execute_command_text(input);
-            assert_route(&app);
+            match input {
+                ":preview classes 0" => assert_eq!(app.playback.final_turn(), 11),
+                ":preview detours 0" => assert_eq!(app.playback.final_turn(), 13),
+                _ => assert_route(&app),
+            }
             assert!(!app.save() && app.workspace.status.contains("nothing to save"));
             assert_eq!(read(), before);
         }
@@ -141,10 +145,14 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
         assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
         if let Some(input) = preview {
             app.execute_command_text(input);
-            assert_route(&app);
-            type_keys(&mut app, "<");
-            assert!(app.playback.timeline.is_none());
-            type_keys(&mut app, ">");
+            if matches!(input, ":preview classes 0" | ":preview detours 0") {
+                assert!(app.playback.timeline.is_none() && app.workspace.status.contains("path"));
+            } else {
+                assert_route(&app);
+                type_keys(&mut app, "<");
+                assert!(app.playback.timeline.is_none());
+                type_keys(&mut app, ">");
+            }
         }
         assert!(app.save());
         let saved = read();
@@ -154,7 +162,12 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
     // The unlinked Agent gets a different goal at seed 0 and joins repair at seed 2.
     for seed in [0, 2] {
         let authored_only = save(seed, None);
-        for input in [":preview repair 3,1=1", ":preview visits 3 3,1=1"] {
+        for input in [
+            ":preview repair 3,1=1",
+            ":preview visits 3 3,1=1",
+            ":preview classes 0",
+            ":preview detours 0",
+        ] {
             assert_eq!(save(seed, Some(input)), authored_only);
         }
     }
@@ -291,6 +304,90 @@ fn pins_preserve_a_non_default_side_but_never_rebind_a_replaced_post() {
     app.execute_command_text(":preview clear");
     app.execute_command_text(":preview pins");
     assert!(app.workspace.status.contains("no saved pins"));
+}
+
+#[test]
+fn route_menus_cycle_only_the_selected_walk_and_rebuild_on_edit() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/tiny-atlas-1\n\nPclasses 0\n");
+    let first = app.playback.timeline.as_ref().unwrap().agents[0]
+        .points
+        .clone();
+    assert_eq!(first[1].as_grid_cell(), Some((0, 1)));
+    type_keys(&mut app, " ");
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 2);
+    type_keys(&mut app, "<");
+    assert_eq!(app.playback.turn, 0);
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("Route Classes · 2") && view.contains("rank 1 · price 6"),
+        "{view}"
+    );
+    assert_eq!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points[1].as_grid_cell(),
+        Some((1, 0))
+    );
+    type_keys(&mut app, ">");
+    assert_eq!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points,
+        first
+    );
+    type_keys(&mut app, "Pdetours SSEENESS 6\n");
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("Two-Step Detours · >6") && view.contains("rank 5 · 6 + 2 steps"),
+        "{view}"
+    );
+    type_keys(&mut app, "> ");
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 2);
+    assert_eq!(app.playback.final_turn(), 8);
+    assert!(rendered_text(&mut app, 48, 15).contains("rank 0"));
+    type_keys(&mut app, "Pclear\x1b<");
+    assert!(rendered_text(&mut app, 48, 15).contains("rank 5"));
+    app.enter_edit();
+    app.workspace.cursor = (0, 1);
+    app.toggle_blocked();
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    type_keys(&mut app, "Pdetours SSEENESS\n");
+    assert!(app.playback.timeline.is_none());
+    assert!(rendered_text(&mut app, 48, 15).contains("invalid detour walk"));
+    type_keys(&mut app, "Pclasses 0\n");
+    assert!(rendered_text(&mut app, 48, 15).contains("Route Classes · 1"));
+    type_keys(&mut app, "u");
+    assert!(app.solver.last_report.is_none());
+    type_keys(&mut app, "Pclasses 0\n");
+    assert_eq!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points,
+        first
+    );
+    type_keys(&mut app, "Pclear\n");
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+}
+
+#[test]
+fn menu_picker_uses_the_agents_case_and_wraps_large_ranks() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/warehouse-96x64-g0\n\nA/c6bbdffa\n\n");
+    let case = app.solver.case_selection.clone();
+    type_keys(&mut app, "Pclasses 0\n<");
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("Route Classes · 495") && view.contains("rank 494 · price 103"),
+        "{view}"
+    );
+    type_keys(&mut app, "Pdetours 0\n<");
+    assert!(rendered_text(&mut app, 48, 15).contains("rank 18446744073709551615"));
+    type_keys(&mut app, ">");
+    assert!(rendered_text(&mut app, 48, 15).contains("rank 0 · 103 + 2 steps"));
+    type_keys(&mut app, "Pdetours 0 18446744073709551615\n<");
+    assert!(rendered_text(&mut app, 48, 15).contains("rank 18446744073709551614"));
+    assert_eq!(app.solver.case_selection, case);
 }
 
 #[test]
@@ -443,6 +540,8 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
     );
     let hints = rendered_text(&mut app, 48, 15);
     for label in [
+        "Route Classes",
+        "Two-Step Detours",
         "Yen",
         "Door Pairs",
         "Door Atlas",

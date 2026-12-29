@@ -1,4 +1,4 @@
-//! Private candidate: distinct cheapest routes to one fixed goal.
+//! Distinct cheapest routes to one fixed goal.
 //!
 //! A reverse index can count and rank choices for many starts without listing
 //! every cheapest path. Four-way steps pay positive entry tolls; the start is
@@ -12,13 +12,6 @@
 //! after edits or a goal change. Ranks identify choices only for this request
 //! on this snapshot. No disjointness, persistent aisle identity or search budget.
 //!
-//! Next: replay captured batches on target hardware, including rebuilds and
-//! one nearby start. Promote only for a caller needing these swap classes,
-//! with exact counts up to saturation and ordered paths checked against the
-//! swap graph (`just test-grid-lib shortest_path_count::classes`, family
-//! `just test-fast grid_core`). Require a repeatable win over pruning search
-//! including construction and output, within frame and peak memory limits.
-//!
 //! ## Why one representative suffices
 //!
 //! Orient swaps away from clockwise turns (rows increase downwards). Each
@@ -31,53 +24,99 @@
 //! clockwise exit. Turns cannot share an edge, so nothing restricts the routes
 //! behind that exit: the forbidden block is the whole count of the exit cell.
 
+use std::collections::TryReserveError;
+
 use crate::{Grid, GridSearchError, Path, Point, SearchRequest, search::validate_request};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Summary {
-    cost: usize,
-    classes: u64,
+/// Why a [`RouteClasses`] index or query could not be completed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum RouteClassError {
+    /// Blocked or out-of-bounds goal at build time, or start at query time.
+    #[error(transparent)]
+    Endpoint(GridSearchError),
+    /// Index or path storage exceeded the platform limit or allocation failed.
+    #[error("could not reserve space for route classes or the selected path")]
+    Capacity,
 }
 
-/// One immutable snapshot and goal. Only representable `usize` prices count.
-enum RouteClasses<'a> {
+impl From<TryReserveError> for RouteClassError {
+    fn from(_: TryReserveError) -> Self {
+        Self::Capacity
+    }
+}
+
+fn reserved<T>(len: usize) -> Result<Vec<T>, RouteClassError> {
+    let mut out = Vec::new();
+    out.try_reserve_exact(len)?;
+    Ok(out)
+}
+
+/// Cheapest price and the number of corner-swap classes at that price.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RouteClassCount {
+    /// Sum of entry tolls, excluding the start.
+    pub cost: usize,
+    /// Saturates at `u64::MAX`, which may also be the exact count.
+    pub classes: u64,
+}
+
+/// Cheapest four-way route choices from many starts to one goal.
+///
+/// Two walks belong to the same class if a sequence of corner swaps connects
+/// them. A swap takes the other two-step turn around a unit square when the
+/// alternative middle cell is open and has the same toll. Different classes
+/// need not use separate aisles. Rebuild after edits or a change of goal.
+pub struct RouteClasses<'a>(Storage<'a>);
+
+enum Storage<'a> {
     /// Eight bytes per cell, when every index and price is known to fit.
     Narrow(Index<'a, u32>),
     Wide(Index<'a, u64>),
 }
 
 impl<'a> RouteClasses<'a> {
-    const CANDIDATE_ID: &'static str = "static-weighted-grid/distinct-cheapest-route-classes";
-
-    fn build(grid: &'a Grid, goal: Point) -> Result<Self, GridSearchError> {
+    /// Borrow the grid and prepare all starts. A blocked or out-of-bounds
+    /// goal returns [`RouteClassError::Endpoint`] before any allocation.
+    /// If cell labels or extra counts cannot fit, returns [`RouteClassError::Capacity`].
+    pub fn build(grid: &'a Grid, goal: Point) -> Result<Self, RouteClassError> {
         if !grid.is_walkable(goal) {
-            return Err(GridSearchError::InvalidGoal { point: goal });
+            return Err(RouteClassError::Endpoint(GridSearchError::InvalidGoal {
+                point: goal,
+            }));
         }
         // `large` has at most one total per cell and one part per grid edge.
         let cells = grid.cell_count();
         let highest = grid.max_assigned_cost().checked_mul(cells);
-        Ok(
+        Ok(Self(
             if cells <= 1 << 21 && highest.is_some_and(|price| u32::try_from(price).is_ok()) {
-                Self::Narrow(Index::build(grid, goal))
+                Storage::Narrow(Index::build(grid, goal)?)
             } else {
-                Self::Wide(Index::build(grid, goal))
+                Storage::Wide(Index::build(grid, goal)?)
             },
-        )
+        ))
     }
 
-    fn count(&self, start: Point) -> Result<Option<Summary>, GridSearchError> {
-        match self {
-            Self::Narrow(index) => index.count(start),
-            Self::Wide(index) => index.count(start),
+    /// Count choices without allocating. A blocked or out-of-bounds start
+    /// returns [`RouteClassError::Endpoint`]. `None` means disconnected or priced above `usize::MAX`.
+    /// Starting at the goal gives one choice at cost zero.
+    pub fn count(&self, start: Point) -> Result<Option<RouteClassCount>, RouteClassError> {
+        match &self.0 {
+            Storage::Narrow(index) => index.count(start),
+            Storage::Wide(index) => index.count(start),
         }
     }
 
-    /// Zero-based lexicographic (x, y) rank among normal representatives.
-    /// Only the first `u64::MAX` are indexed.
-    fn select(&self, start: Point, rank: u64) -> Result<Option<Path>, GridSearchError> {
-        match self {
-            Self::Narrow(index) => index.select(start, rank),
-            Self::Wide(index) => index.select(start, rank),
+    /// Select the unique representative with no swappable clockwise turn
+    /// (rows increase downward). Rank starts at zero in lexicographic `(x, y)`
+    /// point order: left, up, down, right. Uses the same start and price rules
+    /// as [`Self::count`]. Ranks at or above the reported count give `None`.
+    /// Checks the start before the rank. Only a valid selection needs storage;
+    /// after [`RouteClassError::Capacity`], retry on the same index.
+    pub fn select(&self, start: Point, rank: u64) -> Result<Option<Path>, RouteClassError> {
+        match &self.0 {
+            Storage::Narrow(index) => index.select(start, rank),
+            Storage::Wide(index) => index.select(start, rank),
         }
     }
 }
@@ -173,11 +212,13 @@ impl Queue {
 }
 
 impl<'a, W: Word> Index<'a, W> {
-    fn build(grid: &'a Grid, goal: Point) -> Self {
+    fn build(grid: &'a Grid, goal: Point) -> Result<Self, RouteClassError> {
+        let mut labels = reserved(grid.cell_count())?;
+        labels.resize(grid.cell_count(), Default::default());
         let mut out = Self {
             grid,
             goal,
-            labels: vec![Default::default(); grid.cell_count()],
+            labels,
             large: vec![],
         };
         let root = grid.index_of(goal).unwrap();
@@ -188,9 +229,9 @@ impl<'a, W: Word> Index<'a, W> {
         };
         out.labels[root] = (W::new(price), W::new(queue.push(price, root)));
         while let Some(i) = queue.pop(&mut out.labels) {
-            out.settle(i, &mut queue);
+            out.settle(i, &mut queue)?;
         }
-        out
+        Ok(out)
     }
 
     fn price(&self, i: usize) -> u64 {
@@ -207,7 +248,7 @@ impl<'a, W: Word> Index<'a, W> {
 
     // Every neighbour is entered at this cell's price, so taking cells in
     // price order makes each first label final and queues each cell once.
-    fn settle(&mut self, i: usize, queue: &mut Queue) {
+    fn settle(&mut self, i: usize, queue: &mut Queue) -> Result<(), RouteClassError> {
         let price = self.price(i);
         let cost = price - self.toll(i);
         let near = self.around(i);
@@ -216,20 +257,27 @@ impl<'a, W: Word> Index<'a, W> {
             | self.visit(near[1], price, cost, queue) << 1
             | self.visit(near[2], price, cost, queue) << 2
             | self.visit(near[3], price, cost, queue) << 3;
-        self.labels[i].1 = W::new(self.finish(i, near, cost, tight));
+        self.labels[i].1 = W::new(self.finish(i, near, cost, tight)?);
+        Ok(())
     }
 
     /// Count and flags of a cell whose cheapest exits have settled.
-    fn finish(&mut self, i: usize, near: [usize; 4], cost: u64, tight: u64) -> u64 {
+    fn finish(
+        &mut self,
+        i: usize,
+        near: [usize; 4],
+        cost: u64,
+        tight: u64,
+    ) -> Result<u64, RouteClassError> {
         if cost == 0 {
             // Only the goal has nothing left to pay, and one empty completion.
-            return 1 << 8;
+            return Ok(1 << 8);
         }
         if tight.is_power_of_two() {
             // A lone exit forbids nothing, so its count carries over. Forbidding
             // it later leaves zero, even of a clipped total split elsewhere.
             let exit = near[tight.trailing_zeros() as usize & 3];
-            return self.state(exit) >> 8 << 8 | tight;
+            return Ok(self.state(exit) >> 8 << 8 | tight);
         }
         // Open floor: two adjacent exits, where only the first can swap.
         let pair = match tight {
@@ -247,7 +295,7 @@ impl<'a, W: Word> Index<'a, W> {
                 let forbidden = far.map_or(0, |far| self.state(far) >> 8);
                 let steps = tight ^ u64::from(first == forbidden) << k;
                 let swaps = u64::from(far.is_some()) << (k + 4);
-                return (first + second - forbidden) << 8 | swaps | steps;
+                return Ok((first + second - forbidden) << 8 | swaps | steps);
             }
         }
         self.finish_any(i, near, cost, tight)
@@ -255,12 +303,24 @@ impl<'a, W: Word> Index<'a, W> {
 
     /// The general case, kept out of the loop that settles cells.
     #[inline(never)]
-    fn finish_any(&mut self, i: usize, near: [usize; 4], cost: u64, tight: u64) -> u64 {
+    fn finish_any(
+        &mut self,
+        i: usize,
+        near: [usize; 4],
+        cost: u64,
+        tight: u64,
+    ) -> Result<u64, RouteClassError> {
         let (total, flags) = self.first_steps(i, near, cost, tight);
         if total < W::LARGE {
-            return total << 8 | flags;
+            return Ok(total << 8 | flags);
         }
         let count = W::LARGE + self.large.len() as u64;
+        let parts = if total == u64::MAX {
+            (flags & 15).count_ones() as usize
+        } else {
+            0
+        };
+        self.large.try_reserve(1 + parts)?;
         self.large.push(total);
         if total == u64::MAX {
             for k in (0..4).filter(|k| flags >> k & 1 == 1) {
@@ -268,7 +328,7 @@ impl<'a, W: Word> Index<'a, W> {
                 self.large.push(part);
             }
         }
-        count << 8 | flags
+        Ok(count << 8 | flags)
     }
 
     /// Labels a new neighbour; returns one if it lies on a cheapest route.
@@ -362,8 +422,9 @@ impl<'a, W: Word> Index<'a, W> {
     }
 
     /// Cost, class count and flags of a start, or `None` when unreachable.
-    fn start(&self, start: Point) -> Result<Option<(Summary, u64)>, GridSearchError> {
-        validate_request(self.grid, SearchRequest::new(start, self.goal))?;
+    fn start(&self, start: Point) -> Result<Option<(RouteClassCount, u64)>, RouteClassError> {
+        validate_request(self.grid, SearchRequest::new(start, self.goal))
+            .map_err(RouteClassError::Endpoint)?;
         let i = self.grid.index_of(start).unwrap();
         let (cost, classes, flags) = if self.price(i) != 0 {
             let cost = self.price(i) - self.toll(i);
@@ -379,16 +440,16 @@ impl<'a, W: Word> Index<'a, W> {
             (cost, classes, flags)
         };
         let cost = cost as usize;
-        Ok(Some((Summary { cost, classes }, flags)))
+        Ok(Some((RouteClassCount { cost, classes }, flags)))
     }
 
-    fn count(&self, start: Point) -> Result<Option<Summary>, GridSearchError> {
+    fn count(&self, start: Point) -> Result<Option<RouteClassCount>, RouteClassError> {
         Ok(self.start(start)?.map(|(summary, _)| summary))
     }
 
     // Clipped blocks can never be skipped by a valid rank, so subtraction
     // below is always exact.
-    fn select(&self, start: Point, mut rank: u64) -> Result<Option<Path>, GridSearchError> {
+    fn select(&self, start: Point, mut rank: u64) -> Result<Option<Path>, RouteClassError> {
         let Some((summary, mut flags)) = self.start(start)? else {
             return Ok(None);
         };
@@ -401,7 +462,7 @@ impl<'a, W: Word> Index<'a, W> {
         // routes and for maps that never had a toll above one.
         let direct = start.x.abs_diff(self.goal.x) + start.y.abs_diff(self.goal.y);
         let least = summary.cost / self.grid.max_assigned_cost();
-        let mut steps = Vec::with_capacity(direct.max(least) + 1);
+        let mut steps = reserved(direct.max(least) + 1)?;
         steps.push(start);
         let mut at = start;
         let mut allowed = 15;
@@ -435,6 +496,7 @@ impl<'a, W: Word> Index<'a, W> {
                 _ => at.x -= 1,
             }
             flags = self.state(at.y * width + at.x);
+            steps.try_reserve(1)?;
             steps.push(at);
         }
         Ok(Some(

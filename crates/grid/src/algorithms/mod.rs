@@ -34,6 +34,7 @@ pub(crate) use astar_visit_streams::door_visits;
 pub(crate) mod edit_band;
 pub(crate) use fixed_goal_reverse_distance_field::door_pairs;
 pub(crate) mod route_pins;
+pub(crate) use shortest_path_count::{classes, detours};
 pub(crate) mod yen_k_shortest;
 
 // Private, not-ready candidates. They intentionally compile through the

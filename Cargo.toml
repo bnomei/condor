@@ -139,6 +139,14 @@ name = "door_visits"
 required-features = ["grid"]
 
 [[example]]
+name = "route_classes"
+required-features = ["grid"]
+
+[[example]]
+name = "two_step_detours"
+required-features = ["grid"]
+
+[[example]]
 name = "load_split"
 required-features = ["grid"]
 

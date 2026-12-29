@@ -227,6 +227,90 @@ fn editor_profiles_keep_exact_prices_and_omit_visits() {
 }
 
 #[test]
+fn menu_profiles_select_one_walk_and_distinguish_detour_bounds() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["tiny-atlas-1".into()],
+        strict: true,
+        ..Default::default()
+    };
+    for (input, count, rank, walk) in [
+        ("classes 0", "2", "0", "SSSEEE"),
+        ("classes 1", "2", "1", "EESSSE"),
+        ("detours 9", "10", "9", "SSSENESE"),
+        ("detours SSEENESS 10", "10", "5", "SSEENESS"),
+    ] {
+        args.preview = Some(input.into());
+        let run = execute_run(&args).unwrap();
+        assert!(!run.strict_failed);
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        let menu = &row["preview"];
+        assert_eq!(menu["count"], count);
+        assert_eq!(menu["bound"], "exact");
+        assert_eq!(menu["rank"], rank);
+        assert_eq!(menu["walk"], walk);
+        assert_eq!(row["agents"][0]["steps"], walk.len());
+        assert!(menu.get("alternatives").is_none());
+    }
+    for (input, result, bound) in [
+        ("classes 2", "wrong_rank", "exact"),
+        ("detours 0 0", "wrong_rank", "more_than"),
+        ("detours SSEENESS 5", "outside_cap", "more_than"),
+        ("detours SSEENESN 5", "invalid_walk", "more_than"),
+    ] {
+        args.preview = Some(input.into());
+        let run = execute_run(&args).unwrap();
+        assert!(run.strict_failed);
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        let menu = &row["preview"];
+        assert_eq!(menu["result"], result);
+        assert_eq!(menu["bound"], bound);
+        assert!(menu.get("walk").is_none() && row["agents"][0]["steps"].is_null());
+    }
+}
+
+#[test]
+fn menu_agent_filter_selects_a_non_default_case_and_preserves_the_last_u64_rank() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["warehouse-96x64-g0".into()],
+        agents: vec!["c6bbdffa".into()],
+        strict: true,
+        ..Default::default()
+    };
+    let max = u64::MAX.to_string();
+    for (input, count, bound, rank, steps) in [
+        ("classes 494".into(), "495", "exact", "494", 103),
+        (
+            format!("detours {max}"),
+            max.as_str(),
+            "more_than",
+            max.as_str(),
+            105,
+        ),
+    ] {
+        args.preview = Some(input);
+        let run = execute_run(&args).unwrap();
+        assert!(!run.strict_failed);
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        assert_eq!(
+            row["agents"][0]["iid"],
+            "c6bbdffa-632c-4b6a-a5ca-975d3ed9f658"
+        );
+        assert_eq!(row["agents"][0]["steps"], steps);
+        assert_eq!(row["preview"]["count"], count);
+        assert_eq!(row["preview"]["rank"], rank);
+        assert_eq!(row["preview"]["bound"], bound);
+    }
+    args.preview = Some(format!("detours {max} {max}"));
+    let run = execute_run(&args).unwrap();
+    assert!(run.strict_failed);
+    let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+    assert_eq!(row["preview"]["cap"], max);
+    assert_eq!(row["preview"]["result"], "wrong_rank");
+}
+
+#[test]
 fn ranked_walks_and_complete_door_reports_stay_under_one_agent() {
     let mut args = RunArgs {
         project: corpus_grid(),

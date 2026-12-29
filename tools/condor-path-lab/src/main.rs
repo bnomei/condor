@@ -35,6 +35,8 @@ HEADLESS RUN:
     --solver <id>            registry solver id
     --preview 'KIND ARGS'    instead of --solver; one preview per level
                              levels[].preview uses exact decimal prices
+                             classes / detours: decimal count, rank and optional cap;
+                             bound exact, at_least or more_than; selected walk in NESW
                              Yen: alternatives with rank, price and NESW walk
                              Door Pairs: base price, singles and pairs with effects
                              repair / visits: rounds[0] original, then one per ; batch
@@ -77,8 +79,9 @@ fn run(args: impl IntoIterator<Item = String>) -> Result<ExitCode, Box<dyn Error
     let args: Vec<String> = args.into_iter().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "{HELP}\n{}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
+            "{HELP}\n{}\n{}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
             condor_path_lab::solver::preview::HELP,
+            condor_path_lab::solver::preview::MENU_HELP,
             condor_path_lab::solver::preview::SHARED_HELP,
             condor_path_lab::solver::preview::EDIT_HELP
         );

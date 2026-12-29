@@ -18,7 +18,7 @@ use crate::{
     app::{App, Mode},
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
-    solver::preview::{Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP, SHARED_HELP},
+    solver::preview::{Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP, MENU_HELP, SHARED_HELP},
 };
 
 use super::{
@@ -188,6 +188,35 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             return;
         }
         let agent = report.agents.keys().next().expect("single trip");
+        let menu_title = match &preview.decision {
+            Decision::Classes { menu, price } => {
+                Some((menu, "Route Classes", format!("price {price}")))
+            }
+            Decision::Detours { menu, optimum, .. } => {
+                Some((menu, "Two-Step Detours", format!("{optimum} + 2 steps")))
+            }
+            _ => None,
+        };
+        if let Some((menu, name, detail)) = menu_title {
+            let controls = if app.playback.timeline.is_none() {
+                "P retry"
+            } else if !matches!(focus, PathFocus::Canvas | PathFocus::Timeline) {
+                "Tab to Timeline"
+            } else {
+                "Space play"
+            };
+            let cycle = if menu.can_cycle() { "< > rank · " } else { "" };
+            let lines = vec![
+                Line::styled(
+                    format!("{name} · {}", menu.count_label()),
+                    tone_name_style(tone, true),
+                ),
+                Line::from(format!("{} · {detail}", menu.summary())),
+                Line::from(format!("{cycle}{controls} · {mode}{dirty} · {agent:.8}")),
+            ];
+            frame.render_widget(Paragraph::new(lines), area);
+            return;
+        }
         if let Decision::DoorPairs {
             price,
             singles,
@@ -308,12 +337,17 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         .last_report
         .as_ref()
         .is_some_and(|r| r.shared_preview.is_some());
-    let pending =
-        if shared || preview.is_some_and(|p| matches!(p.decision, Decision::Ranked { .. })) {
-            Tone::Accent
-        } else {
-            Tone::Muted
-        };
+    let pending = if shared
+        || preview.is_some_and(|p| {
+            matches!(
+                p.decision,
+                Decision::Ranked { .. } | Decision::Classes { .. } | Decision::Detours { .. }
+            )
+        }) {
+        Tone::Accent
+    } else {
+        Tone::Muted
+    };
     let routes = app
         .playback
         .timeline
@@ -768,6 +802,7 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
                 frame.set_cursor_position((input.x + (edit.cursor() + 1 - offset) as u16, input.y));
             }
             let help = match edit.text().split_whitespace().nth(1) {
+                Some("classes" | "detours") => Paragraph::new(MENU_HELP),
                 Some("field" | "split") => Paragraph::new(SHARED_HELP),
                 Some("repair" | "visits") => Paragraph::new(EDIT_HELP),
                 _ => Paragraph::new(preview_help()),
@@ -849,6 +884,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
         ),
     ]);
     lines.extend(preview_help());
+    lines.extend(MENU_HELP.lines().map(Line::from));
     lines.extend(SHARED_HELP.lines().map(Line::from));
     lines.extend(EDIT_HELP.lines().map(Line::from));
     frame.render_widget(

@@ -73,6 +73,8 @@ trip. The workflows below are available in source, ahead of a release.
 | Question | Use |
 | --- | --- |
 | Which routes could a patrol take, including more expensive ones? | [`YenKShortest`](#rank-patrols) for up to `k` loopless routes |
+| Which cheapest choices remain after grouping corner swaps? | [`RouteClasses`](#browse-cheapest-route-classes) for many starts and one goal |
+| Can I arrive exactly two turns later without repeating a tile? | [`TwoStepDetours`](#take-a-two-step-detour) for one unit-cost trip |
 | Which single gates or pairs would eliminate every cheapest route? | [`DoorCuts::find`](#plan-door-repairs) for one trip and a list of open gates |
 | Which route will A* take if several gates change? | [`DoorAtlas`](#preview-one-trip-in-a-game-editor) for one trip and a fixed list of gates |
 | Which tile will A* expand fifth? Will it finish within five visits? | [`DoorVisits`](#inspect-the-expansion-order-after-door-edits) for one trip with up to eight gates |
@@ -304,6 +306,75 @@ cargo run --locked --no-default-features --features grid --example patrol_routes
 
 A short list alone cannot tell you whether closing two gates eliminates
 every cheapest route. Use `DoorCuts` for that question.
+
+### Browse cheapest route classes
+
+In the [warehouse](examples/route_classes.rs), a cart at `(0,1)` must reach
+the dock at `(8,1)` around a row of shelves. It can leave the middle row in
+three columns, pass above or below, and return in three columns. All 18 walks
+cost 12. **Two choices** remain if the player only cares about corner swaps.
+
+A swap replaces a two-step turn around a unit square with the other corner
+when its middle tile is open and equally priced. A class groups cheapest
+walks connected by any number of these swaps. Each representative has no
+swappable clockwise turn (rows increase downward). Different classes can
+share tiles or even the same physical aisle. Use `YenKShortest` instead to
+keep individual walks and include pricier routes.
+
+`RouteClasses::build(&grid, goal)?` borrows a four-way grid and prepares all
+starts. Entry tolls exclude the start. `menu.count(start)?` gives a
+`RouteClassCount { cost, classes }`. Starting at the goal gives one choice
+at cost zero. Blocked or out-of-bounds endpoints return
+`RouteClassError::Endpoint` with the original `GridSearchError`.
+Both queries give `None` for disconnection or a price above `usize::MAX`.
+
+`menu.select(start, rank)?` returns an owned `Path` or `None` outside the
+reported count. Ranks start at zero in lexicographic `(x, y)` point order:
+left, up, down, right. In the warehouse the lower route comes first. The
+count saturates at `u64::MAX`, so that value is a lower bound and the last
+possible rank is `u64::MAX - 1`. Rebuild after edits or a goal change.
+
+The index needs labels for every cell and extra space for large counts.
+If either the index or a selected path cannot fit, the operation returns
+`RouteClassError::Capacity`. You can retry selection on the same index.
+Endpoint checks come first. Counting and out-of-range ranks never allocate.
+
+```sh
+cargo run --locked --no-default-features --features grid --example route_classes
+```
+
+### Take a two-step detour
+
+The [ferry](examples/two_step_detours.rs) leaves on turn four. The shortest
+crossing takes two moves, but each floe can be used only once. On a 3×2 ice
+sheet from `(0,0)` to `(2,0)` the legal four-move crossings are `RDRU`,
+`DRRU` and `DRUR`, in that order.
+
+`TwoStepDetours::build(&grid, start, goal, cap)?` borrows one grid for one
+trip. `DetourError` reports invalid endpoints first, then weighted grids or
+index capacity failure. Every open cell must cost one. `Ok(None)` means
+disconnected. A connected pair can have no detours, including coincident
+endpoints. Each walk takes `index.optimum() + 2` moves without repeating a
+tile. Ranks start at zero in **left, right, up, down** move order.
+
+- `Some(k)` admits ranks below `k`. `index.count()` returns `DetourCount`
+  with `value` limited to `k` or `u64::MAX` and `clipped` true only for
+  strict excess. With `Some(0)`, `clipped` tells you whether any detour exists.
+- `None` allows every `u64` rank. When the count exceeds `u64::MAX`, rank
+  `u64::MAX` is selectable with `None` but excluded by `Some(u64::MAX)`.
+- `index.select(rank)` gives `Ok(Some(path))` or `Ok(None)` for absent or
+  excluded ranks. On `TryReserveError`, free space and retry on the same index.
+- `index.rank(&points)` checks the entire walk including both endpoints.
+  `DetourRank::At(rank)` identifies it. `OutsideCap` means valid but beyond
+  the prefix or rank range. A malformed suffix still gives `Invalid`.
+
+Both indexes use `grid` alone in this checkout. Neither limits search work
+or memory by rank. Rebuild after edits and identify the walk again: a legal
+walk can move to a different rank.
+
+```sh
+cargo run --locked --no-default-features --features grid --example two_step_detours
+```
 
 ### Plan door repairs
 
@@ -666,6 +737,7 @@ preferred external entrypoints for their stated problem models:
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces
+- [Route menus](#browse-cheapest-route-classes): `RouteClasses`, `RouteClassCount`, `RouteClassError`, [`TwoStepDetours`](#take-a-two-step-detour), `DetourCount`, `DetourRank` and `DetourError`.
 - [Grid editor workflows](#grid-editor-workflows-checkout-only): `YenKShortest`, `KShortestPathsResult`, `DoorCuts`, `DoorAtlas`, `DoorVisits`, `DoorVisitQuote`, `DoorVisitsError`, `EditBand`, `RoutePins` and `TollWindows`.
 - [Shared goals](#route-many-orders-to-one-depot): `CanonicalAStarField`, `RepairableAStarField`, `LoadSplit`, `LoadSplitPlan` and `LoadSplitError`.
 - [`examples/solver_selection.rs`](examples/solver_selection.rs) shows how to choose a curated entrypoint.
@@ -709,7 +781,8 @@ solver-portfolio, fixed-goal, moving-goal, partial-path, and fallback capture
 surfaces.
 
 The caller-owned examples live under
-[`examples/`](examples/README.md): grid and weighted search, ranked patrols, door cuts, route previews,
+[`examples/`](examples/README.md): grid and weighted search, ranked patrols,
+route classes, two-step detours, door cuts, route previews,
 door visits, player choices, toll changes, shared-goal repairs, preprocessed and
 any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
 routing, dynamic navmesh updates, and solver selection.
@@ -898,6 +971,9 @@ uses the current map without writing to it. Coordinates start at the top left.
 | Proposal | What to look for |
 | --- | --- |
 | `yen 10` | Eight patrols cost 6. The ninth and tenth cost 8. Use `<` and `>` to change rank and Space to play the selected route. |
+| `classes 0` | Those eight cheapest patrols form two groups. Play `SSSEEE`, then press `>` to try `EESSSE` at the same price. |
+| `detours 9` | The last of ten simple eight-step walks is `SSSENESE`. Press `>` to wrap to rank zero. |
+| `detours SSEENESS 6` | The walk has rank 5. Change the cap to 5 to see a valid walk outside the menu. Change its last step to `N` to see an invalid walk. |
 | `cuts 4 1,0 0,1 2,0 0,2` | Four different pairs cut off the goal. Use `<` and `>` to inspect the marked cells. Try a limit of 3 to see the whole report refused. |
 | `doors 1,0=x 0,1=3` | Close the east gate and charge 3 at the south gate. The trip costs 8. |
 | `band 1,0=x 0,1=x 0,1=3` | Close both exits, then reopen the south exit in the same stroke. The last write wins. |
@@ -919,6 +995,12 @@ All ranks share 8,388,608 visits. Exhaustion refuses the entire preview;
 try fewer paths. If fewer routes exist, you can play the ones found.
 Changing rank pauses playback and rewinds to the start. Press Space on
 the Canvas or Timeline to play or pause. These limits apply only to Path Lab.
+
+Unlike Yen, `classes` and `detours` start at rank **zero**. Select one Agent
+on a grid of at most 16,384 cells. `classes` groups equal-toll corner swaps.
+`detours` requires unit costs. Its optional last number limits the menu to
+that many choices. Use `<` and `>` to rebuild the next choice and Space to
+play it. After an edit, check the walk again because its rank can change.
 
 To see why losing a price differs from losing a route, switch to
 `weighted-gap-wall-9x9` and try `cuts 0 1,4 4,4`. Closing `(1,4)` raises the
@@ -966,6 +1048,10 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'yen 10'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level tiny-atlas-1 --preview 'classes 0'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level tiny-atlas-1 --preview 'detours SSEENESS 6'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-gap-wall-9x9 --preview 'cuts 0 1,4 4,4'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview field
@@ -980,6 +1066,9 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
 Use `--agent <iid>` for one Agent or a comma-separated list for a shared
 destination. Each run starts without saved choices.
 Read `levels[].preview` for the decision and prices as decimal strings.
+For `classes` and `detours`, `count`, `rank` and any `cap` are decimal strings.
+`bound` distinguishes `exact`, `at_least` (class count may have saturated)
+and `more_than` (more detours exist). Only `selected` includes a rank and walk.
 For `visits`, each round reports the actual `visits` and a `source`.
 Only `quote` rounds include `total_visits`, `uncapped_price` and the selected
 `cell` (null past the end). An `astar_fallback` round still honors the cap.

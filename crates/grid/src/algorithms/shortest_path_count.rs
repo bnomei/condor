@@ -25,7 +25,8 @@ use crate::{
     search::{BudgetWatch, GridSearchError, SearchOutcome, SearchRequest, SearchStats},
 };
 
-mod classes;
+pub(crate) mod classes;
+pub(crate) mod detours;
 
 /// Count summary: the optimal cost and how many distinct paths realize it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

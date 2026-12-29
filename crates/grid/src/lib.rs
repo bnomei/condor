@@ -27,6 +27,8 @@
 //! | Match uncapped A* walks to a fixed goal | [`CanonicalAStarField`] on a weighted or unit-cost grid |
 //! | Keep those walks current across batches of edits | [`RepairableAStarField`] |
 //! | Inspect A* expansion ranks and caps as doors change | [`DoorVisits`] |
+//! | Browse cheapest routes modulo equal-toll corner swaps | [`RouteClasses`] |
+//! | Take exactly two extra steps without revisiting a tile | [`TwoStepDetours`] on a unit grid |
 //! | Spread cheapest routes across watched tiles | [`LoadSplit`] for orders sharing one depot |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
 //! | Multiple agents | [`MapfStarterPlanner`] |
@@ -96,6 +98,8 @@ pub use algorithms::astar_arrows::toll_windows::{TollPreview, TollSlider, TollWi
 pub use algorithms::astar_door_atlas::{DoorAtlas, DoorAtlasError};
 pub use algorithms::bfs::Bfs;
 pub use algorithms::bidirectional_bfs::BidirectionalBfs;
+pub use algorithms::classes::{RouteClassCount, RouteClassError, RouteClasses};
+pub use algorithms::detours::{DetourCount, DetourError, DetourRank, TwoStepDetours};
 pub use algorithms::dijkstra::Dijkstra;
 pub use algorithms::door_pairs::{DoorCuts, DoorCutsError};
 pub use algorithms::door_visits::{DoorVisitQuote, DoorVisits, DoorVisitsError};

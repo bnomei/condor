@@ -223,6 +223,8 @@ fn consumer_surface_section() -> CondorLabSection {
                 let scope = match name {
                     "YenKShortest" => "Checkout only. Shared budget; no partial ranks.",
                     "DoorVisits" => "Checkout only. Small caps may favor fresh A*.",
+                    "RouteClasses" => "Checkout only. (x,y) ranks from 0. Rebuild on edits.",
+                    "TwoStepDetours" => "Checkout only. LRUD ranks from 0. Rebuild on edits.",
                     _ => "Checkout only. No budgets or visit counts.",
                 };
                 metadata.push(("packet", entry.packet_id().to_owned()));

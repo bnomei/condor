@@ -5,10 +5,11 @@
 use std::{collections::BTreeMap, hint::black_box, num::NonZeroUsize};
 
 use condor::{
-    AStar, CanonicalAStarField, Cell, Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, DoorVisits,
-    EditBand, Grid, LoadSplit, LoadSplitError, Path, Pathfinder, Point, RepairableAStarField,
-    RoutePin, RoutePinError, RoutePins, RoutePost, SearchBudget, SearchOutcome, SearchRequest,
-    SearchResult, TollWindows, YenKShortest,
+    AStar, CanonicalAStarField, Cell, DetourRank, Dijkstra, DoorAtlas, DoorCuts, DoorCutsError,
+    DoorVisits, EditBand, Grid, LoadSplit, LoadSplitError, Path, Pathfinder, Point,
+    RepairableAStarField, RouteClasses, RoutePin, RoutePinError, RoutePins, RoutePost,
+    SearchBudget, SearchOutcome, SearchRequest, SearchResult, TollWindows, TwoStepDetours,
+    YenKShortest,
 };
 use criterion::Criterion;
 
@@ -20,6 +21,8 @@ pub(super) fn run(c: &mut Criterion) {
     depot(c);
     repairs(c);
     door_visits(c);
+    route_classes(c);
+    two_step_detours(c);
 }
 
 fn prepared<T>(c: &mut Criterion, name: &str, build: impl Fn() -> T, batch: impl Fn(&mut T)) {
@@ -669,4 +672,178 @@ fn door_visits(c: &mut Criterion) {
     c.bench_function("door-visits/select-on-quote", |b| {
         b.iter(|| quote.select(black_box(3)))
     });
+}
+
+// Small authored maps only. Stream simple walks in LRUD order, pruning by
+// remaining fare. Stop as soon as the caller has seen enough of the prefix.
+fn walks(
+    grid: &Grid,
+    goal: Point,
+    left: usize,
+    steps: &mut Vec<Point>,
+    stop: &mut impl FnMut(&[Point]) -> bool,
+) -> bool {
+    let at = *steps.last().unwrap();
+    if at == goal {
+        return left == 0 && stop(steps);
+    }
+    if at.x.abs_diff(goal.x) + at.y.abs_diff(goal.y) > left {
+        return false;
+    }
+    for next in grid.neighbors4(at) {
+        let toll = grid.traversal_cost(next).unwrap();
+        if toll <= left && !steps.contains(&next) {
+            steps.push(next);
+            let done = walks(grid, goal, left - toll, steps, stop);
+            steps.pop();
+            if done {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn route_classes(c: &mut Criterion) {
+    let warehouse = condor::grid![".........", "...###..3", "........."].unwrap();
+    let goal = Point::new(8, 1);
+    let carts = [0, 1, 2].map(|x| Point::new(x, 1));
+    // One nearby order gives the all-starts index little chance to amortize.
+    let yard = Grid::new(64, 64).unwrap();
+    let nearby = [Point::new(7, 1)];
+    for (case, grid, starts, choices) in [
+        ("warehouse", &warehouse, carts.as_slice(), 2),
+        ("nearby", &yard, nearby.as_slice(), 1),
+    ] {
+        let build = || RouteClasses::build(black_box(grid), goal).unwrap();
+        let list = || {
+            black_box(starts)
+                .iter()
+                .map(|&start| {
+                    let price = search(grid, start, goal).unwrap().cost();
+                    let mut menu = Vec::new();
+                    walks(grid, goal, price, &mut vec![start], &mut |steps| {
+                        // A positive cross product turns clockwise in screen coordinates.
+                        let swappable = steps.windows(3).any(|turn| {
+                            let (a, b, c) = (turn[0], turn[1], turn[2]);
+                            let dx = b.x as isize - a.x as isize;
+                            let dy = b.y as isize - a.y as isize;
+                            let cross = dx * (c.y as isize - b.y as isize)
+                                - dy * (c.x as isize - b.x as isize);
+                            let other = Point::new(a.x + c.x - b.x, a.y + c.y - b.y);
+                            cross > 0 && grid.traversal_cost(other) == grid.traversal_cost(b)
+                        });
+                        if !swappable {
+                            menu.push(steps.to_vec());
+                        }
+                        false
+                    });
+                    menu.sort_unstable(); // Point order differs from LRUD.
+                    (price, menu)
+                })
+                .collect::<Vec<_>>()
+        };
+        let index = build();
+        for (&start, (price, menu)) in starts.iter().zip(list()) {
+            assert_eq!(menu.len(), choices);
+            let count = index.count(start).unwrap().unwrap();
+            assert_eq!((count.cost, count.classes), (price, choices as u64));
+            for (rank, steps) in menu.iter().enumerate() {
+                let path = index.select(start, rank as u64).unwrap().unwrap();
+                assert_eq!((path.cost(), path.steps()), (price, steps.as_slice()));
+            }
+            assert!(index.select(start, count.classes).unwrap().is_none());
+        }
+        prepared(c, &format!("route-classes/{case}/index"), build, |index| {
+            for &start in black_box(starts) {
+                let count = black_box(index.count(start).unwrap().unwrap());
+                for rank in 0..count.classes {
+                    show(index.select(start, rank).unwrap().as_ref());
+                }
+            }
+        });
+        prepared(c, &format!("route-classes/{case}/list"), list, |orders| {
+            for (price, menu) in orders {
+                black_box((*price, menu.len() as u64));
+                for steps in menu {
+                    draw(*price as u128, steps);
+                }
+            }
+        });
+    }
+}
+
+fn two_step_detours(c: &mut Criterion) {
+    // On a two-row strip each detour chooses exactly two columns to change
+    // rows. A tiny prefix favors stopping early over indexing the whole trip.
+    for (case, width, cap) in [
+        ("ferry", 3, None),
+        ("canal", 12, None),
+        ("first", 12, Some(1)),
+    ] {
+        let grid = Grid::new(width, 2).unwrap();
+        let (start, goal) = (Point::new(0, 0), Point::new(width - 1, 0));
+        let build = || {
+            TwoStepDetours::build(black_box(&grid), start, goal, cap)
+                .unwrap()
+                .unwrap()
+        };
+        let list = || {
+            let optimum = search(black_box(&grid), start, goal).unwrap().cost();
+            let mut menu = Vec::new();
+            let clipped = walks(&grid, goal, optimum + 2, &mut vec![start], &mut |steps| {
+                if cap == Some(menu.len() as u64) {
+                    return true; // One extra walk proves strict excess.
+                }
+                menu.push(steps.to_vec());
+                false
+            });
+            (optimum, menu, clipped)
+        };
+        let index = build();
+        let (optimum, menu, clipped) = list();
+        let total = (width * (width - 1) / 2) as u64;
+        let count = index.count();
+        assert_eq!(optimum, width - 1);
+        assert_eq!(index.optimum(), optimum);
+        assert_eq!(menu.len() as u64, cap.unwrap_or(total).min(total));
+        assert_eq!(clipped, total > menu.len() as u64);
+        assert_eq!((count.value, count.clipped), (menu.len() as u64, clipped));
+        for (rank, steps) in menu.iter().enumerate() {
+            let path = index.select(rank as u64).unwrap().unwrap();
+            assert_eq!((path.cost(), path.steps()), (optimum + 2, steps.as_slice()));
+            assert_eq!(index.rank(steps), DetourRank::At(rank as u64));
+        }
+        assert!(index.select(count.value).unwrap().is_none());
+
+        // Play the first and last available crossings and recognize a supplied
+        // walk. The list can borrow its cached output, including on reuse.
+        let ranks = if clipped { vec![0] } else { vec![0, total - 1] };
+        let played = menu.last().unwrap();
+        prepared(
+            c,
+            &format!("two-step-detours/{case}/index"),
+            build,
+            |index| {
+                black_box((index.optimum(), index.count()));
+                for &rank in black_box(&ranks) {
+                    show(index.select(rank).unwrap().as_ref());
+                }
+                black_box(index.rank(black_box(played)));
+            },
+        );
+        prepared(
+            c,
+            &format!("two-step-detours/{case}/list"),
+            list,
+            |(best, menu, clipped)| {
+                black_box((*best, menu.len() as u64, *clipped));
+                for &rank in black_box(&ranks) {
+                    draw((*best + 2) as u128, &menu[rank as usize]);
+                }
+                let steps = black_box(played);
+                black_box(menu.iter().position(|p| p == steps).unwrap() as u64);
+            },
+        );
+    }
 }

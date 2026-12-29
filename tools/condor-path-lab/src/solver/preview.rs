@@ -19,10 +19,13 @@ use crate::{
     playback::{RoutePoint, RouteQuality},
 };
 
+mod menus;
+pub use menus::{MENU_HELP, Menu};
 mod rounds;
 pub use rounds::{EDIT_HELP, Round};
 
-pub const HELP: &str = "One Agent (A or --agent) · tiny-atlas-1:
+pub const HELP: &str = "classes 0           Route Classes · cheapest
+detours 0           Two-Step Detours · unit
 yen 10              Yen · 1–16 loopless paths
 cuts 4 1,0 0,1      Door Pairs · cap then x,y
 doors 1,0=x 0,1=3   Door Atlas · unique gates
@@ -30,16 +33,15 @@ visits 4 1,0=x      Door Visits · rank, edits
 band 0,1=x 0,1=3    Edit Band · last wins
 pins 1,1=SSSEEE     Route Pins · post=walk
 toll 1,0=2          Toll Windows · open cell
-field               A* Field · shared goal
+field  A* Field     split 46,0  Load Split
 repair 47,0=x;47,0=1  Repair A* Field
-split 46,0 47,1     Load Split · watch x,y
+One Agent: A or --agent · tiny-atlas-1
 Only visits accepts a budget. < > cycles.
 x,y from top left (0,0). x shuts, >0 opens.
 Yen/cuts/shared/visits: up to 16,384 cells.
 Yen: 8,388,608 visits shared. Try fewer paths.
-cuts: 0–32 pairs, 1–32 distinct open doors.
-Exclude endpoints. X marks cuts. No playback.
-Over cap? No partial report. Detour or loss.
+cuts: 0–32 pairs, 1–32 distinct open doors. No endpoints. X marks cuts.
+No cut playback or partial report over cap. Detour or loss.
 N/E/S/W to Goal, no repeats. - stays put.
 Repeat post=walk. Safe tolls can break pins.
 Space plays Yen/field/split. R lists prices.";
@@ -59,6 +61,8 @@ No collision avoidance. Space plays. R prices.";
 type Write = (Point, Option<NonZeroUsize>);
 
 pub(crate) enum Request<'a> {
+    Classes(u64),
+    Detours(menus::Target<'a>, Option<u64>),
     Field,
     Repair(Vec<Vec<Write>>),
     Visits(usize, Vec<Vec<Write>>),
@@ -75,6 +79,9 @@ impl<'a> Request<'a> {
     pub(crate) fn parse(input: &'a str) -> Result<Self, String> {
         let mut parts = input.split_whitespace();
         let kind = parts.next().unwrap_or_default();
+        if matches!(kind, "classes" | "detours") {
+            return menus::parse(kind, parts);
+        }
         if kind == "yen" {
             return match (parts.next().and_then(|s| s.parse().ok()), parts.next()) {
                 (Some(k @ 1..=16), None) => Ok(Self::Yen(k)),
@@ -196,7 +203,7 @@ impl<'a> Request<'a> {
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
             return Err(
-                "use field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+                "use classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
             );
         }
         match kind {
@@ -207,7 +214,7 @@ impl<'a> Request<'a> {
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
             _ => Err(
-                "expected field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                "expected classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
                     .into(),
             ),
         }
@@ -215,6 +222,8 @@ impl<'a> Request<'a> {
 
     pub(crate) fn id(&self) -> SolverId {
         SolverId(match self {
+            Self::Classes(_) => "route-classes",
+            Self::Detours(..) => "two-step-detours",
             Self::Field => "canonical-astar-field",
             Self::Repair(_) => "repairable-astar-field",
             Self::Visits(..) => "door-visits",
@@ -299,6 +308,17 @@ pub enum Effect {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
+    Classes {
+        price: String,
+        #[serde(flatten)]
+        menu: Menu,
+    },
+    Detours {
+        optimum: usize,
+        cap: Option<String>,
+        #[serde(flatten)]
+        menu: Menu,
+    },
     Repair {
         goal: [usize; 2],
         rounds: Vec<Round>,
@@ -345,6 +365,7 @@ pub enum Decision {
 impl Preview {
     pub fn quality(&self) -> RouteQuality {
         match &self.decision {
+            Decision::Classes { menu, .. } | Decision::Detours { menu, .. } => menu.quality(),
             Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => {
                 rounds[self.selected].quality()
             }
@@ -364,6 +385,7 @@ impl Preview {
 
     pub fn summary(&self) -> String {
         let result = match &self.decision {
+            Decision::Classes { menu, .. } | Decision::Detours { menu, .. } => menu.summary(),
             Decision::Repair {
                 rounds,
                 goal: [x, y],
@@ -436,7 +458,11 @@ impl Preview {
             Decision::NoPath if self.input.starts_with("cuts") => {
                 "original trip disconnected".into()
             }
-            Decision::NoPath if self.input.starts_with("yen") || self.input == "field" => {
+            Decision::NoPath
+                if self.input.starts_with("yen")
+                    || self.input.starts_with("classes")
+                    || self.input == "field" =>
+            {
                 "no representable path".into()
             }
             Decision::NoPath => "no path".into(),
@@ -540,23 +566,27 @@ impl SavedPins {
     }
 }
 
+fn step_from(cell: Point, step: u8) -> Result<Point, String> {
+    let (dx, dy) = match step.to_ascii_uppercase() {
+        b'N' => (0, -1),
+        b'E' => (1, 0),
+        b'S' => (0, 1),
+        b'W' => (-1, 0),
+        _ => return Err("use N/E/S/W steps".into()),
+    };
+    Ok(Point::new(
+        cell.x.wrapping_add_signed(dx),
+        cell.y.wrapping_add_signed(dy),
+    ))
+}
+
 fn pick(grid: &Grid, trip: &Trip, post: RoutePost, walk: &str) -> Result<RoutePin, String> {
     let mut cell = trip.start;
     let mut steps = vec![cell];
     let mut price = 0usize;
     if walk != "-" {
         for step in walk.bytes() {
-            let (dx, dy) = match step.to_ascii_uppercase() {
-                b'N' => (0, -1),
-                b'E' => (1, 0),
-                b'S' => (0, 1),
-                b'W' => (-1, 0),
-                _ => return Err("use N/E/S/W steps".into()),
-            };
-            cell = Point::new(
-                cell.x.wrapping_add_signed(dx),
-                cell.y.wrapping_add_signed(dy),
-            );
+            cell = step_from(cell, step)?;
             let toll = grid
                 .traversal_cost(cell)
                 .ok_or("walk leaves the grid or hits a wall")?;
@@ -659,18 +689,28 @@ pub(crate) fn run_preview(
     if budget.is_some() && !matches!(request, Request::Visits(..)) {
         return Err("only visits accepts budgets; use :set budget off or omit --budget".into());
     }
-    // A headless filter can name a non-default batch. Never silently reduce
-    // the requested dispatch to the intersection with the first case.
+    // Resolve an explicit trip in its own batch without changing the active
+    // case for ordinary solves. Never intersect a filter with the first case.
     let mut selection = session.case_selection.clone();
-    if matches!(
-        request,
-        Request::Field | Request::Split(_) | Request::Repair(_) | Request::Visits(..)
-    ) && matches!(selection, CaseSelection::One(_))
-        && let Some(filter) = &world.assignment.participant_filter
-    {
+    let picked = selected.filter(|_| matches!(request, Request::Classes(_) | Request::Detours(..)));
+    let filter = world.assignment.participant_filter.as_ref().filter(|_| {
+        matches!(
+            request,
+            Request::Field
+                | Request::Split(_)
+                | Request::Repair(_)
+                | Request::Visits(..)
+                | Request::Classes(_)
+                | Request::Detours(..)
+        )
+    });
+    if matches!(selection, CaseSelection::One(_)) && (picked.is_some() || filter.is_some()) {
         let case = execution_cases(surface, &world.assignment.config.agent_identifier)
             .into_iter()
-            .find(|case| filter.iter().all(|iid| case.agent_iids.contains(iid)))
+            .find(|case| {
+                picked.is_none_or(|id| case.agent_iids.iter().any(|iid| iid == id))
+                    && filter.is_none_or(|ids| ids.iter().all(|iid| case.agent_iids.contains(iid)))
+            })
             .ok_or("select Agents from one case with --agent")?;
         selection = CaseSelection::One(case.case_id);
     }
@@ -689,6 +729,9 @@ pub(crate) fn run_preview(
     .map_err(|e| e.to_string())?;
     if surface.int_grid_csv.len() > 16_384 {
         match request {
+            Request::Classes(_) | Request::Detours(..) => {
+                return Err("route menus: limit 16384 grid cells".into());
+            }
             Request::Yen(_) => return Err("Yen: limit 16384 grid cells".into()),
             Request::Cuts(..) => return Err("Door Pairs: limit 16384 grid cells".into()),
             Request::Visits(..) => return Err("Door Visits: limit 16384 grid cells".into()),
@@ -896,6 +939,8 @@ fn single_preview(
         Request::Field | Request::Split(_) | Request::Repair(_) | Request::Visits(..) => {
             unreachable!("batch preview")
         }
+        Request::Classes(rank) => menus::classes(grid, start, goal, rank)?,
+        Request::Detours(target, cap) => menus::detours(grid, start, goal, target, cap)?,
         Request::Yen(k) => {
             let request = SearchRequest::new(start, goal)
                 .with_budget(SearchBudget::max_expansions(8_388_608));

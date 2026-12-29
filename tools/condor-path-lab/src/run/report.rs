@@ -209,6 +209,11 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
         AgentOutcome::Preview { preview, .. } => {
             use crate::solver::preview::Decision;
             let status = match preview.decision {
+                Decision::Classes { .. } | Decision::Detours { .. } => match preview.quality() {
+                    crate::playback::RouteQuality::Found => "found",
+                    crate::playback::RouteQuality::NoPath => "no_path",
+                    _ => "refused",
+                },
                 Decision::Route { .. }
                 | Decision::Ranked { .. }
                 | Decision::Repair { .. }

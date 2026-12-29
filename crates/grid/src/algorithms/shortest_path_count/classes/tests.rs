@@ -1,11 +1,28 @@
-use super::{Grid, GridSearchError, Index, Point, RouteClasses, SearchRequest, Summary};
+use super::{
+    Grid, GridSearchError, Index, Point, RouteClassCount as Summary, RouteClassError, RouteClasses,
+    SearchRequest, Storage,
+};
 use crate::{Cell, algorithms::shortest_path_count::ShortestPathCount};
 
 /// The label width chosen for the map, and the wide one every map can use.
 fn widths(grid: &Grid, goal: Point) -> [RouteClasses<'_>; 2] {
     let chosen = RouteClasses::build(grid, goal).unwrap();
-    assert!(matches!(chosen, RouteClasses::Narrow(_)));
-    [chosen, RouteClasses::Wide(Index::build(grid, goal))]
+    assert!(matches!(chosen.0, Storage::Narrow(_)));
+    [
+        chosen,
+        RouteClasses(Storage::Wide(Index::build(grid, goal).unwrap())),
+    ]
+}
+
+#[test]
+fn wide_labels_can_exceed_the_platform_limit_before_the_grid_does() {
+    // 16,384 × 8,192 cells on i686. Reject the layout without allocating a grid.
+    type Label = (u64, u64);
+    let cells = isize::MAX as usize / size_of::<Label>() + 1;
+    assert_eq!(
+        super::reserved::<Label>(cells),
+        Err(RouteClassError::Capacity)
+    );
 }
 
 #[test]
@@ -96,12 +113,13 @@ fn invalid_endpoints_unreachable_and_maximum_price() {
     for point in [Point::new(3, 0), Point::new(0, usize::MAX)] {
         assert_eq!(
             RouteClasses::build(&grid, point).err(),
-            Some(GridSearchError::InvalidGoal { point })
+            Some(RouteClassError::Endpoint(GridSearchError::InvalidGoal {
+                point
+            }))
         );
-        assert_eq!(
-            choices.select(point, 0),
-            Err(GridSearchError::InvalidStart { point })
-        );
+        let error = RouteClassError::Endpoint(GridSearchError::InvalidStart { point });
+        assert_eq!(choices.count(point), Err(error));
+        assert_eq!(choices.select(point, u64::MAX), Err(error));
     }
     for start in [Point::new(0, 0), Point::new(4, 0)] {
         assert_eq!(choices.count(start), Ok(None));

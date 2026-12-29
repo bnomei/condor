@@ -154,6 +154,10 @@ pub(crate) const REPAIRABLE_ASTAR_FIELD: &str =
     "cargo run --locked --no-default-features --features grid --example repairable_astar_field";
 pub(crate) const DOOR_VISITS: &str =
     "cargo run --locked --no-default-features --features grid --example door_visits";
+pub(crate) const ROUTE_CLASSES: &str =
+    "cargo run --locked --no-default-features --features grid --example route_classes";
+pub(crate) const TWO_STEP_DETOURS: &str =
+    "cargo run --locked --no-default-features --features grid --example two_step_detours";
 
 const fn specialist(
     packet_id: &'static str,
@@ -173,7 +177,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 16] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 18] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -305,6 +309,18 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 16] = [
         "DoorVisits",
         DOOR_VISITS,
         "One trip, 1-8 ordered gates. Get total expansions, a cell by one-based rank and capped A* results. No quote? Run A* on the edited grid with the same cap.",
+    ),
+    specialist(
+        "route-classes-v0",
+        "RouteClasses",
+        ROUTE_CLASSES,
+        "Many starts, one goal. Group cheapest walks by equal-toll corner swaps. Counts saturate at u64::MAX. Use Yen for individual walks.",
+    ),
+    specialist(
+        "two-step-detours-v0",
+        "TwoStepDetours",
+        TWO_STEP_DETOURS,
+        "One unit-cost trip. Pick or identify simple walks exactly two moves longer than shortest. Caps limit ranks. Use Yen for a mix of prices.",
     ),
 ];
 

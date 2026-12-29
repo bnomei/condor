@@ -17,7 +17,7 @@ use crate::document::{
     reroll_assignment_seed,
 };
 use crate::playback::{PlaybackState, TurnClock};
-use crate::solver::preview::{SavedPins, run_preview};
+use crate::solver::preview::{Decision, SavedPins, run_preview};
 use crate::solver::{
     SolverSession, all_descriptors, descriptor_compatibility_with_case,
     ensure_legal_case_selection, run_solver_in_session,
@@ -660,6 +660,11 @@ impl App {
                 self.workspace.cursor = (x as i64, y as i64);
             }
             format!("{} · {}", round.label(), preview.summary())
+        } else if matches!(
+            preview.decision,
+            Decision::Classes { .. } | Decision::Detours { .. }
+        ) {
+            preview.input.clone()
         } else if report.shared_preview.is_some() {
             if accepted {
                 format!("{} · {} selected", preview.input, report.agents.len())
@@ -704,6 +709,10 @@ impl App {
         else {
             return;
         };
+        if let Some(input) = preview.decision.next_menu_input(forward) {
+            self.preview(&input);
+            return;
+        }
         if !preview.cycle(forward, Some(route)) {
             return;
         }
