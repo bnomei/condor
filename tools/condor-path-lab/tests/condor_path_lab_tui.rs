@@ -60,6 +60,66 @@ fn rendered_text(app: &mut App, width: u16, height: u16) -> String {
 }
 
 #[test]
+fn shared_previews_follow_the_selected_goal_and_rebuild_after_edits() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
+            .unwrap();
+    let type_keys = |app: &mut App, input: &str| {
+        for c in input.chars() {
+            let code = match c {
+                '\n' => KeyCode::Enter,
+                '\x1b' => KeyCode::Esc,
+                c => KeyCode::Char(c),
+            };
+            assert!(!handle_key(app, KeyEvent::new(code, KeyModifiers::NONE)));
+        }
+    };
+    type_keys(&mut app, "L/weighted-bands-48\n\nPfield\n");
+    assert!(app.workspace.status.contains("different Goal cells"));
+    let base = app.world.surface_key();
+    let solver = app.solver.descriptor().id;
+    type_keys(&mut app, "A/a2f6e758\n\nPfield\n");
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("2/2 routes → 47,0") && view.contains("price 136"),
+        "{view}"
+    );
+    type_keys(&mut app, "Psplit 99,0\x1b");
+    assert_eq!(app.playback.timeline.as_ref().unwrap().agents.len(), 2);
+    type_keys(&mut app, "Psplit 46,0 47,1\n");
+    let view = rendered_text(&mut app, 120, 32);
+    assert!(
+        view.contains("peak 1") && view.contains("46,0 · load 1"),
+        "{view}"
+    );
+    assert!(view.lines().skip(4).take(2).all(|s| s.contains('X')));
+    type_keys(&mut app, " >");
+    assert!(rendered_text(&mut app, 48, 15).contains("47,1 · load 1"));
+    assert_eq!(
+        app.playback.clock,
+        condor_path_lab::playback::TurnClock::Playing
+    );
+    type_keys(&mut app, " ");
+    assert_eq!(app.world.surface_key(), base);
+    assert!(!app.world.is_dirty());
+    app.enter_edit();
+    app.workspace.cursor = (0, 47);
+    app.toggle_blocked();
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    type_keys(&mut app, "Pfield\n");
+    assert!(app.workspace.status.contains("1/2 routes"));
+    type_keys(&mut app, "Psplit 46,0 47,1\n");
+    assert!(app.workspace.status.contains("invalid start: 99dc8491"));
+    assert!(app.playback.timeline.is_none());
+    assert!(app.world.is_dirty());
+    type_keys(&mut app, "uPsplit 46,0 47,1\n");
+    assert_eq!(app.playback.timeline.as_ref().unwrap().agents.len(), 2);
+    type_keys(&mut app, "Pclear\n");
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    assert_eq!(app.solver.descriptor().id, solver);
+}
+
+#[test]
 fn pins_preserve_a_non_default_side_but_never_rebind_a_replaced_post() {
     let mut app = sample_app();
     app.execute_command_text(":preview band 3,1=1");
@@ -94,6 +154,9 @@ fn pins_preserve_a_non_default_side_but_never_rebind_a_replaced_post() {
     app.execute_command_text(":preview toll 3,0=2");
     assert!(app.workspace.status.contains("replan"));
     assert!(app.playback.timeline.is_none());
+    app.execute_command_text(":preview field");
+    app.execute_command_text(":preview split 3,1");
+    assert!(app.workspace.status.contains("invalid monitor"));
     app.execute_command_text(":preview pins");
     assert!(through(&app, 2));
     app.paint_cycle(false);
@@ -272,6 +335,8 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
         "Edit Band",
         "Route Pins",
         "Toll Windows",
+        "A* Field",
+        "Load Split",
         ":preview clear",
     ] {
         assert!(hints.contains(label), "{hints}");

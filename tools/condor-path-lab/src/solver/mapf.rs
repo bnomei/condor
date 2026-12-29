@@ -49,6 +49,7 @@ pub fn run_mapf(
     if agents_in.is_empty() {
         return Ok(super::RunReport {
             solver: desc.id,
+            shared_preview: None,
             outcome: super::BatchRunOutcome::AllFailed,
             agents: errors,
             solve_ms: 0.0,
@@ -185,6 +186,7 @@ pub fn run_mapf(
 
     Ok(super::RunReport {
         solver: desc.id,
+        shared_preview: None,
         outcome,
         agents,
         solve_ms: 0.0,

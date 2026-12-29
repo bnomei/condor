@@ -300,6 +300,8 @@ pub enum BatchRunOutcome {
 pub struct RunReport {
     /// Registry solver that produced this report.
     pub solver: SolverId,
+    /// Shared-goal evidence belongs to the batch, not its first Agent.
+    pub shared_preview: Option<preview::Preview>,
     /// Aggregate batch outcome across selected agents.
     pub outcome: BatchRunOutcome,
     /// Agent entity iid → outcome for every participant considered in the batch.
@@ -346,6 +348,9 @@ pub struct RunReport {
 
 impl RunReport {
     pub(crate) fn preview(&self) -> Option<&preview::Preview> {
+        if let Some(shared) = &self.shared_preview {
+            return Some(shared);
+        }
         match self.agents.values().next()? {
             AgentOutcome::Preview { preview, .. } => Some(preview),
             _ => None,
@@ -1544,6 +1549,7 @@ fn error_report_for_agents(
 ) -> RunReport {
     RunReport {
         solver: desc.id,
+        shared_preview: None,
         outcome: BatchRunOutcome::AllFailed,
         agents: surface
             .agents(&assignments.config)
@@ -1643,6 +1649,7 @@ pub(crate) fn batch_from_agents(
     };
     RunReport {
         solver,
+        shared_preview: None,
         outcome,
         agents,
         solve_ms: 0.0,

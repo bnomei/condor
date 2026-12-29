@@ -78,6 +78,8 @@ trip. The workflows below are available in source, ahead of a release.
 | What would this road or wall stroke cost? | [`EditBand`](#preview-one-trip-in-a-game-editor) for independent edits on one trip |
 | Can the player still pass a tower on their chosen side at the best price? | [`RoutePins`](#keep-player-choices-or-check-a-toll) for one directed trip |
 | Will a new price change anyone’s A* route to the depot? | [`TollWindows`](#keep-player-choices-or-check-a-toll) for all starts and one goal |
+| Which exact A* walks lead to one depot? | [`CanonicalAStarField`](#route-many-orders-to-one-depot) for many starts on a static weighted map |
+| Can we spread deliveries without charging more? | [`LoadSplit`](#route-many-orders-to-one-depot) for a batch and a set of watched tiles |
 
 [Try these previews in Path Lab](#try-grid-previews-in-path-lab) on the same map.
 
@@ -421,6 +423,44 @@ alternatives, compare against checking those walks directly. If you only need
 to reissue a few orders, search those trips instead of preparing all starts.
 See [running the examples](examples/README.md#running-examples).
 
+### Route many orders to one depot
+
+These **checkout-only** APIs need just `grid`. Both use four-way moves, charge
+on entry after a free start and accept prices through `usize::MAX`. Use fresh
+`AStar` for a single nearby trip, expansion counts or a search budget.
+
+To keep [the exact walk A* would choose](examples/canonical_astar_field.rs),
+build `CanonicalAStarField::new(&grid, goal)?` once. Each `field.query(start)?`
+returns an owned path with the same steps and price as uncapped A*, including
+ties. `None` means disconnected or too expensive for `usize`. A blocked or
+out-of-bounds goal fails at construction; a bad start fails at query time.
+The field owns its snapshot. Editing or dropping the original grid leaves it
+unchanged. Rebuild for a new map or goal. There is no incremental repair.
+`FlowFieldBuilder` instead offers directions on unit-cost maps with its own
+tie order.
+
+To [spread deliveries among cheapest routes](examples/load_split.rs), use
+`LoadSplit::new(&grid, depot, &monitors)?`. It borrows the grid. Rebuild for
+edits, another depot or a different watch list. Monitors and the depot must
+be open. Duplicate monitors count once. A monitored start counts even though
+it costs nothing to leave. The depot never counts toward load.
+
+Pass `planner.dispatch(&orders)` a `BTreeMap<u64, Point>` keyed by order ID.
+Give orders at the same start different IDs. Inserting an existing ID replaces
+its start. `LoadSplitPlan::routes` lists one cheapest path per ID in ascending
+order. Ties can differ from A*. There are no time slots or collision guarantees.
+An invalid start, a disconnected trip or a fare above `usize::MAX` rejects the
+entire batch. `LoadSplitError` names the first failing ID in ascending order.
+Fix the orders and retry on the same planner.
+
+The example sends seven parcels across three watched crossings. Following A*
+sends all seven through the middle. Load Split lowers `peak` to three while
+keeping every fare at four. The `cut` contains the three crossings: every
+cheapest walk uses at least one, and two per crossing would serve only six.
+For any positive peak, more than `(peak - 1) * cut.len()` orders must touch
+the cut on every cheapest walk. A zero peak has an empty cut, including for
+an empty batch.
+
 ### Exact Polygonal Example
 
 ```rust
@@ -574,6 +614,7 @@ preferred external entrypoints for their stated problem models:
 
 ### Supporting recommendation, discovery, and capture surfaces
 - [Grid editor workflows](#grid-editor-workflows-checkout-only): `YenKShortest`, `KShortestPathsResult`, `DoorCuts`, `DoorAtlas`, `EditBand`, `RoutePins` and `TollWindows`.
+- [Shared goals](#route-many-orders-to-one-depot): `CanonicalAStarField`, `LoadSplit`, `LoadSplitPlan` and `LoadSplitError`.
 - [`examples/solver_selection.rs`](examples/solver_selection.rs) shows how to choose a curated entrypoint.
 - `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendations, guides, catalogs, exports and grid editor examples.
 - `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
@@ -702,7 +743,7 @@ compile or execute every benchmark family. Select the narrowest owner:
 | --- | --- | --- |
 | `grid_core` | uniform, weighted, atlas, community grids | `just bench-grid-core` |
 | `grid_lab` | story-grid scenarios; stress is opt-in | `just bench-grid-lab` |
-| `grid_lab` | ranked routes, critical doors, editor previews and player choices | `just bench-grid-lab specialists` |
+| `grid_lab` | ranked routes, critical doors, editor previews, player choices and shared goals | `just bench-grid-lab specialists` |
 | `continuous_core` | ordinary polygonal routing | `just bench-continuous-core` |
 | `continuous_stress` | polygonal stress scenarios | `just bench-continuous-stress` |
 | `navmesh_direct` / `navmesh_prepared` | direct and prepared navmesh work | `just bench-navmesh-direct` / `just bench-navmesh-prepared` |
@@ -720,6 +761,9 @@ and retry. `session` includes preparation and `reuse` starts prepared.
 Door Atlas and Edit Band compare against fresh A* searches on edited copies.
 Route Pins compares against rebuilding the same constrained trip for each
 choice. Toll Windows compares against checking A* orders from every open start.
+The `depot` cases send seven orders to one goal. The field must match all
+seven A* walks. Load Split can change walks to reduce peak traffic, but must
+keep each price. Both cases include setup in `session` and omit it in `reuse`.
 
 The report capture tool at
 [`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
@@ -823,6 +867,23 @@ with spaces. After editing or undoing, use `:preview pins` to recheck them.
 Replacing a post requires a new pick. `:preview clear` forgets the preview
 and pins. Press `r` to run the ordinary solver.
 
+For a shared destination, switch to `weighted-bands-48`. Press `A`, then `/`,
+type `a2f6e758` and press Enter twice. Path Lab groups Agents in the current
+case by goal **cell**, even if they reference different Goal entities.
+
+1. Press `P`, type `field` and press Enter. Both A* walks enter `(47,0)`
+   from `(46,0)`. Press `R` to see the individual prices, 89 and 136,
+   then Esc to close the list.
+2. Press `P`, type `split 46,0 47,1` and press Enter. One order now enters from
+   each watched cell. Press `<` or `>` to inspect their loads. The peak
+   falls from two to one without raising either price.
+
+Space plays the walks together. They are independent routes, not a schedule.
+Both previews rebuild on each run and accept up to 64 Agents on grids of at
+most 16,384 cells. For `split`, supply 1–32 open cells. Duplicate watches
+count once and the depot never counts. One failed order refuses the whole
+split. `field` reports each Agent's result separately.
+
 For JSON, pass the same proposal instead of `--solver`, without `--budget`:
 
 ```sh
@@ -832,10 +893,17 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
   --run --level tiny-atlas-1 --preview 'yen 10'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-gap-wall-9x9 --preview 'cuts 0 1,4 4,4'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview field
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview 'split 46,0 47,1'
 ```
 
-Use `--agent <iid>` if needed. Each run starts without saved choices.
+Use `--agent <iid>` for one Agent or a comma-separated list for a shared
+destination. Each run starts without saved choices.
 Read `levels[].preview` for the decision and prices as decimal strings.
+Both shared previews return `goal` and `routes` on success. Load Split also
+reports `monitors` with individual loads, `peak` and the supporting `cut`.
 Yen returns `requested` and `alternatives` with one-based `rank`, `price`
 and a `walk` from the Agent in `N`, `E`, `S`, `W` steps (`-` to stay put).
 The single Agent's `steps` describes rank one. A refusal has no alternatives.

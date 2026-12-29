@@ -146,6 +146,10 @@ pub(crate) const PATROL_ROUTES: &str =
     "cargo run --locked --no-default-features --features grid --example patrol_routes";
 pub(crate) const DOOR_CUTS: &str =
     "cargo run --locked --no-default-features --features grid --example door_cuts";
+pub(crate) const CANONICAL_ASTAR_FIELD: &str =
+    "cargo run --locked --no-default-features --features grid --example canonical_astar_field";
+pub(crate) const LOAD_SPLIT: &str =
+    "cargo run --locked --no-default-features --features grid --example load_split";
 
 const fn specialist(
     packet_id: &'static str,
@@ -165,7 +169,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 12] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 14] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -273,6 +277,18 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 12] = [
         "DoorCuts",
         DOOR_CUTS,
         "Door Pairs: find minimal singles and pairs that cut all cheapest routes. Only pairs count toward the limit. Retry on PairLimit; no partial list.",
+    ),
+    specialist(
+        "canonical-astar-field-v0",
+        "CanonicalAStarField",
+        CANONICAL_ASTAR_FIELD,
+        "Many starts, one goal on a weighted grid. Match uncapped A* steps and prices, including ties. Rebuild the snapshot after edits or a goal change.",
+    ),
+    specialist(
+        "load-split-v0",
+        "LoadSplit",
+        LOAD_SPLIT,
+        "One depot, cheapest routes. Minimize peak orders per watched tile. The cut proves the peak. No partial batch or collision avoidance.",
     ),
 ];
 

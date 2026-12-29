@@ -51,6 +51,83 @@ fn cuts_use_current_door_offsets_and_only_refuse_excess_pairs() {
 }
 
 #[test]
+fn shared_goal_keeps_the_old_tie_after_edits_and_a_move() {
+    use condor_grid::{AStar, CanonicalAStarField, Pathfinder};
+
+    let p = Point::new;
+    let mut grid = Grid::try_from_rows(["211#.", "1#1##", "112##"]).unwrap();
+    let start = p(0, 1);
+    let goal = p(2, 1);
+    let original = CanonicalAStarField::new(&grid, goal).unwrap();
+    let tied = AStar
+        .search(&grid, SearchRequest::new(start, goal))
+        .unwrap();
+    assert_eq!(original.query(start).unwrap().as_ref(), tied.path());
+    assert_eq!(original.query(p(4, 0)), Ok(None));
+    for point in [p(1, 1), p(5, 0)] {
+        assert_eq!(
+            original.query(point),
+            Err(GridSearchError::InvalidStart { point })
+        );
+        assert_eq!(
+            CanonicalAStarField::new(&grid, point).err(),
+            Some(GridSearchError::InvalidGoal { point })
+        );
+    }
+
+    grid.set_cell(p(1, 2), Cell::Blocked).unwrap();
+    let changed = CanonicalAStarField::new(&grid, goal).unwrap();
+    let detour = changed.query(start).unwrap().unwrap();
+    assert_eq!(detour.cost(), 5);
+    assert_ne!(Some(&detour), tied.path());
+    let moved = CanonicalAStarField::new(&grid, p(1, 0)).unwrap();
+    drop(grid);
+    assert_eq!(
+        moved.query(start).unwrap().unwrap().steps(),
+        &[start, p(0, 0), p(1, 0)]
+    );
+    assert_eq!(original.query(start).unwrap().as_ref(), tied.path());
+}
+
+#[test]
+fn shared_goal_accepts_the_last_representable_order_and_retries_the_batch() {
+    use condor_grid::{CanonicalAStarField, LoadSplit, LoadSplitError};
+    use std::collections::BTreeMap;
+
+    let mut grid = Grid::new(4, 1).unwrap();
+    let [far, start, gate, depot] = [0, 1, 2, 3].map(|x| Point::new(x, 0));
+    grid.set_traversal_cost(gate, usize::MAX - 1).unwrap();
+    let field = CanonicalAStarField::new(&grid, depot).unwrap();
+    assert_eq!(field.query(far), Ok(None));
+    let exact = field.query(start).unwrap().unwrap();
+    assert_eq!(exact.cost(), usize::MAX);
+
+    let planner = LoadSplit::new(&grid, depot, &[depot, start, start]).unwrap();
+    let mut orders = BTreeMap::from([(12, far), (3, start), (50, Point::new(4, 0))]);
+    assert_eq!(
+        planner.dispatch(&orders),
+        Err(LoadSplitError::NoRepresentableRoute(12))
+    );
+    orders.insert(12, start);
+    assert_eq!(
+        planner.dispatch(&orders),
+        Err(LoadSplitError::InvalidStart(50))
+    );
+    orders.insert(50, depot);
+    let plan = planner.dispatch(&orders).unwrap();
+    assert_eq!(plan.peak, 2);
+    assert_eq!(plan.cut, [start]);
+    assert_eq!(
+        plan.routes,
+        [
+            (3, exact.clone()),
+            (12, exact),
+            (50, field.query(depot).unwrap().unwrap())
+        ]
+    );
+}
+
+#[test]
 fn flow_field_reports_the_first_visible_weight_in_row_order() {
     let mut grid = Grid::try_from_rows(["9..3", "2..."]).unwrap();
     grid.set_cell(Point::new(0, 0), Cell::Blocked).unwrap();

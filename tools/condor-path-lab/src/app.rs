@@ -645,7 +645,15 @@ impl App {
                     self.playback.load(report.to_timeline());
                 }
                 self.workspace.focus.focus(&PathFocus::Canvas);
-                self.workspace.status = format!("{} · {}", preview.summary(), preview.input);
+                self.workspace.status = if report.shared_preview.is_some() {
+                    if accepted {
+                        format!("{} · {} selected", preview.input, report.agents.len())
+                    } else {
+                        preview.summary()
+                    }
+                } else {
+                    format!("{} · {}", preview.summary(), preview.input)
+                };
                 self.workspace.status_tone = if accepted {
                     Tone::Success
                 } else {
@@ -664,12 +672,23 @@ impl App {
         let Some(report) = &mut self.solver.last_report else {
             return;
         };
+        if let Some(shared) = &mut report.shared_preview {
+            if shared.cycle(forward, None)
+                && let Some((_, monitor)) = shared.selected_monitor()
+            {
+                self.workspace.cursor = (monitor.cell[0] as i64, monitor.cell[1] as i64);
+                if let Ok(surface) = self.world.active_surface() {
+                    self.ensure_cursor_visible(&surface);
+                }
+            }
+            return;
+        }
         let Some(crate::solver::AgentOutcome::Preview { preview, route }) =
             report.agents.values_mut().next()
         else {
             return;
         };
-        if !preview.cycle(forward, route) {
+        if !preview.cycle(forward, Some(route)) {
             return;
         }
         self.workspace.status = format!("{} · {}", preview.summary(), preview.input);

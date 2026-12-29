@@ -33,7 +33,7 @@ pub struct RunArgs {
     pub project: PathBuf,
     /// Registry solver id (for example `grid-astar`).
     pub solver: String,
-    /// Single-trip editor request instead of a registry solve.
+    /// Editor preview instead of a registry solve.
     pub preview: Option<String>,
     /// Raw `--level` values (each may be comma-separated). Empty means all.
     pub levels: Vec<String>,

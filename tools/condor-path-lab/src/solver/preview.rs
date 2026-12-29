@@ -1,45 +1,62 @@
 //! One independent editor proposal, never a solver recommendation.
 
-use std::{num::NonZeroUsize, time::Instant};
+use std::{collections::BTreeMap, num::NonZeroUsize, time::Instant};
 
 use condor_grid::{
-    DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid, Path, Point, RoutePin, RoutePins,
-    RoutePost, SearchBudget, SearchRequest, TollWindows, YenKShortest,
+    CanonicalAStarField, DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid, LoadSplit,
+    LoadSplitError, Path, Point, RoutePin, RoutePins, RoutePost, SearchBudget, SearchRequest,
+    TollWindows, YenKShortest,
 };
 use serde::Serialize;
 
 use super::{
-    AgentOutcome, RunReport, SolverId, SolverSession, all_descriptors, batch_from_agents,
-    collect_pairs_for_case, compatibility, grid_route_points, project_grid, stamp_report_identity,
+    AgentOutcome, AgentPair, CaseSelection, RunReport, SolverId, SolverSession, all_descriptors,
+    batch_from_agents, collect_pairs_for_case, compatibility, execution_cases, grid_route_points,
+    project_grid, stamp_report_identity,
 };
 use crate::{
     document::{ActiveSurface, WorldSession},
     playback::{RoutePoint, RouteQuality},
 };
 
-pub const HELP: &str = "Examples on tiny-atlas-1 (grid):
+pub const HELP: &str = "One Agent (A or --agent) · tiny-atlas-1:
 yen 10              Yen · 1–16 loopless paths
 cuts 4 1,0 0,1      Door Pairs · cap then x,y
-< > ranks/cuts · Space plays Yen on Canvas
 doors 1,0=x 0,1=3   Door Atlas · unique gates
 band 0,1=x 0,1=3    Edit Band · last wins
 pins 1,1=SSSEEE     Route Pins · post=walk
 toll 1,0=2          Toll Windows · open cell
-One Agent (A or --agent). No custom budgets.
+Shared Goal cell · A picks group / --agent IDs
+field               A* Field · exact A* ties
+split 46,0 47,1     Load Split · watch x,y
+No custom budgets. < > ranks/cuts/monitors.
 x,y from top left (0,0). x shuts, >0 opens.
-Yen/cuts: up to 16,384 grid cells.
+Yen/cuts/field/split: up to 16,384 cells.
 Yen: 8,388,608 visits shared. Try fewer paths.
 cuts: 0–32 pairs, 1–32 distinct open doors.
 Exclude endpoints. X marks cuts. No playback.
-Over the pair cap? No partial report.
-Each cut raises the price or disconnects.
+Over cap? No partial report. Detour or loss.
 N/E/S/W to Goal, no repeats. - stays put.
-Repeat post=walk to combine picks.
-Trials start fresh. Safe tolls can break pins.";
+Repeat post=walk. Safe tolls can break pins.
+Space plays Yen/field/split. R lists prices.";
+
+pub const SHARED_HELP: &str = "Shared Goal · weighted-bands-48 · A/a2f6e758
+A picks all trips to that cell in this case.
+Up to 64 Agents, 16,384 cells. No budgets.
+field: fresh A* ties and prices per start.
+split 46,0 47,1: 1–32 open monitors (x,y).
+Starts count. Ignore duplicates and depot.
+Minimize peak load among cheapest walks.
+< > inspect M monitors and X cut members.
+Cut: too many trips must cross for lower peak.
+One failed order refuses the entire split.
+No collision avoidance. Space plays. R prices.";
 
 type Write = (Point, Option<NonZeroUsize>);
 
 pub(crate) enum Request<'a> {
+    Field,
+    Split(Vec<Point>),
     Yen(usize),
     Cuts(usize, Vec<Point>),
     Doors(Vec<Write>),
@@ -62,6 +79,26 @@ impl<'a> Request<'a> {
             let (x, y) = xy.split_once(',')?;
             Some(Point::new(x.parse().ok()?, y.parse().ok()?))
         };
+        if kind == "field" {
+            return if parts.next().is_none() {
+                Ok(Self::Field)
+            } else {
+                Err("field takes no arguments; select Agents with A or --agent".into())
+            };
+        }
+        if kind == "split" {
+            let mut watches = Vec::new();
+            for word in parts {
+                if watches.len() == 32 {
+                    return Err("split accepts at most 32 monitors".into());
+                }
+                watches.push(point(word).ok_or("expected a monitor x,y")?);
+            }
+            if watches.is_empty() {
+                return Err("split needs at least one monitor x,y".into());
+            }
+            return Ok(Self::Split(watches));
+        }
         if kind == "cuts" {
             let limit = parts
                 .next()
@@ -89,7 +126,7 @@ impl<'a> Request<'a> {
             })
             .collect::<Result<Vec<_>, String>>()?;
         if cells.is_empty() {
-            return Err("use yen, cuts, doors, band, pins or toll".into());
+            return Err("use field, split, yen, cuts, doors, band, pins or toll".into());
         }
         if kind == "pins" {
             if cells.iter().any(|(_, walk)| {
@@ -120,12 +157,14 @@ impl<'a> Request<'a> {
                 &[(cell, Some(price))] => Ok(Self::Toll(cell, price)),
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
-            _ => Err("expected yen, cuts, doors, band, pins or toll".into()),
+            _ => Err("expected field, split, yen, cuts, doors, band, pins or toll".into()),
         }
     }
 
     pub(crate) fn id(&self) -> SolverId {
         SolverId(match self {
+            Self::Field => "canonical-astar-field",
+            Self::Split(_) => "load-split",
             Self::Yen(_) => YenKShortest::NAME,
             Self::Cuts(..) => "door-pairs",
             Self::Doors(_) => "door-atlas",
@@ -154,6 +193,21 @@ pub struct Alternative {
     price: String,
     #[serde(serialize_with = "serialize_walk")]
     walk: Path,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SharedRoute {
+    iid: String,
+    start: [usize; 2],
+    price: String,
+    #[serde(serialize_with = "serialize_walk")]
+    walk: Path,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Monitor {
+    pub cell: [usize; 2],
+    pub load: usize,
 }
 
 // Compact, replayable directions distinguish equal-cost routes without polylines.
@@ -191,6 +245,18 @@ pub enum Effect {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
+    Field {
+        goal: [usize; 2],
+        requested: usize,
+        routes: Vec<SharedRoute>,
+    },
+    Split {
+        goal: [usize; 2],
+        routes: Vec<SharedRoute>,
+        monitors: Vec<Monitor>,
+        peak: usize,
+        cut: Vec<[usize; 2]>,
+    },
     Ranked {
         requested: usize,
         alternatives: Vec<Alternative>,
@@ -214,10 +280,16 @@ pub enum Decision {
 
 impl Preview {
     pub fn quality(&self) -> RouteQuality {
-        match self.decision {
-            Decision::Route { .. } | Decision::Ranked { .. } | Decision::DoorPairs { .. } => {
-                RouteQuality::Found
-            }
+        match &self.decision {
+            Decision::Field { routes, .. } if routes.is_empty() => RouteQuality::NoPath,
+            Decision::Field {
+                routes, requested, ..
+            } if routes.len() < *requested => RouteQuality::Partial,
+            Decision::Field { .. }
+            | Decision::Split { .. }
+            | Decision::Route { .. }
+            | Decision::Ranked { .. }
+            | Decision::DoorPairs { .. } => RouteQuality::Found,
             Decision::NoPath => RouteQuality::NoPath,
             _ => RouteQuality::Error,
         }
@@ -225,6 +297,26 @@ impl Preview {
 
     pub fn summary(&self) -> String {
         let result = match &self.decision {
+            Decision::Field {
+                goal: [x, y],
+                requested,
+                routes,
+            } => {
+                format!("A* Field · {}/{requested} routes → {x},{y}", routes.len())
+            }
+            Decision::Split {
+                goal: [x, y],
+                routes,
+                peak,
+                cut,
+                ..
+            } => {
+                format!(
+                    "Load Split · peak {peak} · cut {} · {} routes → {x},{y}",
+                    cut.len(),
+                    routes.len()
+                )
+            }
             Decision::Ranked {
                 requested,
                 alternatives,
@@ -256,7 +348,9 @@ impl Preview {
             Decision::NoPath if self.input.starts_with("cuts") => {
                 "original trip disconnected".into()
             }
-            Decision::NoPath if self.input.starts_with("yen") => "no representable path".into(),
+            Decision::NoPath if self.input.starts_with("yen") || self.input == "field" => {
+                "no representable path".into()
+            }
             Decision::NoPath => "no path".into(),
             Decision::Replan { start: [x, y] } => format!("replan ({x},{y})"),
             Decision::Refused { reason } => reason.clone(),
@@ -279,17 +373,25 @@ impl Preview {
         }
     }
 
-    pub(crate) fn cycle(&mut self, forward: bool, route: &mut Vec<RoutePoint>) -> bool {
+    pub(crate) fn selected_monitor(&self) -> Option<(usize, &Monitor)> {
+        let Decision::Split { monitors, .. } = &self.decision else {
+            return None;
+        };
+        Some((self.selected + 1, monitors.get(self.selected)?))
+    }
+
+    pub(crate) fn cycle(&mut self, forward: bool, route: Option<&mut Vec<RoutePoint>>) -> bool {
         let count = match &self.decision {
             Decision::Ranked { alternatives, .. } => alternatives.len(),
             Decision::DoorPairs { singles, pairs, .. } => singles.len() + pairs.len(),
+            Decision::Split { monitors, .. } => monitors.len(),
             _ => return false,
         };
         if count < 2 {
             return false;
         }
         self.selected = (self.selected + if forward { 1 } else { count - 1 }) % count;
-        if let Decision::Ranked { alternatives, .. } = &self.decision {
+        if let (Decision::Ranked { alternatives, .. }, Some(route)) = (&self.decision, route) {
             *route = grid_route_points(&alternatives[self.selected].walk);
         }
         true
@@ -447,7 +549,8 @@ fn door_pairs(grid: &Grid, trip: &Trip, limit: usize, doors: &[Point]) -> Result
     })
 }
 
-/// The same single-trip gate, grid adapters and report for the TUI and --run.
+/// Both entry points use the current case, terrain and assignments. A selected
+/// Agent anchors a destination group only for the two shared-goal requests.
 pub(crate) fn run_preview(
     world: &WorldSession,
     surface: &ActiveSurface,
@@ -460,6 +563,25 @@ pub(crate) fn run_preview(
     if session.settings.budget_expansions.is_some() {
         return Err("no preview budgets; use :set budget off or omit --budget".into());
     }
+    let input = input.trim();
+    let request = if input == "pins" {
+        Request::Pins(vec![])
+    } else {
+        Request::parse(input)?
+    };
+    // A headless filter can name a non-default batch. Never silently reduce
+    // the requested dispatch to the intersection with the first case.
+    let mut selection = session.case_selection.clone();
+    if matches!(request, Request::Field | Request::Split(_))
+        && matches!(selection, CaseSelection::One(_))
+        && let Some(filter) = &world.assignment.participant_filter
+    {
+        let case = execution_cases(surface, &world.assignment.config.agent_identifier)
+            .into_iter()
+            .find(|case| filter.iter().all(|iid| case.agent_iids.contains(iid)))
+            .ok_or("select Agents from one case with --agent")?;
+        selection = CaseSelection::One(case.case_id);
+    }
     let grid_desc = all_descriptors()
         .iter()
         .find(|d| d.id.0 == "grid-astar")
@@ -469,18 +591,197 @@ pub(crate) fn run_preview(
         surface,
         &world.assignment,
         &session.projection_ids,
-        &session.case_selection,
+        &selection,
         true,
     )
     .map_err(|e| e.to_string())?;
-    let mut pairs = collect_pairs_for_case(surface, &world.assignment, &session.case_selection);
-    if let Some(iid) = selected {
-        pairs.retain(|(agent, _)| agent == iid);
+    if surface.int_grid_csv.len() > 16_384 {
+        match request {
+            Request::Yen(_) => return Err("Yen: limit 16384 grid cells".into()),
+            Request::Cuts(..) => return Err("Door Pairs: limit 16384 grid cells".into()),
+            Request::Field | Request::Split(_) => {
+                return Err("shared goal: limit 16384 grid cells".into());
+            }
+            _ => {}
+        }
     }
-    if pairs.len() != 1 {
-        return Err("select one Agent with A or --agent".into());
+    let grid = &project_grid(surface).map_err(|e| e.to_string())?.grid;
+    let mut pairs = collect_pairs_for_case(surface, &world.assignment, &selection);
+    let mut report = match &request {
+        Request::Field | Request::Split(_) => {
+            if let Some(filter) = &world.assignment.participant_filter
+                && filter.len() != pairs.len()
+            {
+                return Err("some selected Agents are outside the active cases".into());
+            }
+            shared_preview(grid, pairs, selected, input, &request)?
+        }
+        _ => {
+            if let Some(iid) = selected {
+                pairs.retain(|(agent, _)| agent == iid);
+            }
+            if pairs.len() != 1 {
+                return Err("select one Agent with A or --agent".into());
+            }
+            single_preview(
+                world,
+                surface,
+                grid,
+                pairs.pop().unwrap(),
+                input,
+                request,
+                saved,
+            )?
+        }
+    };
+    report.case_selection = selection;
+    report.input_revision = world.document_revision;
+    report.assignment_revision = world.case_revision();
+    stamp_report_identity(&mut report, surface, Some(world.surface_key()));
+    report.solve_ms = started.elapsed().as_secs_f64() * 1000.0;
+    Ok(report)
+}
+
+fn shared_preview(
+    grid: &Grid,
+    pairs: Vec<AgentPair>,
+    selected: Option<&str>,
+    input: &str,
+    request: &Request<'_>,
+) -> Result<RunReport, String> {
+    let anchor = match selected {
+        Some(id) => pairs.iter().find(|(iid, _)| iid == id),
+        None => pairs.first(),
     }
-    let (agent, pair) = pairs.pop().unwrap();
+    .ok_or("select an Agent in this case with A or --agent")?;
+    let goal = anchor.1.as_ref().map_err(String::clone)?.1;
+    let mut starts = Vec::new();
+    for (iid, pair) in pairs {
+        let (start, destination, _) = pair.map_err(|e| format!("Agent {iid}: {e}"))?;
+        if destination == goal {
+            starts.push((iid, start));
+        } else if selected.is_none() {
+            return Err("different Goal cells; pick a group with A or filter --agent IDs".into());
+        }
+    }
+    if starts.len() > 64 {
+        return Err("shared goal: limit 64 Agents; narrow the case or --agent list".into());
+    }
+    // Dense order IDs follow full iid order, never start cells or soft labels.
+    starts.sort_unstable();
+    let mut agents = BTreeMap::new();
+    let mut routes = Vec::new();
+    let preview = |decision| Preview {
+        input: input.to_owned(),
+        inclusive_window: None,
+        decision,
+        selected: 0,
+    };
+    let mut record = |index: usize, result: Result<Option<Path>, String>| {
+        let (iid, start) = &starts[index];
+        let (decision, route) = match result {
+            Ok(Some(walk)) => {
+                let price = walk.cost().to_string();
+                let route = grid_route_points(&walk);
+                routes.push(SharedRoute {
+                    iid: iid.clone(),
+                    start: [start.x, start.y],
+                    price: price.clone(),
+                    walk,
+                });
+                (Decision::Route { price }, route)
+            }
+            Ok(None) => (Decision::NoPath, vec![]),
+            Err(reason) => (Decision::Refused { reason }, vec![]),
+        };
+        agents.insert(
+            iid.clone(),
+            AgentOutcome::Preview {
+                preview: preview(decision),
+                route,
+            },
+        );
+    };
+    let cell = [goal.x, goal.y];
+    let decision = if let Request::Split(watches) = request {
+        let orders = starts
+            .iter()
+            .enumerate()
+            .map(|(i, &(_, p))| (i as u64, p))
+            .collect();
+        match LoadSplit::new(grid, goal, watches).and_then(|planner| planner.dispatch(&orders)) {
+            Ok(plan) => {
+                let mut loads: BTreeMap<_, usize> = watches
+                    .iter()
+                    .filter(|&&p| p != goal)
+                    .map(|&p| (p, 0))
+                    .collect();
+                for (id, path) in plan.routes {
+                    for p in path.steps() {
+                        if let Some(load) = loads.get_mut(p) {
+                            *load += 1;
+                        }
+                    }
+                    record(id as usize, Ok(Some(path)));
+                }
+                Decision::Split {
+                    goal: cell,
+                    routes,
+                    peak: plan.peak,
+                    cut: plan.cut.iter().map(|p| [p.x, p.y]).collect(),
+                    monitors: loads
+                        .into_iter()
+                        .map(|(p, load)| Monitor {
+                            cell: [p.x, p.y],
+                            load,
+                        })
+                        .collect(),
+                }
+            }
+            Err(error) => {
+                let reason = match error {
+                    LoadSplitError::InvalidMonitor(p) => {
+                        format!("invalid monitor: {},{} must be open", p.x, p.y)
+                    }
+                    LoadSplitError::InvalidStart(id) => {
+                        format!("invalid start: {}", starts[id as usize].0)
+                    }
+                    LoadSplitError::NoRepresentableRoute(id) => {
+                        format!("no representable route: {}", starts[id as usize].0)
+                    }
+                    _ => error.to_string(),
+                };
+                for i in 0..starts.len() {
+                    record(i, Err(reason.clone()));
+                }
+                Decision::Refused { reason }
+            }
+        }
+    } else {
+        let field = CanonicalAStarField::new(grid, goal).map_err(|e| e.to_string())?;
+        for (i, &(_, start)) in starts.iter().enumerate() {
+            record(i, field.query(start).map_err(|e| e.to_string()));
+        }
+        Decision::Field {
+            goal: cell,
+            requested: starts.len(),
+            routes,
+        }
+    };
+    let mut report = batch_from_agents(request.id(), agents, vec![]);
+    report.shared_preview = Some(preview(decision));
+    Ok(report)
+}
+
+fn single_preview(
+    world: &WorldSession,
+    surface: &ActiveSurface,
+    grid: &Grid,
+    (agent, pair): AgentPair,
+    input: &str,
+    request: Request<'_>,
+    saved: &mut Option<SavedPins>,
+) -> Result<RunReport, String> {
     let (start, goal, goal_iid) = pair?;
     let trip = Trip {
         epoch: world.project_epoch,
@@ -491,21 +792,7 @@ pub(crate) fn run_preview(
         start,
         goal,
     };
-    let input = input.trim();
     let recheck = input == "pins";
-    let request = if recheck {
-        Request::Pins(vec![])
-    } else {
-        Request::parse(input)?
-    };
-    if surface.int_grid_csv.len() > 16_384 {
-        match request {
-            Request::Yen(_) => return Err("Yen: limit 16384 grid cells".into()),
-            Request::Cuts(..) => return Err("Door Pairs: limit 16384 grid cells".into()),
-            _ => {}
-        }
-    }
-    let grid = &project_grid(surface).map_err(|e| e.to_string())?.grid;
     if !grid.is_walkable(start) || !grid.is_walkable(goal) {
         return Err("Agent and Goal must be open".into());
     }
@@ -513,6 +800,7 @@ pub(crate) fn run_preview(
     let mut input = input.to_owned();
     let mut inclusive_window = None;
     let (decision, route) = match request {
+        Request::Field | Request::Split(_) => unreachable!("shared preview"),
         Request::Yen(k) => {
             let request = SearchRequest::new(start, goal)
                 .with_budget(SearchBudget::max_expansions(8_388_608));
@@ -628,11 +916,5 @@ pub(crate) fn run_preview(
         selected: 0,
     };
     let outcome = AgentOutcome::Preview { preview, route };
-    let mut report = batch_from_agents(id, [(agent, outcome)].into(), vec![]);
-    report.case_selection = session.case_selection.clone();
-    report.input_revision = world.document_revision;
-    report.assignment_revision = world.case_revision();
-    stamp_report_identity(&mut report, surface, Some(world.surface_key()));
-    report.solve_ms = started.elapsed().as_secs_f64() * 1000.0;
-    Ok(report)
+    Ok(batch_from_agents(id, [(agent, outcome)].into(), vec![]))
 }

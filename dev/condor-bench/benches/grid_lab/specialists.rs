@@ -1,13 +1,13 @@
-//! `just bench-grid-lab specialists`: one trip query or batch of proposals.
-//! Authored inputs (including saved pins) exist before the editor session.
+//! `just bench-grid-lab specialists`: one trip or batch per iteration.
+//! Authored inputs (including saved pins and orders) exist before the session.
 //! All assertions run before timing, including in the lane's `--test` mode.
 
-use std::{hint::black_box, num::NonZeroUsize};
+use std::{collections::BTreeMap, hint::black_box, num::NonZeroUsize};
 
 use condor::{
-    AStar, Cell, Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid, Path, Pathfinder,
-    Point, RoutePin, RoutePinError, RoutePins, RoutePost, SearchOutcome, SearchRequest,
-    TollWindows, YenKShortest,
+    AStar, CanonicalAStarField, Cell, Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid,
+    LoadSplit, LoadSplitError, Path, Pathfinder, Point, RoutePin, RoutePinError, RoutePins,
+    RoutePost, SearchOutcome, SearchRequest, TollWindows, YenKShortest,
 };
 use criterion::Criterion;
 
@@ -16,6 +16,7 @@ pub(super) fn run(c: &mut Criterion) {
     crossings(c);
     pins(c);
     tolls(c);
+    depot(c);
 }
 
 fn prepared<T>(c: &mut Criterion, name: &str, build: impl Fn() -> T, batch: impl Fn(&mut T)) {
@@ -415,6 +416,81 @@ fn tolls(c: &mut Criterion) {
     prepared(c, "toll-windows/all-starts-astar", orders, |old| {
         for &(cell, price) in black_box(&proposals) {
             display(check(old, cell, price));
+        }
+    });
+}
+
+fn depot(c: &mut Criterion) {
+    // The middle crossing costs two extra units, exactly the price of either
+    // detour. Seven orders from four origins must cross this column.
+    let grid = condor::grid![".........#.", "....3....##", ".........##"].unwrap();
+    let goal = Point::new(8, 1);
+    let gates = [0, 1, 2].map(|y| Point::new(4, y));
+    let orders = BTreeMap::from(
+        [(9, 0), (4, 1), (7, 2), (2, 3), (5, 0), (1, 3), (8, 1)]
+            .map(|(id, x)| (id, Point::new(x, 1))),
+    );
+    let field = || CanonicalAStarField::new(black_box(&grid), goal).unwrap();
+    let split = || LoadSplit::new(black_box(&grid), goal, black_box(&gates)).unwrap();
+    let snapshot = field();
+    let planner = split();
+    let island = Point::new(10, 0);
+    let mut refused = orders.clone();
+    refused.insert(6, island);
+    assert_eq!(snapshot.query(island), Ok(None));
+    assert_eq!(
+        planner.dispatch(&refused),
+        Err(LoadSplitError::NoRepresentableRoute(6))
+    );
+
+    let plan = planner.dispatch(&orders).unwrap();
+    assert_eq!(plan.routes.len(), orders.len());
+    for ((&id, &start), (assigned, path)) in orders.iter().zip(&plan.routes) {
+        let fresh = search(&grid, start, goal).unwrap();
+        assert!(fresh.steps().contains(&gates[1]));
+        assert_eq!(snapshot.query(start).unwrap().as_ref(), Some(&fresh));
+        assert_eq!((*assigned, path.start(), path.goal()), (id, start, goal));
+        assert!(grid.path_is_walkable(path.steps()));
+        let paid: usize = path.steps()[1..]
+            .iter()
+            .map(|&p| grid.traversal_cost(p).unwrap())
+            .sum();
+        assert_eq!(paid, path.cost());
+        assert_eq!(paid, fresh.cost());
+    }
+    // All seven independent walks use the same gate. With three gates, a
+    // peak of two could carry only six orders. Check the actual loads too.
+    let loads = gates.map(|p| {
+        plan.routes
+            .iter()
+            .filter(|(_, path)| path.steps().contains(&p))
+            .count()
+    });
+    assert_eq!(loads.into_iter().max(), Some(plan.peak));
+    assert_eq!(plan.peak, 3);
+    assert_eq!(plan.cut.len(), gates.len());
+    assert!(gates.iter().all(|p| plan.cut.contains(p)));
+
+    // Each case draws the same batch. Only dispatch optimizes the peak and
+    // returns a cut. Session includes construction; reuse starts prepared.
+    c.bench_function("depot/fresh-astar", |b| {
+        b.iter(|| {
+            for &start in black_box(&orders).values() {
+                show(search(&grid, start, goal).as_ref());
+            }
+        })
+    });
+    prepared(c, "depot/canonical-astar-field", field, |snapshot| {
+        for &start in black_box(&orders).values() {
+            show(snapshot.query(start).unwrap().as_ref());
+        }
+    });
+    prepared(c, "depot/load-split", split, |planner| {
+        let plan = planner.dispatch(black_box(&orders)).unwrap();
+        black_box((plan.peak, &plan.cut));
+        for (id, path) in &plan.routes {
+            black_box(id);
+            show(Some(path));
         }
     });
 }

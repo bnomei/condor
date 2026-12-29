@@ -13,6 +13,8 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - **[route_previews.rs](route_previews.rs)** — compare a courier's gate settings and proposed map edits with `DoorAtlas` and `EditBand`
 - [route_pins.rs](route_pins.rs): keep player choices around two towers or explain why they conflict
 - [toll_windows.rs](toll_windows.rs): reprice a ferry and find a courier who needs new orders
+- [canonical_astar_field.rs](canonical_astar_field.rs): match A* walks to a shared goal before and after a toll change
+- [load_split.rs](load_split.rs): spread seven orders over three crossings without increasing any fare
 - **any_angle_pathfinding.rs** — any-angle grid search
 - **polygonal_pathfinding.rs** and **fixed_source_polygonal.rs** — exact and repeated polygonal queries
 - **navmesh_pathfinding.rs** — exact online and prepared navmesh routing with Polyanya
@@ -38,6 +40,8 @@ cargo run --locked --no-default-features --features grid --example door_cuts
 cargo run --locked --no-default-features --features grid --example route_previews
 cargo run --locked --no-default-features --features grid --example route_pins
 cargo run --locked --no-default-features --features grid --example toll_windows
+cargo run --locked --no-default-features --features grid --example canonical_astar_field
+cargo run --locked --no-default-features --features grid --example load_split
 ```
 
 ## Contributing Examples

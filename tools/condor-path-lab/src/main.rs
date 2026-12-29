@@ -33,10 +33,13 @@ Resolves the project path from, in order:
 HEADLESS RUN:
     --run                    solve without TUI; write compact JSON profile to stdout
     --solver <id>            registry solver id
-    --preview 'KIND ARGS'    instead of --solver; one independent preview per level
+    --preview 'KIND ARGS'    instead of --solver; one preview per level
                              levels[].preview uses exact decimal prices
                              Yen: alternatives with rank, price and NESW walk
                              Door Pairs: base price, singles and pairs with effects
+                             field / split: filter Agents to one Goal cell, e.g.
+                             --level weighted-bands-48 --agent a2f6e758,99dc8491
+                             routes: iid, start, price, NESW walk. Split adds loads, peak and cut.
     --level <spec>           level filter (repeatable / comma-separated); default: all
                              specs: all | * | INDEX | START-END | START..END | START..=END
                                     | IDENTIFIER | IDENT*GLOB | level-iid-or-prefix
@@ -71,8 +74,9 @@ fn run(args: impl IntoIterator<Item = String>) -> Result<ExitCode, Box<dyn Error
     let args: Vec<String> = args.into_iter().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "{HELP}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
-            condor_path_lab::solver::preview::HELP
+            "{HELP}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
+            condor_path_lab::solver::preview::HELP,
+            condor_path_lab::solver::preview::SHARED_HELP
         );
         return Ok(ExitCode::SUCCESS);
     }

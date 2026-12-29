@@ -44,7 +44,10 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
             && matches!(
                 preview.decision,
                 crate::solver::preview::Decision::Ranked { .. }
+                    | crate::solver::preview::Decision::Field { .. }
+                    | crate::solver::preview::Decision::Split { .. }
             )
+            && app.playback.timeline.is_some()
             && KeyBinding::command_for(TIMELINE, key) == Some(UiCommand::PlayPause)
         {
             return dispatch(app, UiCommand::PlayPause);

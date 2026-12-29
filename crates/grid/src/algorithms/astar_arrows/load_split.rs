@@ -1,29 +1,39 @@
-//! Private grid_preprocessing trial: minimize peak monitored traffic on cheapest routes.
-//! One order per ID, one immutable positive-toll grid and depot. No time reservations.
-//! A failed order declines the batch. Test with `just test-grid-lib load_split`.
+//! Minimize peak monitored traffic on cheapest routes to one depot.
 
 use std::{cmp::Reverse, collections::BTreeMap, collections::BinaryHeap};
 
 use super::{DOWN, LEFT, RIGHT, UP, offset};
 use crate::{Cell, Grid, Path, Point, algorithms::UNSEEN};
 
-type Orders = BTreeMap<u64, Point>;
-
-#[derive(Debug, PartialEq, Eq)]
-enum Decline {
+/// Invalid preparation or the first failed order in ascending ID order.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum LoadSplitError {
+    /// The depot is blocked or out of bounds.
+    #[error("invalid depot")]
     InvalidDepot,
+    /// The monitor is blocked or out of bounds.
+    #[error("invalid monitor at {0:?}")]
     InvalidMonitor(Point),
+    /// This order starts on a blocked or out-of-bounds tile.
+    #[error("invalid start for order {0}")]
     InvalidStart(u64),
+    /// This order cannot reach the depot at a cost that fits in `usize`.
+    #[error("no representable route for order {0}")]
     NoRepresentableRoute(u64),
 }
 
+/// A complete dispatch and a witness that no smaller peak is possible.
 #[derive(Debug, PartialEq, Eq)]
-struct Dispatch {
-    routes: Vec<(u64, Path)>,
-    peak: usize,
-    // Delete these monitors from the original cheapest-move graph. More than
-    // (peak - 1) * cut.len() orders lose every route. Empty for peak zero.
-    cut: Vec<Point>,
+pub struct LoadSplitPlan {
+    /// One cheapest walk per order, in ascending ID order.
+    pub routes: Vec<(u64, Path)>,
+    /// The smallest possible maximum number of orders visiting any watched tile.
+    pub peak: usize,
+    /// Distinct watched tiles that prove the peak. For a positive peak, more than
+    /// `(peak - 1) * cut.len()` orders must touch this set on every cheapest walk.
+    /// Empty when the peak is zero.
+    pub cut: Vec<Point>,
 }
 
 struct Tight<'a> {
@@ -34,8 +44,10 @@ struct Tight<'a> {
 }
 
 impl<'a> Tight<'a> {
-    fn new(grid: &'a Grid, depot: Point) -> Result<(Self, Vec<usize>), Decline> {
-        let toll = grid.traversal_cost(depot).ok_or(Decline::InvalidDepot)?;
+    fn new(grid: &'a Grid, depot: Point) -> Result<(Self, Vec<usize>), LoadSplitError> {
+        let toll = grid
+            .traversal_cost(depot)
+            .ok_or(LoadSplitError::InvalidDepot)?;
         let depot = grid.index_of(depot).unwrap();
         let (width, height) = (grid.width(), grid.height());
         let mut price = vec![0; grid.cell_count()];
@@ -110,13 +122,13 @@ impl<'a> Tight<'a> {
         ))
     }
 
-    fn start(&self, id: u64, p: Point) -> Result<usize, Decline> {
+    fn start(&self, id: u64, p: Point) -> Result<usize, LoadSplitError> {
         if !self.grid.is_walkable(p) {
-            return Err(Decline::InvalidStart(id));
+            return Err(LoadSplitError::InvalidStart(id));
         }
         let i = self.grid.index_of(p).unwrap();
         if i != self.depot && self.price[i] == 0 {
-            return Err(Decline::NoRepresentableRoute(id));
+            return Err(LoadSplitError::NoRepresentableRoute(id));
         }
         Ok(i)
     }
@@ -133,7 +145,12 @@ const GONE: usize = UNSEEN - 1;
 // Joins the exits of a fork that is monitored itself.
 const WATCHED: u8 = 16;
 
-struct Splitter<'a> {
+/// Balance a batch of cheapest four-way walks to a single depot.
+///
+/// Reuse for independent batches. Rebuild after changing the borrowed grid,
+/// depot or monitor set. Ties can differ from [`crate::AStar`]. Routes may
+/// overlap: this does not schedule movement or prevent collisions.
+pub struct LoadSplit<'a> {
     field: Tight<'a>,
     // Where each tile enters the network. A fork's own node is that one, or
     // the one before if the tile is monitored.
@@ -141,13 +158,15 @@ struct Splitter<'a> {
     net: Network,
 }
 
-impl<'a> Splitter<'a> {
-    fn new(grid: &'a Grid, depot: Point, monitors: &[Point]) -> Result<Self, Decline> {
+impl<'a> LoadSplit<'a> {
+    /// Requires an open depot and open monitors. Duplicate monitors count once.
+    /// A watched start counts toward load, but the depot never does.
+    pub fn new(grid: &'a Grid, depot: Point, monitors: &[Point]) -> Result<Self, LoadSplitError> {
         let (mut field, order) = Tight::new(grid, depot)?;
         let mut watched = vec![false; grid.cell_count()];
         for &p in monitors {
             if !grid.is_walkable(p) {
-                return Err(Decline::InvalidMonitor(p));
+                return Err(LoadSplitError::InvalidMonitor(p));
             }
             watched[grid.index_of(p).unwrap()] = p != depot;
         }
@@ -209,7 +228,13 @@ impl<'a> Splitter<'a> {
         })
     }
 
-    fn dispatch(&self, orders: &Orders) -> Result<Dispatch, Decline> {
+    /// Assigns one cheapest route per ID, minimizing peak watched load among ties.
+    /// Different IDs may share a start. Each route pays only for cells entered,
+    /// through `usize::MAX`. An empty batch has peak zero.
+    ///
+    /// An invalid start, disconnection or higher price rejects the entire batch
+    /// at the first failing ID. Correct the orders and retry on the same planner.
+    pub fn dispatch(&self, orders: &BTreeMap<u64, Point>) -> Result<LoadSplitPlan, LoadSplitError> {
         let mut demand = vec![0; self.net.steps.len()];
         for (&id, &p) in orders {
             let i = self.field.start(id, p)?;
@@ -280,7 +305,7 @@ impl<'a> Splitter<'a> {
             routes.push((id, Path::from_steps_with_cost(steps, price).unwrap()));
         }
         let cut = cut.into_iter().map(|i| grid.point_from_index(i)).collect();
-        Ok(Dispatch { routes, peak, cut })
+        Ok(LoadSplitPlan { routes, peak, cut })
     }
 }
 

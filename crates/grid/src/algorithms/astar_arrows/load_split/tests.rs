@@ -1,6 +1,8 @@
 use super::*;
 use std::collections::BTreeSet;
 
+type Orders = BTreeMap<u64, Point>;
+
 // Independent wide Dijkstra, keyed by the free-start price, with ordinary
 // repeated relaxations. Closing the proof tiles must increase enough fares.
 fn distances(grid: &Grid, depot: Point, closed: &[Point]) -> Vec<u128> {
@@ -27,7 +29,13 @@ fn distances(grid: &Grid, depot: Point, closed: &[Point]) -> Vec<u128> {
     d
 }
 
-fn check(grid: &Grid, depot: Point, monitors: &[Point], orders: &Orders, plan: &Dispatch) -> usize {
+fn check(
+    grid: &Grid,
+    depot: Point,
+    monitors: &[Point],
+    orders: &Orders,
+    plan: &LoadSplitPlan,
+) -> usize {
     let before = distances(grid, depot, &[]);
     let mut load = vec![0; grid.cell_count()];
     let mut seen = vec![0; grid.cell_count()];
@@ -88,7 +96,7 @@ fn three_ferries() {
     orders.insert(80, depot);
     let mut monitors = vec![p(1, 0), p(1, 1), p(1, 2)];
     for expected in [3, 7] {
-        let planner = Splitter::new(&board, depot, &monitors).unwrap();
+        let planner = LoadSplit::new(&board, depot, &monitors).unwrap();
         let plan = planner.dispatch(&orders).unwrap();
         let forced = check(&board, depot, &monitors, &orders, &plan);
         assert_eq!((plan.peak, forced), (expected, 7));
@@ -125,7 +133,7 @@ fn starts_count_once_and_a_miss_declines_everything() {
     let depot = p(1, 1);
     let a = p(0, 0);
     let monitors = [depot, a, a];
-    let planner = Splitter::new(&grid, depot, &monitors).unwrap();
+    let planner = LoadSplit::new(&grid, depot, &monitors).unwrap();
     for orders in [
         Orders::new(),
         Orders::from([(10, depot)]),
@@ -138,18 +146,21 @@ fn starts_count_once_and_a_miss_declines_everything() {
     let mut orders = Orders::from([(2, a), (7, p(3, 0))]);
     assert_eq!(
         planner.dispatch(&orders),
-        Err(Decline::NoRepresentableRoute(7))
+        Err(LoadSplitError::NoRepresentableRoute(7))
     );
     for bad in [p(2, 0), p(4, 0)] {
         orders.insert(7, bad);
-        assert_eq!(planner.dispatch(&orders), Err(Decline::InvalidStart(7)));
+        assert_eq!(
+            planner.dispatch(&orders),
+            Err(LoadSplitError::InvalidStart(7))
+        );
         assert!(matches!(
-            Splitter::new(&grid, bad, &[]),
-            Err(Decline::InvalidDepot)
+            LoadSplit::new(&grid, bad, &[]),
+            Err(LoadSplitError::InvalidDepot)
         ));
         assert!(matches!(
-            Splitter::new(&grid, depot, &[bad]),
-            Err(Decline::InvalidMonitor(_))
+            LoadSplit::new(&grid, depot, &[bad]),
+            Err(LoadSplitError::InvalidMonitor(_))
         ));
     }
 }
@@ -162,7 +173,7 @@ fn inclusive_overflow_does_not_erase_a_start_or_an_exit() {
     let orders = Orders::from([(7, p(0, 1)), (10, p(0, 1)), (20, p(0, 1))]);
     let monitors = [p(1, 0), p(1, 1), p(1, 2)];
     grid.set_traversal_cost(depot, usize::MAX - 3).unwrap();
-    let plan = Splitter::new(&grid, depot, &monitors)
+    let plan = LoadSplit::new(&grid, depot, &monitors)
         .unwrap()
         .dispatch(&orders)
         .unwrap();
@@ -175,10 +186,10 @@ fn inclusive_overflow_does_not_erase_a_start_or_an_exit() {
     );
     grid.set_traversal_cost(depot, usize::MAX - 2).unwrap();
     assert_eq!(
-        Splitter::new(&grid, depot, &monitors)
+        LoadSplit::new(&grid, depot, &monitors)
             .unwrap()
             .dispatch(&orders),
-        Err(Decline::NoRepresentableRoute(7))
+        Err(LoadSplitError::NoRepresentableRoute(7))
     );
 }
 
@@ -195,7 +206,7 @@ fn tied_assignments_stay_put() {
     let depot = p(36, 8);
     let tiles = (0..yard.cell_count()).map(|i| yard.point_from_index(i));
     let monitors: Vec<_> = tiles.filter(|&q| yard.is_walkable(q)).collect();
-    let planner = Splitter::new(&yard, depot, &monitors).unwrap();
+    let planner = LoadSplit::new(&yard, depot, &monitors).unwrap();
     for (shift, want) in [
         (0, (33, 0x3b20_2bda_0d17_f6ec)),
         (3, (27, 0x9b11_97f5_23c3_d9a5)),

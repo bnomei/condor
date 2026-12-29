@@ -15,6 +15,101 @@ fn corpus_grid() -> PathBuf {
 }
 
 #[test]
+fn shared_goal_profiles_keep_weighted_prices_and_split_the_last_step() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["weighted-bands-48".into()],
+        agents: vec!["a2f6e758,99dc8491".into()],
+        strict: true,
+        ..Default::default()
+    };
+    for input in ["field", "split 46,0 47,1 46,0 47,0"] {
+        args.preview = Some(input.into());
+        let run = execute_run(&args).unwrap();
+        assert!(!run.strict_failed);
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        let preview = &row["preview"];
+        assert_eq!(preview["goal"], serde_json::json!([47, 0]));
+        let routes = preview["routes"].as_array().unwrap();
+        assert_eq!(routes.len(), 2);
+        for (i, (id, price)) in [("99dc8491", "136"), ("a2f6e758", "89")]
+            .into_iter()
+            .enumerate()
+        {
+            let agent = &row["agents"][i];
+            assert!(agent["iid"].as_str().unwrap().starts_with(id));
+            assert_eq!(agent["iid"], routes[i]["iid"]);
+            assert!(agent["cost"].is_null() && agent.get("visits").is_none());
+            assert_eq!(routes[i]["price"], price);
+            assert_eq!(agent["steps"], routes[i]["walk"].as_str().unwrap().len());
+        }
+        assert_eq!(routes[1]["walk"], "E".repeat(47));
+        if input == "field" {
+            assert_eq!(routes[0]["walk"], "N".repeat(47) + &"E".repeat(47));
+            assert!(preview.get("peak").is_none());
+        } else {
+            assert!(routes[0]["walk"].as_str().unwrap().ends_with('N'));
+            assert_eq!(preview["peak"], 1);
+            assert_eq!(
+                preview["monitors"],
+                serde_json::json!([
+                    {"cell":[46,0], "load":1}, {"cell":[47,1], "load":1}
+                ])
+            );
+            assert!(
+                preview["cut"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&serde_json::json!([46, 0]))
+            );
+        }
+    }
+    args.preview = Some("split 48,0".into());
+    let refused = execute_run(&args).unwrap();
+    assert!(refused.strict_failed);
+    let row = serde_json::to_value(&refused.document.levels[0]).unwrap();
+    assert_eq!(row["preview"]["decision"], "refused");
+    for key in ["routes", "peak", "cut"] {
+        assert!(row["preview"].get(key).is_none());
+    }
+    assert!(
+        row["agents"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|a| a["status"] == "refused" && a["steps"].is_null())
+    );
+    args.preview = Some("yen 2".into());
+    let run = execute_run(&args).unwrap();
+    assert!(run.strict_failed);
+    assert!(
+        run.document.levels[0]
+            .reason
+            .as_ref()
+            .unwrap()
+            .contains("select one Agent")
+    );
+}
+
+#[test]
+fn explicit_shared_orders_must_fit_one_batch_case() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["open-64-g0".into()],
+        agents: vec!["f3ddf745,85eed047".into()],
+        preview: Some("field".into()),
+        strict: true,
+        ..Default::default()
+    };
+    let run = execute_run(&args).unwrap();
+    assert_eq!(run.document.summary.agents_found, 2);
+    args.agents.push("66a0506b".into());
+    let run = execute_run(&args).unwrap();
+    assert!(run.strict_failed);
+    assert_eq!(run.document.levels[0].outcome, "incompatible");
+}
+
+#[test]
 fn editor_profiles_keep_exact_prices_and_omit_visits() {
     let mut args = RunArgs {
         project: fixtures().join("world.ldtk"),

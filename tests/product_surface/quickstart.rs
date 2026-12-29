@@ -72,6 +72,36 @@ fn patrols_and_door_cuts_share_the_grid_but_have_different_price_ranges()
 }
 
 #[test]
+fn shared_goal_exports_keep_owner_identity_and_allow_different_ties() -> Result<(), Box<dyn Error>>
+{
+    use std::collections::BTreeMap;
+
+    use condor::{CanonicalAStarField, LoadSplit, LoadSplitError, LoadSplitPlan};
+
+    let grid = condor::grid!["...", "...", "..."]?;
+    let p = Point::new;
+    let depot = p(2, 2);
+    let [east, south] = [p(2, 1), p(1, 2)];
+    let flexible = p(1, 1);
+    let field: condor_grid::CanonicalAStarField = CanonicalAStarField::new(&grid, depot)?;
+    assert_eq!(
+        field.query(flexible)?.unwrap().steps(),
+        &[flexible, east, depot]
+    );
+
+    let planner: condor_grid::LoadSplit<'_> = LoadSplit::new(&grid, depot, &[east, south])?;
+    let mut orders = BTreeMap::from([(9, p(2, 3)), (1, flexible)]);
+    let error: condor_grid::LoadSplitError = planner.dispatch(&orders).unwrap_err();
+    assert_eq!(error, LoadSplitError::InvalidStart(9));
+    orders.insert(9, p(2, 0)); // Only the second order needs the eastern approach.
+    let plan: condor_grid::LoadSplitPlan = planner.dispatch(&orders)?;
+    let LoadSplitPlan { routes, peak, .. } = plan;
+    assert_eq!(peak, 1);
+    assert_eq!(routes[0].1.steps(), &[flexible, south, depot]);
+    Ok(())
+}
+
+#[test]
 fn fixed_trip_previews_keep_distinct_tie_and_price_contracts() -> Result<(), Box<dyn Error>> {
     use std::num::NonZeroUsize;
 

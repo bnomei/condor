@@ -1,25 +1,19 @@
-//! Private candidate: Canonical A* Field for many starts on one static grid.
-//!
-//! One reverse flood can amortize A*'s tie breaking across many starts. For
-//! four-way moves with positive entry tolls, match uncapped A*'s exact steps
-//! and cost, including `usize::MAX`. Disconnection and cost overflow both
-//! give `None`. Reject invalid goals at build time and invalid starts at query
-//! time. Rebuild after edits or a goal change. No visit or budget parity.
-//!
-//! Next: replay captured start batches and rebuilds on target hardware.
-//! Before promotion, require parity (`just test-grid-lib astar_arrows`,
-//! `just test-fast grid_preprocessing`) and repeatable wins over fresh A*
-//! and applicable fields including setup and output, within frame and heap limits.
+//! Four-way routes from many starts to one goal.
 
 use std::{cmp::Reverse, collections::BinaryHeap, hint::select_unpredictable, ops::Range};
 
 use super::{bfs::bfs_stride, jps_cardinal::manhattan_distance};
 use crate::{Cell, Grid, GridSearchError, Path, Point};
 
-mod load_split;
+pub(crate) mod load_split;
 pub(crate) mod toll_windows;
 
-pub(super) struct CanonicalAStarField {
+/// An owned snapshot of uncapped four-way [`crate::AStar`] routes to one goal.
+///
+/// One reverse search resolves ties for many starts, including on weighted grids.
+/// Rebuild to see edits or change goals. The original grid can be changed or
+/// dropped without affecting this field. Use fresh A* for budgets or visit counts.
+pub struct CanonicalAStarField {
     width: usize,
     height: usize,
     goal: Point,
@@ -35,9 +29,9 @@ enum Costs {
 }
 
 impl CanonicalAStarField {
-    pub const CANDIDATE_ID: &str = "static-weighted-grid/canonical-astar-field";
-
-    pub(super) fn new(grid: &Grid, goal: Point) -> Result<Self, GridSearchError> {
+    /// Prepares all starts. A blocked or out-of-bounds goal gives
+    /// [`GridSearchError::InvalidGoal`].
+    pub fn new(grid: &Grid, goal: Point) -> Result<Self, GridSearchError> {
         if !grid.is_walkable(goal) {
             return Err(GridSearchError::InvalidGoal { point: goal });
         }
@@ -65,7 +59,11 @@ impl CanonicalAStarField {
         })
     }
 
-    pub(super) fn query(&self, start: Point) -> Result<Option<Path>, GridSearchError> {
+    /// Returns the same ordered steps and price as uncapped [`crate::AStar`].
+    /// The start is free. Prices through `usize::MAX` are valid; disconnection
+    /// and higher prices both give `Ok(None)`. A blocked or out-of-bounds start
+    /// gives [`GridSearchError::InvalidStart`].
+    pub fn query(&self, start: Point) -> Result<Option<Path>, GridSearchError> {
         if start.x >= self.width || start.y >= self.height {
             return Err(GridSearchError::InvalidStart { point: start });
         }

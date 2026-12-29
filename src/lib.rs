@@ -36,7 +36,7 @@
 //!
 //! | Feature | Surface |
 //! | --- | --- |
-//! | `grid` | Grids, static search, ranked routes, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, route pins and all-start toll windows |
+//! | `grid` | Grids, static search, ranked routes, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, route pins, toll windows and shared-goal routing |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
 //! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
@@ -155,6 +155,23 @@
 //!   range you get an affected start, not a new path. Even an accepted toll
 //!   can make a different, player-chosen walk more expensive than the minimum.
 //!   Recheck saved choices on the edited map.
+//!
+//! ## Route many orders to one depot (`grid`, checkout only)
+//!
+//! - [`CanonicalAStarField`] owns a static snapshot. Build once for one open
+//!   goal, then [`query`](CanonicalAStarField::query) from many starts to get
+//!   unlimited [`AStar`] steps and prices, including weighted ties. Rebuild
+//!   after edits or a goal change. [`FlowFieldBuilder`] requires unit costs
+//!   and uses its own tie order. See `examples/canonical_astar_field.rs`.
+//! - [`LoadSplit`] borrows the grid. Fix an open depot and watched tiles, then
+//!   [`dispatch`](LoadSplit::dispatch) batches of orders by ID. [`LoadSplitPlan`]
+//!   minimizes peak watched load among cheapest routes. Ties can differ from
+//!   A*. Routes can overlap. A [`LoadSplitError`] rejects the whole batch;
+//!   correct it and retry. See `examples/load_split.rs`.
+//!
+//! Both accept prices through `usize::MAX`. Disconnection and greater prices
+//! give `Ok(None)` for a field query or [`LoadSplitError::NoRepresentableRoute`]
+//! for a batch. Neither accepts a search budget or reports visits.
 //!
 //! ## Online search budgets
 //!
@@ -297,6 +314,8 @@ pub use condor_grid::flow_field::{
 pub use condor_grid::mapf::*;
 #[cfg(feature = "grid")]
 pub use condor_grid::replanning::*;
+#[cfg(feature = "grid")]
+pub use condor_grid::{CanonicalAStarField, LoadSplit, LoadSplitError, LoadSplitPlan};
 #[cfg(feature = "grid")]
 pub use condor_grid::{DoorAtlas, DoorAtlasError, EditBand, EditBandError, EditBandRoute};
 #[cfg(feature = "grid")]

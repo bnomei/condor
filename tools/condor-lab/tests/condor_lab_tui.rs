@@ -24,7 +24,7 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert_eq!(sections[5].id(), "atlas-families");
     assert_eq!(sections[6].id(), "atlas-scenarios");
     assert_eq!(sections[0].rows().len(), 8);
-    assert_eq!(sections[1].rows().len(), 12);
+    assert_eq!(sections[1].rows().len(), 14);
 
     assert!(sections[0].rows().iter().any(|row| {
         row.title() == "exact-navmesh-routing"
@@ -271,6 +271,8 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
     let summary = render_summary(app.model());
     app.select_last_row();
     for (name, example, limit) in [
+        ("LoadSplit", "load_split", "collision avoidance"),
+        ("CanonicalAStarField", "canonical_astar_field", "Rebuild"),
         ("DoorCuts", "door_cuts", "PairLimit"),
         ("YenKShortest", "patrol_routes", "Shared budget"),
         ("TollWindows", "toll_windows", "replan"),

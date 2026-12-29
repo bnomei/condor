@@ -127,6 +127,14 @@ name = "toll_windows"
 required-features = ["grid"]
 
 [[example]]
+name = "canonical_astar_field"
+required-features = ["grid"]
+
+[[example]]
+name = "load_split"
+required-features = ["grid"]
+
+[[example]]
 name = "any_angle_pathfinding"
 required-features = ["full"]
 

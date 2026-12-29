@@ -27,7 +27,7 @@ pub mod subgoal_graph;
 pub mod theta_star;
 
 // Specialized queries expose only their caller types at the crate root.
-pub(crate) use astar_arrows::toll_windows;
+pub(crate) mod astar_arrows;
 pub(crate) mod astar_door_atlas;
 pub(crate) mod edit_band;
 pub(crate) use fixed_goal_reverse_distance_field::door_pairs;
@@ -48,11 +48,6 @@ mod astar_all_optimal;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod astar_arrow_repair;
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod astar_arrows;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"

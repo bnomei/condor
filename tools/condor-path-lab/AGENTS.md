@@ -401,7 +401,7 @@ condor-path-lab path/to/world.ldtk --run --solver grid-astar --strict | jq '.sum
 condor-path-lab --list-solvers
 ```
 
-Same project path resolution as the TUI. Pair `--run` with either `--solver` or `--preview 'KIND CELLS'`. Previews use one Agent per level, reject budgets and start without saved pins. Keep them separate from Auto and the solver registry. See `src/solver/preview.rs` and the root README walkthrough.
+Same project path resolution as the TUI. Pair `--run` with either `--solver` or `--preview 'KIND ARGS'`. Only `field` and `split` accept multiple Agents. Require one shared Goal cell across the selected Agents, even when Goal iids differ. Respect case boundaries. All previews reject budgets and start without saved pins in the runner. Keep them separate from Auto and the solver registry. See `src/solver/preview.rs` and the root README walkthrough.
 
 ### Level selection (`--level`, repeatable / comma-separated)
 
@@ -443,7 +443,7 @@ Schema id: `condor-path-lab-run/v1`.
 - Per level: identifier, iid, index, `outcome`
   (`all_found` | `mixed` | `all_failed` | `skipped` | `incompatible`),
   optional `reason`, `solve_ms`, optional MAPF fields, `agents[]`.
-- For a completed proposal, `levels[].preview` holds the decision, exact decimal `price` on success and any toll window. A warning or refusal has no route. Leave agent `cost` null and omit visits for previews.
+- Keep exact decimal prices under `levels[].preview`, per successful route for shared goals. Field queries can fail individually. A refused split returns no routes, peak or cut. Leave agent `cost` null and omit visits for previews.
 - Per agent: full `iid`, `status` (`found` | `partial` | `fallback` |
   `no_path` | `error` | `replan` | `refused`), `steps` (polyline segments when a route exists),
   `cost`, optional `visits` / `error` text.

@@ -24,6 +24,8 @@
 //! | Independent previews of one trip | [`DoorAtlas`] for a fixed door list or [`EditBand`] for arbitrary edits |
 //! | Keep player choices on a cheapest trip | [`RoutePins`] with [`RoutePin`] picks at game-owned [`RoutePost`]s |
 //! | Reprice one cell without changing routes to a goal | [`TollWindows`] for all open starts |
+//! | Match uncapped A* walks to a fixed goal | [`CanonicalAStarField`] on a weighted or unit-cost grid |
+//! | Spread cheapest routes across watched tiles | [`LoadSplit`] for orders sharing one depot |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
 //! | Multiple agents | [`MapfStarterPlanner`] |
 //!
@@ -85,6 +87,9 @@ mod mapf_target_assignment;
 
 pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};
 pub use algorithms::astar::{AStar, AStarDiagnostics, AStarInspection};
+pub use algorithms::astar_arrows::CanonicalAStarField;
+pub use algorithms::astar_arrows::load_split::{LoadSplit, LoadSplitError, LoadSplitPlan};
+pub use algorithms::astar_arrows::toll_windows::{TollPreview, TollSlider, TollWindows};
 pub use algorithms::astar_door_atlas::{DoorAtlas, DoorAtlasError};
 pub use algorithms::bfs::Bfs;
 pub use algorithms::bidirectional_bfs::BidirectionalBfs;
@@ -101,7 +106,6 @@ pub use algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction
 pub use algorithms::route_pins::{RoutePin, RoutePinError, RoutePins, RoutePost};
 pub use algorithms::subgoal_graph::{PreparedSubgoalGraph, SubgoalGraphBuilder};
 pub use algorithms::theta_star::ThetaStar;
-pub use algorithms::toll_windows::{TollPreview, TollSlider, TollWindows};
 pub use algorithms::yen_k_shortest::{KShortestPathsResult, YenKShortest};
 pub use any_angle::{
     AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,

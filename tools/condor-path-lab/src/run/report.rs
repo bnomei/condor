@@ -44,7 +44,7 @@ pub struct LevelProfile {
     pub solve_ms: f64,
     /// Per-agent compact stats for selected agents.
     pub agents: Vec<AgentProfile>,
-    /// Single-trip editor decision. Exact prices are decimal strings under `preview`.
+    /// Editor decision. Exact prices are decimal strings under `preview`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<crate::solver::preview::Preview>,
     /// MAPF makespan when the joint planner reported one.
@@ -204,7 +204,10 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
         AgentOutcome::Preview { preview, .. } => {
             use crate::solver::preview::Decision;
             let status = match preview.decision {
-                Decision::Route { .. } | Decision::Ranked { .. } => "found",
+                Decision::Route { .. }
+                | Decision::Ranked { .. }
+                | Decision::Field { .. }
+                | Decision::Split { .. } => "found",
                 Decision::DoorPairs { .. } => "report",
                 Decision::NoPath => "no_path",
                 Decision::Replan { .. } => "replan",
@@ -334,6 +337,7 @@ mod tests {
         );
         let report = RunReport {
             solver: SolverId("grid-astar"),
+            shared_preview: None,
             outcome: BatchRunOutcome::AllFound,
             agents,
             solve_ms: 1.0,

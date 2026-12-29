@@ -18,7 +18,7 @@ use crate::{
     app::{App, Mode},
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
-    solver::preview::{Decision, Effect, HELP as PREVIEW_HELP},
+    solver::preview::{Decision, Effect, HELP as PREVIEW_HELP, SHARED_HELP},
 };
 
 use super::{
@@ -111,6 +111,60 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
         } else {
             Tone::Warning
         };
+        if report.shared_preview.is_some() {
+            let mut lines = vec![Line::styled(preview.summary(), tone_name_style(tone, true))];
+            match &preview.decision {
+                Decision::Split { monitors, cut, .. } => {
+                    if let Some((number, monitor)) = preview.selected_monitor() {
+                        let [x, y] = monitor.cell;
+                        let mark = if cut.contains(&monitor.cell) {
+                            "X cut"
+                        } else {
+                            "M"
+                        };
+                        let cycle = if monitors.len() > 1 { " · < >" } else { "" };
+                        lines.push(Line::from(format!(
+                            "Monitor {number}/{} · {x},{y} · load {} · {mark}{cycle}",
+                            monitors.len(),
+                            monitor.load
+                        )));
+                    } else {
+                        lines.push(Line::from("No watches outside depot"));
+                    }
+                }
+                Decision::Field { .. } => {
+                    let (iid, outcome) = app
+                        .workspace
+                        .browser
+                        .selected_path_agent
+                        .as_ref()
+                        .and_then(|iid| report.agents.get_key_value(iid))
+                        .unwrap_or_else(|| {
+                            report.agents.first_key_value().expect("field participant")
+                        });
+                    if let crate::solver::AgentOutcome::Preview { preview, .. } = outcome {
+                        lines.push(Line::from(format!(
+                            "Agent {iid:.8} · {}",
+                            preview.summary()
+                        )));
+                    }
+                }
+                _ => lines.push(Line::from(format!(
+                    "{} Agents refused · no routes",
+                    report.agents.len()
+                ))),
+            }
+            let controls = if app.playback.timeline.is_none() {
+                "P retry"
+            } else if matches!(focus, PathFocus::Canvas | PathFocus::Timeline) {
+                "R prices · Space play/pause"
+            } else {
+                "R prices · Tab to Timeline"
+            };
+            lines.push(Line::from(format!("{controls} · {mode}{dirty}")));
+            frame.render_widget(Paragraph::new(lines), area);
+            return;
+        }
         let agent = report.agents.keys().next().expect("single trip");
         if let Decision::DoorPairs {
             price,
@@ -225,11 +279,17 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
     let moving: BTreeSet<&str> = positions.keys().map(String::as_str).collect();
     let preview = app.solver.last_report.as_ref().and_then(|r| r.preview());
     let cut = preview.and_then(|p| p.selected_cut());
-    let pending = if preview.is_some_and(|p| matches!(p.decision, Decision::Ranked { .. })) {
-        Tone::Accent
-    } else {
-        Tone::Muted
-    };
+    let shared = app
+        .solver
+        .last_report
+        .as_ref()
+        .is_some_and(|r| r.shared_preview.is_some());
+    let pending =
+        if shared || preview.is_some_and(|p| matches!(p.decision, Decision::Ranked { .. })) {
+            Tone::Accent
+        } else {
+            Tone::Muted
+        };
     let routes = app
         .playback
         .timeline
@@ -304,7 +364,9 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 if point.as_grid_cell_in_layer(surface.grid_size, surface.layer_offset)
                     == Some((x, y))
                 {
-                    glyph = agent_glyph(agent).into();
+                    // The usual hashed Agent letters include X and M, both
+                    // reserved for monitor evidence on shared-goal walks.
+                    glyph = if shared { "●" } else { agent_glyph(agent) }.into();
                     fg = Tone::Success.color();
                     modifiers = Modifier::BOLD;
                 }
@@ -316,6 +378,13 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
             }
             if cut.is_some_and(|(_, cut)| cut.cells.contains(&[x, y])) {
                 glyph = "X".into();
+                fg = Tone::Warning.color();
+                modifiers = Modifier::BOLD;
+            }
+            if let Some(Decision::Split { monitors, cut, .. }) = preview.map(|p| &p.decision)
+                && monitors.iter().any(|m| m.cell == [x, y])
+            {
+                glyph = if cut.contains(&[x, y]) { "X" } else { "M" }.into();
                 fg = Tone::Warning.color();
                 modifiers = Modifier::BOLD;
             }
@@ -616,6 +685,8 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
             );
             let controls = if picker.filter_edit.is_some() {
                 "typing filter · Enter keep · Esc restore"
+            } else if inner.width < 57 {
+                "j/k · / filter · Enter apply · Esc cancel"
             } else {
                 "j/k move · J/K page · / filter · Enter apply · Esc cancel"
             };
@@ -655,10 +726,11 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
             if input.width > 0 && input.height > 0 {
                 frame.set_cursor_position((input.x + (edit.cursor() + 1 - offset) as u16, input.y));
             }
-            frame.render_widget(
-                Paragraph::new(preview_help()).wrap(Wrap { trim: false }),
-                hints,
-            );
+            let help = match edit.text().split_whitespace().nth(1) {
+                Some("field" | "split") => Paragraph::new(SHARED_HELP),
+                _ => Paragraph::new(preview_help()),
+            };
+            frame.render_widget(help.wrap(Wrap { trim: false }), hints);
         }
         Overlay::Command(edit) => {
             render_prompt(frame, area, "Command", &format!(":{}", edit.text()), app)
@@ -738,6 +810,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
         ),
     ]);
     lines.extend(preview_help());
+    lines.extend(SHARED_HELP.lines().map(Line::from));
     frame.render_widget(
         Paragraph::new(lines)
             .scroll((scroll.min(u16::MAX as usize) as u16, 0))
