@@ -11,8 +11,8 @@ use std::{cmp::Reverse, collections::BinaryHeap};
 use super::{astar::AStarFrontier, bfs::check_first_expansion, dijkstra::first_budget_check};
 use crate::{
     algorithms::jps_cardinal::{
-        Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path,
-        reconstruct_jump_path_by, step,
+        Direction, PointKind, classify_point_kind, manhattan_distance, reconstruct_jump_path, step,
+        straight_path,
     },
     grid::{Cell, Grid},
     path::Path,
@@ -372,17 +372,21 @@ impl State for u64 {
 }
 
 /// Estimates less than this far above the current one skip the heap.
-const NEAR: usize = 8;
+const NEAR: usize = u8::BITS as usize;
 
 /// Open keys for `search_fast`. The heuristic is consistent, so estimates never
 /// fall and only keys at the current estimate need an order.
 struct OpenKeys {
     /// Current estimate.
     f: usize,
-    /// Keys at `f` in descending order. Any others at `f` are larger and in `far`.
+    /// Best new key at `f`. The compact estimate bound excludes `u64::MAX`.
+    first: u64,
+    /// Remaining keys at `f` in descending order. Any others at `f` are larger and in `far`.
     level: Vec<u64>,
     /// Unsorted keys less than `NEAR` above `f`, by estimate modulo `NEAR`.
     near: [Vec<u64>; NEAR],
+    /// One bit per nonempty `near` slot.
+    occupied: u8,
     /// All other keys.
     far: BinaryHeap<Reverse<u64>>,
     /// Position of the estimate in a key.
@@ -391,84 +395,135 @@ struct OpenKeys {
 
 impl OpenKeys {
     #[inline(always)]
-    fn pop(&mut self) -> Option<u64> {
-        self.level.pop().or_else(|| self.advance())
+    fn pop<S: State>(&mut self, states: &[S]) -> Option<u64> {
+        if self.first != u64::MAX {
+            return Some(std::mem::replace(&mut self.first, u64::MAX));
+        }
+        self.level.pop().or_else(|| self.advance(states))
     }
 
     /// Pops the first key at the next estimate once `level` is empty.
     #[inline(never)]
-    fn advance(&mut self) -> Option<u64> {
-        let near = (self.f + 1..self.f + NEAR).find(|f| !self.near[f % NEAR].is_empty());
-        let far = self.far.peek().map(|key| (key.0 >> self.shift) as usize);
-        if let Some(far) = far
-            && near.is_none_or(|near| far < near)
-        {
-            self.f = far;
-            return self.far.pop().map(|key| key.0);
+    fn advance<S: State>(&mut self, states: &[S]) -> Option<u64> {
+        loop {
+            let offset = self.occupied.rotate_right(self.f as u32).trailing_zeros() as usize;
+            let far = self.far.peek().map(|key| (key.0 >> self.shift) as usize);
+            if let Some(far) = far
+                && (self.occupied == 0 || far - self.f < offset)
+            {
+                self.f = far;
+                return self.far.pop().map(|key| key.0);
+            }
+            if self.occupied == 0 {
+                return None;
+            }
+            self.f += offset;
+            let slot = self.f % NEAR;
+            self.occupied &= !(1 << slot);
+            std::mem::swap(&mut self.level, &mut self.near[slot]);
+            // Reuse the storage. At unit cost, a step away from the goal adds two.
+            let next = (slot + 2) % NEAR;
+            if self.near[next].capacity() == 0 {
+                self.near.swap(slot, next);
+            }
+            while let Some(&Reverse(key)) = self.far.peek()
+                && (key >> self.shift) as usize == self.f
+            {
+                self.far.pop();
+                self.level.push(key);
+            }
+            // A lower cost never increases again. Discard superseded entries
+            // before sorting; a whole level can be stale.
+            if self.level.len() > 1 {
+                let bits = self.shift / 2;
+                let mask = (1u64 << bits) - 1;
+                self.level.retain(|&key| {
+                    let i = (key & mask) as usize;
+                    let h = ((key >> bits) & mask) as usize;
+                    (states[i].into() >> 2) as usize == self.f - h
+                });
+                if self.level.is_empty() {
+                    continue;
+                }
+            }
+            // Keys arrive mostly in ascending order. The sort is faster on the reverse.
+            self.level.reverse();
+            self.level.sort_unstable_by(|a, b| b.cmp(a));
+            return self.level.pop();
         }
-        self.f = near?;
-        let slot = self.f % NEAR;
-        std::mem::swap(&mut self.level, &mut self.near[slot]);
-        // Reuse the storage. At unit cost, a step away from the goal adds two.
-        let next = (slot + 2) % NEAR;
-        if self.near[next].capacity() == 0 {
-            self.near.swap(slot, next);
-        }
-        while let Some(&Reverse(key)) = self.far.peek()
-            && (key >> self.shift) as usize == self.f
-        {
-            self.far.pop();
-            self.level.push(key);
-        }
-        // Keys arrive mostly in ascending order. The sort is faster on the reverse.
-        self.level.reverse();
-        self.level.sort_unstable_by(|a, b| b.cmp(a));
-        self.level.pop()
     }
 
     #[inline(always)]
-    fn push(&mut self, f: usize, mut key: u64) {
+    fn push(&mut self, f: usize, key: u64) {
+        let append = |keys: &mut Vec<u64>, key| {
+            if keys.len() == keys.capacity() {
+                keys.reserve(32);
+            }
+            keys.push(key);
+        };
         if f == self.f {
             // The stop is closer to the goal than every key at `f` except perhaps
             // the other stop from the same expansion that kept the estimate.
-            if let Some(last) = self.level.last_mut()
-                && *last < key
-            {
-                std::mem::swap(last, &mut key);
+            if self.first != u64::MAX {
+                append(&mut self.level, self.first.max(key));
             }
-            self.level.push(key);
+            self.first = self.first.min(key);
         } else if f - self.f < NEAR {
-            self.near[f % NEAR].push(key);
+            append(&mut self.near[f % NEAR], key);
+            self.occupied |= 1 << (f % NEAR);
         } else {
             self.far.push(Reverse(key));
         }
     }
 }
 
-/// Counts the cells of a ray that enters a straight corridor at `first`, up to the
-/// goal, a side exit or a dead end. At most `room` cells fit on the grid.
+/// Scans up to the goal, a side exit or a dead end. Returns the full length
+/// and the price after `first`, whose cost the caller has already added.
 // Out of line because most rays end at their first cell.
 #[inline(never)]
-fn corridor_len(
-    cells: &[Cell],
+fn corridor<const UNIT_COST: bool>(
+    grid: &Grid,
     first: usize,
     goal: usize,
     room: usize,
     ahead: usize,
     side: usize,
     (before, after): (bool, bool),
-) -> usize {
+) -> (usize, usize) {
+    let cells = grid.cells();
+    let costs = grid.traversal_costs();
+    // With neither side present, cells are contiguous. On an open line
+    // the only stops are the goal and the ends of the grid.
+    if !before && !after && grid.is_all_open() {
+        let extra = if (goal > first) == (ahead == 1) {
+            goal.abs_diff(first)
+        } else {
+            room - 1
+        };
+        let price = if UNIT_COST {
+            extra
+        } else if ahead == 1 {
+            costs[first + 1..first + 1 + extra].iter().sum()
+        } else {
+            costs[first - extra..first].iter().sum()
+        };
+        return (1 + extra, price);
+    }
     let open = |index: usize| cells[index] == Cell::Open;
     let mut index = first;
     let mut len = 1;
+    let mut extra = 0;
     while len < room && open(index.wrapping_add(ahead)) {
         index = index.wrapping_add(ahead);
         len += 1;
-        if index == goal || before && open(index - side) || after && open(index + side) {
+        if !UNIT_COST {
+            extra += costs[index];
+        }
+        if index == goal || (before && open(index - side)) | (after && open(index + side)) {
             break;
         }
     }
-    len
+    (len, if UNIT_COST { len - 1 } else { extra })
 }
 
 /// Online JPS with one table of packed states. Keys hold the estimate, heuristic
@@ -492,12 +547,8 @@ fn search_fast<const UNIT_COST: bool, S: State>(
     let goal_y = request.goal.y;
     let mask = (1u64 << cell_bits) - 1;
     // With `ceil(2^64 / width)`, the high half of a product is the exact row
-    // of any `u32` index. Zero selects ordinary arithmetic.
-    let recip = if width >= 2 && width <= u32::MAX as usize {
-        (1u128 << 64).div_ceil(width as u128) as u64
-    } else {
-        0
-    };
+    // of any `u32` index. Only a width of one gives a zero reciprocal.
+    let recip = (u64::MAX / width as u64).wrapping_add(1);
     let pack = |f: usize, h: usize, index: usize| {
         (f as u64) << (2 * cell_bits) | (h as u64) << cell_bits | index as u64
     };
@@ -505,13 +556,13 @@ fn search_fast<const UNIT_COST: bool, S: State>(
     let f = manhattan_distance(request.start, request.goal);
     let mut open_keys = OpenKeys {
         f,
-        level: Vec::with_capacity(32),
+        first: pack(f, f, start_index),
+        level: Vec::new(),
         near: [const { Vec::new() }; NEAR],
+        occupied: 0,
         far: BinaryHeap::new(),
         shift: 2 * cell_bits,
     };
-    open_keys.level.push(pack(f, f, start_index));
-    open_keys.near[(f + 2) % NEAR].reserve_exact(32);
 
     // Zero means unseen, so give the start a direction. Every other cost is positive.
     let mut states = vec![S::default(); cells.len()];
@@ -520,7 +571,7 @@ fn search_fast<const UNIT_COST: bool, S: State>(
     let mut visited_nodes = 0usize;
     let watch = crate::search::BudgetWatch::start(request.budget);
 
-    while let Some(key) = open_keys.pop() {
+    while let Some(key) = open_keys.pop(states) {
         let idx = (key & mask) as usize;
         let h = ((key >> cell_bits) & mask) as usize;
         let g = open_keys.f - h;
@@ -551,13 +602,10 @@ fn search_fast<const UNIT_COST: bool, S: State>(
         let (x, y) = if recip != 0 {
             let y = ((u128::from(idx as u32) * u128::from(recip)) >> 64) as usize;
             (idx - y * width, y)
-        } else if width == 1 {
-            (0, idx)
         } else {
-            (idx % width, idx / width)
+            (0, idx)
         };
         let (right, below) = (width - 1 - x, height - 1 - y);
-        let (h_x, h_y) = (x.abs_diff(goal_x), y.abs_diff(goal_y));
 
         // Scans up to `room` cells in one direction and stops where
         // `jump_in_direction` does. The offsets stay constant throughout each scan.
@@ -584,11 +632,11 @@ fn search_fast<const UNIT_COST: bool, S: State>(
                         && !(sides.0 && open(stop - side))
                         && !(sides.1 && open(stop + side))
                     {
-                        steps = corridor_len(cells, stop, goal_index, room, ahead, side, sides);
-                        for _ in 1..steps {
-                            stop = stop.wrapping_add(ahead);
-                            next_g += cost(stop);
-                        }
+                        let extra;
+                        (steps, extra) =
+                            corridor::<UNIT_COST>(grid, stop, goal_index, room, ahead, side, sides);
+                        stop = idx.wrapping_add(ahead.wrapping_mul(steps));
+                        next_g += extra;
                         seen = states[stop].into();
                     }
                 }
@@ -597,13 +645,25 @@ fn search_fast<const UNIT_COST: bool, S: State>(
                 }
                 states[stop] = S::pack((next_g as u64) << 2 | direction as u64);
 
-                let next_h = match direction {
-                    Direction::Left => (x - steps).abs_diff(goal_x) + h_y,
-                    Direction::Right => (x + steps).abs_diff(goal_x) + h_y,
-                    Direction::Up => (y - steps).abs_diff(goal_y) + h_x,
-                    Direction::Down => (y + steps).abs_diff(goal_y) + h_x,
+                // Orient the axis so `from < to` means moving toward the goal.
+                // Each step reduces h by one until alignment, then adds one.
+                let (from, to) = match direction {
+                    Direction::Left => (goal_x, x),
+                    Direction::Right => (x, goal_x),
+                    Direction::Up => (goal_y, y),
+                    Direction::Down => (y, goal_y),
                 };
-                let next_f = next_g + next_h;
+                let (next_f, next_h) = if UNIT_COST && steps == 1 {
+                    if from < to {
+                        (open_keys.f, h - 1)
+                    } else {
+                        (open_keys.f + 2, h + 1)
+                    }
+                } else {
+                    let toward = to.saturating_sub(from);
+                    let next_h = h + steps - 2 * toward.min(steps);
+                    (next_g + next_h, next_h)
+                };
                 open_keys.push(next_f, pack(next_f, next_h, stop));
             }
         };
@@ -618,24 +678,48 @@ fn search_fast<const UNIT_COST: bool, S: State>(
     if goal_cost == 0 {
         return crate::search::not_found(visited_nodes);
     }
-    // Rays pass only unseen cells, so the parent is the first other cell back
-    // along the direction that entered this one.
-    let parent_of = |mut index: usize| {
-        let back = match states[index].into() & 3 {
-            0 => 1,
-            1 => 1usize.wrapping_neg(),
-            2 => width,
-            _ => width.wrapping_neg(),
+    // If the goal was the second pop, only the start could have reached it.
+    if visited_nodes == 2 {
+        return crate::search::found(
+            straight_path(request.start, request.goal, goal_cost),
+            visited_nodes,
+        );
+    }
+    // Unit prices give the exact length. Otherwise reserve the Manhattan lower bound.
+    let capacity = if UNIT_COST { goal_cost } else { f };
+    let mut steps = Vec::with_capacity(capacity + 1);
+    let mut p = request.goal;
+    let mut index = goal_index;
+    steps.push(p);
+    // Interior cells have no state. Keep walking in the same direction
+    // until the parent stop, expanding each ray on the way.
+    while index != start_index {
+        let (back, dx, dy) = match states[index].into() & 3 {
+            0 => (1, 1, 0),
+            1 => (1usize.wrapping_neg(), -1, 0),
+            2 => (width, 0, 1),
+            _ => (width.wrapping_neg(), 0, -1),
         };
-        loop {
+        let previous =
+            |p: Point| Point::new(p.x.wrapping_add_signed(dx), p.y.wrapping_add_signed(dy));
+        index = index.wrapping_add(back);
+        p = previous(p);
+        steps.push(p);
+        let mut n = 0usize;
+        while states[index].into() == 0 {
             index = index.wrapping_add(back);
-            if states[index].into() != 0 {
-                return index;
-            }
+            n += 1;
         }
-    };
+        if n > 0 {
+            steps.extend((0..n).map(|_| {
+                p = previous(p);
+                p
+            }));
+        }
+    }
+    steps.reverse();
     crate::search::found(
-        reconstruct_jump_path_by(grid, parent_of, start_index, goal_index, goal_cost),
+        Path::from_steps_with_cost(steps, goal_cost).expect("path contains the goal"),
         visited_nodes,
     )
 }
