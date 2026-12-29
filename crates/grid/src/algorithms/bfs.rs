@@ -127,6 +127,9 @@ impl Pathfinder for Bfs {
         }
 
         check_first_expansion(request.budget)?;
+        if request.budget.max_duration.is_none() && grid.is_all_open() {
+            return search_open(grid, request);
+        }
         let start = bfs_index(grid, request.start);
         let goal = bfs_index(grid, request.goal);
         let mut frontier = initial_frontier(start);
@@ -181,6 +184,85 @@ impl Pathfinder for Bfs {
 
         crate::search::not_found(visited_nodes)
     }
+}
+
+// Without walls, BFS visits clipped Manhattan rings. Count whole rings and the
+// goal's place on the last one. Deadlines still need the ordinary per-cell checks.
+fn search_open(grid: &Grid, request: SearchRequest) -> SearchResult {
+    let SearchRequest {
+        start,
+        goal,
+        budget,
+    } = request;
+    let (left, right) = (start.x, grid.width() - 1 - start.x);
+    let (up, down) = (start.y, grid.height() - 1 - start.y);
+    let dx = start.x.abs_diff(goal.x);
+    let dy = start.y.abs_diff(goal.y);
+    let distance = dx + dy;
+    let radius = distance - 1;
+
+    // In a quadrant excluding its axes, count full columns followed by a
+    // staircase. Its run fits both dimensions, so even run² fits the grid.
+    let quadrant = |width: usize, height: usize| {
+        let columns = width.min(radius);
+        let full = columns.min(radius.saturating_sub(height));
+        let run = columns - full;
+        full * height + run * (radius - columns) + run * run.saturating_sub(1) / 2
+    };
+    let inside = 1
+        + left.min(radius)
+        + right.min(radius)
+        + up.min(radius)
+        + down.min(radius)
+        + quadrant(left, up)
+        + quadrant(left, down)
+        + quadrant(right, up)
+        + quadrant(right, down);
+
+    // The first shortest path to each cell goes horizontally, then vertically.
+    // Left columns precede right columns, farthest first on each side, with the
+    // vertical axis last. Count columns farther than `skip`, up before down.
+    let earlier = |width: usize, skip: usize| {
+        let end = width.min(radius);
+        let slant = |height| end.saturating_sub(skip.max(radius.saturating_sub(height)));
+        usize::from(width >= distance && skip < distance) + slant(up) + slant(down)
+    };
+    let columns = if goal.x < start.x {
+        earlier(left, dx)
+    } else {
+        earlier(left, 0) + earlier(right, dx)
+    };
+    let visits = inside + columns + usize::from(goal.y > start.y && dy <= up) + 1;
+    if let Some(limit) = budget.max_expansions
+        && limit < visits
+    {
+        BudgetWatch::start(budget)
+            .check(limit)
+            .map_err(crate::search::budget_error)?;
+    }
+
+    let row = (0..dx).map(|i| {
+        Point::new(
+            if start.x < goal.x {
+                start.x + i
+            } else {
+                start.x - i
+            },
+            start.y,
+        )
+    });
+    let column = (0..=dy).map(|i| {
+        Point::new(
+            goal.x,
+            if start.y < goal.y {
+                start.y + i
+            } else {
+                start.y - i
+            },
+        )
+    });
+    let path = Path::from_steps(row.chain(column).collect()).expect("path includes the goal");
+    crate::search::found(path, visits)
 }
 
 fn line_rays(
@@ -416,6 +498,35 @@ mod tests {
         point::Point,
         search::{BudgetExhausted, GridSearchError, Pathfinder, SearchBudget, SearchRequest},
     };
+
+    #[test]
+    fn ranks_the_goal_after_earlier_peers_on_a_clipped_ring() {
+        let mut grid = Grid::new(6, 4).unwrap();
+        grid.set_traversal_cost((2, 2).into(), usize::MAX).unwrap();
+        let request = SearchRequest::new((1, 2).into(), (3, 3).into());
+        let search = |limit| {
+            Bfs.search(
+                &grid,
+                request.with_budget(SearchBudget::max_expansions(limit)),
+            )
+        };
+
+        // Eleven cells lie closer. At three hops (0,0), (4,2) and (3,1)
+        // precede (3,3). The price on the horizontal leg doesn't break ties.
+        assert_eq!(
+            search(14).unwrap_err(),
+            GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                limit: 14,
+                expansions: 14
+            })
+        );
+        let answer = search(15).unwrap();
+        assert_eq!(answer.stats().visited_nodes, 15);
+        assert_eq!(
+            answer.path().unwrap().steps(),
+            [(1, 2), (2, 2), (3, 2), (3, 3)].map(Point::from)
+        );
+    }
 
     #[test]
     fn expansion_budget_stops_before_goal() {
