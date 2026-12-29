@@ -15,6 +15,41 @@ fn corpus_grid() -> PathBuf {
 }
 
 #[test]
+fn repair_tracks_equal_price_detours_and_goal_reopening_across_batches() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["weighted-bands-48".into()],
+        agents: vec!["a2f6e758,99dc8491".into()],
+        preview: Some("repair 46,0=x;47,0=x;47,0=1;46,0=x 46,0=1;0,47=x".into()),
+        strict: true,
+        ..Default::default()
+    };
+    let run = execute_run(&args).unwrap();
+    assert!(run.strict_failed);
+    let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+    assert_eq!(row["outcome"], "mixed");
+    let rounds = &row["preview"]["rounds"];
+    let original = &rounds[0]["agents"];
+    let detour = &rounds[1]["agents"];
+    assert_eq!(original[0]["walk"], "N".repeat(47) + &"E".repeat(47));
+    assert_eq!(detour[0]["walk"], "N".repeat(46) + &"E".repeat(47) + "N");
+    assert_eq!(original[0]["price"], "136");
+    assert_eq!(detour[0]["price"], "136");
+    assert_eq!(detour[1]["price"], "91");
+    for agent in rounds[2]["agents"].as_array().unwrap() {
+        assert_eq!(agent["status"], "refused");
+        assert!(agent.get("walk").is_none());
+    }
+    assert_eq!(&rounds[3]["agents"], detour);
+    assert_eq!(&rounds[4]["agents"], original);
+    assert_eq!(row["agents"][0]["status"], "refused");
+    assert_eq!(row["agents"][1]["steps"], 47);
+    assert!(row["agents"][1].get("visits").is_none());
+    args.budget_expansions = Some(1);
+    assert!(execute_run(&args).is_err());
+}
+
+#[test]
 fn shared_goal_profiles_keep_weighted_prices_and_split_the_last_step() {
     let mut args = RunArgs {
         project: corpus_grid(),

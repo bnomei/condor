@@ -25,6 +25,7 @@
 //! | Keep player choices on a cheapest trip | [`RoutePins`] with [`RoutePin`] picks at game-owned [`RoutePost`]s |
 //! | Reprice one cell without changing routes to a goal | [`TollWindows`] for all open starts |
 //! | Match uncapped A* walks to a fixed goal | [`CanonicalAStarField`] on a weighted or unit-cost grid |
+//! | Keep those walks current across batches of edits | [`RepairableAStarField`] |
 //! | Spread cheapest routes across watched tiles | [`LoadSplit`] for orders sharing one depot |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
 //! | Multiple agents | [`MapfStarterPlanner`] |
@@ -87,6 +88,7 @@ mod mapf_target_assignment;
 
 pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};
 pub use algorithms::astar::{AStar, AStarDiagnostics, AStarInspection};
+pub use algorithms::astar_arrow_repair::RepairableAStarField;
 pub use algorithms::astar_arrows::CanonicalAStarField;
 pub use algorithms::astar_arrows::load_split::{LoadSplit, LoadSplitError, LoadSplitPlan};
 pub use algorithms::astar_arrows::toll_windows::{TollPreview, TollSlider, TollWindows};

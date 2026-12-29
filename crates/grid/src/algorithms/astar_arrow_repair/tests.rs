@@ -1,11 +1,11 @@
 use super::*;
 use crate::{AStar, Pathfinder, SearchRequest};
 
-fn check(grid: &Grid, field: &ArrowRepair, goal: Point) {
+fn check(grid: &Grid, field: &RepairableAStarField, goal: Point) {
     check_every(1, grid, field, goal);
 }
 
-fn check_every(stride: usize, grid: &Grid, field: &ArrowRepair, goal: Point) {
+fn check_every(stride: usize, grid: &Grid, field: &RepairableAStarField, goal: Point) {
     for index in (0..=grid.cell_count()).step_by(stride) {
         let start = Point::new(index % grid.width(), index / grid.width());
         let expected = AStar.search(grid, SearchRequest::new(start, goal));
@@ -38,8 +38,8 @@ fn bridge_patrol_example() {
     let goal = Point::new(1, 0);
     let gate = Point::new(1, 1);
     let bridge = Point::new(2, 4);
-    let mut field = ArrowRepair::new(&grid, goal).unwrap();
-    let prices = |field: &ArrowRepair| {
+    let mut field = RepairableAStarField::new(&grid, goal).unwrap();
+    let prices = |field: &RepairableAStarField| {
         (0..20)
             .map(|i| {
                 field
@@ -72,7 +72,7 @@ fn gate_discount_reconsiders_ties_at_restart_price() {
     for point in [Point::new(0, 15), Point::new(1, 15), gate] {
         grid.set_traversal_cost(point, 3).unwrap();
     }
-    let mut field = ArrowRepair::new(&grid, goal).unwrap();
+    let mut field = RepairableAStarField::new(&grid, goal).unwrap();
     field.apply(&[(gate, NonZeroUsize::new(1))]).unwrap();
     grid.set_traversal_cost(gate, 1).unwrap();
     let expected = AStar
@@ -88,10 +88,10 @@ fn openings_overflow_and_rejected_batches() {
     let goal = Point::new(0, 0);
     let outside = Point::new(6, 0);
     assert!(matches!(
-        ArrowRepair::new(&grid, outside),
+        RepairableAStarField::new(&grid, outside),
         Err(GridSearchError::InvalidGoal { .. })
     ));
-    let mut field = ArrowRepair::new(&grid, goal).unwrap();
+    let mut field = RepairableAStarField::new(&grid, goal).unwrap();
     check(&grid, &field, goal);
     assert!(matches!(
         field.apply(&[(goal, None), (outside, None)]),
@@ -146,7 +146,7 @@ fn mixed_edits_preserve_order_and_errors() {
             (Grid::new(40, 30).unwrap(), large, 31)
         };
         let goal = grid.point_from_index(i * 3);
-        let mut field = ArrowRepair::new(&grid, goal).unwrap();
+        let mut field = RepairableAStarField::new(&grid, goal).unwrap();
         for batch in 0..30 {
             let mut edits = Vec::new();
             let count = if i < 12 {
@@ -170,7 +170,7 @@ fn mixed_edits_preserve_order_and_errors() {
             }
             field.apply(&edits).unwrap();
             check_every(stride, &grid, &field, goal);
-            let fresh = ArrowRepair::new(&grid, goal).unwrap();
+            let fresh = RepairableAStarField::new(&grid, goal).unwrap();
             for index in 0..grid.cell_count() {
                 let start = grid.point_from_index(index);
                 assert_eq!(field.query(start), fresh.query(start));

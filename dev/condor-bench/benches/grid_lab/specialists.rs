@@ -6,8 +6,8 @@ use std::{collections::BTreeMap, hint::black_box, num::NonZeroUsize};
 
 use condor::{
     AStar, CanonicalAStarField, Cell, Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid,
-    LoadSplit, LoadSplitError, Path, Pathfinder, Point, RoutePin, RoutePinError, RoutePins,
-    RoutePost, SearchOutcome, SearchRequest, TollWindows, YenKShortest,
+    LoadSplit, LoadSplitError, Path, Pathfinder, Point, RepairableAStarField, RoutePin,
+    RoutePinError, RoutePins, RoutePost, SearchOutcome, SearchRequest, TollWindows, YenKShortest,
 };
 use criterion::Criterion;
 
@@ -17,6 +17,7 @@ pub(super) fn run(c: &mut Criterion) {
     pins(c);
     tolls(c);
     depot(c);
+    repairs(c);
 }
 
 fn prepared<T>(c: &mut Criterion, name: &str, build: impl Fn() -> T, batch: impl Fn(&mut T)) {
@@ -51,6 +52,11 @@ fn search(grid: &Grid, start: Point, goal: Point) -> Option<Path> {
 
 fn trial(base: &Grid, writes: impl IntoIterator<Item = (Point, Option<NonZeroUsize>)>) -> Grid {
     let mut grid = base.clone();
+    edit(&mut grid, writes);
+    grid
+}
+
+fn edit(grid: &mut Grid, writes: impl IntoIterator<Item = (Point, Option<NonZeroUsize>)>) {
     for (cell, toll) in writes {
         if let Some(price) = toll {
             grid.set_cell(cell, Cell::Open).unwrap();
@@ -59,7 +65,6 @@ fn trial(base: &Grid, writes: impl IntoIterator<Item = (Point, Option<NonZeroUsi
             grid.set_cell(cell, Cell::Blocked).unwrap();
         }
     }
-    grid
 }
 
 fn patrol(c: &mut Criterion) {
@@ -491,6 +496,72 @@ fn depot(c: &mut Criterion) {
         for (id, path) in &plan.routes {
             black_box(id);
             show(Some(path));
+        }
+    });
+}
+
+fn repairs(c: &mut Criterion) {
+    // The discount changes the bridge's first step at the same price. Cut
+    // both exits, then restore the original map before the next iteration.
+    let base = condor::grid!["1112", "14#1", "12#1", "#1#1", "#111"].unwrap();
+    let p = Point::new;
+    let (goal, gate) = (p(1, 0), p(1, 1));
+    let (left, bridge, right) = (p(1, 4), p(2, 4), p(3, 4));
+    let starts = [bridge, p(0, 2), p(3, 1)];
+    let [open, discount, full] = [1, 3, 4].map(NonZeroUsize::new);
+    let batches: &[&[_]] = &[
+        &[],
+        &[(gate, None), (gate, discount)],
+        &[(left, None), (right, None)],
+        &[(left, open), (right, open), (gate, full)],
+    ];
+    let build = || RepairableAStarField::new(black_box(&base), goal).unwrap();
+    let mut field = build();
+    let mut grid = base.clone();
+    for (&batch, first) in batches
+        .iter()
+        .zip([Some(right), Some(left), None, Some(right)])
+    {
+        field.apply(batch).unwrap();
+        edit(&mut grid, batch.iter().copied());
+        let rebuilt = CanonicalAStarField::new(&grid, goal).unwrap();
+        for start in starts {
+            let fresh = search(&grid, start, goal);
+            assert_eq!(field.query(start).unwrap(), fresh);
+            assert_eq!(rebuilt.query(start).unwrap(), fresh);
+            if start == bridge {
+                assert_eq!(
+                    fresh.map(|path| (path.cost(), path.steps()[1])),
+                    first.map(|p| (8, p))
+                );
+            }
+        }
+    }
+
+    prepared(c, "repairs/repairable-astar-field", build, |field| {
+        for &batch in black_box(batches) {
+            field.apply(batch).unwrap();
+            for start in starts {
+                show(field.query(start).unwrap().as_ref());
+            }
+        }
+    });
+    let copy = || black_box(&base).clone();
+    prepared(c, "repairs/rebuild", copy, |grid| {
+        for &batch in black_box(batches) {
+            edit(grid, batch.iter().copied());
+            let field = CanonicalAStarField::new(grid, goal).unwrap();
+            for start in starts {
+                show(field.query(start).unwrap().as_ref());
+            }
+        }
+    });
+    prepared(c, "repairs/fresh-astar", copy, |grid| {
+        for &batch in black_box(batches) {
+            edit(grid, batch.iter().copied());
+            for start in starts {
+                show(search(grid, start, goal).as_ref());
+            }
         }
     });
 }

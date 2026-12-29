@@ -150,6 +150,8 @@ pub(crate) const CANONICAL_ASTAR_FIELD: &str =
     "cargo run --locked --no-default-features --features grid --example canonical_astar_field";
 pub(crate) const LOAD_SPLIT: &str =
     "cargo run --locked --no-default-features --features grid --example load_split";
+pub(crate) const REPAIRABLE_ASTAR_FIELD: &str =
+    "cargo run --locked --no-default-features --features grid --example repairable_astar_field";
 
 const fn specialist(
     packet_id: &'static str,
@@ -169,7 +171,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 14] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 15] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -289,6 +291,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 14] = [
         "LoadSplit",
         LOAD_SPLIT,
         "One depot, cheapest routes. Minimize peak orders per watched tile. The cut proves the peak. No partial batch or collision avoidance.",
+    ),
+    specialist(
+        "repairable-astar-field-v0",
+        "RepairableAStarField",
+        REPAIRABLE_ASTAR_FIELD,
+        "Many starts, one fixed goal. Apply ordered edits to match uncapped A* walks and prices, even on ties. Widespread changes can force a rebuild.",
     ),
 ];
 

@@ -59,21 +59,74 @@ fn rendered_text(app: &mut App, width: u16, height: u16) -> String {
     rendered
 }
 
+fn type_keys(app: &mut App, input: &str) {
+    for c in input.chars() {
+        let code = match c {
+            '\n' => KeyCode::Enter,
+            '\x1b' => KeyCode::Esc,
+            c => KeyCode::Char(c),
+        };
+        assert!(!handle_key(app, KeyEvent::new(code, KeyModifiers::NONE)));
+    }
+}
+
+#[test]
+fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
+    let selected = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    let assert_route = |app: &App| {
+        let timeline = app.playback.timeline.as_ref().unwrap();
+        let route = timeline
+            .agents
+            .iter()
+            .find(|a| a.agent_iid == selected)
+            .unwrap();
+        assert_eq!(
+            route.points,
+            [0, 1, 2, 3, 4, 5].map(|turn| condor_path_lab::RoutePoint::grid(turn, turn + 1, 1))
+        );
+    };
+    let files = ["world.ldtk", "levels/level-0.ldtkl"];
+    let save = |seed, preview: Option<&str>| {
+        let (mut app, dir) = copied_fixture_app();
+        app.world.assignment.seed = seed;
+        app.world.refresh_assignments().unwrap();
+        let read = || files.map(|file| std::fs::read(dir.join(file)).unwrap());
+        app.apply_picker_selection(condor_path_lab::PickerKind::Assignment, selected);
+        if let Some(input) = preview {
+            let before = read();
+            app.execute_command_text(input);
+            assert_route(&app);
+            assert!(!app.save() && app.workspace.status.contains("nothing to save"));
+            assert_eq!(read(), before);
+        }
+        app.enter_edit();
+        app.workspace.cursor = (3, 4);
+        app.toggle_blocked();
+        assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+        if let Some(input) = preview {
+            app.execute_command_text(input);
+            assert_route(&app);
+            type_keys(&mut app, "<");
+            assert!(app.playback.timeline.is_none());
+            type_keys(&mut app, ">");
+        }
+        assert!(app.save());
+        let saved = read();
+        std::fs::remove_dir_all(dir).unwrap();
+        saved
+    };
+    // The unlinked Agent gets a different goal at seed 0 and joins repair at seed 2.
+    for seed in [0, 2] {
+        let authored_only = save(seed, None);
+        assert_eq!(save(seed, Some(":preview repair 3,1=1")), authored_only);
+    }
+}
+
 #[test]
 fn shared_previews_follow_the_selected_goal_and_rebuild_after_edits() {
     let mut app =
         App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
             .unwrap();
-    let type_keys = |app: &mut App, input: &str| {
-        for c in input.chars() {
-            let code = match c {
-                '\n' => KeyCode::Enter,
-                '\x1b' => KeyCode::Esc,
-                c => KeyCode::Char(c),
-            };
-            assert!(!handle_key(app, KeyEvent::new(code, KeyModifiers::NONE)));
-        }
-    };
     type_keys(&mut app, "L/weighted-bands-48\n\nPfield\n");
     assert!(app.workspace.status.contains("different Goal cells"));
     let base = app.world.surface_key();
@@ -86,6 +139,29 @@ fn shared_previews_follow_the_selected_goal_and_rebuild_after_edits() {
     );
     type_keys(&mut app, "Psplit 99,0\x1b");
     assert_eq!(app.playback.timeline.as_ref().unwrap().agents.len(), 2);
+    type_keys(&mut app, "Prepair 46,0=x;47,0=x;47,0=1\n");
+    assert_eq!(app.playback.timeline.as_ref().unwrap().agents.len(), 2);
+    assert!(rendered_text(&mut app, 48, 15).contains("Repair 3/3 · 2/2 routes"));
+    type_keys(&mut app, "<");
+    assert!(app.playback.timeline.is_none());
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("Agent 99dc8491 · invalid goal 47,0"),
+        "{view}"
+    );
+    type_keys(&mut app, "<");
+    assert_eq!(
+        app.playback.timeline.as_ref().unwrap().agents[1]
+            .points
+            .len(),
+        50
+    );
+    type_keys(&mut app, "Prepair 0,47=x\n");
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("Agent 99dc8491 · invalid start 0,47"),
+        "{view}"
+    );
     type_keys(&mut app, "Psplit 46,0 47,1\n");
     let view = rendered_text(&mut app, 120, 32);
     assert!(
@@ -332,6 +408,7 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
         "Yen",
         "Door Pairs",
         "Door Atlas",
+        "Repair A* Field",
         "Edit Band",
         "Route Pins",
         "Toll Windows",

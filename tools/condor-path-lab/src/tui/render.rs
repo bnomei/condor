@@ -18,7 +18,7 @@ use crate::{
     app::{App, Mode},
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
-    solver::preview::{Decision, Effect, HELP as PREVIEW_HELP, SHARED_HELP},
+    solver::preview::{Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP, SHARED_HELP},
 };
 
 use super::{
@@ -132,7 +132,7 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
                         lines.push(Line::from("No watches outside depot"));
                     }
                 }
-                Decision::Field { .. } => {
+                Decision::Field { .. } | Decision::Repair { .. } => {
                     let (iid, outcome) = app
                         .workspace
                         .browser
@@ -142,11 +142,12 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
                         .unwrap_or_else(|| {
                             report.agents.first_key_value().expect("field participant")
                         });
-                    if let crate::solver::AgentOutcome::Preview { preview, .. } = outcome {
-                        lines.push(Line::from(format!(
-                            "Agent {iid:.8} · {}",
-                            preview.summary()
-                        )));
+                    if let crate::solver::AgentOutcome::Preview { preview: agent, .. } = outcome {
+                        let label = preview
+                            .round()
+                            .and_then(|round| round.endpoint_label(iid))
+                            .unwrap_or_else(|| agent.summary());
+                        lines.push(Line::from(format!("Agent {iid:.8} · {label}")));
                     }
                 }
                 _ => lines.push(Line::from(format!(
@@ -161,7 +162,12 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             } else {
                 "R prices · Tab to Timeline"
             };
-            lines.push(Line::from(format!("{controls} · {mode}{dirty}")));
+            let edits = if preview.round().is_some() {
+                "< > edits · "
+            } else {
+                ""
+            };
+            lines.push(Line::from(format!("{edits}{controls} · {mode}{dirty}")));
             frame.render_widget(Paragraph::new(lines), area);
             return;
         }
@@ -279,6 +285,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
     let moving: BTreeSet<&str> = positions.keys().map(String::as_str).collect();
     let preview = app.solver.last_report.as_ref().and_then(|r| r.preview());
     let cut = preview.and_then(|p| p.selected_cut());
+    let edits: BTreeMap<_, _> = preview.into_iter().flat_map(|p| p.edited_cells()).collect();
     let shared = app
         .solver
         .last_report
@@ -375,6 +382,18 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 glyph = char::from_digit(value as u32, 10)
                     .unwrap_or('#')
                     .to_string();
+            }
+            if let Some(&open) = edits.get(&[x, y]) {
+                if !open {
+                    glyph = "×".into();
+                    fg = Tone::Error.color();
+                } else if !routes.contains_key(&(x, y))
+                    && !matches!(glyph.as_str(), "●" | "A" | "G")
+                {
+                    glyph = "+".into();
+                    fg = Tone::Success.color();
+                }
+                modifiers = Modifier::BOLD;
             }
             if cut.is_some_and(|(_, cut)| cut.cells.contains(&[x, y])) {
                 glyph = "X".into();
@@ -728,6 +747,7 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
             }
             let help = match edit.text().split_whitespace().nth(1) {
                 Some("field" | "split") => Paragraph::new(SHARED_HELP),
+                Some("repair") => Paragraph::new(EDIT_HELP),
                 _ => Paragraph::new(preview_help()),
             };
             frame.render_widget(help.wrap(Wrap { trim: false }), hints);
@@ -753,13 +773,10 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
 }
 
 fn preview_help() -> Vec<Line<'static>> {
-    let mut lines = vec![
-        Line::styled(
-            "P or :preview KIND ARGS · Esc, ? full help",
-            tone_name_style(Tone::Reference, true),
-        ),
-        Line::from(":preview pins → retry  :preview clear → reset"),
-    ];
+    let mut lines = vec![Line::styled(
+        ":preview pins → retry  :preview clear → reset",
+        tone_name_style(Tone::Reference, true),
+    )];
     lines.extend(
         PREVIEW_HELP
             .lines()
@@ -811,6 +828,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
     ]);
     lines.extend(preview_help());
     lines.extend(SHARED_HELP.lines().map(Line::from));
+    lines.extend(EDIT_HELP.lines().map(Line::from));
     frame.render_widget(
         Paragraph::new(lines)
             .scroll((scroll.min(u16::MAX as usize) as u16, 0))

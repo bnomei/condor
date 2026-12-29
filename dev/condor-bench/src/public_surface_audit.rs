@@ -23,8 +23,8 @@
 //! ```
 
 use crate::consumer_surface_index::{
-    CANONICAL_ASTAR_FIELD, DOOR_CUTS, LOAD_SPLIT, PATROL_ROUTES, ROUTE_PINS, ROUTE_PREVIEWS,
-    TOLL_WINDOWS,
+    CANONICAL_ASTAR_FIELD, DOOR_CUTS, LOAD_SPLIT, PATROL_ROUTES, REPAIRABLE_ASTAR_FIELD,
+    ROUTE_PINS, ROUTE_PREVIEWS, TOLL_WINDOWS,
 };
 
 /// Category assigned to one audited public surface.
@@ -202,7 +202,7 @@ const fn grid_specialist(name: &'static str, command: &'static str) -> PublicSur
     }
 }
 
-const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 42] = [
+const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 43] = [
     PublicSurfaceAuditRow {
         surface_name: "Pathfinder",
         category: PublicSurfaceCategory::ProblemModelApi,
@@ -381,6 +381,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 42] = [
     grid_specialist("DoorCuts", DOOR_CUTS),
     grid_specialist("CanonicalAStarField", CANONICAL_ASTAR_FIELD),
     grid_specialist("LoadSplit", LOAD_SPLIT),
+    grid_specialist("RepairableAStarField", REPAIRABLE_ASTAR_FIELD),
     PublicSurfaceAuditRow {
         surface_name: "ThetaStar",
         category: PublicSurfaceCategory::DirectSolverEntrypoint,

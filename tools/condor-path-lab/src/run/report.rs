@@ -206,6 +206,7 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
             let status = match preview.decision {
                 Decision::Route { .. }
                 | Decision::Ranked { .. }
+                | Decision::Repair { .. }
                 | Decision::Field { .. }
                 | Decision::Split { .. } => "found",
                 Decision::DoorPairs { .. } => "report",

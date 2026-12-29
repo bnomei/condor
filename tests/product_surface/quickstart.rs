@@ -102,6 +102,22 @@ fn shared_goal_exports_keep_owner_identity_and_allow_different_ties() -> Result<
 }
 
 #[test]
+fn repairable_field_keeps_owner_identity_after_edits() -> Result<(), Box<dyn Error>> {
+    use condor::RepairableAStarField;
+    use std::num::NonZeroUsize;
+
+    let grid = condor::grid![".#."]?;
+    let [start, gate, goal] = [0, 1, 2].map(|x| Point::new(x, 0));
+    let mut field: condor_grid::RepairableAStarField = RepairableAStarField::new(&grid, goal)?;
+    assert_eq!(field.query(start)?, None);
+    field.apply(&[(gate, NonZeroUsize::new(3))])?;
+    let walk = field.query(start)?.unwrap();
+    assert_eq!(walk.steps(), &[start, gate, goal]);
+    assert_eq!(walk.cost(), 4);
+    Ok(())
+}
+
+#[test]
 fn fixed_trip_previews_keep_distinct_tie_and_price_contracts() -> Result<(), Box<dyn Error>> {
     use std::num::NonZeroUsize;
 

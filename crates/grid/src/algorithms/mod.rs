@@ -27,6 +27,7 @@ pub mod subgoal_graph;
 pub mod theta_star;
 
 // Specialized queries expose only their caller types at the crate root.
+pub(crate) mod astar_arrow_repair;
 pub(crate) mod astar_arrows;
 pub(crate) mod astar_door_atlas;
 pub(crate) mod edit_band;
@@ -43,11 +44,6 @@ pub(crate) mod yen_k_shortest;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod astar_all_optimal;
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod astar_arrow_repair;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"

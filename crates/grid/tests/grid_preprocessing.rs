@@ -90,6 +90,36 @@ fn shared_goal_keeps_the_old_tie_after_edits_and_a_move() {
 }
 
 #[test]
+fn repair_accepts_a_closed_goal_and_applies_only_complete_batches() {
+    use condor_grid::{GridEditError, RepairableAStarField};
+    use std::num::NonZeroUsize;
+
+    let [far, start, goal, outside] = [0, 1, 2, 3].map(|x| Point::new(x, 0));
+    let mut grid = Grid::try_from_rows(["..#"]).unwrap();
+    let mut field = RepairableAStarField::new(&grid, goal).unwrap();
+    grid.set_cell(goal, Cell::Open).unwrap();
+    assert_eq!(
+        field.query(goal),
+        Err(GridSearchError::InvalidStart { point: goal })
+    );
+    assert_eq!(
+        field.query(start),
+        Err(GridSearchError::InvalidGoal { point: goal })
+    );
+
+    field
+        .apply(&[(goal, None), (goal, Some(NonZeroUsize::MAX))])
+        .unwrap();
+    assert!(matches!(
+        field.apply(&[(start, None), (goal, None), (outside, None)]),
+        Err(GridEditError::OutOfBounds { point, .. }) if point == outside
+    ));
+    assert_eq!(field.query(far), Ok(None));
+    assert_eq!(field.query(start).unwrap().unwrap().cost(), usize::MAX);
+    assert_eq!(field.query(goal).unwrap().unwrap().cost(), 0);
+}
+
+#[test]
 fn shared_goal_accepts_the_last_representable_order_and_retries_the_batch() {
     use condor_grid::{CanonicalAStarField, LoadSplit, LoadSplitError};
     use std::collections::BTreeMap;

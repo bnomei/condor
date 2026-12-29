@@ -163,15 +163,20 @@
 //!   unlimited [`AStar`] steps and prices, including weighted ties. Rebuild
 //!   after edits or a goal change. [`FlowFieldBuilder`] requires unit costs
 //!   and uses its own tie order. See `examples/canonical_astar_field.rs`.
+//! - [`RepairableAStarField`] owns a snapshot for one in-bounds goal that can
+//!   close and reopen. [`apply`](RepairableAStarField::apply) accepts ordered
+//!   batches of edits atomically. The last write per cell wins. Query after
+//!   each batch for fresh uncapped A* steps and prices, including changed
+//!   walks at equal cost. See `examples/repairable_astar_field.rs`.
 //! - [`LoadSplit`] borrows the grid. Fix an open depot and watched tiles, then
 //!   [`dispatch`](LoadSplit::dispatch) batches of orders by ID. [`LoadSplitPlan`]
 //!   minimizes peak watched load among cheapest routes. Ties can differ from
 //!   A*. Routes can overlap. A [`LoadSplitError`] rejects the whole batch;
 //!   correct it and retry. See `examples/load_split.rs`.
 //!
-//! Both accept prices through `usize::MAX`. Disconnection and greater prices
+//! All three accept prices through `usize::MAX`. Disconnection and greater prices
 //! give `Ok(None)` for a field query or [`LoadSplitError::NoRepresentableRoute`]
-//! for a batch. Neither accepts a search budget or reports visits.
+//! for a batch. None accepts a search budget or reports visits.
 //!
 //! ## Online search budgets
 //!
@@ -315,7 +320,9 @@ pub use condor_grid::mapf::*;
 #[cfg(feature = "grid")]
 pub use condor_grid::replanning::*;
 #[cfg(feature = "grid")]
-pub use condor_grid::{CanonicalAStarField, LoadSplit, LoadSplitError, LoadSplitPlan};
+pub use condor_grid::{
+    CanonicalAStarField, LoadSplit, LoadSplitError, LoadSplitPlan, RepairableAStarField,
+};
 #[cfg(feature = "grid")]
 pub use condor_grid::{DoorAtlas, DoorAtlasError, EditBand, EditBandError, EditBandRoute};
 #[cfg(feature = "grid")]

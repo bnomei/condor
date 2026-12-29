@@ -401,7 +401,11 @@ condor-path-lab path/to/world.ldtk --run --solver grid-astar --strict | jq '.sum
 condor-path-lab --list-solvers
 ```
 
-Same project path resolution as the TUI. Pair `--run` with either `--solver` or `--preview 'KIND ARGS'`. Only `field` and `split` accept multiple Agents. Require one shared Goal cell across the selected Agents, even when Goal iids differ. Respect case boundaries. All previews reject budgets and start without saved pins in the runner. Keep them separate from Auto and the solver registry. See `src/solver/preview.rs` and the root README walkthrough.
+Use the TUI project path rules. Pair `--run` with either `--solver` or `--preview 'KIND ARGS'`. Keep previews separate from Auto and the solver registry. The runner starts without saved pins. See `src/solver/preview.rs` and `src/solver/preview/rounds.rs`.
+
+- Only `field`, `repair` and `split` accept multiple Agents. Require one shared Goal cell, even when Goal iids differ. Respect case boundaries.
+- `repair` applies semicolon-separated batches to one field per level. Treat round zero as the original and the last round as the level outcome for `--strict`.
+- Reject budgets for all previews.
 
 ### Level selection (`--level`, repeatable / comma-separated)
 

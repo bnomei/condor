@@ -37,7 +37,9 @@ HEADLESS RUN:
                              levels[].preview uses exact decimal prices
                              Yen: alternatives with rank, price and NESW walk
                              Door Pairs: base price, singles and pairs with effects
-                             field / split: filter Agents to one Goal cell, e.g.
+                             repair: rounds[0] original, then one per ; batch
+                             last round sets agents, outcome and --strict
+                             field / repair / split: filter Agents to one Goal cell, e.g.
                              --level weighted-bands-48 --agent a2f6e758,99dc8491
                              routes: iid, start, price, NESW walk. Split adds loads, peak and cut.
     --level <spec>           level filter (repeatable / comma-separated); default: all
@@ -74,9 +76,10 @@ fn run(args: impl IntoIterator<Item = String>) -> Result<ExitCode, Box<dyn Error
     let args: Vec<String> = args.into_iter().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "{HELP}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
+            "{HELP}\n{}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
             condor_path_lab::solver::preview::HELP,
-            condor_path_lab::solver::preview::SHARED_HELP
+            condor_path_lab::solver::preview::SHARED_HELP,
+            condor_path_lab::solver::preview::EDIT_HELP
         );
         return Ok(ExitCode::SUCCESS);
     }

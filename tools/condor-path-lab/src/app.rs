@@ -634,33 +634,7 @@ impl App {
                 )
             });
         match result {
-            Ok(report) => {
-                let preview = report.preview().expect("editor report");
-                let accepted = report.outcome == crate::BatchRunOutcome::AllFound;
-                if report
-                    .agents
-                    .values()
-                    .any(|outcome| outcome.route().is_some())
-                {
-                    self.playback.load(report.to_timeline());
-                }
-                self.workspace.focus.focus(&PathFocus::Canvas);
-                self.workspace.status = if report.shared_preview.is_some() {
-                    if accepted {
-                        format!("{} · {} selected", preview.input, report.agents.len())
-                    } else {
-                        preview.summary()
-                    }
-                } else {
-                    format!("{} · {}", preview.summary(), preview.input)
-                };
-                self.workspace.status_tone = if accepted {
-                    Tone::Success
-                } else {
-                    Tone::Warning
-                };
-                self.solver.last_report = Some(report);
-            }
+            Ok(report) => self.show_preview(report),
             Err(reason) => {
                 self.workspace.status = reason;
                 self.workspace.status_tone = Tone::Error;
@@ -668,14 +642,53 @@ impl App {
         }
     }
 
+    fn show_preview(&mut self, report: crate::solver::RunReport) {
+        let preview = report.preview().expect("editor report");
+        let accepted = report.outcome == crate::BatchRunOutcome::AllFound;
+        self.playback.clear();
+        self.workspace.browser.path_step_nav.reset();
+        if report
+            .agents
+            .values()
+            .any(|outcome| outcome.route().is_some())
+        {
+            self.playback.load(report.to_timeline());
+        }
+        self.workspace.focus.focus(&PathFocus::Canvas);
+        self.workspace.status = if let Some(round) = preview.round() {
+            format!("{} · {}", round.label(), preview.summary())
+        } else if report.shared_preview.is_some() {
+            if accepted {
+                format!("{} · {} selected", preview.input, report.agents.len())
+            } else {
+                preview.summary()
+            }
+        } else {
+            format!("{} · {}", preview.summary(), preview.input)
+        };
+        self.workspace.status_tone = if accepted {
+            Tone::Success
+        } else {
+            Tone::Warning
+        };
+        self.solver.last_report = Some(report);
+    }
+
     pub(crate) fn cycle_preview(&mut self, forward: bool) {
         let Some(report) = &mut self.solver.last_report else {
             return;
         };
         if let Some(shared) = &mut report.shared_preview {
-            if shared.cycle(forward, None)
-                && let Some((_, monitor)) = shared.selected_monitor()
-            {
+            if !shared.cycle(forward, None) {
+                return;
+            }
+            if let Some(round) = shared.round() {
+                let selected = round.report(report.solver);
+                report.agents = selected.agents;
+                report.outcome = selected.outcome;
+                let report = self.solver.last_report.take().expect("current preview");
+                self.show_preview(report);
+            } else if let Some((_, monitor)) = shared.selected_monitor() {
                 self.workspace.cursor = (monitor.cell[0] as i64, monitor.cell[1] as i64);
                 if let Ok(surface) = self.world.active_surface() {
                     self.ensure_cursor_visible(&surface);

@@ -79,6 +79,7 @@ trip. The workflows below are available in source, ahead of a release.
 | Can the player still pass a tower on their chosen side at the best price? | [`RoutePins`](#keep-player-choices-or-check-a-toll) for one directed trip |
 | Will a new price change anyone’s A* route to the depot? | [`TollWindows`](#keep-player-choices-or-check-a-toll) for all starts and one goal |
 | Which exact A* walks lead to one depot? | [`CanonicalAStarField`](#route-many-orders-to-one-depot) for many starts on a static weighted map |
+| Which walks should I issue after each batch of edits? | [`RepairableAStarField`](#route-many-orders-to-one-depot) for a fixed depot on a changing map |
 | Can we spread deliveries without charging more? | [`LoadSplit`](#route-many-orders-to-one-depot) for a batch and a set of watched tiles |
 
 [Try these previews in Path Lab](#try-grid-previews-in-path-lab) on the same map.
@@ -425,7 +426,7 @@ See [running the examples](examples/README.md#running-examples).
 
 ### Route many orders to one depot
 
-These **checkout-only** APIs need just `grid`. Both use four-way moves, charge
+These **checkout-only** APIs need just `grid`. They use four-way moves, charge
 on entry after a free start and accept prices through `usize::MAX`. Use fresh
 `AStar` for a single nearby trip, expansion counts or a search budget.
 
@@ -435,9 +436,23 @@ returns an owned path with the same steps and price as uncapped A*, including
 ties. `None` means disconnected or too expensive for `usize`. A blocked or
 out-of-bounds goal fails at construction; a bad start fails at query time.
 The field owns its snapshot. Editing or dropping the original grid leaves it
-unchanged. Rebuild for a new map or goal. There is no incremental repair.
+unchanged. Rebuild this static field for a new map or goal.
 `FlowFieldBuilder` instead offers directions on unit-cost maps with its own
 tie order.
+
+To [keep those walks current across edits](examples/repairable_astar_field.rs),
+build `RepairableAStarField::new(&grid, goal)?`. It owns a separate snapshot.
+Pass each batch to `field.apply(&edits)?` as `(Point, Option<NonZeroUsize>)`
+writes. `None` closes a cell, a positive toll opens or reprices it, and the
+last write wins. One out-of-bounds point rejects the entire batch. Repairs
+finish before `apply` returns and can rebuild the whole field. Compare with
+rebuilding the static field when each edit redirects many routes.
+
+The goal must stay in bounds but may start closed, close or reopen. Move it
+by building a new field. `field.query(start)?` has the same steps, prices and
+misses as fresh unlimited A*. It rejects a bad start before reporting a closed
+goal. In the example, dropping a gate toll from 4 to 3 changes the patrol's
+first step from right to left even though the fare stays at 8.
 
 To [spread deliveries among cheapest routes](examples/load_split.rs), use
 `LoadSplit::new(&grid, depot, &monitors)?`. It borrows the grid. Rebuild for
@@ -614,7 +629,7 @@ preferred external entrypoints for their stated problem models:
 
 ### Supporting recommendation, discovery, and capture surfaces
 - [Grid editor workflows](#grid-editor-workflows-checkout-only): `YenKShortest`, `KShortestPathsResult`, `DoorCuts`, `DoorAtlas`, `EditBand`, `RoutePins` and `TollWindows`.
-- [Shared goals](#route-many-orders-to-one-depot): `CanonicalAStarField`, `LoadSplit`, `LoadSplitPlan` and `LoadSplitError`.
+- [Shared goals](#route-many-orders-to-one-depot): `CanonicalAStarField`, `RepairableAStarField`, `LoadSplit`, `LoadSplitPlan` and `LoadSplitError`.
 - [`examples/solver_selection.rs`](examples/solver_selection.rs) shows how to choose a curated entrypoint.
 - `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendations, guides, catalogs, exports and grid editor examples.
 - `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
@@ -657,7 +672,7 @@ surfaces.
 
 The caller-owned examples live under
 [`examples/`](examples/README.md): grid and weighted search, ranked patrols, door cuts, route previews,
-player choices, toll changes, preprocessed and
+player choices, toll changes, shared-goal repairs, preprocessed and
 any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
 routing, dynamic navmesh updates, and solver selection.
 
@@ -764,6 +779,8 @@ choice. Toll Windows compares against checking A* orders from every open start.
 The `depot` cases send seven orders to one goal. The field must match all
 seven A* walks. Load Split can change walks to reduce peak traffic, but must
 keep each price. Both cases include setup in `session` and omit it in `reuse`.
+`repairs` compares updating one field with rebuilding it and running fresh
+searches.
 
 The report capture tool at
 [`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
@@ -877,14 +894,22 @@ case by goal **cell**, even if they reference different Goal entities.
 2. Press `P`, type `split 46,0 47,1` and press Enter. One order now enters from
    each watched cell. Press `<` or `>` to inspect their loads. The peak
    falls from two to one without raising either price.
+3. Try `repair 46,0=x;47,0=x;47,0=1;46,0=1`. Press `>` to wrap to the
+   original, then `>` to close the approach. One price rises to 91. The
+   other walk changes but still costs 136. Step forward to close the goal,
+   reopen it and finally restore the approach.
 
 Space plays the walks together. They are independent routes, not a schedule.
-Both previews rebuild on each run and accept up to 64 Agents on grids of at
-most 16,384 cells. For `split`, supply 1–32 open cells. Duplicate watches
+Each preview starts from the current map. The three shared-goal previews
+accept up to 64 Agents on grids of at most 16,384 cells. For `split`,
+supply 1–32 open cells. Duplicate watches
 count once and the depot never counts. One failed order refuses the whole
-split. `field` reports each Agent's result separately.
+split. `field` and `repair` report each Agent's result separately.
 
-For JSON, pass the same proposal instead of `--solver`, without `--budget`:
+For JSON, pass the same proposal instead of `--solver`, without `--budget`.
+For `repair`, separate up to 16 batches with `;`.
+`levels[].preview.rounds` starts with the original map and shows the result
+after each cumulative batch. The last batch determines `--strict` success.
 
 ```sh
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
@@ -897,12 +922,14 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
   --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview field
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview 'split 46,0 47,1'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview 'repair 46,0=x;47,0=x;47,0=1;46,0=1'
 ```
 
 Use `--agent <iid>` for one Agent or a comma-separated list for a shared
 destination. Each run starts without saved choices.
 Read `levels[].preview` for the decision and prices as decimal strings.
-Both shared previews return `goal` and `routes` on success. Load Split also
+`field` and `split` return `goal` and `routes` on success. Load Split also
 reports `monitors` with individual loads, `peak` and the supporting `cut`.
 Yen returns `requested` and `alternatives` with one-based `rank`, `price`
 and a `walk` from the Agent in `N`, `E`, `S`, `W` steps (`-` to stay put).

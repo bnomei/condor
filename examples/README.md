@@ -14,6 +14,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [route_pins.rs](route_pins.rs): keep player choices around two towers or explain why they conflict
 - [toll_windows.rs](toll_windows.rs): reprice a ferry and find a courier who needs new orders
 - [canonical_astar_field.rs](canonical_astar_field.rs): match A* walks to a shared goal before and after a toll change
+- [repairable_astar_field.rs](repairable_astar_field.rs): repair a patrol's walk after a gate discount changes the route at equal cost
 - [load_split.rs](load_split.rs): spread seven orders over three crossings without increasing any fare
 - **any_angle_pathfinding.rs** — any-angle grid search
 - **polygonal_pathfinding.rs** and **fixed_source_polygonal.rs** — exact and repeated polygonal queries
@@ -41,6 +42,7 @@ cargo run --locked --no-default-features --features grid --example route_preview
 cargo run --locked --no-default-features --features grid --example route_pins
 cargo run --locked --no-default-features --features grid --example toll_windows
 cargo run --locked --no-default-features --features grid --example canonical_astar_field
+cargo run --locked --no-default-features --features grid --example repairable_astar_field
 cargo run --locked --no-default-features --features grid --example load_split
 ```
 

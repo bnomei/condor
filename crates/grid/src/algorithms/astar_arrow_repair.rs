@@ -1,20 +1,9 @@
-//! Private candidate: eager repair of a canonical A* field.
+//! Eager repair of a canonical A* field.
 //!
 //! Local edits can cost less to repair than to rebuild for many starts sharing
 //! one goal. Own the tolls and finish each batch before read-only queries.
 //! Reconsider routes even at unchanged prices: a new tie winner can change
 //! steps farther back. Rebuild when damage spreads too far.
-//!
-//! Match fresh uncapped four-way A* on steps, cost, misses (including overflow)
-//! and endpoint errors, not visits or budgets. The fixed goal must be in bounds
-//! but can close and reopen. While closed, queries reject invalid starts first,
-//! then report an invalid goal. Moving the goal requires a new field.
-//!
-//! Next: replay captured requests and edits on target hardware. Require parity
-//! after every batch (`just test-grid-lib astar_arrow_repair`, family
-//! `just test-fast grid_preprocessing`). Promote only for repeatable wins over
-//! fresh A* and rebuilt `astar_arrows` including setup, fallback and output,
-//! within frame and peak memory limits.
 
 use std::{
     cmp::Reverse,
@@ -26,7 +15,12 @@ use std::{
 use super::jps_cardinal::manhattan_distance;
 use crate::{Cell, Grid, GridEditError, GridSearchError, Path, Point};
 
-pub(super) struct ArrowRepair {
+/// An owned snapshot of uncapped four-way [`crate::AStar`] walks to one fixed goal.
+///
+/// Use [`Self::apply`] between groups of starts. Repairs finish before the next
+/// query and may rebuild the whole field. Use [`crate::CanonicalAStarField`] for
+/// a static map, or fresh A* for occasional trips, visits or budgets.
+pub struct RepairableAStarField {
     height: usize,
     // Every nontrivial path pays the goal exactly once. The tables count it as
     // one, so a goal reprice never changes a comparison. Zero while blocked.
@@ -54,10 +48,10 @@ macro_rules! each {
     };
 }
 
-impl ArrowRepair {
-    pub const CANDIDATE_ID: &str = "replanning-grid/canonical-astar-repair";
-
-    pub(super) fn new(grid: &Grid, goal: Point) -> Result<Self, GridSearchError> {
+impl RepairableAStarField {
+    /// Copies the map. The goal may be closed but must be in bounds.
+    /// Build a new field to move it. Later edits to `grid` have no effect here.
+    pub fn new(grid: &Grid, goal: Point) -> Result<Self, GridSearchError> {
         let root = grid
             .index_of(goal)
             .ok_or(GridSearchError::InvalidGoal { point: goal })?;
@@ -84,16 +78,19 @@ impl ArrowRepair {
         })
     }
 
-    pub(super) fn query(&self, start: Point) -> Result<Option<Path>, GridSearchError> {
+    /// Returns the same ordered steps and price as fresh uncapped [`crate::AStar`].
+    /// The start is free. A total of `usize::MAX` is valid; higher prices and
+    /// disconnection give `Ok(None)`. A blocked or out-of-bounds start gives
+    /// [`GridSearchError::InvalidStart`] even if the goal is closed. Otherwise
+    /// a closed goal gives [`GridSearchError::InvalidGoal`].
+    pub fn query(&self, start: Point) -> Result<Option<Path>, GridSearchError> {
         each!(&self.tables, field => field.query(start, self.goal_toll))
     }
 
-    /// Last write wins. `None` closes; a positive price opens or reprices.
-    /// Reject out-of-bounds edits before changing any cell or cached route.
-    pub(super) fn apply(
-        &mut self,
-        edits: &[(Point, Option<NonZeroUsize>)],
-    ) -> Result<(), GridEditError> {
+    /// Applies one ordered batch. The last write to each cell wins. `None`
+    /// closes a cell; a positive price opens or reprices it, including the goal.
+    /// An out-of-bounds edit rejects the whole batch without changing the field.
+    pub fn apply(&mut self, edits: &[(Point, Option<NonZeroUsize>)]) -> Result<(), GridEditError> {
         let (width, goal) = each!(&self.tables, field => (field.width, field.goal));
         let height = self.height;
         let mut max_toll = 1;
