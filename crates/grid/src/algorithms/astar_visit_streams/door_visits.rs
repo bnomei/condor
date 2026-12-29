@@ -17,30 +17,108 @@ type Cuts = [usize; SOURCES];
 type Word = [usize; SOURCES];
 type Key = (usize, Word);
 
-pub(super) struct DoorVisits {
+/// An owned four-way [`crate::AStar`] trip with one to eight editable doors.
+///
+/// Prepare once for many door configurations. Use [`Self::quote`] for expansion
+/// ranks and budgets, or [`crate::DoorAtlas`] for unlimited walks alone. For a
+/// short session or small caps, fresh A* may cost less than preparing the index.
+pub struct DoorVisits {
     grid: Grid,
     trip: SearchRequest,
     doors: Vec<Point>,
     index: Option<Index>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub(super) enum Invalid {
+/// Invalid input to [`DoorVisits::new`] or [`DoorVisits::edit`].
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum DoorVisitsError {
+    /// An endpoint is blocked or outside the grid.
+    #[error(transparent)]
     Endpoint(GridSearchError),
-    Count,
-    Door(Point),
+    /// The trip needs one to eight doors.
+    #[error("expected one to eight doors")]
+    InvalidDoorCount,
+    /// A door is repeated, outside the grid or at an endpoint.
+    #[error("invalid door at {0:?}")]
+    InvalidDoor(Point),
+    /// An edit did not supply exactly one state per door.
+    #[error("expected one state per door in the original order")]
+    WrongDoorCount,
 }
 
 struct Index {
     sources: Vec<Source>,
-    entries: Vec<Entry>, // one span per source, sorted by (estimate, word)
-    heads: Vec<usize>,   // cell -> its last entry
+    records: Records,
+    source_bits: u32, // zero when links use the exact number of sources as radix
     shared: Shared,
     max_sum: usize,
 }
 
-// Gate arrivals also live outside the sorted streams, so each offer carries
-// its own estimate rather than looking it up by stream position.
+enum Records {
+    Small(Table<u16>),
+    Mixed(Table<u32, u16>),
+    Medium(Table<u32>),
+    Wide(Table<usize>),
+}
+
+struct Table<W, C = W> {
+    entries: Vec<Entry<W, C>>, // one span per source, sorted by (estimate, word)
+    heads: Vec<W>,             // cell -> its last entry
+}
+
+// Only the nominal flood and its records use compact slots. Heap priorities
+// compare (estimate, distance, cell); the small form fits in one integer.
+trait Slot: Copy + Ord + TryFrom<usize> + TryInto<usize> {
+    const NONE: Self;
+    type Priority: Ord;
+    fn priority(self, h: Self, v: Self) -> Self::Priority;
+    fn unpack(key: Self::Priority) -> (Self, usize);
+    fn pack(i: usize) -> Self {
+        Self::try_from(i).ok().unwrap()
+    }
+    fn get(self) -> usize {
+        self.try_into().ok().unwrap()
+    }
+    fn index(self) -> Option<usize> {
+        (self != Self::NONE).then(|| self.get())
+    }
+}
+
+impl Slot for u16 {
+    const NONE: Self = u16::MAX;
+    type Priority = u64;
+    fn priority(self, h: Self, v: Self) -> u64 {
+        (self as u64) << 32 | (h as u64) << 16 | v as u64
+    }
+    fn unpack(key: u64) -> (Self, usize) {
+        ((key >> 32) as u16, key as u16 as usize)
+    }
+}
+
+impl Slot for u32 {
+    const NONE: Self = u32::MAX;
+    type Priority = (u32, u32, u32);
+    fn priority(self, h: Self, v: Self) -> Self::Priority {
+        (self, h, v)
+    }
+    fn unpack((f, _, v): Self::Priority) -> (Self, usize) {
+        (f, v as usize)
+    }
+}
+
+impl Slot for usize {
+    const NONE: Self = UNSEEN;
+    type Priority = (usize, usize, usize);
+    fn priority(self, h: Self, v: Self) -> Self::Priority {
+        (self, h, v)
+    }
+    fn unpack((f, _, v): Self::Priority) -> (Self, usize) {
+        (f, v)
+    }
+}
+
+// Compare offers and combine them with actual gate prices at full width.
 #[derive(Clone, Copy)]
 struct Offer {
     f: usize,
@@ -48,14 +126,54 @@ struct Offer {
     cell: usize,
 }
 
-struct Entry {
-    offer: Offer,
-    link: usize, // the same cell's previous entry
+// A cell and its local estimate can fit in C even when the links and ranks
+// across all sources need a wider W.
+#[derive(Clone, Copy)]
+struct Entry<W, C> {
+    f: C,
+    word: W,
+    cell: C,
+    link: W, // the same cell's previous entry
 }
 
-fn linked(entries: &[Entry], head: usize) -> impl Iterator<Item = usize> {
-    let seen = |i: usize| (i != UNSEEN).then_some(i);
-    std::iter::successors(seen(head), move |&i| seen(entries[i].link))
+impl<W: Slot, C: Slot> Entry<W, C> {
+    fn offer(self) -> Offer {
+        Offer {
+            f: self.f.get(),
+            word: self.word.get(),
+            cell: self.cell.get(),
+        }
+    }
+}
+
+impl<W: Slot, C: Slot> Table<W, C> {
+    fn for_spots(&self, index: &Index, cell: usize, mut visit: impl FnMut(usize, usize, Offer)) {
+        let mut next = self.heads[cell];
+        while let Some(id) = next.index() {
+            let (a, pos) = if index.source_bits == 0 {
+                (id % index.sources.len(), id / index.sources.len())
+            } else {
+                (id & ((1 << index.source_bits) - 1), id >> index.source_bits)
+            };
+            let x = self.entries[index.sources[a].span.start + pos];
+            visit(a, pos, x.offer());
+            next = x.link;
+        }
+    }
+}
+
+impl Records {
+    fn prefix(&self, span: Range<usize>, bound: (usize, usize)) -> usize {
+        fn count<W: Slot, C: Slot>(order: &[Entry<W, C>], bound: (usize, usize)) -> usize {
+            order.partition_point(|x| (x.f.get(), x.word.get()) <= bound)
+        }
+        match self {
+            Self::Small(t) => count(&t.entries[span], bound),
+            Self::Mixed(t) => count(&t.entries[span], bound),
+            Self::Medium(t) => count(&t.entries[span], bound),
+            Self::Wide(t) => count(&t.entries[span], bound),
+        }
+    }
 }
 
 // A cell is missing when another source always makes an equal or better
@@ -63,7 +181,7 @@ fn linked(entries: &[Entry], head: usize) -> impl Iterator<Item = usize> {
 struct Source {
     h: usize,
     seed: usize,
-    arrivals: [Option<Offer>; SOURCES],
+    arrivals: [(usize, usize); SOURCES], // (estimate, rank); rank zero means no leg
     span: Range<usize>,
     shared: Vec<(usize, usize)>, // packed ranks of offers at shared cells
 }
@@ -94,15 +212,15 @@ impl Source {
     }
 
     // At the root the local empty token also sorts before every continuation.
-    fn key(&self, (g, mut word): Key, offer: Offer) -> Key {
-        if offer.f == self.h {
+    fn key(&self, (g, mut word): Key, f: usize, rank: usize) -> Key {
+        if f == self.h {
             let next = word.partition_point(|&rank| rank != 0);
-            word[next] = offer.word;
+            word[next] = rank;
         } else {
             word = [0; SOURCES];
-            word[0] = offer.word;
+            word[0] = rank;
         }
-        (g + offer.f, word)
+        (g + f, word)
     }
 }
 
@@ -121,40 +239,27 @@ struct Block {
 }
 
 struct Lane {
-    source: usize,
+    source: u8,
     first: usize,
     end: usize,  // past the last position
     every: bool, // no cell is missing from this source
-    planes: Range<usize>,
+    offset: usize,
+    bits: u8, // at most one plane per bit in a position
 }
 
 impl Shared {
-    fn build(index: &Index) -> Self {
-        // Visit each cell from its first source, so neighbors in a block come
-        // in about the same order everywhere.
-        let mut cells = Vec::new();
-        for a in 0..index.sources.len() {
-            for x in index.order(a) {
-                let v = x.offer.cell;
-                if index.entries[index.heads[v]].link != UNSEEN {
-                    let mask = index.spots(v).fold(0usize, |mask, (b, _)| mask | 1 << b);
-                    if mask.trailing_zeros() as usize == a {
-                        cells.push((mask, v));
-                    }
-                }
-            }
-        }
-        cells.sort_by_key(|x| x.0);
+    fn build<W: Slot>(index: &Index, cells: &[W]) -> Self {
         let mut shared = Self::default();
         for block in cells.chunks(usize::BITS as usize) {
             let mut spots = [[UNSEEN; usize::BITS as usize]; SOURCES];
             for (i, x) in block.iter().enumerate() {
-                for (a, pos) in index.spots(x.1) {
-                    spots[a][i] = pos;
-                }
+                index.for_spots(x.get(), |a, pos, _| spots[a][i] = pos);
             }
             shared.push(&spots, block.len());
         }
+        shared.blocks.shrink_to_fit();
+        shared.lanes.shrink_to_fit();
+        shared.planes.shrink_to_fit();
         shared
     }
 
@@ -168,8 +273,13 @@ impl Shared {
             let first = *spots.iter().min().unwrap();
             // A missing cell gets a position past the last.
             let end = last + 1;
-            let bits = (usize::BITS - (end - first).leading_zeros()) as usize;
-            let planes = self.planes.len();
+            // A consecutive run already has the block's order.
+            let bits = if spots.iter().copied().eq(first..end) {
+                0
+            } else {
+                (usize::BITS - (end - first).leading_zeros()) as u8
+            };
+            let offset = self.planes.len();
             self.planes.extend((0..bits).map(|bit| {
                 let spots = spots.iter().enumerate();
                 spots.fold(0, |plane, (i, &pos)| {
@@ -177,11 +287,12 @@ impl Shared {
                 })
             }));
             self.lanes.push(Lane {
-                source,
+                source: source as u8,
                 first,
                 end,
                 every: !spots.contains(&UNSEEN),
-                planes: planes..planes + bits,
+                offset,
+                bits,
             });
         }
         self.blocks.push(Block {
@@ -194,13 +305,13 @@ impl Shared {
     fn varies(&self, block: &Block, lo: &Cuts, hi: &Cuts) -> bool {
         self.lanes[block.lanes.clone()]
             .iter()
-            .any(|x| lo[x.source] < x.end && hi[x.source] > x.first)
+            .any(|x| lo[x.source as usize] < x.end && hi[x.source as usize] > x.first)
     }
 
     fn count(&self, block: &Block, cuts: &Cuts) -> usize {
         let mut union = 0;
         for lane in &self.lanes[block.lanes.clone()] {
-            let end = cuts[lane.source].min(lane.end);
+            let end = cuts[lane.source as usize].min(lane.end);
             if end <= lane.first {
                 continue;
             }
@@ -208,10 +319,16 @@ impl Shared {
                 return block.cells;
             }
             let end = end - lane.first;
+            if lane.bits == 0 {
+                // A full run would have returned above.
+                union |= (1 << end) - 1;
+                continue;
+            }
             // pos < end in parallel, low bits first. A differing higher
             // bit overrides the accumulated comparison.
             let mut lt = 0;
-            for (bit, &plane) in self.planes[lane.planes.clone()].iter().enumerate() {
+            let planes = &self.planes[lane.offset..lane.offset + lane.bits as usize];
+            for (bit, &plane) in planes.iter().enumerate() {
                 if end >> bit & 1 == 0 {
                     lt &= !plane;
                 } else {
@@ -229,25 +346,24 @@ impl Shared {
 // 1.5% of the rest on random boards and saved no time.
 const DEPTH: usize = 1;
 
-struct Floor<'a> {
-    grid: &'a Grid,
+struct Floor<'a, W, C> {
+    width: usize,
+    costs: Vec<W>, // nominal unit gates, zero for walls
     roots: &'a [usize],
-    away: Vec<usize>,    // Manhattan distance to the goal
-    origins: Vec<usize>, // cells by (distance, index), the order of ties
-    places: Vec<usize>,  // and back
-    best: Vec<usize>,
+    away: Vec<C>, // Manhattan distance to the goal
+    best: Vec<W>,
     // Every settled offer, including gates and dropped ones. The first entry
     // with a given word names it, and its parent is the word one step shorter.
-    entries: Vec<Entry>,
-    parents: Vec<usize>,
-    heads: Vec<usize>,               // cell -> its last entry
+    entries: Vec<Entry<W, C>>,
+    parents: Vec<W>,
+    heads: Vec<W>,                   // cell -> its last entry
     fields: [Range<usize>; SOURCES], // the current entries of each source
-    dropped: [Vec<usize>; SOURCES],
+    dropped: [Vec<W>; SOURCES],
     legs: [[Option<Offer>; SOURCES]; SOURCES], // useful arrivals, by gate reached
     near: Cuts,                                // least possible price of each gate
 }
 
-impl Floor<'_> {
+impl<W: Slot, C: Slot> Floor<'_, W, C> {
     // The goal keeps its real price and never expands. Other gates are
     // nominal unit leaves. Neither the source nor the start is reentered.
     fn flood(&mut self, source: usize, all: bool) {
@@ -258,41 +374,49 @@ impl Floor<'_> {
         for legs in &mut self.legs {
             legs[source] = None;
         }
-        let mut f = self.away[root];
+        let mut f = self.away[root].get();
         // Nothing improves on zero, so neither is entered again.
-        self.best[self.roots[0]] = 0;
-        self.best[root] = 0;
+        self.best[self.roots[0]] = W::pack(0);
+        self.best[root] = W::pack(0);
         // Goalward unit steps settle at once, depth first in cell order.
         // Only increases go through the heap, where they begin a new word.
-        let mut run = vec![(root, UNSEEN)];
-        let mut heap = BinaryHeap::new();
+        let mut run = vec![(C::pack(root), W::NONE)];
+        let mut heap = BinaryHeap::<Reverse<C::Priority>>::new();
         loop {
-            let (cell, parent) = if let Some(next) = run.pop() {
-                next
-            } else if let Some(Reverse((next, place))) = heap.pop() {
-                let cell = self.origins[place];
-                if next != self.best[cell] {
+            let (cell, parent) = if let Some((v, parent)) = run.pop() {
+                (v.get(), parent)
+            } else if let Some(Reverse(key)) = heap.pop() {
+                let (next, cell) = C::unpack(key);
+                if next.get() != self.best[cell].get() {
                     continue;
                 }
-                f = next;
-                (cell, UNSEEN)
+                f = next.get();
+                (cell, W::NONE)
             } else {
                 break;
             };
             let i = self.entries.len();
             let word = self.word(cell, parent).unwrap_or(i);
             let offer = Offer { f, word, cell };
-            let link = std::mem::replace(&mut self.heads[cell], i);
+            let link = std::mem::replace(&mut self.heads[cell], W::pack(i));
             if i == self.entries.capacity() {
-                // Doubling would waste a board or more on many gates.
-                self.entries.reserve_exact(self.away.len() / 2 + 1);
-                self.parents.reserve_exact(self.away.len() / 2 + 1);
+                // Start small for isolated starts. Grow to quarter-board
+                // boundaries once the reachable area is large enough.
+                let chunk = self.away.len() / 4 + 1;
+                let grow = i.max(64).min(chunk - i % chunk);
+                self.entries.reserve_exact(grow);
+                self.parents.reserve_exact(grow);
             }
-            self.entries.push(Entry { offer, link });
+            self.entries.push(Entry {
+                f: C::pack(f),
+                word: W::pack(word),
+                cell: C::pack(cell),
+                link,
+            });
             self.parents.push(parent);
             if cell != root {
-                if !all && link != UNSEEN && self.beaten(source, offer) {
-                    self.dropped[source].push(i);
+                if !all && link != W::NONE && self.beaten(source, offer) {
+                    self.dropped[source].push(W::pack(i));
                     continue;
                 }
                 if let Some(gate) = self.roots.iter().position(|&v| v == cell) {
@@ -300,52 +424,63 @@ impl Floor<'_> {
                     continue;
                 }
             }
-            let h = self.away[cell];
+            let h = self.away[cell].get();
             if h == 0 {
                 continue;
             }
             let tail = run.len();
-            let costs = self.grid.traversal_costs();
-            self.grid
-                .for_each_neighbor4(self.grid.point_from_index(cell), |_, v| {
-                    // The start and source are excluded from the cost bound.
-                    if self.best[v] == 0 {
-                        return;
+            let mut visit = |v: usize| {
+                let cost = self.costs[v].get();
+                if cost == 0 || self.best[v].get() == 0 {
+                    return;
+                }
+                let next = f - h + cost + self.away[v].get();
+                if next < self.best[v].get() {
+                    self.best[v] = W::pack(next);
+                    if next == f {
+                        run.push((C::pack(v), W::pack(word)));
+                    } else {
+                        heap.push(Reverse(C::pack(next).priority(self.away[v], C::pack(v))));
                     }
-                    let next = f - h + costs[v] + self.away[v];
-                    if next < self.best[v] {
-                        self.best[v] = next;
-                        if next == f {
-                            run.push((v, word));
-                        } else {
-                            heap.push(Reverse((next, self.places[v])));
-                        }
-                    }
-                });
+                }
+            };
+            let x = cell % self.width;
+            if x > 0 {
+                visit(cell - 1);
+            }
+            if x + 1 < self.width {
+                visit(cell + 1);
+            }
+            if cell >= self.width {
+                visit(cell - self.width);
+            }
+            if cell + self.width < self.costs.len() {
+                visit(cell + self.width);
+            }
             if run.len() == tail + 2 && run[tail].0 < run[tail + 1].0 {
                 run.swap(tail, tail + 1);
             }
         }
-        self.best[self.roots[0]] = UNSEEN;
+        self.best[self.roots[0]] = W::NONE;
         for x in &self.entries[base..] {
-            self.best[x.offer.cell] = UNSEEN;
+            self.best[x.cell.get()] = W::NONE;
         }
         self.fields[source] = base..self.entries.len();
     }
 
     fn at(&self, cell: usize) -> impl Iterator<Item = usize> {
-        linked(&self.entries, self.heads[cell])
+        std::iter::successors(self.heads[cell].index(), |&i| self.entries[i].link.index())
     }
 
     fn find(&self, source: usize, cell: usize) -> Option<Offer> {
         let i = self.at(cell).find(|i| self.fields[source].contains(i))?;
-        Some(self.entries[i].offer)
+        Some(self.entries[i].offer())
     }
 
     // The word ending at a cell after this parent, or starting there.
-    fn word(&self, cell: usize, parent: usize) -> Option<usize> {
+    fn word(&self, cell: usize, parent: W) -> Option<usize> {
         self.at(cell)
-            .find(|&i| self.entries[i].offer.word == i && self.parents[i] == parent)
+            .find(|&i| self.entries[i].word.get() == i && self.parents[i] == parent)
     }
 
     // Can this offer never be the only winner? However the search reached the
@@ -353,7 +488,7 @@ impl Floor<'_> {
     // dearer gate only adds to its own offers. The earlier gate has a lower
     // price, so of equal winners the one with the least gate price survives.
     fn beaten(&self, source: usize, offer: Offer) -> bool {
-        let h = self.away[self.roots[source]];
+        let h = self.away[self.roots[source]].get();
         if let Some(start) = self.find(0, offer.cell)
             && self.near[source].saturating_add(offer.f - h) > start.f
         {
@@ -386,7 +521,7 @@ impl Floor<'_> {
                 {
                     return true;
                 }
-                let h = self.away[self.roots[a]];
+                let h = self.away[self.roots[a]].get();
                 a != 0
                     && depth != 0
                     && self.behind(
@@ -402,35 +537,37 @@ impl Floor<'_> {
 
     // Preorder of two words: by origin, then the first differing cell.
     fn before(&self, a: usize, b: usize) -> bool {
-        let cell = |i: usize| self.entries[i].offer.cell;
-        let h = |i: usize| self.away[cell(i)];
-        let up = |i: usize| self.parents[i];
+        let cell = |i: usize| self.entries[i].cell.get();
+        let (ha, hb) = (self.away[cell(a)].get(), self.away[cell(b)].get());
         let (mut x, mut y) = (a, b);
-        while h(x) < h(y) {
-            x = up(x);
-            if x == UNSEEN {
+        // Each edge within a word reduces h by one. Climb to equal h
+        // without chasing the cell and distance arrays at every step.
+        for _ in ha..hb {
+            let Some(up) = self.parents[x].index() else {
                 return true; // its origin is nearer
-            }
+            };
+            x = up;
         }
-        while h(y) < h(x) {
-            y = up(y);
-            if y == UNSEEN {
+        for _ in hb..ha {
+            let Some(up) = self.parents[y].index() else {
                 return false;
-            }
+            };
+            y = up;
         }
         if x == y {
-            return h(a) > h(b);
+            return ha > hb;
         }
-        while up(x) != up(y) {
-            (x, y) = (up(x), up(y));
-            if x == UNSEEN || y == UNSEEN {
-                return x == UNSEEN;
+        while self.parents[x] != self.parents[y] {
+            match (self.parents[x].index(), self.parents[y].index()) {
+                (Some(u), Some(v)) => (x, y) = (u, v),
+                (None, _) => return true,
+                (_, None) => return false,
             }
         }
         cell(x) < cell(y)
     }
 
-    fn settle(&mut self) {
+    fn settle(&mut self) -> Option<()> {
         self.near[0] = 0;
         let mut again = 0usize;
         let mut floods = [0; SOURCES];
@@ -440,8 +577,13 @@ impl Floor<'_> {
                 .filter(|&i| again >> i & 1 != 0 || (floods[i] == 0 && self.near[i] != UNSEEN))
                 .min_by_key(|&i| self.near[i]);
             let Some(a) = next else {
-                break;
+                return Some(());
             };
+            // A flood adds at most one entry per cell. If a repeat flood
+            // could exhaust the link space, start over with wider slots.
+            if self.entries.len() + self.away.len() > W::NONE.get() {
+                return None;
+            }
             again &= !(1 << a);
             floods[a] += 1;
             let known = self.legs;
@@ -451,7 +593,7 @@ impl Floor<'_> {
             let mut stale = floods[a] > 1;
             for (b, legs) in self.legs.iter().enumerate() {
                 if let Some(leg) = legs[a] {
-                    let price = self.near[a].saturating_add(leg.f - self.away[self.roots[b]]);
+                    let price = self.near[a].saturating_add(leg.f - self.away[self.roots[b]].get());
                     self.near[b] = self.near[b].min(price);
                     stale |= floods[b] != 0 && known[b][a].is_none();
                 }
@@ -462,7 +604,7 @@ impl Floor<'_> {
             for i in 1..self.roots.len() {
                 if !self.dropped[i]
                     .iter()
-                    .all(|&x| self.beaten(i, self.entries[x].offer))
+                    .all(|&x| self.beaten(i, self.entries[x.get()].offer()))
                 {
                     again |= 1 << i;
                 }
@@ -470,42 +612,57 @@ impl Floor<'_> {
         }
     }
 
-    // Preorder ranks from one, by the entry naming each word. Parents come
-    // before children, and a word has at most two one step closer to the goal.
-    fn ranks(&mut self) -> Vec<usize> {
-        let m = self.entries.len();
-        let cell = |i: usize| self.entries[i].offer.cell;
-        let mut ranks = vec![1; m]; // subtree sizes at first
-        let mut child = vec![UNSEEN; m];
-        let mut after = vec![1; m]; // distance from the parent's rank
-        for i in (0..m).rev().filter(|&i| self.entries[i].offer.word == i) {
-            let up = self.parents[i];
-            if up == UNSEEN {
-                self.best[self.places[cell(i)]] = i;
+    // Parents precede children. Once a word has been attached to its parent,
+    // the old cell link and parent slot can hold its two goalward children.
+    fn rank(&mut self) {
+        for i in 0..self.entries.len() {
+            let x = self.entries[i].offer();
+            if x.word != i {
                 continue;
             }
-            ranks[up] += ranks[i];
-            let twin = std::mem::replace(&mut child[up], i);
-            if twin != UNSEEN {
-                let (a, b) = if cell(i) < cell(twin) {
-                    (i, twin)
-                } else {
-                    (twin, i)
-                };
-                after[b] += ranks[a];
+            self.entries[i].link = W::NONE;
+            let Some(up) = std::mem::replace(&mut self.parents[i], W::NONE).index() else {
+                self.best[x.cell] = W::pack(i);
+                continue;
+            };
+            let first = self.entries[up].link;
+            if first == W::NONE || x.cell < self.entries[first.get()].cell.get() {
+                self.entries[up].link = W::pack(i);
+                self.parents[up] = first;
+            } else {
+                self.parents[up] = W::pack(i);
             }
         }
+        // Bucket the roots by h in reverse cell order. The dead price and
+        // cell-head buffers hold bucket heads and links until traversal.
+        let buckets = &mut self.costs;
+        buckets.fill(W::NONE);
+        for (v, &i) in self.best.iter().enumerate().rev() {
+            if i != W::NONE {
+                self.heads[v] = std::mem::replace(&mut buckets[self.away[v].get()], i);
+            }
+        }
+        // Visit children in cell order. Once popped, the second child slot
+        // is free to hold this word's one-based rank.
+        let stack = &mut self.best;
+        stack.clear();
         let mut next = 1;
-        for &i in self.best.iter().filter(|&&i| i != UNSEEN) {
-            next += std::mem::replace(&mut ranks[i], next);
-        }
-        for i in 0..m {
-            let up = self.parents[i];
-            if up != UNSEEN && self.entries[i].offer.word == i {
-                ranks[i] = ranks[up] + after[i];
+        for mut root in buckets.iter().copied() {
+            while let Some(r) = root.index() {
+                stack.push(root);
+                root = self.heads[self.entries[r].cell.get()];
+                while let Some(i) = stack.pop() {
+                    let i = i.get();
+                    for child in [self.parents[i], self.entries[i].link] {
+                        if child != W::NONE {
+                            stack.push(child);
+                        }
+                    }
+                    self.parents[i] = W::pack(next);
+                    next += 1;
+                }
             }
         }
-        ranks
     }
 }
 
@@ -529,114 +686,143 @@ impl Index {
             fixed -= grid.traversal_cost_at_index(v).unwrap_or(0) as u128;
         }
         let max_sum = (usize::MAX - n).checked_sub(usize::try_from(2 * fixed).ok()?)?;
-        let mut open = grid.clone();
-        for &p in doors {
-            open.set_cell(p, Cell::Open).unwrap();
-            open.set_traversal_cost(p, 1).unwrap();
+        // A simple local leg pays at most one unit gate plus fixed and h < n.
+        // Size for one flood per source. Settle checks for extra floods.
+        let local = fixed + n as u128;
+        let links = n as u128 * roots.len() as u128;
+        if local < u16::MAX as u128 {
+            if links < u16::MAX as u128
+                && let Some(index) = Self::prepare(grid, trip, &roots, max_sum, Records::Small)
+            {
+                return Some(index);
+            }
+            return Self::prepare(grid, trip, &roots, max_sum, Records::Mixed);
         }
+        if local.max(links) < u32::MAX as u128
+            && let Some(index) = Self::prepare(grid, trip, &roots, max_sum, Records::Medium)
+        {
+            return Some(index);
+        }
+        Self::prepare(grid, trip, &roots, max_sum, Records::Wide)
+    }
+
+    fn prepare<W: Slot, C: Slot>(
+        grid: &Grid,
+        trip: SearchRequest,
+        roots: &[usize],
+        max_sum: usize,
+        wrap: fn(Table<W, C>) -> Records,
+    ) -> Option<Self> {
+        let n = grid.cell_count();
         let away: Vec<_> = (0..n)
-            .map(|v| manhattan_distance(grid.point_from_index(v), trip.goal))
+            .map(|v| C::pack(manhattan_distance(grid.point_from_index(v), trip.goal)))
             .collect();
-        let mut slots = vec![0; grid.width() + grid.height()];
-        for &h in &away {
-            slots[h + 1] += 1;
+        // Initial door prices and the free start toll can exceed W. Only
+        // read fixed costs, leaving the session's connectivity index alone.
+        let mut costs = vec![W::pack(0); n];
+        for &v in roots {
+            costs[v] = W::pack(1);
         }
-        for h in 1..slots.len() {
-            slots[h] += slots[h - 1];
+        for (v, cost) in costs.iter_mut().enumerate() {
+            if cost.get() == 0
+                && let Some(price) = grid.traversal_cost_at_index(v)
+            {
+                *cost = W::pack(price);
+            }
         }
-        let mut origins = vec![0; n];
-        let places: Vec<_> = away
-            .iter()
-            .enumerate()
-            .map(|(v, &h)| {
-                let place = slots[h];
-                slots[h] += 1;
-                origins[place] = v;
-                place
-            })
-            .collect();
         let mut floor = Floor {
-            grid: &open,
-            roots: &roots,
+            width: grid.width(),
+            costs,
+            roots,
             away,
-            origins,
-            places,
-            best: vec![UNSEEN; n],
-            entries: Vec::with_capacity(n),
-            parents: Vec::with_capacity(n),
-            heads: vec![UNSEEN; n],
+            best: vec![W::NONE; n],
+            entries: Vec::new(),
+            parents: Vec::new(),
+            heads: vec![W::NONE; n],
             fields: Default::default(),
             dropped: Default::default(),
             legs: [[None; SOURCES]; SOURCES],
             near: [UNSEEN; SOURCES],
         };
-        floor.settle();
-        let ranks = floor.ranks();
+        floor.settle()?;
+        floor.rank();
         let Floor {
             away,
             mut entries,
+            parents: ranks,
             mut heads,
             fields,
             dropped,
             ..
         } = floor;
-        heads.fill(UNSEEN);
+        drop((floor.best, floor.costs));
+        heads.fill(W::NONE);
         // Compact in place, in flooding order. Later floods replace earlier.
         let mut sources: Vec<_> = roots
             .iter()
             .map(|&root| Source {
-                h: away[root],
+                h: away[root].get(),
                 seed: 0,
-                arrivals: [None; SOURCES],
+                arrivals: [(0, 0); SOURCES],
                 span: 0..0,
                 shared: Vec::new(),
             })
             .collect();
         let mut turns: Vec<_> = (0..roots.len()).collect();
         turns.sort_unstable_by_key(|&a| fields[a].start);
+        // Pack the source into each link. Prefer shifts to division when
+        // padding the source count still leaves room for every position.
+        let padded = roots.len().next_power_of_two();
+        let (stride, source_bits) = if fields.iter().all(|s| s.len() <= W::NONE.get() / padded) {
+            (padded, padded.trailing_zeros())
+        } else {
+            (roots.len(), 0)
+        };
+        let mut masks = vec![0u16; n];
         let mut end = 0;
         for a in turns {
             let base = end;
             let mut dropped = dropped[a].iter().peekable();
             for i in fields[a].clone() {
-                let mut x = entries[i].offer;
-                x.word = ranks[x.word];
-                if dropped.next_if(|&&d| d == i).is_some() {
+                if dropped.next_if(|&&d| d.get() == i).is_some() {
                     continue;
                 }
-                if x.cell == roots[a] {
-                    sources[a].seed = x.word;
-                } else if let Some(b) = roots.iter().position(|&v| v == x.cell) {
-                    sources[a].arrivals[b] = Some(x);
+                let mut x = entries[i];
+                x.word = ranks[x.word.get()];
+                if x.cell.get() == roots[a] {
+                    sources[a].seed = x.word.get();
+                } else if let Some(b) = roots.iter().position(|&v| v == x.cell.get()) {
+                    sources[a].arrivals[b] = (x.f.get(), x.word.get());
                     continue; // a leaf, never an ordinary offer
                 }
-                let link = std::mem::replace(&mut heads[x.cell], end);
-                entries[end] = Entry { offer: x, link };
+                let id = (end - base) * stride + a;
+                masks[x.cell.get()] |= 1 << a;
+                x.link = std::mem::replace(&mut heads[x.cell.get()], W::pack(id));
+                entries[end] = x;
                 end += 1;
             }
             sources[a].span = base..end;
         }
+        drop((ranks, away, dropped));
         entries.truncate(end);
         entries.shrink_to_fit();
-        let mut index = Self {
-            sources,
-            entries,
-            heads,
-            shared: Shared::default(),
-            max_sum,
-        };
         let bits = usize::BITS as usize;
-        for a in 0..roots.len() {
-            let base = index.sources[a].span.start;
-            let order = index.order(a);
+        let mut cells = Vec::new();
+        for (a, source) in sources.iter_mut().enumerate() {
+            let order = &entries[source.span.clone()];
             let mut shared = Vec::with_capacity(order.len() / bits + 1);
             let mut before = 0;
-            for (i, block) in order.chunks(bits).enumerate() {
+            for block in order.chunks(bits) {
                 let mut word = 0usize;
                 for (j, x) in block.iter().enumerate() {
-                    let alone =
-                        x.link == UNSEEN && index.heads[x.offer.cell] == base + i * bits + j;
-                    word |= usize::from(!alone) << j;
+                    let mask = masks[x.cell.get()];
+                    if !mask.is_power_of_two() {
+                        word |= 1 << j;
+                        // Use the first source's order within each group.
+                        if mask.trailing_zeros() as usize == a {
+                            cells.push(x.cell);
+                        }
+                    }
                 }
                 shared.push((before, word));
                 before += word.count_ones() as usize;
@@ -644,23 +830,39 @@ impl Index {
             if order.len().is_multiple_of(bits) {
                 shared.push((before, 0));
             }
-            index.sources[a].shared = shared;
+            source.shared = shared;
         }
-        index.shared = Shared::build(&index);
+        cells.sort_by_key(|v| masks[v.get()]);
+        drop(masks);
+        let mut index = Self {
+            sources,
+            records: wrap(Table { entries, heads }),
+            source_bits,
+            shared: Shared::default(),
+            max_sum,
+        };
+        index.shared = Shared::build(&index, &cells);
         Some(index)
     }
 
-    fn order(&self, source: usize) -> &[Entry] {
-        &self.entries[self.sources[source].span.clone()]
+    fn offer(&self, source: usize, pos: usize) -> Offer {
+        let i = self.sources[source].span.start + pos;
+        match &self.records {
+            Records::Small(t) => t.entries[i].offer(),
+            Records::Mixed(t) => t.entries[i].offer(),
+            Records::Medium(t) => t.entries[i].offer(),
+            Records::Wide(t) => t.entries[i].offer(),
+        }
     }
 
     // Sources with an offer at a cell, with its position in their order.
-    fn spots(&self, cell: usize) -> impl Iterator<Item = (usize, usize)> {
-        linked(&self.entries, self.heads[cell]).map(|i| {
-            let mut spans = self.sources.iter().map(|s| &s.span);
-            let a = spans.position(|s| s.contains(&i)).unwrap();
-            (a, i - self.sources[a].span.start)
-        })
+    fn for_spots(&self, cell: usize, visit: impl FnMut(usize, usize, Offer)) {
+        match &self.records {
+            Records::Small(t) => t.for_spots(self, cell, visit),
+            Records::Mixed(t) => t.for_spots(self, cell, visit),
+            Records::Medium(t) => t.for_spots(self, cell, visit),
+            Records::Wide(t) => t.for_spots(self, cell, visit),
+        }
     }
 
     // Dense Dijkstra on terminal legs. Equal prices compare the entire
@@ -679,14 +881,12 @@ impl Index {
             settled[a] = true;
             let source = &self.sources[a];
             for (b, &price) in prices.iter().enumerate().skip(1) {
-                if settled[b] || price == 0 {
+                let (f, rank) = source.arrivals[b];
+                if settled[b] || price == 0 || rank == 0 {
                     continue;
                 }
-                let Some(leg) = source.arrivals[b] else {
-                    continue;
-                };
                 let dest = &self.sources[b];
-                let (f, mut word) = source.key(labels[a], leg);
+                let (f, mut word) = source.key(labels[a], f, rank);
                 if price != 1 {
                     word = [0; SOURCES];
                     word[0] = dest.seed;
@@ -712,30 +912,36 @@ impl Index {
     }
 }
 
-pub(super) struct Preview<'a> {
+/// An exact forecast of live A* expansions on the current [`DoorVisits`] grid.
+/// Borrows the session, so a later edit cannot invalidate the forecast.
+pub struct DoorVisitQuote<'a> {
     session: &'a DoorVisits,
     index: &'a Index,
     labels: [Key; SOURCES],
     ends: Cuts,
-    pub(super) visits: usize,
-    pub(super) cost: Option<usize>,
+    visits: usize,
+    cost: Option<usize>,
 }
 
 impl DoorVisits {
-    pub(super) fn new(
+    /// Fixes the trip, taking the initial door states from `grid`. Endpoints
+    /// must be open. Supply one to eight distinct in-bounds doors away from
+    /// both endpoints. Changing this list, the trip or other cells requires
+    /// a new session.
+    pub fn new(
         grid: Grid,
         start: Point,
         goal: Point,
         doors: &[Point],
-    ) -> Result<Self, Invalid> {
+    ) -> Result<Self, DoorVisitsError> {
         let trip = SearchRequest::new(start, goal);
-        search::validate_request(&grid, trip).map_err(Invalid::Endpoint)?;
+        search::validate_request(&grid, trip).map_err(DoorVisitsError::Endpoint)?;
         if doors.is_empty() || doors.len() >= SOURCES {
-            return Err(Invalid::Count);
+            return Err(DoorVisitsError::InvalidDoorCount);
         }
         for (i, &p) in doors.iter().enumerate() {
             if !grid.contains(p) || p == start || p == goal || doors[..i].contains(&p) {
-                return Err(Invalid::Door(p));
+                return Err(DoorVisitsError::InvalidDoor(p));
             }
         }
         let index = Index::build(&grid, trip, doors);
@@ -747,15 +953,16 @@ impl DoorVisits {
         })
     }
 
-    pub(super) fn grid(&self) -> &Grid {
+    /// The current grid, including all successful edits, for a fallback search.
+    pub fn grid(&self) -> &Grid {
         &self.grid
     }
 
-    /// A complete vector, in designation order. Reject a bad arity before
-    /// mutating the grid (including its optional connectivity shortcut).
-    pub(super) fn edit(&mut self, prices: &[Option<NonZeroUsize>]) -> Result<(), Invalid> {
+    /// Replaces all door states in the original order. `None` closes a door;
+    /// a positive price opens or reprices it. A wrong length changes nothing.
+    pub fn edit(&mut self, prices: &[Option<NonZeroUsize>]) -> Result<(), DoorVisitsError> {
         if prices.len() != self.doors.len() {
-            return Err(Invalid::Count);
+            return Err(DoorVisitsError::WrongDoorCount);
         }
         for (&p, &price) in self.doors.iter().zip(prices) {
             if let Some(price) = price {
@@ -768,10 +975,13 @@ impl DoorVisits {
         Ok(())
     }
 
-    /// None is a refusal. A quoted cost of None is a proven disconnection.
-    pub(super) fn quote(&self) -> Option<Preview<'_>> {
+    /// Quotes the current trip, or declines if conservative arithmetic bounds
+    /// fail. On `None`, run [`crate::AStar`] on [`Self::grid`] with the same
+    /// trip and requested cap. Only a returned quote with no cost establishes
+    /// disconnection. Large fixed tolls can prevent quotes for the whole session.
+    pub fn quote(&self) -> Option<DoorVisitQuote<'_>> {
         let index = self.index.as_ref()?;
-        let mut q = Preview {
+        let mut q = DoorVisitQuote {
             session: self,
             index,
             labels: [(0, [0; SOURCES]); SOURCES],
@@ -789,7 +999,7 @@ impl DoorVisits {
         q.labels = index.labels(&prices[..index.sources.len()])?;
         for i in 0..index.sources.len() {
             if q.labels[i].0 != UNSEEN {
-                q.ends[i] = index.order(i).len();
+                q.ends[i] = index.sources[i].span.len();
             }
         }
         if let Some((a, x)) = q.physical(self.grid.index_of(self.trip.goal).unwrap()) {
@@ -802,9 +1012,20 @@ impl DoorVisits {
     }
 }
 
-impl Preview<'_> {
+impl DoorVisitQuote<'_> {
+    /// Live expansions through the goal or the end of uncapped search. An
+    /// indexed grid can prove disconnection with zero visits.
+    pub fn visits(&self) -> usize {
+        self.visits
+    }
+
+    /// Uncapped price, or `None` if the endpoints are disconnected.
+    pub fn cost(&self) -> Option<usize> {
+        self.cost
+    }
+
     fn key(&self, a: usize, x: Offer) -> Key {
-        self.index.sources[a].key(self.labels[a], x)
+        self.index.sources[a].key(self.labels[a], x.f, x.word)
     }
 
     // Most prices differ, so build words only for ties.
@@ -815,11 +1036,13 @@ impl Preview<'_> {
 
     // The winning source and offer at a cell.
     fn physical(&self, v: usize) -> Option<(usize, Offer)> {
-        self.index
-            .spots(v)
-            .filter(|&(a, pos)| pos < self.ends[a])
-            .map(|(a, pos)| (a, self.index.order(a)[pos].offer))
-            .reduce(|x, y| if self.earlier(y, x) { y } else { x })
+        let mut best = None;
+        self.index.for_spots(v, |a, pos, x| {
+            if pos < self.ends[a] && best.is_none_or(|old| self.earlier((a, x), old)) {
+                best = Some((a, x));
+            }
+        });
+        best
     }
 
     fn prefixes(&self, key: &Key, lo: &Cuts, hi: &Cuts) -> Cuts {
@@ -827,20 +1050,23 @@ impl Preview<'_> {
         for (i, source) in self.index.sources.iter().enumerate() {
             if lo[i] != hi[i] {
                 let bound = source.local(&self.labels[i], key);
-                let order = &self.index.order(i)[lo[i]..hi[i]];
-                cuts[i] += order.partition_point(|x| (x.offer.f, x.offer.word) <= bound);
+                let base = source.span.start;
+                cuts[i] += self.index.records.prefix(base + lo[i]..base + hi[i], bound);
             }
         }
         cuts
     }
 
-    /// One-based live rank. Weight middles by interval size; each round
-    /// discards the pivot and, up to price ties, a quarter of the offers.
-    /// Coverage equal to rank can still describe a late duplicate.
-    pub(super) fn select(&self, rank: usize) -> Option<usize> {
+    /// Cell expanded at a one-based live rank, ignoring stale heap entries.
+    /// Returns `None` for zero or a rank past [`Self::visits`]. Expansions
+    /// can include cells off the final route.
+    pub fn select(&self, rank: usize) -> Option<Point> {
         if rank == 0 || rank > self.visits {
             return None;
         }
+        // Weight middles by interval size; each round discards the pivot and,
+        // up to price ties, a quarter of the offers. Coverage equal to rank
+        // can still describe a late duplicate.
         let mut lo = [0; SOURCES];
         let mut hi = self.ends;
         let mut answer = None;
@@ -856,14 +1082,14 @@ impl Preview<'_> {
             for i in 0..self.index.sources.len() {
                 let size = hi[i] - lo[i];
                 if size != 0 {
-                    let x = self.index.order(i)[lo[i] + size / 2].offer;
+                    let x = self.index.offer(i, lo[i] + size / 2);
                     mids[len] = (self.labels[i].0 + x.f, i);
                     len += 1;
                     weight += size;
                 }
             }
             if len == 0 {
-                return answer;
+                return answer.map(|cell| self.session.grid.point_from_index(cell));
             }
             mids[..len].sort_unstable();
             let mut left = weight / 2;
@@ -877,7 +1103,7 @@ impl Preview<'_> {
                 left -= size;
                 k += 1;
             };
-            let x = self.index.order(i)[lo[i] + size / 2].offer;
+            let x = self.index.offer(i, lo[i] + size / 2);
             let (key, cell) = (self.key(i, x), x.cell);
             let cuts = self.prefixes(&key, &lo, &hi);
             let count: usize = open.iter().map(|b| shared.count(b, &cuts)).sum();
@@ -886,12 +1112,11 @@ impl Preview<'_> {
             } else {
                 answer = Some(cell);
                 hi = cuts;
-                for (a, pos) in self.index.spots(cell) {
-                    let x = self.index.order(a)[pos].offer;
+                self.index.for_spots(cell, |a, pos, x| {
                     if pos >= lo[a] && pos < hi[a] && self.key(a, x) == key {
                         hi[a] = pos;
                     }
-                }
+                });
             }
             if open.len() < 12 {
                 continue; // cheaper to recount
@@ -906,12 +1131,18 @@ impl Preview<'_> {
         }
     }
 
-    pub(super) fn exhausted(&self, cap: usize) -> bool {
+    /// Whether A* would exhaust this expansion cap. A goal at the limit
+    /// succeeds. Without a goal, reaching the limit exhausts the budget.
+    /// Even a zero cap allows the first live visit, if any.
+    pub fn exhausted(&self, cap: usize) -> bool {
         let stop = cap.max(1);
         stop < self.visits || (stop == self.visits && self.cost.is_none())
     }
 
-    pub(super) fn result(&self, cap: Option<usize>) -> SearchResult {
+    /// The exact [`crate::AStar`] outcome with this expansion cap (`None` for
+    /// unlimited), including the ordered walk, miss or budget error. This
+    /// models expansion counts only, not elapsed time.
+    pub fn result(&self, cap: Option<usize>) -> SearchResult {
         if let Some(limit) = cap
             && self.exhausted(limit)
         {
@@ -986,7 +1217,7 @@ mod tests {
             assert_eq!(route, [0, 1, 2, 6, 7]);
             assert_eq!(q.visits, live.len());
             for (i, &v) in live.iter().enumerate() {
-                assert_eq!(q.select(i + 1), Some(v));
+                assert_eq!(q.select(i + 1), Some(gates.grid().point_from_index(v)));
             }
             let capped = trip.with_budget(SearchBudget::max_expansions(5));
             assert_eq!(q.result(Some(5)), AStar.search(gates.grid(), capped));
@@ -1026,16 +1257,25 @@ mod tests {
     }
 
     #[test]
-    fn start_toll_does_not_count_against_the_trip() {
+    fn only_fixed_tolls_constrain_preparation() {
         let [start, door, goal] = [0, 1, 2].map(|x| Point::new(x, 0));
-        let mut grid = Grid::new(3, 1).unwrap();
-        grid.set_traversal_cost(start, usize::MAX).unwrap();
         let trip = SearchRequest::new(start, goal);
-        let expected = AStar.search(&grid, trip);
-        let gates = DoorVisits::new(grid, start, goal, &[door]).unwrap();
-        let q = gates.quote().unwrap();
-        assert_eq!((q.cost, q.visits), (Some(2), 3));
-        assert_eq!(q.result(None), expected);
+        for fixed in [1, u16::MAX as usize, usize::MAX / 4] {
+            let mut grid = Grid::new(3, 1).unwrap();
+            grid.set_traversal_cost(start, usize::MAX).unwrap();
+            grid.set_traversal_cost(door, usize::MAX).unwrap();
+            grid.set_traversal_cost(goal, fixed).unwrap();
+            let mut gates = DoorVisits::new(grid, start, goal, &[door]).unwrap();
+            assert!(gates.quote().is_none());
+            gates.edit(&[NonZeroUsize::new(1)]).unwrap();
+            let q = gates.quote().unwrap();
+            assert_eq!((q.cost, q.visits), (Some(fixed + 1), 3));
+            assert_eq!(q.result(None), AStar.search(gates.grid(), trip));
+            for cap in [2, 3] {
+                let request = trip.with_budget(SearchBudget::max_expansions(cap));
+                assert_eq!(q.result(Some(cap)), AStar.search(gates.grid(), request));
+            }
+        }
     }
 
     #[test]

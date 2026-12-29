@@ -37,8 +37,9 @@ HEADLESS RUN:
                              levels[].preview uses exact decimal prices
                              Yen: alternatives with rank, price and NESW walk
                              Door Pairs: base price, singles and pairs with effects
-                             repair: rounds[0] original, then one per ; batch
+                             repair / visits: rounds[0] original, then one per ; batch
                              last round sets agents, outcome and --strict
+                             visits: cap via --budget, rank against uncapped quote only
                              field / repair / split: filter Agents to one Goal cell, e.g.
                              --level weighted-bands-48 --agent a2f6e758,99dc8491
                              routes: iid, start, price, NESW walk. Split adds loads, peak and cut.

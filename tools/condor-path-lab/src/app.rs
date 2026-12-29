@@ -656,6 +656,9 @@ impl App {
         }
         self.workspace.focus.focus(&PathFocus::Canvas);
         self.workspace.status = if let Some(round) = preview.round() {
+            if let Some([x, y]) = round.marker() {
+                self.workspace.cursor = (x as i64, y as i64);
+            }
             format!("{} · {}", round.label(), preview.summary())
         } else if report.shared_preview.is_some() {
             if accepted {

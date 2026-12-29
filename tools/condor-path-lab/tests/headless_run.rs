@@ -50,6 +50,57 @@ fn repair_tracks_equal_price_detours_and_goal_reopening_across_batches() {
 }
 
 #[test]
+fn visits_selects_an_off_route_cell_and_preserves_edits_and_cap_on_decline() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["tiny-atlas-1".into()],
+        preview: Some(format!(
+            "visits 2 2,0=x 0,1=1;2,0=x 0,1=x;2,0=1 0,1=1;2,0={} 0,1=1",
+            usize::MAX
+        )),
+        strict: true,
+        ..Default::default()
+    };
+    for cap in [8, 7, 0] {
+        args.budget_expansions = Some(cap);
+        let run = execute_run(&args).unwrap();
+        assert_eq!(run.strict_failed, cap < 8);
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        let rounds = &row["preview"]["rounds"];
+        assert_eq!(rounds[1]["total_visits"], 8);
+        assert_eq!(rounds[1]["cell"], serde_json::json!([1, 0]));
+        assert_eq!(rounds[2]["total_visits"], 2);
+        assert!(rounds[2]["uncapped_price"].is_null());
+        assert_eq!(
+            rounds[2]["agents"][0]["status"],
+            if cap == 0 { "exhausted" } else { "no_path" }
+        );
+        assert_eq!(rounds[3]["agents"], rounds[0]["agents"]);
+        assert_eq!(rounds[4]["source"], "astar_fallback");
+        assert!(rounds[4].get("cell").is_none() && rounds[4].get("total_visits").is_none());
+        assert_eq!(row["agents"][0]["visits"], cap.max(1));
+        for i in [1, 4] {
+            let agent = &rounds[i]["agents"][0];
+            if cap == 8 {
+                assert_eq!(agent["walk"], "SSEEES");
+                assert_eq!(agent["price"], "6");
+            } else {
+                assert_eq!(agent["status"], "exhausted");
+                assert!(agent.get("walk").is_none());
+            }
+        }
+    }
+    for invalid in [
+        "visits 0 2,0=1",
+        "visits 1 1,0=x 0,1=1;0,1=x 1,0=1",
+        "visits 2 1,0=1;",
+    ] {
+        args.preview = Some(invalid.into());
+        assert!(execute_run(&args).is_err());
+    }
+}
+
+#[test]
 fn shared_goal_profiles_keep_weighted_prices_and_split_the_last_step() {
     let mut args = RunArgs {
         project: corpus_grid(),

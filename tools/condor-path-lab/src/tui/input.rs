@@ -45,6 +45,7 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
                 preview.decision,
                 crate::solver::preview::Decision::Ranked { .. }
                     | crate::solver::preview::Decision::Repair { .. }
+                    | crate::solver::preview::Decision::Visits { .. }
                     | crate::solver::preview::Decision::Field { .. }
                     | crate::solver::preview::Decision::Split { .. }
             )

@@ -71,6 +71,42 @@ fn type_keys(app: &mut App, input: &str) {
 }
 
 #[test]
+fn visit_edits_switch_only_returned_walks_and_leave_the_original_solver_intact() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/tiny-atlas-1\n\n:set budget 7\n");
+    let solver = app.solver.descriptor().id;
+    type_keys(&mut app, "Pvisits 4 2,0=x 0,1=1;2,0=x 0,1=x;2,0=1 0,1=1\n ");
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 2);
+    type_keys(&mut app, "Pclear\x1b");
+    assert_eq!(app.playback.final_turn(), 6);
+    type_keys(&mut app, "<");
+    assert!(app.playback.timeline.is_none());
+    assert!(rendered_text(&mut app, 48, 15).contains("disconnected"));
+    type_keys(&mut app, "<");
+    let view = rendered_text(&mut app, 120, 32);
+    assert!(
+        view.contains("exhausted") && view.contains("#4/8 · V 0,2"),
+        "{view}"
+    );
+    assert!(app.playback.timeline.is_none());
+    type_keys(&mut app, "<");
+    assert_eq!(app.playback.turn, 0);
+    assert_eq!(app.playback.final_turn(), 6);
+    type_keys(&mut app, &format!("Pvisits 4 1,0={} 0,1=1\n", usize::MAX));
+    assert!(rendered_text(&mut app, 48, 15).contains("A* fallback"));
+    assert_eq!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points[1].as_grid_cell(),
+        Some((0, 1))
+    );
+    type_keys(&mut app, "Pclear\nr");
+    assert_eq!(app.solver.last_report.as_ref().unwrap().solver, solver);
+    assert!(!app.world.is_dirty());
+}
+
+#[test]
 fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
     let selected = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
     let assert_route = |app: &App| {
@@ -118,7 +154,9 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
     // The unlinked Agent gets a different goal at seed 0 and joins repair at seed 2.
     for seed in [0, 2] {
         let authored_only = save(seed, None);
-        assert_eq!(save(seed, Some(":preview repair 3,1=1")), authored_only);
+        for input in [":preview repair 3,1=1", ":preview visits 3 3,1=1"] {
+            assert_eq!(save(seed, Some(input)), authored_only);
+        }
     }
 }
 
@@ -408,6 +446,7 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
         "Yen",
         "Door Pairs",
         "Door Atlas",
+        "Door Visits",
         "Repair A* Field",
         "Edit Band",
         "Route Pins",

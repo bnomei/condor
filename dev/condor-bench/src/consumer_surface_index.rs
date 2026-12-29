@@ -152,6 +152,8 @@ pub(crate) const LOAD_SPLIT: &str =
     "cargo run --locked --no-default-features --features grid --example load_split";
 pub(crate) const REPAIRABLE_ASTAR_FIELD: &str =
     "cargo run --locked --no-default-features --features grid --example repairable_astar_field";
+pub(crate) const DOOR_VISITS: &str =
+    "cargo run --locked --no-default-features --features grid --example door_visits";
 
 const fn specialist(
     packet_id: &'static str,
@@ -171,7 +173,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 15] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 16] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -297,6 +299,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 15] = [
         "RepairableAStarField",
         REPAIRABLE_ASTAR_FIELD,
         "Many starts, one fixed goal. Apply ordered edits to match uncapped A* walks and prices, even on ties. Widespread changes can force a rebuild.",
+    ),
+    specialist(
+        "door-visits-v0",
+        "DoorVisits",
+        DOOR_VISITS,
+        "One trip, 1-8 ordered gates. Get total expansions, a cell by one-based rank and capped A* results. No quote? Run A* on the edited grid with the same cap.",
     ),
 ];
 

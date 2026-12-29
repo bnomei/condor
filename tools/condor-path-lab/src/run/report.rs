@@ -91,7 +91,7 @@ pub struct RunSummary {
     pub incompatible: usize,
     /// Agents with status `found`.
     pub agents_found: usize,
-    /// Agents with status `no_path` or `error`.
+    /// Agents with status `no_path`, `error` or `exhausted`.
     pub agents_failed: usize,
     /// Agents with any other status (partial, fallback, …).
     pub agents_other: usize,
@@ -112,7 +112,7 @@ impl RunSummary {
         for agent in &level.agents {
             match agent.status.as_str() {
                 "found" => self.agents_found += 1,
-                "no_path" | "error" => self.agents_failed += 1,
+                "no_path" | "error" | "exhausted" => self.agents_failed += 1,
                 _ => self.agents_other += 1,
             }
         }
@@ -142,6 +142,11 @@ pub fn profile_from_report(
         .map(|(iid, outcome)| agent_profile(iid, outcome))
         .collect();
     agents.sort_by(|a, b| a.iid.cmp(&b.iid));
+    if let [agent] = &mut agents[..]
+        && let Some(round) = report.preview().and_then(|preview| preview.round())
+    {
+        agent.visits = round.visits();
+    }
 
     LevelProfile {
         level: level_identifier.to_string(),
@@ -207,8 +212,10 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
                 Decision::Route { .. }
                 | Decision::Ranked { .. }
                 | Decision::Repair { .. }
+                | Decision::Visits { .. }
                 | Decision::Field { .. }
                 | Decision::Split { .. } => "found",
+                Decision::Exhausted => "exhausted",
                 Decision::DoorPairs { .. } => "report",
                 Decision::NoPath => "no_path",
                 Decision::Replan { .. } => "replan",

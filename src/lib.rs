@@ -36,7 +36,7 @@
 //!
 //! | Feature | Surface |
 //! | --- | --- |
-//! | `grid` | Grids, static search, ranked routes, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, route pins, toll windows and shared-goal routing |
+//! | `grid` | Grids, static search, ranked routes, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, door visits, route pins, toll windows and shared-goal routing |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
 //! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
@@ -137,6 +137,16 @@
 //! assert_eq!(band.preview(&[])?, None);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
+//!
+//! ## Inspect A* visits after door edits (`grid`, checkout only)
+//!
+//! [`DoorVisits`] owns a grid for one trip with one to eight doors. Supply every
+//! door state in order on each [`edit`](DoorVisits::edit). [`DoorVisitsError`] reports
+//! invalid input. A [`DoorVisitQuote`] gives the uncapped count, one-based
+//! live expansion locations and exact results under expansion caps. A missing
+//! price means disconnection. A missing **quote** requires fresh [`AStar`]
+//! on [`DoorVisits::grid`] with the same cap. Budget exhaustion alone does
+//! not prove disconnection. See `examples/door_visits.rs`.
 //!
 //! ## Keep player choices or check a toll (`grid`, checkout only)
 //!
@@ -327,6 +337,8 @@ pub use condor_grid::{
 pub use condor_grid::{DoorAtlas, DoorAtlasError, EditBand, EditBandError, EditBandRoute};
 #[cfg(feature = "grid")]
 pub use condor_grid::{DoorCuts, DoorCutsError, KShortestPathsResult, YenKShortest};
+#[cfg(feature = "grid")]
+pub use condor_grid::{DoorVisitQuote, DoorVisits, DoorVisitsError};
 #[cfg(feature = "grid")]
 pub use condor_grid::{RoutePin, RoutePinError, RoutePins, RoutePost};
 #[cfg(feature = "grid")]

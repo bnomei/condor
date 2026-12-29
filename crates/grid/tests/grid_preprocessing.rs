@@ -120,6 +120,47 @@ fn repair_accepts_a_closed_goal_and_applies_only_complete_batches() {
 }
 
 #[test]
+fn eight_doors_keep_registration_order_and_reject_partial_edits() {
+    use condor_grid::{DoorVisits, DoorVisitsError};
+    use std::num::NonZeroUsize;
+
+    let p = |x| Point::new(x, 0);
+    let grid = Grid::new(10, 1).unwrap();
+    let doors = [4, 3, 8, 7, 6, 5, 2, 1].map(p);
+    for invalid in [&[][..], &[p(1); 9]] {
+        assert_eq!(
+            DoorVisits::new(grid.clone(), p(0), p(9), invalid).err(),
+            Some(DoorVisitsError::InvalidDoorCount)
+        );
+    }
+    for bad in [p(0), p(9), p(10), p(4)] {
+        assert_eq!(
+            DoorVisits::new(grid.clone(), p(0), p(9), &[p(4), bad]).err(),
+            Some(DoorVisitsError::InvalidDoor(bad))
+        );
+    }
+    let mut gates = DoorVisits::new(grid, p(0), p(9), &doors).unwrap();
+    let open = NonZeroUsize::new(1);
+    gates
+        .edit(&[4, 0, 1, 1, 1, 1, 1, 1].map(NonZeroUsize::new))
+        .unwrap();
+    assert_eq!(gates.edit(&[open; 7]), Err(DoorVisitsError::WrongDoorCount));
+    assert_eq!(gates.grid().traversal_cost(p(4)), Some(4));
+    let blocked = gates.quote().unwrap();
+    assert_eq!((blocked.cost(), blocked.visits()), (None, 3));
+    assert_eq!(blocked.select(0), None);
+    assert_eq!(blocked.select(3), Some(p(2)));
+    assert_eq!(blocked.select(4), None);
+    assert!(blocked.exhausted(3));
+    assert!(!blocked.result(Some(4)).unwrap().is_found());
+
+    gates.edit(&[open; 8]).unwrap();
+    let reopened = gates.quote().unwrap();
+    assert_eq!(reopened.select(10), Some(p(9)));
+    assert_eq!(reopened.result(Some(10)).unwrap().cost(), Some(9));
+}
+
+#[test]
 fn shared_goal_accepts_the_last_representable_order_and_retries_the_batch() {
     use condor_grid::{CanonicalAStarField, LoadSplit, LoadSplitError};
     use std::collections::BTreeMap;

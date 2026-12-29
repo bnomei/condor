@@ -11,6 +11,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [patrol_routes.rs](patrol_routes.rs): rank loopless patrols with `YenKShortest` and rerank after a toll change
 - [door_cuts.rs](door_cuts.rs): use `DoorCuts` to spot gate repairs that raise the fare or block a trip
 - **[route_previews.rs](route_previews.rs)** — compare a courier's gate settings and proposed map edits with `DoorAtlas` and `EditBand`
+- [door_visits.rs](door_visits.rs): inspect A* expansion ranks, cap a trip and fall back to fresh search on the edited grid
 - [route_pins.rs](route_pins.rs): keep player choices around two towers or explain why they conflict
 - [toll_windows.rs](toll_windows.rs): reprice a ferry and find a courier who needs new orders
 - [canonical_astar_field.rs](canonical_astar_field.rs): match A* walks to a shared goal before and after a toll change
@@ -39,6 +40,7 @@ These examples use exports from this checkout that are absent from the
 cargo run --locked --no-default-features --features grid --example patrol_routes
 cargo run --locked --no-default-features --features grid --example door_cuts
 cargo run --locked --no-default-features --features grid --example route_previews
+cargo run --locked --no-default-features --features grid --example door_visits
 cargo run --locked --no-default-features --features grid --example route_pins
 cargo run --locked --no-default-features --features grid --example toll_windows
 cargo run --locked --no-default-features --features grid --example canonical_astar_field

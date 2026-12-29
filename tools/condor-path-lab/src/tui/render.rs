@@ -114,6 +114,22 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
         if report.shared_preview.is_some() {
             let mut lines = vec![Line::styled(preview.summary(), tone_name_style(tone, true))];
             match &preview.decision {
+                Decision::Visits { rank, budget, .. } => {
+                    let round = preview.round().expect("visits batch");
+                    let cap = budget.map_or_else(|| "off".into(), |v| v.to_string());
+                    let visits = round.visits().expect("visits result");
+                    lines.push(Line::from(round.visit_label(*rank)));
+                    let play = if app.playback.timeline.is_some() {
+                        " · Space play"
+                    } else {
+                        ""
+                    };
+                    lines.push(Line::from(format!(
+                        "{visits} visits · cap {cap} · < > edits{play}"
+                    )));
+                    frame.render_widget(Paragraph::new(lines), area);
+                    return;
+                }
                 Decision::Split { monitors, cut, .. } => {
                     if let Some((number, monitor)) = preview.selected_monitor() {
                         let [x, y] = monitor.cell;
@@ -285,6 +301,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
     let moving: BTreeSet<&str> = positions.keys().map(String::as_str).collect();
     let preview = app.solver.last_report.as_ref().and_then(|r| r.preview());
     let cut = preview.and_then(|p| p.selected_cut());
+    let marker = preview.and_then(|p| p.round()).and_then(|r| r.marker());
     let edits: BTreeMap<_, _> = preview.into_iter().flat_map(|p| p.edited_cells()).collect();
     let shared = app
         .solver
@@ -393,6 +410,11 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                     glyph = "+".into();
                     fg = Tone::Success.color();
                 }
+                modifiers = Modifier::BOLD;
+            }
+            if marker == Some([x, y]) {
+                glyph = "V".into();
+                fg = Tone::Warning.color();
                 modifiers = Modifier::BOLD;
             }
             if cut.is_some_and(|(_, cut)| cut.cells.contains(&[x, y])) {
@@ -747,7 +769,7 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
             }
             let help = match edit.text().split_whitespace().nth(1) {
                 Some("field" | "split") => Paragraph::new(SHARED_HELP),
-                Some("repair") => Paragraph::new(EDIT_HELP),
+                Some("repair" | "visits") => Paragraph::new(EDIT_HELP),
                 _ => Paragraph::new(preview_help()),
             };
             frame.render_widget(help.wrap(Wrap { trim: false }), hints);

@@ -26,23 +26,23 @@ pub const HELP: &str = "One Agent (A or --agent) · tiny-atlas-1:
 yen 10              Yen · 1–16 loopless paths
 cuts 4 1,0 0,1      Door Pairs · cap then x,y
 doors 1,0=x 0,1=3   Door Atlas · unique gates
+visits 4 1,0=x      Door Visits · rank, edits
 band 0,1=x 0,1=3    Edit Band · last wins
 pins 1,1=SSSEEE     Route Pins · post=walk
 toll 1,0=2          Toll Windows · open cell
-Shared Goal cell · A picks group / --agent IDs
-field               A* Field · exact A* ties
+field               A* Field · shared goal
 repair 47,0=x;47,0=1  Repair A* Field
 split 46,0 47,1     Load Split · watch x,y
-No custom budgets. < > cycles.
+Only visits accepts a budget. < > cycles.
 x,y from top left (0,0). x shuts, >0 opens.
-Yen/cuts/shared: up to 16,384 cells.
+Yen/cuts/shared/visits: up to 16,384 cells.
 Yen: 8,388,608 visits shared. Try fewer paths.
 cuts: 0–32 pairs, 1–32 distinct open doors.
 Exclude endpoints. X marks cuts. No playback.
 Over cap? No partial report. Detour or loss.
 N/E/S/W to Goal, no repeats. - stays put.
 Repeat post=walk. Safe tolls can break pins.
-Space plays Yen/shared. R lists prices.";
+Space plays Yen/field/split. R lists prices.";
 
 pub const SHARED_HELP: &str = "Shared Goal · weighted-bands-48 · A/a2f6e758
 A picks all trips to that cell in this case.
@@ -61,6 +61,7 @@ type Write = (Point, Option<NonZeroUsize>);
 pub(crate) enum Request<'a> {
     Field,
     Repair(Vec<Vec<Write>>),
+    Visits(usize, Vec<Vec<Write>>),
     Split(Vec<Point>),
     Yen(usize),
     Cuts(usize, Vec<Point>),
@@ -151,9 +152,21 @@ impl<'a> Request<'a> {
             };
             Ok((cell, toll))
         };
-        if kind == "repair" {
-            let mut edits = Vec::new();
-            for batch in input.trim_start()[kind.len()..].split(';') {
+        if matches!(kind, "repair" | "visits") {
+            let mut batches = input.trim().split(';');
+            let mut first = batches.next().unwrap().split_whitespace().skip(1);
+            let rank = if kind == "visits" {
+                Some(
+                    first
+                        .next()
+                        .and_then(|v| v.parse::<NonZeroUsize>().ok())
+                        .ok_or("visits needs a one-based expansion rank then x,y=value")?,
+                )
+            } else {
+                None
+            };
+            let mut edits = vec![first.map(write).collect::<Result<Vec<_>, String>>()?];
+            for batch in batches {
                 if edits.len() == 16 {
                     return Err("limit 16 edit batches".into());
                 }
@@ -167,11 +180,24 @@ impl<'a> Request<'a> {
             if edits.iter().any(Vec::is_empty) {
                 return Err("each batch needs edits: x,y=value".into());
             }
+            if let Some(rank) = rank {
+                if edits[0].len() > 8
+                    || edits
+                        .iter()
+                        .skip(1)
+                        .any(|batch| batch.iter().map(|w| w.0).ne(edits[0].iter().map(|w| w.0)))
+                {
+                    return Err("repeat 1–8 gates in the same order in every batch".into());
+                }
+                return Ok(Self::Visits(rank.get(), edits));
+            }
             return Ok(Self::Repair(edits));
         }
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
-            return Err("use field, repair, split, yen, cuts, doors, band, pins or toll".into());
+            return Err(
+                "use field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+            );
         }
         match kind {
             "doors" => Ok(Self::Doors(writes)),
@@ -180,7 +206,10 @@ impl<'a> Request<'a> {
                 &[(cell, Some(price))] => Ok(Self::Toll(cell, price)),
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
-            _ => Err("expected field, repair, split, yen, cuts, doors, band, pins or toll".into()),
+            _ => Err(
+                "expected field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                    .into(),
+            ),
         }
     }
 
@@ -188,6 +217,7 @@ impl<'a> Request<'a> {
         SolverId(match self {
             Self::Field => "canonical-astar-field",
             Self::Repair(_) => "repairable-astar-field",
+            Self::Visits(..) => "door-visits",
             Self::Split(_) => "load-split",
             Self::Yen(_) => YenKShortest::NAME,
             Self::Cuts(..) => "door-pairs",
@@ -273,6 +303,12 @@ pub enum Decision {
         goal: [usize; 2],
         rounds: Vec<Round>,
     },
+    Visits {
+        rank: usize,
+        budget: Option<usize>,
+        rounds: Vec<Round>,
+    },
+    Exhausted,
     Field {
         goal: [usize; 2],
         requested: usize,
@@ -309,7 +345,9 @@ pub enum Decision {
 impl Preview {
     pub fn quality(&self) -> RouteQuality {
         match &self.decision {
-            Decision::Repair { rounds, .. } => rounds[self.selected].quality(),
+            Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => {
+                rounds[self.selected].quality()
+            }
             Decision::Field { routes, .. } if routes.is_empty() => RouteQuality::NoPath,
             Decision::Field {
                 routes, requested, ..
@@ -338,6 +376,15 @@ impl Preview {
                     round.summary()
                 )
             }
+            Decision::Visits { rounds, .. } => {
+                format!(
+                    "Visits {}/{} · {}",
+                    self.selected,
+                    rounds.len() - 1,
+                    rounds[self.selected].summary()
+                )
+            }
+            Decision::Exhausted => "budget exhausted".into(),
             Decision::Field {
                 goal: [x, y],
                 requested,
@@ -423,7 +470,7 @@ impl Preview {
 
     pub(crate) fn cycle(&mut self, forward: bool, route: Option<&mut Vec<RoutePoint>>) -> bool {
         let count = match &self.decision {
-            Decision::Repair { rounds, .. } => rounds.len(),
+            Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => rounds.len(),
             Decision::Ranked { alternatives, .. } => alternatives.len(),
             Decision::DoorPairs { singles, pairs, .. } => singles.len() + pairs.len(),
             Decision::Split { monitors, .. } => monitors.len(),
@@ -602,21 +649,22 @@ pub(crate) fn run_preview(
     saved: &mut Option<SavedPins>,
 ) -> Result<RunReport, String> {
     let started = Instant::now();
-    if session.settings.budget_expansions.is_some() {
-        return Err("no preview budgets; use :set budget off or omit --budget".into());
-    }
     let input = input.trim();
     let request = if input == "pins" {
         Request::Pins(vec![])
     } else {
         Request::parse(input)?
     };
+    let budget = session.settings.budget_expansions;
+    if budget.is_some() && !matches!(request, Request::Visits(..)) {
+        return Err("only visits accepts budgets; use :set budget off or omit --budget".into());
+    }
     // A headless filter can name a non-default batch. Never silently reduce
     // the requested dispatch to the intersection with the first case.
     let mut selection = session.case_selection.clone();
     if matches!(
         request,
-        Request::Field | Request::Split(_) | Request::Repair(_)
+        Request::Field | Request::Split(_) | Request::Repair(_) | Request::Visits(..)
     ) && matches!(selection, CaseSelection::One(_))
         && let Some(filter) = &world.assignment.participant_filter
     {
@@ -643,13 +691,14 @@ pub(crate) fn run_preview(
         match request {
             Request::Yen(_) => return Err("Yen: limit 16384 grid cells".into()),
             Request::Cuts(..) => return Err("Door Pairs: limit 16384 grid cells".into()),
+            Request::Visits(..) => return Err("Door Visits: limit 16384 grid cells".into()),
             Request::Field | Request::Split(_) | Request::Repair(_) => {
                 return Err("shared goal: limit 16384 grid cells".into());
             }
             _ => {}
         }
     }
-    let grid = &project_grid(surface).map_err(|e| e.to_string())?.grid;
+    let grid = project_grid(surface).map_err(|e| e.to_string())?.grid;
     let mut pairs = collect_pairs_for_case(surface, &world.assignment, &selection);
     let mut report = match &request {
         Request::Field | Request::Split(_) | Request::Repair(_) => {
@@ -658,7 +707,7 @@ pub(crate) fn run_preview(
             {
                 return Err("some selected Agents are outside the active cases".into());
             }
-            shared_preview(grid, pairs, selected, input, &request)?
+            shared_preview(&grid, pairs, selected, input, &request)?
         }
         _ => {
             if let Some(iid) = selected {
@@ -667,15 +716,12 @@ pub(crate) fn run_preview(
             if pairs.len() != 1 {
                 return Err("select one Agent with A or --agent".into());
             }
-            single_preview(
-                world,
-                surface,
-                grid,
-                pairs.pop().unwrap(),
-                input,
-                request,
-                saved,
-            )?
+            let pair = pairs.pop().unwrap();
+            if matches!(request, Request::Visits(..)) {
+                rounds::visits(grid, pair, &request, budget, input)?
+            } else {
+                single_preview(world, surface, &grid, pair, input, request, saved)?
+            }
         }
     };
     report.case_selection = selection;
@@ -847,8 +893,8 @@ fn single_preview(
     let mut input = input.to_owned();
     let mut inclusive_window = None;
     let (decision, route) = match request {
-        Request::Field | Request::Split(_) | Request::Repair(_) => {
-            unreachable!("shared preview")
+        Request::Field | Request::Split(_) | Request::Repair(_) | Request::Visits(..) => {
+            unreachable!("batch preview")
         }
         Request::Yen(k) => {
             let request = SearchRequest::new(start, goal)

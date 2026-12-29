@@ -102,18 +102,28 @@ fn shared_goal_exports_keep_owner_identity_and_allow_different_ties() -> Result<
 }
 
 #[test]
-fn repairable_field_keeps_owner_identity_after_edits() -> Result<(), Box<dyn Error>> {
-    use condor::RepairableAStarField;
+fn edited_walk_and_visit_exports_keep_owner_identity() -> Result<(), Box<dyn Error>> {
+    use condor::{DoorVisitQuote, DoorVisits, DoorVisitsError, RepairableAStarField};
     use std::num::NonZeroUsize;
 
     let grid = condor::grid![".#."]?;
     let [start, gate, goal] = [0, 1, 2].map(|x| Point::new(x, 0));
     let mut field: condor_grid::RepairableAStarField = RepairableAStarField::new(&grid, goal)?;
     assert_eq!(field.query(start)?, None);
-    field.apply(&[(gate, NonZeroUsize::new(3))])?;
+    let mut trip: condor_grid::DoorVisits = DoorVisits::new(grid, start, goal, &[gate])?;
+    let error: condor_grid::DoorVisitsError = trip.edit(&[]).unwrap_err();
+    assert_eq!(error, DoorVisitsError::WrongDoorCount);
+
+    let price = NonZeroUsize::new(3);
+    field.apply(&[(gate, price)])?;
     let walk = field.query(start)?.unwrap();
     assert_eq!(walk.steps(), &[start, gate, goal]);
     assert_eq!(walk.cost(), 4);
+    trip.edit(&[price])?;
+    let quote: DoorVisitQuote<'_> = trip.quote().unwrap();
+    let quote: condor_grid::DoorVisitQuote<'_> = quote;
+    assert_eq!(quote.select(2), Some(gate));
+    assert_eq!(quote.result(Some(3))?.path(), Some(&walk));
     Ok(())
 }
 

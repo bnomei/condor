@@ -96,11 +96,16 @@ pub fn execute_run(args: &RunArgs) -> Result<RunResult, Box<dyn std::error::Erro
         selection_intent: SelectionIntent::UserPinned,
         ..Default::default()
     };
+    session.settings.budget_expansions = args.budget_expansions;
     let id = if let Some(input) = &args.preview {
-        if !args.solver.is_empty() || args.budget_expansions.is_some() {
-            return Err("--preview cannot use --solver or --budget".into());
+        if !args.solver.is_empty() {
+            return Err("--preview cannot use --solver".into());
         }
-        Request::parse(input)?.id()
+        let request = Request::parse(input)?;
+        if args.budget_expansions.is_some() && !matches!(request, Request::Visits(..)) {
+            return Err("only the visits preview accepts --budget".into());
+        }
+        request.id()
     } else {
         if !session.select_by_id(&args.solver) {
             let known: Vec<_> = all_descriptors().iter().map(|d| d.id.0).collect();
@@ -111,7 +116,6 @@ pub fn execute_run(args: &RunArgs) -> Result<RunResult, Box<dyn std::error::Erro
             )
             .into());
         }
-        session.settings.budget_expansions = args.budget_expansions;
         session.descriptor().id
     };
 

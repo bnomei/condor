@@ -5,9 +5,10 @@
 use std::{collections::BTreeMap, hint::black_box, num::NonZeroUsize};
 
 use condor::{
-    AStar, CanonicalAStarField, Cell, Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid,
-    LoadSplit, LoadSplitError, Path, Pathfinder, Point, RepairableAStarField, RoutePin,
-    RoutePinError, RoutePins, RoutePost, SearchOutcome, SearchRequest, TollWindows, YenKShortest,
+    AStar, CanonicalAStarField, Cell, Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, DoorVisits,
+    EditBand, Grid, LoadSplit, LoadSplitError, Path, Pathfinder, Point, RepairableAStarField,
+    RoutePin, RoutePinError, RoutePins, RoutePost, SearchBudget, SearchOutcome, SearchRequest,
+    SearchResult, TollWindows, YenKShortest,
 };
 use criterion::Criterion;
 
@@ -18,6 +19,7 @@ pub(super) fn run(c: &mut Criterion) {
     tolls(c);
     depot(c);
     repairs(c);
+    door_visits(c);
 }
 
 fn prepared<T>(c: &mut Criterion, name: &str, build: impl Fn() -> T, batch: impl Fn(&mut T)) {
@@ -563,5 +565,108 @@ fn repairs(c: &mut Criterion) {
                 show(search(grid, start, goal).as_ref());
             }
         }
+    });
+}
+
+fn door_visits(c: &mut Criterion) {
+    // East wins the tie, but the toll in the middle makes A* visit south too.
+    let base = condor::grid!["11#", "121"].unwrap();
+    let (start, goal) = (Point::new(0, 0), Point::new(2, 1));
+    let gates = [Point::new(1, 0), Point::new(0, 1)];
+    let open = NonZeroUsize::new(1);
+    let high = [usize::MAX - 2, usize::MAX - 3].map(NonZeroUsize::new);
+    let requests = [
+        ([open, open], 5),
+        ([open, open], 0),
+        ([None, open], 4),
+        ([None, None], 4),
+        (high, 3),
+        (high, 4),
+        ([open, open], 5),
+    ];
+    let copy = || black_box(&base).clone();
+    let build = || DoorVisits::new(copy(), start, goal, &gates).unwrap();
+    let trip = SearchRequest::new(start, goal);
+    let fresh =
+        |grid: &Grid, cap| AStar.search(grid, trip.with_budget(SearchBudget::max_expansions(cap)));
+    let capped = |session: &DoorVisits, cap| match session.quote() {
+        Some(quote) => quote.result(Some(cap)),
+        None => fresh(session.grid(), cap),
+    };
+    let mut session = build();
+    for (state, cap) in requests {
+        session.edit(&state).unwrap();
+        let grid = trial(&base, gates.into_iter().zip(state));
+        let expected = fresh(&grid, cap);
+        assert_eq!(capped(&session, cap), expected);
+        if state == high {
+            assert!(session.quote().is_none());
+            if cap == 4 {
+                assert_eq!(expected.unwrap().cost(), Some(usize::MAX));
+            } else {
+                assert!(expected.is_err());
+            }
+        } else {
+            let quote = session.quote().unwrap();
+            let unlimited = AStar.search(&grid, trip).unwrap();
+            assert_eq!(quote.visits(), unlimited.visited_nodes());
+            assert_eq!(quote.cost(), unlimited.cost());
+            assert_eq!(quote.exhausted(cap), expected.is_err());
+        }
+    }
+
+    // Consume exactly the capped answer in all three arms, including errors.
+    // A cache hit can borrow the saved walk; misses pay for a real search.
+    let display = |result: &SearchResult| match result {
+        Ok(outcome) => {
+            black_box(outcome.visited_nodes());
+            show(outcome.path());
+        }
+        Err(error) => {
+            black_box(error);
+        }
+    };
+    prepared(c, "door-visits/quote-or-astar", build, |session| {
+        for &(state, cap) in black_box(&requests) {
+            session.edit(&state).unwrap();
+            display(&capped(session, cap));
+        }
+    });
+    prepared(c, "door-visits/fresh-astar", copy, |grid| {
+        for &(state, cap) in black_box(&requests) {
+            edit(grid, gates.into_iter().zip(state));
+            display(&fresh(grid, cap));
+        }
+    });
+    prepared(
+        c,
+        "door-visits/cached-astar",
+        || (copy(), BTreeMap::new()),
+        |(grid, cache)| {
+            for &(state, cap) in black_box(&requests) {
+                edit(grid, gates.into_iter().zip(state));
+                display(
+                    cache
+                        .entry((state, cap))
+                        .or_insert_with(|| fresh(grid, cap)),
+                );
+            }
+        },
+    );
+
+    // Public A* has no rank selector. Isolate that extra work on a live quote.
+    let quote = session.quote().unwrap();
+    assert_eq!(quote.select(3), Some(gates[1]));
+    assert!(
+        !quote
+            .result(None)
+            .unwrap()
+            .path()
+            .unwrap()
+            .steps()
+            .contains(&gates[1])
+    );
+    c.bench_function("door-visits/select-on-quote", |b| {
+        b.iter(|| quote.select(black_box(3)))
     });
 }

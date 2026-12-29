@@ -30,6 +30,7 @@ pub mod theta_star;
 pub(crate) mod astar_arrow_repair;
 pub(crate) mod astar_arrows;
 pub(crate) mod astar_door_atlas;
+pub(crate) use astar_visit_streams::door_visits;
 pub(crate) mod edit_band;
 pub(crate) use fixed_goal_reverse_distance_field::door_pairs;
 pub(crate) mod route_pins;

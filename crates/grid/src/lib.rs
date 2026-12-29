@@ -26,6 +26,7 @@
 //! | Reprice one cell without changing routes to a goal | [`TollWindows`] for all open starts |
 //! | Match uncapped A* walks to a fixed goal | [`CanonicalAStarField`] on a weighted or unit-cost grid |
 //! | Keep those walks current across batches of edits | [`RepairableAStarField`] |
+//! | Inspect A* expansion ranks and caps as doors change | [`DoorVisits`] |
 //! | Spread cheapest routes across watched tiles | [`LoadSplit`] for orders sharing one depot |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
 //! | Multiple agents | [`MapfStarterPlanner`] |
@@ -97,6 +98,7 @@ pub use algorithms::bfs::Bfs;
 pub use algorithms::bidirectional_bfs::BidirectionalBfs;
 pub use algorithms::dijkstra::Dijkstra;
 pub use algorithms::door_pairs::{DoorCuts, DoorCutsError};
+pub use algorithms::door_visits::{DoorVisitQuote, DoorVisits, DoorVisitsError};
 pub use algorithms::edit_band::{EditBand, EditBandError, EditBandRoute};
 pub use algorithms::hpa_star::{HPAStarBuilder, PreparedHPAStar};
 pub use algorithms::jps_plus::{JpsPlusBuilder, PreparedJpsPlus};

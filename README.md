@@ -75,6 +75,7 @@ trip. The workflows below are available in source, ahead of a release.
 | Which routes could a patrol take, including more expensive ones? | [`YenKShortest`](#rank-patrols) for up to `k` loopless routes |
 | Which single gates or pairs would eliminate every cheapest route? | [`DoorCuts::find`](#plan-door-repairs) for one trip and a list of open gates |
 | Which route will A* take if several gates change? | [`DoorAtlas`](#preview-one-trip-in-a-game-editor) for one trip and a fixed list of gates |
+| Which tile will A* expand fifth? Will it finish within five visits? | [`DoorVisits`](#inspect-the-expansion-order-after-door-edits) for one trip with up to eight gates |
 | What would this road or wall stroke cost? | [`EditBand`](#preview-one-trip-in-a-game-editor) for independent edits on one trip |
 | Can the player still pass a tower on their chosen side at the best price? | [`RoutePins`](#keep-player-choices-or-check-a-toll) for one directed trip |
 | Will a new price change anyone’s A* route to the depot? | [`TollWindows`](#keep-player-choices-or-check-a-toll) for all starts and one goal |
@@ -387,6 +388,43 @@ Try the [courtyard editor](examples/route_previews.rs) from this checkout:
 cargo run --locked --no-default-features --features grid --example route_previews
 ```
 
+### Inspect the expansion order after door edits
+
+Use `condor::DoorVisits` from this checkout with `grid` when the **search
+order** matters. Two gate settings can yield the same walk and fare, yet
+only one reaches the goal within five expansions. For unlimited walks alone,
+consider `DoorAtlas`. For short sessions or small caps, compare with fresh
+`AStar` before paying for the index. Cache answers if only a few states recur.
+The session retains the grid and an index that can hold several entries per
+cell. Check peak memory during preparation as well as memory between edits.
+
+`DoorVisits::new(grid, start, goal, &doors)?` takes ownership of the map.
+Fix two open endpoints and one to eight distinct in-bounds doors away from
+them. Doors can start closed. `session.edit(&states)?` sets every door in
+the original order: `None` closes it and `Some(NonZeroUsize)` opens or
+reprices it. `DoorVisitsError` distinguishes invalid endpoints, an invalid
+door count or location, and a wrong edit length. A rejected edit changes
+nothing. Rebuild for other cells, endpoints or a new door list.
+
+`session.quote()` borrows the edited map. Handle both outcomes:
+
+- `None`: the index cannot guarantee an answer at these prices. **Run A* on
+  `session.grid()` with the same trip and cap.** A route can still exist.
+- `Some(quote)`: `quote.cost()` gives the unlimited price or `None` for
+  disconnection. `quote.visits()` counts live expansions, including the goal
+  if reached. `quote.select(5)` gives the fifth `Point` expanded, which can
+  be off the route. Rank zero and ranks beyond the count give `None`.
+
+Use `quote.exhausted(5)` to check the cap without building a walk.
+`quote.result(Some(5))` gives the exact capped A* walk and price, a miss,
+or `GridSearchError::BudgetExhausted`. The goal wins at the limit. A
+disconnected search that hits the limit exhausts its budget. A zero cap
+still permits the first visit. An indexed grid can reject a disconnected
+trip with zero visits. Use `result(None)` for unlimited search.
+
+The [dispatch example](examples/door_visits.rs) runs a real capped fallback.
+Expansion counts do not predict elapsed time.
+
 ### Keep player choices or check a toll
 
 These **checkout-only** APIs use `condor` with `grid` alone. Each borrows the
@@ -628,7 +666,7 @@ preferred external entrypoints for their stated problem models:
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces
-- [Grid editor workflows](#grid-editor-workflows-checkout-only): `YenKShortest`, `KShortestPathsResult`, `DoorCuts`, `DoorAtlas`, `EditBand`, `RoutePins` and `TollWindows`.
+- [Grid editor workflows](#grid-editor-workflows-checkout-only): `YenKShortest`, `KShortestPathsResult`, `DoorCuts`, `DoorAtlas`, `DoorVisits`, `DoorVisitQuote`, `DoorVisitsError`, `EditBand`, `RoutePins` and `TollWindows`.
 - [Shared goals](#route-many-orders-to-one-depot): `CanonicalAStarField`, `RepairableAStarField`, `LoadSplit`, `LoadSplitPlan` and `LoadSplitError`.
 - [`examples/solver_selection.rs`](examples/solver_selection.rs) shows how to choose a curated entrypoint.
 - `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendations, guides, catalogs, exports and grid editor examples.
@@ -672,7 +710,7 @@ surfaces.
 
 The caller-owned examples live under
 [`examples/`](examples/README.md): grid and weighted search, ranked patrols, door cuts, route previews,
-player choices, toll changes, shared-goal repairs, preprocessed and
+door visits, player choices, toll changes, shared-goal repairs, preprocessed and
 any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
 routing, dynamic navmesh updates, and solver selection.
 
@@ -780,7 +818,9 @@ The `depot` cases send seven orders to one goal. The field must match all
 seven A* walks. Load Split can change walks to reduce peak traffic, but must
 keep each price. Both cases include setup in `session` and omit it in `reuse`.
 `repairs` compares updating one field with rebuilding it and running fresh
-searches.
+searches. `door-visits` compares capped results with fresh and cached A*,
+including real searches when a quote is unavailable. It times rank selection
+separately because ordinary A* does not expose expansion order.
 
 The report capture tool at
 [`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
@@ -864,6 +904,15 @@ uses the current map without writing to it. Coordinates start at the top left.
 | `pins 1,1=SSSEEE` | Choose the south side with a walk from the Agent to its Goal. A route on that side costs 6. |
 | `toll 0,1=2` | All A* orders stay valid. If you apply this price, the southern choice is no longer cheapest. |
 | `toll 1,0=2` | The price lies outside the safe range. Replan from `(0,0)` instead of playing a stale route. |
+| `visits 2 2,0=x 0,1=1` | A* expands `(1,0)` second. The `V` marker lies off the returned walk `SSEEES`. |
+
+To try an expansion cap, enter `:set budget 7`, then press `P` and enter
+`visits 4 2,0=x 0,1=1;2,0=x 0,1=x;2,0=1 0,1=1`. The final trip succeeds in
+seven visits. Press `<` for a disconnected trip, then `<` again for a trip
+that needs eight visits. The marker shows the requested **uncapped** rank,
+even past the cap. Repeat the same one to eight gates in order in each batch.
+If no quote is available, Path Lab runs A* with the same budget and no marker. Enter
+`:set budget off` before trying other previews.
 
 Path Lab accepts `yen 1` through `yen 16` on grids of at most 16,384 cells.
 All ranks share 8,388,608 visits. Exhaustion refuses the entire preview;
@@ -906,8 +955,8 @@ supply 1–32 open cells. Duplicate watches
 count once and the depot never counts. One failed order refuses the whole
 split. `field` and `repair` report each Agent's result separately.
 
-For JSON, pass the same proposal instead of `--solver`, without `--budget`.
-For `repair`, separate up to 16 batches with `;`.
+For JSON, pass the same proposal instead of `--solver`. Only `visits` accepts
+`--budget`. For `repair` and `visits`, separate up to 16 batches with `;`.
 `levels[].preview.rounds` starts with the original map and shows the result
 after each cumulative batch. The last batch determines `--strict` success.
 
@@ -924,11 +973,16 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
   --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview 'split 46,0 47,1'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview 'repair 46,0=x;47,0=x;47,0=1;46,0=1'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level tiny-atlas-1 --budget 7 --preview 'visits 4 2,0=x 0,1=1;2,0=x 0,1=x;2,0=1 0,1=1'
 ```
 
 Use `--agent <iid>` for one Agent or a comma-separated list for a shared
 destination. Each run starts without saved choices.
 Read `levels[].preview` for the decision and prices as decimal strings.
+For `visits`, each round reports the actual `visits` and a `source`.
+Only `quote` rounds include `total_visits`, `uncapped_price` and the selected
+`cell` (null past the end). An `astar_fallback` round still honors the cap.
 `field` and `split` return `goal` and `routes` on success. Load Split also
 reports `monitors` with individual loads, `peak` and the supporting `cut`.
 Yen returns `requested` and `alternatives` with one-based `rank`, `price`
