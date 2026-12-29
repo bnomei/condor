@@ -36,7 +36,7 @@
 //!
 //! | Feature | Surface |
 //! | --- | --- |
-//! | `grid` | Grids, static search, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, route pins and all-start toll windows |
+//! | `grid` | Grids, static search, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, route pins and all-start toll windows |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
 //! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
@@ -90,6 +90,15 @@
 //!
 //! assert!(result.is_found());
 //! ```
+//!
+//! ## Plan door repairs (`grid`, checkout only)
+//!
+//! [`DoorCuts::find`] checks *all* cheapest routes, even when the `u128`
+//! price exceeds `usize::MAX`. A single door or minimal pair may force a
+//! detour or disconnect the trip. `None` means already disconnected.
+//! Pass distinct open doors in order and a pair limit. [`DoorCutsError`]
+//! reports invalid input or refusal without partial output. Rerun after
+//! edits. See `examples/door_cuts.rs`.
 //!
 //! ## Preview a fixed four-way trip (`grid`)
 //!
@@ -281,6 +290,8 @@ pub use condor_grid::mapf::*;
 pub use condor_grid::replanning::*;
 #[cfg(feature = "grid")]
 pub use condor_grid::{DoorAtlas, DoorAtlasError, EditBand, EditBandError, EditBandRoute};
+#[cfg(feature = "grid")]
+pub use condor_grid::{DoorCuts, DoorCutsError};
 #[cfg(feature = "grid")]
 pub use condor_grid::{RoutePin, RoutePinError, RoutePins, RoutePost};
 #[cfg(feature = "grid")]

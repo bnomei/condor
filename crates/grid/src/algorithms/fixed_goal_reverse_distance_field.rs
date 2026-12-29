@@ -29,7 +29,7 @@ use crate::{
     search::{SearchRequest, SearchResult},
 };
 
-mod door_pairs;
+pub(crate) mod door_pairs;
 
 /// Builder that binds a fixed goal and builds a reverse destination-cell field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

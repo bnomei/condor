@@ -46,6 +46,44 @@ fn editor_profiles_keep_exact_prices_and_omit_visits() {
 }
 
 #[test]
+fn complete_door_reports_stay_under_one_agent() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["tiny-atlas-1".into()],
+        strict: true,
+        ..Default::default()
+    };
+    for (request, decision) in [
+        ("cuts 0 1,0", "door_pairs"),
+        ("cuts 0 1,0 0,1", "refused"),
+        ("cuts 4 1,0 0,1 2,0 0,2", "door_pairs"),
+    ] {
+        args.preview = Some(request.into());
+        let run = execute_run(&args).unwrap();
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        assert_eq!(row["agents"].as_array().unwrap().len(), 1);
+        let report = &row["preview"];
+        assert_eq!(report["decision"], decision);
+        assert!(row["agents"][0]["steps"].is_null());
+        assert_eq!(run.strict_failed, decision == "refused");
+        if run.strict_failed {
+            assert!(report["reason"].as_str().unwrap().contains("pair limit"));
+            assert!(report.get("pairs").is_none());
+        } else {
+            assert_eq!(row["agents"][0]["status"], "report");
+            assert!(row["reason"].is_null());
+            assert_eq!(report["price"], "6");
+            let pairs = report["pairs"].as_array().unwrap();
+            assert_eq!(
+                pairs.len(),
+                if request.starts_with("cuts 0") { 0 } else { 4 }
+            );
+            assert!(pairs.iter().all(|cut| cut["effect"] == "disconnected"));
+        }
+    }
+}
+
+#[test]
 fn fixture_level_zero_profiles_agents() {
     let result = execute_run(&RunArgs {
         project: fixtures().join("world.ldtk"),

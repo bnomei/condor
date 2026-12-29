@@ -5,7 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 use crate::app::{App, Mode};
 
-use super::bindings::{BROWSER, CANVAS, DETAIL, EDIT, GLOBAL, PICKERS, TIMELINE, UiCommand};
+use super::bindings::{BROWSER, CANVAS, CUTS, DETAIL, EDIT, GLOBAL, PICKERS, TIMELINE, UiCommand};
 use super::browser::{picker_items, rows};
 use super::state::{Overlay, PathFocus, PickerKind, SearchState};
 
@@ -33,6 +33,16 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
         .current()
         .copied()
         .unwrap_or(PathFocus::Canvas);
+    if app
+        .solver
+        .last_report
+        .as_ref()
+        .and_then(|r| r.preview())
+        .is_some_and(|p| p.selected_cut().is_some())
+        && let Some(command) = KeyBinding::command_for(CUTS, key)
+    {
+        return dispatch(app, command);
+    }
     let focused = match focus {
         PathFocus::Canvas => CANVAS,
         PathFocus::Browser => BROWSER,
@@ -219,6 +229,8 @@ fn dispatch(app: &mut App, command: UiCommand) -> bool {
         UiCommand::Preview => {
             app.workspace.overlay = Some(Overlay::Command(super::state::LineEdit::new("preview ")));
         }
+        UiCommand::PreviousCut => app.cycle_preview(false),
+        UiCommand::NextCut => app.cycle_preview(true),
         UiCommand::NextFocus => {
             app.workspace.focus.next_focus();
         }

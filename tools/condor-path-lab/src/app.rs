@@ -637,7 +637,11 @@ impl App {
             Ok(report) => {
                 let preview = report.preview().expect("editor report");
                 let accepted = report.outcome == crate::BatchRunOutcome::AllFound;
-                if accepted {
+                if report
+                    .agents
+                    .values()
+                    .any(|outcome| outcome.route().is_some())
+                {
                     self.playback.load(report.to_timeline());
                 }
                 self.workspace.focus.focus(&PathFocus::Canvas);
@@ -654,6 +658,22 @@ impl App {
                 self.workspace.status_tone = Tone::Error;
             }
         }
+    }
+
+    pub(crate) fn cycle_preview(&mut self, forward: bool) {
+        let Some(report) = &mut self.solver.last_report else {
+            return;
+        };
+        let Some(crate::solver::AgentOutcome::Preview { preview, .. }) =
+            report.agents.values_mut().next()
+        else {
+            return;
+        };
+        if !preview.cycle(forward) {
+            return;
+        }
+        self.workspace.status = format!("{} · {}", preview.summary(), preview.input);
+        self.workspace.status_tone = Tone::Success;
     }
 
     /// Sync session case selection to a legal value for the active surface.

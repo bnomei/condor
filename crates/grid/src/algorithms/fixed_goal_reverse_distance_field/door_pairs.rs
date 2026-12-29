@@ -1,9 +1,4 @@
-//! Private editor query: all minimal one- and two-door failures of one
-//! cheapest trip. Two witness paths and monotone partner windows avoid a
-//! search per door. No path counts, replacement prices or tie guarantees.
-//! Evaluate through `just test-grid-lib door_pairs` and `grid_preprocessing`.
-//! Require full-session wins over repeated tight searches on game traces
-//! before promotion. Recompute after any edit or endpoint change.
+//! Two witness paths and monotone partner windows avoid a search per door.
 
 use std::{
     cmp::Reverse,
@@ -13,31 +8,47 @@ use std::{
 
 use crate::{Cell, Grid, GridSearchError, Point, SearchRequest, search::validate_request};
 
+/// All minimal closures of one or two listed doors that eliminate every
+/// cheapest route. Each closure is independent, relative to the original grid.
 #[derive(Debug, PartialEq, Eq)]
-struct Cuts {
-    price: u128,
-    // Offsets into the supplied list. Pair members are ordered; the list
-    // itself is in sweep order so output costs linear time, not a sort.
-    singles: Vec<usize>,
-    pairs: Vec<[usize; 2]>,
+pub struct DoorCuts {
+    /// Original minimum entry cost, even when it exceeds `usize::MAX`.
+    pub price: u128,
+    /// Zero-based offsets into `doors`, in increasing order, that suffice alone.
+    pub singles: Vec<usize>,
+    /// Pairs of offsets `[i, j]` with `i < j`. Neither suffices alone.
+    /// Each pair appears once, in sweep order rather than sorted order.
+    pub pairs: Vec<[usize; 2]>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-enum Failure {
+/// Why [`DoorCuts::find`] could not return a complete answer.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum DoorCutsError {
+    /// The start or goal is outside the grid or blocked.
+    #[error(transparent)]
     Endpoint(GridSearchError),
+    /// Offset of a blocked, out-of-bounds or endpoint door.
+    #[error("invalid door at offset {0}")]
     InvalidDoor(usize),
+    /// Offset of the repeated occurrence.
+    #[error("duplicate door at offset {0}")]
     DuplicateDoor(usize),
+    /// More than `pair_limit` pairs would be needed.
+    #[error("door pairs exceed the output limit")]
     PairLimit,
+    /// Could not reserve working storage or output space.
+    #[error("could not reserve space for door cuts")]
     Capacity,
 }
 
-impl From<TryReserveError> for Failure {
+impl From<TryReserveError> for DoorCutsError {
     fn from(_: TryReserveError) -> Self {
         Self::Capacity
     }
 }
 
-fn filled<T: Copy>(n: usize, value: T) -> Result<Vec<T>, Failure> {
+fn filled<T: Copy>(n: usize, value: T) -> Result<Vec<T>, DoorCutsError> {
     let mut out = Vec::new();
     out.try_reserve_exact(n)?;
     out.resize(n, value);
@@ -66,24 +77,37 @@ macro_rules! words {
 }
 words!(u32, usize, u128);
 
-/// The start is free. Every step pays the positive toll of the entered
-/// cell. `None` means the original trip is disconnected. A cut destroys
-/// the original price, even when a more expensive route still exists.
-fn discover(
-    grid: &Grid,
-    start: Point,
-    goal: Point,
-    doors: &[Point],
-    pair_limit: usize,
-) -> Result<Option<Cuts>, Failure> {
-    validate_request(grid, SearchRequest::new(start, goal)).map_err(Failure::Endpoint)?;
-    // No offer exceeds a toll per cell, and no estimate adds more than a
-    // step per cell. Even maximum tolls fit in u128.
-    let top = (grid.max_assigned_cost() as u128 + 1) * grid.cell_count() as u128;
-    if top < u32::MAX.into() {
-        sweep::<u32, u32>(grid, start, goal, doors, pair_limit)
-    } else {
-        sweep::<u128, usize>(grid, start, goal, doors, pair_limit)
+impl DoorCuts {
+    /// Finds the minimal closures that raise the price or disconnect the trip.
+    /// Four-way movement pays each entered cell, excluding the start. This considers
+    /// all cheapest routes, without selecting one tie or pricing replacements.
+    /// `Ok(None)` means the original trip was disconnected. A stationary trip
+    /// costs zero and has no cuts. Rerun after changing cells, costs, endpoints
+    /// or the order or contents of `doors`.
+    ///
+    /// # Errors
+    /// Checks start then goal, then each door in order. Doors must be distinct,
+    /// open, in bounds and different from both endpoints, even for a disconnected
+    /// trip. `pair_limit` caps only the number of returned pairs, not singles,
+    /// time or working memory. A limit of zero succeeds only if there are no
+    /// pairs. Exceeding the limit or failing a reservation returns a
+    /// [`DoorCutsError`] without partial results.
+    pub fn find(
+        grid: &Grid,
+        start: Point,
+        goal: Point,
+        doors: &[Point],
+        pair_limit: usize,
+    ) -> Result<Option<Self>, DoorCutsError> {
+        validate_request(grid, SearchRequest::new(start, goal)).map_err(DoorCutsError::Endpoint)?;
+        // No offer exceeds a toll per cell, and no estimate adds more than a
+        // step per cell. Even maximum tolls fit in u128.
+        let top = (grid.max_assigned_cost() as u128 + 1) * grid.cell_count() as u128;
+        if top < u32::MAX.into() {
+            sweep::<u32, u32>(grid, start, goal, doors, pair_limit)
+        } else {
+            sweep::<u128, usize>(grid, start, goal, doors, pair_limit)
+        }
     }
 }
 
@@ -93,15 +117,15 @@ fn sweep<P: Word + Into<u128>, I: Word>(
     goal: Point,
     doors: &[Point],
     pair_limit: usize,
-) -> Result<Option<Cuts>, Failure> {
+) -> Result<Option<DoorCuts>, DoorCutsError> {
     let mut id = filled(grid.cell_count(), I::MAX)?;
     for (i, &p) in doors.iter().enumerate() {
         if p == start || p == goal || !grid.is_walkable(p) {
-            return Err(Failure::InvalidDoor(i));
+            return Err(DoorCutsError::InvalidDoor(i));
         }
         let slot = &mut id[grid.index_of(p).unwrap()];
         if *slot != I::MAX {
-            return Err(Failure::DuplicateDoor(i));
+            return Err(DoorCutsError::DuplicateDoor(i));
         }
         *slot = I::pack(i);
     }
@@ -119,7 +143,7 @@ fn sweep<P: Word + Into<u128>, I: Word>(
     if price[t] == P::MAX {
         return Ok(None);
     }
-    let mut cuts = Cuts {
+    let mut cuts = DoorCuts {
         price: price[t].into(),
         singles: Vec::new(),
         pairs: Vec::new(),
@@ -238,7 +262,7 @@ fn sweep<P: Word + Into<u128>, I: Word>(
         }
         let count = hi.saturating_sub(lo);
         if count > pair_limit - total {
-            return Err(Failure::PairLimit);
+            return Err(DoorCutsError::PairLimit);
         }
         total += count;
         windows.push(lo..lo + count);
@@ -258,7 +282,7 @@ struct Gate<I> {
     other: I,
 }
 
-fn push<T>(row: &mut Vec<T>, item: T) -> Result<(), Failure> {
+fn push<T>(row: &mut Vec<T>, item: T) -> Result<(), DoorCutsError> {
     row.try_reserve(1)?;
     row.push(item);
     Ok(())
@@ -272,7 +296,7 @@ fn flood<P: Word, I: Word>(
     start: Point,
     goal: Point,
     ready: &mut Vec<I>,
-) -> Result<Vec<P>, Failure> {
+) -> Result<Vec<P>, DoorCutsError> {
     let left = |p: Point| P::pack(p.x.abs_diff(goal.x) + p.y.abs_diff(goal.y));
     let s = grid.index_of(start).unwrap();
     let t = grid.index_of(goal).unwrap();
@@ -373,7 +397,7 @@ const DETOUR: u8 = 32;
 const SIDES: [u8; 2] = [64, 128];
 
 impl<'a, I: Word> Trip<'a, I> {
-    fn new(grid: &'a Grid, id: Vec<I>, doors: usize) -> Result<Self, Failure> {
+    fn new(grid: &'a Grid, id: Vec<I>, doors: usize) -> Result<Self, DoorCutsError> {
         Ok(Self {
             grid,
             arcs: filled(id.len(), 0)?,
@@ -404,7 +428,7 @@ impl<'a, I: Word> Trip<'a, I> {
         stack: &mut Vec<I>,
         seen: u8,
         mut stop: impl FnMut(usize),
-    ) -> Result<(), Failure> {
+    ) -> Result<(), DoorCutsError> {
         while let Some(v) = stack.pop() {
             stack.try_reserve(4)?;
             let (v, w) = (v.get(), self.grid.width());
@@ -440,8 +464,8 @@ impl<'a, I: Word> Trip<'a, I> {
         price: &[P],
         spine: &[I],
         stack: &mut Vec<I>,
-        mut mark: impl FnMut(usize, usize) -> Result<(), Failure>,
-    ) -> Result<(), Failure> {
+        mut mark: impl FnMut(usize, usize) -> Result<(), DoorCutsError>,
+    ) -> Result<(), DoorCutsError> {
         for (i, &v) in spine.iter().enumerate() {
             self.arcs[v.get()] |= SPINE;
             self.put(v.get(), i);

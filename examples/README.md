@@ -8,6 +8,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 
 - **grid_pathfinding.rs** and **weighted_grid_pathfinding.rs** — basic grid search
 - **preprocessed_grid.rs** — build-once/query-many static grid workflow
+- [door_cuts.rs](door_cuts.rs): use `DoorCuts` to spot gate repairs that raise the fare or block a trip
 - **[route_previews.rs](route_previews.rs)** — compare a courier's gate settings and proposed map edits with `DoorAtlas` and `EditBand`
 - [route_pins.rs](route_pins.rs): keep player choices around two towers or explain why they conflict
 - [toll_windows.rs](toll_windows.rs): reprice a ferry and find a courier who needs new orders
@@ -28,9 +29,10 @@ Development and infrastructure tools (capture, seed, analysis, evaluation) have 
 Each example can be run independently. Refer to the repository's main README for build and execution instructions.
 
 These examples use exports from this checkout that are absent from the
-0.7.2 release. They reuse prepared queries and need only `grid`:
+0.7.2 release. They need only `grid`:
 
 ```sh
+cargo run --locked --no-default-features --features grid --example door_cuts
 cargo run --locked --no-default-features --features grid --example route_previews
 cargo run --locked --no-default-features --features grid --example route_pins
 cargo run --locked --no-default-features --features grid --example toll_windows

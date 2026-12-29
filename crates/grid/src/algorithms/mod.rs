@@ -26,10 +26,11 @@ pub mod rectangular_symmetry_reduction;
 pub mod subgoal_graph;
 pub mod theta_star;
 
-// Prepared queries expose only their caller types at the crate root.
+// Specialized queries expose only their caller types at the crate root.
 pub(crate) use astar_arrows::toll_windows;
 pub(crate) mod astar_door_atlas;
 pub(crate) mod edit_band;
+pub(crate) use fixed_goal_reverse_distance_field::door_pairs;
 pub(crate) mod route_pins;
 
 // Private, not-ready candidates. They intentionally compile through the

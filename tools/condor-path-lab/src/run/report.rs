@@ -44,7 +44,7 @@ pub struct LevelProfile {
     pub solve_ms: f64,
     /// Per-agent compact stats for selected agents.
     pub agents: Vec<AgentProfile>,
-    /// Single-trip editor decision. Exact prices are in `preview.price`, never `cost`.
+    /// Single-trip editor decision. Exact prices are decimal strings under `preview`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preview: Option<crate::solver::preview::Preview>,
     /// MAPF makespan when the joint planner reported one.
@@ -205,6 +205,7 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
             use crate::solver::preview::Decision;
             let status = match preview.decision {
                 Decision::Route { .. } => "found",
+                Decision::DoorPairs { .. } => "report",
                 Decision::NoPath => "no_path",
                 Decision::Replan { .. } => "replan",
                 Decision::Refused { .. } => "refused",
@@ -296,7 +297,11 @@ fn batch_outcome_slug(outcome: BatchRunOutcome) -> String {
 
 fn first_error_reason(report: &RunReport) -> Option<String> {
     report.agents.values().find_map(|outcome| match outcome {
-        AgentOutcome::Preview { preview, route } if route.is_empty() => Some(preview.summary()),
+        AgentOutcome::Preview { preview, .. }
+            if preview.quality() != crate::playback::RouteQuality::Found =>
+        {
+            Some(preview.summary())
+        }
         AgentOutcome::Error { stage, message } => Some(format!("{stage}: {message}")),
         AgentOutcome::Partial { reason, .. } | AgentOutcome::Fallback { reason, .. } => {
             Some(reason.clone())

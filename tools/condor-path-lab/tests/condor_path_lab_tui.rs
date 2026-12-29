@@ -117,6 +117,86 @@ fn pins_preserve_a_non_default_side_but_never_rebind_a_replaced_post() {
 }
 
 #[test]
+fn cuts_replace_playback_until_the_next_edit() {
+    let mut app = sample_app();
+    let solver = app.solver.descriptor().id;
+    let base = app.world.surface_key();
+    let press =
+        |app: &mut App, c| handle_key(app, KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
+    app.execute_command_text(":preview cuts 1 3,4 1,2 2,1");
+    assert!(app.workspace.status.contains("select one Agent"));
+    app.apply_picker_selection(
+        condor_path_lab::PickerKind::Assignment,
+        "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    );
+    app.execute_command_text(":preview band 1,2=1");
+    assert!(app.playback.timeline.is_some());
+    app.execute_command_text(":preview cuts 1 3,4 1,2 2,1");
+    for (w, h) in [(48, 15), (120, 32)] {
+        let single = rendered_text(&mut app, w, h);
+        assert!(
+            single.contains("base 11")
+                && single.contains("Single 1/1 · 3,4")
+                && single.contains("Disconnected"),
+            "{single}"
+        );
+        press(&mut app, '>');
+        let pair = rendered_text(&mut app, w, h);
+        assert!(
+            pair.contains("1,2 + 2,1") && pair.contains("Cost increases to 13"),
+            "{pair}"
+        );
+        press(&mut app, ' ');
+        assert!(app.playback.timeline.is_none());
+        press(&mut app, '<');
+    }
+    assert_eq!(app.world.surface_key(), base);
+    assert!(!app.world.is_dirty());
+    press(&mut app, 'r');
+    let report = app.solver.last_report.as_ref().unwrap();
+    assert_eq!((report.solver, report.agents.len()), (solver, 2));
+    app.execute_command_text(":preview cuts 1 3,4 1,2 2,1");
+    app.enter_edit();
+    app.workspace.cursor = (3, 4);
+    app.toggle_blocked();
+    press(&mut app, '>');
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    app.execute_command_text(":preview cuts 1 1,2");
+    assert!(app.workspace.status.contains("original trip disconnected"));
+    assert!(app.playback.timeline.is_none());
+    press(&mut app, 'u');
+    assert!(app.solver.last_report.is_none());
+}
+
+#[test]
+fn cut_prices_survive_a_trip_wider_than_u32() {
+    let mut app = sample_app();
+    app.apply_picker_selection(
+        condor_path_lab::PickerKind::Assignment,
+        "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    );
+    app.world
+        .set_manual_int_grid_mapping(
+            0,
+            TerrainKind::Walkable {
+                height: 0,
+                cost: u32::MAX,
+            },
+        )
+        .unwrap();
+    app.execute_command_text(":preview cuts 1 3,4 1,2 2,1");
+    handle_key(
+        &mut app,
+        KeyEvent::new(KeyCode::Char('>'), KeyModifiers::NONE),
+    );
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("base 47244640245") && view.contains("Cost increases to 55834574835"),
+        "{view}"
+    );
+}
+
+#[test]
 fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
     let mut app = sample_app();
     let base = app.world.surface_key();
@@ -131,6 +211,7 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
     );
     let hints = rendered_text(&mut app, 48, 15);
     for label in [
+        "Door Pairs",
         "Door Atlas",
         "Edit Band",
         "Route Pins",

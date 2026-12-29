@@ -10,6 +10,8 @@ pub(crate) enum UiCommand {
     Help,
     Command,
     Preview,
+    PreviousCut,
+    NextCut,
     NextFocus,
     PreviousFocus,
     ToggleEdit,
@@ -116,6 +118,17 @@ pub(crate) const GLOBAL: &[KeyBinding<UiCommand>] = &[
         "r",
         KeyMatch::Press(KeyCode::Char('r')),
     ),
+];
+
+pub(crate) const CUTS: &[KeyBinding<UiCommand>] = &[
+    KeyBinding::visible(
+        UiCommand::NextCut,
+        "preview-cut",
+        "Cycle cuts",
+        "< >",
+        KeyMatch::Press(KeyCode::Char('>')),
+    ),
+    KeyBinding::hidden(UiCommand::PreviousCut, KeyMatch::Press(KeyCode::Char('<'))),
 ];
 
 pub(crate) const PICKERS: &[KeyBinding<UiCommand>] = &[
@@ -426,6 +439,7 @@ pub(crate) const TIMELINE: &[KeyBinding<UiCommand>] = &[
 /// Binding groups shown in complete help.
 pub(crate) const HELP_GROUPS: &[(&str, &[KeyBinding<UiCommand>])] = &[
     ("Global", GLOBAL),
+    ("Preview", CUTS),
     ("Pickers", PICKERS),
     ("Canvas", CANVAS),
     ("Browser", BROWSER),

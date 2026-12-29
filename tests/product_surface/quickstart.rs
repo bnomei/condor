@@ -47,6 +47,26 @@ fn quickstart_suite_smoke() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn door_cuts_keep_exact_prices_beyond_usize() -> Result<(), Box<dyn Error>> {
+    use condor::{DoorCuts, DoorCutsError};
+
+    let mut grid = condor::grid!["..."]?;
+    let [start, gate, goal] = [0, 1, 2].map(|x| Point::new(x, 0));
+    grid.set_traversal_cost(gate, usize::MAX)?;
+    let cuts: condor_grid::DoorCuts = DoorCuts::find(&grid, start, goal, &[gate], 0)?.unwrap();
+    assert_eq!(cuts.price, usize::MAX as u128 + 1);
+    assert_eq!(cuts.singles, [0]);
+    let duplicate: condor_grid::DoorCutsError = DoorCutsError::DuplicateDoor(1);
+    assert_eq!(
+        DoorCuts::find(&grid, start, goal, &[gate, gate], 0),
+        Err(duplicate)
+    );
+    grid.set_cell(gate, Cell::Blocked)?;
+    assert_eq!(DoorCuts::find(&grid, start, goal, &[], 0)?, None);
+    Ok(())
+}
+
+#[test]
 fn fixed_trip_previews_keep_distinct_tie_and_price_contracts() -> Result<(), Box<dyn Error>> {
     use std::num::NonZeroUsize;
 

@@ -68,16 +68,17 @@ repeat it.
 ### Grid editor workflows (checkout only)
 
 These `grid` APIs answer different questions. Choose `AStar` for an ordinary
-trip. The four workflows below are available in source, ahead of a release.
+trip. The workflows below are available in source, ahead of a release.
 
-| Question | Prepare |
+| Question | Use |
 | --- | --- |
+| Which single gates or pairs would eliminate every cheapest route? | [`DoorCuts::find`](#plan-door-repairs) for one trip and a list of open gates |
 | Which route will A* take if several gates change? | [`DoorAtlas`](#preview-one-trip-in-a-game-editor) for one trip and a fixed list of gates |
 | What would this road or wall stroke cost? | [`EditBand`](#preview-one-trip-in-a-game-editor) for independent edits on one trip |
 | Can the player still pass a tower on their chosen side at the best price? | [`RoutePins`](#keep-player-choices-or-check-a-toll) for one directed trip |
 | Will a new price change anyone’s A* route to the depot? | [`TollWindows`](#keep-player-choices-or-check-a-toll) for all starts and one goal |
 
-[Try all four in Path Lab](#try-grid-previews-in-path-lab) on the same map.
+[Try these previews in Path Lab](#try-grid-previews-in-path-lab) on the same map.
 
 ### Exact Polygonal Scenes (`PolygonPathfinder`)
 
@@ -253,6 +254,50 @@ let result = Dijkstra.search(
 ).expect("request endpoints are valid");
 
 assert!(result.is_found());
+```
+
+### Plan door repairs
+
+`DoorCuts` needs only `grid` in this checkout. It is absent from
+`condor-for-games` 0.7.2. Trips move in four directions and pay for entering
+each cell after the free start. Rerun after edits or endpoint changes. Keep
+using `AStar` for an ordinary trip.
+
+```rust
+use condor::{DoorCuts, Point};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let town = condor::grid!["...", ".5.", "..."]?;
+    let (start, goal) = (Point::new(0, 1), Point::new(2, 1));
+    let doors = [Point::new(1, 2), Point::new(1, 0)];
+    let cuts = DoorCuts::find(&town, start, goal, &doors, 1)?.unwrap();
+    assert_eq!(cuts.price, 4);
+    assert!(cuts.singles.is_empty());
+    assert_eq!(cuts.pairs, [[0, 1]]);
+    Ok(())
+}
+```
+
+The courier can take either street for 4 coins.
+Closing both gates forces a 6-coin crossing.
+[Try Door Pairs in Path Lab](#try-grid-previews-in-path-lab).
+
+For [door repairs](examples/door_cuts.rs), `DoorCuts::find` considers every
+cheapest route. Each reported closure independently raises the original
+`u128` price or disconnects the trip. It gives no replacement price.
+`Ok(None)` means the original trip was disconnected. Empty lists in `Some`
+mean the trip exists but no listed single or pair destroys that price.
+
+Supply distinct open cells other than the endpoints. Keep their order:
+`singles` lists zero-based offsets in increasing order. Each pair `[i, j]`
+has `i < j` and neither member suffices alone. The pairs follow sweep order,
+not sorted order. Recompute if the list changes. `DoorCutsError` distinguishes
+bad endpoints, the first invalid or duplicate door offset, `PairLimit` and
+`Capacity`. The last argument caps pair count only. Even zero allows singles,
+but one excess pair refuses the entire answer. There is no time or memory cap.
+
+```sh
+cargo run --locked --no-default-features --features grid --example door_cuts
 ```
 
 ### Preview one trip in a game editor
@@ -483,7 +528,7 @@ preferred external entrypoints for their stated problem models:
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces
-- [Grid editor workflows](#grid-editor-workflows-checkout-only): `DoorAtlas`, `EditBand`, `RoutePins` and `TollWindows`.
+- [Grid editor workflows](#grid-editor-workflows-checkout-only): `DoorCuts`, `DoorAtlas`, `EditBand`, `RoutePins` and `TollWindows`.
 - [`examples/solver_selection.rs`](examples/solver_selection.rs) shows how to choose a curated entrypoint.
 - `condor_bench::consumer_surface_index::ConsumerSurfaceIndex::catalog` indexes the recommendations, guides, catalogs, exports and grid editor examples.
 - `condor_bench::replanning_capture_catalog::InterpolatedReplanningCaptureCatalog::catalog` catalogs the current interpolated foundation and FieldDStar trace packs.
@@ -612,7 +657,7 @@ compile or execute every benchmark family. Select the narrowest owner:
 | --- | --- | --- |
 | `grid_core` | uniform, weighted, atlas, community grids | `just bench-grid-core` |
 | `grid_lab` | story-grid scenarios; stress is opt-in | `just bench-grid-lab` |
-| `grid_lab` | editor previews and player choices | `just bench-grid-lab specialists` |
+| `grid_lab` | critical doors, editor previews and player choices | `just bench-grid-lab specialists` |
 | `continuous_core` | ordinary polygonal routing | `just bench-continuous-core` |
 | `continuous_stress` | polygonal stress scenarios | `just bench-continuous-stress` |
 | `navmesh_direct` / `navmesh_prepared` | direct and prepared navmesh work | `just bench-navmesh-direct` / `just bench-navmesh-prepared` |
@@ -622,9 +667,10 @@ compile or execute every benchmark family. Select the narrowest owner:
 For compile-only coverage, use `just bench-compile-one <lane>`; the full suite is
 reserved for CI with `just bench-compile-all`.
 
-Check the editor comparisons without measuring time with
-`just bench-grid-lab specialists -- --test`. Each iteration processes a batch
-of proposals. `session` includes preparation and `reuse` starts prepared.
+Check the comparisons without measuring time with
+`just bench-grid-lab specialists -- --test`. Door Pairs compares a full
+report with repeated Edit Band previews, including a separate rejected call
+and retry. `session` includes preparation and `reuse` starts prepared.
 Door Atlas and Edit Band compare against fresh A* searches on edited copies.
 Route Pins compares against rebuilding the same constrained trip for each
 choice. Toll Windows compares against checking A* orders from every open start.
@@ -667,7 +713,7 @@ The canonical machine-readable export can be regenerated with
 Condor includes a read-only terminal lab for repeated inspection of the current
 solver picks, consumer surfaces, benchmark coverage, benchmark progress,
 stability rows, and community atlas families and scenarios.
-Open **Consumer Surfaces** for the four grid editor examples and their limits.
+Open **Consumer Surfaces** for the grid editor examples and their limits.
 They leave the recommendations in **Solver Picks** unchanged.
 
 Run the full-screen TUI:
@@ -704,11 +750,19 @@ uses the current map without writing to it. Coordinates start at the top left.
 
 | Proposal | What to look for |
 | --- | --- |
+| `cuts 4 1,0 0,1 2,0 0,2` | Four different pairs cut off the goal. Use `<` and `>` to inspect the marked cells. Try a limit of 3 to see the whole report refused. |
 | `doors 1,0=x 0,1=3` | Close the east gate and charge 3 at the south gate. The trip costs 8. |
 | `band 1,0=x 0,1=x 0,1=3` | Close both exits, then reopen the south exit in the same stroke. The last write wins. |
 | `pins 1,1=SSSEEE` | Choose the south side with a walk from the Agent to its Goal. A route on that side costs 6. |
 | `toll 0,1=2` | All A* orders stay valid. If you apply this price, the southern choice is no longer cheapest. |
 | `toll 1,0=2` | The price lies outside the safe range. Replan from `(0,0)` instead of playing a stale route. |
+
+To see why losing a price differs from losing a route, switch to
+`weighted-gap-wall-9x9` and try `cuts 0 1,4 4,4`. Closing `(1,4)` raises the
+price from 16 to 18. Closing `(4,4)` disconnects the trip. The zero caps
+pairs only. Path Lab uses Edit Band to price each closure independently.
+For `cuts`, give a pair limit of 0–32 followed by 1–32 distinct open cells
+other than the endpoints. Path Lab limits this preview to 16,384 grid cells.
 
 Use `A` to select one Agent on a multi-trip grid. Give each pin a blocked
 cell and a simple walk in `N`, `E`, `S`, `W` steps. Separate multiple picks
@@ -721,11 +775,15 @@ For JSON, pass the same proposal instead of `--solver`, without `--budget`:
 ```sh
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'toll 1,0=2'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level weighted-gap-wall-9x9 --preview 'cuts 0 1,4 4,4'
 ```
 
 Use `--agent <iid>` if needed. Each run starts without saved choices.
-Read `levels[].preview` for the decision, exact decimal price on success,
-and the inclusive range and affected start when applicable.
+Read `levels[].preview` for the decision and prices as decimal strings.
+Door Pairs returns `singles` and `pairs` with cells and effects, without a
+playable route.
+Toll Windows reports the inclusive range and affected start when applicable.
 
 ## Useful Commands
 

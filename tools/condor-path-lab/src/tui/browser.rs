@@ -852,7 +852,11 @@ fn outcome_summary(o: &AgentOutcome) -> String {
 }
 fn outcome_tone_for_agent(o: &AgentOutcome) -> Tone {
     match o {
-        AgentOutcome::Preview { route, .. } if route.is_empty() => Tone::Warning,
+        AgentOutcome::Preview { preview, .. }
+            if preview.quality() != crate::playback::RouteQuality::Found =>
+        {
+            Tone::Warning
+        }
         AgentOutcome::Preview { .. } => Tone::Success,
         AgentOutcome::Found { .. } => Tone::Success,
         AgentOutcome::Partial { .. } | AgentOutcome::Fallback { .. } => Tone::Warning,

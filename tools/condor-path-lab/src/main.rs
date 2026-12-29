@@ -33,8 +33,9 @@ Resolves the project path from, in order:
 HEADLESS RUN:
     --run                    solve without TUI; write compact JSON profile to stdout
     --solver <id>            registry solver id
-    --preview 'KIND CELLS'   instead of --solver; one independent preview per level
-                             levels[].preview.price is exact decimal text
+    --preview 'KIND ARGS'    instead of --solver; one independent preview per level
+                             levels[].preview uses exact decimal prices
+                             Door Pairs: base price, singles and pairs with effects
     --level <spec>           level filter (repeatable / comma-separated); default: all
                              specs: all | * | INDEX | START-END | START..END | START..=END
                                     | IDENTIFIER | IDENT*GLOB | level-iid-or-prefix
@@ -69,7 +70,7 @@ fn run(args: impl IntoIterator<Item = String>) -> Result<ExitCode, Box<dyn Error
     let args: Vec<String> = args.into_iter().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "{HELP}\n{}\nTUI: :preview KIND CELLS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
+            "{HELP}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
             condor_path_lab::solver::preview::HELP
         );
         return Ok(ExitCode::SUCCESS);
@@ -208,7 +209,7 @@ fn parse_run_args(args: &[String]) -> Result<RunArgs, Box<dyn Error>> {
 
     if run.solver.is_empty() && run.preview.is_none() {
         return Err(
-            format!("--run requires --solver <id> or --preview 'KIND CELLS'\n\n{HELP}").into(),
+            format!("--run requires --solver <id> or --preview 'KIND ARGS'\n\n{HELP}").into(),
         );
     }
 

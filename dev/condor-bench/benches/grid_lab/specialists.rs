@@ -1,16 +1,17 @@
-//! `just bench-grid-lab specialists`: one iteration is a batch of proposals.
+//! `just bench-grid-lab specialists`: one trip query or batch of proposals.
 //! Authored inputs (including saved pins) exist before the editor session.
 //! All assertions run before timing, including in the lane's `--test` mode.
 
 use std::{hint::black_box, num::NonZeroUsize};
 
 use condor::{
-    AStar, Cell, DoorAtlas, EditBand, Grid, Path, Pathfinder, Point, RoutePin, RoutePinError,
-    RoutePins, RoutePost, SearchOutcome, SearchRequest, TollWindows,
+    AStar, Cell, DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid, Path, Pathfinder, Point,
+    RoutePin, RoutePinError, RoutePins, RoutePost, SearchOutcome, SearchRequest, TollWindows,
 };
 use criterion::Criterion;
 
 pub(super) fn run(c: &mut Criterion) {
+    door_cuts(c);
     crossings(c);
     pins(c);
     tolls(c);
@@ -57,6 +58,77 @@ fn trial(base: &Grid, writes: impl IntoIterator<Item = (Point, Option<NonZeroUsi
         }
     }
     grid
+}
+
+fn door_cuts(c: &mut Criterion) {
+    let mut grid = condor::grid!["#.....#", "#.###.#", ".......", "#.###.#", "#.....#"].unwrap();
+    let [start, toll, goal] = [0, 3, 6].map(|x| Point::new(x, 2));
+    grid.set_traversal_cost(toll, 7).unwrap();
+
+    // Closing the junction disconnects the trip. One door on each detour
+    // merely raises its price. The toll itself belongs to no minimal cut.
+    let doors = [(2, 0), (4, 4), (1, 2), (3, 2), (4, 0), (2, 4)].map(|(x, y)| Point::new(x, y));
+    let find = |limit| {
+        DoorCuts::find(black_box(&grid), start, goal, black_box(&doors), limit).map(Option::unwrap)
+    };
+    let previews = |limit| {
+        let mut band = EditBand::new(black_box(&grid), start, goal).unwrap();
+        let doors = black_box(&doors);
+        let price = band.preview(&[]).unwrap().unwrap().0;
+        let mut cuts = DoorCuts {
+            price,
+            singles: Vec::new(),
+            pairs: Vec::new(),
+        };
+        let mut cuts_trip =
+            |writes: &[_]| band.preview(writes).unwrap().is_none_or(|(p, _)| p > price);
+        let mut remaining = Vec::new();
+        for (i, &door) in doors.iter().enumerate() {
+            if cuts_trip(&[(door, None)]) {
+                cuts.singles.push(i);
+                continue;
+            }
+            for &j in &remaining {
+                if cuts_trip(&[(doors[j], None), (door, None)]) {
+                    if cuts.pairs.len() == limit {
+                        return Err(DoorCutsError::PairLimit);
+                    }
+                    cuts.pairs.push([j, i]);
+                }
+            }
+            remaining.push(i);
+        }
+        Ok(cuts)
+    };
+    let expected = DoorCuts {
+        price: 10,
+        singles: vec![2],
+        pairs: vec![[0, 1], [0, 5], [1, 4], [4, 5]],
+    };
+    let limit = expected.pairs.len();
+    let solvers = [
+        ("find", &find as &dyn Fn(usize) -> _),
+        ("edit-band", &previews),
+    ];
+    for (_, solve) in solvers {
+        assert_eq!(solve(limit - 1), Err(DoorCutsError::PairLimit));
+        let mut result = solve(limit).unwrap();
+        result.pairs.sort_unstable(); // Sweep order isn't part of the answer.
+        assert_eq!(result, expected);
+    }
+
+    // Both sessions include setup and owned output. A retry pays for both calls.
+    for (name, solve) in solvers {
+        c.bench_function(&format!("door-cuts/{name}/session"), |b| {
+            b.iter(|| solve(limit).unwrap())
+        });
+        c.bench_function(&format!("door-cuts/{name}/limit-retry"), |b| {
+            b.iter(|| {
+                black_box(solve(limit - 1).unwrap_err());
+                solve(limit).unwrap()
+            })
+        });
+    }
 }
 
 fn crossings(c: &mut Criterion) {

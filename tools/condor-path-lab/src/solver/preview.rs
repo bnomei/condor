@@ -3,7 +3,8 @@
 use std::{num::NonZeroUsize, time::Instant};
 
 use condor_grid::{
-    DoorAtlas, EditBand, Grid, Path, Point, RoutePin, RoutePins, RoutePost, TollWindows,
+    DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid, Path, Point, RoutePin, RoutePins,
+    RoutePost, TollWindows,
 };
 use serde::Serialize;
 
@@ -17,12 +18,19 @@ use crate::{
 };
 
 pub const HELP: &str = "Examples on tiny-atlas-1 (grid):
+cuts 4 1,0 0,1      Door Pairs · cap then x,y
+< > cycle cuts · X marks the closed cells
 doors 1,0=x 0,1=3   Door Atlas · unique gates
 band 0,1=x 0,1=3    Edit Band · last wins
 pins 1,1=SSSEEE     Route Pins · post=walk
 toll 1,0=2          Toll Windows · open cell
 One Agent (A or --agent). No budgets.
 x,y from top left (0,0). x shuts, >0 opens.
+cuts: up to 16,384 grid cells.
+cuts: 0–32 pairs, 1–32 distinct open doors.
+Exclude endpoints. Cuts have no playback.
+Over the pair cap? No partial report.
+Each cut raises the price or disconnects.
 N/E/S/W to Goal, no repeats. - stays put.
 Repeat post=walk to combine picks.
 Trials start fresh. Safe tolls can break pins.";
@@ -30,6 +38,7 @@ Trials start fresh. Safe tolls can break pins.";
 type Write = (Point, Option<NonZeroUsize>);
 
 pub(crate) enum Request<'a> {
+    Cuts(usize, Vec<Point>),
     Doors(Vec<Write>),
     Band(Vec<Write>),
     Pins(Vec<(Point, &'a str)>),
@@ -40,20 +49,38 @@ impl<'a> Request<'a> {
     pub(crate) fn parse(input: &'a str) -> Result<Self, String> {
         let mut parts = input.split_whitespace();
         let kind = parts.next().unwrap_or_default();
+        let point = |xy: &str| {
+            let (x, y) = xy.split_once(',')?;
+            Some(Point::new(x.parse().ok()?, y.parse().ok()?))
+        };
+        if kind == "cuts" {
+            let limit = parts
+                .next()
+                .and_then(|s| s.parse().ok())
+                .filter(|&n| n <= 32)
+                .ok_or("cuts needs a pair limit from 0 to 32 then x,y")?;
+            let mut doors = Vec::new();
+            for word in parts {
+                if doors.len() == 32 {
+                    return Err("cuts accepts at most 32 doors".into());
+                }
+                doors.push(point(word).ok_or("expected an open door x,y")?);
+            }
+            if doors.is_empty() {
+                return Err("cuts needs at least one door x,y".into());
+            }
+            return Ok(Self::Cuts(limit, doors));
+        }
         let cells = parts
             .map(|word| {
                 let invalid = || format!("expected x,y=value, got {word}");
                 let (xy, value) = word.split_once('=').ok_or_else(invalid)?;
-                let (x, y) = xy.split_once(',').ok_or_else(invalid)?;
-                let cell = Point::new(
-                    x.parse().map_err(|_| invalid())?,
-                    y.parse().map_err(|_| invalid())?,
-                );
+                let cell = point(xy).ok_or_else(invalid)?;
                 Ok((cell, value))
             })
             .collect::<Result<Vec<_>, String>>()?;
         if cells.is_empty() {
-            return Err("use doors, band, pins or toll with x,y=value".into());
+            return Err("use cuts, doors, band, pins or toll".into());
         }
         if kind == "pins" {
             if cells.iter().any(|(_, walk)| {
@@ -84,12 +111,13 @@ impl<'a> Request<'a> {
                 &[(cell, Some(price))] => Ok(Self::Toll(cell, price)),
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
-            _ => Err("expected doors, band, pins or toll".into()),
+            _ => Err("expected cuts, doors, band, pins or toll".into()),
         }
     }
 
     pub(crate) fn id(&self) -> SolverId {
         SolverId(match self {
+            Self::Cuts(..) => "door-pairs",
             Self::Doors(_) => "door-atlas",
             Self::Band(_) => "edit-band",
             Self::Pins(_) => "route-pins",
@@ -106,21 +134,48 @@ pub struct Preview {
     pub inclusive_window: Option<[usize; 2]>,
     #[serde(flatten)]
     pub decision: Decision,
+    #[serde(skip)]
+    selected: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Cut {
+    pub cells: Vec<[usize; 2]>,
+    #[serde(flatten)]
+    pub effect: Effect,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "effect", rename_all = "snake_case")]
+pub enum Effect {
+    Increased { price: String },
+    Disconnected,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
-    Route { price: String },
+    DoorPairs {
+        price: String,
+        singles: Vec<Cut>,
+        pairs: Vec<Cut>,
+    },
+    Route {
+        price: String,
+    },
     NoPath,
-    Replan { start: [usize; 2] },
-    Refused { reason: String },
+    Replan {
+        start: [usize; 2],
+    },
+    Refused {
+        reason: String,
+    },
 }
 
 impl Preview {
     pub fn quality(&self) -> RouteQuality {
         match self.decision {
-            Decision::Route { .. } => RouteQuality::Found,
+            Decision::Route { .. } | Decision::DoorPairs { .. } => RouteQuality::Found,
             Decision::NoPath => RouteQuality::NoPath,
             _ => RouteQuality::Error,
         }
@@ -128,7 +183,21 @@ impl Preview {
 
     pub fn summary(&self) -> String {
         let result = match &self.decision {
+            Decision::DoorPairs {
+                price,
+                singles,
+                pairs,
+            } => {
+                format!(
+                    "base {price} · singles {} · pairs {}",
+                    singles.len(),
+                    pairs.len()
+                )
+            }
             Decision::Route { price } => format!("price {price}"),
+            Decision::NoPath if self.input.starts_with("cuts") => {
+                "original trip disconnected".into()
+            }
             Decision::NoPath => "no path".into(),
             Decision::Replan { start: [x, y] } => format!("replan ({x},{y})"),
             Decision::Refused { reason } => reason.clone(),
@@ -137,6 +206,30 @@ impl Preview {
             Some([low, high]) => format!("{result} · A* {low}..={high}"),
             None => result,
         }
+    }
+
+    pub(crate) fn selected_cut(&self) -> Option<(usize, &Cut)> {
+        let Decision::DoorPairs { singles, pairs, .. } = &self.decision else {
+            return None;
+        };
+        if self.selected < singles.len() {
+            Some((self.selected + 1, &singles[self.selected]))
+        } else {
+            let i = self.selected - singles.len();
+            Some((i + 1, pairs.get(i)?))
+        }
+    }
+
+    pub(crate) fn cycle(&mut self, forward: bool) -> bool {
+        let count = match &self.decision {
+            Decision::DoorPairs { singles, pairs, .. } => singles.len() + pairs.len(),
+            _ => return false,
+        };
+        if count < 2 {
+            return false;
+        }
+        self.selected = (self.selected + if forward { 1 } else { count - 1 }) % count;
+        true
     }
 }
 
@@ -245,6 +338,52 @@ fn path_result(path: Option<Path>) -> (Decision, Vec<RoutePoint>) {
     }
 }
 
+fn door_pairs(grid: &Grid, trip: &Trip, limit: usize, doors: &[Point]) -> Result<Decision, String> {
+    let cuts = match DoorCuts::find(grid, trip.start, trip.goal, doors, limit) {
+        Ok(Some(cuts)) => cuts,
+        Ok(None) => return Ok(Decision::NoPath),
+        Err(DoorCutsError::PairLimit) => {
+            return Ok(Decision::Refused {
+                reason: format!("pair limit {limit} exceeded; no partial results"),
+            });
+        }
+        Err(e) => {
+            return Ok(Decision::Refused {
+                reason: e.to_string(),
+            });
+        }
+    };
+    // A cut removes every cheapest route, not necessarily every route. Price
+    // each closure independently and discard the replacement walk.
+    let mut band = EditBand::new(grid, trip.start, trip.goal).map_err(|e| e.to_string())?;
+    let mut classify = |indices: &[usize]| -> Result<Cut, String> {
+        let writes: Vec<_> = indices.iter().map(|&i| (doors[i], None)).collect();
+        let effect = match band.preview(&writes).map_err(|e| e.to_string())? {
+            Some((price, _)) => Effect::Increased {
+                price: price.to_string(),
+            },
+            None => Effect::Disconnected,
+        };
+        Ok(Cut {
+            cells: writes.iter().map(|(p, _)| [p.x, p.y]).collect(),
+            effect,
+        })
+    };
+    Ok(Decision::DoorPairs {
+        price: cuts.price.to_string(),
+        singles: cuts
+            .singles
+            .into_iter()
+            .map(|i| classify(&[i]))
+            .collect::<Result<_, _>>()?,
+        pairs: cuts
+            .pairs
+            .iter()
+            .map(|pair| classify(pair))
+            .collect::<Result<_, _>>()?,
+    })
+}
+
 /// The same single-trip gate, grid adapters and report for the TUI and --run.
 pub(crate) fn run_preview(
     world: &WorldSession,
@@ -289,20 +428,25 @@ pub(crate) fn run_preview(
         start,
         goal,
     };
-    let grid = &project_grid(surface).map_err(|e| e.to_string())?.grid;
-    if !grid.is_walkable(start) || !grid.is_walkable(goal) {
-        return Err("Agent and Goal must be open".into());
-    }
+    let input = input.trim();
     let recheck = input == "pins";
     let request = if recheck {
         Request::Pins(vec![])
     } else {
         Request::parse(input)?
     };
+    if matches!(request, Request::Cuts(..)) && surface.int_grid_csv.len() > 16_384 {
+        return Err("Door Pairs: limit 16384 grid cells".into());
+    }
+    let grid = &project_grid(surface).map_err(|e| e.to_string())?.grid;
+    if !grid.is_walkable(start) || !grid.is_walkable(goal) {
+        return Err("Agent and Goal must be open".into());
+    }
     let id = request.id();
     let mut input = input.to_owned();
     let mut inclusive_window = None;
     let (decision, route) = match request {
+        Request::Cuts(limit, doors) => (door_pairs(grid, &trip, limit, &doors)?, vec![]),
         Request::Doors(writes) => {
             let (cells, tolls): (Vec<_>, Vec<_>) = writes.into_iter().unzip();
             let atlas = DoorAtlas::new(grid, start, goal, &cells).map_err(|e| e.to_string())?;
@@ -377,6 +521,7 @@ pub(crate) fn run_preview(
         input,
         inclusive_window,
         decision,
+        selected: 0,
     };
     let outcome = AgentOutcome::Preview { preview, route };
     let mut report = batch_from_agents(id, [(agent, outcome)].into(), vec![]);

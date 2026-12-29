@@ -142,6 +142,8 @@ pub(crate) const ROUTE_PINS: &str =
     "cargo run --locked --no-default-features --features grid --example route_pins";
 pub(crate) const TOLL_WINDOWS: &str =
     "cargo run --locked --no-default-features --features grid --example toll_windows";
+pub(crate) const DOOR_CUTS: &str =
+    "cargo run --locked --no-default-features --features grid --example door_cuts";
 
 const fn specialist(
     packet_id: &'static str,
@@ -161,7 +163,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 10] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 11] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -257,6 +259,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 10] = [
         "TollWindows",
         TOLL_WINDOWS,
         "Toll Windows: try one positive toll for one goal. The inclusive range protects all A* routes. Recheck pins. Outside, replan the flagged start.",
+    ),
+    specialist(
+        "door-cuts-v0",
+        "DoorCuts",
+        DOOR_CUTS,
+        "Door Pairs: find minimal singles and pairs that cut all cheapest routes. Only pairs count toward the limit. Retry on PairLimit; no partial list.",
     ),
 ];
 

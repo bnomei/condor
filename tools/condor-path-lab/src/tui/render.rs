@@ -18,7 +18,7 @@ use crate::{
     app::{App, Mode},
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
-    solver::preview::HELP as PREVIEW_HELP,
+    solver::preview::{Decision, Effect, HELP as PREVIEW_HELP},
 };
 
 use super::{
@@ -112,6 +112,43 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             Tone::Warning
         };
         let agent = report.agents.keys().next().expect("single trip");
+        if let Decision::DoorPairs {
+            price,
+            singles,
+            pairs,
+        } = &preview.decision
+        {
+            let mut lines = vec![Line::styled(
+                format!("Door Pairs · base {price} · {mode}{dirty} · {agent:.8}"),
+                tone_name_style(Tone::Accent, true),
+            )];
+            if let Some((number, cut)) = preview.selected_cut() {
+                let [x, y] = cut.cells[0];
+                let label = if let Some([u, v]) = cut.cells.get(1) {
+                    format!("Pair {number}/{} · {x},{y} + {u},{v}", pairs.len())
+                } else {
+                    format!("Single {number}/{} · {x},{y}", singles.len())
+                };
+                lines.push(Line::from(if singles.len() + pairs.len() > 1 {
+                    format!("{label}  < > cycle")
+                } else {
+                    label
+                }));
+                lines.push(match &cut.effect {
+                    Effect::Increased { price } => Line::styled(
+                        format!("Cost increases to {price}"),
+                        tone_name_style(Tone::Warning, true),
+                    ),
+                    Effect::Disconnected => {
+                        Line::styled("Disconnected", tone_name_style(Tone::Error, true))
+                    }
+                });
+            } else {
+                lines.push(Line::from("No critical singles or minimal pairs"));
+            }
+            frame.render_widget(Paragraph::new(lines), area);
+            return;
+        }
         let mut context = format!(
             "{mode}{dirty} · {} · Agent {agent:.8} · {focus:?}",
             app.world.active_handle().identifier
@@ -170,6 +207,8 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         .map(|timeline| timeline.positions_at(app.playback.turn))
         .unwrap_or_default();
     let moving: BTreeSet<&str> = positions.keys().map(String::as_str).collect();
+    let preview = app.solver.last_report.as_ref().and_then(|r| r.preview());
+    let cut = preview.and_then(|p| p.selected_cut());
     let routes = app
         .playback
         .timeline
@@ -252,6 +291,11 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 glyph = char::from_digit(value as u32, 10)
                     .unwrap_or('#')
                     .to_string();
+            }
+            if cut.is_some_and(|(_, cut)| cut.cells.contains(&[x, y])) {
+                glyph = "X".into();
+                fg = Tone::Warning.color();
+                modifiers = Modifier::BOLD;
             }
             let style = if app.workspace.cursor == (x as i64, y as i64) {
                 Style::default()
@@ -568,7 +612,7 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
             render_prompt(frame, area, "Browser search", search.draft.text(), app)
         }
         Overlay::Command(edit) if edit.text().starts_with("preview ") => {
-            let area = if area.height < 15 || area.width < 48 {
+            let area = if area.height < 21 || area.width < 50 {
                 screen
             } else {
                 area
@@ -617,7 +661,7 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
 fn preview_help() -> Vec<Line<'static>> {
     let mut lines = vec![
         Line::styled(
-            "P or :preview KIND CELLS",
+            "P or :preview KIND ARGS · Esc, ? full help",
             tone_name_style(Tone::Reference, true),
         ),
         Line::from(":preview pins → retry  :preview clear → reset"),

@@ -17,6 +17,7 @@
 //! | Need | Start with |
 //! | --- | --- |
 //! | One static 4-connected query | [`AStar`] via [`Pathfinder`] |
+//! | Which door closures eliminate every cheapest route? | [`DoorCuts::find`] |
 //! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
 //! | Many queries over one static grid | [`PreprocessedGridBuilder`] or a domain-specific prepared builder |
 //! | Independent previews of one trip | [`DoorAtlas`] for a fixed door list or [`EditBand`] for arbitrary edits |
@@ -87,6 +88,7 @@ pub use algorithms::astar_door_atlas::{DoorAtlas, DoorAtlasError};
 pub use algorithms::bfs::Bfs;
 pub use algorithms::bidirectional_bfs::BidirectionalBfs;
 pub use algorithms::dijkstra::Dijkstra;
+pub use algorithms::door_pairs::{DoorCuts, DoorCutsError};
 pub use algorithms::edit_band::{EditBand, EditBandError, EditBandRoute};
 pub use algorithms::hpa_star::{HPAStarBuilder, PreparedHPAStar};
 pub use algorithms::jps_plus::{JpsPlusBuilder, PreparedJpsPlus};
