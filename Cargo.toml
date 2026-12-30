@@ -151,6 +151,14 @@ name = "load_split"
 required-features = ["grid"]
 
 [[example]]
+name = "mapf_target_assignment"
+required-features = ["grid"]
+
+[[example]]
+name = "bay_delays"
+required-features = ["grid"]
+
+[[example]]
 name = "any_angle_pathfinding"
 required-features = ["full"]
 

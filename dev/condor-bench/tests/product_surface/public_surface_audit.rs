@@ -74,6 +74,8 @@ fn public_surface_audit_catalog_has_expected_surface_set() {
             "DoorVisits",
             "RouteClasses",
             "TwoStepDetours",
+            "MapfTargetAssignment",
+            "BayDelays",
             "ThetaStar",
             "LazyThetaStar",
             "Anya",
@@ -109,7 +111,7 @@ fn public_surface_audit_category_split_remains_stable() {
         rows.iter()
             .filter(|row| row.category() == PublicSurfaceCategory::DirectSolverEntrypoint)
             .count(),
-        32
+        34
     );
     assert_eq!(
         rows.iter()
@@ -147,7 +149,7 @@ fn public_surface_audit_category_split_remains_stable() {
 fn public_surface_audit_export_shape_remains_parseable() {
     let rows = export_rows();
 
-    assert_eq!(rows.len(), 46);
+    assert_eq!(rows.len(), 48);
 
     for (name, role, domain) in [
         ("DoorAtlas", "supporting", "grid"),
@@ -162,6 +164,8 @@ fn public_surface_audit_export_shape_remains_parseable() {
         ("DoorVisits", "supporting", "grid"),
         ("RouteClasses", "supporting", "grid"),
         ("TwoStepDetours", "supporting", "grid"),
+        ("MapfTargetAssignment", "supporting", "grid"),
+        ("BayDelays", "supporting", "grid"),
         ("Polyanya", "primary", "exact-navmesh"),
         ("PolyanyaBuilder", "supporting", "prepared-navmesh"),
         ("TRAStarBuilder", "supporting", "prepared-navmesh"),

@@ -4,12 +4,18 @@
 //! costs. [`MapfProblem::validate_plan`] checks path structure, shared vertices
 //! and edge swaps. [`MapfStarterPlanner`] reserves paths in fixed agent order;
 //! it guarantees neither optimality nor a solution for every solvable problem.
+//! Only when goals are interchangeable, use [`MapfTargetAssignment`] to bound
+//! movement or [`BayDelays`] to schedule the final occupants of dated bays.
 //! Use [`crate::flow_field`] for independent routes to a shared goal.
 
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+pub use crate::mapf_target_assignment::{
+    BayDelayError, BayDelays, BayRescue, MapfTargetAssignment, TargetAssignment,
+    TargetAssignmentError,
+};
 use crate::{Cell, Grid, Point};
 
 /// One MAPF agent with a static start cell and a static goal cell.

@@ -71,6 +71,56 @@ fn type_keys(app: &mut App, input: &str) {
 }
 
 #[test]
+fn joint_previews_replace_playback_without_replacing_named_orders() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/starter-wait-required\n\n");
+    assert!(app.solver.select_by_id("grid-mapf-starter"));
+    type_keys(&mut app, "r");
+    let named = app.solver.last_report.as_ref().unwrap().mapf_sum_of_costs;
+    assert_eq!(named, Some(4));
+    let links = app.world.assignment.resolved.clone();
+    type_keys(&mut app, "P");
+    assert!(rendered_text(&mut app, 48, 15).contains("by Goal iid"));
+    type_keys(&mut app, "assign any\n");
+    assert!(app.playback.timeline.is_none());
+    assert!(rendered_text(&mut app, 48, 15).contains("3 hop bound · no plan"));
+    type_keys(&mut app, "Pdelays any 3 1,1\n");
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(view.contains("B1 Goal ae625e93 (2,0) due 1 +1"), "{view}");
+    let plan = app.playback.timeline.as_ref().unwrap();
+    assert_eq!(plan.final_turn, 3);
+    assert_eq!(plan.agents.len(), 2);
+    for (row, start) in plan.agents.iter().zip([(0, 0), (1, 1)]) {
+        assert_eq!(row.points.len(), 4);
+        assert_eq!(row.points[0].as_grid_cell(), Some(start));
+        assert_eq!(row.points[2].as_grid_cell(), row.points[3].as_grid_cell());
+    }
+    type_keys(&mut app, "< ");
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 2);
+    assert!(rendered_text(&mut app, 48, 15).contains("B0 Goal 7ffa8d16"));
+    type_keys(&mut app, "Pdelays any 3 1,0\n");
+    assert!(app.playback.timeline.is_none());
+    assert!(rendered_text(&mut app, 48, 15).contains("No rescue"));
+    type_keys(&mut app, "Pdelays any 3 1,2\nPdelays any 3 1,x\n");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    type_keys(&mut app, "Pdelays any 3 1,1\ne");
+    app.workspace.cursor = (2, 0);
+    type_keys(&mut app, "x");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    type_keys(&mut app, "Passign any\n");
+    assert!(app.workspace.status.contains("invalid endpoint"));
+    type_keys(&mut app, "uPassign any\nr");
+    assert_eq!(
+        app.solver.last_report.as_ref().unwrap().mapf_sum_of_costs,
+        named
+    );
+    assert_eq!(app.world.assignment.resolved, links);
+}
+
+#[test]
 fn visit_edits_switch_only_returned_walks_and_leave_the_original_solver_intact() {
     let mut app =
         App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))

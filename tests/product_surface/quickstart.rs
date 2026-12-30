@@ -146,6 +146,48 @@ fn shared_goal_exports_keep_owner_identity_and_allow_different_ties() -> Result<
 }
 
 #[test]
+fn interchangeable_bays_use_the_same_mapf_types_at_both_paths() -> Result<(), Box<dyn Error>> {
+    use condor::{
+        BayDelayError, BayDelays, BayRescue, MapfTargetAssignment, TargetAssignment,
+        TargetAssignmentError, mapf,
+    };
+
+    let grid = condor::grid!["..."]?;
+    let starts = [Point::new(0, 0)];
+    let bays = [Point::new(2, 0)];
+    let matcher: mapf::MapfTargetAssignment = MapfTargetAssignment;
+    let result: Result<mapf::TargetAssignment, mapf::TargetAssignmentError> =
+        matcher.assign(&grid, &starts, &bays);
+    let assignment: condor_grid::TargetAssignment = result?;
+    let TargetAssignment {
+        goal_of,
+        total_distance,
+    } = assignment;
+    assert_eq!(goal_of, [0]);
+    let error: condor_grid::TargetAssignmentError =
+        matcher.assign(&grid, &starts, &[]).unwrap_err();
+    assert!(matches!(
+        error,
+        TargetAssignmentError::NotEnoughGoals { .. }
+    ));
+
+    let shift: mapf::BayDelays<'_> = BayDelays::prepare(&grid, &starts, &bays, 2)?;
+    let error: mapf::BayDelayError = shift.rescue(&[]).unwrap_err();
+    assert_eq!(error, BayDelayError::Invalid);
+    let answer: mapf::BayRescue = shift.rescue(&[1])?.unwrap();
+    let owner: condor_grid::BayRescue = answer;
+    let BayRescue {
+        delayed,
+        moves,
+        plan,
+    } = owner;
+    assert_eq!(delayed, [0]);
+    assert_eq!(moves, total_distance);
+    assert_eq!(plan.agent_paths[0].positions.last(), Some(&bays[0]));
+    Ok(())
+}
+
+#[test]
 fn edited_walk_and_visit_exports_keep_owner_identity() -> Result<(), Box<dyn Error>> {
     use condor::{DoorVisitQuote, DoorVisits, DoorVisitsError, RepairableAStarField};
     use std::num::NonZeroUsize;

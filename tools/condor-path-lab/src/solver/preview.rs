@@ -19,6 +19,8 @@ use crate::{
     playback::{RoutePoint, RouteQuality},
 };
 
+mod bays;
+pub use bays::{BAY_HELP, Bay, BayResult};
 mod menus;
 pub use menus::{MENU_HELP, Menu};
 mod rounds;
@@ -61,6 +63,8 @@ No collision avoidance. Space plays. R prices.";
 type Write = (Point, Option<NonZeroUsize>);
 
 pub(crate) enum Request<'a> {
+    Assign,
+    Delays(usize, Vec<usize>),
     Classes(u64),
     Detours(menus::Target<'a>, Option<u64>),
     Field,
@@ -79,6 +83,9 @@ impl<'a> Request<'a> {
     pub(crate) fn parse(input: &'a str) -> Result<Self, String> {
         let mut parts = input.split_whitespace();
         let kind = parts.next().unwrap_or_default();
+        if matches!(kind, "assign" | "delays") {
+            return bays::parse(kind, parts);
+        }
         if matches!(kind, "classes" | "detours") {
             return menus::parse(kind, parts);
         }
@@ -203,7 +210,7 @@ impl<'a> Request<'a> {
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
             return Err(
-                "use classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+                "use assign, delays, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
             );
         }
         match kind {
@@ -214,7 +221,7 @@ impl<'a> Request<'a> {
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
             _ => Err(
-                "expected classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                "expected assign, delays, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
                     .into(),
             ),
         }
@@ -222,6 +229,8 @@ impl<'a> Request<'a> {
 
     pub(crate) fn id(&self) -> SolverId {
         SolverId(match self {
+            Self::Assign => condor_grid::MapfTargetAssignment::NAME,
+            Self::Delays(..) => "bay-delays",
             Self::Classes(_) => "route-classes",
             Self::Detours(..) => "two-step-detours",
             Self::Field => "canonical-astar-field",
@@ -275,10 +284,17 @@ pub struct Monitor {
 
 // Compact, replayable directions distinguish equal-cost routes without polylines.
 fn serialize_walk<S: serde::Serializer>(path: &Path, serializer: S) -> Result<S::Ok, S::Error> {
-    let mut walk = String::with_capacity(path.steps().len());
-    for pair in path.steps().windows(2) {
+    let walk = directions(path.steps());
+    serializer.serialize_str(if walk.is_empty() { "-" } else { &walk })
+}
+
+fn directions(points: &[Point]) -> String {
+    let mut walk = String::with_capacity(points.len());
+    for pair in points.windows(2) {
         let (a, b) = (pair[0], pair[1]);
-        walk.push(if b.x > a.x {
+        walk.push(if a == b {
+            '.'
+        } else if b.x > a.x {
             'E'
         } else if b.x < a.x {
             'W'
@@ -288,7 +304,7 @@ fn serialize_walk<S: serde::Serializer>(path: &Path, serializer: S) -> Result<S:
             'N'
         });
     }
-    serializer.serialize_str(if walk.is_empty() { "-" } else { &walk })
+    walk
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -308,6 +324,18 @@ pub enum Effect {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
+    Interchangeable {
+        hop_bound: usize,
+        bays: Vec<Bay>,
+        #[serde(flatten)]
+        result: BayResult,
+    },
+    Bay {
+        index: usize,
+        goal_iid: String,
+        scheduled: bool,
+    },
+    NoRescue,
     Classes {
         price: String,
         #[serde(flatten)]
@@ -365,6 +393,12 @@ pub enum Decision {
 impl Preview {
     pub fn quality(&self) -> RouteQuality {
         match &self.decision {
+            Decision::Interchangeable {
+                result: BayResult::NoRescue { .. },
+                ..
+            }
+            | Decision::NoRescue => RouteQuality::NoPath,
+            Decision::Interchangeable { .. } | Decision::Bay { .. } => RouteQuality::Found,
             Decision::Classes { menu, .. } | Decision::Detours { menu, .. } => menu.quality(),
             Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => {
                 rounds[self.selected].quality()
@@ -385,6 +419,29 @@ impl Preview {
 
     pub fn summary(&self) -> String {
         let result = match &self.decision {
+            Decision::Interchangeable {
+                hop_bound, result, ..
+            } => match result {
+                BayResult::BoundOnly => {
+                    format!("Interchangeable · {hop_bound} hop bound · no plan")
+                }
+                BayResult::Scheduled { delayed, .. } => format!(
+                    "Interchangeable · {hop_bound} moves · {} delayed",
+                    delayed.len()
+                ),
+                BayResult::NoRescue { horizon } => {
+                    format!("No rescue · {hop_bound} hop bound · horizon {horizon}")
+                }
+            },
+            Decision::Bay {
+                index,
+                goal_iid,
+                scheduled,
+            } => {
+                let kind = if *scheduled { "park" } else { "bound only" };
+                format!("B{index} Goal {goal_iid} · {kind}")
+            }
+            Decision::NoRescue => "no rescue at minimum moves within horizon and dates +1".into(),
             Decision::Classes { menu, .. } | Decision::Detours { menu, .. } => menu.summary(),
             Decision::Repair {
                 rounds,
@@ -496,6 +553,7 @@ impl Preview {
 
     pub(crate) fn cycle(&mut self, forward: bool, route: Option<&mut Vec<RoutePoint>>) -> bool {
         let count = match &self.decision {
+            Decision::Interchangeable { bays, .. } => bays.len(),
             Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => rounds.len(),
             Decision::Ranked { alternatives, .. } => alternatives.len(),
             Decision::DoorPairs { singles, pairs, .. } => singles.len() + pairs.len(),
@@ -668,8 +726,8 @@ fn door_pairs(grid: &Grid, trip: &Trip, limit: usize, doors: &[Point]) -> Result
     })
 }
 
-/// Both entry points use the current case, terrain and assignments. A selected
-/// Agent anchors a destination group only for shared-goal requests.
+/// Both entry points use current terrain and case selection. Only an explicit
+/// interchangeable request replaces named assignments with the level's Goals.
 pub(crate) fn run_preview(
     world: &WorldSession,
     surface: &ActiveSurface,
@@ -688,6 +746,10 @@ pub(crate) fn run_preview(
     let budget = session.settings.budget_expansions;
     if budget.is_some() && !matches!(request, Request::Visits(..)) {
         return Err("only visits accepts budgets; use :set budget off or omit --budget".into());
+    }
+    let joint = matches!(request, Request::Assign | Request::Delays(..));
+    if joint {
+        bays::check_level(surface, &world.assignment, &session.case_selection)?;
     }
     // Resolve an explicit trip in its own batch without changing the active
     // case for ordinary solves. Never intersect a filter with the first case.
@@ -724,7 +786,7 @@ pub(crate) fn run_preview(
         &world.assignment,
         &session.projection_ids,
         &selection,
-        true,
+        !joint, // A named pair is not a prerequisite for interchangeable bays.
     )
     .map_err(|e| e.to_string())?;
     if surface.int_grid_csv.len() > 16_384 {
@@ -742,9 +804,12 @@ pub(crate) fn run_preview(
         }
     }
     let grid = project_grid(surface).map_err(|e| e.to_string())?.grid;
-    let mut pairs = collect_pairs_for_case(surface, &world.assignment, &selection);
     let mut report = match &request {
+        Request::Assign | Request::Delays(..) => {
+            bays::run(&grid, surface, &world.assignment, input, &request)?
+        }
         Request::Field | Request::Split(_) | Request::Repair(_) => {
+            let pairs = collect_pairs_for_case(surface, &world.assignment, &selection);
             if let Some(filter) = &world.assignment.participant_filter
                 && filter.len() != pairs.len()
             {
@@ -753,6 +818,7 @@ pub(crate) fn run_preview(
             shared_preview(&grid, pairs, selected, input, &request)?
         }
         _ => {
+            let mut pairs = collect_pairs_for_case(surface, &world.assignment, &selection);
             if let Some(iid) = selected {
                 pairs.retain(|(agent, _)| agent == iid);
             }
@@ -936,7 +1002,12 @@ fn single_preview(
     let mut input = input.to_owned();
     let mut inclusive_window = None;
     let (decision, route) = match request {
-        Request::Field | Request::Split(_) | Request::Repair(_) | Request::Visits(..) => {
+        Request::Assign
+        | Request::Delays(..)
+        | Request::Field
+        | Request::Split(_)
+        | Request::Repair(_)
+        | Request::Visits(..) => {
             unreachable!("batch preview")
         }
         Request::Classes(rank) => menus::classes(grid, start, goal, rank)?,

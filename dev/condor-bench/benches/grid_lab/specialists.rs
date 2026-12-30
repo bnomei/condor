@@ -13,6 +13,9 @@ use condor::{
 };
 use criterion::Criterion;
 
+#[path = "mapf.rs"]
+mod mapf;
+
 pub(super) fn run(c: &mut Criterion) {
     patrol(c);
     crossings(c);
@@ -23,6 +26,7 @@ pub(super) fn run(c: &mut Criterion) {
     door_visits(c);
     route_classes(c);
     two_step_detours(c);
+    mapf::run(c);
 }
 
 fn prepared<T>(c: &mut Criterion, name: &str, build: impl Fn() -> T, batch: impl Fn(&mut T)) {

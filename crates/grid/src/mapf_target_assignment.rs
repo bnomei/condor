@@ -1,34 +1,26 @@
-//! Private candidate contract: Kuhn-Munkres target assignment for the MAPF family.
-//!
-//! **Hypothesis:** optimal agent→goal assignment (the Hungarian algorithm over
-//! a BFS hop-distance matrix) before per-agent planning reduces total plan
-//! cost versus the starter planner's fixed agent order, without touching the
-//! collision model.
-//!
-//! **Non-negotiable behavior:** the assignment minimizes the sum of start→goal
-//! shortest hop distances; every agent receives exactly one distinct goal entry;
-//! infeasible instances (fewer goals than agents, or no complete assignment of
-//! reachable goals) report an explicit error instead of a partial assignment.
-//!
-//! **Evidence and promotion:** ordinary `mapf` route (`just test-fast mapf`,
-//! `just clippy-target mapf`); promotion requires sum-of-costs evidence against
-//! [`crate::mapf::MapfStarterPlanner`] fixed-order plans. This remains private:
-//! no feature, fixture, target, or separate harness route.
+//! Interchangeable targets: rectangular matching and dated bay reservations.
 
 use std::collections::VecDeque;
 
 use crate::{grid::Grid, point::Point};
 
 mod bay_delays;
+pub use bay_delays::{BayDelayError, BayDelays, BayRescue};
 
 /// Failure to compute a complete distinct-goal assignment.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TargetAssignmentError {
     /// A start or goal cell is out of bounds or not walkable.
+    #[error("invalid endpoint at {point:?}")]
     InvalidEndpoint { point: Point },
     /// Fewer goals than agents: a complete assignment cannot exist.
+    #[error("only {goals} goals for {agents} agents")]
     NotEnoughGoals { agents: usize, goals: usize },
+    /// Dense storage exceeds the supported size or the result cannot fit in `usize`.
+    #[error("assignment exceeds the supported size")]
+    Limit,
     /// No complete assignment exists under reachability.
+    #[error("no complete matching of reachable goals")]
     Infeasible,
 }
 
@@ -41,24 +33,37 @@ pub struct TargetAssignment {
     pub total_distance: usize,
 }
 
-/// Candidate optimal target assigner over BFS hop distances.
+/// Minimum total cardinal hops to interchangeable goals, ignoring traversal prices.
+///
+/// This lower bound supplies no paths or collision, arrival-time or makespan
+/// guarantees. Only change a named order if reassignment is allowed. Ties do
+/// not prefer the original pairing or a pairing that's easier to schedule.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MapfTargetAssignment;
 
 impl MapfTargetAssignment {
-    /// Stable algorithm identifier for logs and future portfolio wiring.
+    /// Stable algorithm identifier for logs.
     pub const NAME: &str = "mapf-kuhn-munkres-assignment";
+
+    /// Maximum entries in either the grid or the dense start × goal matrix.
+    pub const MAX_ENTRIES: usize = 1 << 24;
 
     /// Assigns each start a distinct goal minimizing total hop distance.
     ///
     /// Goals are distinct by index: a cell listed twice can serve two agents.
+    /// Starts may repeat, surplus goals can go unused, and no starts gives an
+    /// empty assignment after endpoint validation. With `n` starts and `m`
+    /// goals this runs one BFS per start and an O(n²m) Hungarian search.
     ///
     /// # Errors
     ///
     /// Returns [`TargetAssignmentError::NotEnoughGoals`] before checking any
-    /// endpoint, [`TargetAssignmentError::InvalidEndpoint`] for an unusable
-    /// start or goal, and [`TargetAssignmentError::Infeasible`] if some agent
-    /// must take an unreachable goal.
+    /// endpoint, then [`TargetAssignmentError::InvalidEndpoint`] for the first
+    /// unusable start or goal (starts first). For nonempty starts, returns
+    /// [`TargetAssignmentError::Limit`] if either the cell count (including
+    /// walls) or `n * m` exceeds [`Self::MAX_ENTRIES`]. A missing complete
+    /// matching gives [`TargetAssignmentError::Infeasible`]; a minimum total
+    /// too large for `usize` gives [`TargetAssignmentError::Limit`].
     pub fn assign(
         &self,
         grid: &Grid,
@@ -100,6 +105,14 @@ impl MapfTargetAssignment {
         let rows = starts.len();
         let columns = goals.len();
         let cell_count = grid.cell_count();
+        // Cap the u64 matrix at 128 MiB. With rows <= columns this also
+        // bounds rows by 4096, so stamps and even the last BFS increment
+        // fit u32. All buffers (including the frontier and 1-based columns)
+        // fit isize bytes even on 32-bit targets.
+        let pairs = rows
+            .checked_mul(columns)
+            .filter(|&n| n <= Self::MAX_ENTRIES && cell_count <= Self::MAX_ENTRIES)
+            .ok_or(TargetAssignmentError::Limit)?;
         let mut goal_indices = Vec::with_capacity(columns);
         let mut is_goal_cell = vec![false; cell_count];
         let mut unique_goals = 0usize;
@@ -120,7 +133,7 @@ impl MapfTargetAssignment {
         let mut stamp = vec![0u32; cell_count];
         let mut dist = vec![0u32; cell_count];
         let mut frontier: VecDeque<(Point, usize)> = VecDeque::new();
-        let mut cost_matrix = vec![FORBIDDEN; rows * columns];
+        let mut cost_matrix = vec![FORBIDDEN; pairs];
 
         for (row, &start) in starts.iter().enumerate() {
             let cur_stamp = (row + 1) as u32;
@@ -158,13 +171,12 @@ impl MapfTargetAssignment {
             }
         }
 
-        hungarian(&cost_matrix, rows, columns).ok_or(TargetAssignmentError::Infeasible)
+        hungarian(&cost_matrix, rows, columns)
     }
 }
 
-/// Cost of an unreachable pair. It exceeds every feasible total while agents
-/// times cells stay below 2^40, so a minimum assignment uses it only when no
-/// complete assignment exists.
+/// Feasible totals are below 2^12 × 2^24. Even matching every row to a
+/// forbidden entry costs at most 2^52, leaving headroom for i64 potentials.
 const FORBIDDEN: u64 = 1 << 40;
 
 /// Rectangular Kuhn-Munkres over forbidden-aware costs (rows <= columns).
@@ -175,7 +187,7 @@ fn hungarian(
     cost_matrix: &[u64],
     rows: usize,
     columns: usize,
-) -> Option<(TargetAssignment, Vec<i64>)> {
+) -> Result<(TargetAssignment, Vec<i64>), TargetAssignmentError> {
     // 1-based potentials over rows and columns; way[j] backtracks the
     // augmenting alternating chain of column j.
     let mut row_potential = vec![0i64; rows + 1];
@@ -249,21 +261,21 @@ fn hungarian(
         }
         let pair_cost = cost_matrix[(row - 1) * columns + (column - 1)];
         if pair_cost >= FORBIDDEN {
-            return None;
+            return Err(TargetAssignmentError::Infeasible);
         }
         goal_of[row - 1] = column - 1;
         total += pair_cost;
     }
 
     if goal_of.contains(&usize::MAX) {
-        return None;
+        return Err(TargetAssignmentError::Infeasible);
     }
 
     let assignment = TargetAssignment {
         goal_of,
-        total_distance: usize::try_from(total).expect("hop totals fit in usize"),
+        total_distance: usize::try_from(total).map_err(|_| TargetAssignmentError::Limit)?,
     };
-    Some((assignment, column_potential))
+    Ok((assignment, column_potential))
 }
 
 #[cfg(test)]

@@ -15,6 +15,99 @@ fn corpus_grid() -> PathBuf {
 }
 
 #[test]
+fn interchangeable_goals_separate_the_bound_from_a_dated_walk() {
+    let mut args = RunArgs {
+        project: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"),
+        preview: Some("assign any".into()),
+        strict: true,
+        ..Default::default()
+    };
+    let result = execute_run(&args).unwrap();
+    assert!(!result.strict_failed);
+    let rows = serde_json::to_value(result.document.levels).unwrap();
+    for (level, bound) in [
+        ("corridor", 8),
+        ("swap-conflict", 0),
+        ("vertex-conflict", 4),
+        ("wait-required", 3),
+    ] {
+        let row = rows
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["level"].as_str().unwrap().ends_with(level))
+            .unwrap();
+        assert_eq!(row["preview"]["hop_bound"], bound);
+        for bay in row["preview"]["bays"].as_array().unwrap() {
+            assert!(bay.get("walk").is_none());
+            if bound == 0 {
+                assert_eq!(bay["cell"], bay["start"]);
+            }
+        }
+        for agent in row["agents"].as_array().unwrap() {
+            assert_eq!(agent["status"], "assigned");
+            assert!(agent["steps"].is_null() && agent["cost"].is_null());
+        }
+    }
+
+    args.levels = vec!["starter-wait-required".into()];
+    for (dates, expected) in [("1,1", Some(vec![1])), ("1,0", None), ("1,2", Some(vec![]))] {
+        args.preview = Some(format!("delays any 3 {dates}"));
+        let run = execute_run(&args).unwrap();
+        assert_eq!(run.strict_failed, expected.is_none());
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        let p = &row["preview"];
+        assert_eq!(p["hop_bound"], 3);
+        assert_eq!(
+            p["bays"][0]["goal_iid"],
+            "7ffa8d16-d21e-4639-a5ca-1919cf6588bc"
+        );
+        assert_eq!(p["bays"][1]["cell"], serde_json::json!([2, 0]));
+        if let Some(delayed) = expected {
+            assert_eq!(p["delayed"], serde_json::json!(delayed));
+            for bay in p["bays"].as_array().unwrap() {
+                let start = match bay["agent_iid"].as_str().unwrap() {
+                    "5ed5fab0-a49f-4005-a365-c98f80586e0a" => [0, 0],
+                    "f62044a8-b245-4a87-a500-c3b29d18213d" => [1, 1],
+                    _ => panic!("expected a real Agent iid"),
+                };
+                assert_eq!(bay["start"], serde_json::json!(start));
+                let walk = bay["walk"].as_str().unwrap();
+                assert_eq!(walk.len(), 3);
+                assert!(walk.ends_with('.'));
+            }
+        } else {
+            assert_eq!(p["result"], "no_rescue");
+            assert!(p.get("delayed").is_none());
+            assert!(p["bays"][0].get("walk").is_none());
+            assert_eq!(row["agents"][0]["status"], "no_rescue");
+        }
+    }
+
+    for input in [
+        "assign",
+        "assign any 1",
+        "delays 3 1,1",
+        "delays any 3 1,",
+        "delays any 3 -1,1",
+    ] {
+        args.preview = Some(input.into());
+        assert!(execute_run(&args).is_err(), "{input}");
+    }
+    for input in ["delays any 3 1", "delays any 21845 1,1", "assign any"] {
+        args.preview = Some(input.into());
+        if input == "assign any" {
+            args.agents = vec!["5ed5fab0".into()];
+        }
+        let run = execute_run(&args).unwrap();
+        assert!(run.strict_failed);
+        let row = &run.document.levels[0];
+        assert_eq!(row.outcome, "incompatible");
+        assert!(row.agents.is_empty() && row.preview.is_none());
+    }
+}
+
+#[test]
 fn repair_tracks_equal_price_detours_and_goal_reopening_across_batches() {
     let mut args = RunArgs {
         project: corpus_grid(),

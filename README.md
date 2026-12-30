@@ -84,8 +84,11 @@ trip. The workflows below are available in source, ahead of a release.
 | Which exact A* walks lead to one depot? | [`CanonicalAStarField`](#route-many-orders-to-one-depot) for many starts on a static weighted map |
 | Which walks should I issue after each batch of edits? | [`RepairableAStarField`](#route-many-orders-to-one-depot) for a fixed depot on a changing map |
 | Can we spread deliveries without charging more? | [`LoadSplit`](#route-many-orders-to-one-depot) for a batch and a set of watched tiles |
+| Which interchangeable bay should each courier use? | [`MapfTargetAssignment`](#assign-interchangeable-bays) for a minimum hop count |
+| Which bays need one extra tick? | [`BayDelays`](#reschedule-bay-deadlines) for a collision-free schedule at minimum movement |
 
-[Try these previews in Path Lab](#try-grid-previews-in-path-lab) on the same map.
+Try the [grid previews](#try-grid-previews-in-path-lab) or
+[interchangeable bays](#try-interchangeable-bays-in-path-lab) in Path Lab.
 
 ### Exact Polygonal Scenes (`PolygonPathfinder`)
 
@@ -585,6 +588,71 @@ For any positive peak, more than `(peak - 1) * cut.len()` orders must touch
 the cut on every cheapest walk. A zero peak has an empty cut, including for
 an empty batch.
 
+### Assign interchangeable bays
+
+If each courier has a **named destination**, keep that order and use
+`MapfStarterPlanner` directly. In a [two-cell aisle](examples/mapf_target_assignment.rs)
+two couriers cannot swap without a collision. If dispatch explicitly allows
+either bay, both can stay put. The example builds a separate order and checks
+the starter's plan against it.
+
+With `grid` in this checkout, call `MapfTargetAssignment.assign(&grid, &starts, &goals)?`.
+`TargetAssignment::goal_of[i]` indexes the goal for start `i`. Starts may
+repeat, extra goals can go unused, and two entries at one cell are distinct
+choices even though two couriers cannot park there together. `total_distance`
+minimizes the sum of four-way hops, ignoring prices. This lower bound gives
+no walks. Ties need not preserve the original pairing, minimize arrival times
+or makespan, or let a planner succeed.
+
+For example, on an open 3×2 grid, send `(0,0)` to `(0,1)` and `(2,0)` to
+`(0,0)`. The named trips take one and two ticks. Swapping goals also costs
+three hops, but now one courier needs all three ticks. If the shift ends at
+tick two, the original order wins.
+
+`TargetAssignmentError` reports too few goals before checking walkability
+(starts first, then all goals). No starts gives an empty assignment after
+validation. Otherwise, `Limit` rejects more than 16,777,216 grid cells or
+start × goal pairs, or a minimum total above `usize::MAX`. `Infeasible`
+means no complete reachable matching.
+
+Set a smaller goal limit to fit your memory budget. The dense matrix alone
+can take 128 MiB, and the search also reserves space per goal. On a two-cell
+grid with one start and 16,777,216 goal entries, the call requested about
+784 MiB on 64-bit Linux and 592 MiB on 32-bit Linux, excluding the inputs.
+
+### Reschedule bay deadlines
+
+Use `let shift = BayDelays::prepare(&grid, &starts, &bays, horizon)?;`
+independently. It borrows the grid and both slices, and considers **all**
+pairings at `shift.minimum_moves()`.
+Call `shift.rescue(&due)?` with one inclusive deadline per bay in input order.
+Only the final occupant must park by the date. Earlier visitors can leave.
+A one-tick delay lets the occupant park on the next tick, never past the
+horizon. Dates at or beyond the horizon, including `usize::MAX`, cost nothing.
+
+`Some(BayRescue)` minimizes the number of delayed bays at that movement
+bound. `delayed` lists zero-based bay indices in ascending order. `moves`
+excludes waits. `plan.agent_paths` follows start order, labeled `"0"`, `"1"`,
+and so on, with every tick from zero through the horizon. Tied plans and
+delay sets may differ. `None` rules out a rescue under these restrictions
+only. A longer route, later horizon or extra postponement is a different problem.
+
+`BayDelayError::Invalid` covers unequal lengths, unusable cells, duplicates
+within either set or a wrong date count. A start may also be a bay.
+`Limit` declines more than 256 couriers or a `grid.cell_count() * (horizon + 1)`
+above 131,072 (including walls and tick zero). `Unbalanced` means some connected component
+has unequal counts. Retry on the same shift after any date edit or error;
+prepare again if the grid, endpoints or horizon change.
+
+In the [waiting example](examples/bay_delays.rs), three hops suffice but the
+east bay cannot fill before tick two. With synthetic dates `[east, center]`
+of `[1, 1]`, delay east. `[0, 1]` is impossible and `[2, 1]` needs no delay.
+
+```sh
+cargo run --locked --no-default-features --features grid --example mapf_target_assignment
+cargo run --locked --no-default-features --features grid --example bay_delays
+```
+
 ### Exact Polygonal Example
 
 ```rust
@@ -730,7 +798,8 @@ preferred external entrypoints for their stated problem models:
 ### Primary entrypoints by problem model
 - **Grid and dynamic-grid pathfinding:** `Grid`, `Point`, `SearchRequest`, `Pathfinder`, `AStar`, `Dijkstra`, `Bfs`, `BidirectionalBfs`, `JumpPointSearch`, `RectangularSymmetryReduction`, `GridReplanner`, and `DStarLite`.
 - **Preprocessed static grids:** `PreprocessedGridBuilder`, `PreparedGridSearch`, and `StaticPreparedGridBuilder`.
-- **MAPF validation foundation:** `MapfProblem`, `MapfPlan`, `MapfConflict`, `MapfPlanMetrics`, and `load_mapf_fixture_pack`.
+- **MAPF planning and validation:** `MapfProblem`, `MapfStarterPlanner`, `MapfPlan`, `MapfConflict` and `MapfPlanMetrics`.
+- [Interchangeable bays](#assign-interchangeable-bays) (checkout only): `MapfTargetAssignment`, `TargetAssignment`, `TargetAssignmentError`, [`BayDelays`](#reschedule-bay-deadlines), `BayRescue` and `BayDelayError`.
 - **Any-angle grid paths:** `AnyAnglePathfinder`, `ThetaStar`, `LazyThetaStar`, and `Anya`.
 - **Polygonal scenes:** `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`, `VisibilityGraph`, and `ContinuousShortestPathMap`.
 - **Navmesh routing:** `Polyanya` for one exact path, `PolyanyaBuilder` for repeated exact searches, or `TRAStarBuilder` for corridor routing. Both builders use `PreparedNavmeshBuilder`.
@@ -1080,6 +1149,40 @@ The single Agent's `steps` describes rank one. A refusal has no alternatives.
 Door Pairs returns `singles` and `pairs` with cells and effects, without a
 playable route.
 Toll Windows reports the inclusive range and affected start when applicable.
+
+### Try interchangeable bays in Path Lab
+
+Run `just open-path-lab-corpus mapf`. Use `L` to pick a level. For the named
+orders, press `S`, filter with `/grid-mapf-starter`, press Enter twice and
+run with `r`. A* checks each trip separately and can miss a collision.
+Press `P` to enter a preview. **`any` means every courier may use any Goal.**
+Press `r` to rerun the named orders, which the preview leaves intact.
+
+1. On `starter-edge-swap-conflict`, the named swap gives `Mixed`. Try `assign any`.
+   Both couriers can stay put. Use `<` and `>` to inspect the assignments.
+   This reports a hop bound of zero, with no walks to play.
+2. On `starter-wait-required`, try `delays any 3 1,1`. The horizon is tick 3.
+   Dates follow **ascending Goal iid**: here B0 is center and B1 is east,
+   the reverse of the Rust example's input order. East needs one extra tick.
+   Space plays both walks, including waits. Try `delays any 3 1,0` for an
+   impossible request or `delays any 3 1,2` to finish without a delay.
+
+Use one complete `JointMapf` case with cell endpoints, 2–64 Agents, at most
+64 Goals and 16,384 cells. Omit `--agent` to include everyone. Scheduling
+also requires one distinct bay per courier, distinct starts and at most
+131,072 cell-ticks including tick zero. Each preview starts from the map.
+
+```sh
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/mapf/world.ldtk \
+  --run --level starter-edge-swap-conflict --preview 'assign any'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/mapf/world.ldtk \
+  --run --level starter-wait-required --preview 'delays any 3 1,1'
+```
+
+Read `levels[].preview.bays` for Goal identifiers and positions. `bound_only`
+reports assignments. `scheduled` adds a `walk` per bay (`.` means wait) and
+lists zero-based bay indices in `delayed`. `no_rescue` rules out a schedule
+at the minimum hop count with these dates and horizon.
 
 ## Useful Commands
 

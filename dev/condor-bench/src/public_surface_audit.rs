@@ -23,8 +23,8 @@
 //! ```
 
 use crate::consumer_surface_index::{
-    CANONICAL_ASTAR_FIELD, DOOR_CUTS, DOOR_VISITS, LOAD_SPLIT, PATROL_ROUTES,
-    REPAIRABLE_ASTAR_FIELD, ROUTE_CLASSES, ROUTE_PINS, ROUTE_PREVIEWS, TOLL_WINDOWS,
+    BAY_DELAYS, CANONICAL_ASTAR_FIELD, DOOR_CUTS, DOOR_VISITS, LOAD_SPLIT, MAPF_TARGET_ASSIGNMENT,
+    PATROL_ROUTES, REPAIRABLE_ASTAR_FIELD, ROUTE_CLASSES, ROUTE_PINS, ROUTE_PREVIEWS, TOLL_WINDOWS,
     TWO_STEP_DETOURS,
 };
 
@@ -203,7 +203,7 @@ const fn grid_specialist(name: &'static str, command: &'static str) -> PublicSur
     }
 }
 
-const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 46] = [
+const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 48] = [
     PublicSurfaceAuditRow {
         surface_name: "Pathfinder",
         category: PublicSurfaceCategory::ProblemModelApi,
@@ -386,6 +386,8 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 46] = [
     grid_specialist("DoorVisits", DOOR_VISITS),
     grid_specialist("RouteClasses", ROUTE_CLASSES),
     grid_specialist("TwoStepDetours", TWO_STEP_DETOURS),
+    grid_specialist("MapfTargetAssignment", MAPF_TARGET_ASSIGNMENT),
+    grid_specialist("BayDelays", BAY_DELAYS),
     PublicSurfaceAuditRow {
         surface_name: "ThetaStar",
         category: PublicSurfaceCategory::DirectSolverEntrypoint,

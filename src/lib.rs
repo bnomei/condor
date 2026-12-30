@@ -204,6 +204,20 @@
 //! give `Ok(None)` for a field query or [`LoadSplitError::NoRepresentableRoute`]
 //! for a batch. None accepts a search budget or reports visits.
 //!
+//! ## Dispatch to interchangeable bays (`grid`, checkout only)
+//!
+//! Keep named goals with [`MapfStarterPlanner`]. Only if reassignment is allowed:
+//!
+//! - [`MapfTargetAssignment::assign`] matches starts to distinct goal entries.
+//!   [`TargetAssignment`] gives indices and a minimum sum of hops, ignoring
+//!   prices and collisions. Plan and validate separately. See [`TargetAssignmentError`]
+//!   and `examples/mapf_target_assignment.rs`.
+//! - [`BayDelays::prepare`] borrows a grid and equal-length start and bay slices
+//!   for a fixed horizon. Retry [`BayDelays::rescue`] with changed inclusive
+//!   dates in bay order. [`BayRescue`] gives a full schedule with the fewest
+//!   one-tick delays at minimum movement. `Ok(None)` rules out that rescue;
+//!   [`BayDelayError`] reports refused requests. See `examples/bay_delays.rs`.
+//!
 //! ## Online search budgets
 //!
 //! Cap expansions or wall-clock time on any online search request:

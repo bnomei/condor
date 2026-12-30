@@ -19,6 +19,8 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [canonical_astar_field.rs](canonical_astar_field.rs): match A* walks to a shared goal before and after a toll change
 - [repairable_astar_field.rs](repairable_astar_field.rs): repair a patrol's walk after a gate discount changes the route at equal cost
 - [load_split.rs](load_split.rs): spread seven orders over three crossings without increasing any fare
+- [mapf_target_assignment.rs](mapf_target_assignment.rs): compare a named swap with a separately validated order when either bay will do
+- [bay_delays.rs](bay_delays.rs): find a one-tick postponement and retry changed deadlines on the same shift
 - **any_angle_pathfinding.rs** — any-angle grid search
 - **polygonal_pathfinding.rs** and **fixed_source_polygonal.rs** — exact and repeated polygonal queries
 - **navmesh_pathfinding.rs** — exact online and prepared navmesh routing with Polyanya
@@ -50,6 +52,8 @@ cargo run --locked --no-default-features --features grid --example toll_windows
 cargo run --locked --no-default-features --features grid --example canonical_astar_field
 cargo run --locked --no-default-features --features grid --example repairable_astar_field
 cargo run --locked --no-default-features --features grid --example load_split
+cargo run --locked --no-default-features --features grid --example mapf_target_assignment
+cargo run --locked --no-default-features --features grid --example bay_delays
 ```
 
 ## Contributing Examples

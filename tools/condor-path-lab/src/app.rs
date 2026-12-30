@@ -660,6 +660,8 @@ impl App {
                 self.workspace.cursor = (x as i64, y as i64);
             }
             format!("{} · {}", round.label(), preview.summary())
+        } else if matches!(preview.decision, Decision::Interchangeable { .. }) {
+            format!("Preview · {} · links unchanged", preview.input)
         } else if matches!(
             preview.decision,
             Decision::Classes { .. } | Decision::Detours { .. }

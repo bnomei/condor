@@ -24,7 +24,7 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert_eq!(sections[5].id(), "atlas-families");
     assert_eq!(sections[6].id(), "atlas-scenarios");
     assert_eq!(sections[0].rows().len(), 8);
-    assert_eq!(sections[1].rows().len(), 18);
+    assert_eq!(sections[1].rows().len(), 20);
 
     assert!(sections[0].rows().iter().any(|row| {
         row.title() == "exact-navmesh-routing"
@@ -271,6 +271,8 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
     let summary = render_summary(app.model());
     app.select_last_row();
     for (name, example, limit) in [
+        ("BayDelays", "bay_delays", "256 couriers"),
+        ("MapfTargetAssignment", "mapf_target_assignment", "2^24"),
         ("TwoStepDetours", "two_step_detours", "LRUD ranks from 0"),
         ("RouteClasses", "route_classes", "(x,y) ranks from 0"),
         ("DoorVisits", "door_visits", "Small caps"),
@@ -288,6 +290,13 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
             format!("cargo run --locked --no-default-features --features grid --example {example}");
         assert!(summary.contains(&command));
         assert!(summary.contains(limit));
+        let detail = app.selected_detail().unwrap().text();
+        if name == "MapfTargetAssignment" {
+            assert!(detail.contains("no paths or prices"));
+        }
+        if name == "BayDelays" {
+            assert!(detail.contains("final occupants"));
+        }
         for (width, height) in [(80, 24), (160, 40)] {
             let screen = render_app_to_string(&app, width, height);
             assert!(screen.contains(&format!("condor::{name}")));
@@ -299,7 +308,7 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
             }
             if width == 160 {
                 assert!(screen.contains(&command));
-                assert!(screen.contains("interpolated-replanning-capture-catalog-v0"));
+                assert!(screen.contains(&format!(">> {name}")));
             }
         }
         app.move_previous_row();

@@ -158,6 +158,10 @@ pub(crate) const ROUTE_CLASSES: &str =
     "cargo run --locked --no-default-features --features grid --example route_classes";
 pub(crate) const TWO_STEP_DETOURS: &str =
     "cargo run --locked --no-default-features --features grid --example two_step_detours";
+pub(crate) const MAPF_TARGET_ASSIGNMENT: &str =
+    "cargo run --locked --no-default-features --features grid --example mapf_target_assignment";
+pub(crate) const BAY_DELAYS: &str =
+    "cargo run --locked --no-default-features --features grid --example bay_delays";
 
 const fn specialist(
     packet_id: &'static str,
@@ -177,7 +181,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 18] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 20] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -321,6 +325,18 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 18] = [
         "TwoStepDetours",
         TWO_STEP_DETOURS,
         "One unit-cost trip. Pick or identify simple walks exactly two moves longer than shortest. Caps limit ranks. Use Yen for a mix of prices.",
+    ),
+    specialist(
+        "mapf-target-assignment-v0",
+        "MapfTargetAssignment",
+        MAPF_TARGET_ASSIGNMENT,
+        "Which interchangeable bays minimize total hops? The named two-cell swap fails. Allow either bay: zero hops. Get indices and a bound, no paths or prices.",
+    ),
+    specialist(
+        "bay-delays-v0",
+        "BayDelays",
+        BAY_DELAYS,
+        "Which interchangeable bays need one extra tick? Delay the fewest final occupants at minimum moves. Joint plan: [east, center] due [1,1] delays east.",
     ),
 ];
 

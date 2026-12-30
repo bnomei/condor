@@ -1,4 +1,4 @@
-//! Private MAPF candidate: postpone as few interchangeable bays as possible.
+//! Postpone as few interchangeable bays as possible.
 //! A reservation buys exactly one tick, never extra movement. At the minimum
 //! assignment distance every hop goes downhill, so a final hold cannot hide a
 //! departure and return. Charge just for a hop into the extra terminal slot.
@@ -10,29 +10,45 @@ use crate::{MapfAgent, MapfAgentPath, MapfObjective, MapfPlan, MapfProblem};
 #[cfg(test)]
 mod tests;
 
-const MAX_SLOTS: usize = 1 << 17;
-const MAX_COURIERS: usize = 256;
 const SOURCE: u32 = 0;
 const SINK: u32 = 1;
 const FIRST_SLOT: u32 = 2;
 const NONE: u32 = u32::MAX;
 
-#[derive(Debug, PartialEq, Eq)]
-enum Issue {
+/// A refused shift or date request. A valid but impossible rescue is `Ok(None)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum BayDelayError {
+    /// Mismatched lengths, unusable endpoints or duplicates within one set.
+    #[error("invalid endpoints or incorrect number of starts, bays or dates")]
     Invalid,
+    /// A connected component has different numbers of starts and bays.
+    #[error("no complete matching of reachable bays")]
     Unbalanced,
+    /// The shift exceeds the courier or cell-time limit. Feasibility is unknown.
+    #[error("shift exceeds the supported size")]
     Limit,
 }
 
-#[derive(Debug)]
-struct Rescue {
-    // Indices in bay order, not courier IDs. Paths in start order include H.
-    delayed: Vec<usize>,
-    plan: MapfPlan,
-    moves: usize,
+/// A collision-free schedule using the fewest one-tick postponements at minimum movement.
+#[derive(Debug, PartialEq, Eq)]
+pub struct BayRescue {
+    /// Zero-based indices into the input bays in ascending order, one tick each.
+    pub delayed: Vec<usize>,
+    /// Paths in start order, labeled by decimal zero-based start index. Each row
+    /// includes ticks 0 through the horizon, with waits at its final bay.
+    pub plan: MapfPlan,
+    /// Total cardinal moves across all paths, excluding waits.
+    pub moves: usize,
 }
 
-struct Shift<'a> {
+/// A prepared shift with interchangeable bays and editable final-occupant dates.
+///
+/// Minimizes postponements among schedules attaining the minimum total hop
+/// distance. Any pairing at that distance is eligible, regardless of which
+/// pairing [`MapfTargetAssignment`] returns. Prices are ignored. No promise
+/// about ties, makespan, arrival sum or schedules requiring extra moves.
+#[derive(Debug)]
+pub struct BayDelays<'a> {
     grid: &'a Grid,
     starts: &'a [Point],
     bays: &'a [Point],
@@ -44,31 +60,44 @@ struct Shift<'a> {
     downhill: Vec<u8>,
 }
 
-impl<'a> Shift<'a> {
-    // Only dates may change while borrowing this shift. Unbalanced proves no
-    // matching exists; Limit declines before allocation or unchecked products.
-    fn prepare(
+impl<'a> BayDelays<'a> {
+    /// Maximum number of couriers in one shift.
+    pub const MAX_COURIERS: usize = 256;
+    /// Maximum grid cells (including walls) times `horizon + 1`.
+    pub const MAX_SLOTS: usize = 1 << 17;
+
+    /// Borrow a fixed grid, starts and bays for repeated [`Self::rescue`] calls.
+    /// Each set must contain distinct walkable cells. A start can also be a bay.
+    ///
+    /// # Errors
+    ///
+    /// Checks equal lengths first ([`BayDelayError::Invalid`]), then
+    /// [`Self::MAX_COURIERS`] and [`Self::MAX_SLOTS`] ([`BayDelayError::Limit`]),
+    /// then endpoints ([`BayDelayError::Invalid`]) and finally component balance
+    /// ([`BayDelayError::Unbalanced`]). An empty shift is allowed.
+    pub fn prepare(
         grid: &'a Grid,
         starts: &'a [Point],
         bays: &'a [Point],
         horizon: usize,
-    ) -> Result<Self, Issue> {
+    ) -> Result<Self, BayDelayError> {
         if starts.len() != bays.len() {
-            return Err(Issue::Invalid);
+            return Err(BayDelayError::Invalid);
         }
-        if starts.len() > MAX_COURIERS || horizon >= MAX_SLOTS / grid.cell_count() {
-            return Err(Issue::Limit);
+        if starts.len() > Self::MAX_COURIERS || horizon >= Self::MAX_SLOTS / grid.cell_count() {
+            return Err(BayDelayError::Limit);
         }
         for set in [starts, bays] {
             if set.iter().enumerate().any(|(i, p)| set[..i].contains(p)) {
-                return Err(Issue::Invalid);
+                return Err(BayDelayError::Invalid);
             }
         }
         let (assignment, column_potential) = MapfTargetAssignment
             .assign_with_dual(grid, starts, bays)
             .map_err(|e| match e {
-                TargetAssignmentError::Infeasible => Issue::Unbalanced,
-                _ => Issue::Invalid,
+                TargetAssignmentError::Infeasible => BayDelayError::Unbalanced,
+                TargetAssignmentError::Limit => BayDelayError::Limit,
+                _ => BayDelayError::Invalid,
             })?;
 
         // phi(x) = min_j(distance(x, bay_j) - b_j). Bays start at different
@@ -153,11 +182,26 @@ impl<'a> Shift<'a> {
         })
     }
 
-    // Inclusive deadlines in bay order. A date at or after H cannot be moved.
-    // None proves impossibility even if all eligible reservations move.
-    fn rescue(&self, due: &[usize]) -> Result<Option<Rescue>, Issue> {
+    /// The minimum total hops before applying dates or the horizon.
+    #[must_use]
+    pub const fn minimum_moves(&self) -> usize {
+        self.minimum
+    }
+
+    /// Supply one inclusive deadline per bay, in input bay order. The final
+    /// occupant must park by that tick or pay to arrive exactly one tick later.
+    /// Earlier visitors do not count. Dates at or beyond the horizon (including
+    /// `usize::MAX`) require no fee and never extend the horizon.
+    ///
+    /// `Ok(None)` means even delaying every eligible bay cannot work at
+    /// [`Self::minimum_moves`]. Retry with new dates after any outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BayDelayError::Invalid`] for a wrong number of dates.
+    pub fn rescue(&self, due: &[usize]) -> Result<Option<BayRescue>, BayDelayError> {
         if due.len() != self.bays.len() {
-            return Err(Issue::Invalid);
+            return Err(BayDelayError::Invalid);
         }
         let Some(mut network) = self.network(due) else {
             return Ok(None);
@@ -296,7 +340,7 @@ impl<'a> Shift<'a> {
         })
     }
 
-    fn unpack(&self, net: Network, due: &[usize]) -> Rescue {
+    fn unpack(&self, net: Network, due: &[usize]) -> BayRescue {
         let mut rows = vec![Vec::new(); self.starts.len()];
         let mut delayed = Vec::new();
         let mut moves = 0;
@@ -356,7 +400,7 @@ impl<'a> Shift<'a> {
         };
         let plan = MapfPlan::new(paths);
         assert!(problem.validate_plan(&plan).valid);
-        Rescue {
+        BayRescue {
             delayed,
             plan,
             moves,

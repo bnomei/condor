@@ -18,7 +18,9 @@ use crate::{
     app::{App, Mode},
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
-    solver::preview::{Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP, MENU_HELP, SHARED_HELP},
+    solver::preview::{
+        BAY_HELP, Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP, MENU_HELP, SHARED_HELP,
+    },
 };
 
 use super::{
@@ -113,6 +115,35 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
         };
         if report.shared_preview.is_some() {
             let mut lines = vec![Line::styled(preview.summary(), tone_name_style(tone, true))];
+            if let Some((index, bay, charged)) = preview.selected_bay() {
+                let [x, y] = bay.cell;
+                let date = bay
+                    .due
+                    .as_ref()
+                    .map_or(String::new(), |d| format!(" due {d}"));
+                let fee = if charged { " +1" } else { "" };
+                let len = if area.width >= 84 { 36 } else { 8 };
+                lines.push(Line::from(format!(
+                    "B{index} Goal {:.len$} ({x},{y}){date}{fee}",
+                    bay.goal_iid
+                )));
+                let agent = match (&bay.agent_iid, bay.start) {
+                    (Some(iid), Some([x, y])) => format!("Agent {iid:.len$} ({x},{y})"),
+                    _ if report.outcome == crate::BatchRunOutcome::AllFound => "Unused".into(),
+                    _ => "No plan".into(),
+                };
+                let play = if app.playback.timeline.is_some() {
+                    " · Space play"
+                } else {
+                    ""
+                };
+                let marker = if bay.agent_iid.is_some() { "@ " } else { "" };
+                lines.push(Line::from(format!(
+                    "{marker}{agent} · < > bays{play}{dirty}"
+                )));
+                frame.render_widget(Paragraph::new(lines), area);
+                return;
+            }
             match &preview.decision {
                 Decision::Visits { rank, budget, .. } => {
                     let round = preview.round().expect("visits batch");
@@ -329,6 +360,10 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         .unwrap_or_default();
     let moving: BTreeSet<&str> = positions.keys().map(String::as_str).collect();
     let preview = app.solver.last_report.as_ref().and_then(|r| r.preview());
+    let bay = preview
+        .and_then(|p| p.selected_bay())
+        .map(|(_, bay, _)| bay);
+    let bay_agent = bay.and_then(|bay| bay.agent_iid.as_deref());
     let cut = preview.and_then(|p| p.selected_cut());
     let marker = preview.and_then(|p| p.round()).and_then(|r| r.marker());
     let edits: BTreeMap<_, _> = preview.into_iter().flat_map(|p| p.edited_cells()).collect();
@@ -418,13 +453,30 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                     fg = Color::White;
                 }
             }
+            if let Some(bay) = bay {
+                if bay.cell == [x, y] {
+                    glyph = "B".into();
+                    fg = Tone::Warning.color();
+                }
+                if positions.is_empty() && bay.start == Some([x, y]) {
+                    glyph = "@".into();
+                    fg = Tone::Accent.color();
+                }
+            }
             for (agent, point) in &positions {
                 if point.as_grid_cell_in_layer(surface.grid_size, surface.layer_offset)
                     == Some((x, y))
                 {
                     // The usual hashed Agent letters include X and M, both
                     // reserved for monitor evidence on shared-goal walks.
-                    glyph = if shared { "●" } else { agent_glyph(agent) }.into();
+                    glyph = if bay_agent == Some(agent) {
+                        "@"
+                    } else if shared {
+                        "●"
+                    } else {
+                        agent_glyph(agent)
+                    }
+                    .into();
                     fg = Tone::Success.color();
                     modifiers = Modifier::BOLD;
                 }
@@ -802,6 +854,14 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
                 frame.set_cursor_position((input.x + (edit.cursor() + 1 - offset) as u16, input.y));
             }
             let help = match edit.text().split_whitespace().nth(1) {
+                Some("assign" | "delays") => Paragraph::new(BAY_HELP),
+                None if app.world.active_surface().is_ok_and(|surface| {
+                    crate::solver::effective_execution_mode(&surface)
+                        == crate::corpus::ExecutionMode::JointMapf
+                }) =>
+                {
+                    Paragraph::new(BAY_HELP)
+                }
                 Some("classes" | "detours") => Paragraph::new(MENU_HELP),
                 Some("field" | "split") => Paragraph::new(SHARED_HELP),
                 Some("repair" | "visits") => Paragraph::new(EDIT_HELP),
@@ -887,6 +947,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
     lines.extend(MENU_HELP.lines().map(Line::from));
     lines.extend(SHARED_HELP.lines().map(Line::from));
     lines.extend(EDIT_HELP.lines().map(Line::from));
+    lines.extend(BAY_HELP.lines().map(Line::from));
     frame.render_widget(
         Paragraph::new(lines)
             .scroll((scroll.min(u16::MAX as usize) as u16, 0))

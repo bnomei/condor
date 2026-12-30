@@ -1,4 +1,4 @@
-use super::*;
+use super::{BayDelayError as Issue, BayDelays as Shift, Grid, Point};
 
 fn show(job: &Shift<'_>, names: &[&str], due: &[usize]) -> Option<Vec<usize>> {
     let answer = job.rescue(due).unwrap();
@@ -110,7 +110,7 @@ fn invalid_unbalanced_and_unknown_are_distinct() {
     );
     assert_eq!(check(&[a], &[b], 1), Some(Issue::Unbalanced));
     assert_eq!(check(&[a], &[a], usize::MAX), Some(Issue::Limit));
-    assert_eq!(check(&[a], &[a], MAX_SLOTS / 3), Some(Issue::Limit));
+    assert_eq!(check(&[a], &[a], Shift::MAX_SLOTS / 3), Some(Issue::Limit));
     let empty = Shift::prepare(&grid, &[], &[], 0).unwrap();
     assert_eq!(empty.rescue(&[]).unwrap().unwrap().moves, 0);
 }

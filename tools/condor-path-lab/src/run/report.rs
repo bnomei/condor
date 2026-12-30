@@ -112,7 +112,7 @@ impl RunSummary {
         for agent in &level.agents {
             match agent.status.as_str() {
                 "found" => self.agents_found += 1,
-                "no_path" | "error" | "exhausted" => self.agents_failed += 1,
+                "no_path" | "no_rescue" | "error" | "exhausted" => self.agents_failed += 1,
                 _ => self.agents_other += 1,
             }
         }
@@ -209,6 +209,14 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
         AgentOutcome::Preview { preview, .. } => {
             use crate::solver::preview::Decision;
             let status = match preview.decision {
+                Decision::Bay {
+                    scheduled: false, ..
+                } => "assigned",
+                Decision::Bay {
+                    scheduled: true, ..
+                } => "found",
+                Decision::NoRescue => "no_rescue",
+                Decision::Interchangeable { .. } => unreachable!("shared bay report"),
                 Decision::Classes { .. } | Decision::Detours { .. } => match preview.quality() {
                     crate::playback::RouteQuality::Found => "found",
                     crate::playback::RouteQuality::NoPath => "no_path",

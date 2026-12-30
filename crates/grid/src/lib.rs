@@ -31,7 +31,8 @@
 //! | Take exactly two extra steps without revisiting a tile | [`TwoStepDetours`] on a unit grid |
 //! | Spread cheapest routes across watched tiles | [`LoadSplit`] for orders sharing one depot |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
-//! | Multiple agents | [`MapfStarterPlanner`] |
+//! | Multiple agents with fixed goals | [`MapfStarterPlanner`] |
+//! | Interchangeable goals | [`MapfTargetAssignment`] for hops, [`BayDelays`] for dated schedules |
 //!
 //! # Example
 //!
@@ -57,8 +58,9 @@ pub mod flow_field;
 pub mod grid;
 /// Hierarchical abstract-grid layers for multi-level search.
 pub mod hierarchical;
-/// Multi-agent pathfinding starter planner and conflict vocabulary.
+/// Multi-agent planning, validation and interchangeable targets.
 pub mod mapf;
+mod mapf_target_assignment;
 /// Discrete path reconstruction and path cost types.
 pub mod path;
 /// Integer cell coordinates for the discrete grid lane.
@@ -83,11 +85,6 @@ mod mapf_flow_bounds;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod mapf_room_priorities;
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod mapf_target_assignment;
 
 pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};
 pub use algorithms::astar::{AStar, AStarDiagnostics, AStarInspection};
@@ -126,9 +123,10 @@ pub use hierarchical::{
     HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid,
 };
 pub use mapf::{
-    MapfAgent, MapfAgentPath, MapfConflict, MapfObjective, MapfPlan, MapfPlanMetrics, MapfProblem,
-    MapfStarterPlanner, MapfStarterPlannerFailure, MapfStarterPlannerOutcome,
-    MapfStarterPlannerResult, MapfValidationReport,
+    BayDelayError, BayDelays, BayRescue, MapfAgent, MapfAgentPath, MapfConflict, MapfObjective,
+    MapfPlan, MapfPlanMetrics, MapfProblem, MapfStarterPlanner, MapfStarterPlannerFailure,
+    MapfStarterPlannerOutcome, MapfStarterPlannerResult, MapfTargetAssignment,
+    MapfValidationReport, TargetAssignment, TargetAssignmentError,
 };
 pub use path::{Path, PathBuildError};
 pub use point::Point;
