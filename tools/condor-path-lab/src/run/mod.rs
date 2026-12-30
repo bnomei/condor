@@ -101,11 +101,7 @@ pub fn execute_run(args: &RunArgs) -> Result<RunResult, Box<dyn std::error::Erro
         if !args.solver.is_empty() {
             return Err("--preview cannot use --solver".into());
         }
-        let request = Request::parse(input)?;
-        if args.budget_expansions.is_some() && !matches!(request, Request::Visits(..)) {
-            return Err("only the visits preview accepts --budget".into());
-        }
-        request.id()
+        Request::parse(input, args.budget_expansions)?.id()
     } else {
         if !session.select_by_id(&args.solver) {
             let known: Vec<_> = all_descriptors().iter().map(|d| d.id.0).collect();

@@ -47,6 +47,25 @@ fn quickstart_suite_smoke() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn cheapest_walk_queries_preserve_grid_owner_types() -> Result<(), Box<dyn Error>> {
+    use condor::{
+        AllOptimalPaths, AllOptimalPathsResult, OptimalPathCount, OptimalPathCountResult,
+        ShortestPathCount,
+    };
+
+    let grid = condor::grid!["..", ".."]?;
+    let trip = SearchRequest::new(Point::new(0, 0), Point::new(1, 1));
+    let counter: condor_grid::ShortestPathCount = ShortestPathCount;
+    let count: OptimalPathCountResult = counter.count(&grid, trip);
+    let summary: condor_grid::OptimalPathCount = *count?.path().unwrap();
+    assert_eq!(summary, OptimalPathCount { cost: 2, paths: 2 });
+    let preview: condor_grid::AllOptimalPaths = AllOptimalPaths { max_paths: 1 };
+    let walks: AllOptimalPathsResult = preview.enumerate(&grid, trip);
+    assert_eq!(walks?.path().unwrap().len(), 1);
+    Ok(())
+}
+
+#[test]
 fn route_menus_preserve_grid_owner_types() -> Result<(), Box<dyn Error>> {
     use condor::{
         DetourCount, DetourError, DetourRank, GridSearchError, RouteClassCount, RouteClassError,

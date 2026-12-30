@@ -18,7 +18,7 @@ tiny-atlas-1 · rank from 1, then 1–8 gates.
 Repeat all gates in order. Skip endpoints.
 Quote: V marks the uncapped visit, even
 past the cap. No quote: A* without rank.
-:set budget 7 or --budget 7 · visits only
+:set budget 7 or --budget 7 for visits
 x closes, positive toll opens. 16 batches.
 < > edits (0 original) · Space plays routes
 Last batch sets --strict. No LDtk writes.";

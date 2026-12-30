@@ -72,6 +72,8 @@ trip. The workflows below are available in source, ahead of a release.
 
 | Question | Use |
 | --- | --- |
+| How many walks tie at the cheapest price? | [`ShortestPathCount`](#count-and-play-cheapest-walks) without storing walks |
+| Which of those walks can I play? | [`AllOptimalPaths`](#count-and-play-cheapest-walks) for a deterministic prefix |
 | Which routes could a patrol take, including more expensive ones? | [`YenKShortest`](#rank-patrols) for up to `k` loopless routes |
 | Which cheapest choices remain after grouping corner swaps? | [`RouteClasses`](#browse-cheapest-route-classes) for many starts and one goal |
 | Can I arrive exactly two turns later without repeating a tile? | [`TwoStepDetours`](#take-a-two-step-detour) for one unit-cost trip |
@@ -264,6 +266,70 @@ let result = Dijkstra.search(
 ).expect("request endpoints are valid");
 
 assert!(result.is_found());
+```
+
+### Count and play cheapest walks
+
+In [the escape example](examples/count_escapes.rs), the bridge costs three
+and the tunnel takes three unit steps before the exit. Both walks cost four.
+Raising the bridge toll to four leaves one cheapest escape. Count individual
+point sequences with `ShortestPathCount`, or ask `AllOptimalPaths` for walks
+to play. These are explicit `grid` queries in this checkout. Neither changes
+automatic solver selection.
+
+```rust
+use condor::{AllOptimalPaths, Point, SearchRequest, ShortestPathCount};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let map = condor::grid!["93.", "..."]?;
+    let trip = SearchRequest::new(Point::new(0, 0), Point::new(2, 0));
+    let total = ShortestPathCount.count(&map, trip)?;
+    let preview = AllOptimalPaths { max_paths: 1 }.enumerate(&map, trip)?;
+    assert_eq!(total.path().unwrap().paths, 2);
+    assert_eq!(preview.path().unwrap()[0].cost(), 4);
+    Ok(())
+}
+```
+
+Both calls move in four directions and charge each entered tile, including
+the goal but excluding the start. `usize::MAX` is a valid price. A blocked
+or out-of-bounds endpoint is an error. A disconnected trip or one with only
+overflowing prices gives `NoPath`. Rerun after editing the grid.
+
+`count` returns `OptimalPathCount { cost, paths }` in the found outcome.
+`paths` is exact below `u64::MAX`. At that value it means **at least** that
+many: additions saturate, so a larger total looks like an exact maximum.
+Corner swaps count separately. The [warehouse](#browse-cheapest-route-classes)
+has 18 cheapest walks but only two `RouteClasses` choices.
+
+`enumerate` walks backward depth first from the goal. It tries predecessors
+in `+y`, `-y`, `+x`, `-x` order and returns each `Path` from start to goal.
+Increasing `max_paths` preserves the prefix. A list shorter than the cap is
+complete. At the cap, compare its length with `paths` on the same trip:
+an equal exact count confirms completeness, and a larger count means more
+walks remain. The [courier example](examples/courier_walks.rs) does this.
+For one route use `Dijkstra`; to include pricier routes use `YenKShortest`.
+
+After validation, `max_paths: 0` returns `NoPath` with zero visits even when
+staying put. Otherwise a stationary trip costs zero and returns one walk
+with one visit, ignoring budgets. Moving trips count cells settled by price
+then row-major index through the goal or until the frontier empties. A goal
+at the expansion limit succeeds. Any other cell at the limit stops the
+search, including the first visit with a limit of zero or one.
+
+Keep the cap small (default 64). Both calls need grid-sized storage, and
+each returned walk owns its points. Output adds no visits but still checks
+the request deadline. `SearchBudget` guarantees neither a memory ceiling nor
+a hard return time. A failed reservation gives `GridSearchError::Capacity`;
+budget exhaustion gives `GridSearchError::BudgetExhausted`. Neither returns
+partial results.
+
+[Try both queries in Path Lab](#try-grid-previews-in-path-lab). Condor Lab
+lists both examples under **Consumer Surfaces**. Run them from the checkout:
+
+```sh
+cargo run --locked --no-default-features --features grid --example count_escapes
+cargo run --locked --no-default-features --features grid --example courier_walks
 ```
 
 ### Rank patrols
@@ -806,6 +872,7 @@ preferred external entrypoints for their stated problem models:
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
 
 ### Supporting recommendation, discovery, and capture surfaces
+- [Cheapest walks](#count-and-play-cheapest-walks): `ShortestPathCount`, `OptimalPathCount`, `OptimalPathCountResult`, `AllOptimalPaths` and `AllOptimalPathsResult`.
 - [Route menus](#browse-cheapest-route-classes): `RouteClasses`, `RouteClassCount`, `RouteClassError`, [`TwoStepDetours`](#take-a-two-step-detour), `DetourCount`, `DetourRank` and `DetourError`.
 - [Grid editor workflows](#grid-editor-workflows-checkout-only): `YenKShortest`, `KShortestPathsResult`, `DoorCuts`, `DoorAtlas`, `DoorVisits`, `DoorVisitQuote`, `DoorVisitsError`, `EditBand`, `RoutePins` and `TollWindows`.
 - [Shared goals](#route-many-orders-to-one-depot): `CanonicalAStarField`, `RepairableAStarField`, `LoadSplit`, `LoadSplitPlan` and `LoadSplitError`.
@@ -1040,6 +1107,8 @@ uses the current map without writing to it. Coordinates start at the top left.
 | Proposal | What to look for |
 | --- | --- |
 | `yen 10` | Eight patrols cost 6. The ninth and tenth cost 8. Use `<` and `>` to change rank and Space to play the selected route. |
+| `count` | Eight walks tie at cost 6. Counting takes 15 visits and creates no playback. |
+| `walks 3` | Play `EEESSS`, `EESESS` and `EESSES`. Try `walks 10` to see all eight without the two pricier patrols. |
 | `classes 0` | Those eight cheapest patrols form two groups. Play `SSSEEE`, then press `>` to try `EESSSE` at the same price. |
 | `detours 9` | The last of ten simple eight-step walks is `SSSENESE`. Press `>` to wrap to rank zero. |
 | `detours SSEENESS 6` | The walk has rank 5. Change the cap to 5 to see a valid walk outside the menu. Change its last step to `N` to see an invalid walk. |
@@ -1064,6 +1133,11 @@ All ranks share 8,388,608 visits. Exhaustion refuses the entire preview;
 try fewer paths. If fewer routes exist, you can play the ones found.
 Changing rank pauses playback and rewinds to the start. Press Space on
 the Canvas or Timeline to play or pause. These limits apply only to Path Lab.
+
+For `count` and `walks`, select one Agent on a grid of at most 16,384 cells.
+Ask for 1–16 walks. A full list may leave out ties. Run `count` on the same
+trip to check. On `tiny-atlas-1`, `:set budget 14` stops either query without
+a partial result. `:set budget 15` lets both finish. Reset with `:set budget off`.
 
 Unlike Yen, `classes` and `detours` start at rank **zero**. Select one Agent
 on a grid of at most 16,384 cells. `classes` groups equal-toll corner swaps.
@@ -1106,8 +1180,9 @@ supply 1–32 open cells. Duplicate watches
 count once and the depot never counts. One failed order refuses the whole
 split. `field` and `repair` report each Agent's result separately.
 
-For JSON, pass the same proposal instead of `--solver`. Only `visits` accepts
-`--budget`. For `repair` and `visits`, separate up to 16 batches with `;`.
+For JSON, pass the same proposal instead of `--solver`. Only `count`, `walks`
+and `visits` accept `--budget`. For `repair` and `visits`, separate up to
+16 batches with `;`.
 `levels[].preview.rounds` starts with the original map and shows the result
 after each cumulative batch. The last batch determines `--strict` success.
 
@@ -1116,6 +1191,10 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
   --run --level tiny-atlas-1 --preview 'toll 1,0=2'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'yen 10'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level tiny-atlas-1 --preview count
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level tiny-atlas-1 --preview 'walks 3' --budget 15
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'classes 0'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
@@ -1135,6 +1214,10 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
 Use `--agent <iid>` for one Agent or a comma-separated list for a shared
 destination. Each run starts without saved choices.
 Read `levels[].preview` for the decision and prices as decimal strings.
+For `count`, read the decimal `count` with its `bound`: `exact` or `at_least`
+at the `u64` maximum. For `walks`, `maybe_more` means the list filled its
+`cap`. Each entry in `alternatives` has a one-based `rank`, `price` and `walk`.
+Both previews report `visits`.
 For `classes` and `detours`, `count`, `rank` and any `cap` are decimal strings.
 `bound` distinguishes `exact`, `at_least` (class count may have saturated)
 and `more_than` (more detours exist). Only `selected` includes a rank and walk.

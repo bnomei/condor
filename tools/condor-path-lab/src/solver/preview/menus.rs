@@ -1,11 +1,25 @@
-//! Borrow the current grid for one choice. Only that walk survives the request.
+//! Count cheapest walks, keep a bounded prefix, or select one indexed route.
 
-use condor_grid::{DetourRank, RouteClasses, TwoStepDetours};
+use condor_grid::{
+    AllOptimalPaths, BudgetExhausted, DetourRank, GridSearchError, RouteClasses, SearchBudget,
+    SearchOutcome, SearchRequest, SearchStats, ShortestPathCount, TwoStepDetours,
+};
 
 use super::{
-    Decision, Grid, Path, Point, Request, RoutePoint, RouteQuality, Serialize, grid_route_points,
-    serialize_walk, step_from,
+    Alternative, Decision, Grid, Path, Point, Request, RoutePoint, RouteQuality, Serialize,
+    alternatives, grid_route_points, serialize_walk, step_from,
 };
+
+pub const WALK_HELP: &str = "count     Cheapest walks, no playback
+walks 8   Play up to 1–16 cheapest walks
+Corner swaps count separately. Start free.
+≥ means at least that many (u64 limit).
+Full list? Run count on the same trip.
+No dearer walks. Backtrack S N E W.
+< > cycle · Space play · P clear resets
+One Agent: A or --agent · tiny-atlas-1
+:set budget 15 or --budget 15 limits visits.
+Goal counts. Limit 16,384 grid cells.";
 
 pub const MENU_HELP: &str = "One Agent · tiny-atlas-1 · ranks start at 0
 classes 0   Cheapest, equal-toll corner swaps
@@ -56,10 +70,134 @@ pub(super) fn parse<'a>(
 
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum Bound {
+pub enum Bound {
     Exact,
     AtLeast,
     MoreThan,
+}
+
+impl Bound {
+    fn for_count(count: u64) -> Self {
+        if count == u64::MAX {
+            Self::AtLeast
+        } else {
+            Self::Exact
+        }
+    }
+
+    fn label(self, count: u64) -> String {
+        let prefix = match self {
+            Self::Exact => "",
+            Self::AtLeast => "≥",
+            Self::MoreThan => ">",
+        };
+        format!("{prefix}{count}")
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "result", rename_all = "snake_case")]
+pub enum Cheapest {
+    Count {
+        #[serde(serialize_with = "decimal")]
+        count: u64,
+        bound: Bound,
+        price: String,
+    },
+    Walks {
+        maybe_more: bool,
+        alternatives: Vec<Alternative>,
+    },
+    NoPath,
+    Exhausted,
+}
+
+impl Cheapest {
+    pub(super) fn summary(&self, selected: usize) -> String {
+        match self {
+            Self::Count { count, bound, .. } => format!("Cheapest walks · {}", bound.label(*count)),
+            Self::Walks {
+                alternatives,
+                maybe_more,
+            } => {
+                let completeness = if *maybe_more {
+                    "possibly more"
+                } else {
+                    "complete"
+                };
+                format!(
+                    "Cheapest walk {}/{} · {completeness}",
+                    selected + 1,
+                    alternatives.len()
+                )
+            }
+            Self::NoPath => "no representable path".into(),
+            Self::Exhausted => "budget exhausted".into(),
+        }
+    }
+
+    pub(crate) fn price(&self) -> Option<&str> {
+        match self {
+            Self::Count { price, .. } => Some(price),
+            Self::Walks { alternatives, .. } => Some(&alternatives[0].price),
+            _ => None,
+        }
+    }
+}
+
+pub(super) fn cheapest(
+    grid: &Grid,
+    start: Point,
+    goal: Point,
+    cap: Option<usize>,
+    budget: Option<usize>,
+) -> Result<(Decision, Vec<RoutePoint>), String> {
+    fn finish<T>(
+        outcome: Result<SearchOutcome<T, SearchStats>, GridSearchError>,
+        found: impl FnOnce(T) -> Cheapest,
+    ) -> Result<(usize, Cheapest), String> {
+        match outcome {
+            Ok(SearchOutcome::Found { path, stats }) => Ok((stats.visited_nodes, found(path))),
+            Ok(other) => Ok((other.visited_nodes(), Cheapest::NoPath)),
+            Err(GridSearchError::BudgetExhausted(BudgetExhausted::Expansions {
+                expansions,
+                ..
+            })) => Ok((expansions, Cheapest::Exhausted)),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+    let request = SearchRequest::new(start, goal)
+        .with_budget(budget.map_or(SearchBudget::UNLIMITED, SearchBudget::max_expansions));
+    let (visits, result) = if let Some(max_paths) = cap {
+        finish(
+            AllOptimalPaths { max_paths }.enumerate(grid, request),
+            |paths| Cheapest::Walks {
+                maybe_more: paths.len() == max_paths,
+                alternatives: alternatives(paths),
+            },
+        )?
+    } else {
+        finish(ShortestPathCount.count(grid, request), |total| {
+            Cheapest::Count {
+                count: total.paths,
+                bound: Bound::for_count(total.paths),
+                price: total.cost.to_string(),
+            }
+        })?
+    };
+    let route = match &result {
+        Cheapest::Walks { alternatives, .. } => grid_route_points(&alternatives[0].walk),
+        _ => vec![],
+    };
+    Ok((
+        Decision::Cheapest {
+            budget,
+            visits,
+            cap,
+            result,
+        },
+        route,
+    ))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -114,12 +252,7 @@ impl Menu {
     }
 
     pub(crate) fn count_label(&self) -> String {
-        let prefix = match self.bound {
-            Bound::Exact => "",
-            Bound::AtLeast => "≥",
-            Bound::MoreThan => ">",
-        };
-        format!("{prefix}{}", self.count)
+        self.bound.label(self.count)
     }
 
     fn route(&self) -> Vec<RoutePoint> {
@@ -177,11 +310,7 @@ pub(super) fn classes(
     };
     let menu = Menu {
         count: total.classes,
-        bound: if total.classes == u64::MAX {
-            Bound::AtLeast
-        } else {
-            Bound::Exact
-        },
+        bound: Bound::for_count(total.classes),
         choice: match index.select(start, rank).map_err(|e| e.to_string())? {
             Some(walk) => Choice::Selected { rank, walk },
             None => Choice::WrongRank,

@@ -73,6 +73,8 @@ pub enum GridSearchError {
     InvalidGoal { point: Point },
     /// Caller search budget was exhausted before found/no-path completed.
     BudgetExhausted(BudgetExhausted),
+    /// Counting or listing optimal paths could not reserve search or output storage.
+    Capacity,
     /// Flow-field path sampling stopped after `max_steps` steps without the goal.
     ///
     /// Not a general [`Pathfinder`] expansion budget API; only
@@ -86,6 +88,7 @@ impl fmt::Display for GridSearchError {
             Self::InvalidStart { point } => write!(formatter, "invalid start point: {point:?}"),
             Self::InvalidGoal { point } => write!(formatter, "invalid goal point: {point:?}"),
             Self::BudgetExhausted(reason) => write!(formatter, "{reason}"),
+            Self::Capacity => formatter.write_str("could not reserve space for optimal paths"),
             Self::StepLimitReached { max_steps, reached } => write!(
                 formatter,
                 "search stopped after {max_steps} steps at {reached:?} before reaching the goal"

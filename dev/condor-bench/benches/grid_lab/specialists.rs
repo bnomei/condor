@@ -5,11 +5,11 @@
 use std::{collections::BTreeMap, hint::black_box, num::NonZeroUsize};
 
 use condor::{
-    AStar, CanonicalAStarField, Cell, DetourRank, Dijkstra, DoorAtlas, DoorCuts, DoorCutsError,
-    DoorVisits, EditBand, Grid, LoadSplit, LoadSplitError, Path, Pathfinder, Point,
+    AStar, AllOptimalPaths, CanonicalAStarField, Cell, DetourRank, Dijkstra, DoorAtlas, DoorCuts,
+    DoorCutsError, DoorVisits, EditBand, Grid, LoadSplit, LoadSplitError, Path, Pathfinder, Point,
     RepairableAStarField, RouteClasses, RoutePin, RoutePinError, RoutePins, RoutePost,
-    SearchBudget, SearchOutcome, SearchRequest, SearchResult, TollWindows, TwoStepDetours,
-    YenKShortest,
+    SearchBudget, SearchOutcome, SearchRequest, SearchResult, ShortestPathCount, TollWindows,
+    TwoStepDetours, YenKShortest,
 };
 use criterion::Criterion;
 
@@ -24,6 +24,7 @@ pub(super) fn run(c: &mut Criterion) {
     depot(c);
     repairs(c);
     door_visits(c);
+    cheapest_walks(c);
     route_classes(c);
     two_step_detours(c);
     mapf::run(c);
@@ -706,6 +707,122 @@ fn walks(
         }
     }
     false
+}
+
+fn cheapest_walks(c: &mut Criterion) {
+    let post = condor::grid!["....", ".#..", "....", "...."].unwrap();
+    let bridge = condor::grid!["932", "..."].unwrap();
+    let yard = Grid::new(6, 6).unwrap();
+    let origin = Point::new(0, 0);
+    let gate = Point::new(2, 0);
+    // Crossing the bridge or going around costs the same. Reversing the
+    // trip replaces the final toll of 2 with 9, preserving both walks.
+    for (case, grid, start, goal, price, total, groups) in [
+        ("post", &post, origin, Point::new(3, 3), 6, 8, 2),
+        ("bridge", &bridge, origin, gate, 5, 2, 2),
+        ("return", &bridge, gate, origin, 12, 2, 2),
+        ("yard", &yard, origin, Point::new(5, 5), 10, 252, 1),
+    ] {
+        let request = SearchRequest::new(start, goal);
+        let one = || {
+            Dijkstra
+                .search(black_box(grid), black_box(request))
+                .unwrap()
+        };
+        let count = || {
+            ShortestPathCount
+                .count(black_box(grid), black_box(request))
+                .unwrap()
+        };
+        let classes = || {
+            RouteClasses::build(black_box(grid), goal)
+                .unwrap()
+                .count(start)
+                .unwrap()
+                .unwrap()
+        };
+        let list = |max_paths| {
+            AllOptimalPaths { max_paths }
+                .enumerate(black_box(grid), black_box(request))
+                .unwrap()
+        };
+        let ranked = |k| {
+            YenKShortest { k }
+                .k_shortest(black_box(grid), black_box(request))
+                .unwrap()
+        };
+
+        // Exhaust the tiny map independently at the authored price. Reversing
+        // LRUD DFS leaf order gives +y, -y, +x, -x at every backward fork.
+        let reverse =
+            price - grid.traversal_cost(goal).unwrap() + grid.traversal_cost(start).unwrap();
+        let mut expected = Vec::new();
+        walks(grid, start, reverse, &mut vec![goal], &mut |steps| {
+            expected.push(
+                Path::from_steps_with_cost(steps.iter().rev().copied().collect(), price).unwrap(),
+            );
+            false
+        });
+        expected.reverse();
+        assert_eq!(expected.len(), total);
+        let first = one();
+        assert!(expected.contains(first.path().unwrap()));
+        let summary = count();
+        let raw = summary.path().unwrap();
+        assert_eq!((raw.cost, raw.paths), (price, total as u64));
+        let grouped = classes();
+        assert_eq!((grouped.cost, grouped.classes), (price, groups));
+        for cap in [1, 2, total, total + 1] {
+            let menu = list(cap);
+            assert_eq!(menu.path().unwrap(), &expected[..cap.min(total)]);
+            assert_eq!(menu.visited_nodes(), summary.visited_nodes());
+        }
+
+        // Different questions, each starting cold. Only Yen fills a spare
+        // slot with a dearer route; its tie order need not match the list.
+        let id = format!("cheapest-walks/{case}");
+        c.bench_function(&format!("{id}/dijkstra-one"), |b| {
+            b.iter(|| {
+                let result = one();
+                black_box(result.visited_nodes());
+                show(result.path());
+            })
+        });
+        c.bench_function(&format!("{id}/count-walks"), |b| b.iter(count));
+        c.bench_function(&format!("{id}/build-count-classes"), |b| b.iter(classes));
+        for cap in [1, 2, total + 1] {
+            let result = ranked(cap);
+            let paths = result.path().unwrap();
+            assert_eq!(paths.len(), cap);
+            assert_eq!(paths.first(), first.path());
+            for (i, path) in paths.iter().enumerate() {
+                assert!(!paths[..i].contains(path));
+                if i < total {
+                    assert!(expected.contains(path));
+                } else {
+                    assert_eq!(path.cost(), price + 2);
+                    assert!(walks(
+                        grid,
+                        goal,
+                        price + 2,
+                        &mut vec![start],
+                        &mut |steps| steps == path.steps()
+                    ));
+                }
+            }
+            for (name, solve) in [("list", &list as &dyn Fn(usize) -> _), ("yen", &ranked)] {
+                c.bench_function(&format!("{id}/{name}-{cap}"), |b| {
+                    b.iter(|| {
+                        let result = solve(black_box(cap));
+                        black_box(result.visited_nodes());
+                        for path in result.path().unwrap() {
+                            show(Some(path));
+                        }
+                    })
+                });
+            }
+        }
+    }
 }
 
 fn route_classes(c: &mut Criterion) {

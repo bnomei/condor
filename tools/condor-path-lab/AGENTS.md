@@ -406,7 +406,8 @@ Use the TUI project path rules. Pair `--run` with either `--solver` or `--previe
 - `field`, `repair` and `split` accept multiple Agents sharing one Goal cell, even when Goal iids differ. Respect case boundaries.
 - `assign any` and `delays any H D0,D1,…` require a complete, single-case JointMapf level. Only these previews treat all Goal entities as interchangeable. Keep named links unchanged. Index inclusive dates and delayed bays from zero by ascending Goal iid. Assignment supplies no walk; play every returned delay tick, including waits. See `src/solver/preview/bays.rs`.
 - `repair` and `visits` apply semicolon-separated batches to one owned session per level. Treat round zero as the original and the last round as the level outcome for `--strict`.
-- Only `visits` accepts a preview budget. Select the one-based rank on the uncapped quote. If the session declines, run A* on its edited grid with the requested budget and leave rank evidence absent.
+- Only `count`, `walks` and `visits` accept preview budgets. For `visits`, select the one-based rank on the uncapped quote. If the session declines, run A* on its edited grid with the requested budget and leave rank evidence absent.
+- `count` reports cheapest point sequences without playback. `walks N` plays a prefix of 1–16 such walks for one Agent. Keep corner swaps distinct. A full prefix may omit ties: compare with `count` on the same trip. See `src/solver/preview/menus.rs`.
 
 ### Level selection (`--level`, repeatable / comma-separated)
 
@@ -448,9 +449,9 @@ Schema id: `condor-path-lab-run/v1`.
 - Per level: identifier, iid, index, `outcome`
   (`all_found` | `mixed` | `all_failed` | `skipped` | `incompatible`),
   optional `reason`, `solve_ms`, optional MAPF fields, `agents[]`.
-- Keep exact decimal prices under `levels[].preview`, per successful route for shared goals. Field queries can fail individually. A refused split returns no routes, peak or cut. Leave agent `cost` null for previews. Only `visits` reports expansion counts: `visits` for the actual result, `total_visits` for an uncapped quote.
+- Keep exact decimal prices under `levels[].preview`, per successful route for shared goals. Field queries can fail individually. A refused split returns no routes, peak or cut. Leave agent `cost` null for previews. Report actual `visits` for budget-aware previews. Only `visits` provides `total_visits` for an uncapped quote.
 - Per agent: full `iid`, `status` (`found` | `partial` | `fallback` |
-  `no_path` | `error` | `replan` | `refused` | `exhausted` | `assigned` | `no_rescue`), `steps` (polyline segments when a route exists),
+  `no_path` | `error` | `replan` | `refused` | `exhausted` | `assigned` | `no_rescue` | `report`), `steps` (polyline segments when a route exists),
   `cost`, optional `visits` / `error` text.
 - **No** path polylines or IntGrid dumps — keep profiles small.
 

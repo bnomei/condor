@@ -1,24 +1,6 @@
-//! Private candidate contract: optimal-path counting for static weighted grids.
-//!
-//! **Hypothesis:** counting how many distinct cost-optimal paths connect two
-//! cells (the tractable analogue of the upstream `count_paths` idea) exposes
-//! tie-density evidence for symmetry-reduction work without materializing any
-//! path set.
-//!
-//! **Non-negotiable behavior:** the count is over paths with exactly the
-//! established Dijkstra-optimal cost; counting all simple paths is
-//! intentionally out of scope (combinatorial). Counts saturate at `u64::MAX`;
-//! the standard invalid/found/no-path outcome and [`BudgetWatch`] apply.
-//!
-//! **Evidence and promotion:** ordinary `grid_core` route
-//! (`just test-fast grid_core`, `just clippy-target grid_core`). Not a
-//! [`crate::Pathfinder`], so grid conformance and the bench lane do not cover
-//! it directly: promotion is a product-need decision (G-GRID sign-off) plus a
-//! small bench-lane extension bounding counting overhead against a single
-//! Dijkstra query. This remains
-//! private: no feature, fixture, target, or separate harness route.
+//! Counts and distance labels for cheapest four-way walks.
 
-use std::{cmp::Ordering, collections::BinaryHeap};
+use std::{cmp::Reverse, collections::BinaryHeap};
 
 use crate::{
     grid::Grid,
@@ -33,7 +15,8 @@ pub(crate) mod detours;
 pub struct OptimalPathCount {
     /// Exact optimal path cost between the requested endpoints.
     pub cost: usize,
-    /// Number of distinct optimal paths, saturating at `u64::MAX`.
+    /// Exact below `u64::MAX`. At the maximum, saturating addition makes
+    /// an exact maximum indistinguishable from any larger count.
     pub paths: u64,
 }
 
@@ -41,27 +24,32 @@ pub struct OptimalPathCount {
 pub type OptimalPathCountResult =
     Result<SearchOutcome<OptimalPathCount, SearchStats>, GridSearchError>;
 
-/// Candidate counter of distinct cost-optimal paths between two cells.
+/// Counts cheapest point sequences without constructing paths.
 ///
-/// Cost model: sums per-cell `traversal_cost` on 4-connected edges, matching
-/// [`super::dijkstra::Dijkstra`].
+/// Equal-price corner swaps count separately. See [`crate::RouteClasses`]
+/// to group them or [`crate::AllOptimalPaths`] to play a bounded prefix.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct ShortestPathCount;
 
 impl ShortestPathCount {
-    /// Stable algorithm identifier for logs and future portfolio wiring.
+    /// Algorithm identifier for logs.
     pub const NAME: &str = "count-optimal-paths";
 
-    /// Counts distinct optimal paths for `request`.
+    /// Counts cheapest four-way walks on the current grid. Entered cells
+    /// cost their traversal toll; the start is free. `usize::MAX` is a valid
+    /// price. Disconnection and overflow-only trips return `NoPath`.
+    ///
+    /// Visits count cells settled by increasing price, then row-major index,
+    /// through the goal inclusive or until the frontier empties. An accepted
+    /// goal wins at the expansion limit. A valid stationary trip gives one
+    /// zero-cost walk and one visit without checking the budget.
+    ///
+    /// # Errors
+    /// Invalid endpoints, budget exhaustion and failed storage reservations
+    /// return [`GridSearchError`]. A moving trip charges the first visit
+    /// even at a zero expansion limit. Budgets do not bound memory or latency.
     pub fn count(&self, grid: &Grid, request: SearchRequest) -> OptimalPathCountResult {
         crate::search::validate_request(grid, request)?;
-        let Some(start_index) = grid.index_of(request.start) else {
-            return Ok(SearchOutcome::no_path(SearchStats { visited_nodes: 0 }));
-        };
-        let Some(goal_index) = grid.index_of(request.goal) else {
-            return Ok(SearchOutcome::no_path(SearchStats { visited_nodes: 0 }));
-        };
-
         if request.start == request.goal {
             return Ok(SearchOutcome::found(
                 OptimalPathCount { cost: 0, paths: 1 },
@@ -70,92 +58,84 @@ impl ShortestPathCount {
         }
 
         let watch = BudgetWatch::start(request.budget);
-        let mut frontier = BinaryHeap::from([FrontierEntry {
-            cost_so_far: 0,
-            index: start_index,
-        }]);
-        let mut best_costs: Vec<Option<usize>> = vec![None; grid.cell_count()];
-        let mut path_counts: Vec<u64> = vec![0; grid.cell_count()];
-        let mut visited_nodes = 0usize;
-
-        best_costs[start_index] = Some(0);
-        path_counts[start_index] = 1;
-
-        // Positive entry costs make the optimal DAG acyclic in settle order, so
-        // counts are final when a node is settled.
-        while let Some(entry) = frontier.pop() {
-            if best_costs[entry.index] != Some(entry.cost_so_far) {
-                continue;
-            }
-
-            visited_nodes += 1;
-            if let Err(reason) = watch.check(visited_nodes) {
-                return Err(crate::search::budget_error(reason));
-            }
-
-            let current = grid.point_from_index(entry.index);
-            for neighbor in grid.neighbors4(current) {
-                let neighbor_index = grid
-                    .index_of(neighbor)
-                    .expect("walkable neighbors must exist inside the grid");
-                let edge_cost = grid
-                    .traversal_cost(neighbor)
-                    .expect("walkable neighbors must have a traversal cost");
-                let Some(next_cost) = entry.cost_so_far.checked_add(edge_cost) else {
-                    continue;
-                };
-
-                match best_costs[neighbor_index] {
-                    Some(best) if next_cost > best => {}
-                    Some(best) if next_cost == best => {
-                        path_counts[neighbor_index] =
-                            path_counts[neighbor_index].saturating_add(path_counts[entry.index]);
-                    }
-                    _ => {
-                        best_costs[neighbor_index] = Some(next_cost);
-                        path_counts[neighbor_index] = path_counts[entry.index];
-                        frontier.push(FrontierEntry {
-                            cost_so_far: next_cost,
-                            index: neighbor_index,
-                        });
-                    }
-                }
-            }
-        }
-
-        let Some(goal_cost) = best_costs[goal_index] else {
-            return Ok(SearchOutcome::no_path(SearchStats { visited_nodes }));
+        let mut counts = Vec::new();
+        let (costs, stats) = settle(grid, request, &watch, Some(&mut counts))?;
+        let goal = grid.index_of(request.goal).expect("validated goal");
+        let Some(cost) = costs[goal] else {
+            return Ok(SearchOutcome::no_path(stats));
         };
-
         Ok(SearchOutcome::found(
             OptimalPathCount {
-                cost: goal_cost,
-                paths: path_counts[goal_index],
+                cost,
+                paths: counts[goal],
             },
-            SearchStats { visited_nodes },
+            stats,
         ))
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct FrontierEntry {
-    cost_so_far: usize,
-    index: usize,
+pub(super) fn reserved<T>(len: usize) -> Result<Vec<T>, GridSearchError> {
+    let mut out = Vec::new();
+    out.try_reserve_exact(len)
+        .map_err(|_| GridSearchError::Capacity)?;
+    Ok(out)
 }
 
-impl Ord for FrontierEntry {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .cost_so_far
-            .cmp(&self.cost_so_far)
-            .then_with(|| other.index.cmp(&self.index))
+/// Dijkstra for validated moving trips. Positive tolls put every optimal
+/// predecessor strictly before its successor, so both queries can stop at goal.
+pub(super) fn settle(
+    grid: &Grid,
+    request: SearchRequest,
+    watch: &BudgetWatch,
+    mut counts: Option<&mut Vec<u64>>,
+) -> Result<(Vec<Option<usize>>, SearchStats), GridSearchError> {
+    watch.check(1).map_err(crate::search::budget_error)?;
+    let start = grid.index_of(request.start).expect("validated start");
+    let goal = grid.index_of(request.goal).expect("validated goal");
+    let mut costs = reserved(grid.cell_count())?;
+    costs.resize(grid.cell_count(), None);
+    costs[start] = Some(0usize);
+    if let Some(paths) = &mut counts {
+        **paths = reserved(grid.cell_count())?;
+        paths.resize(grid.cell_count(), 0);
+        paths[start] = 1;
     }
-}
 
-impl PartialOrd for FrontierEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
+    let mut frontier = BinaryHeap::new();
+    frontier
+        .try_reserve(1)
+        .map_err(|_| GridSearchError::Capacity)?;
+    frontier.push(Reverse((0usize, start)));
+    let mut visited_nodes = 0;
+    while let Some(Reverse((cost, index))) = frontier.pop() {
+        visited_nodes += 1;
+        if index == goal {
+            break;
+        }
+        watch
+            .check(visited_nodes)
+            .map_err(crate::search::budget_error)?;
+        frontier
+            .try_reserve(4)
+            .map_err(|_| GridSearchError::Capacity)?;
+        grid.for_each_neighbor4(grid.point_from_index(index), |_, next| {
+            let Some(price) = cost.checked_add(grid.traversal_costs()[next]) else {
+                return;
+            };
+            // Every incoming edge pays the same toll. The first settled
+            // neighbor sets the minimum; later ones can only tie or lose.
+            if costs[next].is_none() {
+                costs[next] = Some(price);
+                frontier.push(Reverse((price, next)));
+            }
+            if costs[next] == Some(price)
+                && let Some(paths) = &mut counts
+            {
+                paths[next] = paths[next].saturating_add(paths[index]);
+            }
+        });
     }
+    Ok((costs, SearchStats { visited_nodes }))
 }
 
 #[cfg(test)]

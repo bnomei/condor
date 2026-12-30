@@ -182,7 +182,13 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
             let before = read();
             app.execute_command_text(input);
             match input {
-                ":preview classes 0" => assert_eq!(app.playback.final_turn(), 11),
+                ":preview count" => assert!(
+                    app.playback.timeline.is_none()
+                        && app.workspace.status.contains("Cheapest walks")
+                ),
+                ":preview walks 2" | ":preview classes 0" => {
+                    assert_eq!(app.playback.final_turn(), 11)
+                }
                 ":preview detours 0" => assert_eq!(app.playback.final_turn(), 13),
                 _ => assert_route(&app),
             }
@@ -195,7 +201,10 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
         assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
         if let Some(input) = preview {
             app.execute_command_text(input);
-            if matches!(input, ":preview classes 0" | ":preview detours 0") {
+            if matches!(
+                input,
+                ":preview classes 0" | ":preview detours 0" | ":preview count" | ":preview walks 2"
+            ) {
                 assert!(app.playback.timeline.is_none() && app.workspace.status.contains("path"));
             } else {
                 assert_route(&app);
@@ -217,6 +226,8 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
             ":preview visits 3 3,1=1",
             ":preview classes 0",
             ":preview detours 0",
+            ":preview count",
+            ":preview walks 2",
         ] {
             assert_eq!(save(seed, Some(input)), authored_only);
         }
@@ -357,6 +368,59 @@ fn pins_preserve_a_non_default_side_but_never_rebind_a_replaced_post() {
 }
 
 #[test]
+fn cheapest_walk_playback_wraps_and_never_survives_a_new_request_or_edit() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/tiny-atlas-1\n\nPwalks 3\n ");
+    let solver = app.solver.descriptor().id;
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 2);
+    let first = app.playback.timeline.as_ref().unwrap().agents[0]
+        .points
+        .clone();
+    type_keys(&mut app, "<");
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("walk 3/3 · possibly more") && view.contains("cost 6 · cap 3 · 15 visits"),
+        "{view}"
+    );
+    assert_eq!(app.playback.turn, 0);
+    assert_eq!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points[3].as_grid_cell(),
+        Some((2, 1))
+    );
+    type_keys(&mut app, ">");
+    assert_eq!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points,
+        first
+    );
+    type_keys(&mut app, "Pcount\n>");
+    let view = rendered_text(&mut app, 40, 10);
+    assert!(
+        view.contains("Cheapest walks · 8") && view.contains("cost 6 · 15 visits"),
+        "{view}"
+    );
+    assert!(app.playback.timeline.is_none());
+    app.enter_edit();
+    app.workspace.cursor = (0, 1);
+    app.toggle_blocked();
+    assert!(app.solver.last_report.is_none());
+    type_keys(&mut app, "Pwalks 10\n");
+    assert!(rendered_text(&mut app, 48, 15).contains("walk 1/4 · complete"));
+    type_keys(&mut app, "u");
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    type_keys(&mut app, "Pwalks 10\n");
+    assert!(rendered_text(&mut app, 48, 15).contains("walk 1/8 · complete"));
+    type_keys(&mut app, ":set budget 14\nPwalks 3\n");
+    assert!(rendered_text(&mut app, 48, 15).contains("budget exhausted"));
+    assert!(app.playback.timeline.is_none());
+    type_keys(&mut app, ":set budget off\nPwalks 1\nPwalks 0\n");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    assert_eq!(app.solver.descriptor().id, solver);
+}
+
+#[test]
 fn route_menus_cycle_only_the_selected_walk_and_rebuild_on_edit() {
     let mut app =
         App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
@@ -425,6 +489,11 @@ fn menu_picker_uses_the_agents_case_and_wraps_large_ranks() {
             .unwrap();
     type_keys(&mut app, "L/warehouse-96x64-g0\n\nA/c6bbdffa\n\n");
     let case = app.solver.case_selection.clone();
+    type_keys(&mut app, "Pcount\n");
+    assert!(rendered_text(&mut app, 48, 15).contains("Cheapest walks · 373104284207716500"));
+    type_keys(&mut app, "Pwalks 2\n");
+    assert_eq!(app.playback.final_turn(), 103);
+    assert_eq!(app.solver.case_selection, case);
     type_keys(&mut app, "Pclasses 0\n<");
     let view = rendered_text(&mut app, 48, 15);
     assert!(
@@ -590,6 +659,7 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
     );
     let hints = rendered_text(&mut app, 48, 15);
     for label in [
+        "count / walks 8",
         "Route Classes",
         "Two-Step Detours",
         "Yen",

@@ -24,7 +24,7 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert_eq!(sections[5].id(), "atlas-families");
     assert_eq!(sections[6].id(), "atlas-scenarios");
     assert_eq!(sections[0].rows().len(), 8);
-    assert_eq!(sections[1].rows().len(), 20);
+    assert_eq!(sections[1].rows().len(), 22);
 
     assert!(sections[0].rows().iter().any(|row| {
         row.title() == "exact-navmesh-routing"
@@ -275,6 +275,8 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
         ("MapfTargetAssignment", "mapf_target_assignment", "2^24"),
         ("TwoStepDetours", "two_step_detours", "LRUD ranks from 0"),
         ("RouteClasses", "route_classes", "(x,y) ranks from 0"),
+        ("AllOptimalPaths", "courier_walks", "Default cap 64"),
+        ("ShortestPathCount", "count_escapes", "lower bound"),
         ("DoorVisits", "door_visits", "Small caps"),
         ("RepairableAStarField", "repairable_astar_field", "rebuild"),
         ("LoadSplit", "load_split", "collision avoidance"),
@@ -291,6 +293,14 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
         assert!(summary.contains(&command));
         assert!(summary.contains(limit));
         let detail = app.selected_detail().unwrap().text();
+        if name == "ShortestPathCount" {
+            assert!(detail.contains("corner swaps separately"));
+            assert!(detail.contains("u64::MAX"));
+        }
+        if name == "AllOptimalPaths" {
+            assert!(detail.contains("check ShortestPathCount"));
+            assert!(detail.contains("dearer walks"));
+        }
         if name == "MapfTargetAssignment" {
             assert!(detail.contains("no paths or prices"));
         }

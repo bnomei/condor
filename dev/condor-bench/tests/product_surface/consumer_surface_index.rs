@@ -26,7 +26,7 @@ struct ConsumerSurfaceIndexRow {
 #[test]
 fn consumer_surface_index_covers_current_packet_set() {
     let catalog = ConsumerSurfaceIndex::catalog();
-    assert_eq!(catalog.len(), 20);
+    assert_eq!(catalog.len(), 22);
 
     let solver_portfolio_rows = catalog
         .iter()
@@ -64,6 +64,12 @@ fn consumer_surface_index_covers_current_packet_set() {
             "repairable_astar_field",
         ),
         ("door-visits-v0", "DoorVisits", "door_visits"),
+        (
+            "shortest-path-count-v0",
+            "ShortestPathCount",
+            "count_escapes",
+        ),
+        ("all-optimal-paths-v0", "AllOptimalPaths", "courier_walks"),
         ("route-classes-v0", "RouteClasses", "route_classes"),
         ("two-step-detours-v0", "TwoStepDetours", "two_step_detours"),
         (

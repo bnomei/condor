@@ -207,8 +207,8 @@ pub fn incompatible_level(
 fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
     match outcome {
         AgentOutcome::Preview { preview, .. } => {
-            use crate::solver::preview::Decision;
-            let status = match preview.decision {
+            use crate::solver::preview::{Cheapest, Decision};
+            let status = match &preview.decision {
                 Decision::Bay {
                     scheduled: false, ..
                 } => "assigned",
@@ -217,6 +217,12 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
                 } => "found",
                 Decision::NoRescue => "no_rescue",
                 Decision::Interchangeable { .. } => unreachable!("shared bay report"),
+                Decision::Cheapest { result, .. } => match result {
+                    Cheapest::Count { .. } => "report",
+                    Cheapest::Walks { .. } => "found",
+                    Cheapest::NoPath => "no_path",
+                    Cheapest::Exhausted => "exhausted",
+                },
                 Decision::Classes { .. } | Decision::Detours { .. } => match preview.quality() {
                     crate::playback::RouteQuality::Found => "found",
                     crate::playback::RouteQuality::NoPath => "no_path",
@@ -238,7 +244,10 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
                 iid: iid.into(),
                 status: status.into(),
                 steps: outcome.route().map(|r| steps_from_route(r.len())),
-                visits: None,
+                visits: match preview.decision {
+                    Decision::Cheapest { visits, .. } => Some(visits),
+                    _ => None,
+                },
                 cost: None,
                 error: None,
             }

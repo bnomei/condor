@@ -91,6 +91,21 @@
 //! assert!(result.is_found());
 //! ```
 //!
+//! ## Count and play cheapest walks (`grid`, checkout only)
+//!
+//! [`ShortestPathCount::count`] gives an [`OptimalPathCount`] without
+//! constructing walks. Each cheapest point sequence counts separately,
+//! even when a corner swap connects two walks. Counts saturate at `u64::MAX`,
+//! so that value is a lower bound. See `examples/count_escapes.rs`.
+//!
+//! [`AllOptimalPaths::enumerate`] returns up to `max_paths` walks (default
+//! 64), all at that price. It follows predecessors depth first from the goal
+//! in `+y`, `-y`, `+x`, `-x` order. A full list may be a prefix: compare its
+//! length with the exact count as in `examples/courier_walks.rs`. A zero cap
+//! validates endpoints then gives `NoPath` without searching. Output costs
+//! memory and time but no extra visits. See [`OptimalPathCountResult`] and
+//! [`AllOptimalPathsResult`].
+//!
 //! ## Rank patrols (`grid`, checkout only)
 //!
 //! [`YenKShortest::k_shortest`] returns up to `k` distinct loopless routes
@@ -359,6 +374,11 @@ pub use condor_grid::flow_field::{
 pub use condor_grid::mapf::*;
 #[cfg(feature = "grid")]
 pub use condor_grid::replanning::*;
+#[cfg(feature = "grid")]
+pub use condor_grid::{
+    AllOptimalPaths, AllOptimalPathsResult, OptimalPathCount, OptimalPathCountResult,
+    ShortestPathCount,
+};
 #[cfg(feature = "grid")]
 pub use condor_grid::{
     CanonicalAStarField, LoadSplit, LoadSplitError, LoadSplitPlan, RepairableAStarField,

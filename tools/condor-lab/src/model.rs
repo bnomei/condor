@@ -223,6 +223,8 @@ fn consumer_surface_section() -> CondorLabSection {
                 let scope = match name {
                     "YenKShortest" => "Checkout only. Shared budget; no partial ranks.",
                     "DoorVisits" => "Checkout only. Small caps may favor fresh A*.",
+                    "ShortestPathCount" => "Checkout only. Dijkstra gives one walk instead.",
+                    "AllOptimalPaths" => "Checkout only. Default cap 64. Zero gives NoPath.",
                     "RouteClasses" => "Checkout only. (x,y) ranks from 0. Rebuild on edits.",
                     "TwoStepDetours" => "Checkout only. LRUD ranks from 0. Rebuild on edits.",
                     "MapfTargetAssignment" => "Checkout only. Cells and start-goal pairs ≤ 2^24.",

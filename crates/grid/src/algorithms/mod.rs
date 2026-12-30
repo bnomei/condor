@@ -27,6 +27,7 @@ pub mod subgoal_graph;
 pub mod theta_star;
 
 // Specialized queries expose only their caller types at the crate root.
+pub(crate) mod astar_all_optimal;
 pub(crate) mod astar_arrow_repair;
 pub(crate) mod astar_arrows;
 pub(crate) mod astar_door_atlas;
@@ -34,6 +35,7 @@ pub(crate) use astar_visit_streams::door_visits;
 pub(crate) mod edit_band;
 pub(crate) use fixed_goal_reverse_distance_field::door_pairs;
 pub(crate) mod route_pins;
+pub(crate) mod shortest_path_count;
 pub(crate) use shortest_path_count::{classes, detours};
 pub(crate) mod yen_k_shortest;
 
@@ -41,11 +43,6 @@ pub(crate) mod yen_k_shortest;
 // ordinary owning family rather than a parallel experiment harness. Their
 // inline `#[cfg(test)]` tests run through `just test-grid-lib <filter>`;
 // `just test-fast <target>` runs only the integration aggregators.
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod astar_all_optimal;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"
@@ -131,11 +128,6 @@ mod prepared_separator_portal_hierarchy;
     reason = "private candidate retained for normal-family evaluation"
 )]
 mod run_visits;
-#[allow(
-    dead_code,
-    reason = "private candidate retained for normal-family evaluation"
-)]
-mod shortest_path_count;
 #[allow(
     dead_code,
     reason = "private candidate retained for normal-family evaluation"

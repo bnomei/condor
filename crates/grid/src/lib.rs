@@ -17,6 +17,7 @@
 //! | Need | Start with |
 //! | --- | --- |
 //! | One static 4-connected query | [`AStar`] via [`Pathfinder`] |
+//! | Count cheapest walks or list a prefix | [`ShortestPathCount::count`] or [`AllOptimalPaths::enumerate`] |
 //! | Several loopless routes in price order | [`YenKShortest::k_shortest`] |
 //! | Which door closures eliminate every cheapest route? | [`DoorCuts::find`] |
 //! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
@@ -88,6 +89,7 @@ mod mapf_room_priorities;
 
 pub use algorithms::anya::{Anya, AnyaDiagnostics, AnyaInspection};
 pub use algorithms::astar::{AStar, AStarDiagnostics, AStarInspection};
+pub use algorithms::astar_all_optimal::{AllOptimalPaths, AllOptimalPathsResult};
 pub use algorithms::astar_arrow_repair::RepairableAStarField;
 pub use algorithms::astar_arrows::CanonicalAStarField;
 pub use algorithms::astar_arrows::load_split::{LoadSplit, LoadSplitError, LoadSplitPlan};
@@ -109,6 +111,9 @@ pub use algorithms::jump_point_search::{
 pub use algorithms::lazy_theta_star::LazyThetaStar;
 pub use algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction;
 pub use algorithms::route_pins::{RoutePin, RoutePinError, RoutePins, RoutePost};
+pub use algorithms::shortest_path_count::{
+    OptimalPathCount, OptimalPathCountResult, ShortestPathCount,
+};
 pub use algorithms::subgoal_graph::{PreparedSubgoalGraph, SubgoalGraphBuilder};
 pub use algorithms::theta_star::ThetaStar;
 pub use algorithms::yen_k_shortest::{KShortestPathsResult, YenKShortest};

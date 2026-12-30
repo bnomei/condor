@@ -154,6 +154,10 @@ pub(crate) const REPAIRABLE_ASTAR_FIELD: &str =
     "cargo run --locked --no-default-features --features grid --example repairable_astar_field";
 pub(crate) const DOOR_VISITS: &str =
     "cargo run --locked --no-default-features --features grid --example door_visits";
+pub(crate) const COUNT_ESCAPES: &str =
+    "cargo run --locked --no-default-features --features grid --example count_escapes";
+pub(crate) const COURIER_WALKS: &str =
+    "cargo run --locked --no-default-features --features grid --example courier_walks";
 pub(crate) const ROUTE_CLASSES: &str =
     "cargo run --locked --no-default-features --features grid --example route_classes";
 pub(crate) const TWO_STEP_DETOURS: &str =
@@ -181,7 +185,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 20] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 22] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -315,10 +319,22 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 20] = [
         "One trip, 1-8 ordered gates. Get total expansions, a cell by one-based rank and capped A* results. No quote? Run A* on the edited grid with the same cap.",
     ),
     specialist(
+        "shortest-path-count-v0",
+        "ShortestPathCount",
+        COUNT_ESCAPES,
+        "How many cheapest walks? Count corner swaps separately. Get cost and count, no paths. At u64::MAX the count is a lower bound.",
+    ),
+    specialist(
+        "all-optimal-paths-v0",
+        "AllOptimalPaths",
+        COURIER_WALKS,
+        "Which cheapest walks can I play? List up to max_paths. At the cap, check ShortestPathCount on the same trip. Yen may include dearer walks.",
+    ),
+    specialist(
         "route-classes-v0",
         "RouteClasses",
         ROUTE_CLASSES,
-        "Many starts, one goal. Group cheapest walks by equal-toll corner swaps. Counts saturate at u64::MAX. Use Yen for individual walks.",
+        "Many starts, one goal. Group cheapest walks by equal-toll corner swaps. Counts saturate at u64::MAX. Use Yen for a mix of prices.",
     ),
     specialist(
         "two-step-detours-v0",

@@ -22,14 +22,14 @@ use crate::{
 mod bays;
 pub use bays::{BAY_HELP, Bay, BayResult};
 mod menus;
-pub use menus::{MENU_HELP, Menu};
+pub use menus::{Cheapest, MENU_HELP, Menu, WALK_HELP};
 mod rounds;
 pub use rounds::{EDIT_HELP, Round};
 
-pub const HELP: &str = "classes 0           Route Classes · cheapest
+pub const HELP: &str = "count / walks 8     Cheapest walks · raw ties
+classes 0           Route Classes · cheapest
 detours 0           Two-Step Detours · unit
-yen 10              Yen · 1–16 loopless paths
-cuts 4 1,0 0,1      Door Pairs · cap then x,y
+yen 10  Yen (1–16)  cuts 4 1,0 0,1  Door Pairs
 doors 1,0=x 0,1=3   Door Atlas · unique gates
 visits 4 1,0=x      Door Visits · rank, edits
 band 0,1=x 0,1=3    Edit Band · last wins
@@ -38,7 +38,7 @@ toll 1,0=2          Toll Windows · open cell
 field  A* Field     split 46,0  Load Split
 repair 47,0=x;47,0=1  Repair A* Field
 One Agent: A or --agent · tiny-atlas-1
-Only visits accepts a budget. < > cycles.
+Budget: count, walks, visits. < > cycles.
 x,y from top left (0,0). x shuts, >0 opens.
 Yen/cuts/shared/visits: up to 16,384 cells.
 Yen: 8,388,608 visits shared. Try fewer paths.
@@ -65,6 +65,8 @@ type Write = (Point, Option<NonZeroUsize>);
 pub(crate) enum Request<'a> {
     Assign,
     Delays(usize, Vec<usize>),
+    Count(Option<usize>),
+    Walks(usize, Option<usize>),
     Classes(u64),
     Detours(menus::Target<'a>, Option<u64>),
     Field,
@@ -80,9 +82,29 @@ pub(crate) enum Request<'a> {
 }
 
 impl<'a> Request<'a> {
-    pub(crate) fn parse(input: &'a str) -> Result<Self, String> {
+    pub(crate) fn parse(input: &'a str, budget: Option<usize>) -> Result<Self, String> {
         let mut parts = input.split_whitespace();
         let kind = parts.next().unwrap_or_default();
+        if kind == "count" {
+            return match parts.next() {
+                None => Ok(Self::Count(budget)),
+                Some(_) => Err("count takes no arguments; use walks N to play".into()),
+            };
+        }
+        if kind == "walks" {
+            return match (parts.next(), parts.next()) {
+                (Some(n), None) if n.bytes().all(|b| b.is_ascii_digit()) => n
+                    .parse()
+                    .ok()
+                    .filter(|n| (1..=16).contains(n))
+                    .map(|n| Self::Walks(n, budget)),
+                _ => None,
+            }
+            .ok_or_else(|| "walks needs one cap from 1 to 16".into());
+        }
+        if budget.is_some() && kind != "visits" {
+            return Err("only count, walks and visits accept --budget; use :set budget off".into());
+        }
         if matches!(kind, "assign" | "delays") {
             return bays::parse(kind, parts);
         }
@@ -210,7 +232,7 @@ impl<'a> Request<'a> {
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
             return Err(
-                "use assign, delays, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+                "use assign, delays, count, walks, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
             );
         }
         match kind {
@@ -221,7 +243,7 @@ impl<'a> Request<'a> {
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
             _ => Err(
-                "expected assign, delays, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                "expected assign, delays, count, walks, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
                     .into(),
             ),
         }
@@ -231,6 +253,8 @@ impl<'a> Request<'a> {
         SolverId(match self {
             Self::Assign => condor_grid::MapfTargetAssignment::NAME,
             Self::Delays(..) => "bay-delays",
+            Self::Count(_) => condor_grid::ShortestPathCount::NAME,
+            Self::Walks(..) => condor_grid::AllOptimalPaths::NAME,
             Self::Classes(_) => "route-classes",
             Self::Detours(..) => "two-step-detours",
             Self::Field => "canonical-astar-field",
@@ -265,6 +289,18 @@ pub struct Alternative {
     price: String,
     #[serde(serialize_with = "serialize_walk")]
     walk: Path,
+}
+
+fn alternatives(paths: Vec<Path>) -> Vec<Alternative> {
+    paths
+        .into_iter()
+        .enumerate()
+        .map(|(i, walk)| Alternative {
+            rank: i + 1,
+            price: walk.cost().to_string(),
+            walk,
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -336,6 +372,14 @@ pub enum Decision {
         scheduled: bool,
     },
     NoRescue,
+    Cheapest {
+        budget: Option<usize>,
+        visits: usize,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        cap: Option<usize>,
+        #[serde(flatten)]
+        result: Cheapest,
+    },
     Classes {
         price: String,
         #[serde(flatten)]
@@ -399,6 +443,11 @@ impl Preview {
             }
             | Decision::NoRescue => RouteQuality::NoPath,
             Decision::Interchangeable { .. } | Decision::Bay { .. } => RouteQuality::Found,
+            Decision::Cheapest { result, .. } => match result {
+                Cheapest::Count { .. } | Cheapest::Walks { .. } => RouteQuality::Found,
+                Cheapest::NoPath => RouteQuality::NoPath,
+                Cheapest::Exhausted => RouteQuality::Error,
+            },
             Decision::Classes { menu, .. } | Decision::Detours { menu, .. } => menu.quality(),
             Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => {
                 rounds[self.selected].quality()
@@ -442,6 +491,7 @@ impl Preview {
                 format!("B{index} Goal {goal_iid} · {kind}")
             }
             Decision::NoRescue => "no rescue at minimum moves within horizon and dates +1".into(),
+            Decision::Cheapest { result, .. } => result.summary(self.selected),
             Decision::Classes { menu, .. } | Decision::Detours { menu, .. } => menu.summary(),
             Decision::Repair {
                 rounds,
@@ -552,10 +602,18 @@ impl Preview {
     }
 
     pub(crate) fn cycle(&mut self, forward: bool, route: Option<&mut Vec<RoutePoint>>) -> bool {
+        let mut walks = None;
         let count = match &self.decision {
             Decision::Interchangeable { bays, .. } => bays.len(),
             Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => rounds.len(),
-            Decision::Ranked { alternatives, .. } => alternatives.len(),
+            Decision::Ranked { alternatives, .. }
+            | Decision::Cheapest {
+                result: Cheapest::Walks { alternatives, .. },
+                ..
+            } => {
+                walks = Some(alternatives);
+                alternatives.len()
+            }
             Decision::DoorPairs { singles, pairs, .. } => singles.len() + pairs.len(),
             Decision::Split { monitors, .. } => monitors.len(),
             _ => return false,
@@ -564,7 +622,7 @@ impl Preview {
             return false;
         }
         self.selected = (self.selected + if forward { 1 } else { count - 1 }) % count;
-        if let (Decision::Ranked { alternatives, .. }, Some(route)) = (&self.decision, route) {
+        if let (Some(alternatives), Some(route)) = (walks, route) {
             *route = grid_route_points(&alternatives[self.selected].walk);
         }
         true
@@ -738,15 +796,12 @@ pub(crate) fn run_preview(
 ) -> Result<RunReport, String> {
     let started = Instant::now();
     let input = input.trim();
-    let request = if input == "pins" {
+    let budget = session.settings.budget_expansions;
+    let request = if input == "pins" && budget.is_none() {
         Request::Pins(vec![])
     } else {
-        Request::parse(input)?
+        Request::parse(input, budget)?
     };
-    let budget = session.settings.budget_expansions;
-    if budget.is_some() && !matches!(request, Request::Visits(..)) {
-        return Err("only visits accepts budgets; use :set budget off or omit --budget".into());
-    }
     let joint = matches!(request, Request::Assign | Request::Delays(..));
     if joint {
         bays::check_level(surface, &world.assignment, &session.case_selection)?;
@@ -754,16 +809,15 @@ pub(crate) fn run_preview(
     // Resolve an explicit trip in its own batch without changing the active
     // case for ordinary solves. Never intersect a filter with the first case.
     let mut selection = session.case_selection.clone();
-    let picked = selected.filter(|_| matches!(request, Request::Classes(_) | Request::Detours(..)));
+    let menu = matches!(
+        request,
+        Request::Classes(_) | Request::Detours(..) | Request::Count(_) | Request::Walks(..)
+    );
+    let picked = selected.filter(|_| menu);
     let filter = world.assignment.participant_filter.as_ref().filter(|_| {
-        matches!(
+        menu || matches!(
             request,
-            Request::Field
-                | Request::Split(_)
-                | Request::Repair(_)
-                | Request::Visits(..)
-                | Request::Classes(_)
-                | Request::Detours(..)
+            Request::Field | Request::Split(_) | Request::Repair(_) | Request::Visits(..)
         )
     });
     if matches!(selection, CaseSelection::One(_)) && (picked.is_some() || filter.is_some()) {
@@ -791,7 +845,7 @@ pub(crate) fn run_preview(
     .map_err(|e| e.to_string())?;
     if surface.int_grid_csv.len() > 16_384 {
         match request {
-            Request::Classes(_) | Request::Detours(..) => {
+            _ if menu => {
                 return Err("route menus: limit 16384 grid cells".into());
             }
             Request::Yen(_) => return Err("Yen: limit 16384 grid cells".into()),
@@ -1012,25 +1066,18 @@ fn single_preview(
         }
         Request::Classes(rank) => menus::classes(grid, start, goal, rank)?,
         Request::Detours(target, cap) => menus::detours(grid, start, goal, target, cap)?,
+        Request::Count(budget) => menus::cheapest(grid, start, goal, None, budget)?,
+        Request::Walks(cap, budget) => menus::cheapest(grid, start, goal, Some(cap), budget)?,
         Request::Yen(k) => {
             let request = SearchRequest::new(start, goal)
                 .with_budget(SearchBudget::max_expansions(8_388_608));
             match (YenKShortest { k }).k_shortest(grid, request) {
                 Ok(condor_grid::SearchOutcome::Found { path, .. }) => {
                     let route = grid_route_points(&path[0]);
-                    let alternatives = path
-                        .into_iter()
-                        .enumerate()
-                        .map(|(i, walk)| Alternative {
-                            rank: i + 1,
-                            price: walk.cost().to_string(),
-                            walk,
-                        })
-                        .collect();
                     (
                         Decision::Ranked {
                             requested: k,
-                            alternatives,
+                            alternatives: alternatives(path),
                         },
                         route,
                     )

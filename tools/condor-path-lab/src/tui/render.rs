@@ -19,7 +19,8 @@ use crate::{
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
     solver::preview::{
-        BAY_HELP, Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP, MENU_HELP, SHARED_HELP,
+        BAY_HELP, Cheapest, Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP, MENU_HELP,
+        SHARED_HELP, WALK_HELP,
     },
 };
 
@@ -219,6 +220,49 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             return;
         }
         let agent = report.agents.keys().next().expect("single trip");
+        if let Decision::Cheapest {
+            result,
+            visits,
+            budget,
+            cap,
+        } = &preview.decision
+        {
+            let mut detail = String::new();
+            if let Some(price) = result.price() {
+                detail.push_str(&format!("cost {price} · "));
+            }
+            if let Some(n) = cap {
+                detail.push_str(&format!("cap {n} · "));
+            }
+            detail.push_str(&format!("{visits} visits"));
+            if let Some(limit) = budget {
+                detail.push_str(&format!(" · budget {limit}"));
+            }
+            let controls = match result {
+                Cheapest::Count { .. } => "P walks N to play",
+                Cheapest::Walks { alternatives, .. } => {
+                    let cycle = if alternatives.len() > 1 {
+                        "< > cycle · "
+                    } else {
+                        ""
+                    };
+                    let play = if matches!(focus, PathFocus::Canvas | PathFocus::Timeline) {
+                        "Space play"
+                    } else {
+                        "Tab to Timeline"
+                    };
+                    &format!("{cycle}{play}")
+                }
+                _ => "P retry",
+            };
+            let lines = vec![
+                Line::styled(preview.summary(), tone_name_style(tone, true)),
+                Line::from(detail),
+                Line::from(format!("{controls} · {mode}{dirty} · {agent:.8}")),
+            ];
+            frame.render_widget(Paragraph::new(lines), area);
+            return;
+        }
         let menu_title = match &preview.decision {
             Decision::Classes { menu, price } => {
                 Some((menu, "Route Classes", format!("price {price}")))
@@ -376,7 +420,10 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         || preview.is_some_and(|p| {
             matches!(
                 p.decision,
-                Decision::Ranked { .. } | Decision::Classes { .. } | Decision::Detours { .. }
+                Decision::Ranked { .. }
+                    | Decision::Cheapest { .. }
+                    | Decision::Classes { .. }
+                    | Decision::Detours { .. }
             )
         }) {
         Tone::Accent
@@ -862,6 +909,7 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
                 {
                     Paragraph::new(BAY_HELP)
                 }
+                Some("count" | "walks") => Paragraph::new(WALK_HELP),
                 Some("classes" | "detours") => Paragraph::new(MENU_HELP),
                 Some("field" | "split") => Paragraph::new(SHARED_HELP),
                 Some("repair" | "visits") => Paragraph::new(EDIT_HELP),
@@ -944,6 +992,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
         ),
     ]);
     lines.extend(preview_help());
+    lines.extend(WALK_HELP.lines().map(Line::from));
     lines.extend(MENU_HELP.lines().map(Line::from));
     lines.extend(SHARED_HELP.lines().map(Line::from));
     lines.extend(EDIT_HELP.lines().map(Line::from));

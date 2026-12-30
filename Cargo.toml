@@ -111,6 +111,14 @@ name = "patrol_routes"
 required-features = ["grid"]
 
 [[example]]
+name = "count_escapes"
+required-features = ["grid"]
+
+[[example]]
+name = "courier_walks"
+required-features = ["grid"]
+
+[[example]]
 name = "door_cuts"
 required-features = ["grid"]
 

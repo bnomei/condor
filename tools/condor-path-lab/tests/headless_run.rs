@@ -404,6 +404,110 @@ fn menu_agent_filter_selects_a_non_default_case_and_preserves_the_last_u64_rank(
 }
 
 #[test]
+fn cheapest_walks_separate_a_count_from_a_bounded_prefix_and_charge_the_goal() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["tiny-atlas-1".into()],
+        budget_expansions: Some(15),
+        strict: true,
+        ..Default::default()
+    };
+    for input in ["count", "walks 2", "walks 8", "walks 16"] {
+        args.preview = Some(input.into());
+        let run = execute_run(&args).unwrap();
+        assert!(!run.strict_failed);
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        let p = &row["preview"];
+        let agent = &row["agents"][0];
+        assert_eq!(agent["visits"], 15);
+        assert_eq!(p["visits"], 15);
+        assert_eq!(p["budget"], 15);
+        assert!(agent["cost"].is_null());
+        if input == "count" {
+            assert_eq!(p["count"], "8");
+            assert_eq!(p["bound"], "exact");
+            assert_eq!(p["price"], "6");
+            assert_eq!(agent["status"], "report");
+            assert!(agent["steps"].is_null() && p.get("alternatives").is_none());
+        } else {
+            let cap: usize = input[6..].parse().unwrap();
+            assert_eq!(agent["steps"], 6);
+            assert_eq!(p["cap"], cap);
+            assert_eq!(p["maybe_more"], cap <= 8);
+            let walks = p["alternatives"].as_array().unwrap();
+            assert_eq!(walks.len(), cap.min(8));
+            assert_eq!(walks[0]["walk"], "EEESSS");
+            assert_eq!(walks[1]["walk"], "EESESS");
+            assert!(walks.iter().all(|a| a["price"] == "6"));
+        }
+    }
+    args.budget_expansions = Some(14);
+    for input in ["count", "walks 2"] {
+        args.preview = Some(input.into());
+        let run = execute_run(&args).unwrap();
+        assert!(run.strict_failed);
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        assert_eq!(row["agents"][0]["status"], "exhausted");
+        assert_eq!(row["agents"][0]["visits"], 14);
+        assert!(row["agents"][0]["steps"].is_null());
+        assert!(row["preview"].get("count").is_none());
+        assert!(row["preview"].get("alternatives").is_none());
+    }
+    args.project = fixtures().join("world.ldtk");
+    args.levels = vec!["0".into()];
+    args.budget_expansions = None;
+    for input in [
+        "count 1",
+        "walks",
+        "walks 0",
+        "walks -1",
+        "walks +1",
+        "walks 17",
+        "walks 2 3",
+        "walks 1.5",
+    ] {
+        args.preview = Some(input.into());
+        assert!(execute_run(&args).is_err(), "{input}");
+    }
+}
+
+#[test]
+fn weighted_walks_stop_at_the_last_tie_and_large_counts_are_lower_bounds() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["weighted-detour-7x3".into(), "weighted-gap-wall-9x9".into()],
+        preview: Some("walks 3".into()),
+        strict: true,
+        ..Default::default()
+    };
+    let run = execute_run(&args).unwrap();
+    let rows = serde_json::to_value(&run.document.levels).unwrap();
+    assert_eq!(
+        rows[0]["preview"]["alternatives"],
+        serde_json::json!([
+            {"rank":1,"price":"8","walk":"SEEEEEEN"},
+            {"rank":2,"price":"8","walk":"NEEEEEES"}
+        ])
+    );
+    assert_eq!(
+        rows[1]["preview"]["alternatives"],
+        serde_json::json!([
+            {"rank":1,"price":"16","walk":"EEEEEEEE"}
+        ])
+    );
+    args.levels = vec!["open-field-128".into()];
+    args.preview = Some("count".into());
+    let run = execute_run(&args).unwrap();
+    assert_eq!(run.document.levels[0].outcome, "incompatible");
+    args.agents = vec!["2f386539".into()];
+    let run = execute_run(&args).unwrap();
+    let p = serde_json::to_value(&run.document.levels[0].preview).unwrap();
+    assert_eq!(p["count"], u64::MAX.to_string());
+    assert_eq!(p["bound"], "at_least");
+    assert_eq!(p["price"], "116");
+}
+
+#[test]
 fn ranked_walks_and_complete_door_reports_stay_under_one_agent() {
     let mut args = RunArgs {
         project: corpus_grid(),
