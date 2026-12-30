@@ -46,6 +46,19 @@ fn a_run_can_cross_a_cheaper_perpendicular_arrival() {
 }
 
 #[test]
+fn reaching_the_minimum_fare_still_charges_the_whole_layer() {
+    let grid = Grid::try_from_rows(["19", "11"]).unwrap();
+    let (start, goal) = (Point::new(0, 0), Point::new(1, 0));
+    // The east ray reaches the goal first, but the south ray still adds a label.
+    assert_eq!(
+        TurnBudget::build(&grid, start, goal, 2).unwrap_err(),
+        TurnBudgetError::LabelLimit
+    );
+    let menu = TurnBudget::build(&grid, start, goal, 3).unwrap();
+    assert!(menu.breakpoints().eq([(9, 0)]));
+}
+
+#[test]
 fn invalid_unknown_unaffordable_and_exact_max_are_distinct() {
     let mut grid = Grid::try_from_rows(["1#1", "111"]).unwrap();
     let (start, goal) = (Point::new(0, 0), Point::new(2, 0));

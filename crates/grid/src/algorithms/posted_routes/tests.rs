@@ -48,6 +48,15 @@ fn night_shift() {
     // door jams, the courier can pick a map but cannot reroute en route.
     for (rows, a, b, expected) in [
         ("1A2/2A1", 0, 5, 8),
+        ("7A5/4A2", 0, 5, 15), // The four-coin walk would claim both doors.
+        ("11A11/11111", 4, 0, 10),
+        ("11A11/11111/1111A/11111", 19, 0, 14),
+        (
+            "111111111/111111111/111111111/1#11A1111/111111111/111111111/111111111/111111111",
+            4,
+            67,
+            16,
+        ),
         ("1A1/2A2/411", 0, 8, 10),
         ("1111111/111A111/111#111", 7, 13, 25),
     ] {
