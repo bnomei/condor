@@ -226,13 +226,14 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
                     Cheapest::NoPath => "no_path",
                     Cheapest::Exhausted => "exhausted",
                 },
-                Decision::Turns { .. } | Decision::Classes { .. } | Decision::Detours { .. } => {
-                    match preview.quality() {
-                        crate::playback::RouteQuality::Found => "found",
-                        crate::playback::RouteQuality::NoPath => "no_path",
-                        _ => "refused",
-                    }
-                }
+                Decision::Shortcut { .. }
+                | Decision::Turns { .. }
+                | Decision::Classes { .. }
+                | Decision::Detours { .. } => match preview.quality() {
+                    crate::playback::RouteQuality::Found => "found",
+                    crate::playback::RouteQuality::NoPath => "no_path",
+                    _ => "refused",
+                },
                 Decision::Route { .. }
                 | Decision::Backups { .. }
                 | Decision::Ranked { .. }

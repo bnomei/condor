@@ -124,7 +124,8 @@ pub use algorithms::turn_budget::{TurnBudget, TurnBudgetError};
 pub use algorithms::yen_k_shortest::{KShortestPathsResult, YenKShortest};
 pub use any_angle::{
     AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,
-    AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, has_line_of_sight,
+    AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, ShortcutError,
+    WaypointShortcut, has_line_of_sight, shortcut_waypoints,
 };
 pub use condor_core::Point2;
 pub use flow_field::{FlowDirection, FlowFieldBuildError, FlowFieldBuilder, PreparedFlowField};

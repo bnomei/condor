@@ -20,7 +20,8 @@ use crate::{
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
     solver::preview::{
         BACKUP_HELP, BAY_HELP, Cheapest, DEPART_HELP, Decision, EDIT_HELP, Effect,
-        HELP as PREVIEW_HELP, MENU_HELP, SHARED_HELP, TURN_HELP, WALK_HELP,
+        HELP as PREVIEW_HELP, MENU_HELP, SHARED_HELP, SHORTCUT_HELP, ShortcutResult, TURN_HELP,
+        WALK_HELP,
     },
 };
 
@@ -253,6 +254,25 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             "Tab to Timeline"
         };
         let trip = match &preview.decision {
+            Decision::Shortcut { original, result } => {
+                let index = preview.selected;
+                let [x, y] = original[index];
+                let action = match result {
+                    ShortcutResult::Found { kept_indices, .. } => {
+                        if kept_indices.binary_search(&index).is_ok() {
+                            "kept"
+                        } else {
+                            "skipped"
+                        }
+                    }
+                    ShortcutResult::Refused { .. } => "refused",
+                };
+                Some((
+                    preview.summary(),
+                    format!("Input #{index} ({x},{y}) · {action} · {agent:.8}"),
+                    format!("< > input · {play} · {mode}{dirty}"),
+                ))
+            }
             Decision::Turns {
                 wallet,
                 result,
@@ -492,6 +512,10 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         .unwrap_or_default();
     let moving: BTreeSet<&str> = positions.keys().map(String::as_str).collect();
     let preview = app.solver.last_report.as_ref().and_then(|r| r.preview());
+    let shortcut = matches!(
+        preview.map(|p| &p.decision),
+        Some(Decision::Shortcut { .. })
+    );
     let bay = preview
         .and_then(|p| p.selected_bay())
         .map(|(_, bay, _)| bay);
@@ -509,6 +533,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         .as_ref()
         .is_some_and(|r| r.shared_preview.is_some());
     let pending = if shared
+        || shortcut
         || preview.is_some_and(|p| {
             matches!(
                 p.decision,
@@ -541,10 +566,11 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         .unwrap_or_default();
     let cam_x = app.workspace.camera.0.max(0) as usize;
     let cam_y = app.workspace.camera.1.max(0) as usize;
-    let row_count = (surface.grid_height as usize)
+    // The last row and column of vertices are outside the cell raster.
+    let row_count = (surface.grid_height as usize + usize::from(shortcut))
         .saturating_sub(cam_y)
         .min(inner.height as usize);
-    let col_count = (surface.grid_width as usize)
+    let col_count = (surface.grid_width as usize + usize::from(shortcut))
         .saturating_sub(cam_x)
         .min(inner.width as usize);
     let mut lines = Vec::with_capacity(row_count);
@@ -553,14 +579,15 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         let mut spans = Vec::with_capacity(col_count);
         for col in 0..col_count {
             let x = cam_x + col;
+            let cell = x < surface.grid_width as usize && y < surface.grid_height as usize;
             let index = y * surface.grid_width as usize + x;
             let value = surface.int_grid_csv.get(index).copied().unwrap_or(0);
-            let rgb = if surface.has_authored_int_grid {
+            let rgb = if cell && surface.has_authored_int_grid {
                 surface.value_mapping.color(value, surface.bg_color)
             } else {
                 surface.bg_color
             };
-            let mut glyph = if !surface.has_authored_int_grid {
+            let mut glyph = if !cell || !surface.has_authored_int_grid {
                 " ".to_owned()
             } else if matches!(surface.terrain(value), Some(TerrainKind::Blocked)) {
                 "█".to_owned()
@@ -621,7 +648,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 {
                     // The usual hashed Agent letters include X and M, both
                     // reserved for monitor evidence on shared-goal walks.
-                    glyph = if bay_agent == Some(agent) || courier == Some(agent) {
+                    glyph = if shortcut || bay_agent == Some(agent) || courier == Some(agent) {
                         "@"
                     } else if shared {
                         "●"
@@ -799,6 +826,18 @@ fn render_timeline(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) 
     let metrics = app.solver.last_report.as_ref().map_or_else(
         || "! no result".into(),
         |report| {
+            if let Some(Decision::Shortcut {
+                result: ShortcutResult::Found { kept_indices, .. },
+                ..
+            }) = report.preview().map(|p| &p.decision)
+                && let Some(timeline) = &app.playback.timeline
+                && let RoutePoint::Planar { x, y, .. } = timeline.agents[0].points[turn]
+            {
+                return format!(
+                    "@ #{} ({x},{y}) · leg {turn}/{final_turn}",
+                    kept_indices[turn]
+                );
+            }
             if let Some(Decision::Departures(d)) = report.preview().map(|p| &p.decision) {
                 let state = match report.agents[d.iid()].route() {
                     None => "absent",
@@ -1027,15 +1066,24 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
                 frame.set_cursor_position((input.x + (edit.cursor() + 1 - offset) as u16, input.y));
             }
             let help = match edit.text().split_whitespace().nth(1) {
+                Some("shortcut") => Paragraph::new(SHORTCUT_HELP),
                 Some("depart") => Paragraph::new(DEPART_HELP),
                 Some("assign" | "delays") => Paragraph::new(BAY_HELP),
-                None if app.world.active_surface().is_ok_and(|surface| {
-                    crate::solver::effective_execution_mode(&surface)
-                        == crate::corpus::ExecutionMode::JointMapf
-                }) =>
-                {
-                    Paragraph::new(format!("depart H T · named courier (A)\n{BAY_HELP}"))
-                }
+                None => match app.world.active_surface() {
+                    Ok(surface)
+                        if crate::solver::effective_execution_mode(&surface)
+                            == crate::corpus::ExecutionMode::JointMapf =>
+                    {
+                        Paragraph::new(format!("depart H T · named courier (A)\n{BAY_HELP}"))
+                    }
+                    Ok(surface)
+                        if crate::solver::effective_endpoint_space(&surface)
+                            == crate::corpus::EndpointSpace::GridContinuous =>
+                    {
+                        Paragraph::new(SHORTCUT_HELP)
+                    }
+                    _ => Paragraph::new(preview_help()),
+                },
                 Some("count" | "walks") => Paragraph::new(WALK_HELP),
                 Some("turns") => Paragraph::new(TURN_HELP),
                 Some("backups") => Paragraph::new(BACKUP_HELP),
@@ -1121,6 +1169,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
         ),
     ]);
     lines.extend(preview_help());
+    lines.extend(SHORTCUT_HELP.lines().map(Line::from));
     lines.extend(WALK_HELP.lines().map(Line::from));
     lines.extend(MENU_HELP.lines().map(Line::from));
     lines.extend(SHARED_HELP.lines().map(Line::from));

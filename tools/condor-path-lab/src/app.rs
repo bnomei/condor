@@ -17,7 +17,7 @@ use crate::document::{
     reroll_assignment_seed,
 };
 use crate::playback::{PlaybackState, TurnClock};
-use crate::solver::preview::{Decision, SavedPins, run_preview};
+use crate::solver::preview::{Decision, SavedPins, ShortcutResult, run_preview};
 use crate::solver::{
     SolverSession, all_descriptors, descriptor_compatibility_with_case,
     ensure_legal_case_selection, run_solver_in_session,
@@ -662,6 +662,13 @@ impl App {
             format!("{} · {}", round.label(), preview.summary())
         } else if let Decision::Departures(departure) = &preview.decision {
             departure.detail()
+        } else if let Decision::Shortcut { result, .. } = &preview.decision {
+            match result {
+                ShortcutResult::Found { kept_indices, .. } => {
+                    format!("Keep {kept_indices:?} · {}", preview.input)
+                }
+                ShortcutResult::Refused { .. } => preview.input.clone(),
+            }
         } else if matches!(preview.decision, Decision::Interchangeable { .. }) {
             format!("Preview · {} · links unchanged", preview.input)
         } else if matches!(
@@ -723,8 +730,11 @@ impl App {
         if !preview.cycle(forward, Some(route)) {
             return;
         }
-        if matches!(preview.decision, Decision::Turns { .. }) {
-            // Browsing thresholds does not replace the wallet or rewind its walk.
+        if matches!(
+            preview.decision,
+            Decision::Turns { .. } | Decision::Shortcut { .. }
+        ) {
+            // Inspecting thresholds or original waypoints never rewinds playback.
             return;
         }
         self.workspace.status = format!("{} · {}", preview.summary(), preview.input);

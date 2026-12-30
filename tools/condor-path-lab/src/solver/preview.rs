@@ -4,15 +4,15 @@ use std::{collections::BTreeMap, num::NonZeroUsize, time::Instant};
 
 use condor_grid::{
     CanonicalAStarField, DoorAtlas, DoorCuts, DoorCutsError, EditBand, Grid, LoadSplit,
-    LoadSplitError, Path, Point, RoutePin, RoutePins, RoutePost, SearchBudget, SearchRequest,
-    TollWindows, YenKShortest,
+    LoadSplitError, Path, Point, Point2, RoutePin, RoutePins, RoutePost, SearchBudget,
+    SearchRequest, TollWindows, YenKShortest,
 };
 use serde::Serialize;
 
 use super::{
     AgentOutcome, AgentPair, CaseSelection, RunReport, SolverId, SolverSession, all_descriptors,
-    batch_from_agents, collect_pairs_for_case, compatibility, execution_cases, grid_route_points,
-    project_grid, stamp_report_identity,
+    batch_from_agents, collect_geometry_pairs_for_case, collect_pairs_for_case, compatibility,
+    execution_cases, grid_route_points, project_grid, stamp_report_identity,
 };
 use crate::{
     document::{ActiveSurface, WorldSession},
@@ -27,6 +27,8 @@ mod menus;
 pub use menus::{Cheapest, MENU_HELP, Menu, WALK_HELP};
 mod rounds;
 pub use rounds::{EDIT_HELP, Round};
+mod shortcut;
+pub use shortcut::{SHORTCUT_HELP, ShortcutResult};
 mod trips;
 pub use trips::{BACKUP_HELP, BackupCard, TURN_HELP, Threshold, TurnResult};
 
@@ -67,6 +69,7 @@ No collision avoidance. Space plays. R prices.";
 type Write = (Point, Option<NonZeroUsize>);
 
 pub(crate) enum Request<'a> {
+    Shortcut(Vec<Point2>),
     Assign,
     Delays(usize, Vec<usize>),
     Depart(usize, usize),
@@ -111,6 +114,19 @@ impl<'a> Request<'a> {
         }
         if budget.is_some() && kind != "visits" {
             return Err("only count, walks and visits accept --budget; use :set budget off".into());
+        }
+        if kind == "shortcut" {
+            let mut stops = Vec::new();
+            let number = |s: &str| s.parse::<f64>().ok().filter(|v| v.is_finite());
+            for word in parts {
+                let usage = "shortcut expects finite x,y vertices separated by spaces";
+                let (x, y) = word.split_once(',').ok_or(usage)?;
+                stops.push(Point2::new(
+                    number(x).ok_or(usage)?,
+                    number(y).ok_or(usage)?,
+                ));
+            }
+            return Ok(Self::Shortcut(stops));
         }
         if matches!(kind, "assign" | "delays") {
             return bays::parse(kind, parts);
@@ -287,7 +303,7 @@ impl<'a> Request<'a> {
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
             return Err(
-                "use assign, delays, depart, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+                "use shortcut, assign, delays, depart, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
             );
         }
         match kind {
@@ -298,7 +314,7 @@ impl<'a> Request<'a> {
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
             _ => Err(
-                "expected assign, delays, depart, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                "expected shortcut, assign, delays, depart, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
                     .into(),
             ),
         }
@@ -306,6 +322,7 @@ impl<'a> Request<'a> {
 
     pub(crate) fn id(&self) -> SolverId {
         SolverId(match self {
+            Self::Shortcut(_) => "shortcut-waypoints",
             Self::Assign => condor_grid::MapfTargetAssignment::NAME,
             Self::Delays(..) => "bay-delays",
             Self::Depart(..) => "departure-windows",
@@ -425,6 +442,11 @@ pub enum Effect {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
+    Shortcut {
+        original: Vec<[f64; 2]>,
+        #[serde(flatten)]
+        result: ShortcutResult,
+    },
     Departures(Box<Departure>),
     Timed {
         fixed: bool,
@@ -523,6 +545,10 @@ pub enum Decision {
 impl Preview {
     pub fn quality(&self) -> RouteQuality {
         match &self.decision {
+            Decision::Shortcut {
+                result: ShortcutResult::Found { .. },
+                ..
+            } => RouteQuality::Found,
             Decision::Departures(d) => d.quality(),
             Decision::Timed { .. } => RouteQuality::Found,
             Decision::Interchangeable {
@@ -562,6 +588,19 @@ impl Preview {
 
     pub fn summary(&self) -> String {
         let result = match &self.decision {
+            Decision::Shortcut { original, result } => match result {
+                ShortcutResult::Found {
+                    kept_indices,
+                    length,
+                } => {
+                    format!(
+                        "Length {length:.6} · skipped {} of {}",
+                        original.len() - kept_indices.len(),
+                        original.len()
+                    )
+                }
+                ShortcutResult::Refused { reason } => reason.clone(),
+            },
             Decision::Departures(d) => d.summary(),
             Decision::Timed {
                 fixed,
@@ -724,6 +763,7 @@ impl Preview {
         }
         let mut walks = None;
         let count = match &self.decision {
+            Decision::Shortcut { original, .. } => original.len(),
             Decision::Interchangeable { bays, .. } => bays.len(),
             Decision::Turns { thresholds, .. } => thresholds.len(),
             Decision::Backups { routes, .. } => routes.len(),
@@ -948,12 +988,22 @@ pub(crate) fn run_preview(
             | Request::Turns(..)
             | Request::Backups(_)
     );
-    let picked = selected.filter(|_| menu);
+    let shortcut = matches!(request, Request::Shortcut(_));
+    if shortcut
+        && surface.contract.as_ref().is_some_and(|contract| {
+            contract.endpoint_space != crate::corpus::EndpointSpace::GridContinuous
+                || contract.execution_mode != crate::corpus::ExecutionMode::IndependentQueries
+        })
+    {
+        return Err("shortcut needs an independent any-angle trip (GridContinuous)".into());
+    }
+    let picked = selected.filter(|_| menu || shortcut);
     let filter = world.assignment.participant_filter.as_ref().filter(|_| {
-        menu || matches!(
-            request,
-            Request::Field | Request::Split(_) | Request::Repair(_) | Request::Visits(..)
-        )
+        menu || shortcut
+            || matches!(
+                request,
+                Request::Field | Request::Split(_) | Request::Repair(_) | Request::Visits(..)
+            )
     });
     if matches!(selection, CaseSelection::One(_)) && (picked.is_some() || filter.is_some()) {
         let case = execution_cases(surface, &world.assignment.config.agent_identifier)
@@ -965,10 +1015,16 @@ pub(crate) fn run_preview(
             .ok_or("select Agents from one case with --agent")?;
         selection = CaseSelection::One(case.case_id);
     }
+    // Reuse occupancy compatibility only. No solver is selected or run.
+    let model = if shortcut {
+        "any-angle-anya"
+    } else {
+        "grid-astar"
+    };
     let grid_desc = all_descriptors()
         .iter()
-        .find(|d| d.id.0 == "grid-astar")
-        .expect("grid A* registered");
+        .find(|d| d.id.0 == model)
+        .expect("registered grid model");
     compatibility(
         grid_desc,
         surface,
@@ -1020,7 +1076,13 @@ pub(crate) fn run_preview(
             shared_preview(&grid, pairs, selected, input, &request)?
         }
         _ => {
-            let mut pairs = collect_pairs_for_case(surface, &world.assignment, &selection);
+            // An outer vertex can be legal even when its pixel pivot is not in a cell.
+            let collect = if shortcut {
+                collect_geometry_pairs_for_case
+            } else {
+                collect_pairs_for_case
+            };
+            let mut pairs = collect(surface, &world.assignment, &selection);
             if let Some(iid) = selected {
                 pairs.retain(|(agent, _)| agent == iid);
             }
@@ -1028,7 +1090,10 @@ pub(crate) fn run_preview(
                 return Err("select one Agent with A or --agent".into());
             }
             let pair = pairs.pop().unwrap();
-            if matches!(request, Request::Visits(..)) {
+            let id = request.id();
+            if let Request::Shortcut(stops) = request {
+                shortcut::run(&grid, surface, pair, stops, input, id)?
+            } else if matches!(request, Request::Visits(..)) {
                 rounds::visits(grid, pair, &request, budget, input)?
             } else {
                 single_preview(world, surface, &grid, pair, input, request, saved)?
@@ -1204,7 +1269,8 @@ fn single_preview(
     let mut input = input.to_owned();
     let mut inclusive_window = None;
     let (decision, route) = match request {
-        Request::Assign
+        Request::Shortcut(_)
+        | Request::Assign
         | Request::Delays(..)
         | Request::Depart(..)
         | Request::Field

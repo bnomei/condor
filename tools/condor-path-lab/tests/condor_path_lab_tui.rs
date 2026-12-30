@@ -71,6 +71,60 @@ fn type_keys(app: &mut App, input: &str) {
 }
 
 #[test]
+fn shortcut_inspection_is_independent_of_playback_and_rechecks_original_legs() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/any-angle/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/aa-legal-corner-touch\n\nA/77896aa2\n\n");
+    let solver = app.solver.descriptor().id;
+    type_keys(&mut app, "P");
+    let help = rendered_text(&mut app, 40, 12);
+    assert!(
+        help.contains("shortcut") && help.contains("middle stops") && help.contains("direct leg"),
+        "{help}"
+    );
+    type_keys(&mut app, "shortcut 3,2 3,2\n ");
+    app.playback.tick(250.0);
+    type_keys(&mut app, ">>");
+    let view = rendered_text(&mut app, 40, 12);
+    assert!(
+        view.contains("(3,2) · skipped") && view.contains("@ #1 (3,2)"),
+        "{view}"
+    );
+    assert!(
+        view.contains("Keep [0, 1, 3]") && view.contains("Length 5.841619"),
+        "{view}"
+    );
+    assert!(!app.world.is_dirty());
+    let preview = "Pshortcut 3,2 3,2\n";
+    type_keys(&mut app, "e");
+    app.workspace.cursor = (2, 2);
+    type_keys(&mut app, "x");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    type_keys(&mut app, preview);
+    assert_eq!(app.playback.final_turn(), 1);
+    type_keys(&mut app, "u");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    type_keys(&mut app, preview);
+    assert_eq!(app.playback.final_turn(), 2);
+    app.workspace.cursor = (3, 3);
+    type_keys(&mut app, "x");
+    type_keys(&mut app, preview);
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("illegal leg starting at waypoint 2"),
+        "{view}"
+    );
+    assert!(app.playback.timeline.is_none());
+    type_keys(&mut app, "u");
+    type_keys(&mut app, preview);
+    assert!(rendered_text(&mut app, 100, 30).contains("Keep [0, 1, 3]"));
+    assert_eq!(app.solver.descriptor().id, solver);
+    type_keys(&mut app, "Pshortcut bad\n");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+}
+
+#[test]
 fn spawn_browsing_rewinds_fixed_traffic_and_never_draws_an_absent_courier() {
     let mut app =
         App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"))

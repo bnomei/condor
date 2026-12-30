@@ -267,6 +267,17 @@
 //!   one-tick delays at minimum movement. `Ok(None)` rules out that rescue;
 //!   [`BayDelayError`] reports refused requests. See `examples/bay_delays.rs`.
 //!
+//! ## Skip optional waypoints in order (`grid`, checkout only)
+//!
+//! [`shortcut_waypoints`] checks the entire original route of [`Point2`] grid
+//! vertices, then removes stops without adding bends or changing travel order.
+//! [`WaypointShortcut::kept_indices`] identifies each original occurrence in
+//! the returned [`AnyAnglePath`](WaypointShortcut::path). The shortest legal
+//! subsequence wins, then the fewest legs, then the earliest indices. Rerun
+//! after edits. See [`ShortcutError`] for limits and refusals, and
+//! `examples/shortcut_waypoints.rs` for a case where the farthest visible
+//! stop makes the route longer.
+//!
 //! ## Online search budgets
 //!
 //! Cap expansions or wall-clock time on any online search request:
@@ -398,8 +409,11 @@ pub use algorithms::tra_star::{
 #[cfg(feature = "grid")]
 pub use any_angle::{
     AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,
-    AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats,
+    AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, ShortcutError,
+    WaypointShortcut, shortcut_waypoints,
 };
+#[cfg(any(feature = "grid", feature = "polygonal"))]
+pub use condor_core::Point2;
 #[cfg(feature = "grid")]
 pub use condor_grid::flow_field::{
     FlowDirection, FlowFieldBuildError, FlowFieldBuilder, PreparedFlowField,
@@ -469,9 +483,9 @@ pub use point::Point;
 pub use polyanya::{Polyanya, PolyanyaBuilder, PreparedPolyanya};
 #[cfg(feature = "polygonal")]
 pub use polygonal::{
-    NoPathProof, Point2, Polygon, PolygonEndpoint, PolygonScene, PolygonScenePack,
-    PolygonScenePackKind, PolygonSearchRequest, PolygonValidationError, SeparationAxis,
-    WorldBounds, load_polygon_scene_pack, load_polygon_scene_stress_pack,
+    NoPathProof, Polygon, PolygonEndpoint, PolygonScene, PolygonScenePack, PolygonScenePackKind,
+    PolygonSearchRequest, PolygonValidationError, SeparationAxis, WorldBounds,
+    load_polygon_scene_pack, load_polygon_scene_stress_pack,
 };
 #[cfg(feature = "grid")]
 pub use prepared_any_angle::{

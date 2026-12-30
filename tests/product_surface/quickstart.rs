@@ -202,6 +202,28 @@ fn shared_goal_exports_keep_owner_identity_and_allow_different_ties() -> Result<
 }
 
 #[test]
+fn waypoint_shortcuts_share_the_any_angle_owner_types() -> Result<(), Box<dyn Error>> {
+    use condor::{AnyAnglePath, ShortcutError, WaypointShortcut, any_angle, shortcut_waypoints};
+
+    let grid = Grid::new(3, 4)?;
+    let stops = [
+        Point2::new(0.0, 0.0),
+        Point2::new(3.0, 0.0),
+        Point2::new(3.0, 4.0),
+    ];
+    let route: Result<WaypointShortcut, ShortcutError> = shortcut_waypoints(&grid, &stops);
+    let route: any_angle::WaypointShortcut = route?;
+    let owner: condor_grid::WaypointShortcut = route;
+    let path: &AnyAnglePath = owner.path();
+    assert_eq!(owner.kept_indices(), [0, 2]);
+    assert_eq!(path.points(), [stops[0], stops[2]]);
+    let error: any_angle::ShortcutError = any_angle::shortcut_waypoints(&grid, &[]).unwrap_err();
+    let error: condor_grid::ShortcutError = error;
+    assert_eq!(error, ShortcutError::Empty);
+    Ok(())
+}
+
+#[test]
 fn departure_windows_preserve_owner_types_and_play_from_spawn() -> Result<(), Box<dyn Error>> {
     use condor::{DepartureError, DepartureRange, DepartureWindows, MapfAgentPath, mapf};
 

@@ -15,6 +15,70 @@ fn corpus_grid() -> PathBuf {
 }
 
 #[test]
+fn shortcut_profiles_identify_original_occurrences_without_dumping_a_second_path() {
+    let mut args = RunArgs {
+        project: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/any-angle/world.ldtk"),
+        levels: vec!["aa-legal-corner-touch".into()],
+        agents: vec!["77896aa2".into()],
+        preview: Some("shortcut 3,2 3,2".into()),
+        strict: true,
+        ..Default::default()
+    };
+    let row = |args: &RunArgs, success| {
+        let run = execute_run(args).unwrap();
+        assert_eq!(!run.strict_failed, success);
+        serde_json::to_value(&run.document.levels[0]).unwrap()
+    };
+    let found = row(&args, true);
+    let p = &found["preview"];
+    assert_eq!(
+        p["original"],
+        serde_json::json!([[0., 0.], [3., 2.], [3., 2.], [4., 4.]])
+    );
+    assert_eq!(p["kept_indices"], serde_json::json!([0, 1, 3]));
+    assert!((p["length"].as_f64().unwrap() - (13f64.sqrt() + 5f64.sqrt())).abs() < 1e-12);
+    assert!(p.get("route").is_none() && p.get("path").is_none());
+    let agent = &found["agents"][0];
+    assert_eq!(agent["steps"], 2);
+    assert!(agent["cost"].is_null() && agent.get("visits").is_none());
+
+    for (input, reason) in [
+        ("shortcut", "illegal leg"),
+        ("shortcut 1.5,0", "waypoint 1"),
+    ] {
+        args.preview = Some(input.into());
+        let refused = row(&args, false);
+        let p = &refused["preview"];
+        assert!(p["reason"].as_str().unwrap().contains(reason));
+        assert!(p.get("kept_indices").is_none() && p.get("length").is_none());
+        assert_eq!(refused["agents"][0]["status"], "refused");
+        assert!(refused["agents"][0]["steps"].is_null());
+    }
+    args.agents.clear();
+    args.preview = Some("shortcut".into());
+    args.levels = vec!["aa-v2-open-256".into()];
+    assert_eq!(
+        row(&args, true)["preview"]["kept_indices"],
+        serde_json::json!([0, 1])
+    );
+    args.project = corpus_grid();
+    args.levels = vec!["tiny-atlas-1".into()];
+    assert_eq!(row(&args, false)["outcome"], "incompatible");
+    args.budget_expansions = Some(0);
+    assert!(execute_run(&args).is_err());
+    args.budget_expansions = None;
+    for input in [
+        "shortcut 1",
+        "shortcut 1,2,3",
+        "shortcut nan,2",
+        "shortcut 0,1e999",
+    ] {
+        args.preview = Some(input.into());
+        assert!(execute_run(&args).is_err(), "{input}");
+    }
+}
+
+#[test]
 fn departure_filter_keeps_named_traffic_and_distinguishes_unknown_from_miss() {
     let mut args = RunArgs {
         project: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"),

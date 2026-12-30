@@ -91,9 +91,11 @@ trip. The workflows below are available in source, ahead of a release.
 | When can a courier spawn without moving anyone else? | [`DepartureWindows`](#choose-a-spawn-around-fixed-traffic) for earliest arrivals and playable paths |
 | Which interchangeable bay should each courier use? | [`MapfTargetAssignment`](#assign-interchangeable-bays) for a minimum hop count |
 | Which bays need one extra tick? | [`BayDelays`](#reschedule-bay-deadlines) for a collision-free schedule at minimum movement |
+| Which stops can I skip without adding a new bend? | [`shortcut_waypoints`](#skip-optional-waypoints-in-order) for an ordered route of grid vertices |
 
-Try the [grid previews](#try-grid-previews-in-path-lab) or
-[interchangeable bays](#try-interchangeable-bays-in-path-lab) in Path Lab.
+Try [grid previews](#try-grid-previews-in-path-lab),
+[interchangeable bays](#try-interchangeable-bays-in-path-lab) or
+[waypoint shortcuts](#try-waypoint-shortcuts-in-path-lab) in Path Lab.
 
 ### Exact Polygonal Scenes (`PolygonPathfinder`)
 
@@ -837,6 +839,49 @@ cargo run --locked --no-default-features --features grid --example mapf_target_a
 cargo run --locked --no-default-features --features grid --example bay_delays
 ```
 
+### Skip optional waypoints in order
+
+In the [shortcut example](examples/shortcut_waypoints.rs), start at `(0,0)` on
+a 3×3 grid with the center blocked. Move right, right, down, right, down, down.
+Stop 4 at `(3,1)` is the farthest visible stop from the start. Going there
+and then down costs √10 + 2 ≈ 5.162278. **Keep stop 3 at `(2,1)` instead**:
+two equal legs cost 2√5 ≈ 4.472136. Open the center and the direct diagonal
+costs √18 ≈ 4.242641. Undo the edit and the route goes through stop 3 again.
+
+With `grid` in this checkout, call
+`let result = condor::shortcut_waypoints(&grid, &stops)?;` with a slice of
+`condor::Point2` grid vertices. Play `result.path().points()` and
+use `result.kept_indices()` to match each point to its zero-based input stop.
+The result keeps both endpoint occurrences, even if they coincide. One stop
+stays one stop. It minimizes Euclidean length among legal subsequences, then
+leg count, then the index sequence in travel order. Reversing can change
+which tied bend wins. `path().cost()` is rounded for display. Use `Anya`
+instead if the route may introduce new bends.
+
+Every original waypoint and leg must be legal, even one you expect to skip.
+Finite nonnegative coordinates within `1e-9` of an integer snap to it. Outer
+edges and grid lines between blocked cells are legal. A slope can end at a
+diagonal pinch but cannot pass through it. **Rerun after every edit** using
+the original stops. A successful result can keep every stop.
+
+- Fix `ShortcutError::Empty`, `InvalidWaypoint(i)` or `InvalidLeg(i)` before
+  playback. The leg starts at `i`. An invalid waypoint takes precedence.
+- `GridLimit` rejects sides over 262,143 cells or more than 2,147,483,647 cells
+  in total, before validating stops. `WaypointLimit` rejects more than 4,096
+  stops, including repeats, **after** validating the route.
+- Keep the validated original on `WaypointLimit`, `Indeterminate` (too close
+  to decide) or `VerificationFailed` (internal check failed). No error gives a
+  partial shortcut. `AllocationFailed` can precede validation: free memory and
+  retry, or check the original independently before playing it.
+
+Storage grows linearly with stop count. The call can check quadratically many
+pairs, and long sight lines and close comparisons add work. No search budget
+applies. For long routes, run it after edits, outside the frame loop.
+
+```sh
+cargo run --locked --no-default-features --features grid --example shortcut_waypoints
+```
+
 ### Exact Polygonal Example
 
 ```rust
@@ -986,6 +1031,7 @@ preferred external entrypoints for their stated problem models:
 - [Fixed traffic](#choose-a-spawn-around-fixed-traffic) (checkout only): `DepartureWindows`, `DepartureRange` and `DepartureError` at the root and in `condor::mapf`.
 - [Interchangeable bays](#assign-interchangeable-bays) (checkout only): `MapfTargetAssignment`, `TargetAssignment`, `TargetAssignmentError`, [`BayDelays`](#reschedule-bay-deadlines), `BayRescue` and `BayDelayError`.
 - **Any-angle grid paths:** `AnyAnglePathfinder`, `ThetaStar`, `LazyThetaStar`, and `Anya`.
+- [Ordered waypoint shortcuts](#skip-optional-waypoints-in-order) (checkout only): `shortcut_waypoints`, `WaypointShortcut` and `ShortcutError` at the root and in `condor::any_angle`.
 - **Polygonal scenes:** `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`, `VisibilityGraph`, and `ContinuousShortestPathMap`.
 - **Navmesh routing:** `Polyanya` for one exact path, `PolyanyaBuilder` for repeated exact searches, or `TRAStarBuilder` for corridor routing. Both builders use `PreparedNavmeshBuilder`.
 - **Recommendation facade:** `SolverPortfolio`, `SolverUseCase`, `SolverPortfolioRecommendation`, `SolverSurface`, `SolverRecommendationStatus`, `SolverPortfolio::recommend`, and `SolverPortfolio::catalog`.
@@ -1151,6 +1197,9 @@ keep each price. Both cases include setup in `session` and omit it in `reuse`.
 searches. `door-visits` compares capped results with fresh and cached A*,
 including real searches when a quote is unavailable. It times rank selection
 separately because ordinary A* does not expose expansion order.
+`shortcut-waypoints` checks retained indices, points and length against every
+ordered deletion on tiny routes. The longer greedy route and an invalidated
+leg are controls, excluded from the timed pairs.
 
 The report capture tool at
 [`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
@@ -1434,6 +1483,25 @@ lists [inclusive departure ranges](#choose-a-spawn-around-fixed-traffic).
 `arrived` includes the earliest arrival and a walk starting at `T`.
 `miss` rules out that tick for this traffic. `fixed_failed` and `refused`
 leave the answer unknown.
+
+### Try waypoint shortcuts in Path Lab
+
+Open `just open-path-lab-corpus any-angle` and select `aa-legal-corner-touch`.
+Press `P` and enter `shortcut 3,2 3,2`. Path Lab adds the Agent and Goal as
+stops 0 and 3. Press `<` or `>` to inspect each input: it keeps the first
+visit to `(3,2)` and skips the second. Press Space to play the two legs.
+Try `shortcut` alone to see why the direct leg fails on this map.
+
+```sh
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/any-angle/world.ldtk \
+  --run --level aa-legal-corner-touch --preview 'shortcut 3,2 3,2'
+```
+
+Select one independent Agent with `PlanarX/Y` on both endpoints. Use a
+unit-cost `GridContinuous` level and omit `--budget`. `levels[].preview`
+includes `original` in travel order. A `found` result adds `kept_indices`
+(`[0,1,3]` here) and `length` (about 5.841619). A `refused` result gives a
+reason. Recheck the original route after editing the map.
 
 ## Useful Commands
 

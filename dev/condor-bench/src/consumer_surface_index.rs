@@ -21,7 +21,7 @@
 /// Top-level domain for a consumer-facing discovery surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConsumerSurfaceDomain {
-    /// Four-way grid workflows.
+    /// Grid workflows, including any-angle waypoint shortcuts.
     Grid,
     /// Solver-selection and recommendation surfaces.
     SolverPortfolio,
@@ -172,6 +172,8 @@ pub(crate) const BAY_DELAYS: &str =
     "cargo run --locked --no-default-features --features grid --example bay_delays";
 pub(crate) const DEPARTURE_WINDOWS: &str =
     "cargo run --locked --no-default-features --features grid --example departure_windows";
+pub(crate) const SHORTCUT_WAYPOINTS: &str =
+    "cargo run --locked --no-default-features --features grid --example shortcut_waypoints";
 
 const fn specialist(
     packet_id: &'static str,
@@ -191,7 +193,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 25] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 26] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -377,6 +379,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 25] = [
         "DepartureWindows",
         DEPARTURE_WINDOWS,
         "When can I spawn in fixed traffic and park through H? Spawn → arrival: 0→7, 1 misses, 2→3. Rebuild on edits. Compare: just bench-grid-lab specialists -- --test",
+    ),
+    specialist(
+        "shortcut-waypoints-v0",
+        "shortcut_waypoints",
+        SHORTCUT_WAYPOINTS,
+        "Which waypoints can I skip in order? 3×3, center blocked: RRDRDD keeps [0,3,6] (4.472) over greedy [0,4,6] (5.162). Open: [0,6]. Recheck after edits. Compare: just bench-grid-lab specialists -- --test",
     ),
 ];
 

@@ -27,6 +27,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [mapf_target_assignment.rs](mapf_target_assignment.rs): compare a named swap with a separately validated order when either bay will do
 - [bay_delays.rs](bay_delays.rs): find a one-tick postponement and retry changed deadlines on the same shift
 - **any_angle_pathfinding.rs** — any-angle grid search
+- [shortcut_waypoints.rs](shortcut_waypoints.rs): skip optional stops, compare the farthest visible stop and replay a map edit and undo
 - **polygonal_pathfinding.rs** and **fixed_source_polygonal.rs** — exact and repeated polygonal queries
 - **navmesh_pathfinding.rs** — exact online and prepared navmesh routing with Polyanya
 - **dynamic_navmesh_updates.rs** — rebuild prepared data after navmesh availability changes
@@ -64,6 +65,7 @@ cargo run --locked --no-default-features --features grid --example load_split
 cargo run --locked --no-default-features --features grid --example departure_windows
 cargo run --locked --no-default-features --features grid --example mapf_target_assignment
 cargo run --locked --no-default-features --features grid --example bay_delays
+cargo run --locked --no-default-features --features grid --example shortcut_waypoints
 ```
 
 ## Contributing Examples

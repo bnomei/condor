@@ -183,6 +183,10 @@ name = "any_angle_pathfinding"
 required-features = ["full"]
 
 [[example]]
+name = "shortcut_waypoints"
+required-features = ["grid"]
+
+[[example]]
 name = "polygonal_pathfinding"
 required-features = ["full"]
 

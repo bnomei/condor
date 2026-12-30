@@ -35,6 +35,8 @@ HEADLESS RUN:
     --solver <id>            registry solver id
     --preview 'KIND ARGS'    instead of --solver; one preview per level
                              levels[].preview uses exact decimal prices
+                             shortcut [x,y ...]: original includes both planar endpoints
+                             kept_indices index original from zero; length in grid units, or reason
                              assign any / delays any H D0,D1: all Goals interchangeable
                              bays[] by ascending Goal iid; delayed = zero-based bay indices
                              assigned = hop bound only; scheduled walks use NESW and . for wait
@@ -92,8 +94,9 @@ fn run(args: impl IntoIterator<Item = String>) -> Result<ExitCode, Box<dyn Error
     let args: Vec<String> = args.into_iter().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "{HELP}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
+            "{HELP}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
             condor_path_lab::solver::preview::HELP,
+            condor_path_lab::solver::preview::SHORTCUT_HELP,
             condor_path_lab::solver::preview::BAY_HELP,
             condor_path_lab::solver::preview::DEPART_HELP,
             condor_path_lab::solver::preview::WALK_HELP,

@@ -18,7 +18,8 @@
 
 pub use condor_grid::any_angle::{
     AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,
-    AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, has_line_of_sight,
+    AnyAngleSearchRequest, AnyAngleSearchResult, AnyAngleSearchStats, ShortcutError,
+    WaypointShortcut, has_line_of_sight, shortcut_waypoints,
 };
 
 /// Hidden oracle contracts retained for compatibility and exact solver checks.

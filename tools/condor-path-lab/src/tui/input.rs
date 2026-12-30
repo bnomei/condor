@@ -44,6 +44,7 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
             && matches!(
                 preview.decision,
                 crate::solver::preview::Decision::Ranked { .. }
+                    | crate::solver::preview::Decision::Shortcut { .. }
                     | crate::solver::preview::Decision::Turns { .. }
                     | crate::solver::preview::Decision::Backups { .. }
                     | crate::solver::preview::Decision::Cheapest { .. }
