@@ -75,6 +75,7 @@ fn public_surface_audit_catalog_has_expected_surface_set() {
             "RepairableAStarField",
             "DoorVisits",
             "ShortestPathCount",
+            "FareMenu",
             "AllOptimalPaths",
             "RouteClasses",
             "TwoStepDetours",
@@ -118,7 +119,7 @@ fn public_surface_audit_category_split_remains_stable() {
         rows.iter()
             .filter(|row| row.category() == PublicSurfaceCategory::DirectSolverEntrypoint)
             .count(),
-        41
+        42
     );
     assert_eq!(
         rows.iter()
@@ -156,7 +157,7 @@ fn public_surface_audit_category_split_remains_stable() {
 fn public_surface_audit_export_shape_remains_parseable() {
     let rows = export_rows();
 
-    assert_eq!(rows.len(), 55);
+    assert_eq!(rows.len(), 56);
 
     for (name, role, domain) in [
         ("DoorAtlas", "supporting", "grid"),
@@ -172,6 +173,7 @@ fn public_surface_audit_export_shape_remains_parseable() {
         ("RepairableAStarField", "supporting", "grid"),
         ("DoorVisits", "supporting", "grid"),
         ("ShortestPathCount", "supporting", "grid"),
+        ("FareMenu", "supporting", "grid"),
         ("AllOptimalPaths", "supporting", "grid"),
         ("RouteClasses", "supporting", "grid"),
         ("TwoStepDetours", "supporting", "grid"),

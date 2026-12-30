@@ -1,4 +1,4 @@
-//! Counts and distance labels for cheapest four-way walks.
+//! Counts and distance labels for cheapest and near-cheapest four-way walks.
 
 use std::{cmp::Reverse, collections::BinaryHeap};
 
@@ -9,6 +9,7 @@ use crate::{
 
 pub(crate) mod classes;
 pub(crate) mod detours;
+pub(crate) mod price_menu;
 
 /// Count summary: the optimal cost and how many distinct paths realize it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -59,6 +59,30 @@ fn cheapest_walks_follow_backward_ties_and_stop_before_pricier_routes() {
 }
 
 #[test]
+fn one_toll_can_remove_an_exact_fare_without_changing_the_cheapest_three_counts() {
+    use condor_grid::{FareCount::Exact, FareLimits, FareMenu};
+
+    let mut grid = Grid::try_from_rows(["112", "212", "231"]).unwrap();
+    let limits = FareLimits {
+        scratch_bytes: 1 << 20,
+        work: 100_000,
+    };
+    let count = |grid: &Grid| {
+        FareMenu::count(grid, Point::new(0, 0), Point::new(2, 2), 3, limits)
+            .unwrap()
+            .unwrap()
+    };
+    let before = count(&grid);
+    assert_eq!(before.cheapest, 5);
+    assert_eq!(before.routes, [1, 3, 1, 1, 1, 2, 1, 0, 0].map(Exact));
+
+    grid.set_traversal_cost(Point::new(0, 2), 3).unwrap();
+    let after = count(&grid);
+    assert_eq!(after.cheapest, 5);
+    assert_eq!(after.routes, [1, 3, 1, 0, 2, 1, 1, 1, 0].map(Exact));
+}
+
+#[test]
 fn cheapest_walks_validate_before_cap_and_stationary_shortcuts() {
     let grid = Grid::try_from_rows([".#"]).unwrap();
     let start = Point::new(0, 0);

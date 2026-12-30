@@ -124,7 +124,7 @@ pub(crate) const CHOICES: &[KeyBinding<UiCommand>] = &[
     KeyBinding::visible(
         UiCommand::NextChoice,
         "preview-choice",
-        "Rank/cut/monitor/edit/bay/spawn/threshold/backup",
+        "Fare/rank/cut/monitor/edit/bay/spawn/threshold/backup",
         "< >",
         KeyMatch::Press(KeyCode::Char('>')),
     ),

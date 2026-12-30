@@ -160,6 +160,8 @@ pub(crate) const DOOR_VISITS: &str =
     "cargo run --locked --no-default-features --features grid --example door_visits";
 pub(crate) const COUNT_ESCAPES: &str =
     "cargo run --locked --no-default-features --features grid --example count_escapes";
+pub(crate) const EXACT_FARES: &str =
+    "cargo run --locked --no-default-features --features grid --example exact_fares";
 pub(crate) const COURIER_WALKS: &str =
     "cargo run --locked --no-default-features --features grid --example courier_walks";
 pub(crate) const ROUTE_CLASSES: &str =
@@ -195,7 +197,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 27] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 28] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -345,6 +347,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 27] = [
         "ShortestPathCount",
         COUNT_ESCAPES,
         "How many cheapest walks? Count corner swaps separately. Get cost and count, no paths. At u64::MAX the count is a lower bound.",
+    ),
+    specialist(
+        "fare-menu-v0",
+        "FareMenu",
+        EXACT_FARES,
+        "Which exact fares can I pay without revisiting a tile? Count cheapest to +8. Four-way NW→SE: 112/212/231→112/212/331. Fare 8: 1→0 routes. Check: just bench-grid-lab specialists -- --test",
     ),
     specialist(
         "all-optimal-paths-v0",

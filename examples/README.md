@@ -10,6 +10,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - **preprocessed_grid.rs** — build-once/query-many static grid workflow
 - [count_escapes.rs](count_escapes.rs): count cheapest escapes before and after a bridge toll increase
 - [courier_walks.rs](courier_walks.rs): preview two cheapest deliveries and check whether more walks tie
+- [exact_fares.rs](exact_fares.rs): see which vouchers a courier can spend exactly before and after one toll changes
 - [patrol_routes.rs](patrol_routes.rs): rank loopless patrols with `YenKShortest` and rerank after a toll change
 - [route_classes.rs](route_classes.rs): reduce 18 cheapest warehouse walks to two choices and rebuild after a closure
 - [two_step_detours.rs](two_step_detours.rs): play a four-turn ferry crossing and identify a player's walk by rank
@@ -50,6 +51,7 @@ These examples use exports from this checkout that are absent from the
 ```sh
 cargo run --locked --no-default-features --features grid --example count_escapes
 cargo run --locked --no-default-features --features grid --example courier_walks
+cargo run --locked --no-default-features --features grid --example exact_fares
 cargo run --locked --no-default-features --features grid --example patrol_routes
 cargo run --locked --no-default-features --features grid --example route_classes
 cargo run --locked --no-default-features --features grid --example two_step_detours

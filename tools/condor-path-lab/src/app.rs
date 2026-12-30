@@ -683,6 +683,8 @@ impl App {
             }
         } else if matches!(preview.decision, Decision::Interchangeable { .. }) {
             format!("Preview · {} · links unchanged", preview.input)
+        } else if matches!(preview.decision, Decision::Fares { .. }) {
+            "Start free · no repeats · no playback".into()
         } else if matches!(
             preview.decision,
             Decision::Classes { .. } | Decision::Detours { .. }
@@ -744,9 +746,9 @@ impl App {
         }
         if matches!(
             preview.decision,
-            Decision::Turns { .. } | Decision::Shortcut { .. }
+            Decision::Fares { .. } | Decision::Turns { .. } | Decision::Shortcut { .. }
         ) {
-            // Inspecting thresholds or original waypoints never rewinds playback.
+            // Inspecting evidence only changes the selection in the header.
             return;
         }
         self.workspace.status = format!("{} · {}", preview.summary(), preview.input);

@@ -244,7 +244,7 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
                 | Decision::Field { .. }
                 | Decision::Split { .. } => "found",
                 Decision::Exhausted => "exhausted",
-                Decision::DoorPairs { .. } => "report",
+                Decision::Fares { .. } | Decision::DoorPairs { .. } => "report",
                 Decision::NoPath | Decision::NoPair => "no_path",
                 Decision::Replan { .. } => "replan",
                 Decision::Refused { .. } => "refused",

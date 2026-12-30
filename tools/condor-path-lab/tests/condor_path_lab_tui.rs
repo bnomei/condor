@@ -386,6 +386,10 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
             let before = read();
             app.execute_command_text(input);
             match input {
+                ":preview fares 0" => assert!(
+                    app.playback.timeline.is_none()
+                        && rendered_text(&mut app, 40, 10).contains("routes >0")
+                ),
                 ":preview count" => assert!(
                     app.playback.timeline.is_none()
                         && app.workspace.status.contains("Cheapest walks")
@@ -415,6 +419,7 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
                 input,
                 ":preview classes 0"
                     | ":preview detours 0"
+                    | ":preview fares 0"
                     | ":preview count"
                     | ":preview walks 2"
                     | ":preview turns 100"
@@ -440,6 +445,7 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
             ":preview visits 3 3,1=1",
             ":preview classes 0",
             ":preview detours 0",
+            ":preview fares 0",
             ":preview count",
             ":preview walks 2",
             ":preview turns 100",
@@ -643,6 +649,49 @@ fn inspecting_thresholds_keeps_the_walk_but_switching_backups_rewinds() {
     type_keys(&mut app, "Pturns 10\nPbackups bad\n");
     assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
     assert_eq!(app.solver.descriptor().id, solver);
+}
+
+#[test]
+fn fares_browse_all_nine_prices_without_playback_and_expire_on_edits() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/tiny-atlas-1\n\nPwalks 2\nPfares 8");
+    let help = rendered_text(&mut app, 40, 12);
+    assert!(
+        help.contains("no repeats") && help.contains("fares 0"),
+        "{help}"
+    );
+    type_keys(&mut app, "\n");
+    for (i, count) in ["8", "0", ">8", "0", "8", "0", "6", "0", "0"]
+        .iter()
+        .enumerate()
+    {
+        let view = rendered_text(&mut app, 40, 10);
+        assert!(
+            view.starts_with(&format!("Fare {} · routes {count}", 6 + i)),
+            "{view}"
+        );
+        assert!(app.playback.timeline.is_none());
+        type_keys(&mut app, ">");
+    }
+    assert!(rendered_text(&mut app, 40, 10).starts_with("Fare 6 · routes 8"));
+    type_keys(&mut app, "<Pfares 0\n");
+    assert!(rendered_text(&mut app, 40, 10).starts_with("Fare 6 · routes >0"));
+    app.enter_edit();
+    app.workspace.cursor = (0, 1);
+    app.toggle_blocked();
+    assert!(app.solver.last_report.is_none());
+    type_keys(&mut app, "Pfares 8\n");
+    assert!(rendered_text(&mut app, 40, 10).starts_with("Fare 6 · routes 4"));
+    type_keys(&mut app, "u");
+    assert!(app.solver.last_report.is_none());
+    type_keys(&mut app, "Pfares 8\n<");
+    assert!(rendered_text(&mut app, 40, 10).starts_with("Fare 14 · routes 0"));
+    type_keys(&mut app, "Pclear\n");
+    assert!(app.solver.last_report.is_none());
+    type_keys(&mut app, "Pfares 8\nPfares -1\n");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
 }
 
 #[test]
@@ -937,6 +986,7 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
     );
     let hints = rendered_text(&mut app, 48, 15);
     for label in [
+        "fares 0",
         "count / walks 8",
         "Turn Budget",
         "Backup Routes",

@@ -6,10 +6,11 @@ use std::{collections::BTreeMap, hint::black_box, num::NonZeroUsize};
 
 use condor::{
     AStar, AllOptimalPaths, BackupRoutes, BackupRoutesError, CanonicalAStarField, Cell, DetourRank,
-    Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, DoorVisits, EditBand, Grid, LoadSplit,
-    LoadSplitError, Path, Pathfinder, Point, RepairableAStarField, RouteClasses, RoutePin,
-    RoutePinError, RoutePins, RoutePost, SearchBudget, SearchOutcome, SearchRequest, SearchResult,
-    ShortestPathCount, TollWindows, TurnBudget, TurnBudgetError, TwoStepDetours, YenKShortest,
+    Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, DoorVisits, EditBand, FareCount, FareError,
+    FareLimits, FareMenu, Grid, LoadSplit, LoadSplitError, Path, Pathfinder, Point,
+    RepairableAStarField, RouteClasses, RoutePin, RoutePinError, RoutePins, RoutePost,
+    SearchBudget, SearchOutcome, SearchRequest, SearchResult, ShortestPathCount, TollWindows,
+    TurnBudget, TurnBudgetError, TwoStepDetours, YenKShortest,
 };
 use criterion::Criterion;
 
@@ -29,6 +30,7 @@ pub(super) fn run(c: &mut Criterion) {
     repairs(c);
     door_visits(c);
     cheapest_walks(c);
+    exact_fares(c);
     route_classes(c);
     two_step_detours(c);
     mapf::run(c);
@@ -1028,6 +1030,100 @@ fn cheapest_walks(c: &mut Criterion) {
                     })
                 });
             }
+        }
+    }
+}
+
+// On these tiny grids all fares fit in usize. Include a fresh A* for the
+// minimum, then stop each independent walk search only on the first excess.
+fn walk_fares(grid: &Grid, start: Point, goal: Point, cap: u128) -> Option<FareMenu> {
+    let cheapest = search(grid, start, goal)?.cost();
+    let mut steps = vec![start];
+    let routes = std::array::from_fn(|extra| {
+        let mut count = 0;
+        let clipped = walks(grid, goal, cheapest + extra, &mut steps, &mut |_| {
+            count += 1;
+            count > cap
+        });
+        if clipped {
+            FareCount::AboveCap
+        } else {
+            FareCount::Exact(count)
+        }
+    });
+    Some(FareMenu {
+        cheapest: cheapest as u128,
+        routes,
+    })
+}
+
+fn exact_fares(c: &mut Criterion) {
+    let limits = FareLimits {
+        scratch_bytes: 1 << 20,
+        work: 100_000,
+    };
+    let start = Point::new(0, 0);
+    let goal = Point::new(2, 2);
+    let before = condor::grid!["112", "212", "231"].unwrap();
+    let mut after = before.clone();
+    after.set_traversal_cost(Point::new(0, 2), 3).unwrap();
+
+    // The cheapest count misses the edit. Neither it nor a refusal can
+    // substitute for a menu. Retry with the original allowances below.
+    for grid in [&before, &after] {
+        let result = ShortestPathCount
+            .count(grid, SearchRequest::new(start, goal))
+            .unwrap();
+        let best = result.path().unwrap();
+        assert_eq!((best.cost, best.paths), (5, 1));
+    }
+    for (budget, error) in [
+        (FareLimits { work: 1, ..limits }, FareError::Work),
+        (
+            FareLimits {
+                scratch_bytes: 0,
+                ..limits
+            },
+            FareError::Storage,
+        ),
+    ] {
+        assert_eq!(FareMenu::count(&after, start, goal, 0, budget), Err(error));
+    }
+    let exit = Point::new(2, 0);
+    let split = condor::grid![".#."].unwrap();
+    assert_eq!(walk_fares(&split, start, exit, 0), None);
+    assert_eq!(FareMenu::count(&split, start, exit, 0, limits), Ok(None));
+
+    // On the ring RLRR would pay 4 but revisits the start. The only
+    // alternative to RR costs exactly 10, the last fare in the window.
+    let ring = condor::grid!["...", ".#.", ".5."].unwrap();
+    for (case, grid, end, cheapest, counts) in [
+        ("before", &before, goal, 5, [1, 3, 1, 1, 1, 2, 1, 0, 0]),
+        ("after", &after, goal, 5, [1, 3, 1, 0, 2, 1, 1, 1, 0]),
+        ("ring", &ring, exit, 2, [1, 0, 0, 0, 0, 0, 0, 0, 1]),
+    ] {
+        for cap in [0, 2, 3] {
+            let expected = FareMenu {
+                cheapest,
+                routes: counts.map(|n| {
+                    if n > cap {
+                        FareCount::AboveCap
+                    } else {
+                        FareCount::Exact(n)
+                    }
+                }),
+            };
+            let menu = || {
+                FareMenu::count(black_box(grid), start, end, black_box(cap), limits)
+                    .unwrap()
+                    .unwrap()
+            };
+            let enumerate = || walk_fares(black_box(grid), start, end, black_box(cap)).unwrap();
+            assert_eq!(menu(), expected);
+            assert_eq!(enumerate(), expected);
+            let id = format!("exact-fares/{case}/cap-{cap}");
+            c.bench_function(&format!("{id}/menu"), |b| b.iter(menu));
+            c.bench_function(&format!("{id}/astar-walks"), |b| b.iter(enumerate));
         }
     }
 }

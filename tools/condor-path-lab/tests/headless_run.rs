@@ -635,6 +635,67 @@ fn backup_cards_identify_the_survivor_and_distinguish_impossible_from_invalid() 
 }
 
 #[test]
+fn fares_report_exact_prices_and_strict_bounds_without_a_walk() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["weighted-detour-7x3".into()],
+        strict: true,
+        ..Default::default()
+    };
+    for cap in [0, 4, u128::MAX] {
+        args.preview = Some(format!("fares {cap}"));
+        let run = execute_run(&args).unwrap();
+        assert!(!run.strict_failed);
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        let agent = &row["agents"][0];
+        assert_eq!(agent["status"], "report");
+        assert!(agent["steps"].is_null() && agent["cost"].is_null());
+        let menu = &row["preview"];
+        assert_eq!(menu["cap"], cap.to_string());
+        let fares = menu["fares"].as_array().unwrap();
+        // Two outer lanes at 8. Entering the middle toll strip once costs six more.
+        let counts = [2_u128, 0, 0, 0, 0, 0, 4, 0, 10];
+        assert_eq!(fares.len(), counts.len());
+        for (i, count) in counts.into_iter().enumerate() {
+            assert_eq!(fares[i]["price"], (8 + i).to_string());
+            assert_eq!(fares[i]["count"], count.min(cap).to_string());
+            assert_eq!(
+                fares[i]["bound"],
+                if count > cap { "more_than" } else { "exact" }
+            );
+        }
+    }
+    args.project = fixtures().join("world.ldtk");
+    args.levels.clear();
+    for bad in [
+        "fares",
+        "fares +1",
+        "fares -1",
+        "fares 0 1",
+        "fares 340282366920938463463374607431768211456",
+    ] {
+        args.preview = Some(bad.into());
+        assert!(execute_run(&args).is_err(), "{bad}");
+    }
+    args.preview = Some("fares 0".into());
+    args.budget_expansions = Some(0);
+    assert!(execute_run(&args).is_err());
+    args.budget_expansions = None;
+    args.project = corpus_grid();
+    args.levels = vec!["open-field-128".into()];
+    let run = execute_run(&args).unwrap();
+    assert!(run.strict_failed);
+    assert_eq!(run.document.levels[0].outcome, "incompatible");
+    args.agents = vec!["6743e7e6".into()];
+    let run = execute_run(&args).unwrap();
+    assert!(run.strict_failed);
+    let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+    assert_eq!(row["agents"][0]["status"], "refused");
+    assert!(row["preview"]["reason"].as_str().unwrap().contains("work"));
+    assert!(row["preview"].get("fares").is_none());
+}
+
+#[test]
 fn menu_profiles_select_one_walk_and_distinguish_detour_bounds() {
     let mut args = RunArgs {
         project: corpus_grid(),

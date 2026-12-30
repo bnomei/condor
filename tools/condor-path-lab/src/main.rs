@@ -46,6 +46,10 @@ HEADLESS RUN:
                              reroute H X,Y: orders[] by Agent iid with issued and repaired walks
                              direct_hits and changed_ids are Agent iids; . waits through H
                              results: repaired, impossible, issue_failed, invalid_closure, refused
+                             fares CAP: unsigned decimal u128, one Agent on a four-way cell grid
+                             fares[]: decimal price and count, cheapest through +8; no walk
+                             exact includes equality; more_than means strictly above cap
+                             no_path means disconnected; refused gives a reason and no fares
                              count: decimal count and price, bound exact or at_least, no steps
                              walks N: one-based alternatives, price and NESW walk (- stays put)
                              maybe_more means cap filled; compare count on the same trip
@@ -97,12 +101,13 @@ fn run(args: impl IntoIterator<Item = String>) -> Result<ExitCode, Box<dyn Error
     let args: Vec<String> = args.into_iter().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "{HELP}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
+            "{HELP}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
             condor_path_lab::solver::preview::HELP,
             condor_path_lab::solver::preview::SHORTCUT_HELP,
             condor_path_lab::solver::preview::BAY_HELP,
             condor_path_lab::solver::preview::DEPART_HELP,
             condor_path_lab::solver::preview::REROUTE_HELP,
+            condor_path_lab::solver::preview::FARE_HELP,
             condor_path_lab::solver::preview::WALK_HELP,
             condor_path_lab::solver::preview::TURN_HELP,
             condor_path_lab::solver::preview::BACKUP_HELP,

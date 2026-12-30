@@ -106,6 +106,17 @@
 //! memory and time but no extra visits. See [`OptimalPathCountResult`] and
 //! [`AllOptimalPathsResult`].
 //!
+//! ## Count routes by exact fare (`grid`, checkout only)
+//!
+//! [`FareMenu::count`] counts ordered four-way routes without repeated tiles
+//! at the minimum `u128` fare and each of the next eight fares. Pay for every
+//! entry after the free start. Only `FareCount::Exact(0)` rules out a fare.
+//! [`FareCount::AboveCap`] means strictly more than the per-fare cap, even at
+//! zero or `u128::MAX`. `Ok(None)` proves disconnection. [`FareError`] reports
+//! invalid endpoints, insufficient storage or exhausted work without partial
+//! results. [`FareLimits`] bounds scratch and search work, not elapsed time.
+//! Rerun after edits. See `examples/exact_fares.rs`.
+//!
 //! ## Rank patrols (`grid`, checkout only)
 //!
 //! [`YenKShortest::k_shortest`] returns up to `k` distinct loopless routes
@@ -452,6 +463,8 @@ pub use condor_grid::{DoorAtlas, DoorAtlasError, EditBand, EditBandError, EditBa
 pub use condor_grid::{DoorCuts, DoorCutsError, KShortestPathsResult, YenKShortest};
 #[cfg(feature = "grid")]
 pub use condor_grid::{DoorVisitQuote, DoorVisits, DoorVisitsError};
+#[cfg(feature = "grid")]
+pub use condor_grid::{FareCount, FareError, FareLimits, FareMenu};
 #[cfg(feature = "grid")]
 pub use condor_grid::{RouteClassCount, RouteClassError, RouteClasses};
 #[cfg(feature = "grid")]

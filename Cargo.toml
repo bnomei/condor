@@ -119,6 +119,10 @@ name = "courier_walks"
 required-features = ["grid"]
 
 [[example]]
+name = "exact_fares"
+required-features = ["grid"]
+
+[[example]]
 name = "door_cuts"
 required-features = ["grid"]
 

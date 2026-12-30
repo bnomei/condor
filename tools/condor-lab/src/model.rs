@@ -226,6 +226,7 @@ fn consumer_surface_section() -> CondorLabSection {
                     "BackupRoutes" => "Checkout only. One failure, no per-route cap.",
                     "DoorVisits" => "Checkout only. Small caps may favor fresh A*.",
                     "ShortestPathCount" => "Checkout only. Dijkstra gives one walk instead.",
+                    "FareMenu" => "Checkout only. Free start. Byte/work limit ≠ no route. AboveCap means > cap. Only Exact(0) rules a fare out.",
                     "AllOptimalPaths" => "Checkout only. Default cap 64. Zero gives NoPath.",
                     "RouteClasses" => "Checkout only. (x,y) ranks from 0. Rebuild on edits.",
                     "TwoStepDetours" => "Checkout only. LRUD ranks from 0. Rebuild on edits.",
@@ -241,7 +242,7 @@ fn consumer_surface_section() -> CondorLabSection {
                 metadata.push(("use", entry.rationale().to_owned()));
                 // Long worked examples and both commands need all nine lines at 80×24.
                 let gap = match name {
-                    "shortcut_waypoints" | "reroute_after_closure" => "",
+                    "FareMenu" | "shortcut_waypoints" | "reroute_after_closure" => "",
                     _ => "\n",
                 };
                 return CondorLabRow::new(

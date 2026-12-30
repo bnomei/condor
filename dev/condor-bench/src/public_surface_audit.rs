@@ -24,9 +24,9 @@
 
 use crate::consumer_surface_index::{
     BACKUP_ROUTES, BAY_DELAYS, CANONICAL_ASTAR_FIELD, COUNT_ESCAPES, COURIER_WALKS,
-    DEPARTURE_WINDOWS, DOOR_CUTS, DOOR_VISITS, LOAD_SPLIT, MAPF_TARGET_ASSIGNMENT, PATROL_ROUTES,
-    REPAIRABLE_ASTAR_FIELD, REROUTE_AFTER_CLOSURE, ROUTE_CLASSES, ROUTE_PINS, ROUTE_PREVIEWS,
-    SHORTCUT_WAYPOINTS, TOLL_WINDOWS, TURN_BUDGET, TWO_STEP_DETOURS,
+    DEPARTURE_WINDOWS, DOOR_CUTS, DOOR_VISITS, EXACT_FARES, LOAD_SPLIT, MAPF_TARGET_ASSIGNMENT,
+    PATROL_ROUTES, REPAIRABLE_ASTAR_FIELD, REROUTE_AFTER_CLOSURE, ROUTE_CLASSES, ROUTE_PINS,
+    ROUTE_PREVIEWS, SHORTCUT_WAYPOINTS, TOLL_WINDOWS, TURN_BUDGET, TWO_STEP_DETOURS,
 };
 
 /// Category assigned to one audited public surface.
@@ -204,7 +204,7 @@ const fn grid_specialist(name: &'static str, command: &'static str) -> PublicSur
     }
 }
 
-const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 55] = [
+const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 56] = [
     PublicSurfaceAuditRow {
         surface_name: "Pathfinder",
         category: PublicSurfaceCategory::ProblemModelApi,
@@ -388,6 +388,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 55] = [
     grid_specialist("RepairableAStarField", REPAIRABLE_ASTAR_FIELD),
     grid_specialist("DoorVisits", DOOR_VISITS),
     grid_specialist("ShortestPathCount", COUNT_ESCAPES),
+    grid_specialist("FareMenu", EXACT_FARES),
     grid_specialist("AllOptimalPaths", COURIER_WALKS),
     grid_specialist("RouteClasses", ROUTE_CLASSES),
     grid_specialist("TwoStepDetours", TWO_STEP_DETOURS),

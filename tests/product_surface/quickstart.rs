@@ -66,6 +66,28 @@ fn cheapest_walk_queries_preserve_grid_owner_types() -> Result<(), Box<dyn Error
 }
 
 #[test]
+fn exact_fares_preserve_grid_owner_types() -> Result<(), Box<dyn Error>> {
+    use condor::{FareCount, FareError, FareLimits, FareMenu};
+
+    let grid = condor::grid!["..."]?;
+    let (start, goal) = (Point::new(0, 0), Point::new(2, 0));
+    let limits: condor_grid::FareLimits = FareLimits {
+        scratch_bytes: 4096,
+        work: 16,
+    };
+    let result: Result<Option<condor_grid::FareMenu>, condor_grid::FareError> =
+        FareMenu::count(&grid, start, goal, 0, limits);
+    let menu = result?.unwrap();
+    let counts: [condor_grid::FareCount; 9] = menu.routes;
+    assert_eq!(counts[0], FareCount::AboveCap);
+    assert_eq!(counts[1..], [FareCount::Exact(0); 8]);
+    let error: FareError =
+        FareMenu::count(&grid, start, goal, 0, FareLimits { work: 0, ..limits }).unwrap_err();
+    assert_eq!(error, FareError::Work);
+    Ok(())
+}
+
+#[test]
 fn route_menus_preserve_grid_owner_types() -> Result<(), Box<dyn Error>> {
     use condor::{
         DetourCount, DetourError, DetourRank, GridSearchError, RouteClassCount, RouteClassError,

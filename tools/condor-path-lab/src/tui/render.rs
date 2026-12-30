@@ -19,7 +19,7 @@ use crate::{
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
     solver::preview::{
-        BACKUP_HELP, BAY_HELP, Cheapest, DEPART_HELP, Decision, EDIT_HELP, Effect,
+        BACKUP_HELP, BAY_HELP, Cheapest, DEPART_HELP, Decision, EDIT_HELP, Effect, FARE_HELP,
         HELP as PREVIEW_HELP, MENU_HELP, REROUTE_HELP, SHARED_HELP, SHORTCUT_HELP, ShortcutResult,
         TURN_HELP, WALK_HELP,
     },
@@ -315,6 +315,32 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             "Tab to Timeline"
         };
         let trip = match &preview.decision {
+            Decision::Fares { fares, cap } => {
+                let i = preview.selected;
+                let mut title = preview.summary();
+                let mut detail = String::from("+0…8");
+                let mut hint = format!("< > fare · P clear · {mode}{dirty} · {agent:.8}");
+                for (j, fare) in fares.iter().enumerate() {
+                    let count = fare.count_label();
+                    if i == j {
+                        detail.push_str(&format!(" [{count}]"));
+                    } else {
+                        detail.push_str(&format!(" {count}"));
+                    }
+                }
+                // A strict '>' followed by a full u128 needs all 40 columns.
+                let width = usize::from(area.width);
+                if title.chars().count().max(detail.chars().count()) > width {
+                    title = format!("Fare {} (+{i}) · routes", fares[i].price);
+                    detail = fares[i].count_label();
+                    if detail.len() > width {
+                        hint = detail.split_off(width);
+                    }
+                } else if title.chars().count() + cap.len() + 7 <= width {
+                    title.push_str(&format!(" · cap {cap}"));
+                }
+                Some((title, detail, hint))
+            }
             Decision::Shortcut { original, result } => {
                 let index = preview.selected;
                 let [x, y] = original[index];
@@ -1190,6 +1216,7 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
                     }
                     _ => Paragraph::new(preview_help()),
                 },
+                Some("fares") => Paragraph::new(FARE_HELP),
                 Some("count" | "walks") => Paragraph::new(WALK_HELP),
                 Some("turns") => Paragraph::new(TURN_HELP),
                 Some("backups") => Paragraph::new(BACKUP_HELP),

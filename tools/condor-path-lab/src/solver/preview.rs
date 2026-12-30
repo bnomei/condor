@@ -24,7 +24,7 @@ pub use bays::{BAY_HELP, Bay, BayResult};
 mod departures;
 pub use departures::{DEPART_HELP, Departure};
 mod menus;
-pub use menus::{Cheapest, MENU_HELP, Menu, WALK_HELP};
+pub use menus::{Cheapest, FARE_HELP, Fare, MENU_HELP, Menu, WALK_HELP};
 mod reroute;
 pub use reroute::{Closure, REROUTE_HELP};
 mod rounds;
@@ -36,7 +36,7 @@ pub use trips::{BACKUP_HELP, BackupCard, TURN_HELP, Threshold, TurnResult};
 
 pub const HELP: &str = "count / walks 8     classes 0  Route Classes
 turns 6  Turn Budget   backups  Backup Routes
-detours 0           Two-Step Detours · unit
+fares 0  +0…8    detours 0  Two-Step Detours
 yen 10  Yen (1–16)  cuts 4 1,0 0,1  Door Pairs
 doors 1,0=x 0,1=3   Door Atlas · unique gates
 visits 4 1,0=x      Door Visits · rank, edits
@@ -76,6 +76,7 @@ pub(crate) enum Request<'a> {
     Delays(usize, Vec<usize>),
     Depart(usize, usize),
     Reroute(usize, Point),
+    Fares(u128),
     Count(Option<usize>),
     Walks(usize, Option<usize>),
     Turns(usize, usize),
@@ -117,6 +118,15 @@ impl<'a> Request<'a> {
         }
         if budget.is_some() && kind != "visits" {
             return Err("only count, walks and visits accept --budget; use :set budget off".into());
+        }
+        if kind == "fares" {
+            return match (parts.next(), parts.next()) {
+                (Some(n), None) if n.bytes().all(|b| b.is_ascii_digit()) => {
+                    n.parse().ok().map(Self::Fares)
+                }
+                _ => None,
+            }
+            .ok_or_else(|| "fares needs one unsigned u128 cap".into());
         }
         if kind == "shortcut" {
             let mut stops = Vec::new();
@@ -321,7 +331,7 @@ impl<'a> Request<'a> {
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
             return Err(
-                "use shortcut, assign, delays, depart, reroute, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+                "use shortcut, assign, delays, depart, reroute, fares, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
             );
         }
         match kind {
@@ -332,7 +342,7 @@ impl<'a> Request<'a> {
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
             _ => Err(
-                "expected shortcut, assign, delays, depart, reroute, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                "expected shortcut, assign, delays, depart, reroute, fares, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
                     .into(),
             ),
         }
@@ -345,6 +355,7 @@ impl<'a> Request<'a> {
             Self::Delays(..) => "bay-delays",
             Self::Depart(..) => "departure-windows",
             Self::Reroute(..) => "reroute-after-closure",
+            Self::Fares(_) => "fare-menu",
             Self::Count(_) => condor_grid::ShortestPathCount::NAME,
             Self::Walks(..) => condor_grid::AllOptimalPaths::NAME,
             Self::Turns(..) => "turn-budget",
@@ -504,6 +515,10 @@ pub enum Decision {
         routes: Box<[BackupCard; 2]>,
     },
     NoPair,
+    Fares {
+        cap: String,
+        fares: Box<[Fare; 9]>,
+    },
     Cheapest {
         budget: Option<usize>,
         visits: usize,
@@ -588,6 +603,7 @@ impl Preview {
             }
             | Decision::Backups { .. } => RouteQuality::Found,
             Decision::Turns { .. } | Decision::NoPair => RouteQuality::NoPath,
+            Decision::Fares { .. } => RouteQuality::Found,
             Decision::Cheapest { result, .. } => match result {
                 Cheapest::Count { .. } | Cheapest::Walks { .. } => RouteQuality::Found,
                 Cheapest::NoPath => RouteQuality::NoPath,
@@ -679,6 +695,10 @@ impl Preview {
                 routes[self.selected].fare
             ),
             Decision::NoPair => "no backup pair".into(),
+            Decision::Fares { fares, .. } => {
+                let fare = &fares[self.selected];
+                format!("Fare {} · routes {}", fare.price, fare.count_label())
+            }
             Decision::Cheapest { result, .. } => result.summary(self.selected),
             Decision::Classes { menu, .. } | Decision::Detours { menu, .. } => menu.summary(),
             Decision::Repair {
@@ -805,6 +825,7 @@ impl Preview {
             Decision::Reroute(c) => c.orders.len(),
             Decision::Turns { thresholds, .. } => thresholds.len(),
             Decision::Backups { routes, .. } => routes.len(),
+            Decision::Fares { fares, .. } => fares.len(),
             Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => rounds.len(),
             Decision::Ranked { alternatives, .. }
             | Decision::Cheapest {
@@ -1021,11 +1042,20 @@ pub(crate) fn run_preview(
         request,
         Request::Classes(_)
             | Request::Detours(..)
+            | Request::Fares(_)
             | Request::Count(_)
             | Request::Walks(..)
             | Request::Turns(..)
             | Request::Backups(_)
     );
+    // Ordinary A* can snap continuous endpoints or ignore joint traffic.
+    // Neither is the requested single, cardinal trip.
+    if matches!(request, Request::Fares(_))
+        && (super::effective_endpoint_space(surface) != crate::corpus::EndpointSpace::Cell
+            || super::effective_execution_mode(surface) == crate::corpus::ExecutionMode::JointMapf)
+    {
+        return Err("fares: one cell trip, no joint plans".into());
+    }
     let shortcut = matches!(request, Request::Shortcut(_));
     if shortcut
         && surface.contract.as_ref().is_some_and(|contract| {
@@ -1331,6 +1361,7 @@ fn single_preview(
         }
         Request::Classes(rank) => menus::classes(grid, start, goal, rank)?,
         Request::Detours(target, cap) => menus::detours(grid, start, goal, target, cap)?,
+        Request::Fares(cap) => (menus::fares(grid, start, goal, cap)?, vec![]),
         Request::Count(budget) => menus::cheapest(grid, start, goal, None, budget)?,
         Request::Walks(cap, budget) => menus::cheapest(grid, start, goal, Some(cap), budget)?,
         Request::Turns(wallet, limit) => trips::turns(grid, start, goal, wallet, limit),

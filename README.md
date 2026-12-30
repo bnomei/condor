@@ -74,6 +74,7 @@ trip. The workflows below are available in source, ahead of a release.
 | --- | --- |
 | How many walks tie at the cheapest price? | [`ShortestPathCount`](#count-and-play-cheapest-walks) without storing walks |
 | Which of those walks can I play? | [`AllOptimalPaths`](#count-and-play-cheapest-walks) for a deterministic prefix |
+| Which exact fares can I spend without revisiting a tile? | [`FareMenu`](#count-routes-by-exact-fare) for the minimum through eight credits more |
 | Which routes could a patrol take, including more expensive ones? | [`YenKShortest`](#rank-patrols) for up to `k` loopless routes |
 | Which cheapest choices remain after grouping corner swaps? | [`RouteClasses`](#browse-cheapest-route-classes) for many starts and one goal |
 | Can I arrive exactly two turns later without repeating a tile? | [`TwoStepDetours`](#take-a-two-step-detour) for one unit-cost trip |
@@ -336,6 +337,70 @@ lists both examples under **Consumer Surfaces**. Run them from the checkout:
 ```sh
 cargo run --locked --no-default-features --features grid --example count_escapes
 cargo run --locked --no-default-features --features grid --example courier_walks
+```
+
+### Count routes by exact fare
+
+A courier must spend an eight-credit voucher exactly. In the
+[fare example](examples/exact_fares.rs), travel from top left to bottom right
+on `112 / 212 / 231`. Raise just the bottom-left toll from 2 to 3, giving
+`112 / 212 / 331`. The first three counts stay the same, but the only
+eight-credit route (down, down, right, right) now costs nine.
+
+| Fare | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Before | 1 | 3 | 1 | 1 | 1 | 2 | 1 | 0 | 0 |
+| After | 1 | 3 | 1 | 0 | 2 | 1 | 1 | 1 | 0 |
+
+```rust
+use condor::{FareCount, FareLimits, FareMenu, Point};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let grid = condor::grid!["112", "212", "231"]?;
+    let limits = FareLimits { scratch_bytes: 1 << 20, work: 100_000 };
+    let trip = FareMenu::count(&grid, Point::new(0, 0), Point::new(2, 2), 2, limits)?;
+    let menu = trip.expect("the corners connect");
+    assert_eq!(menu.cheapest, 5);
+    assert_eq!(menu.routes[1], FareCount::AboveCap); // Three routes cost six.
+    assert_eq!(menu.routes[3], FareCount::Exact(1)); // One costs eight.
+    assert_eq!(menu.routes[5], FareCount::Exact(2)); // Equality stays exact.
+    Ok(())
+}
+```
+
+`FareMenu::count` counts ordered four-way routes. No tile can repeat. The
+start is free and every entered tile costs its positive toll, including the
+goal. `routes[i]` counts exactly `cheapest + i as u128` for `i` from 0 to 8.
+Keep fares in `u128`: even the minimum can exceed `usize::MAX`. Each count
+is exact through the inclusive `u128` cap. `AboveCap` means strictly more,
+even at `u128::MAX`. With cap zero, every available fare reads `AboveCap`.
+Only `Exact(0)` rules a fare out.
+
+`Ok(None)` proves disconnection. `FareError::Endpoint` identifies a blocked
+or out-of-bounds start or goal before either limit applies. Staying put gives
+one zero-cost route for one work unit and no heap storage. For a moving trip:
+
+- `scratch_bytes` limits live heap bytes requested by the query. It includes
+  whole-grid tables and room for old and replacement rows during growth,
+  even if growth could happen in place. It excludes the grid, stack and
+  allocator overhead. Insufficient space or a failed reservation gives `Storage`.
+- `work` charges one unit per reverse queue pop and per local route prefix
+  explored, including single tiles. Exhaustion gives `Work`. Setup and table
+  scans still cost time. Lowering the count cap does not reduce the search.
+
+Run this `grid` query explicitly in an editor. Open boards can take too long
+for a frame. On refusal show no fares. Retry from scratch with a larger
+allowance if resources permit, and discard the menu after any edit. Prefer
+`ShortestPathCount` for the cheapest count alone when `usize` prices and
+saturating `u64` counts suffice. For playable routes use `YenKShortest`, or
+`TwoStepDetours` for exactly two extra steps on a unit grid.
+
+In Condor Lab, open **Consumer Surfaces → FareMenu** for the example and
+comparison commands. In [Path Lab](#try-grid-previews-in-path-lab), use
+`fares 0` to see which prices remain possible on your map.
+
+```sh
+cargo run --locked --no-default-features --features grid --example exact_fares
 ```
 
 ### Rank patrols
@@ -1090,6 +1155,7 @@ preferred external entrypoints for their stated problem models:
 
 ### Supporting recommendation, discovery, and capture surfaces
 - [Cheapest walks](#count-and-play-cheapest-walks): `ShortestPathCount`, `OptimalPathCount`, `OptimalPathCountResult`, `AllOptimalPaths` and `AllOptimalPathsResult`.
+- [Exact fares](#count-routes-by-exact-fare) (checkout only): `FareMenu`, `FareCount`, `FareLimits` and `FareError`.
 - [Route menus](#browse-cheapest-route-classes): `RouteClasses`, `RouteClassCount`, `RouteClassError`, [`TwoStepDetours`](#take-a-two-step-detour), `DetourCount`, `DetourRank` and `DetourError`.
 - [Turn budgets](#spend-fewer-turns): `TurnBudget` and `TurnBudgetError`.
 - [Backup routes](#print-two-backup-routes): `BackupRoutes` and `BackupRoutesError`.
@@ -1137,7 +1203,7 @@ surfaces.
 
 The caller-owned examples live under
 [`examples/`](examples/README.md): grid and weighted search, ranked patrols,
-route classes, two-step detours, turn budgets, backup routes, door cuts, route previews,
+exact fares, route classes, two-step detours, turn budgets, backup routes, door cuts, route previews,
 door visits, player choices, toll changes, shared-goal repairs, preprocessed and
 any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
 routing, dynamic navmesh updates, and solver selection.
@@ -1256,6 +1322,9 @@ leg are controls, excluded from the timed pairs.
 on tiny boards. In `tight` and `slack`, extending the deadline from tick 3
 to 5 saves one of three orders. A fresh starter can change more names than
 necessary, so it serves as a control only.
+`exact-fares` checks all nine counts against a fresh A* minimum followed by
+one search per price. On the ring only fares 2 and 10 work. Counting walks
+that revisit the start would incorrectly allow fare 4.
 
 The report capture tool at
 [`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
@@ -1335,6 +1404,7 @@ uses the current map without writing to it. Coordinates start at the top left.
 | `yen 10` | Eight patrols cost 6. The ninth and tenth cost 8. Use `<` and `>` to change rank and Space to play the selected route. |
 | `count` | Eight walks tie at cost 6. Counting takes 15 visits and creates no playback. |
 | `walks 3` | Play `EEESSS`, `EESESS` and `EESSES`. Try `walks 10` to see all eight without the two pricier patrols. |
+| `fares 8` | Exactly eight routes cost 6, none cost 7 and more than eight cost 8. Use `<` and `>` to inspect each price. |
 | `classes 0` | Those eight cheapest patrols form two groups. Play `SSSEEE`, then press `>` to try `EESSSE` at the same price. |
 | `detours 9` | The last of ten simple eight-step walks is `SSSENESE`. Press `>` to wrap to rank zero. |
 | `detours SSEENESS 6` | The walk has rank 5. Change the cap to 5 to see a valid walk outside the menu. Change its last step to `N` to see an invalid walk. |
@@ -1366,6 +1436,14 @@ For `count` and `walks`, select one Agent on a grid of at most 16,384 cells.
 Ask for 1–16 walks. A full list may leave out ties. Run `count` on the same
 trip to check. On `tiny-atlas-1`, `:set budget 14` stops either query without
 a partial result. `:set budget 15` lets both finish. Reset with `:set budget off`.
+
+On `weighted-detour-7x3`, `fares 4` shows `2 0 0 0 0 0 4 0 >4` for prices
+8 through 16. Try `fares 10` to see all ten routes counted at 16. With
+`fares 0`, `>0` means available and `0` means impossible. There is no playback.
+Select one Agent with cell endpoints on a non-joint grid of at most 16,384
+cells. Path Lab allows 4 MiB of scratch and 4,194,304 work units per call.
+Large open maps can hit the [work limit](#count-routes-by-exact-fare) at
+any cap. Rerun after editing or undoing a change.
 
 Unlike Yen, `classes` and `detours` start at rank **zero**. Select one Agent
 on a grid of at most 16,384 cells. `classes` groups equal-toll corner swaps.
@@ -1436,6 +1514,8 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'walks 3' --budget 15
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --strict --level weighted-detour-7x3 --preview 'fares 4'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'classes 0'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'detours SSEENESS 6'
@@ -1462,6 +1542,11 @@ For `count`, read the decimal `count` with its `bound`: `exact` or `at_least`
 at the `u64` maximum. For `walks`, `maybe_more` means the list filled its
 `cap`. Each entry in `alternatives` has a one-based `rank`, `price` and `walk`.
 Both previews report `visits`.
+For `fares CAP`, pass an unsigned decimal up to `u128::MAX`. Each entry in
+`fares` gives decimal strings `price` and `count` and a `bound` of `exact`
+or `more_than`. The latter means the count exceeds `cap`. Both `refused`
+and `no_path` omit the menu and fail `--strict`. Only `no_path` proves
+disconnection.
 For `classes` and `detours`, `count`, `rank` and any `cap` are decimal strings.
 `bound` distinguishes `exact`, `at_least` (class count may have saturated)
 and `more_than` (more detours exist). Only `selected` includes a rank and walk.

@@ -24,7 +24,7 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert_eq!(sections[5].id(), "atlas-families");
     assert_eq!(sections[6].id(), "atlas-scenarios");
     assert_eq!(sections[0].rows().len(), 8);
-    assert_eq!(sections[1].rows().len(), 27);
+    assert_eq!(sections[1].rows().len(), 28);
 
     assert!(sections[0].rows().iter().any(|row| {
         row.title() == "exact-navmesh-routing"
@@ -283,6 +283,7 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
         ("TwoStepDetours", "two_step_detours", "LRUD ranks from 0"),
         ("RouteClasses", "route_classes", "(x,y) ranks from 0"),
         ("AllOptimalPaths", "courier_walks", "Default cap 64"),
+        ("FareMenu", "exact_fares", "AboveCap means > cap"),
         ("ShortestPathCount", "count_escapes", "lower bound"),
         ("DoorVisits", "door_visits", "Small caps"),
         ("RepairableAStarField", "repairable_astar_field", "rebuild"),
@@ -322,6 +323,18 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
             assert!(screen.contains("Checkout only"));
             assert!(screen.contains(limit));
             assert!(screen.contains(&format!("--example {example}")));
+            if name == "FareMenu" {
+                for text in [
+                    "Byte/work limit ≠ no route",
+                    "Only Exact(0)",
+                    "cheapest to +8",
+                    "112/212/231→112/212/331",
+                    "Fare 8: 1→0",
+                    "just bench-grid-lab specialists -- --test",
+                ] {
+                    assert!(screen.contains(text) && summary.contains(text), "{screen}");
+                }
+            }
             if name == "reroute_after_closure" {
                 for text in [
                     "Which couriers need new orders?",

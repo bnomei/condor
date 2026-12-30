@@ -1,14 +1,25 @@
-//! Count cheapest walks, keep a bounded prefix, or select one indexed route.
+//! Count exact fares or cheapest walks, keep a prefix, or select an indexed route.
 
 use condor_grid::{
-    AllOptimalPaths, BudgetExhausted, DetourRank, GridSearchError, RouteClasses, SearchBudget,
-    SearchOutcome, SearchRequest, SearchStats, ShortestPathCount, TwoStepDetours,
+    AllOptimalPaths, BudgetExhausted, DetourRank, FareCount, FareError, FareLimits, FareMenu,
+    GridSearchError, RouteClasses, SearchBudget, SearchOutcome, SearchRequest, SearchStats,
+    ShortestPathCount, TwoStepDetours,
 };
 
 use super::{
     Alternative, Decision, Grid, Path, Point, Request, RoutePoint, RouteQuality, Serialize,
     alternatives, grid_route_points, serialize_walk, step_from,
 };
+
+pub const FARE_HELP: &str = "fares CAP   Cheapest through +8
+One Agent · four ways · no repeats
+Start free. Pay each tile entered.
+>CAP means more. Only 0 rules it out.
+Unsigned u128. fares 0: availability.
+< > fare · P clear · no playback
+16,384 cells · 4 MiB counter scratch
+4,194,304 queue pops + local prefixes
+No --budget. Refused? Try a small map.";
 
 pub const WALK_HELP: &str = "count     Cheapest walks, no playback
 walks 8   Play up to 1–16 cheapest walks
@@ -85,13 +96,58 @@ impl Bound {
         }
     }
 
-    fn label(self, count: u64) -> String {
+    fn label(self, count: impl std::fmt::Display) -> String {
         let prefix = match self {
             Self::Exact => "",
             Self::AtLeast => "≥",
             Self::MoreThan => ">",
         };
         format!("{prefix}{count}")
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Fare {
+    pub price: String,
+    count: String,
+    bound: Bound,
+}
+
+impl Fare {
+    pub(crate) fn count_label(&self) -> String {
+        self.bound.label(&self.count)
+    }
+}
+
+pub(super) fn fares(grid: &Grid, start: Point, goal: Point, cap: u128) -> Result<Decision, String> {
+    let limits = FareLimits {
+        scratch_bytes: 4 << 20,
+        work: 4_194_304,
+    };
+    match FareMenu::count(grid, start, goal, cap, limits) {
+        Ok(Some(menu)) => Ok(Decision::Fares {
+            cap: cap.to_string(),
+            fares: Box::new(std::array::from_fn(|i| {
+                let (count, bound) = match menu.routes[i] {
+                    FareCount::Exact(n) => (n, Bound::Exact),
+                    FareCount::AboveCap => (cap, Bound::MoreThan),
+                };
+                Fare {
+                    price: (menu.cheapest + i as u128).to_string(),
+                    count: count.to_string(),
+                    bound,
+                }
+            })),
+        }),
+        Ok(None) => Ok(Decision::NoPath),
+        Err(FareError::Endpoint(error)) => Err(error.to_string()),
+        Err(error) => Ok(Decision::Refused {
+            reason: match error {
+                FareError::Work => "Refused: fare work limit reached".into(),
+                FareError::Storage => "Refused: insufficient fare scratch".into(),
+                _ => error.to_string(),
+            },
+        }),
     }
 }
 

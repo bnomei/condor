@@ -18,6 +18,7 @@
 //! | --- | --- |
 //! | One static 4-connected query | [`AStar`] via [`Pathfinder`] |
 //! | Count cheapest walks or list a prefix | [`ShortestPathCount::count`] or [`AllOptimalPaths::enumerate`] |
+//! | Count simple routes at each fare from the cheapest through eight more | [`FareMenu::count`] |
 //! | Several loopless routes in price order | [`YenKShortest::k_shortest`] |
 //! | Which door closures eliminate every cheapest route? | [`DoorCuts::find`] |
 //! | Prepare two routes before one listed door fails | [`BackupRoutes::find`] |
@@ -114,6 +115,7 @@ pub use algorithms::jump_point_search::{
 };
 pub use algorithms::lazy_theta_star::LazyThetaStar;
 pub use algorithms::posted_routes::{BackupRoutes, BackupRoutesError};
+pub use algorithms::price_menu::{FareCount, FareError, FareLimits, FareMenu};
 pub use algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction;
 pub use algorithms::route_pins::{RoutePin, RoutePinError, RoutePins, RoutePost};
 pub use algorithms::shortest_path_count::{
