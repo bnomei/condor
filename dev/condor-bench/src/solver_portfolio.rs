@@ -56,7 +56,7 @@ impl SolverPortfolioPresentationRow {
     }
 }
 
-const ROWS: [SolverPortfolioPresentationRow; 8] = [
+const ROWS: [SolverPortfolioPresentationRow; 9] = [
     SolverPortfolioPresentationRow {
         use_case: "static-unweighted-grid",
         solver: "AStar",
@@ -120,6 +120,14 @@ const ROWS: [SolverPortfolioPresentationRow; 8] = [
         integration_surface: "InterpolatedGridReplanner",
         rationale: "README marks FieldDStar as the current interpolated replanning surface to watch while that lane is still expanding.",
         next_step: "Treat FieldDStar as a watch-only lane until that surface settles further.",
+    },
+    SolverPortfolioPresentationRow {
+        use_case: "road-routing",
+        solver: "RoadDijkstra",
+        status: "use-now",
+        integration_surface: "RoadGraph",
+        rationale: "Arrival lanes determine legal movements and preserve parallel turn choices.",
+        next_step: "Enable road, implement RoadGraph and call RoadDijkstra.search(&graph, request).",
     },
 ];
 

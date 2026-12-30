@@ -45,6 +45,7 @@ fn public_surface_audit_catalog_has_expected_surface_set() {
     assert_eq!(
         names,
         vec![
+            "RoadGraph",
             "Pathfinder",
             "AnyAnglePathfinder",
             "PolygonPathfinder",
@@ -58,6 +59,7 @@ fn public_surface_audit_catalog_has_expected_surface_set() {
             "AStar",
             "BidirectionalBfs",
             "Dijkstra",
+            "RoadDijkstra",
             "JumpPointSearch",
             "JpsPlusBuilder",
             "FlowFieldBuilder",
@@ -112,13 +114,13 @@ fn public_surface_audit_category_split_remains_stable() {
         rows.iter()
             .filter(|row| row.category() == PublicSurfaceCategory::ProblemModelApi)
             .count(),
-        9
+        10
     );
     assert_eq!(
         rows.iter()
             .filter(|row| row.category() == PublicSurfaceCategory::DirectSolverEntrypoint)
             .count(),
-        41
+        42
     );
     assert_eq!(
         rows.iter()
@@ -148,7 +150,7 @@ fn public_surface_audit_category_split_remains_stable() {
         rows.iter()
             .filter(|row| row.role() == PublicSurfaceRole::Primary)
             .count(),
-        15
+        17
     );
 }
 
@@ -156,9 +158,11 @@ fn public_surface_audit_category_split_remains_stable() {
 fn public_surface_audit_export_shape_remains_parseable() {
     let rows = export_rows();
 
-    assert_eq!(rows.len(), 55);
+    assert_eq!(rows.len(), 57);
 
     for (name, role, domain) in [
+        ("RoadGraph", "primary", "road-routing"),
+        ("RoadDijkstra", "primary", "road-routing"),
         ("DoorAtlas", "supporting", "grid"),
         ("EditBand", "supporting", "grid"),
         ("RoutePins", "supporting", "grid"),

@@ -312,6 +312,7 @@ dependencies = [
  "condor-pathfinding-geometry",
  "condor-pathfinding-grid",
  "condor-pathfinding-navmesh",
+ "condor-pathfinding-road",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -390,6 +391,13 @@ dependencies = [
  "condor-pathfinding-core",
  "condor-pathfinding-geometry",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "condor-pathfinding-road"
+version = "0.7.2"
+dependencies = [
+ "condor-pathfinding-core",
 ]
 
 [[package]]

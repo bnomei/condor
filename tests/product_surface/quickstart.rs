@@ -47,6 +47,41 @@ fn quickstart_suite_smoke() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn road_queries_preserve_owner_types_and_shared_outcomes() -> Result<(), condor::RoadError> {
+    use condor::{
+        RoadDijkstra, RoadGraph, RoadPath, RoadRequest, RoadStats, RoadTurn, SearchBudget,
+        SearchOutcome,
+    };
+
+    struct Street;
+    impl RoadGraph for Street {
+        fn lane_count(&self) -> usize {
+            2
+        }
+        fn turns_from(&self, lane: usize) -> impl Iterator<Item = RoadTurn> {
+            (lane == 0)
+                .then_some(RoadTurn {
+                    connector: 23,
+                    arrival: 1,
+                    cost: 7,
+                })
+                .into_iter()
+        }
+    }
+
+    let request: condor_road::RoadRequest<'_> = RoadRequest {
+        starts: &[(0, 3)],
+        goals: &[1],
+        budget: SearchBudget::max_expansions(2),
+    };
+    let result: SearchOutcome<RoadPath, RoadStats> = RoadDijkstra.search(&Street, request)?;
+    let path: &condor_road::RoadPath = result.path().unwrap();
+    assert_eq!(path.connectors, [23]);
+    assert_eq!((result.cost(), result.visited_nodes()), (Some(10), 2));
+    Ok(())
+}
+
+#[test]
 fn cheapest_walk_queries_preserve_grid_owner_types() -> Result<(), Box<dyn Error>> {
     use condor::{
         AllOptimalPaths, AllOptimalPathsResult, OptimalPathCount, OptimalPathCountResult,

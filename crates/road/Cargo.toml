@@ -1,0 +1,14 @@
+[package]
+name = "condor-pathfinding-road"
+description = "Lane-aware road routing with exact connector paths for Condor."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "condor_road"
+
+[dependencies]
+condor-pathfinding-core = { workspace = true }

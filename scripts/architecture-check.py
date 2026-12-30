@@ -19,6 +19,7 @@ CORE = "condor-pathfinding-core"
 GEOMETRY = "condor-pathfinding-geometry"
 GRID = "condor-pathfinding-grid"
 NAVMESH = "condor-pathfinding-navmesh"
+ROAD = "condor-pathfinding-road"
 HARNESS = "condor-harness"
 BENCH = "condor-bench"
 LAB = "condor-lab"
@@ -28,11 +29,12 @@ TUI = "condor-tui"
 # Values are the local packages that the key may depend on. External crates do
 # not participate in this repository-layer audit.
 ALLOWED_LOCAL_DEPENDENCIES = {
-    ROOT_PACKAGE: frozenset({CORE, GEOMETRY, GRID, NAVMESH}),
+    ROOT_PACKAGE: frozenset({CORE, GEOMETRY, GRID, NAVMESH, ROAD}),
     CORE: frozenset(),
     GEOMETRY: frozenset({CORE}),
     GRID: frozenset({CORE}),
     NAVMESH: frozenset({CORE, GEOMETRY}),
+    ROAD: frozenset({CORE}),
     HARNESS: frozenset({CORE, GEOMETRY, GRID, NAVMESH}),
     BENCH: frozenset({HARNESS, CORE, GEOMETRY, GRID, NAVMESH}),
     # Shared Ratatui chrome leaf: no local Condor package deps.

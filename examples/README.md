@@ -6,6 +6,7 @@ User-facing example programs demonstrating CONDOR pathfinding capabilities.
 
 Each example is a complete, caller-owned demonstration of one public surface:
 
+- [road_turns.rs](road_turns.rs): choose a legal connector for a car or a bus on the same street (`just test-road-example`)
 - **grid_pathfinding.rs** and **weighted_grid_pathfinding.rs** — basic grid search
 - **preprocessed_grid.rs** — build-once/query-many static grid workflow
 - [count_escapes.rs](count_escapes.rs): count cheapest escapes before and after a bridge toll increase

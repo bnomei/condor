@@ -53,9 +53,9 @@ registry dependencies are outside this rule.
 
 | Package | May depend on workspace packages |
 | --- | --- |
-| `condor-for-games` facade | core, geometry, grid, navmesh |
+| `condor-for-games` facade | core, geometry, grid, navmesh, road |
 | core | none |
-| geometry and grid | core |
+| geometry, grid and road | core |
 | navmesh | core, geometry |
 | `condor-harness` | core, geometry, grid, navmesh |
 | `condor-bench` | harness, core, geometry, grid, navmesh |

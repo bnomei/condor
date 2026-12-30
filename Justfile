@@ -58,10 +58,19 @@ test-geometry-docs:
 check-root-lib-all-features:
     CARGO_BUILD_JOBS=2 cargo check -p condor-for-games --lib --all-features
 
-# Cargo's temporary registry lets the facade use this checkout's grid exports
-# before they reach crates.io. Compile both archives, never use --no-verify.
+test-road-lib:
+    cargo nextest run -p condor-pathfinding-road --lib
+
+clippy-road-lib:
+    cargo clippy -p condor-pathfinding-road --all-targets -- -D warnings
+
+test-road-example:
+    cargo run --locked --no-default-features --features road --example road_turns
+
+# Cargo's temporary registry lets the facade use this checkout's grid and road exports
+# before they reach crates.io. Compile all three archives, never use --no-verify.
 package-root:
-    CARGO_BUILD_JOBS=2 cargo package -p condor-pathfinding-grid -p condor-for-games --allow-dirty
+    CARGO_BUILD_JOBS=2 cargo package -p condor-pathfinding-grid -p condor-pathfinding-road -p condor-for-games --allow-dirty
 
 test-grid-lib filter="":
     if [ -n "{{filter}}" ]; then CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features -- "{{filter}}"; else CARGO_BUILD_JOBS=2 cargo test -p condor-pathfinding-grid --lib --all-features; fi

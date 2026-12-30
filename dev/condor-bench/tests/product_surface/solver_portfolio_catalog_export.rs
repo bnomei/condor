@@ -44,9 +44,16 @@ fn capture_solver_portfolio_catalog_writes_canonical_json() {
 
     assert_eq!(
         rows.len(),
-        8,
+        SolverPortfolioCatalog::rows().len(),
         "export should contain every current use case"
     );
+    let road = rows
+        .iter()
+        .find(|row| row.use_case == "road-routing")
+        .expect("export should include road routing");
+    assert_eq!(road.solver, "RoadDijkstra");
+    assert_eq!(road.integration_surface, "RoadGraph");
+    assert_eq!(road.status, "use-now");
     assert!(
         rows.iter()
             .all(|row| !row.rationale.is_empty() && !row.next_step.is_empty()),

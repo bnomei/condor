@@ -23,7 +23,7 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert_eq!(sections[4].id(), "stability");
     assert_eq!(sections[5].id(), "atlas-families");
     assert_eq!(sections[6].id(), "atlas-scenarios");
-    assert_eq!(sections[0].rows().len(), 8);
+    assert_eq!(sections[0].rows().len(), 9);
     assert_eq!(sections[1].rows().len(), 27);
 
     assert!(sections[0].rows().iter().any(|row| {

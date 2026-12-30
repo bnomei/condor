@@ -49,6 +49,8 @@ pub enum SolverUseCase {
     ExactNavmeshRouting,
     /// Interpolated dynamic replanning surfaces that are still expanding.
     InterpolatedDynamicReplanning,
+    /// Minimum-cost legal turns between directed arrival lanes.
+    RoadRouting,
 }
 
 impl SolverUseCase {
@@ -64,6 +66,7 @@ impl SolverUseCase {
             Self::RepeatedPolygonalFixedSource => "repeated-polygonal-fixed-source",
             Self::ExactNavmeshRouting => "exact-navmesh-routing",
             Self::InterpolatedDynamicReplanning => "interpolated-dynamic-replanning",
+            Self::RoadRouting => "road-routing",
         }
     }
 }
@@ -113,6 +116,8 @@ pub enum SolverSurface {
     FieldDStar,
     /// Exact online navmesh routing via `Polyanya` (requires the `polyanya` feature).
     Polyanya,
+    /// Search over a caller's lane and connector graph (requires `road`).
+    RoadDijkstra,
 }
 
 impl SolverSurface {
@@ -129,6 +134,7 @@ impl SolverSurface {
             Self::TRAStarBuilder => "TRAStarBuilder",
             Self::FieldDStar => "FieldDStar",
             Self::Polyanya => "Polyanya",
+            Self::RoadDijkstra => "RoadDijkstra",
         }
     }
 
@@ -144,6 +150,7 @@ impl SolverSurface {
             Self::TRAStarBuilder => "PreparedNavmeshBuilder",
             Self::FieldDStar => "InterpolatedGridReplanner",
             Self::Polyanya => "NavmeshPathfinder",
+            Self::RoadDijkstra => "RoadGraph",
         }
     }
 }
@@ -204,7 +211,7 @@ impl SolverPortfolioRecommendation {
     }
 }
 
-const SOLVER_PORTFOLIO_CATALOG: [SolverPortfolioRecommendation; 8] = [
+const SOLVER_PORTFOLIO_CATALOG: [SolverPortfolioRecommendation; 9] = [
     SolverPortfolioRecommendation {
         use_case: SolverUseCase::StaticUnweightedGrid,
         solver_surface: SolverSurface::AStar,
@@ -261,6 +268,13 @@ const SOLVER_PORTFOLIO_CATALOG: [SolverPortfolioRecommendation; 8] = [
         rationale: "README marks FieldDStar as the current interpolated replanning surface to watch while that lane is still expanding.",
         next_step: "Treat FieldDStar as a watch-only lane until that surface settles further.",
     },
+    SolverPortfolioRecommendation {
+        use_case: SolverUseCase::RoadRouting,
+        solver_surface: SolverSurface::RoadDijkstra,
+        status: SolverRecommendationStatus::UseNow,
+        rationale: "Arrival lanes determine legal movements and preserve parallel turn choices.",
+        next_step: "Enable road, implement RoadGraph and call RoadDijkstra.search(&graph, request).",
+    },
 ];
 
 /// Static recommendation facade over Condor's current public problem models.
@@ -296,6 +310,7 @@ impl SolverPortfolio {
             SolverUseCase::RepeatedPolygonalFixedSource => SOLVER_PORTFOLIO_CATALOG[5],
             SolverUseCase::ExactNavmeshRouting => SOLVER_PORTFOLIO_CATALOG[6],
             SolverUseCase::InterpolatedDynamicReplanning => SOLVER_PORTFOLIO_CATALOG[7],
+            SolverUseCase::RoadRouting => SOLVER_PORTFOLIO_CATALOG[8],
         }
     }
 

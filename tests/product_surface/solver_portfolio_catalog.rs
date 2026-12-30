@@ -4,8 +4,6 @@ use condor::{SolverPortfolio, SolverRecommendationStatus, SolverUseCase};
 fn solver_portfolio_catalog_covers_every_current_use_case_once() {
     let catalog = SolverPortfolio::catalog();
 
-    assert_eq!(catalog.len(), 8);
-
     let use_cases = [
         SolverUseCase::StaticUnweightedGrid,
         SolverUseCase::WeightedGrid,
@@ -15,7 +13,9 @@ fn solver_portfolio_catalog_covers_every_current_use_case_once() {
         SolverUseCase::RepeatedPolygonalFixedSource,
         SolverUseCase::ExactNavmeshRouting,
         SolverUseCase::InterpolatedDynamicReplanning,
+        SolverUseCase::RoadRouting,
     ];
+    assert_eq!(catalog.len(), use_cases.len());
 
     for use_case in use_cases {
         let matches = catalog

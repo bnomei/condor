@@ -88,6 +88,8 @@ pub enum PublicSurfaceDomain {
     Grid,
     /// Weighted grid search.
     WeightedGrid,
+    /// Directed lane and turn routing.
+    RoadRouting,
     /// Any-angle grid pathfinding.
     AnyAngleGrid,
     /// Exact polygonal pathfinding.
@@ -115,6 +117,7 @@ impl PublicSurfaceDomain {
         match self {
             Self::Grid => "grid",
             Self::WeightedGrid => "weighted-grid",
+            Self::RoadRouting => "road-routing",
             Self::AnyAngleGrid => "any-angle-grid",
             Self::ExactPolygonal => "exact-polygonal",
             Self::RepeatedPolygonal => "repeated-polygonal",
@@ -204,7 +207,17 @@ const fn grid_specialist(name: &'static str, command: &'static str) -> PublicSur
     }
 }
 
-const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 55] = [
+const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 57] = [
+    PublicSurfaceAuditRow {
+        surface_name: "RoadGraph",
+        category: PublicSurfaceCategory::ProblemModelApi,
+        role: PublicSurfaceRole::Primary,
+        domain: PublicSurfaceDomain::RoadRouting,
+        source_path: "src/lib.rs",
+        primary_doc_path: "README.md",
+        example_command: Some("just test-road-example"),
+        evidence_id: None,
+    },
     PublicSurfaceAuditRow {
         surface_name: "Pathfinder",
         category: PublicSurfaceCategory::ProblemModelApi,
@@ -333,6 +346,16 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 55] = [
         source_path: "src/lib.rs",
         primary_doc_path: "README.md",
         example_command: None,
+        evidence_id: None,
+    },
+    PublicSurfaceAuditRow {
+        surface_name: "RoadDijkstra",
+        category: PublicSurfaceCategory::DirectSolverEntrypoint,
+        role: PublicSurfaceRole::Primary,
+        domain: PublicSurfaceDomain::RoadRouting,
+        source_path: "src/lib.rs",
+        primary_doc_path: "README.md",
+        example_command: Some("just test-road-example"),
         evidence_id: None,
     },
     PublicSurfaceAuditRow {

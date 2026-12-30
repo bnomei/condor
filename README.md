@@ -8,12 +8,13 @@
 [![Buymecoffee](https://flat.badgen.net/badge/icon/donate?icon=buymeacoffee&color=FF813F&label)](https://www.buymeacoffee.com/bnomei)
 
 Condor is a Rust pathfinding library for comparing multiple algorithm families
-across grid maps, weighted grids, exact polygonal scenes, and deterministic
+across grid maps, weighted grids, road networks, exact polygonal scenes, and deterministic
 navmeshes.
 
 It currently exposes public APIs for:
 
 - grid search through the `Pathfinder` trait
+- [lane-aware road routing](#road-networks-checkout-only) through `RoadGraph` in this checkout
 - static grid preprocessing through `PreprocessedGridBuilder`
 - [grid editor previews and player choices](#grid-editor-workflows-checkout-only) in this checkout
 - exact polygonal search through the `PolygonPathfinder` trait
@@ -22,7 +23,7 @@ It currently exposes public APIs for:
 
 The published `condor-for-games` package is the curated consumer facade. Its
 Rust library name is `condor` (same idea as `cargo add condor-for-games --rename condor`).
-The `core`, `geometry`, `grid`, and `navmesh` workspace crates own the
+The `core`, `geometry`, `grid`, `road`, and `navmesh` workspace crates own the
 implementations. Root examples intentionally use the facade exactly as
 downstream callers do.
 
@@ -39,7 +40,7 @@ pathfinding crate.
 | A* | 441 ms | 129 ms | 3.4× |
 | Dijkstra, terrain costs 1 to 4 | 862 ms | 378 ms | 2.3× |
 
-Condor only searches grids, so it can index cells directly. `pathfinding`
+Condor's grid solvers index cells directly. `pathfinding`
 searches any graph you can describe and looks nodes up in a hash map. Both
 crates returned routes of equal cost for every query.
 
@@ -50,6 +51,30 @@ optimized Rust 1.100.1), without map setup. Run `just bench-competitors` to
 repeat it.
 
 ## Current Algorithms
+
+### Road networks (checkout only)
+
+Use `condor::{RoadGraph, RoadTurn, RoadRequest, RoadDijkstra}` when two lanes
+on the same road allow different turns. The `road` feature works alone and is
+part of `full` in this checkout. It is not in the crates.io 0.7.2 release.
+
+```toml
+condor = { package = "condor-for-games", path = "../condor", default-features = false, features = ["road"] }
+```
+
+The caller supplies legal turns from each arrival lane in stable order.
+Price each move in one nonnegative `u64` unit, including any lane change,
+connector and receiving lane. Keep costs fixed during the query. Charge the
+origin traversal in `starts` and list every acceptable arrival lane in `goals`.
+`RoadDijkstra.search` returns the chosen start, exact connector IDs, final
+lane and total price. It breaks equal queue costs by lane index and retains
+the first equally cheap predecessor. A goal counts toward `SearchBudget`;
+stale queue entries do not. Exhausting the frontier gives `NoPath`. Invalid
+lanes, empty endpoint sets, overflow and budget exhaustion return `RoadError`.
+
+Run `just test-road-example` to see a car and a bus take different turns on
+[the same street](examples/road_turns.rs). The caller decides when to replan
+and how to validate the uncommitted part of a trip before replacing it.
 
 ### Grid (`Pathfinder`)
 
@@ -127,7 +152,7 @@ Try [grid previews](#try-grid-previews-in-path-lab),
 
 ## Using The Library
 
-The public API is split by problem model. Grid, polygonal, and navmesh
+The public API is split by problem model. Grid, road, polygonal, and navmesh
 algorithms do not share one universal trait.
 
 ### Add Condor
@@ -158,7 +183,7 @@ implementation crates such as `condor-pathfinding-grid`.
 
 ### How the workspace is organized
 
-`condor` is the public facade. Grid, continuous geometry, and navmesh runtime
+`condor` is the public facade. Grid, road, continuous geometry, and navmesh runtime
 implementations live in their owner crates behind that facade; their types are
 re-exported without becoming separate consumer APIs. Private support packages
 own correctness corpora (`condor-harness`), benchmark/capture evidence
@@ -1104,6 +1129,7 @@ preferred external entrypoints for their stated problem models:
 
 - For static unweighted grids, use `AStar`.
 - For weighted grids, use `Dijkstra`.
+- For legal turns on a directed road network, use `RoadDijkstra` with `road`.
 - For dynamic grid replanning, use `DStarLite`.
 - For any-angle grid paths, use `Anya`.
 - For exact polygonal scenes, use `VisibilityGraph`.

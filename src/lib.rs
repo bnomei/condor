@@ -2,13 +2,13 @@
 //! # Condor
 //!
 //! Condor is a pathfinding library with explicit public entrypoints for grids,
-//! polygonal scenes, repeated polygonal queries, navmesh routing, and
+//! road networks, polygonal scenes, repeated polygonal queries, navmesh routing, and
 //! replanning lanes.
 //!
 //! The published package is `condor-for-games`; the Rust library name is
 //! `condor` (`cargo add condor-for-games --rename condor`). This crate is the
 //! **public facade**: it curates feature-gated re-exports from owner crates
-//! (`core`, `geometry`, `grid`, `navmesh`) and owns a small set of root contracts
+//! (`core`, `geometry`, `grid`, `navmesh`, `road`) and owns a small set of root contracts
 //! ([`solver_portfolio`], polygonal pack adapters, artifact error types).
 //! Application code should depend on `condor`, not on implementation crates
 //! directly.
@@ -23,12 +23,13 @@
 //! | Model | Build and query with | How it relates to the other lanes |
 //! | --- | --- | --- |
 //! | Discrete grid | [`Grid`], [`SearchRequest`], [`Pathfinder`] | Cell-based static, any-angle, prepared, replanning, and MAPF work |
+//! | Road network | [`RoadGraph`], [`RoadRequest`], [`RoadDijkstra`] | Directed arrival lanes, weighted starts and exact turn IDs |
 //! | Continuous free space | [`PolygonScene`], [`PolygonSearchRequest`], [`PolygonPathfinder`] | Uses world-coordinate [`Point2`] values and Euclidean polyline paths |
 //! | Navmesh | [`Navmesh`], [`NavmeshPathfinder`], [`PreparedNavmeshBuilder`] | Reuses the continuous `Point2` / polygon-path vocabulary over convex cells and portals |
 //! | Shared outcome | [`SearchOutcome`] | Online searches distinguish invalid requests (`Err`) from computed found/no-path outcomes with stats |
 //! | Search budget | [`SearchBudget`] on online requests | Optional `max_expansions` / `max_duration`; default unlimited; exhaustion is `Err`, not no-path |
 //!
-//! The grid and continuous/navmesh lanes deliberately use their own request and
+//! The different models deliberately use their own request and
 //! path types. Choose the model that matches the caller's world representation;
 //! [`SolverPortfolio`] maps that choice to the endorsed public entrypoint.
 //!
@@ -37,6 +38,7 @@
 //! | Feature | Surface |
 //! | --- | --- |
 //! | `grid` | Grids, static search, ranked routes, turn budgets, backup routes, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, door visits, route pins, toll windows and shared-goal routing |
+//! | `road` | Lane-aware shortest paths on a borrowed turn graph, independent of `grid` |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
 //! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
@@ -90,6 +92,17 @@
 //!
 //! assert!(result.is_found());
 //! ```
+//!
+//! ## Route between lanes (`road`, checkout only)
+//!
+//! Implement [`RoadGraph`] on a view of the vehicle's legal movements. Each
+//! [`RoadTurn`] identifies the exact connector, the next arrival lane and a
+//! nonnegative cost. Include any shift to the departure lane in that cost.
+//! Use one metric and keep prices fixed for the duration of a search.
+//! [`RoadDijkstra::search`] selects a weighted start and any eligible goal.
+//! [`RoadPath`] keeps the connector sequence even when parallel turns lead
+//! to the same lane. A new query can start at the first uncommitted lane;
+//! the caller decides whether to accept the result. See `examples/road_turns.rs`.
 //!
 //! ## Count and play cheapest walks (`grid`, checkout only)
 //!
@@ -305,6 +318,12 @@
 
 /// Shared search-budget types used across problem models (owner: core).
 pub use condor_core::{BudgetExhausted, BudgetWatch, SearchBudget};
+#[cfg(any(feature = "grid", feature = "road"))]
+pub use condor_core::{SearchOutcome, SearchPathCost, SearchVisitStats};
+#[cfg(feature = "road")]
+pub use condor_road::{
+    RoadDijkstra, RoadError, RoadGraph, RoadPath, RoadRequest, RoadStats, RoadTurn,
+};
 
 #[cfg(any(feature = "grid", feature = "navmesh"))]
 pub mod algorithms;
@@ -512,10 +531,7 @@ pub use preprocessed_grid::{
     PreprocessedGridMetadata, StaticPreparedGrid, StaticPreparedGridBuilder,
 };
 #[cfg(feature = "grid")]
-pub use search::{
-    GridSearchError, Pathfinder, SearchOutcome, SearchPathCost, SearchRequest, SearchResult,
-    SearchStats, SearchVisitStats,
-};
+pub use search::{GridSearchError, Pathfinder, SearchRequest, SearchResult, SearchStats};
 // SearchBudget / BudgetExhausted / BudgetWatch are re-exported unconditionally above.
 #[cfg(feature = "polygonal")]
 pub use shortest_path_map::{

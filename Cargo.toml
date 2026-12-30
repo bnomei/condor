@@ -4,7 +4,7 @@ version = "0.7.2"
 edition = "2024"
 autotests = false
 rust-version = "1.93"
-description = "Rust pathfinding library for grids, polygonal scenes, navmeshes, and replanning."
+description = "Rust pathfinding library for grids, lane-based road networks, polygonal scenes, navmeshes, and replanning."
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/bnomei/condor"
@@ -38,6 +38,7 @@ members = [
     "crates/geometry",
     "crates/grid",
     "crates/navmesh",
+    "crates/road",
     "dev/condor-bench",
     "dev/condor-harness",
     "tools/condor-lab",
@@ -57,6 +58,7 @@ condor-pathfinding-core = { path = "crates/core", version = "0.7.2" }
 condor-pathfinding-geometry = { path = "crates/geometry", version = "0.7.2" }
 condor-pathfinding-grid = { path = "crates/grid", version = "0.7.2" }
 condor-pathfinding-navmesh = { path = "crates/navmesh", version = "0.7.2" }
+condor-pathfinding-road = { path = "crates/road", version = "0.7.2" }
 serde_json = "1.0.157"
 toml = { version = "1", default-features = false, features = ["std", "serde", "parse"] }
 
@@ -66,9 +68,10 @@ bench = false
 
 [features]
 default = ["full"]
-full = ["grid", "polygonal", "navmesh", "polyanya"]
+full = ["grid", "road", "polygonal", "navmesh", "polyanya"]
 
 grid = ["dep:condor-pathfinding-grid"]
+road = ["dep:condor-pathfinding-road"]
 polygonal = [
     "dep:condor-pathfinding-geometry",
     "dep:serde",
@@ -89,10 +92,15 @@ condor-pathfinding-core = { workspace = true }
 condor-pathfinding-geometry = { workspace = true, optional = true }
 condor-pathfinding-grid = { workspace = true, optional = true }
 condor-pathfinding-navmesh = { workspace = true, optional = true }
+condor-pathfinding-road = { workspace = true, optional = true }
 serde = { version = "1.0", features = ["derive"], optional = true }
 serde_json = { workspace = true, optional = true }
 thiserror = { version = "2.0.18", optional = true }
 toml = { workspace = true, optional = true }
+
+[[example]]
+name = "road_turns"
+required-features = ["road"]
 
 [[example]]
 name = "grid_pathfinding"

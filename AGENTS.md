@@ -50,6 +50,7 @@ validation and public-contract policy.
 | Polygonal/continuous runtime | `crates/geometry/AGENTS.md` |
 | Grid, any-angle, preprocessing, replanning, MAPF runtime | `crates/grid/AGENTS.md` |
 | Navmesh runtime and optional Polyanya | `crates/navmesh/AGENTS.md` |
+| Directed road networks and lane-aware routing | `crates/road/AGENTS.md` |
 | Shared corpora, conformance, and opt-in oracles | `dev/condor-harness/AGENTS.md` |
 | Benchmarks, captures, reports, catalogs, local output | `dev/condor-bench/AGENTS.md` |
 | Shared Ratatui chrome (tones, keys, terminal) | `tools/condor-tui/AGENTS.md` |

@@ -38,8 +38,13 @@ jobs:
       - name: Build documentation
         run: RUSTDOCFLAGS="-D warnings" cargo doc --all-features --no-deps
 
+      - name: Test road search and the road-only facade
+        run: |
+          cargo test -p condor-pathfinding-road --lib --locked
+          just test-road-example
+
       - name: Compile benchmarks
         run: just bench-compile-all
 
-      - name: Verify grid and facade packages together
-        run: cargo package -p condor-pathfinding-grid -p condor-for-games
+      - name: Verify grid, road and facade packages together
+        run: cargo package -p condor-pathfinding-grid -p condor-pathfinding-road -p condor-for-games

@@ -14,6 +14,11 @@ fn solver_portfolio_maps_each_supported_use_case_to_one_current_pick() {
             SolverRecommendationStatus::UseNow,
         ),
         (
+            SolverUseCase::RoadRouting,
+            SolverSurface::RoadDijkstra,
+            SolverRecommendationStatus::UseNow,
+        ),
+        (
             SolverUseCase::DynamicGridReplanning,
             SolverSurface::DStarLite,
             SolverRecommendationStatus::UseNow,
