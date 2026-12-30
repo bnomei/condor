@@ -88,12 +88,14 @@ struct Route {
     next: u32,
 }
 
-/// The arrival function of the route with the same number, only needed while
-/// searching. Those of one window are chained from the latest expiry down.
+/// Search data for the route with the same number. Each window chains its
+/// undominated entries from latest expiry down, keeping all entries at start.
 #[derive(Clone, Copy)]
 struct Profile {
     latest: u32,
     floor: u32,
+    // Queued routes store the prior cover here. Only start routes need
+    // their distance for extraction; FIFO expansion supplies it then.
     moves: u32,
     then: u32,
 }
@@ -107,12 +109,14 @@ impl Profile {
 /// Appends a route to its window, unless one that expires no sooner already has
 /// no higher floor. FIFO by number of moves: every existing route uses at most
 /// this many, so that one dominates on the whole prefix and any extension.
+#[inline(always)]
 fn offer(
     routes: &mut Vec<Route>,
     profiles: &mut Vec<Profile>,
     longest: &mut u32,
     route: Route,
     mut new: Profile,
+    start: usize,
 ) -> Result<bool, DepartureError> {
     let mut above = NONE;
     new.then = *longest;
@@ -124,6 +128,41 @@ fn offer(
         }
         above = new.then;
         new.then = old.then;
+    }
+    insert(routes, profiles, longest, route, new, start, above)?;
+    Ok(true)
+}
+
+// Keep the common rejection path inline without duplicating insertion at
+// both the whole-shift and timed-window call sites.
+#[inline(never)]
+fn insert(
+    routes: &mut Vec<Route>,
+    profiles: &mut Vec<Profile>,
+    longest: &mut u32,
+    route: Route,
+    mut new: Profile,
+    start: usize,
+    above: u32,
+) -> Result<(), DepartureError> {
+    // The older route with no higher floor and latest expiry will cover
+    // every neighbor window closing before that expiry. Capture it now,
+    // before later insertions change this chain. Only start windows need
+    // every rival. Elsewhere this offer also subsumes all shorter-lived,
+    // higher-floor entries for future comparisons, not for work charges.
+    let mut i = new.then;
+    while let Some(old) = profiles.get(i as usize) {
+        if old.floor <= new.floor {
+            new.moves = old.latest;
+            if old.floor == new.floor {
+                i = old.then;
+            }
+            break;
+        }
+        i = old.then;
+    }
+    if route.cell as usize != start {
+        new.then = i;
     }
     if routes.len() == MAX_RECORDS {
         return Err(DepartureError::Budget);
@@ -141,7 +180,7 @@ fn offer(
     }
     profiles.push(new);
     routes.push(route);
-    Ok(true)
+    Ok(())
 }
 
 struct Band {
@@ -150,6 +189,30 @@ struct Band {
     floor: u32,
     moves: u32,
     route: u32,
+}
+
+enum Playback {
+    Walk(Box<[[u32; 2]]>),
+    Timed {
+        width: std::num::NonZeroUsize,
+        routes: Box<[Route]>,
+    },
+}
+
+impl Playback {
+    #[inline(never)]
+    fn compact_walk(band: &Band, routes: &[Route], width: u32) -> Result<Self, DepartureError> {
+        let mut walk = buffer(band.moves as usize + 1)?;
+        let mut next = band.route;
+        loop {
+            let route = routes[next as usize];
+            walk.push([route.cell % width, route.cell / width]);
+            if next == 0 {
+                return Ok(Self::Walk(walk.into_boxed_slice()));
+            }
+            next = route.next;
+        }
+    }
 }
 
 /// For each spawn `t` in `first..=last`, earliest arrival is `max(floor, t + moves)`.
@@ -172,9 +235,9 @@ pub struct DepartureRange {
 /// This owned snapshot never tracks edits. Rebuild after changing the grid,
 /// traffic, trip or horizon: even unchanged arrivals can hide an illegal path.
 pub struct DepartureWindows {
-    width: usize,
-    horizon: usize,
-    routes: Vec<Route>,
+    horizon: u32,
+    stride: Option<std::num::NonZeroU32>,
+    playback: Playback,
     bands: Vec<Band>,
 }
 
@@ -187,93 +250,180 @@ impl std::fmt::Debug for DepartureWindows {
     }
 }
 
+#[inline(always)]
+fn stay_end(points: &[Point], begin: usize) -> usize {
+    let p = points[begin];
+    let mut after = begin + 1;
+    while after < points.len() && points[after] == p {
+        after += 1;
+        if after - begin == 8 {
+            // Long holds make a quiet calendar: eight ticks a branch.
+            after += 8 * points[after..]
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .take_while(|hold| hold.iter().fold(0, |d, q| d | (q.x ^ p.x) | (q.y ^ p.y)) == 0)
+                .count();
+        }
+    }
+    after
+}
+
 impl Trip<'_> {
-    /// Fixed positions begin at zero, end at their own absorbing destination
-    /// by H and implicitly hold it. Identity strings have no physical role.
-    fn calendar(self) -> Result<(Vec<Row>, Vec<Free>), DepartureError> {
-        let count = self.grid.cell_count();
-        if self.horizon > MapfStarterPlanner::MAX_TIMESTEPS {
+    fn destination(self, points: &[Point], ticks: &mut usize) -> Result<Point, DepartureError> {
+        let Some(&dest) = points.last() else {
+            return Err(DepartureError::Invalid);
+        };
+        if points.len() > self.horizon + 1 {
             return Err(DepartureError::Horizon);
         }
-        if count > MAX_RECORDS || self.fixed.len() > MAX_RECORDS {
+        *ticks += points.len();
+        if *ticks > MAX_PROBES {
             return Err(DepartureError::Budget);
         }
-        if !self.grid.is_walkable(self.start) || !self.grid.is_walkable(self.goal) {
+        if !self.grid.is_walkable(points[0]) {
             return Err(DepartureError::Invalid);
         }
-        let mut rows = buffer(count + 1)?;
-        rows.resize(count + 1, Row::default());
+        Ok(dest)
+    }
+
+    /// Fixed positions begin at zero, end at their own absorbing destination
+    /// by H and implicitly hold it. Identity strings have no physical role.
+    /// `None` is a validated fleet with no free goal suffix.
+    fn calendar(
+        self,
+        rows: &mut [Row],
+        single: Option<&[Point]>,
+    ) -> Result<Option<Vec<Free>>, DepartureError> {
+        let count = self.grid.cell_count();
         let mut runs = Vec::new();
+        let mut holds = Vec::new();
+        let mut stays = 0;
         let mut ticks = 0;
         for path in self.fixed {
             let points = &path.positions;
-            let Some(&dest) = points.last() else {
-                return Err(DepartureError::Invalid);
-            };
-            if points.len() > self.horizon + 1 {
-                return Err(DepartureError::Horizon);
-            }
-            ticks += points.len();
-            if ticks > MAX_PROBES {
-                return Err(DepartureError::Budget);
-            }
-            if !self.grid.is_walkable(points[0]) {
-                return Err(DepartureError::Invalid);
-            }
+            let dest = self.destination(points, &mut ticks)?;
             let mut begin = 0;
             while begin < points.len() {
                 let p = points[begin];
                 let cell = self.grid.index_of(p).unwrap();
-                let mut after = begin + 1;
-                while after < points.len() && points[after] == p {
-                    after += 1;
-                    if after - begin == 8 {
-                        // Long holds make a quiet calendar: eight ticks a branch.
-                        after += 8 * points[after..]
-                            .as_chunks::<8>()
-                            .0
-                            .iter()
-                            .take_while(|hold| {
-                                hold.iter().fold(0, |d, q| d | (q.x ^ p.x) | (q.y ^ p.y)) == 0
-                            })
-                            .count();
-                    }
-                }
+                let after = stay_end(points, begin);
                 if let Some(&q) = points.get(after)
                     && (p == dest || !self.grid.is_walkable(q) || manhattan_distance(p, q) != 1)
                 {
                     return Err(DepartureError::Invalid);
                 }
-                if runs.len() == MAX_RECORDS {
+                if stays == MAX_RECORDS {
                     return Err(DepartureError::Budget);
                 }
-                runs.try_reserve(1)
-                    .map_err(|_| DepartureError::Allocation)?;
+                stays += 1;
                 rows[cell].first += 1;
-                runs.push(Run {
-                    cell: cell as u32,
-                    begin: begin as u32,
-                });
+                if single.is_none() {
+                    runs.try_reserve(1)
+                        .map_err(|_| DepartureError::Allocation)?;
+                    runs.push(Run {
+                        cell: cell as u32,
+                        begin: begin as u32,
+                    });
+                } else if after - begin >= 8 && (begin != 0 || after != points.len()) {
+                    // Skip the vector-scanned holds on the return pass. At
+                    // most one pair per stay, in place of the usual Run.
+                    holds
+                        .try_reserve(1)
+                        .map_err(|_| DepartureError::Allocation)?;
+                    holds.push((begin as u32, after as u32));
+                }
                 begin = after;
             }
         }
-        // One slot per run and one for the final free suffix of a used cell.
-        let mut total = 0;
-        for row in &mut rows {
-            let slots = row.first + u32::from(row.first > 0);
-            row.first = total;
-            row.summed = total;
-            total += slots;
-        }
+        let horizon = self.horizon as u32;
         let blank = Free {
             open: 0,
-            end: 0,
+            end: horizon,
             incoming: NONE,
             longest: NONE,
             count: 0,
             upto: 0,
         };
-        let horizon = self.horizon as u32;
+        if let Some(points) = single {
+            // A parked cell must have just one visit. No swap is possible.
+            // Each move closes a free interval at its destination and opens
+            // one at the source. Only the moving van's initial and final cells
+            // lack a leading or trailing interval respectively.
+            let initial = self.grid.index_of(points[0]).unwrap();
+            let parked = self.grid.index_of(*points.last().unwrap()).unwrap();
+            let goal = self.grid.index_of(self.goal).unwrap();
+            let blocked = self
+                .fixed
+                .iter()
+                .map(|path| &path.positions)
+                .filter(|p| p.first() == p.last())
+                .map(|p| self.grid.index_of(p[0]).unwrap());
+            for cell in blocked.clone() {
+                if rows[cell].first != 1 {
+                    return Err(DepartureError::Invalid);
+                }
+                rows[cell].summed = 1;
+            }
+            if parked == goal || rows[goal].summed != 0 {
+                return Ok(None);
+            }
+            let mut total = 0;
+            for (cell, row) in rows.iter_mut().enumerate() {
+                let visits = row.first;
+                row.first = total;
+                row.seen = if visits == 0 {
+                    NONE
+                } else {
+                    let arrivals = visits - u32::from(cell == initial) - row.summed;
+                    row.summed = 0;
+                    total += arrivals + u32::from(cell != parked);
+                    arrivals
+                };
+            }
+            let mut free = buffer(total as usize)?;
+            free.resize(total as usize, blank);
+            for cell in blocked {
+                let w = &mut free[rows[cell].first as usize];
+                w.open = NONE;
+                w.end = NONE - 1;
+            }
+            let mut to = parked;
+            let mut i = points.len();
+            let mut skip = holds.pop().unwrap_or_default();
+            loop {
+                if i == skip.1 as usize {
+                    i = skip.0 as usize;
+                    skip = holds.pop().unwrap_or_default();
+                } else {
+                    i -= 1;
+                }
+                if i == 0 {
+                    break;
+                }
+                let from = self.grid.index_of(points[i - 1]).unwrap();
+                if from == to {
+                    continue;
+                }
+                let source = rows[from];
+                free[(source.first + source.seen) as usize].open = i as u32;
+                let dest = &mut rows[to];
+                dest.seen -= 1;
+                let gap = &mut free[(dest.first + dest.seen) as usize];
+                gap.end = i as u32 - 1;
+                gap.incoming = from as u32;
+                to = from;
+            }
+            return Ok(Some(free));
+        }
+        // One slot per run and one for the final free suffix of a used cell.
+        let mut total = 0;
+        for row in rows.iter_mut() {
+            let slots = row.first + u32::from(row.first > 0);
+            row.first = total;
+            row.summed = total;
+            total += slots;
+        }
         let mut free = buffer(total as usize)?;
         free.resize(total as usize, blank);
         let mut from = NONE;
@@ -354,21 +504,160 @@ impl Trip<'_> {
         }
         rows[count].first = write as u32;
         free.truncate(write);
-        Ok((rows, free))
+        Ok(Some(free))
+    }
+
+    // With no changes of occupancy, the first reverse FIFO visit at distance d
+    // has floor d and expiry H-d. It dominates every later offer, ties included.
+    fn stationary(
+        self,
+        start: usize,
+        goal: usize,
+        book: &mut DepartureWindows,
+    ) -> Result<(), DepartureError> {
+        // One route per cell, at most four neighbors charged twice, one band.
+        const { assert!(8 * MAX_RECORDS + 2 <= MAX_PROBES) };
+        let (a, b) = (self.start, self.goal);
+        let mut moves = manhattan_distance(a, b);
+        let count = self.grid.cell_count();
+        let mut parent = Vec::new();
+        if !self.fixed.is_empty() {
+            parent = buffer(count)?;
+            parent.resize(count, NONE);
+        }
+        let mut ticks = 0;
+        let mut conflict = false;
+        for path in self.fixed {
+            let point = self.destination(&path.positions, &mut ticks)?;
+            if stay_end(&path.positions, 0) != path.positions.len() {
+                return Err(DepartureError::Invalid);
+            }
+            let cell = self.grid.index_of(point).unwrap();
+            conflict |= parent[cell] != NONE;
+            parent[cell] = cell as u32;
+        }
+        // As in the calendar, a later path error precedes a fleet conflict.
+        if conflict {
+            return Err(DepartureError::Invalid);
+        }
+        if moves > self.horizon
+            || (!parent.is_empty() && (parent[start] != NONE || parent[goal] != NONE))
+        {
+            return Ok(());
+        }
+        // Reverse FIFO prefers horizontal steps. Removing cells off its first
+        // shortest walk cannot introduce an earlier winner.
+        let clear = |p| {
+            self.grid.is_walkable(p)
+                && (parent.is_empty() || parent[self.grid.index_of(p).unwrap()] == NONE)
+        };
+        let mut walk;
+        if (parent.is_empty() && self.grid.is_all_open())
+            || ((a.y.min(b.y)..=a.y.max(b.y)).all(|y| clear(Point::new(a.x, y)))
+                && (a.x.min(b.x)..=a.x.max(b.x)).all(|x| clear(Point::new(x, b.y))))
+        {
+            walk = buffer(moves + 1)?;
+            walk.extend((0..a.y.abs_diff(b.y)).map(|i| {
+                let y = if a.y < b.y { a.y + i } else { a.y - i };
+                [a.x as u32, y as u32]
+            }));
+            walk.extend((0..=a.x.abs_diff(b.x)).map(|i| {
+                let x = if a.x < b.x { a.x + i } else { a.x - i };
+                [x as u32, b.y as u32]
+            }));
+        } else {
+            if parent.is_empty() {
+                parent = buffer(count)?;
+                parent.resize(count, NONE);
+            }
+            let mut queue = buffer(count)?;
+            queue.push(goal as u32);
+            parent[goal] = goal as u32;
+            let mut first = 0;
+            moves = 0;
+            while parent[start] == NONE {
+                let end = queue.len();
+                if first == end || moves == self.horizon {
+                    return Ok(());
+                }
+                moves += 1;
+                for i in first..end {
+                    let cell = queue[i];
+                    let point = self.grid.point_from_index(cell as usize);
+                    self.grid.for_each_neighbor4(point, |_, neighbor| {
+                        if parent[neighbor] == NONE {
+                            parent[neighbor] = cell;
+                            queue.push(neighbor as u32);
+                        }
+                    });
+                    if parent[start] != NONE {
+                        break;
+                    }
+                }
+                first = end;
+            }
+            drop(queue);
+            walk = buffer(moves + 1)?;
+            let mut cell = start;
+            loop {
+                let p = self.grid.point_from_index(cell);
+                walk.push([p.x as u32, p.y as u32]);
+                if cell == goal {
+                    break;
+                }
+                cell = parent[cell] as usize;
+            }
+        }
+        drop(parent);
+        book.playback = Playback::Walk(walk.into_boxed_slice());
+        book.bands = buffer(1)?;
+        book.bands.push(Band {
+            first: 0,
+            last: (self.horizon - moves) as u32,
+            floor: moves as u32,
+            moves: moves as u32,
+            route: 0,
+        });
+        Ok(())
     }
 
     fn prepare(self) -> Result<DepartureWindows, DepartureError> {
-        let (mut rows, mut free) = self.calendar()?;
+        if self.horizon > MapfStarterPlanner::MAX_TIMESTEPS {
+            return Err(DepartureError::Horizon);
+        }
+        if self.grid.cell_count() > MAX_RECORDS || self.fixed.len() > MAX_RECORDS {
+            return Err(DepartureError::Budget);
+        }
+        if !self.grid.is_walkable(self.start) || !self.grid.is_walkable(self.goal) {
+            return Err(DepartureError::Invalid);
+        }
         let goal = self.grid.index_of(self.goal).unwrap();
         let start = self.grid.index_of(self.start).unwrap();
-        let span =
-            |rows: &[Row], cell: usize| rows[cell].first as usize..rows[cell + 1].first as usize;
         let mut result = DepartureWindows {
-            width: self.grid.width(),
-            horizon: self.horizon,
-            routes: Vec::new(),
+            horizon: self.horizon as u32,
+            stride: None,
+            playback: Playback::Walk(Box::default()),
             bands: Vec::new(),
         };
+        // In a valid absorbing track, equal endpoints imply no movement.
+        // Both paths below still check every position in input order.
+        let mut moving = self
+            .fixed
+            .iter()
+            .map(|path| path.positions.as_slice())
+            .filter(|p| p.len() > 1 && p.first() != p.last());
+        let Some(first) = moving.next() else {
+            self.stationary(start, goal, &mut result)?;
+            return Ok(result);
+        };
+        let single = moving.next().is_none().then_some(first);
+        let mut rows = buffer(self.grid.cell_count() + 1)?;
+        rows.resize(self.grid.cell_count() + 1, Row::default());
+        let Some(mut free) = self.calendar(&mut rows, single)? else {
+            return Ok(result);
+        };
+        let span =
+            |rows: &[Row], cell: usize| rows[cell].first as usize..rows[cell + 1].first as usize;
         let horizon = self.horizon as u32;
         // The only legal first visit to the goal is in its final free suffix.
         let open = match free[span(&rows, goal)].last_mut() {
@@ -382,8 +671,7 @@ impl Trip<'_> {
                 0
             }
         };
-        result.routes = buffer(free.len().max(16))?;
-        let routes = &mut result.routes;
+        let mut routes = buffer(free.len().max(16))?;
         routes.push(Route {
             cell: goal as u32,
             open,
@@ -400,27 +688,23 @@ impl Trip<'_> {
         let mut probes = 0;
         let (mut at, mut near, mut degree) = (NONE, [0; 4], 0);
         let mut next = 0;
+        let (mut layer_end, mut moves) = (1, 1);
         while next < routes.len() && start != goal {
+            if next == layer_end {
+                layer_end = routes.len();
+                moves += 1;
+            }
             let suffix = routes[next];
             let Profile {
                 latest: expiry,
                 floor,
-                moves,
-                then: mut i,
+                moves: cover,
+                ..
             } = profiles[next];
-            let moves = moves + 1;
-            let parent = routes[suffix.next as usize];
-            // An older route of this window has no more moves and has already
-            // been expanded. If its floor is no higher either, it left a
-            // dominating route in every window closing before it expires.
-            let mut cover = 0;
-            while let Some(old) = profiles.get(i as usize) {
-                if (i as usize) < next && old.floor <= floor {
-                    cover = old.latest;
-                    break;
-                }
-                i = old.then;
+            if suffix.cell as usize == start {
+                profiles[next].moves = moves - 1;
             }
+            let parent = routes[suffix.next as usize];
             // Routes of one cell often follow each other.
             if suffix.cell != at {
                 at = suffix.cell;
@@ -454,10 +738,11 @@ impl Trip<'_> {
                         let new = Profile {
                             latest: expiry - 1,
                             floor: floor.max(moves),
-                            moves,
+                            moves: 0,
                             then: NONE,
                         };
-                        *summed += u32::from(offer(routes, &mut profiles, seen, route, new)?);
+                        *summed +=
+                            u32::from(offer(&mut routes, &mut profiles, seen, route, new, start)?);
                     }
                     continue;
                 }
@@ -522,10 +807,17 @@ impl Trip<'_> {
                     let new = Profile {
                         latest: w.end.min(expiry - 1),
                         floor: floor.max(w.open + moves),
-                        moves,
+                        moves: 0,
                         then: NONE,
                     };
-                    if offer(routes, &mut profiles, &mut w.longest, route, new)? {
+                    if offer(
+                        &mut routes,
+                        &mut profiles,
+                        &mut w.longest,
+                        route,
+                        new,
+                        start,
+                    )? {
                         w.count += 1;
                         *summed = (*summed).min(first as u32 - 1);
                     }
@@ -563,35 +855,41 @@ impl Trip<'_> {
                 if probes > MAX_PROBES {
                     return Err(DepartureError::Budget);
                 }
-                // Routes feasible at `last`. An older one never has more
-                // moves and wins ties, so with no higher floor it always
-                // replaces a newer one, both as winner and as rival.
-                while let Some(&Profile {
-                    latest,
-                    floor,
-                    then,
-                    ..
-                }) = profiles.get(later as usize)
-                    && latest >= last
-                {
-                    let i = later;
-                    later = then;
-                    if rivals
-                        .iter()
-                        .any(|&j| j < i && profiles[j as usize].floor <= floor)
+                let route = if w.count == 1 {
+                    // The sole route wins the entire feasible prefix.
+                    later = NONE;
+                    w.longest
+                } else {
+                    // Routes feasible at `last`. An older one never has more
+                    // moves and wins ties, so with no higher floor it always
+                    // replaces a newer one, both as winner and as rival.
+                    while let Some(&Profile {
+                        latest,
+                        floor,
+                        then,
+                        ..
+                    }) = profiles.get(later as usize)
+                        && latest >= last
                     {
-                        continue;
+                        let i = later;
+                        later = then;
+                        if rivals
+                            .iter()
+                            .any(|&j| j < i && profiles[j as usize].floor <= floor)
+                        {
+                            continue;
+                        }
+                        rivals.retain(|&j| j < i || profiles[j as usize].floor < floor);
+                        rivals
+                            .try_reserve(1)
+                            .map_err(|_| DepartureError::Allocation)?;
+                        rivals.push(i);
                     }
-                    rivals.retain(|&j| j < i || profiles[j as usize].floor < floor);
-                    rivals
-                        .try_reserve(1)
-                        .map_err(|_| DepartureError::Allocation)?;
-                    rivals.push(i);
-                }
-                let route = *rivals
-                    .iter()
-                    .min_by_key(|&&i| (profiles[i as usize].arrival(last), i))
-                    .unwrap();
+                    *rivals
+                        .iter()
+                        .min_by_key(|&&i| (profiles[i as usize].arrival(last), i))
+                        .unwrap()
+                };
                 let best = profiles[route as usize];
                 let mut first = w.open;
                 // To beat max(f,t+d), beat f OR beat t+d. The latter can only
@@ -631,15 +929,40 @@ impl Trip<'_> {
                 last = first - 1;
             }
         }
+        if result.bands.is_empty() {
+            return Ok(result);
+        }
         result.bands.reverse();
+        if let [a, b, _, ..] = result.bands.as_slice() {
+            let step = b.first - a.first;
+            if result
+                .bands
+                .windows(2)
+                .all(|w| w[1].first - w[0].first == step)
+            {
+                result.stride = std::num::NonZeroU32::new(step);
+            }
+        }
         // A fragmented calendar can reserve far more slots than we use.
         // Release scratch before compacting, without an infallible reallocation.
         drop((rows, free, profiles, rivals));
         if routes.capacity() > routes.len() {
+            // If the first spawn never waits, neither can a later one on
+            // this route. Cache just its walk in place of the compact copy.
+            if let [band] = result.bands.as_slice()
+                && band.floor <= band.first + band.moves
+            {
+                result.playback = Playback::compact_walk(band, &routes, self.grid.width() as u32)?;
+                return Ok(result);
+            }
             let mut compact = buffer(routes.len())?;
-            compact.extend_from_slice(routes);
-            *routes = compact;
+            compact.extend_from_slice(&routes);
+            routes = compact;
         }
+        result.playback = Playback::Timed {
+            width: std::num::NonZeroUsize::new(self.grid.width()).unwrap(),
+            routes: routes.into_boxed_slice(),
+        };
         Ok(result)
     }
 }
@@ -691,16 +1014,38 @@ impl DepartureWindows {
     }
 
     /// The route to take at this spawn and when it arrives.
+    #[inline(always)]
     fn quote(&self, spawn: usize) -> Result<Option<(u32, usize)>, DepartureError> {
-        if spawn > self.horizon {
+        if spawn > self.horizon as usize {
             return Err(DepartureError::Horizon);
         }
-        let i = self.bands.partition_point(|b| (b.last as usize) < spawn);
-        Ok(self
-            .bands
-            .get(i)
-            .filter(|b| b.first as usize <= spawn)
-            .map(|b| (b.route, (spawn + b.moves as usize).max(b.floor as usize))))
+        let b = match self.bands.as_slice() {
+            [] => return Ok(None),
+            [a] => a,
+            [a, b] => {
+                if spawn <= a.last as usize {
+                    a
+                } else {
+                    b
+                }
+            }
+            [a, ..] => match self.stride {
+                Some(step) => {
+                    // The last band can extend past a full period.
+                    let offset = (spawn as u32).saturating_sub(a.first);
+                    &self.bands[((offset / step) as usize).min(self.bands.len() - 1)]
+                }
+                None => {
+                    let i = self.bands.partition_point(|b| (b.last as usize) < spawn);
+                    let Some(b) = self.bands.get(i) else {
+                        return Ok(None);
+                    };
+                    b
+                }
+            },
+        };
+        Ok((b.first as usize <= spawn && spawn <= b.last as usize)
+            .then_some((b.route, (spawn + b.moves as usize).max(b.floor as usize))))
     }
 
     /// Earliest absolute arrival tick or `Ok(None)` if this spawn is impossible.
@@ -720,13 +1065,24 @@ impl DepartureWindows {
             return Ok(None);
         };
         let mut path = buffer(arrival - spawn + 1)?;
+        let (width, routes) = match &self.playback {
+            Playback::Walk(steps) => {
+                path.extend(
+                    steps
+                        .iter()
+                        .map(|&[x, y]| Point::new(x as usize, y as usize)),
+                );
+                return Ok(Some(path));
+            }
+            Playback::Timed { width, routes } => (width.get(), routes),
+        };
         let mut p = Point::new(0, 0);
         loop {
-            let r = self.routes[next as usize];
+            let r = routes[next as usize];
             if r.open as usize > spawn + path.len() {
                 path.resize(r.open as usize - spawn, p);
             }
-            p = Point::new(r.cell as usize % self.width, r.cell as usize / self.width);
+            p = Point::new(r.cell as usize % width, r.cell as usize / width);
             path.push(p);
             if next == 0 {
                 return Ok(Some(path));
@@ -744,6 +1100,43 @@ mod tests {
         book.ranges()
             .map(|r| (r.first, r.last, r.floor, r.moves))
             .collect()
+    }
+
+    #[test]
+    fn stationary_ties_follow_reverse_neighbor_order() {
+        let grid = Grid::new(4, 3).unwrap();
+        let p = |i| grid.point_from_index(i);
+        let route = |fixed: &[MapfAgentPath]| {
+            let book = DepartureWindows::prepare(&grid, fixed, p(11), p(0), 5).unwrap();
+            assert_eq!(book.path(1), Ok(None));
+            book.path(0).unwrap().unwrap()
+        };
+        assert_eq!(route(&[]), [11, 7, 3, 2, 1, 0].map(p));
+        let parked = MapfAgentPath::new("parked", vec![p(2); 4]);
+        assert_eq!(route(&[parked]), [11, 7, 6, 5, 1, 0].map(p));
+    }
+
+    #[test]
+    fn a_long_hold_can_precede_a_return_and_a_conflict() {
+        let grid = Grid::new(5, 1).unwrap();
+        let p = |x| Point::new(x, 0);
+        let mut visits = vec![p(2)];
+        visits.extend([p(1); 8]);
+        visits.extend([p(2), p(1), p(2), p(3)]);
+        let mut fixed = [
+            MapfAgentPath::new("van", visits),
+            MapfAgentPath::new("parked", vec![p(4)]),
+        ];
+        let book = DepartureWindows::prepare(&grid, &fixed, p(0), p(1), 16).unwrap();
+        assert_eq!(ranges(&book), [(0, 15, 11, 1)]);
+        assert_eq!(book.path(8), Ok(Some(vec![p(0), p(0), p(0), p(1)])));
+
+        // The van parks on our goal, but its earlier collision still matters.
+        fixed[1].positions[0] = p(1);
+        assert_eq!(
+            DepartureWindows::prepare(&grid, &fixed, p(0), p(3), 16).unwrap_err(),
+            DepartureError::Invalid
+        );
     }
 
     #[test]
