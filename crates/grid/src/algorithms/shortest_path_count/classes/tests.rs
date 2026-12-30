@@ -371,27 +371,35 @@ fn oversized_counts_still_give_back_forbidden_turns() {
 
 #[test]
 fn varied_tolls_match_an_independent_search() {
-    let mut grid = Grid::new(16, 16).unwrap();
-    for i in 0..256 {
-        let toll = [1, 2, 3, 70, 141, 1000][i * i % 251 % 6];
-        grid.set_traversal_cost(grid.point_from_index(i), toll)
-            .unwrap();
-    }
-    let goal = Point::new(9, 5);
-    for choices in widths(&grid, goal) {
-        for start in open_cells(&grid) {
-            let raw = ShortestPathCount
-                .count(&grid, SearchRequest::new(start, goal))
+    // Wrap the price ring, then cross the boundary to the radix queue.
+    let slots = usize::BITS as usize;
+    for tolls in [
+        [1, 2, 3, 7, 11, slots - 1],
+        [1, 2, 3, 7, 11, slots],
+        [1, 2, 3, 70, 141, 1000],
+    ] {
+        let mut grid = Grid::new(16, 16).unwrap();
+        for i in 0..256 {
+            let toll = tolls[i * i % 251 % 6];
+            grid.set_traversal_cost(grid.point_from_index(i), toll)
                 .unwrap();
-            let summary = choices.count(start).unwrap().unwrap();
-            assert_eq!(summary.cost, raw.path().unwrap().cost);
-            assert!((1..=raw.path().unwrap().paths).contains(&summary.classes));
-            let route = choices.select(start, summary.classes - 1).unwrap().unwrap();
-            assert!(grid.path_is_walkable(route.steps()));
-            let paid = route.steps()[1..]
-                .iter()
-                .map(|&p| grid.traversal_cost(p).unwrap());
-            assert_eq!(paid.sum::<usize>(), summary.cost);
+        }
+        let goal = Point::new(9, 5);
+        for choices in widths(&grid, goal) {
+            for start in open_cells(&grid) {
+                let raw = ShortestPathCount
+                    .count(&grid, SearchRequest::new(start, goal))
+                    .unwrap();
+                let summary = choices.count(start).unwrap().unwrap();
+                assert_eq!(summary.cost, raw.path().unwrap().cost);
+                assert!((1..=raw.path().unwrap().paths).contains(&summary.classes));
+                let route = choices.select(start, summary.classes - 1).unwrap().unwrap();
+                assert!(grid.path_is_walkable(route.steps()));
+                let paid = route.steps()[1..]
+                    .iter()
+                    .map(|&p| grid.traversal_cost(p).unwrap());
+                assert_eq!(paid.sum::<usize>(), summary.cost);
+            }
         }
     }
 }

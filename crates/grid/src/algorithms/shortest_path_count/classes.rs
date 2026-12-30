@@ -159,14 +159,15 @@ struct Index<'a, W> {
 /// Bucket `b` holds prices whose highest bit differing from `floor` is `b - 1`.
 struct Queue {
     // One past the first cell of each bucket; zero is an empty bucket.
-    heads: [u64; 65],
+    heads: [u64; usize::BITS as usize + 1],
     floor: u64,
 }
 
 impl Queue {
     /// Returns the link to store in the count of cell `i`.
     fn push(&mut self, price: u64, i: usize) -> u64 {
-        let bucket = u64::BITS - (price ^ self.floor).leading_zeros();
+        // Only prices that fit a Path reach the queue, even with wide labels.
+        let bucket = usize::BITS - ((price ^ self.floor) as usize).leading_zeros();
         std::mem::replace(&mut self.heads[bucket as usize], i as u64 + 1)
     }
 
@@ -187,9 +188,11 @@ impl Queue {
 
     /// Moves the lowest filled bucket down to a floor at its lowest price.
     fn refill<W: Word>(&mut self, labels: &mut [(W, W)]) -> Option<()> {
-        let first = std::mem::take(self.heads.iter_mut().find(|head| **head != 0)?);
-        let (mut lowest, mut highest) = (u64::MAX, 0);
-        let mut next = first;
+        let first = std::mem::take(self.heads[2..].iter_mut().find(|head| **head != 0)?);
+        let (price, link) = labels[first as usize - 1];
+        let mut lowest = price.into();
+        let mut highest = lowest;
+        let mut next = link.into();
         while next != 0 {
             let (price, link) = labels[next as usize - 1];
             lowest = lowest.min(price.into());
@@ -223,13 +226,50 @@ impl<'a, W: Word> Index<'a, W> {
         };
         let root = grid.index_of(goal).unwrap();
         let price = grid.traversal_costs()[root] as u64;
-        let mut queue = Queue {
-            heads: [0; _],
-            floor: 0,
-        };
-        out.labels[root] = (W::new(price), W::new(queue.push(price, root)));
-        while let Some(i) = queue.pop(&mut out.labels) {
-            out.settle(i, &mut queue)?;
+        out.labels[root].0 = W::new(price);
+        if grid.is_unit_cost() {
+            // Every new label belongs to the next level.
+            let mut next = root as u64 + 1;
+            while next != 0 {
+                let mut head = std::mem::take(&mut next);
+                while head != 0 {
+                    let i = head as usize - 1;
+                    head = out.state(i);
+                    out.settle::<true>(i, |_, j| std::mem::replace(&mut next, j as u64 + 1))?;
+                }
+            }
+        } else if grid.max_assigned_cost() < usize::BITS as usize {
+            // All pending prices are within one maximum toll of the current
+            // price. None can alias this slot before we finish its level.
+            const SLOTS: usize = usize::BITS as usize;
+            let mut heads = [0; SLOTS];
+            let mut slot = price as usize;
+            heads[slot] = root as u64 + 1;
+            let mut pending = 1_usize << slot;
+            while pending != 0 {
+                let delta = pending.rotate_right(slot as u32).trailing_zeros();
+                slot = (slot + delta as usize) % SLOTS;
+                pending &= !(1 << slot);
+                let mut head = std::mem::take(&mut heads[slot]);
+                while head != 0 {
+                    let i = head as usize - 1;
+                    head = out.state(i);
+                    out.settle::<false>(i, |price, j| {
+                        let bucket = price as usize % SLOTS;
+                        pending |= 1 << bucket;
+                        std::mem::replace(&mut heads[bucket], j as u64 + 1)
+                    })?;
+                }
+            }
+        } else {
+            let mut queue = Queue {
+                heads: [0; _],
+                floor: 0,
+            };
+            queue.push(price, root);
+            while let Some(i) = queue.pop(&mut out.labels) {
+                out.settle::<false>(i, |price, j| queue.push(price, j))?;
+            }
         }
         Ok(out)
     }
@@ -248,21 +288,26 @@ impl<'a, W: Word> Index<'a, W> {
 
     // Every neighbour is entered at this cell's price, so taking cells in
     // price order makes each first label final and queues each cell once.
-    fn settle(&mut self, i: usize, queue: &mut Queue) -> Result<(), RouteClassError> {
+    fn settle<const UNIT: bool>(
+        &mut self,
+        i: usize,
+        mut push: impl FnMut(u64, usize) -> u64,
+    ) -> Result<(), RouteClassError> {
         let price = self.price(i);
-        let cost = price - self.toll(i);
+        let cost = price - if UNIT { 1 } else { self.toll(i) };
         let near = self.around(i);
         // Spelled out: as a loop, this hot path is not reliably unrolled.
-        let tight = self.visit(near[0], price, cost, queue)
-            | self.visit(near[1], price, cost, queue) << 1
-            | self.visit(near[2], price, cost, queue) << 2
-            | self.visit(near[3], price, cost, queue) << 3;
-        self.labels[i].1 = W::new(self.finish(i, near, cost, tight)?);
+        let tight = self.visit::<UNIT>(near[0], price, cost, &mut push)
+            | self.visit::<UNIT>(near[1], price, cost, &mut push) << 1
+            | self.visit::<UNIT>(near[2], price, cost, &mut push) << 2
+            | self.visit::<UNIT>(near[3], price, cost, &mut push) << 3;
+        self.labels[i].1 = W::new(self.finish::<UNIT>(i, near, cost, tight)?);
         Ok(())
     }
 
     /// Count and flags of a cell whose cheapest exits have settled.
-    fn finish(
+    #[inline(always)]
+    fn finish<const UNIT: bool>(
         &mut self,
         i: usize,
         near: [usize; 4],
@@ -291,7 +336,12 @@ impl<'a, W: Word> Index<'a, W> {
             let (to, other) = (near[k], near[(k + 1) & 3]);
             let (first, second) = (self.state(to) >> 8, self.state(other) >> 8);
             if first + second < W::LARGE {
-                let far = self.swap(i, near, cost, tight, k);
+                let far = if UNIT {
+                    let diagonal = to + other - i;
+                    (self.price(diagonal) == cost - 1).then_some(diagonal)
+                } else {
+                    self.swap(i, near, cost, tight, k)
+                };
                 let forbidden = far.map_or(0, |far| self.state(far) >> 8);
                 let steps = tight ^ u64::from(first == forbidden) << k;
                 let swaps = u64::from(far.is_some()) << (k + 4);
@@ -333,17 +383,28 @@ impl<'a, W: Word> Index<'a, W> {
 
     /// Labels a new neighbour; returns one if it lies on a cheapest route.
     #[inline(always)]
-    fn visit(&mut self, n: usize, price: u64, cost: u64, queue: &mut Queue) -> u64 {
+    fn visit<const UNIT: bool>(
+        &mut self,
+        n: usize,
+        price: u64,
+        cost: u64,
+        push: &mut impl FnMut(u64, usize) -> u64,
+    ) -> u64 {
         let Some(label) = self.labels.get_mut(n) else {
             return 0;
         };
         let entered = label.0.into();
-        if entered == 0
-            && let Some(toll) = self.grid.traversal_cost_at_index(n)
-            // A wide label can hold prices that a 32-bit Path cannot return.
-            && let Some(next) = (price as usize).checked_add(toll)
-        {
-            *label = (W::new(next as u64), W::new(queue.push(next as u64, n)));
+        if entered == 0 && self.grid.cells()[n] == crate::Cell::Open {
+            let next = if UNIT {
+                price + 1
+            } else {
+                let Some(next) = (price as usize).checked_add(self.grid.traversal_costs()[n])
+                else {
+                    return 0;
+                };
+                next as u64
+            };
+            *label = (W::new(next), W::new(push(next, n)));
         }
         u64::from(entered == cost)
     }

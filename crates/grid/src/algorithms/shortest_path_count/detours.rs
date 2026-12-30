@@ -299,6 +299,40 @@ impl Labels {
             let (shortest, laters) = self.counts.split_at_mut(self.cells);
             let ways = shortest[at - base];
             let mut total = laters[at - base];
+            // With one farther neighbor per axis, each receives the other's
+            // contribution. No need to scan all directions twice.
+            let exits = tag >> 4;
+            if matches!(exits, 0b0101 | 0b0110 | 0b1001 | 0b1010) {
+                let x = if tag & LEFT != 0 { at - 1 } else { at + 1 };
+                let y = if tag & (LEFT << 2) != 0 {
+                    at - self.stride
+                } else {
+                    at + self.stride
+                };
+                if (tags[x] | tags[y]) & SHORTEST_CARRY != 0 {
+                    self.delay_clipped(at);
+                    continue;
+                }
+                for (to, other) in [(x, y), (y, x)] {
+                    let (add, carry) = total.overflowing_add(shortest[other - base] - ways);
+                    let (sum, over) = laters[to - base].overflowing_add(add);
+                    laters[to - base] = sum;
+                    if carry || over {
+                        tags[to] |= LATER_CARRY;
+                    }
+                }
+                continue;
+            }
+            if exits.is_power_of_two() {
+                // The only farther step would turn back to the recipient.
+                let to = around[exits.trailing_zeros() as usize];
+                let (sum, over) = laters[to - base].overflowing_add(total);
+                laters[to - base] = sum;
+                if over {
+                    tags[to] |= LATER_CARRY;
+                }
+                continue;
+            }
             let mut carry = false;
             for (i, to) in around.into_iter().enumerate() {
                 if tag & LEFT << i != 0 {
@@ -387,6 +421,28 @@ impl Labels {
     }
 }
 
+// A monotone walk proves the Manhattan bound tight. Getting stuck proves
+// nothing: use the usual window and grow it if necessary.
+fn monotone(grid: &Grid, mut at: Point, goal: Point) -> bool {
+    while at != goal {
+        if at.x != goal.x {
+            let next = Point::new(if at.x < goal.x { at.x + 1 } else { at.x - 1 }, at.y);
+            if grid.is_walkable(next) {
+                at = next;
+                continue;
+            }
+        }
+        if at.y == goal.y {
+            return false;
+        }
+        at.y = if at.y < goal.y { at.y + 1 } else { at.y - 1 };
+        if !grid.is_walkable(at) {
+            return false;
+        }
+    }
+    true
+}
+
 impl<'g> TwoStepDetours<'g> {
     /// Validate the endpoints, then require unit costs on all open cells.
     /// `Ok(None)` means disconnected. Connected endpoints can have zero
@@ -408,7 +464,7 @@ impl<'g> TwoStepDetours<'g> {
         // rectangle between its ends. Guess r, and label again if it was low.
         let nearest = start.x.abs_diff(goal.x) + start.y.abs_diff(goal.y);
         let last = Point::new(grid.width() - 1, grid.height() - 1);
-        let mut margin = if grid.is_all_open() {
+        let mut margin = if grid.is_all_open() || monotone(grid, start, goal) {
             1
         } else {
             2 + nearest / 8
@@ -481,8 +537,18 @@ impl<'g> TwoStepDetours<'g> {
         }
     }
 
-    /// Visit nonempty next-move blocks in rank order, taking the first match.
-    fn advance(&self, cursor: Cursor, mut take: impl FnMut(Point, Sum) -> bool) -> Option<Cursor> {
+    /// Count completions of an already checked next move, only when needed.
+    fn block(&self, cursor: Cursor, next: Cursor) -> Sum {
+        match (cursor.spare, next.spare) {
+            (true, true) => self.pending(next.here, cursor.here),
+            (true, false) => self.labels.away(cursor.here, next.here),
+            (false, _) => self.labels.shortest(next.here),
+        }
+    }
+
+    /// Visit structurally legal next moves in rank order, taking the first match.
+    /// A move may have no completions; the caller counts or validates its suffix.
+    fn advance(&self, cursor: Cursor, mut take: impl FnMut(Cursor) -> bool) -> Option<Cursor> {
         let Cursor {
             previous,
             here,
@@ -498,24 +564,20 @@ impl<'g> TwoStepDetours<'g> {
             if next == previous || !closer && (!spare || away & LEFT << i == 0) {
                 continue;
             }
-            let count = match (spare, closer) {
-                (true, true) => self.pending(next, here),
-                (true, false) => self.labels.away(here, next),
-                (false, _) => self.labels.shortest(next),
-            };
             let point = match i {
                 0 => Point::new(x - 1, y),
                 1 => Point::new(x + 1, y),
                 2 => Point::new(x, y - 1),
                 _ => Point::new(x, y + 1),
             };
-            if (count.carry || count.value != 0) && take(point, count) {
-                return Some(Cursor {
-                    previous: here,
-                    here: next,
-                    point,
-                    spare: spare && closer,
-                });
+            let next = Cursor {
+                previous: here,
+                here: next,
+                point,
+                spare: spare && closer,
+            };
+            if take(next) {
+                return Some(next);
             }
         }
         None
@@ -524,8 +586,11 @@ impl<'g> TwoStepDetours<'g> {
     /// Absent or capped ranks return `Ok(None)` without allocating. If reserving
     /// the output fails, the caller can retry on this same index.
     pub fn select(&self, rank: u64) -> Result<Option<Path>, std::collections::TryReserveError> {
+        if self.cap.is_some_and(|cap| rank >= cap) {
+            return Ok(None);
+        }
         let total = self.pending(self.start, self.start);
-        if self.cap.is_some_and(|cap| rank >= cap) || !total.carry && rank >= total.value {
+        if !total.carry && rank >= total.value {
             return Ok(None);
         }
         let mut remaining = rank;
@@ -534,9 +599,10 @@ impl<'g> TwoStepDetours<'g> {
         steps.try_reserve_exact(self.optimum + 3)?;
         steps.push(self.from);
         while cursor.here != self.goal {
-            let Some(next) = self.advance(cursor, |point, size| {
+            let Some(next) = self.advance(cursor, |next| {
+                let size = self.block(cursor, next);
                 if size.carry || remaining < size.value {
-                    steps.push(point);
+                    steps.push(next.point);
                     true
                 } else {
                     // A skipped block is necessarily exact.
@@ -560,11 +626,11 @@ impl<'g> TwoStepDetours<'g> {
         let mut rank = Sum::ZERO;
         let mut cursor = self.begin();
         for &wanted in &steps[1..] {
-            let Some(next) = self.advance(cursor, |point, size| {
-                if wanted == point {
+            let Some(next) = self.advance(cursor, |next| {
+                if wanted == next.point {
                     true
                 } else {
-                    rank = rank.plus(size);
+                    rank = rank.plus(self.block(cursor, next));
                     false
                 }
             }) else {
