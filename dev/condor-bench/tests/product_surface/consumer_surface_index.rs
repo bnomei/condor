@@ -26,7 +26,7 @@ struct ConsumerSurfaceIndexRow {
 #[test]
 fn consumer_surface_index_covers_current_packet_set() {
     let catalog = ConsumerSurfaceIndex::catalog();
-    assert_eq!(catalog.len(), 26);
+    assert_eq!(catalog.len(), 27);
 
     let solver_portfolio_rows = catalog
         .iter()
@@ -89,6 +89,11 @@ fn consumer_surface_index_covers_current_packet_set() {
             "shortcut-waypoints-v0",
             "shortcut_waypoints",
             "shortcut_waypoints",
+        ),
+        (
+            "reroute-after-closure-v0",
+            "reroute_after_closure",
+            "reroute_after_closure",
         ),
     ] {
         let entry = catalog.iter().find(|row| row.packet_id() == id).unwrap();

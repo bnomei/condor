@@ -24,7 +24,7 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert_eq!(sections[5].id(), "atlas-families");
     assert_eq!(sections[6].id(), "atlas-scenarios");
     assert_eq!(sections[0].rows().len(), 8);
-    assert_eq!(sections[1].rows().len(), 26);
+    assert_eq!(sections[1].rows().len(), 27);
 
     assert!(sections[0].rows().iter().any(|row| {
         row.title() == "exact-navmesh-routing"
@@ -271,6 +271,11 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
     let summary = render_summary(app.model());
     app.select_last_row();
     for (name, example, limit) in [
+        (
+            "reroute_after_closure",
+            "reroute_after_closure",
+            "≤64 couriers",
+        ),
         ("shortcut_waypoints", "shortcut_waypoints", "4096 stops"),
         ("DepartureWindows", "departure_windows", "H ≤ 2^20"),
         ("BayDelays", "bay_delays", "256 couriers"),
@@ -317,6 +322,17 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
             assert!(screen.contains("Checkout only"));
             assert!(screen.contains(limit));
             assert!(screen.contains(&format!("--example {example}")));
+            if name == "reroute_after_closure" {
+                for text in [
+                    "Which couriers need new orders?",
+                    "Refusal ≠ impossible",
+                    "One hit forces three changes",
+                    "045 211 322 → 015 221 332",
+                    "just bench-grid-lab specialists -- --test",
+                ] {
+                    assert!(screen.contains(text) && summary.contains(text), "{screen}");
+                }
+            }
             if name == "shortcut_waypoints" {
                 for text in [
                     "Which waypoints",

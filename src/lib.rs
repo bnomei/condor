@@ -253,6 +253,17 @@
 //! Rebuild on edits: even equal arrival times can hide newly illegal paths.
 //! See `examples/departure_windows.rs` for a later spawn that arrives sooner.
 //!
+//! ## Reroute the fewest couriers (`grid`, checkout only)
+//!
+//! Call [`reroute_after_closure`] with the original [`MapfProblem`], issued
+//! [`MapfPlan`], inclusive horizon and one open non-endpoint tile to close.
+//! [`Reroute`] keeps every named goal and minimizes the number of IDs whose
+//! positions change at any tick. Play all rows in problem order, including
+//! goal waits. Closing an unused tile gives an empty `changed_ids` list.
+//! Only `Ok(None)` proves impossibility at this deadline. [`RerouteError`]
+//! reports invalid input, size or search limits, or allocation failure.
+//! See `examples/reroute_after_closure.rs` for one closure that changes three orders.
+//!
 //! ## Dispatch to interchangeable bays (`grid`, checkout only)
 //!
 //! Keep named goals with [`MapfStarterPlanner`]. Only if reassignment is allowed:

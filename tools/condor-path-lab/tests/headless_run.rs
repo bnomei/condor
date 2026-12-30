@@ -79,6 +79,98 @@ fn shortcut_profiles_identify_original_occurrences_without_dumping_a_second_path
 }
 
 #[test]
+fn reroute_issues_in_iid_order_and_only_a_proved_miss_is_impossible() {
+    let mut args = RunArgs {
+        project: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"),
+        levels: vec!["starter-vertex-conflict".into()],
+        strict: true,
+        ..Default::default()
+    };
+    let row = |args: &mut RunArgs, input: &str, success| {
+        args.preview = Some(input.into());
+        let run = execute_run(args).unwrap();
+        assert_eq!(!run.strict_failed, success, "{input}");
+        serde_json::to_value(&run.document.levels[0]).unwrap()
+    };
+    let found = row(&mut args, "reroute 4 1,1", true);
+    let p = &found["preview"];
+    let ids = serde_json::json!([
+        "56f722b2-9018-48e1-ae38-01d302afe252",
+        "cdfdb5f5-38a2-453a-a85a-4132cb0a6ab1"
+    ]);
+    assert_eq!(p["direct_hits"], ids);
+    assert_eq!(p["changed_ids"], ids);
+    // LDtk lists the west courier first. In iid order the north courier goes first.
+    for (i, issued) in ["SS..", ".EE."].into_iter().enumerate() {
+        let order = &p["orders"][i];
+        assert_eq!(order["iid"], ids[i]);
+        assert_eq!(order["issued"], issued);
+        assert_ne!(order["repaired"], issued);
+        assert_eq!(order["repaired"].as_str().unwrap().len(), 4);
+        assert_eq!(found["agents"][i]["steps"], 4);
+        assert!(found["agents"][i]["cost"].is_null());
+    }
+    let kept = row(&mut args, "reroute 4 0,0", true);
+    assert_eq!(kept["preview"]["changed_ids"], serde_json::json!([]));
+    for i in 0..2 {
+        assert_eq!(
+            kept["preview"]["orders"][i]["repaired"],
+            p["orders"][i]["issued"]
+        );
+    }
+    for (input, result, status) in [
+        ("reroute 3 1,1", "impossible", "no_path"),
+        ("reroute 2 1,1", "issue_failed", "error"),
+        ("reroute 4 1,0", "invalid_closure", "error"),
+        ("reroute 4 2,1", "invalid_closure", "error"),
+        ("reroute 4 3,1", "invalid_closure", "error"),
+        ("reroute 257 1,1", "refused", "refused"),
+    ] {
+        let failed = row(&mut args, input, false);
+        let p = &failed["preview"];
+        assert_eq!(p["result"], result);
+        assert!(p.get("changed_ids").is_none());
+        assert_eq!(p.get("direct_hits").is_some(), result == "impossible");
+        for agent in failed["agents"].as_array().unwrap() {
+            assert_eq!(agent["status"], status);
+            assert!(agent["steps"].is_null());
+        }
+    }
+    for input in [
+        "reroute",
+        "reroute 4",
+        "reroute 4 1",
+        "reroute -1 1,1",
+        "reroute 4 1,+1",
+        "reroute 4 1,1 0,0",
+    ] {
+        args.preview = Some(input.into());
+        assert!(execute_run(&args).is_err(), "{input}");
+    }
+    args.agents = vec!["56f722b2".into()];
+    assert_eq!(
+        row(&mut args, "reroute 4 1,1", false)["outcome"],
+        "incompatible"
+    );
+    args.agents.clear();
+    args.goal_field_identifier = "Missing".into();
+    assert!(
+        row(&mut args, "reroute 4 1,1", false)["reason"]
+            .as_str()
+            .unwrap()
+            .contains("explicit Goal")
+    );
+    args.project = corpus_grid();
+    args.levels = vec!["tiny-atlas-1".into()];
+    assert_eq!(
+        row(&mut args, "reroute 4 1,1", false)["outcome"],
+        "incompatible"
+    );
+    args.budget_expansions = Some(0);
+    assert!(execute_run(&args).is_err());
+}
+
+#[test]
 fn departure_filter_keeps_named_traffic_and_distinguishes_unknown_from_miss() {
     let mut args = RunArgs {
         project: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"),

@@ -24,6 +24,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [repairable_astar_field.rs](repairable_astar_field.rs): repair a patrol's walk after a gate discount changes the route at equal cost
 - [load_split.rs](load_split.rs): spread seven orders over three crossings without increasing any fare
 - [departure_windows.rs](departure_windows.rs): play two trips past a van and see why a later spawn arrives sooner
+- [reroute_after_closure.rs](reroute_after_closure.rs): replay three changed orders after just one courier loses a tile
 - [mapf_target_assignment.rs](mapf_target_assignment.rs): compare a named swap with a separately validated order when either bay will do
 - [bay_delays.rs](bay_delays.rs): find a one-tick postponement and retry changed deadlines on the same shift
 - **any_angle_pathfinding.rs** — any-angle grid search
@@ -63,6 +64,7 @@ cargo run --locked --no-default-features --features grid --example canonical_ast
 cargo run --locked --no-default-features --features grid --example repairable_astar_field
 cargo run --locked --no-default-features --features grid --example load_split
 cargo run --locked --no-default-features --features grid --example departure_windows
+cargo run --locked --no-default-features --features grid --example reroute_after_closure
 cargo run --locked --no-default-features --features grid --example mapf_target_assignment
 cargo run --locked --no-default-features --features grid --example bay_delays
 cargo run --locked --no-default-features --features grid --example shortcut_waypoints

@@ -2,9 +2,49 @@
 
 use condor_grid::{
     BayDelayError, BayDelays, DepartureError, DepartureWindows, Grid, MapfAgent, MapfAgentPath,
-    MapfObjective, MapfProblem, MapfStarterPlanner, MapfTargetAssignment, Point,
-    TargetAssignmentError,
+    MapfObjective, MapfPlan, MapfProblem, MapfStarterPlanner, MapfTargetAssignment, Point,
+    TargetAssignmentError, reroute_after_closure,
 };
+
+#[test]
+fn rerouting_prefers_four_edits_on_two_couriers_to_three_edits_on_three() {
+    // Open rows 012 / 345. Close 5. The alternative 0301 / 1012 / 2143
+    // changes just one position each but needs three notifications.
+    let p = |i: usize| Point::new(i % 3, i / 3);
+    let mut problem = MapfProblem {
+        problem_id: "notifications".into(),
+        grid: Grid::try_from_rows(["...", "9.."]).unwrap(),
+        agents: vec![
+            MapfAgent::new("Zoe", p(0), p(1)),
+            MapfAgent::new("Kai", p(1), p(2)),
+            MapfAgent::new("Ari", p(2), p(3)),
+        ],
+        objective: MapfObjective::SumOfCosts,
+    };
+    let track = |name: &str, cells: [usize; 4]| MapfAgentPath::new(name, cells.map(p).to_vec());
+    let issued = MapfPlan::new(vec![
+        track("Ari", [2, 5, 4, 3]),
+        track("Kai", [1, 4, 1, 2]),
+        track("Zoe", [0, 0, 0, 1]),
+    ]);
+    let repair = reroute_after_closure(&problem, &issued, 3, p(5))
+        .unwrap()
+        .unwrap();
+    assert_eq!(repair.changed_ids, ["Zoe", "Ari"]);
+    assert_eq!(
+        repair.plan.agent_paths,
+        [
+            track("Zoe", [0, 3, 4, 1]),
+            track("Kai", [1, 4, 1, 2]),
+            track("Ari", [2, 1, 0, 3]),
+        ]
+    );
+    problem
+        .grid
+        .set_cell(p(5), condor_grid::Cell::Blocked)
+        .unwrap();
+    assert!(problem.validate_plan(&repair.plan).valid);
+}
 
 #[test]
 fn starter_planner_builds_a_bounded_single_agent_plan() {

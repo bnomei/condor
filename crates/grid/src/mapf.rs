@@ -4,6 +4,8 @@
 //! costs. [`MapfProblem::validate_plan`] checks path structure, shared vertices
 //! and edge swaps. [`MapfStarterPlanner`] reserves paths in fixed agent order;
 //! it guarantees neither optimality nor a solution for every solvable problem.
+//! For a plan already issued, [`reroute_after_closure`] changes as few named
+//! couriers as possible when one tile closes.
 //! For a courier absent until spawn, [`DepartureWindows`] finds all departure
 //! times and earliest arrivals around fixed traffic.
 //! Only when goals are interchangeable, use [`MapfTargetAssignment`] to bound
@@ -16,6 +18,9 @@ use serde::Deserialize;
 
 mod departures;
 pub use departures::{DepartureError, DepartureRange, DepartureWindows};
+
+mod reroute;
+pub use reroute::{Reroute, RerouteError, reroute_after_closure};
 
 pub use crate::mapf_target_assignment::{
     BayDelayError, BayDelays, BayRescue, MapfTargetAssignment, TargetAssignment,

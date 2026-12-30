@@ -233,13 +233,17 @@ fn consumer_surface_section() -> CondorLabSection {
                     "BayDelays" => "Checkout only. ≤256 couriers, cells × (H+1) ≤ 131072.",
                     "DepartureWindows" => "Checkout only. H ≤ 2^20. Budget is not a miss.",
                     "shortcut_waypoints" => "Checkout only. ≤4096 stops, side ≤262143, cells <2³¹. Close calls may return Indeterminate.",
+                    "reroute_after_closure" => "Checkout only. ≤64 couriers, H ≤256, cells×(H+1) ≤2²⁰. Search can grow exponentially. Refusal ≠ impossible.",
                     _ => "Checkout only. No budgets or visit counts.",
                 };
                 metadata.push(("packet", entry.packet_id().to_owned()));
                 metadata.push(("scope", scope.to_owned()));
                 metadata.push(("use", entry.rationale().to_owned()));
-                // The worked shortcut and both commands need all nine lines at 80×24.
-                let gap = if name == "shortcut_waypoints" { "" } else { "\n" };
+                // Long worked examples and both commands need all nine lines at 80×24.
+                let gap = match name {
+                    "shortcut_waypoints" | "reroute_after_closure" => "",
+                    _ => "\n",
+                };
                 return CondorLabRow::new(
                     name,
                     "grid specialist",

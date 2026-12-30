@@ -253,6 +253,38 @@ fn departure_windows_preserve_owner_types_and_play_from_spawn() -> Result<(), Bo
 }
 
 #[test]
+fn reroute_preserves_named_mapf_types_at_both_paths() -> Result<(), Box<dyn Error>> {
+    use condor::{
+        MapfAgent, MapfAgentPath, MapfObjective, MapfPlan, MapfProblem, Reroute, RerouteError,
+        mapf, reroute_after_closure,
+    };
+
+    let [a, b, c, d] = [
+        Point::new(0, 0),
+        Point::new(1, 0),
+        Point::new(0, 1),
+        Point::new(1, 1),
+    ];
+    let problem = MapfProblem {
+        problem_id: "delivery".into(),
+        grid: Grid::new(2, 2)?,
+        agents: vec![MapfAgent::new("Kai", a, d)],
+        objective: MapfObjective::Makespan,
+    };
+    let issued = MapfPlan::new(vec![MapfAgentPath::new("Kai", vec![a, b, d])]);
+    let result: Result<Option<mapf::Reroute>, mapf::RerouteError> =
+        reroute_after_closure(&problem, &issued, 2, b);
+    let owner: condor_grid::Reroute = result?.unwrap();
+    let Reroute { plan, changed_ids } = owner;
+    assert_eq!(changed_ids, ["Kai"]);
+    assert_eq!(plan.agent_paths[0].positions, [a, c, d]);
+    let error: condor_grid::RerouteError =
+        mapf::reroute_after_closure(&problem, &issued, 2, d).unwrap_err();
+    assert_eq!(error, RerouteError::Invalid);
+    Ok(())
+}
+
+#[test]
 fn interchangeable_bays_use_the_same_mapf_types_at_both_paths() -> Result<(), Box<dyn Error>> {
     use condor::{
         BayDelayError, BayDelays, BayRescue, MapfTargetAssignment, TargetAssignment,

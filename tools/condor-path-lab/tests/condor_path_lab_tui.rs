@@ -125,6 +125,92 @@ fn shortcut_inspection_is_independent_of_playback_and_rechecks_original_legs() {
 }
 
 #[test]
+fn reroute_browses_named_orders_without_rewinding_or_painting_the_closure() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/starter-vertex-conflict\n\nA/cdfdb5f5\n\n");
+    let links = app.world.assignment.resolved.clone();
+    let solver = app.solver.descriptor().id;
+    type_keys(&mut app, "Preroute ");
+    assert!(rendered_text(&mut app, 40, 12).contains("fewest changed orders"));
+    type_keys(&mut app, "4 1,1\n ");
+    app.playback.tick(250.0);
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("2 hit · 2/2 changed") && view.contains("Issued SS.. →"),
+        "{view}"
+    );
+    assert!(view.lines().nth(5).unwrap().contains('×'), "{view}");
+    type_keys(&mut app, " >");
+    assert_eq!(app.playback.turn, 1);
+    let view = rendered_text(&mut app, 40, 12);
+    assert!(
+        view.contains("cdfdb5f5") && view.contains("wait →"),
+        "{view}"
+    );
+    let timeline = app.playback.timeline.as_ref().unwrap();
+    assert_eq!(timeline.agents.len(), 2);
+    for route in &timeline.agents {
+        assert_eq!(route.points.len(), 5);
+        assert!(
+            route
+                .points
+                .iter()
+                .all(|p| p.as_grid_cell() != Some((1, 1)))
+        );
+    }
+    app.focus_timeline();
+    type_keys(&mut app, "$h");
+    assert_eq!(app.playback.turn, 3);
+    type_keys(&mut app, "R/56f722b2\n\n");
+    assert!(rendered_text(&mut app, 48, 15).contains("Issued SS.. →"));
+    assert_eq!(app.playback.turn, 3);
+    type_keys(&mut app, "Preroute 4 0,0\n>");
+    let view = rendered_text(&mut app, 100, 30);
+    assert!(
+        view.contains("0 hit · 0/2 changed") && view.contains("Issued .EE. → .EE."),
+        "{view}"
+    );
+    let waits = &app.playback.timeline.as_ref().unwrap().agents[1].points;
+    assert_eq!(waits[0].as_grid_cell(), waits[1].as_grid_cell());
+    assert_eq!(waits[3].as_grid_cell(), waits[4].as_grid_cell());
+    assert!(!app.world.is_dirty());
+    for (input, status) in [
+        ("3 1,1", "impossible"),
+        ("2 1,1", "starter failed"),
+        ("257 1,1", "refused"),
+        ("4 1,0", "invalid closure"),
+    ] {
+        type_keys(&mut app, &format!("Preroute {input}\n"));
+        assert!(rendered_text(&mut app, 40, 12).contains(status));
+        assert!(app.playback.timeline.is_none());
+    }
+    // The size fits, but the conflict search refuses after a complete issue.
+    type_keys(&mut app, "Preroute 256 1,1\n");
+    let view = rendered_text(&mut app, 40, 12);
+    assert!(
+        view.contains("refused") && view.contains("Issued SS · wait 254"),
+        "{view}"
+    );
+    assert!(app.playback.timeline.is_none());
+    type_keys(&mut app, "Preroute 4 1,1\ne");
+    app.workspace.cursor = (1, 1);
+    type_keys(&mut app, "x");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    type_keys(&mut app, "Preroute 4 1,1\n");
+    assert!(rendered_text(&mut app, 40, 12).contains("invalid closure"));
+    type_keys(&mut app, "u");
+    assert!(app.solver.last_report.is_none());
+    type_keys(&mut app, "Preroute 4 1,1\n");
+    assert_eq!(app.playback.final_turn(), 4);
+    type_keys(&mut app, "Pclear\n");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    assert_eq!(app.world.assignment.resolved, links);
+    assert_eq!(app.solver.descriptor().id, solver);
+}
+
+#[test]
 fn spawn_browsing_rewinds_fixed_traffic_and_never_draws_an_absent_courier() {
     let mut app =
         App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"))

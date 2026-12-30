@@ -174,6 +174,8 @@ pub(crate) const DEPARTURE_WINDOWS: &str =
     "cargo run --locked --no-default-features --features grid --example departure_windows";
 pub(crate) const SHORTCUT_WAYPOINTS: &str =
     "cargo run --locked --no-default-features --features grid --example shortcut_waypoints";
+pub(crate) const REROUTE_AFTER_CLOSURE: &str =
+    "cargo run --locked --no-default-features --features grid --example reroute_after_closure";
 
 const fn specialist(
     packet_id: &'static str,
@@ -193,7 +195,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 26] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 27] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -385,6 +387,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 26] = [
         "shortcut_waypoints",
         SHORTCUT_WAYPOINTS,
         "Which waypoints can I skip in order? 3×3, center blocked: RRDRDD keeps [0,3,6] (4.472) over greedy [0,4,6] (5.162). Open: [0,6]. Recheck after edits. Compare: just bench-grid-lab specialists -- --test",
+    ),
+    specialist(
+        "reroute-after-closure-v0",
+        "reroute_after_closure",
+        REROUTE_AFTER_CLOSURE,
+        "Which couriers need new orders? Change the fewest. 0123/4567, H=2: close 4. One hit forces three changes: 045 211 322 → 015 221 332. Close 7 instead: none. Joint check: just bench-grid-lab specialists -- --test",
     ),
 ];
 

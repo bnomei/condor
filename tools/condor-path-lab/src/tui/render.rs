@@ -20,8 +20,8 @@ use crate::{
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
     solver::preview::{
         BACKUP_HELP, BAY_HELP, Cheapest, DEPART_HELP, Decision, EDIT_HELP, Effect,
-        HELP as PREVIEW_HELP, MENU_HELP, SHARED_HELP, SHORTCUT_HELP, ShortcutResult, TURN_HELP,
-        WALK_HELP,
+        HELP as PREVIEW_HELP, MENU_HELP, REROUTE_HELP, SHARED_HELP, SHORTCUT_HELP, ShortcutResult,
+        TURN_HELP, WALK_HELP,
     },
 };
 
@@ -142,6 +142,67 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 return;
             }
             let mut lines = vec![Line::styled(preview.summary(), tone_name_style(tone, true))];
+            if let Decision::Reroute(c) = &preview.decision {
+                if let Some(order) = c.orders.get(preview.selected) {
+                    let len = if area.width >= 72 { 36 } else { 8 };
+                    let label = if let crate::solver::AgentOutcome::Preview { preview, .. } =
+                        &report.agents[&order.iid]
+                        && order.repaired.is_some()
+                    {
+                        preview.summary()
+                    } else if c
+                        .direct_hits
+                        .as_ref()
+                        .is_some_and(|ids| ids.contains(&order.iid))
+                    {
+                        "direct hit".into()
+                    } else {
+                        "not hit".into()
+                    };
+                    lines.push(Line::from(format!(
+                        "@ {:.len$} · {label}{dirty}",
+                        order.iid
+                    )));
+                    // Both direction strings are ASCII, one byte per tick after zero.
+                    let width = (usize::from(area.width).saturating_sub(20) / 2).max(1);
+                    let start = app
+                        .playback
+                        .turn
+                        .saturating_sub(width.div_ceil(2))
+                        .min(order.issued.len().saturating_sub(width));
+                    let end = (start + width).min(order.issued.len());
+                    let window = |walk: &str| {
+                        if walk.is_empty() {
+                            return "stay".into();
+                        }
+                        format!(
+                            "{}{}{}",
+                            if start > 0 { "…" } else { "" },
+                            &walk[start..end],
+                            if end < walk.len() { "…" } else { "" }
+                        )
+                    };
+                    let text = if let Some(walk) = &order.repaired {
+                        format!("Issued {} → {}", window(&order.issued), window(walk))
+                    } else {
+                        // No repair timeline to scrub. Collapse long final holds.
+                        let trip = order.issued.trim_end_matches('.');
+                        let waits = order.issued.len() - trip.len();
+                        let text = if waits > 8 {
+                            format!("Issued {trip} · wait {waits}")
+                        } else {
+                            format!("Issued {}", order.issued)
+                        };
+                        fit_width(&text, area.width as usize)
+                    };
+                    lines.push(Line::from(text));
+                } else {
+                    lines.push(Line::from("No orders issued · P retry"));
+                    lines.push(Line::from(format!("Repair untested · {mode}{dirty}")));
+                }
+                frame.render_widget(Paragraph::new(lines), area);
+                return;
+            }
             if let Some((index, bay, charged)) = preview.selected_bay() {
                 let [x, y] = bay.cell;
                 let date = bay
@@ -520,6 +581,10 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         .and_then(|p| p.selected_bay())
         .map(|(_, bay, _)| bay);
     let bay_agent = bay.and_then(|bay| bay.agent_iid.as_deref());
+    let reroute = preview.and_then(|p| match &p.decision {
+        Decision::Reroute(c) => c.orders.get(p.selected).map(|order| (c.closed, order)),
+        _ => None,
+    });
     let courier = match preview.map(|p| &p.decision) {
         Some(Decision::Departures(d)) => Some(d.iid()),
         _ => None,
@@ -559,7 +624,11 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 app.playback.turn,
                 surface.grid_size,
                 surface.layer_offset,
-                app.workspace.browser.selected_path_agent.as_deref(),
+                reroute.map(|(_, order)| order.iid.as_str()).or(app
+                    .workspace
+                    .browser
+                    .selected_path_agent
+                    .as_deref()),
                 pending,
             )
         })
@@ -648,7 +717,11 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 {
                     // The usual hashed Agent letters include X and M, both
                     // reserved for monitor evidence on shared-goal walks.
-                    glyph = if shortcut || bay_agent == Some(agent) || courier == Some(agent) {
+                    glyph = if shortcut
+                        || bay_agent == Some(agent)
+                        || courier == Some(agent)
+                        || reroute.is_some_and(|(_, order)| &order.iid == agent)
+                    {
                         "@"
                     } else if shared {
                         "●"
@@ -664,6 +737,16 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 glyph = char::from_digit(value as u32, 10)
                     .unwrap_or('#')
                     .to_string();
+            }
+            if let Some((closed, order)) = reroute {
+                if closed == [x, y] {
+                    glyph = "×".into();
+                    fg = Tone::Error.color();
+                    modifiers = Modifier::BOLD;
+                } else if positions.is_empty() && order.start == [x, y] {
+                    glyph = "@".into();
+                    fg = Tone::Accent.color();
+                }
             }
             if let Some(&open) = edits.get(&[x, y]) {
                 if !open {
@@ -836,6 +919,26 @@ fn render_timeline(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) 
                 return format!(
                     "@ #{} ({x},{y}) · leg {turn}/{final_turn}",
                     kept_indices[turn]
+                );
+            }
+            if let Some(preview) = report.preview()
+                && let Decision::Reroute(c) = &preview.decision
+            {
+                let order = &c.orders[preview.selected];
+                let (x, y) = report.agents[&order.iid].route().unwrap()[turn]
+                    .as_grid_cell()
+                    .unwrap();
+                if turn == 0 {
+                    return format!("@ start ({x},{y}) · issued → repaired");
+                }
+                let step = |walk: &str| match walk.as_bytes()[turn - 1] {
+                    b'.' => "wait".into(),
+                    step => char::from(step).to_string(),
+                };
+                return format!(
+                    "@ ({x},{y}) · {} → {}",
+                    step(&order.issued),
+                    step(order.repaired.as_ref().unwrap())
                 );
             }
             if let Some(Decision::Departures(d)) = report.preview().map(|p| &p.decision) {
@@ -1068,13 +1171,16 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
             let help = match edit.text().split_whitespace().nth(1) {
                 Some("shortcut") => Paragraph::new(SHORTCUT_HELP),
                 Some("depart") => Paragraph::new(DEPART_HELP),
+                Some("reroute") => Paragraph::new(REROUTE_HELP),
                 Some("assign" | "delays") => Paragraph::new(BAY_HELP),
                 None => match app.world.active_surface() {
                     Ok(surface)
                         if crate::solver::effective_execution_mode(&surface)
                             == crate::corpus::ExecutionMode::JointMapf =>
                     {
-                        Paragraph::new(format!("depart H T · named courier (A)\n{BAY_HELP}"))
+                        Paragraph::new(format!(
+                            "reroute H X,Y · named orders\ndepart H T · named courier (A)\n{BAY_HELP}"
+                        ))
                     }
                     Ok(surface)
                         if crate::solver::effective_endpoint_space(&surface)
@@ -1174,6 +1280,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
     lines.extend(MENU_HELP.lines().map(Line::from));
     lines.extend(SHARED_HELP.lines().map(Line::from));
     lines.extend(EDIT_HELP.lines().map(Line::from));
+    lines.extend(REROUTE_HELP.lines().map(Line::from));
     lines.extend(DEPART_HELP.lines().map(Line::from));
     lines.extend(BAY_HELP.lines().map(Line::from));
     frame.render_widget(

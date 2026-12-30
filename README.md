@@ -89,6 +89,7 @@ trip. The workflows below are available in source, ahead of a release.
 | Which walks should I issue after each batch of edits? | [`RepairableAStarField`](#route-many-orders-to-one-depot) for a fixed depot on a changing map |
 | Can we spread deliveries without charging more? | [`LoadSplit`](#route-many-orders-to-one-depot) for a batch and a set of watched tiles |
 | When can a courier spawn without moving anyone else? | [`DepartureWindows`](#choose-a-spawn-around-fixed-traffic) for earliest arrivals and playable paths |
+| Who needs new orders after one tile closes? | [`reroute_after_closure`](#reroute-the-fewest-couriers) for a named plan and a deadline |
 | Which interchangeable bay should each courier use? | [`MapfTargetAssignment`](#assign-interchangeable-bays) for a minimum hop count |
 | Which bays need one extra tick? | [`BayDelays`](#reschedule-bay-deadlines) for a collision-free schedule at minimum movement |
 | Which stops can I skip without adding a new bend? | [`shortcut_waypoints`](#skip-optional-waypoints-in-order) for an ordered route of grid vertices |
@@ -774,6 +775,56 @@ arrival stays the same, an old path may now collide with a van.
 cargo run --locked --no-default-features --features grid --example departure_windows
 ```
 
+### Reroute the fewest couriers
+
+Only Zoe uses tile 4 in the [dispatch example](examples/reroute_after_closure.rs),
+but closing it before dispatch changes **all three orders**. Number two open
+rows `0123` and `4567`. Each digit below is a position at tick 0, 1 or 2.
+
+| Courier | Issued | Close 4 | Why the order changes |
+| --- | --- | --- | --- |
+| Zoe | `045` | `015` | The only detour that meets tick 2 uses tile 1. |
+| Ari | `211` | `221` | Zoe needs 1 at tick 1, so Ari waits on 2. |
+| Kai | `322` | `332` | Ari still occupies 2, so Kai waits on 3. |
+
+With `grid` in this checkout, call
+`condor::reroute_after_closure(&problem, &issued, horizon, closed)`.
+Pass the **original** `MapfProblem` and `MapfPlan` for each independent
+closure. The `Point` must be open and cannot be anyone's start or goal.
+It stays closed from tick zero through `horizon`, inclusive.
+
+- `Ok(Some(repair))` gives a `Reroute`. Notify `repair.changed_ids` in
+  problem order. Each name counts once if any position differs, including
+  implicit goal waits. The minimum ignores tolls, arrival times, the number
+  of differing positions and `MapfObjective`. Ties can go either way.
+- Play `repair.plan.agent_paths[i].positions[t]` for all couriers together.
+  Rows follow problem order and include every tick through the deadline.
+  Closing 7 instead returns the same moves with an empty notification list.
+- `Ok(None)` proves no schedule meets this deadline. A solo trip `012` with
+  tile 1 closed needs four ticks instead of two. A failed starter plan or
+  an error from this call gives no such proof.
+
+`RerouteError::Invalid` rejects a bad closure or issue, even for a tile
+nobody uses. Give each agent a distinct ID and one track in any order, from
+its start to its named goal in at most `horizon + 1` positions. Move one
+open tile horizontally or vertically, or wait. Following is legal; sharing
+and swapping are not. Stay parked from first arrival, even at tick zero.
+
+Size checks come first: at most 64 agents, horizon 256 and 1,048,576
+cell-time slots (all cells including walls times `horizon + 1`). Search can
+grow exponentially. `Limit` covers size and search caps: 16,384 conflict
+nodes removed from the queue, 64 constraints along a branch and 268,435,456
+cumulative cell-time slots across individual route searches. These are not
+time limits. `Allocation` means storage was refused. Neither returns partial
+orders or alters the inputs. Freeing memory can help after `Allocation`.
+Even two couriers on six cells can exhaust the search. Run this outside the
+frame loop. If any valid plan will do, try `MapfStarterPlanner` on the edited
+grid instead.
+
+```sh
+cargo run --locked --no-default-features --features grid --example reroute_after_closure
+```
+
 ### Assign interchangeable bays
 
 If each courier has a **named destination**, keep that order and use
@@ -1029,6 +1080,7 @@ preferred external entrypoints for their stated problem models:
 - **Preprocessed static grids:** `PreprocessedGridBuilder`, `PreparedGridSearch`, and `StaticPreparedGridBuilder`.
 - **MAPF planning and validation:** `MapfProblem`, `MapfStarterPlanner`, `MapfPlan`, `MapfConflict` and `MapfPlanMetrics`.
 - [Fixed traffic](#choose-a-spawn-around-fixed-traffic) (checkout only): `DepartureWindows`, `DepartureRange` and `DepartureError` at the root and in `condor::mapf`.
+- [Rerouting named couriers](#reroute-the-fewest-couriers) (checkout only): `reroute_after_closure`, `Reroute` and `RerouteError` at the root and in `condor::mapf`.
 - [Interchangeable bays](#assign-interchangeable-bays) (checkout only): `MapfTargetAssignment`, `TargetAssignment`, `TargetAssignmentError`, [`BayDelays`](#reschedule-bay-deadlines), `BayRescue` and `BayDelayError`.
 - **Any-angle grid paths:** `AnyAnglePathfinder`, `ThetaStar`, `LazyThetaStar`, and `Anya`.
 - [Ordered waypoint shortcuts](#skip-optional-waypoints-in-order) (checkout only): `shortcut_waypoints`, `WaypointShortcut` and `ShortcutError` at the root and in `condor::any_angle`.
@@ -1200,6 +1252,10 @@ separately because ordinary A* does not expose expansion order.
 `shortcut-waypoints` checks retained indices, points and length against every
 ordered deletion on tiny routes. The longer greedy route and an invalidated
 leg are controls, excluded from the timed pairs.
+`reroute` checks the fewest changed orders against every legal joint schedule
+on tiny boards. In `tight` and `slack`, extending the deadline from tick 3
+to 5 saves one of three orders. A fresh starter can change more names than
+necessary, so it serves as a control only.
 
 The report capture tool at
 [`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
@@ -1483,6 +1539,34 @@ lists [inclusive departure ranges](#choose-a-spawn-around-fixed-traffic).
 `arrived` includes the earliest arrival and a walk starting at `T`.
 `miss` rules out that tick for this traffic. `fixed_failed` and `refused`
 leave the answer unknown.
+
+### Try a closure in Path Lab
+
+Open `just open-path-lab-corpus mapf`, select `starter-vertex-conflict`,
+press `P` and enter `reroute 4 1,1`. The starter issues `SS..` and `.EE.`
+in ascending Agent iid order. Each dot is a wait. Both couriers use the
+center, so both need new orders. One repair is `ESSW` and `NEES`. Use `<`
+and `>` to compare couriers, Space to play and Timeline `h`/`l` to step.
+Each request starts from the original map. `P` then `clear` drops the preview.
+
+```sh
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/mapf/world.ldtk \
+  --run --level starter-vertex-conflict --preview 'reroute 4 1,1' --strict
+```
+
+In `levels[].preview`, compare `direct_hits` with `changed_ids`. Only
+`repaired` includes `changed_ids`, empty for `reroute 4 0,0`. Try the same
+center closure at three different deadlines:
+
+| Request | Result | What you know |
+| --- | --- | --- |
+| `reroute 2 1,1` | `issue_failed` | The starter could not issue the original plan. |
+| `reroute 3 1,1` | `impossible` | No repair meets tick 3. |
+| `reroute 256 1,1` | `refused` | The search hits a work limit even though the four-tick detour still works. |
+
+`reroute H X,Y` needs one complete `JointMapf` case with Cell endpoints,
+explicit named Goal links, 2–64 Agents, at most 64 Goals and 16,384 cells.
+Omit `--budget`. The [repair limits](#reroute-the-fewest-couriers) apply.
 
 ### Try waypoint shortcuts in Path Lab
 

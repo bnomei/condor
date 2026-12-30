@@ -216,10 +216,12 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
                     scheduled: true, ..
                 } => "found",
                 Decision::NoRescue => "no_rescue",
-                Decision::Interchangeable { .. } | Decision::Departures(_) => {
+                Decision::Interchangeable { .. }
+                | Decision::Departures(_)
+                | Decision::Reroute(_) => {
                     unreachable!("shared MAPF report")
                 }
-                Decision::Timed { .. } => "found",
+                Decision::Order { .. } | Decision::Timed { .. } => "found",
                 Decision::Cheapest { result, .. } => match result {
                     Cheapest::Count { .. } => "report",
                     Cheapest::Walks { .. } => "found",

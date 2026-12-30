@@ -415,6 +415,16 @@ impl App {
         let Some(has_route) = has_route else {
             return false;
         };
+        if let Some(preview) = self
+            .solver
+            .last_report
+            .as_mut()
+            .and_then(|r| r.shared_preview.as_mut())
+            && let Decision::Reroute(c) = &preview.decision
+            && let Some(index) = c.orders.iter().position(|order| order.iid == iid)
+        {
+            preview.selected = index;
+        }
         self.workspace.browser.selected_path_agent = has_route.then(|| iid.to_owned());
         self.workspace.browser.path_step_nav.reset();
         self.workspace.browser.selected = Some(if has_route {
@@ -662,6 +672,8 @@ impl App {
             format!("{} · {}", round.label(), preview.summary())
         } else if let Decision::Departures(departure) = &preview.decision {
             departure.detail()
+        } else if let Decision::Reroute(closure) = &preview.decision {
+            closure.detail()
         } else if let Decision::Shortcut { result, .. } = &preview.decision {
             match result {
                 ShortcutResult::Found { kept_indices, .. } => {

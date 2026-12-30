@@ -1,5 +1,5 @@
-//! Match interchangeable goals, schedule dated bays, or find a spawn time
-//! without changing any existing orders.
+//! Match interchangeable goals, schedule dated bays, find a spawn time
+//! around fixed traffic, or change the fewest orders after a closure.
 
 use std::hint::black_box;
 
@@ -12,9 +12,12 @@ use criterion::Criterion;
 
 #[path = "departures.rs"]
 mod departures;
+#[path = "reroute.rs"]
+mod reroute;
 
 pub(super) fn run(c: &mut Criterion) {
     departures::run(c);
+    reroute::run(c);
     let pack = load_mapf_fixture_pack().unwrap();
     for (case, id, minimum) in [
         ("swap", "starter-edge-swap-conflict", 0),

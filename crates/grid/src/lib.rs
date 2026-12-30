@@ -35,6 +35,7 @@
 //! | Spread cheapest routes across watched tiles | [`LoadSplit`] for orders sharing one depot |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
 //! | Multiple agents with fixed goals | [`MapfStarterPlanner`] |
+//! | Fewest changed orders after one tile closes | [`reroute_after_closure`] |
 //! | One new trip around fixed traffic | [`DepartureWindows`] for spawn times and earliest routes |
 //! | Interchangeable goals | [`MapfTargetAssignment`] for hops, [`BayDelays`] for dated schedules |
 //!
@@ -137,8 +138,8 @@ pub use mapf::{
     BayDelayError, BayDelays, BayRescue, DepartureError, DepartureRange, DepartureWindows,
     MapfAgent, MapfAgentPath, MapfConflict, MapfObjective, MapfPlan, MapfPlanMetrics, MapfProblem,
     MapfStarterPlanner, MapfStarterPlannerFailure, MapfStarterPlannerOutcome,
-    MapfStarterPlannerResult, MapfTargetAssignment, MapfValidationReport, TargetAssignment,
-    TargetAssignmentError,
+    MapfStarterPlannerResult, MapfTargetAssignment, MapfValidationReport, Reroute, RerouteError,
+    TargetAssignment, TargetAssignmentError, reroute_after_closure,
 };
 pub use path::{Path, PathBuildError};
 pub use point::Point;

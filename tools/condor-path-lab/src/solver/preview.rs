@@ -25,6 +25,8 @@ mod departures;
 pub use departures::{DEPART_HELP, Departure};
 mod menus;
 pub use menus::{Cheapest, MENU_HELP, Menu, WALK_HELP};
+mod reroute;
+pub use reroute::{Closure, REROUTE_HELP};
 mod rounds;
 pub use rounds::{EDIT_HELP, Round};
 mod shortcut;
@@ -73,6 +75,7 @@ pub(crate) enum Request<'a> {
     Assign,
     Delays(usize, Vec<usize>),
     Depart(usize, usize),
+    Reroute(usize, Point),
     Count(Option<usize>),
     Walks(usize, Option<usize>),
     Turns(usize, usize),
@@ -130,6 +133,21 @@ impl<'a> Request<'a> {
         }
         if matches!(kind, "assign" | "delays") {
             return bays::parse(kind, parts);
+        }
+        if kind == "reroute" {
+            let usage = "expected reroute H X,Y (unsigned deadline and cell)";
+            let number = |s: &str| {
+                if !s.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err(usage);
+                }
+                s.parse::<usize>().map_err(|_| usage)
+            };
+            let horizon = number(parts.next().ok_or(usage)?)?;
+            let (x, y) = parts.next().and_then(|s| s.split_once(',')).ok_or(usage)?;
+            if parts.next().is_some() {
+                return Err(usage.into());
+            }
+            return Ok(Self::Reroute(horizon, Point::new(number(x)?, number(y)?)));
         }
         if kind == "depart" {
             let usage = "expected depart H T (unsigned horizon and spawn, T ≤ H)";
@@ -303,7 +321,7 @@ impl<'a> Request<'a> {
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
             return Err(
-                "use shortcut, assign, delays, depart, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+                "use shortcut, assign, delays, depart, reroute, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
             );
         }
         match kind {
@@ -314,7 +332,7 @@ impl<'a> Request<'a> {
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
             _ => Err(
-                "expected shortcut, assign, delays, depart, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                "expected shortcut, assign, delays, depart, reroute, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
                     .into(),
             ),
         }
@@ -326,6 +344,7 @@ impl<'a> Request<'a> {
             Self::Assign => condor_grid::MapfTargetAssignment::NAME,
             Self::Delays(..) => "bay-delays",
             Self::Depart(..) => "departure-windows",
+            Self::Reroute(..) => "reroute-after-closure",
             Self::Count(_) => condor_grid::ShortestPathCount::NAME,
             Self::Walks(..) => condor_grid::AllOptimalPaths::NAME,
             Self::Turns(..) => "turn-budget",
@@ -448,6 +467,11 @@ pub enum Decision {
         result: ShortcutResult,
     },
     Departures(Box<Departure>),
+    Reroute(Box<Closure>),
+    Order {
+        direct_hit: bool,
+        changed: bool,
+    },
     Timed {
         fixed: bool,
         spawn: usize,
@@ -550,7 +574,8 @@ impl Preview {
                 ..
             } => RouteQuality::Found,
             Decision::Departures(d) => d.quality(),
-            Decision::Timed { .. } => RouteQuality::Found,
+            Decision::Reroute(c) => c.quality(),
+            Decision::Order { .. } | Decision::Timed { .. } => RouteQuality::Found,
             Decision::Interchangeable {
                 result: BayResult::NoRescue { .. },
                 ..
@@ -602,6 +627,18 @@ impl Preview {
                 ShortcutResult::Refused { reason } => reason.clone(),
             },
             Decision::Departures(d) => d.summary(),
+            Decision::Reroute(c) => c.summary(),
+            Decision::Order {
+                direct_hit,
+                changed,
+            } => if *direct_hit {
+                "direct hit · changed"
+            } else if *changed {
+                "changed"
+            } else {
+                "kept"
+            }
+            .into(),
             Decision::Timed {
                 fixed,
                 spawn,
@@ -765,6 +802,7 @@ impl Preview {
         let count = match &self.decision {
             Decision::Shortcut { original, .. } => original.len(),
             Decision::Interchangeable { bays, .. } => bays.len(),
+            Decision::Reroute(c) => c.orders.len(),
             Decision::Turns { thresholds, .. } => thresholds.len(),
             Decision::Backups { routes, .. } => routes.len(),
             Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => rounds.len(),
@@ -973,7 +1011,7 @@ pub(crate) fn run_preview(
         Request::parse(input, budget)?
     };
     let joint = matches!(request, Request::Assign | Request::Delays(..));
-    if joint {
+    if joint || matches!(request, Request::Reroute(..)) {
         bays::check_level(surface, &world.assignment, &session.case_selection)?;
     }
     // Resolve an explicit trip in its own batch without changing the active
@@ -1050,6 +1088,17 @@ pub(crate) fn run_preview(
     }
     let grid = project_grid(surface).map_err(|e| e.to_string())?.grid;
     let mut report = match &request {
+        Request::Reroute(horizon, closed) => {
+            let pairs = collect_pairs_for_case(surface, &world.assignment, &selection);
+            reroute::run(
+                grid,
+                pairs,
+                &world.assignment,
+                *horizon,
+                *closed,
+                request.id(),
+            )?
+        }
         Request::Depart(horizon, spawn) => {
             // The filter identifies the late courier. It must never remove traffic.
             let mut all = world.assignment.clone();
@@ -1273,6 +1322,7 @@ fn single_preview(
         | Request::Assign
         | Request::Delays(..)
         | Request::Depart(..)
+        | Request::Reroute(..)
         | Request::Field
         | Request::Split(_)
         | Request::Repair(_)
