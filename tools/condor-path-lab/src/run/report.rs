@@ -223,12 +223,15 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
                     Cheapest::NoPath => "no_path",
                     Cheapest::Exhausted => "exhausted",
                 },
-                Decision::Classes { .. } | Decision::Detours { .. } => match preview.quality() {
-                    crate::playback::RouteQuality::Found => "found",
-                    crate::playback::RouteQuality::NoPath => "no_path",
-                    _ => "refused",
-                },
+                Decision::Turns { .. } | Decision::Classes { .. } | Decision::Detours { .. } => {
+                    match preview.quality() {
+                        crate::playback::RouteQuality::Found => "found",
+                        crate::playback::RouteQuality::NoPath => "no_path",
+                        _ => "refused",
+                    }
+                }
                 Decision::Route { .. }
+                | Decision::Backups { .. }
                 | Decision::Ranked { .. }
                 | Decision::Repair { .. }
                 | Decision::Visits { .. }
@@ -236,7 +239,7 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
                 | Decision::Split { .. } => "found",
                 Decision::Exhausted => "exhausted",
                 Decision::DoorPairs { .. } => "report",
-                Decision::NoPath => "no_path",
+                Decision::NoPath | Decision::NoPair => "no_path",
                 Decision::Replan { .. } => "replan",
                 Decision::Refused { .. } => "refused",
             };

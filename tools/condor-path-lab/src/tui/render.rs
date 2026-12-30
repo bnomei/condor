@@ -19,8 +19,8 @@ use crate::{
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
     solver::preview::{
-        BAY_HELP, Cheapest, Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP, MENU_HELP,
-        SHARED_HELP, WALK_HELP,
+        BACKUP_HELP, BAY_HELP, Cheapest, Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP,
+        MENU_HELP, SHARED_HELP, TURN_HELP, WALK_HELP,
     },
 };
 
@@ -220,6 +220,76 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             return;
         }
         let agent = report.agents.keys().next().expect("single trip");
+        let play = if app.playback.timeline.is_none() {
+            "P retry"
+        } else if matches!(focus, PathFocus::Canvas | PathFocus::Timeline) {
+            "Space play"
+        } else {
+            "Tab to Timeline"
+        };
+        let trip = match &preview.decision {
+            Decision::Turns {
+                wallet,
+                result,
+                thresholds,
+                ..
+            } => {
+                let hint = if let Some(t) = thresholds.get(preview.selected) {
+                    let cycle = if thresholds.len() > 1 { "< > " } else { "" };
+                    let index = preview.selected + 1;
+                    let n = thresholds.len();
+                    let text = format!(
+                        "{cycle}Threshold {index}/{n} · {} → {} bends",
+                        t.fare, t.bends
+                    );
+                    if text.chars().count() > area.width as usize {
+                        format!("{cycle}{index}/{n} · {} → {}", t.fare, t.bends)
+                    } else {
+                        text
+                    }
+                } else {
+                    "No thresholds".into()
+                };
+                Some((
+                    format!("Wallet {wallet} · {play} · {mode}{dirty}"),
+                    result.summary(),
+                    hint,
+                ))
+            }
+            Decision::Backups {
+                routes,
+                doors,
+                total,
+                ..
+            } => {
+                let mut fares = format!("Fares 1:{}  2:{}", routes[0].fare, routes[1].fare);
+                let legend = if doors.is_empty() {
+                    " · no doors"
+                } else {
+                    " · doors: 1/2/–"
+                };
+                if fares.len() + legend.chars().count() <= area.width as usize {
+                    fares.push_str(legend);
+                }
+                Some((
+                    format!("Backup {}/2 · total {total}", preview.selected + 1),
+                    fares,
+                    format!("< > switch · {play} · {mode}{dirty}"),
+                ))
+            }
+            _ => None,
+        };
+        if let Some((title, detail, hint)) = trip {
+            frame.render_widget(
+                Paragraph::new(vec![
+                    Line::styled(title, tone_name_style(tone, true)),
+                    Line::from(detail),
+                    Line::from(hint),
+                ]),
+                area,
+            );
+            return;
+        }
         if let Decision::Cheapest {
             result,
             visits,
@@ -273,13 +343,6 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             _ => None,
         };
         if let Some((menu, name, detail)) = menu_title {
-            let controls = if app.playback.timeline.is_none() {
-                "P retry"
-            } else if !matches!(focus, PathFocus::Canvas | PathFocus::Timeline) {
-                "Tab to Timeline"
-            } else {
-                "Space play"
-            };
             let cycle = if menu.can_cycle() { "< > rank · " } else { "" };
             let lines = vec![
                 Line::styled(
@@ -287,7 +350,7 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
                     tone_name_style(tone, true),
                 ),
                 Line::from(format!("{} · {detail}", menu.summary())),
-                Line::from(format!("{cycle}{controls} · {mode}{dirty} · {agent:.8}")),
+                Line::from(format!("{cycle}{play} · {mode}{dirty} · {agent:.8}")),
             ];
             frame.render_widget(Paragraph::new(lines), area);
             return;
@@ -421,6 +484,8 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
             matches!(
                 p.decision,
                 Decision::Ranked { .. }
+                    | Decision::Turns { .. }
+                    | Decision::Backups { .. }
                     | Decision::Cheapest { .. }
                     | Decision::Classes { .. }
                     | Decision::Detours { .. }
@@ -509,6 +574,16 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                     glyph = "@".into();
                     fg = Tone::Accent.color();
                 }
+            }
+            if let Some(Decision::Backups { doors, routes, .. }) = preview.map(|p| &p.decision)
+                && doors.contains(&[x, y])
+            {
+                glyph = match routes.iter().position(|card| card.uses.contains(&[x, y])) {
+                    Some(i) => (i + 1).to_string(),
+                    None => "–".into(),
+                };
+                fg = Tone::Warning.color();
+                modifiers = Modifier::BOLD;
             }
             for (agent, point) in &positions {
                 if point.as_grid_cell_in_layer(surface.grid_size, surface.layer_offset)
@@ -910,6 +985,8 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
                     Paragraph::new(BAY_HELP)
                 }
                 Some("count" | "walks") => Paragraph::new(WALK_HELP),
+                Some("turns") => Paragraph::new(TURN_HELP),
+                Some("backups") => Paragraph::new(BACKUP_HELP),
                 Some("classes" | "detours") => Paragraph::new(MENU_HELP),
                 Some("field" | "split") => Paragraph::new(SHARED_HELP),
                 Some("repair" | "visits") => Paragraph::new(EDIT_HELP),

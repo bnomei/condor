@@ -135,6 +135,43 @@ fn patrols_and_door_cuts_share_the_grid_but_have_different_price_ranges()
 }
 
 #[test]
+fn turn_budget_exposes_the_grid_menu_and_owned_path() -> Result<(), Box<dyn Error>> {
+    use condor::{Path, TurnBudget, TurnBudgetError};
+
+    let grid = condor::grid!["1161", "2112"]?;
+    let (start, goal) = (Point::new(0, 0), Point::new(3, 0));
+    let error: condor_grid::TurnBudgetError = TurnBudget::build(&grid, start, goal, 0).unwrap_err();
+    assert_eq!(error, TurnBudgetError::LabelLimit);
+    let menu: condor_grid::TurnBudget<'_> = TurnBudget::build(&grid, start, goal, 64)?;
+    assert!(menu.breakpoints().eq([(6, 3), (7, 2), (8, 0)]));
+    let path: Path = menu.route(7)?.unwrap();
+    assert_eq!(path.cost(), 7);
+    Ok(())
+}
+
+#[test]
+fn backup_routes_expose_both_cards_and_wide_fares() -> Result<(), Box<dyn Error>> {
+    use condor::{BackupRoutes, BackupRoutesError};
+
+    let grid = condor::grid!["715", "412"]?;
+    let (start, goal) = (Point::new(0, 0), Point::new(2, 1));
+    let gates = [Point::new(1, 0), Point::new(1, 1)];
+    let error: condor_grid::BackupRoutesError =
+        BackupRoutes::find(&grid, start, goal, &[goal]).unwrap_err();
+    assert_eq!(error, BackupRoutesError::EndpointDoor(0));
+    let plan: condor_grid::BackupRoutes = BackupRoutes::find(&grid, start, goal, &gates)?.unwrap();
+    let BackupRoutes {
+        routes,
+        fares,
+        total,
+    } = plan;
+    assert_eq!(total, 15_u128);
+    assert_eq!(fares.iter().sum::<u128>(), total);
+    assert!(routes.iter().all(|route| grid.path_is_walkable(route)));
+    Ok(())
+}
+
+#[test]
 fn shared_goal_exports_keep_owner_identity_and_allow_different_ties() -> Result<(), Box<dyn Error>>
 {
     use std::collections::BTreeMap;

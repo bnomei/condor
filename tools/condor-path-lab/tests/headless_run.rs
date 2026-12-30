@@ -320,6 +320,92 @@ fn editor_profiles_keep_exact_prices_and_omit_visits() {
 }
 
 #[test]
+fn turn_wallet_reports_all_thresholds_even_when_the_trip_is_too_expensive() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["weighted-detour-7x3".into()],
+        strict: true,
+        ..Default::default()
+    };
+    for wallet in [7, 8, 35, 36, usize::MAX] {
+        args.preview = Some(format!("turns {wallet}"));
+        let run = execute_run(&args).unwrap();
+        assert_eq!(run.strict_failed, wallet < 8);
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        let p = &row["preview"];
+        assert_eq!(p["wallet"], wallet.to_string());
+        assert_eq!(
+            p["thresholds"],
+            serde_json::json!([{"fare":"8","bends":2},{"fare":"36","bends":0}])
+        );
+        if wallet < 8 {
+            assert_eq!(p["result"], "unaffordable");
+            assert!(p.get("walk").is_none() && row["agents"][0]["steps"].is_null());
+        } else if wallet < 36 {
+            assert_eq!(p["fare"], "8");
+            assert_eq!(p["bends"], 2);
+            assert!(matches!(p["walk"].as_str(), Some("NEEEEEES" | "SEEEEEEN")));
+        } else {
+            assert_eq!(p["fare"], "36");
+            assert_eq!(p["bends"], 0);
+            assert_eq!(p["walk"], "EEEEEE");
+        }
+    }
+    args.preview = Some("turns 36 1".into());
+    let run = execute_run(&args).unwrap();
+    let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+    assert!(run.strict_failed && row["preview"].get("thresholds").is_none());
+    assert_eq!(row["agents"][0]["status"], "refused");
+}
+
+#[test]
+fn backup_cards_identify_the_survivor_and_distinguish_impossible_from_invalid() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["weighted-bands-48".into()],
+        agents: vec!["a2f6e758".into()],
+        preview: Some("backups 46,0 47,1".into()),
+        strict: true,
+        ..Default::default()
+    };
+    let run = execute_run(&args).unwrap();
+    assert!(!run.strict_failed);
+    let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+    let p = &row["preview"];
+    assert_eq!(p["total"], "180");
+    let cards = p["routes"].as_array().unwrap();
+    assert_eq!(cards.len(), 2);
+    assert_eq!(
+        row["agents"][0]["steps"],
+        cards[0]["walk"].as_str().unwrap().len()
+    );
+    for (door, fare, arrival) in [([46, 0], "89", 'E'), ([47, 1], "91", 'N')] {
+        let card = cards
+            .iter()
+            .find(|c| c["uses"] == serde_json::json!([door]))
+            .unwrap();
+        assert_eq!(card["fare"], fare);
+        assert!(card["walk"].as_str().unwrap().ends_with(arrival));
+    }
+    args.project = fixtures().join("world.ldtk");
+    args.levels = vec!["0".into()];
+    args.agents = vec!["aaaaaaaa".into()];
+    for (input, decision, status) in [
+        ("backups 3,4", "no_pair", "no_path"),
+        ("backups 3,4 3,4", "refused", "refused"),
+        ("backups", "backups", "found"),
+    ] {
+        args.preview = Some(input.into());
+        let run = execute_run(&args).unwrap();
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        assert_eq!(run.strict_failed, status != "found");
+        assert_eq!(row["agents"][0]["status"], status);
+        assert_eq!(row["preview"]["decision"], decision);
+        assert_eq!(row["preview"].get("routes").is_some(), status == "found");
+    }
+}
+
+#[test]
 fn menu_profiles_select_one_walk_and_distinguish_detour_bounds() {
     let mut args = RunArgs {
         project: corpus_grid(),

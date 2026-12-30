@@ -5,11 +5,11 @@
 use std::{collections::BTreeMap, hint::black_box, num::NonZeroUsize};
 
 use condor::{
-    AStar, AllOptimalPaths, CanonicalAStarField, Cell, DetourRank, Dijkstra, DoorAtlas, DoorCuts,
-    DoorCutsError, DoorVisits, EditBand, Grid, LoadSplit, LoadSplitError, Path, Pathfinder, Point,
-    RepairableAStarField, RouteClasses, RoutePin, RoutePinError, RoutePins, RoutePost,
-    SearchBudget, SearchOutcome, SearchRequest, SearchResult, ShortestPathCount, TollWindows,
-    TwoStepDetours, YenKShortest,
+    AStar, AllOptimalPaths, BackupRoutes, BackupRoutesError, CanonicalAStarField, Cell, DetourRank,
+    Dijkstra, DoorAtlas, DoorCuts, DoorCutsError, DoorVisits, EditBand, Grid, LoadSplit,
+    LoadSplitError, Path, Pathfinder, Point, RepairableAStarField, RouteClasses, RoutePin,
+    RoutePinError, RoutePins, RoutePost, SearchBudget, SearchOutcome, SearchRequest, SearchResult,
+    ShortestPathCount, TollWindows, TurnBudget, TurnBudgetError, TwoStepDetours, YenKShortest,
 };
 use criterion::Criterion;
 
@@ -18,6 +18,8 @@ mod mapf;
 
 pub(super) fn run(c: &mut Criterion) {
     patrol(c);
+    turn_budget(c);
+    backup_routes(c);
     crossings(c);
     pins(c);
     tolls(c);
@@ -206,6 +208,208 @@ fn patrol(c: &mut Criterion) {
             })
         });
     }
+}
+
+fn checked_fare(grid: &Grid, start: Point, goal: Point, steps: &[Point]) -> u128 {
+    assert_eq!((steps[0], steps[steps.len() - 1]), (start, goal));
+    assert!(grid.path_is_walkable(steps));
+    assert!(steps.windows(2).all(|w| w[0] != w[1]));
+    steps[1..]
+        .iter()
+        .map(|&p| grid.traversal_cost(p).unwrap() as u128)
+        .sum()
+}
+
+fn turn_budget(c: &mut Criterion) {
+    let grid = condor::grid!["1161", "2112"].unwrap();
+    let (start, goal) = (Point::new(0, 0), Point::new(3, 0));
+    let discount = [(Point::new(2, 0), NonZeroUsize::new(5))];
+    let build = |cap| TurnBudget::build(black_box(&grid), start, goal, black_box(cap));
+    let menu = || build(64).unwrap();
+    let cheapest = || search(black_box(&grid), start, goal).unwrap();
+    let score = |map: &Grid, path: Path| {
+        let steps = path.steps();
+        assert_eq!(checked_fare(map, start, goal, steps), path.cost() as u128);
+        let heading = |a: Point, b: Point| (b.x.cmp(&a.x), b.y.cmp(&a.y));
+        let bends = steps
+            .windows(3)
+            .filter(|w| heading(w[0], w[1]) != heading(w[1], w[2]))
+            .count();
+        (path.cost(), bends)
+    };
+
+    // RDRRU, DRRRU and RRR. A fixed bend fee cannot buy the middle walk:
+    // matching or beating the first needs >= 1, the last needs <= 1/2.
+    assert_eq!(score(&grid, cheapest()), (6, 3));
+    assert_eq!(build(1).unwrap_err(), TurnBudgetError::LabelLimit);
+    let trip = menu();
+    let choices = [(6, 3), (7, 2), (8, 0)];
+    assert!(trip.breakpoints().eq(choices));
+    let wallets = [5, 6, 7, 8, 7, 6, 9];
+    for wallet in wallets {
+        let expected = choices.into_iter().rfind(|&(price, _)| price <= wallet);
+        assert_eq!(
+            trip.route(wallet).unwrap().map(|p| score(&grid, p)),
+            expected
+        );
+    }
+    let edited = trial(&grid, discount);
+    let rebuilt = TurnBudget::build(&edited, start, goal, 64).unwrap();
+    assert!(rebuilt.breakpoints().eq([(6, 3), (7, 0)]));
+    assert_eq!(score(&edited, rebuilt.route(7).unwrap().unwrap()), (7, 0));
+
+    // A* answers only the cheapest-trip question. The menu comparisons all
+    // play owned walks, including a second visit to the same wallet.
+    let play =
+        |trip: &TurnBudget<'_>, wallet| show(trip.route(black_box(wallet)).unwrap().as_ref());
+    c.bench_function("turn-budget/astar-cheapest", |b| {
+        b.iter(|| show(Some(&cheapest())))
+    });
+    c.bench_function("turn-budget/build", |b| b.iter(menu));
+    c.bench_function("turn-budget/one", |b| b.iter(|| play(&menu(), 7)));
+    prepared(c, "turn-budget/sweep", menu, |trip| {
+        for wallet in wallets {
+            play(trip, wallet);
+        }
+    });
+    c.bench_function("turn-budget/rebuild-per-wallet", |b| {
+        b.iter(|| {
+            for wallet in wallets {
+                play(&menu(), wallet);
+            }
+        })
+    });
+    c.bench_function("turn-budget/limit-retry", |b| {
+        b.iter(|| {
+            black_box(build(1).unwrap_err());
+            play(&menu(), 7);
+        })
+    });
+    c.bench_function("turn-budget/reprice", |b| {
+        b.iter(|| {
+            let edited = trial(black_box(&grid), discount);
+            play(&TurnBudget::build(&edited, start, goal, 64).unwrap(), 7);
+        })
+    });
+}
+
+fn backup_routes(c: &mut Criterion) {
+    let grid = condor::grid!["715", "412"].unwrap();
+    let (start, goal) = (Point::new(0, 0), Point::new(2, 1));
+    let doors = [Point::new(1, 0), Point::new(1, 1)];
+    let duplicate = [doors[0]; 2];
+    let find = |map: &Grid, marked: &[Point]| {
+        BackupRoutes::find(black_box(map), start, goal, black_box(marked))
+    };
+    let cheapest = || search(black_box(&grid), start, goal).unwrap();
+    let ranked = || {
+        YenKShortest { k: 2 }
+            .k_shortest(black_box(&grid), SearchRequest::new(start, goal))
+            .unwrap()
+    };
+    let cuts = || {
+        DoorCuts::find(black_box(&grid), start, goal, black_box(&doors), 1)
+            .unwrap()
+            .unwrap()
+    };
+
+    // The 4-coin walk consumes both doors. Yen's next walk shares the south
+    // door. Either closure destroys the cheapest fare, not connectivity.
+    let one = cheapest();
+    assert_eq!(one.cost(), 4);
+    assert_eq!(checked_fare(&grid, start, goal, one.steps()), 4);
+    assert!(doors.iter().all(|p| one.steps().contains(p)));
+    assert!(search(&trial(&grid, doors.map(|p| (p, None))), start, goal).is_none());
+    let two = ranked();
+    let paths = two.path().unwrap();
+    assert_eq!(paths.len(), 2);
+    for (path, price) in paths.iter().zip([4, 7]) {
+        assert_eq!(path.cost(), price);
+        assert_eq!(
+            checked_fare(&grid, start, goal, path.steps()),
+            price as u128
+        );
+        assert!(path.steps().contains(&doors[1]));
+    }
+    assert_eq!(
+        cuts(),
+        DoorCuts {
+            price: 4,
+            singles: vec![0, 1],
+            pairs: vec![]
+        }
+    );
+
+    let show_pair = |pair: Option<BackupRoutes>| {
+        if let Some(pair) = black_box(pair) {
+            black_box(pair.total);
+            for (fare, route) in pair.fares.into_iter().zip(&pair.routes) {
+                draw(fare, route);
+            }
+        }
+    };
+    let blocked = trial(&grid, [(Point::new(0, 1), None)]); // north is unavoidable
+    let high = [(goal, NonZeroUsize::new(usize::MAX))];
+    let edited = trial(&grid, high);
+    let max = usize::MAX as u128;
+    assert_eq!(
+        find(&grid, &duplicate),
+        Err(BackupRoutesError::DuplicateDoor(1))
+    );
+    for (case, map, marked, expected) in [
+        ("both", &grid, &doors[..], Some([7, 8])),
+        ("shared-south", &grid, &doors[..1], Some([4, 7])),
+        ("identical", &grid, &doors[..0], Some([4, 4])),
+        ("no-pair", &blocked, &doors[..], None),
+        ("wide", &edited, &doors[..], Some([max + 5, max + 6])),
+    ] {
+        let solve = || find(map, marked).unwrap();
+        let pair = solve();
+        assert_eq!(pair.is_some(), expected.is_some());
+        if let (Some(pair), Some(fares)) = (pair, expected) {
+            for (fare, route) in pair.fares.into_iter().zip(&pair.routes) {
+                assert_eq!(checked_fare(map, start, goal, route), fare);
+            }
+            let mut actual = pair.fares;
+            actual.sort_unstable();
+            assert_eq!(actual, fares);
+            assert_eq!(pair.total, fares[0] + fares[1]);
+            if marked.is_empty() {
+                assert_eq!(pair.routes[0], pair.routes[1]); // unique cheapest walk
+            } else if marked.len() == 1 {
+                assert!(pair.routes.iter().all(|r| r.contains(&doors[1])));
+            }
+            for &door in marked {
+                let closed = trial(map, [(door, None)]);
+                assert!(pair.routes.iter().any(|r| closed.path_is_walkable(r)));
+            }
+        }
+        c.bench_function(&format!("backup-routes/{case}"), |b| {
+            b.iter(|| show_pair(solve()))
+        });
+    }
+    c.bench_function("backup-routes/duplicate-retry", |b| {
+        b.iter(|| {
+            black_box(find(&grid, &duplicate).unwrap_err());
+            show_pair(find(&grid, &doors).unwrap());
+        })
+    });
+    c.bench_function("backup-routes/reprice", |b| {
+        b.iter(|| {
+            show_pair(find(&trial(black_box(&grid), high), &doors).unwrap());
+        })
+    });
+    c.bench_function("backup-routes/astar-cheapest", |b| {
+        b.iter(|| show(Some(&cheapest())))
+    });
+    c.bench_function("backup-routes/yen-two", |b| {
+        b.iter(|| {
+            for path in ranked().path().unwrap() {
+                show(Some(path));
+            }
+        })
+    });
+    c.bench_function("backup-routes/door-cuts", |b| b.iter(cuts));
 }
 
 fn crossings(c: &mut Criterion) {

@@ -25,9 +25,11 @@ mod menus;
 pub use menus::{Cheapest, MENU_HELP, Menu, WALK_HELP};
 mod rounds;
 pub use rounds::{EDIT_HELP, Round};
+mod trips;
+pub use trips::{BACKUP_HELP, BackupCard, TURN_HELP, Threshold, TurnResult};
 
-pub const HELP: &str = "count / walks 8     Cheapest walks · raw ties
-classes 0           Route Classes · cheapest
+pub const HELP: &str = "count / walks 8     classes 0  Route Classes
+turns 6  Turn Budget   backups  Backup Routes
 detours 0           Two-Step Detours · unit
 yen 10  Yen (1–16)  cuts 4 1,0 0,1  Door Pairs
 doors 1,0=x 0,1=3   Door Atlas · unique gates
@@ -67,6 +69,8 @@ pub(crate) enum Request<'a> {
     Delays(usize, Vec<usize>),
     Count(Option<usize>),
     Walks(usize, Option<usize>),
+    Turns(usize, usize),
+    Backups(Vec<Point>),
     Classes(u64),
     Detours(menus::Target<'a>, Option<u64>),
     Field,
@@ -111,6 +115,29 @@ impl<'a> Request<'a> {
         if matches!(kind, "classes" | "detours") {
             return menus::parse(kind, parts);
         }
+        if kind == "turns" {
+            let amount = |s: &str| {
+                if s.bytes().all(|b| b.is_ascii_digit()) {
+                    s.parse::<usize>().ok()
+                } else {
+                    None
+                }
+            };
+            let wallet = parts
+                .next()
+                .and_then(amount)
+                .ok_or("turns needs an unsigned wallet")?;
+            let limit = match parts.next() {
+                None => trips::MAX_LABELS,
+                Some(s) => amount(s)
+                    .filter(|&n| n <= trips::MAX_LABELS)
+                    .ok_or("turns label limit must be 0–262144")?,
+            };
+            if parts.next().is_some() {
+                return Err("turns takes a wallet and optional label limit".into());
+            }
+            return Ok(Self::Turns(wallet, limit));
+        }
         if kind == "yen" {
             return match (parts.next().and_then(|s| s.parse().ok()), parts.next()) {
                 (Some(k @ 1..=16), None) => Ok(Self::Yen(k)),
@@ -141,19 +168,28 @@ impl<'a> Request<'a> {
             }
             return Ok(Self::Split(watches));
         }
-        if kind == "cuts" {
-            let limit = parts
-                .next()
-                .and_then(|s| s.parse().ok())
-                .filter(|&n| n <= 32)
-                .ok_or("cuts needs a pair limit from 0 to 32 then x,y")?;
+        if matches!(kind, "cuts" | "backups") {
+            let limit = if kind == "cuts" {
+                Some(
+                    parts
+                        .next()
+                        .and_then(|s| s.parse().ok())
+                        .filter(|&n| n <= 32)
+                        .ok_or("cuts needs a pair limit from 0 to 32 then x,y")?,
+                )
+            } else {
+                None
+            };
             let mut doors = Vec::new();
             for word in parts {
                 if doors.len() == 32 {
-                    return Err("cuts accepts at most 32 doors".into());
+                    return Err(format!("{kind} accepts at most 32 doors"));
                 }
                 doors.push(point(word).ok_or("expected an open door x,y")?);
             }
+            let Some(limit) = limit else {
+                return Ok(Self::Backups(doors));
+            };
             if doors.is_empty() {
                 return Err("cuts needs at least one door x,y".into());
             }
@@ -232,7 +268,7 @@ impl<'a> Request<'a> {
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
             return Err(
-                "use assign, delays, count, walks, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+                "use assign, delays, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
             );
         }
         match kind {
@@ -243,7 +279,7 @@ impl<'a> Request<'a> {
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
             _ => Err(
-                "expected assign, delays, count, walks, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                "expected assign, delays, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
                     .into(),
             ),
         }
@@ -255,6 +291,8 @@ impl<'a> Request<'a> {
             Self::Delays(..) => "bay-delays",
             Self::Count(_) => condor_grid::ShortestPathCount::NAME,
             Self::Walks(..) => condor_grid::AllOptimalPaths::NAME,
+            Self::Turns(..) => "turn-budget",
+            Self::Backups(_) => "backup-routes",
             Self::Classes(_) => "route-classes",
             Self::Detours(..) => "two-step-detours",
             Self::Field => "canonical-astar-field",
@@ -280,7 +318,7 @@ pub struct Preview {
     #[serde(flatten)]
     pub decision: Decision,
     #[serde(skip)]
-    selected: usize,
+    pub(crate) selected: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -320,7 +358,14 @@ pub struct Monitor {
 
 // Compact, replayable directions distinguish equal-cost routes without polylines.
 fn serialize_walk<S: serde::Serializer>(path: &Path, serializer: S) -> Result<S::Ok, S::Error> {
-    let walk = directions(path.steps());
+    serialize_steps(path.steps(), serializer)
+}
+
+fn serialize_steps<S: serde::Serializer>(
+    steps: &[Point],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    let walk = directions(steps);
     serializer.serialize_str(if walk.is_empty() { "-" } else { &walk })
 }
 
@@ -372,6 +417,21 @@ pub enum Decision {
         scheduled: bool,
     },
     NoRescue,
+    Turns {
+        wallet: String,
+        label_limit: usize,
+        thresholds: Vec<Threshold>,
+        #[serde(flatten)]
+        result: TurnResult,
+    },
+    Backups {
+        start: [usize; 2],
+        goal: [usize; 2],
+        doors: Vec<[usize; 2]>,
+        total: String,
+        routes: Box<[BackupCard; 2]>,
+    },
+    NoPair,
     Cheapest {
         budget: Option<usize>,
         visits: usize,
@@ -443,6 +503,12 @@ impl Preview {
             }
             | Decision::NoRescue => RouteQuality::NoPath,
             Decision::Interchangeable { .. } | Decision::Bay { .. } => RouteQuality::Found,
+            Decision::Turns {
+                result: TurnResult::Selected { .. },
+                ..
+            }
+            | Decision::Backups { .. } => RouteQuality::Found,
+            Decision::Turns { .. } | Decision::NoPair => RouteQuality::NoPath,
             Decision::Cheapest { result, .. } => match result {
                 Cheapest::Count { .. } | Cheapest::Walks { .. } => RouteQuality::Found,
                 Cheapest::NoPath => RouteQuality::NoPath,
@@ -491,6 +557,15 @@ impl Preview {
                 format!("B{index} Goal {goal_iid} · {kind}")
             }
             Decision::NoRescue => "no rescue at minimum moves within horizon and dates +1".into(),
+            Decision::Turns { wallet, result, .. } => {
+                format!("Wallet {wallet} · {}", result.summary())
+            }
+            Decision::Backups { total, routes, .. } => format!(
+                "Backup {}/2 · fare {} · total {total}",
+                self.selected + 1,
+                routes[self.selected].fare
+            ),
+            Decision::NoPair => "no backup pair".into(),
             Decision::Cheapest { result, .. } => result.summary(self.selected),
             Decision::Classes { menu, .. } | Decision::Detours { menu, .. } => menu.summary(),
             Decision::Repair {
@@ -605,6 +680,8 @@ impl Preview {
         let mut walks = None;
         let count = match &self.decision {
             Decision::Interchangeable { bays, .. } => bays.len(),
+            Decision::Turns { thresholds, .. } => thresholds.len(),
+            Decision::Backups { routes, .. } => routes.len(),
             Decision::Repair { rounds, .. } | Decision::Visits { rounds, .. } => rounds.len(),
             Decision::Ranked { alternatives, .. }
             | Decision::Cheapest {
@@ -622,8 +699,12 @@ impl Preview {
             return false;
         }
         self.selected = (self.selected + if forward { 1 } else { count - 1 }) % count;
-        if let (Some(alternatives), Some(route)) = (walks, route) {
-            *route = grid_route_points(&alternatives[self.selected].walk);
+        if let Some(route) = route {
+            if let Some(alternatives) = walks {
+                *route = grid_route_points(&alternatives[self.selected].walk);
+            } else if let Decision::Backups { routes, .. } = &self.decision {
+                *route = route_points(&routes[self.selected].walk);
+            }
         }
         true
     }
@@ -723,12 +804,16 @@ fn route(price: u128, cells: &[Point]) -> (Decision, Vec<RoutePoint>) {
         Decision::Route {
             price: price.to_string(),
         },
-        cells
-            .iter()
-            .enumerate()
-            .map(|(turn, p)| RoutePoint::grid(turn, p.x, p.y))
-            .collect(),
+        route_points(cells),
     )
+}
+
+fn route_points(cells: &[Point]) -> Vec<RoutePoint> {
+    cells
+        .iter()
+        .enumerate()
+        .map(|(turn, p)| RoutePoint::grid(turn, p.x, p.y))
+        .collect()
 }
 
 fn path_result(path: Option<Path>) -> (Decision, Vec<RoutePoint>) {
@@ -811,7 +896,12 @@ pub(crate) fn run_preview(
     let mut selection = session.case_selection.clone();
     let menu = matches!(
         request,
-        Request::Classes(_) | Request::Detours(..) | Request::Count(_) | Request::Walks(..)
+        Request::Classes(_)
+            | Request::Detours(..)
+            | Request::Count(_)
+            | Request::Walks(..)
+            | Request::Turns(..)
+            | Request::Backups(_)
     );
     let picked = selected.filter(|_| menu);
     let filter = world.assignment.participant_filter.as_ref().filter(|_| {
@@ -1068,6 +1158,8 @@ fn single_preview(
         Request::Detours(target, cap) => menus::detours(grid, start, goal, target, cap)?,
         Request::Count(budget) => menus::cheapest(grid, start, goal, None, budget)?,
         Request::Walks(cap, budget) => menus::cheapest(grid, start, goal, Some(cap), budget)?,
+        Request::Turns(wallet, limit) => trips::turns(grid, start, goal, wallet, limit),
+        Request::Backups(doors) => trips::backups(grid, start, goal, &doors),
         Request::Yen(k) => {
             let request = SearchRequest::new(start, goal)
                 .with_budget(SearchBudget::max_expansions(8_388_608));
@@ -1167,11 +1259,22 @@ fn single_preview(
             }
         }
     };
+    let selected = match &decision {
+        Decision::Turns {
+            thresholds,
+            result: TurnResult::Selected { fare, .. },
+            ..
+        } => thresholds
+            .iter()
+            .position(|t| t.fare == *fare)
+            .expect("selected threshold"),
+        _ => 0,
+    };
     let preview = Preview {
         input,
         inclusive_window,
         decision,
-        selected: 0,
+        selected,
     };
     let outcome = AgentOutcome::Preview { preview, route };
     Ok(batch_from_agents(id, [(agent, outcome)].into(), vec![]))

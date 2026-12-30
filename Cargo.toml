@@ -123,6 +123,14 @@ name = "door_cuts"
 required-features = ["grid"]
 
 [[example]]
+name = "backup_routes"
+required-features = ["grid"]
+
+[[example]]
+name = "turn_budget"
+required-features = ["grid"]
+
+[[example]]
 name = "route_previews"
 required-features = ["grid"]
 

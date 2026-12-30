@@ -222,6 +222,8 @@ fn consumer_surface_section() -> CondorLabSection {
                 let command = entry.example_command().expect("checkout example");
                 let scope = match name {
                     "YenKShortest" => "Checkout only. Shared budget; no partial ranks.",
+                    "TurnBudget" => "Checkout only. Label cap includes seed and goals.",
+                    "BackupRoutes" => "Checkout only. One failure, no per-route cap.",
                     "DoorVisits" => "Checkout only. Small caps may favor fresh A*.",
                     "ShortestPathCount" => "Checkout only. Dijkstra gives one walk instead.",
                     "AllOptimalPaths" => "Checkout only. Default cap 64. Zero gives NoPath.",

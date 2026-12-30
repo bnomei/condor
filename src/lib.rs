@@ -36,7 +36,7 @@
 //!
 //! | Feature | Surface |
 //! | --- | --- |
-//! | `grid` | Grids, static search, ranked routes, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, door visits, route pins, toll windows and shared-goal routing |
+//! | `grid` | Grids, static search, ranked routes, turn budgets, backup routes, door cuts, any-angle, preprocessed grids, MAPF, replanning, fixed-trip previews, door visits, route pins, toll windows and shared-goal routing |
 //! | `polygonal` | Continuous polygon scenes, visibility / SPM / TFS solvers, artifact errors |
 //! | `navmesh` | Navmesh substrate and routing (implies `polygonal`) |
 //! | `polyanya` | Exact online and prepared Polyanya routing (implies `navmesh`) |
@@ -130,6 +130,27 @@
 //! prefix, [`DetourRank`] identifies a played walk and [`DetourError`] reports
 //! preparation failures. See `examples/two_step_detours.rs`. Rebuild either
 //! index after edits. Ranks belong to one snapshot and trip.
+//!
+//! ## Spend fewer turns (`grid`, checkout only)
+//!
+//! [`TurnBudget::build`] prepares one four-way trip for many wallets. Read
+//! `(fare, bends)` from [`TurnBudget::breakpoints`] in rising fare order or use
+//! [`TurnBudget::route`] for an owned [`Path`] with the fewest affordable
+//! bends, then the lowest fare. Pay for each entry after the free start.
+//! `None` means no fare fits, including disconnection or overflow above
+//! `usize::MAX`. [`TurnBudgetError`] reports invalid endpoints, a label limit
+//! (including seed and goals) or a storage failure. Rebuild after edits.
+//! See `examples/turn_budget.rs`.
+//!
+//! ## Print two backup routes (`grid`, checkout only)
+//!
+//! [`BackupRoutes::find`] minimizes the sum of two four-way fares before
+//! one listed door fails. Supply distinct open doors off both endpoints.
+//! Only these doors are exclusive: the walks can share all other cells.
+//! Each fare and the total use `u128`. Choose a surviving walk after the
+//! closure. `None` proves no pair exists. [`BackupRoutesError`] reports bad
+//! input or storage failure. Recompute for a new map, trip or list.
+//! See `examples/backup_routes.rs`.
 //!
 //! ## Plan door repairs (`grid`, checkout only)
 //!
@@ -380,6 +401,8 @@ pub use condor_grid::{
     ShortestPathCount,
 };
 #[cfg(feature = "grid")]
+pub use condor_grid::{BackupRoutes, BackupRoutesError};
+#[cfg(feature = "grid")]
 pub use condor_grid::{
     CanonicalAStarField, LoadSplit, LoadSplitError, LoadSplitPlan, RepairableAStarField,
 };
@@ -397,6 +420,8 @@ pub use condor_grid::{RouteClassCount, RouteClassError, RouteClasses};
 pub use condor_grid::{RoutePin, RoutePinError, RoutePins, RoutePost};
 #[cfg(feature = "grid")]
 pub use condor_grid::{TollPreview, TollSlider, TollWindows};
+#[cfg(feature = "grid")]
+pub use condor_grid::{TurnBudget, TurnBudgetError};
 #[cfg(feature = "polygonal")]
 pub use continuous::{
     PolygonPath, PolygonPathBuildError, PolygonPathfinder, PolygonSearchError, PolygonSearchResult,

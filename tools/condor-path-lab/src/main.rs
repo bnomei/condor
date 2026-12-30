@@ -42,6 +42,9 @@ HEADLESS RUN:
                              walks N: one-based alternatives, price and NESW walk (- stays put)
                              maybe_more means cap filled; compare count on the same trip
                              count / walks: --budget limits visits, not output size
+                             turns WALLET [LABELS]: thresholds and selected fare, bends, NESW walk
+                             backups [x,y ...]: total and two routes with fare, NESW walk and
+                             uses (listed doors crossed). If a door shuts, pick a route omitting it.
                              classes / detours: decimal count, rank and optional cap;
                              bound exact, at_least or more_than; selected walk in NESW
                              Yen: alternatives with rank, price and NESW walk
@@ -86,10 +89,12 @@ fn run(args: impl IntoIterator<Item = String>) -> Result<ExitCode, Box<dyn Error
     let args: Vec<String> = args.into_iter().collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "{HELP}\n{}\n{}\n{}\n{}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
+            "{HELP}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\nTUI: :preview KIND ARGS · :preview pins rechecks · :preview clear forgets.\nCLI: each invocation starts clear.",
             condor_path_lab::solver::preview::HELP,
             condor_path_lab::solver::preview::BAY_HELP,
             condor_path_lab::solver::preview::WALK_HELP,
+            condor_path_lab::solver::preview::TURN_HELP,
+            condor_path_lab::solver::preview::BACKUP_HELP,
             condor_path_lab::solver::preview::MENU_HELP,
             condor_path_lab::solver::preview::SHARED_HELP,
             condor_path_lab::solver::preview::EDIT_HELP

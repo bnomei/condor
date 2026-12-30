@@ -146,6 +146,10 @@ pub(crate) const PATROL_ROUTES: &str =
     "cargo run --locked --no-default-features --features grid --example patrol_routes";
 pub(crate) const DOOR_CUTS: &str =
     "cargo run --locked --no-default-features --features grid --example door_cuts";
+pub(crate) const TURN_BUDGET: &str =
+    "cargo run --locked --no-default-features --features grid --example turn_budget";
+pub(crate) const BACKUP_ROUTES: &str =
+    "cargo run --locked --no-default-features --features grid --example backup_routes";
 pub(crate) const CANONICAL_ASTAR_FIELD: &str =
     "cargo run --locked --no-default-features --features grid --example canonical_astar_field";
 pub(crate) const LOAD_SPLIT: &str =
@@ -185,7 +189,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 22] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 24] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -293,6 +297,18 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 22] = [
         "DoorCuts",
         DOOR_CUTS,
         "Door Pairs: find minimal singles and pairs that cut all cheapest routes. Only pairs count toward the limit. Retry on PairLimit; no partial list.",
+    ),
+    specialist(
+        "turn-budget-v0",
+        "TurnBudget",
+        TURN_BUDGET,
+        "Fewest bends within a usize wallet, then lowest fare. Reuse one trip across wallets. Rebuild after edits. Retry LabelLimit with a higher cap.",
+    ),
+    specialist(
+        "backup-routes-v0",
+        "BackupRoutes",
+        BACKUP_ROUTES,
+        "Minimize the u128 sum for two routes before one listed door closes. Only listed doors are exclusive. Door-free routes may be identical.",
     ),
     specialist(
         "canonical-astar-field-v0",

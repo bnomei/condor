@@ -1,0 +1,165 @@
+//! One wallet-selected walk or two cards posted before a door closes.
+
+use condor_grid::{BackupRoutes, TurnBudget, TurnBudgetError};
+
+use super::{
+    Decision, Grid, Path, Point, RoutePoint, Serialize, grid_route_points, route_points,
+    serialize_steps, serialize_walk,
+};
+
+pub(super) const MAX_LABELS: usize = 262_144;
+
+pub const TURN_HELP: &str = "turns 6   Wallet 6, start free
+Fewest bends, then cheapest fare.
+turns 6 1000   Optional label limit
+0–262144 (default max), seed and goals
+count. Refusal gives no partial menu.
+< > inspect thresholds, wallet stays.
+Space plays. P turns N to change wallet.
+One Agent: A or --agent · tiny-atlas-1
+16,384 cells. No expansion budget.";
+
+pub const BACKUP_HELP: &str = "backups 1,0 0,1   One door can close
+0–32 distinct open x,y. No endpoints.
+Minimize total fare. Other cells may
+overlap, even the entire walk.
+Door marks: 1 or 2 uses it, – neither.
+Choose a route that avoids the closure.
+< > switch and rewind · Space play
+One Agent: A or --agent · tiny-atlas-1
+16,384 cells. No expansion budget.";
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Threshold {
+    pub(crate) fare: String,
+    pub(crate) bends: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "result", rename_all = "snake_case")]
+pub enum TurnResult {
+    Selected {
+        fare: String,
+        bends: usize,
+        #[serde(serialize_with = "serialize_walk")]
+        walk: Path,
+    },
+    Unaffordable,
+    NoPath,
+}
+
+impl TurnResult {
+    pub(crate) fn summary(&self) -> String {
+        match self {
+            Self::Selected { fare, bends, .. } => format!("fare {fare} · bends {bends}"),
+            Self::Unaffordable => "below minimum fare".into(),
+            Self::NoPath => "no representable path".into(),
+        }
+    }
+}
+
+pub(super) fn turns(
+    grid: &Grid,
+    start: Point,
+    goal: Point,
+    wallet: usize,
+    label_limit: usize,
+) -> (Decision, Vec<RoutePoint>) {
+    let refused = |error| {
+        let reason = match error {
+            TurnBudgetError::LabelLimit => format!("turn label limit {label_limit} exceeded"),
+            _ => error.to_string(),
+        };
+        (Decision::Refused { reason }, vec![])
+    };
+    let menu = match TurnBudget::build(grid, start, goal, label_limit) {
+        Ok(menu) => menu,
+        Err(error) => return refused(error),
+    };
+    let (result, route) = match menu.route(wallet) {
+        Ok(Some(walk)) => {
+            let fare = walk.cost();
+            let (_, bends) = menu
+                .breakpoints()
+                .find(|&(price, _)| price == fare)
+                .expect("selected threshold");
+            let route = grid_route_points(&walk);
+            (
+                TurnResult::Selected {
+                    fare: fare.to_string(),
+                    bends,
+                    walk,
+                },
+                route,
+            )
+        }
+        Ok(None) if menu.breakpoints().next().is_none() => (TurnResult::NoPath, vec![]),
+        Ok(None) => (TurnResult::Unaffordable, vec![]),
+        Err(error) => return refused(error),
+    };
+    let thresholds = menu
+        .breakpoints()
+        .map(|(fare, bends)| Threshold {
+            fare: fare.to_string(),
+            bends,
+        })
+        .collect();
+    (
+        Decision::Turns {
+            wallet: wallet.to_string(),
+            label_limit,
+            thresholds,
+            result,
+        },
+        route,
+    )
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BackupCard {
+    pub fare: String,
+    pub uses: Vec<[usize; 2]>,
+    #[serde(serialize_with = "serialize_steps")]
+    pub(super) walk: Vec<Point>,
+}
+
+pub(super) fn backups(
+    grid: &Grid,
+    start: Point,
+    goal: Point,
+    doors: &[Point],
+) -> (Decision, Vec<RoutePoint>) {
+    let pair = match BackupRoutes::find(grid, start, goal, doors) {
+        Ok(Some(pair)) => pair,
+        Ok(None) => return (Decision::NoPair, vec![]),
+        Err(error) => {
+            return (
+                Decision::Refused {
+                    reason: error.to_string(),
+                },
+                vec![],
+            );
+        }
+    };
+    let route = route_points(&pair.routes[0]);
+    let card = |walk: Vec<Point>, fare: u128| BackupCard {
+        fare: fare.to_string(),
+        uses: doors
+            .iter()
+            .filter(|p| walk.contains(p))
+            .map(|p| [p.x, p.y])
+            .collect(),
+        walk,
+    };
+    let [a, b] = pair.routes;
+    (
+        Decision::Backups {
+            start: [start.x, start.y],
+            goal: [goal.x, goal.y],
+            doors: doors.iter().map(|p| [p.x, p.y]).collect(),
+            total: pair.total.to_string(),
+            routes: Box::new([card(a, pair.fares[0]), card(b, pair.fares[1])]),
+        },
+        route,
+    )
+}

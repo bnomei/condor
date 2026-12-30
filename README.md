@@ -77,6 +77,8 @@ trip. The workflows below are available in source, ahead of a release.
 | Which routes could a patrol take, including more expensive ones? | [`YenKShortest`](#rank-patrols) for up to `k` loopless routes |
 | Which cheapest choices remain after grouping corner swaps? | [`RouteClasses`](#browse-cheapest-route-classes) for many starts and one goal |
 | Can I arrive exactly two turns later without repeating a tile? | [`TwoStepDetours`](#take-a-two-step-detour) for one unit-cost trip |
+| How few direction changes can I afford? | [`TurnBudget`](#spend-fewer-turns) for one trip and many wallets |
+| Which two routes should I print before a gate jams? | [`BackupRoutes`](#print-two-backup-routes) for a minimum combined fare |
 | Which single gates or pairs would eliminate every cheapest route? | [`DoorCuts::find`](#plan-door-repairs) for one trip and a list of open gates |
 | Which route will A* take if several gates change? | [`DoorAtlas`](#preview-one-trip-in-a-game-editor) for one trip and a fixed list of gates |
 | Which tile will A* expand fifth? Will it finish within five visits? | [`DoorVisits`](#inspect-the-expansion-order-after-door-edits) for one trip with up to eight gates |
@@ -443,6 +445,79 @@ walk can move to a different rank.
 
 ```sh
 cargo run --locked --no-default-features --features grid --example two_step_detours
+```
+
+### Spend fewer turns
+
+The [fruit cart](examples/turn_budget.rs) travels from `(0,0)` to `(3,0)`
+on `1161/2112`. Each digit prices entry into that cell.
+The start is free. A bend is a change of direction between four-way steps.
+The driver wants the fewest bends within the wallet, then the lowest fare.
+
+| Coins available | Drive | Fare | Bends |
+| --- | --- | ---: | ---: |
+| Below 6 | Wait | | |
+| 6 | `RDRRU` | 6 | 3 |
+| 7 | `DRRRU` | 7 | 2 |
+| 8 or more | `RRR` | 8 | 0 |
+
+A fixed fee per bend misses the middle choice. To match or beat the 6-coin
+walk it needs a fee of at least 1, but to compete with the straight walk
+it needs a fee of at most ½.
+
+`TurnBudget::build(&grid, start, goal, label_limit)?` borrows the grid.
+`menu.breakpoints()` yields `(fare, bends)` in increasing fare order.
+`menu.route(wallet)?` selects the last affordable threshold and returns an
+owned `Path`. Staying put gives `(0, 0)`. Exactly `usize::MAX` fits. A
+disconnected or more expensive trip has an empty menu. `Ok(None)` means no
+route fits this wallet. Ties on both criteria have no fixed step order.
+
+Preparation scans straight runs for all wallets. It needs space for cells
+and search labels. Even the retained winning routes can take quadratic
+space. Reuse the menu when the wallet changes: selection takes logarithmic
+time in the threshold count plus linear time to build the path. A miss needs
+no allocation. Rebuild for a new trip or after editing walls or prices.
+
+`TurnBudgetError::Endpoint` comes before the cap check. Count the seed and
+each improved cell per straight-run count, including goals. Zero always
+refuses a valid trip. `LabelLimit` stops preparation without a partial menu.
+The cap bounds neither time nor bytes. `Capacity` reports a failed reservation;
+if playback fails, free space and retry on the same menu.
+
+```sh
+cargo run --locked --no-default-features --features grid --example turn_budget -- 7
+```
+
+### Print two backup routes
+
+In the [courier yard](examples/backup_routes.rs) `7A5/4A2`, each `A` is an
+open gate priced at 1. From top left to bottom right, `RDR` costs 4 but
+uses both gates. Fixing that route first leaves no backup. Print `DRR` for
+7 and `RRD` for 8 instead. The **minimum combined fare is 15**. If the north
+gate jams, play `DRR` without searching again.
+
+`BackupRoutes::find(&grid, start, goal, &doors)?` returns two owned four-way
+walks in `routes`, their matching `fares` and the `total`. Both fares and
+the sum are `u128`. Each walk pays for every entry after its free start.
+Only listed doors are exclusive. Shared floor is charged twice, and both
+walks can be identical if they avoid the doors. Staying put costs zero twice.
+`Ok(None)` proves that no pair works, even if a single route exists.
+
+As with `DoorCuts`, pass a slice of distinct open points off both endpoints.
+An empty list is fine. `BackupRoutesError::Endpoint` checks start then goal.
+The first bad zero-based offset gives `InvalidDoor` (outside), `EndpointDoor`,
+`UnavailableDoor` (blocked) or `DuplicateDoor`. `Capacity` reports a failed
+reservation, including for the door marks before validating the list.
+
+`YenKShortest` can return two routes sharing a gate. `DoorCuts` tells you
+which closures raise the cheapest price. Neither plans the two cards together.
+The pair has no promised order, tie choice, per-card ceiling, collision
+avoidance or protection against two failures. Recompute for a changed map,
+trip or door list. Both this query and `TurnBudget` need only `grid` in this
+checkout and are absent from the 0.7.2 release.
+
+```sh
+cargo run --locked --no-default-features --features grid --example backup_routes -- south
 ```
 
 ### Plan door repairs
@@ -874,6 +949,8 @@ preferred external entrypoints for their stated problem models:
 ### Supporting recommendation, discovery, and capture surfaces
 - [Cheapest walks](#count-and-play-cheapest-walks): `ShortestPathCount`, `OptimalPathCount`, `OptimalPathCountResult`, `AllOptimalPaths` and `AllOptimalPathsResult`.
 - [Route menus](#browse-cheapest-route-classes): `RouteClasses`, `RouteClassCount`, `RouteClassError`, [`TwoStepDetours`](#take-a-two-step-detour), `DetourCount`, `DetourRank` and `DetourError`.
+- [Turn budgets](#spend-fewer-turns): `TurnBudget` and `TurnBudgetError`.
+- [Backup routes](#print-two-backup-routes): `BackupRoutes` and `BackupRoutesError`.
 - [Grid editor workflows](#grid-editor-workflows-checkout-only): `YenKShortest`, `KShortestPathsResult`, `DoorCuts`, `DoorAtlas`, `DoorVisits`, `DoorVisitQuote`, `DoorVisitsError`, `EditBand`, `RoutePins` and `TollWindows`.
 - [Shared goals](#route-many-orders-to-one-depot): `CanonicalAStarField`, `RepairableAStarField`, `LoadSplit`, `LoadSplitPlan` and `LoadSplitError`.
 - [`examples/solver_selection.rs`](examples/solver_selection.rs) shows how to choose a curated entrypoint.
@@ -918,7 +995,7 @@ surfaces.
 
 The caller-owned examples live under
 [`examples/`](examples/README.md): grid and weighted search, ranked patrols,
-route classes, two-step detours, door cuts, route previews,
+route classes, two-step detours, turn budgets, backup routes, door cuts, route previews,
 door visits, player choices, toll changes, shared-goal repairs, preprocessed and
 any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
 routing, dynamic navmesh updates, and solver selection.
@@ -1112,6 +1189,8 @@ uses the current map without writing to it. Coordinates start at the top left.
 | `classes 0` | Those eight cheapest patrols form two groups. Play `SSSEEE`, then press `>` to try `EESSSE` at the same price. |
 | `detours 9` | The last of ten simple eight-step walks is `SSSENESE`. Press `>` to wrap to rank zero. |
 | `detours SSEENESS 6` | The walk has rank 5. Change the cap to 5 to see a valid walk outside the menu. Change its last step to `N` to see an invalid walk. |
+| `turns 6` | Six coins buy a walk with one bend. Try `turns 5` to see the minimum fare without a playable route. |
+| `backups 1,0 0,1` | Two routes cost 6 each and leave by different gates. Press `>` to switch routes and rewind. |
 | `cuts 4 1,0 0,1 2,0 0,2` | Four different pairs cut off the goal. Use `<` and `>` to inspect the marked cells. Try a limit of 3 to see the whole report refused. |
 | `doors 1,0=x 0,1=3` | Close the east gate and charge 3 at the south gate. The trip costs 8. |
 | `band 1,0=x 0,1=x 0,1=3` | Close both exits, then reopen the south exit in the same stroke. The last write wins. |
@@ -1144,6 +1223,18 @@ on a grid of at most 16,384 cells. `classes` groups equal-toll corner swaps.
 `detours` requires unit costs. Its optional last number limits the menu to
 that many choices. Use `<` and `>` to rebuild the next choice and Space to
 play it. After an edit, check the walk again because its rank can change.
+
+On `weighted-detour-7x3`, try `turns 10`. The cart spends 8 coins and bends
+twice. Press `>` to inspect the next threshold without changing the wallet.
+Enter `turns 36` to play the straight route. An optional second number sets
+the label limit (0–262,144, default 262,144). `turns 10 0` refuses to build
+the menu, which differs from having too few coins.
+
+For `backups`, mark up to 32 distinct open cells other than the endpoints.
+Each mark shows which route uses it: `1`, `2` or `–` for neither. If one
+marked door jams, play the route that avoids it. With no marks, the two
+routes may be identical. Both `turns` and `backups` require one Agent on a
+grid of at most 16,384 cells. Rerun after editing the map.
 
 To see why losing a price differs from losing a route, switch to
 `weighted-gap-wall-9x9` and try `cuts 0 1,4 4,4`. Closing `(1,4)` raises the
@@ -1200,6 +1291,10 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'detours SSEENESS 6'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level weighted-detour-7x3 --preview 'turns 10'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --level tiny-atlas-1 --preview 'backups 1,0 0,1'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-gap-wall-9x9 --preview 'cuts 0 1,4 4,4'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview field
@@ -1221,6 +1316,12 @@ Both previews report `visits`.
 For `classes` and `detours`, `count`, `rank` and any `cap` are decimal strings.
 `bound` distinguishes `exact`, `at_least` (class count may have saturated)
 and `more_than` (more detours exist). Only `selected` includes a rank and walk.
+For `turns`, check `wallet`, `label_limit`, `thresholds` and `result`.
+Only `selected` includes a `fare`, `bends` and `walk`. `unaffordable` means
+the wallet falls short. `no_path` means no representable route exists.
+For `backups`, read the `total` and both `routes`. Each gives a `fare`,
+`walk` and the listed doors it `uses`. `no_pair` means no two routes work.
+Either query can return `refused` with a reason and no partial answer.
 For `visits`, each round reports the actual `visits` and a `source`.
 Only `quote` rounds include `total_visits`, `uncapped_price` and the selected
 `cell` (null past the end). An `astar_fallback` round still honors the cap.

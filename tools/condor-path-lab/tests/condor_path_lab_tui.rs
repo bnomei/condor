@@ -186,7 +186,8 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
                     app.playback.timeline.is_none()
                         && app.workspace.status.contains("Cheapest walks")
                 ),
-                ":preview walks 2" | ":preview classes 0" => {
+                ":preview walks 2" | ":preview classes 0" | ":preview turns 100"
+                | ":preview backups" => {
                     assert_eq!(app.playback.final_turn(), 11)
                 }
                 ":preview detours 0" => assert_eq!(app.playback.final_turn(), 13),
@@ -201,9 +202,18 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
         assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
         if let Some(input) = preview {
             app.execute_command_text(input);
-            if matches!(
+            if input == ":preview backups" {
+                assert!(
+                    app.playback.timeline.is_none()
+                        && app.workspace.status.contains("no backup pair")
+                );
+            } else if matches!(
                 input,
-                ":preview classes 0" | ":preview detours 0" | ":preview count" | ":preview walks 2"
+                ":preview classes 0"
+                    | ":preview detours 0"
+                    | ":preview count"
+                    | ":preview walks 2"
+                    | ":preview turns 100"
             ) {
                 assert!(app.playback.timeline.is_none() && app.workspace.status.contains("path"));
             } else {
@@ -228,6 +238,8 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
             ":preview detours 0",
             ":preview count",
             ":preview walks 2",
+            ":preview turns 100",
+            ":preview backups",
         ] {
             assert_eq!(save(seed, Some(input)), authored_only);
         }
@@ -365,6 +377,68 @@ fn pins_preserve_a_non_default_side_but_never_rebind_a_replaced_post() {
     app.execute_command_text(":preview clear");
     app.execute_command_text(":preview pins");
     assert!(app.workspace.status.contains("no saved pins"));
+}
+
+#[test]
+fn inspecting_thresholds_keeps_the_walk_but_switching_backups_rewinds() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/weighted-detour-7x3\n\nPturns 36\n ");
+    let solver = app.solver.descriptor().id;
+    app.playback.tick(500.0);
+    assert!(rendered_text(&mut app, 40, 10).contains("Threshold 2/2 · 36 → 0"));
+    type_keys(&mut app, "<");
+    let view = rendered_text(&mut app, 40, 10);
+    assert!(
+        view.contains("Wallet 36")
+            && view.contains("fare 36 · bends 0")
+            && view.contains("Threshold 1/2 · 8 → 2"),
+        "{view}"
+    );
+    assert_eq!((app.playback.turn, app.playback.final_turn()), (2, 6));
+    type_keys(&mut app, "Pturns 7\n");
+    assert!(app.playback.timeline.is_none());
+    assert!(rendered_text(&mut app, 40, 10).contains("below minimum fare"));
+
+    type_keys(&mut app, "L/tiny-atlas-1\n\nPbackups 1,0 0,1\n ");
+    let first = app.playback.timeline.as_ref().unwrap().agents[0]
+        .points
+        .clone();
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 2);
+    type_keys(&mut app, ">");
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 0);
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("Backup 2/2 · total 12") && view.contains("Fares 1:6  2:6"),
+        "{view}"
+    );
+    assert_ne!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points[1],
+        first[1]
+    );
+    type_keys(&mut app, "<");
+    assert_eq!(
+        app.playback.timeline.as_ref().unwrap().agents[0].points,
+        first
+    );
+    app.enter_edit();
+    app.workspace.cursor = (0, 1);
+    app.toggle_blocked();
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    type_keys(&mut app, "Pbackups 1,0\n");
+    assert!(app.workspace.status.contains("no backup pair"));
+    type_keys(&mut app, "u");
+    assert!(app.solver.last_report.is_none());
+    type_keys(&mut app, "Pbackups 1,0\n");
+    assert!(app.playback.timeline.is_some());
+    type_keys(&mut app, "Pturns 10 0\n");
+    assert!(app.playback.timeline.is_none() && app.workspace.status.contains("label limit"));
+    type_keys(&mut app, "Pturns 10\nPbackups bad\n");
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    assert_eq!(app.solver.descriptor().id, solver);
 }
 
 #[test]
@@ -660,6 +734,8 @@ fn preview_command_is_discoverable_and_does_not_change_the_next_solve() {
     let hints = rendered_text(&mut app, 48, 15);
     for label in [
         "count / walks 8",
+        "Turn Budget",
+        "Backup Routes",
         "Route Classes",
         "Two-Step Detours",
         "Yen",

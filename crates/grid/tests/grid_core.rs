@@ -169,3 +169,70 @@ fn a_gate_can_change_the_rank_of_a_still_valid_detour() {
     assert_eq!(after.rank(crossing.steps()), DetourRank::At(0));
     assert_eq!(after.select(0).unwrap(), Some(crossing));
 }
+
+#[test]
+fn turn_budget_counts_seed_and_goal_and_rebuilds_after_reopening() {
+    use condor_grid::{Cell, TurnBudget, TurnBudgetError};
+
+    let mut grid = Grid::try_from_rows(["19#1"]).unwrap();
+    let [start, goal, wall, island] = [0, 1, 2, 3].map(|x| Point::new(x, 0));
+    for (end, cap) in [(start, 0), (goal, 1)] {
+        assert_eq!(
+            TurnBudget::build(&grid, start, end, cap).unwrap_err(),
+            TurnBudgetError::LabelLimit
+        );
+    }
+    let menu = TurnBudget::build(&grid, start, goal, 2).unwrap();
+    let bought = menu.route(usize::MAX).unwrap().unwrap();
+    assert_eq!(bought.cost(), 9);
+    let empty = TurnBudget::build(&grid, start, island, 2).unwrap();
+    assert_eq!(empty.breakpoints().next(), None);
+    assert_eq!(empty.route(usize::MAX), Ok(None));
+
+    grid.set_cell(wall, Cell::Open).unwrap();
+    let crossing = TurnBudget::build(&grid, start, island, 4).unwrap();
+    assert!(crossing.breakpoints().eq([(11, 0)]));
+    assert_eq!(bought.steps(), [start, goal]);
+}
+
+#[test]
+fn backup_routes_validate_the_first_bad_offset_even_without_a_crossing() {
+    use condor_grid::{BackupRoutes, BackupRoutesError};
+
+    let grid = Grid::try_from_rows(["..#."]).unwrap();
+    let [start, gate, wall, goal, outside] = [0, 1, 2, 3, 4].map(|x| Point::new(x, 0));
+    assert_eq!(
+        BackupRoutes::find(&grid, wall, outside, &[wall]),
+        Err(BackupRoutesError::Endpoint(GridSearchError::InvalidStart {
+            point: wall
+        }))
+    );
+    for (point, error) in [
+        (outside, BackupRoutesError::InvalidDoor(1)),
+        (goal, BackupRoutesError::EndpointDoor(1)),
+        (wall, BackupRoutesError::UnavailableDoor(1)),
+        (gate, BackupRoutesError::DuplicateDoor(1)),
+    ] {
+        assert_eq!(
+            BackupRoutes::find(&grid, start, goal, &[gate, point, start]),
+            Err(error)
+        );
+    }
+    assert_eq!(BackupRoutes::find(&grid, start, goal, &[gate]), Ok(None));
+}
+
+#[test]
+fn backup_routes_minimize_the_sum_even_when_balanced_cards_exist() {
+    use condor_grid::BackupRoutes;
+
+    let grid = Grid::try_from_rows(["912", "431", "#43"]).unwrap();
+    let doors = [Point::new(1, 0), Point::new(2, 1)];
+    // RDDR and DRRD each cost 11. RRDD and DRDR cost 7 and 14.
+    let pair = BackupRoutes::find(&grid, Point::new(0, 0), Point::new(2, 2), &doors)
+        .unwrap()
+        .unwrap();
+    let mut fares = pair.fares;
+    fares.sort_unstable();
+    assert_eq!(fares, [7, 14]);
+    assert_eq!(pair.total, 21);
+}

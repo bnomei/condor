@@ -23,9 +23,9 @@
 //! ```
 
 use crate::consumer_surface_index::{
-    BAY_DELAYS, CANONICAL_ASTAR_FIELD, COUNT_ESCAPES, COURIER_WALKS, DOOR_CUTS, DOOR_VISITS,
-    LOAD_SPLIT, MAPF_TARGET_ASSIGNMENT, PATROL_ROUTES, REPAIRABLE_ASTAR_FIELD, ROUTE_CLASSES,
-    ROUTE_PINS, ROUTE_PREVIEWS, TOLL_WINDOWS, TWO_STEP_DETOURS,
+    BACKUP_ROUTES, BAY_DELAYS, CANONICAL_ASTAR_FIELD, COUNT_ESCAPES, COURIER_WALKS, DOOR_CUTS,
+    DOOR_VISITS, LOAD_SPLIT, MAPF_TARGET_ASSIGNMENT, PATROL_ROUTES, REPAIRABLE_ASTAR_FIELD,
+    ROUTE_CLASSES, ROUTE_PINS, ROUTE_PREVIEWS, TOLL_WINDOWS, TURN_BUDGET, TWO_STEP_DETOURS,
 };
 
 /// Category assigned to one audited public surface.
@@ -203,7 +203,7 @@ const fn grid_specialist(name: &'static str, command: &'static str) -> PublicSur
     }
 }
 
-const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 50] = [
+const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 52] = [
     PublicSurfaceAuditRow {
         surface_name: "Pathfinder",
         category: PublicSurfaceCategory::ProblemModelApi,
@@ -380,6 +380,8 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 50] = [
     grid_specialist("TollWindows", TOLL_WINDOWS),
     grid_specialist("YenKShortest", PATROL_ROUTES),
     grid_specialist("DoorCuts", DOOR_CUTS),
+    grid_specialist("TurnBudget", TURN_BUDGET),
+    grid_specialist("BackupRoutes", BACKUP_ROUTES),
     grid_specialist("CanonicalAStarField", CANONICAL_ASTAR_FIELD),
     grid_specialist("LoadSplit", LOAD_SPLIT),
     grid_specialist("RepairableAStarField", REPAIRABLE_ASTAR_FIELD),

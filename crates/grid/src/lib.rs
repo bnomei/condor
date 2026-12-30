@@ -20,6 +20,8 @@
 //! | Count cheapest walks or list a prefix | [`ShortestPathCount::count`] or [`AllOptimalPaths::enumerate`] |
 //! | Several loopless routes in price order | [`YenKShortest::k_shortest`] |
 //! | Which door closures eliminate every cheapest route? | [`DoorCuts::find`] |
+//! | Prepare two routes before one listed door fails | [`BackupRoutes::find`] |
+//! | Minimize direction changes at different fares | [`TurnBudget::build`] |
 //! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
 //! | Many queries over one static grid | [`PreprocessedGridBuilder`] or a domain-specific prepared builder |
 //! | Independent previews of one trip | [`DoorAtlas`] for a fixed door list or [`EditBand`] for arbitrary edits |
@@ -109,6 +111,7 @@ pub use algorithms::jump_point_search::{
     JumpPointSearch, JumpPointSearchDiagnostics, JumpPointSearchInspection,
 };
 pub use algorithms::lazy_theta_star::LazyThetaStar;
+pub use algorithms::posted_routes::{BackupRoutes, BackupRoutesError};
 pub use algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction;
 pub use algorithms::route_pins::{RoutePin, RoutePinError, RoutePins, RoutePost};
 pub use algorithms::shortest_path_count::{
@@ -116,6 +119,7 @@ pub use algorithms::shortest_path_count::{
 };
 pub use algorithms::subgoal_graph::{PreparedSubgoalGraph, SubgoalGraphBuilder};
 pub use algorithms::theta_star::ThetaStar;
+pub use algorithms::turn_budget::{TurnBudget, TurnBudgetError};
 pub use algorithms::yen_k_shortest::{KShortestPathsResult, YenKShortest};
 pub use any_angle::{
     AnyAnglePath, AnyAnglePathBuildError, AnyAnglePathfinder, AnyAngleSearchError,

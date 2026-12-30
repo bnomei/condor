@@ -13,6 +13,8 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [patrol_routes.rs](patrol_routes.rs): rank loopless patrols with `YenKShortest` and rerank after a toll change
 - [route_classes.rs](route_classes.rs): reduce 18 cheapest warehouse walks to two choices and rebuild after a closure
 - [two_step_detours.rs](two_step_detours.rs): play a four-turn ferry crossing and identify a player's walk by rank
+- [turn_budget.rs](turn_budget.rs): set the fruit cart's wallet to choose the fewest affordable bends
+- [backup_routes.rs](backup_routes.rs): print two courier cards and pick one after the north or south gate jams
 - [door_cuts.rs](door_cuts.rs): use `DoorCuts` to spot gate repairs that raise the fare or block a trip
 - **[route_previews.rs](route_previews.rs)** — compare a courier's gate settings and proposed map edits with `DoorAtlas` and `EditBand`
 - [door_visits.rs](door_visits.rs): inspect A* expansion ranks, cap a trip and fall back to fresh search on the edited grid
@@ -48,6 +50,8 @@ cargo run --locked --no-default-features --features grid --example courier_walks
 cargo run --locked --no-default-features --features grid --example patrol_routes
 cargo run --locked --no-default-features --features grid --example route_classes
 cargo run --locked --no-default-features --features grid --example two_step_detours
+cargo run --locked --no-default-features --features grid --example turn_budget -- 7
+cargo run --locked --no-default-features --features grid --example backup_routes -- south
 cargo run --locked --no-default-features --features grid --example door_cuts
 cargo run --locked --no-default-features --features grid --example route_previews
 cargo run --locked --no-default-features --features grid --example door_visits

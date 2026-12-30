@@ -718,6 +718,10 @@ impl App {
         if !preview.cycle(forward, Some(route)) {
             return;
         }
+        if matches!(preview.decision, Decision::Turns { .. }) {
+            // Browsing thresholds does not replace the wallet or rewind its walk.
+            return;
+        }
         self.workspace.status = format!("{} · {}", preview.summary(), preview.input);
         self.workspace.status_tone = Tone::Success;
         self.workspace.browser.path_step_nav.reset();
