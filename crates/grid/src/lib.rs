@@ -32,6 +32,7 @@
 //! | Keep those walks current across batches of edits | [`RepairableAStarField`] |
 //! | Inspect A* expansion ranks and caps as doors change | [`DoorVisits`] |
 //! | Browse cheapest routes modulo equal-toll corner swaps | [`RouteClasses`] |
+//! | Pause bookings while editing one walk into another | [`RouteEdit::prepare`] |
 //! | Take exactly two extra steps without revisiting a tile | [`TwoStepDetours`] on a unit grid |
 //! | Spread cheapest routes across watched tiles | [`LoadSplit`] for orders sharing one depot |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
@@ -118,6 +119,9 @@ pub use algorithms::posted_routes::{BackupRoutes, BackupRoutesError};
 pub use algorithms::price_menu::{FareCount, FareError, FareLimits, FareMenu};
 pub use algorithms::rectangular_symmetry_reduction::RectangularSymmetryReduction;
 pub use algorithms::route_pins::{RoutePin, RoutePinError, RoutePins, RoutePost};
+pub use algorithms::route_reservations::{
+    Booking, BookingBlock, Clearance, RouteEdit, RouteEditError, RouteEditLimits,
+};
 pub use algorithms::shortest_path_count::{
     OptimalPathCount, OptimalPathCountResult, ShortestPathCount,
 };

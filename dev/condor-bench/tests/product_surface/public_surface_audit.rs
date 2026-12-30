@@ -84,6 +84,7 @@ fn public_surface_audit_catalog_has_expected_surface_set() {
             "DepartureWindows",
             "shortcut_waypoints",
             "reroute_after_closure",
+            "RouteEdit",
             "ThetaStar",
             "LazyThetaStar",
             "Anya",
@@ -119,7 +120,7 @@ fn public_surface_audit_category_split_remains_stable() {
         rows.iter()
             .filter(|row| row.category() == PublicSurfaceCategory::DirectSolverEntrypoint)
             .count(),
-        42
+        43
     );
     assert_eq!(
         rows.iter()
@@ -157,7 +158,7 @@ fn public_surface_audit_category_split_remains_stable() {
 fn public_surface_audit_export_shape_remains_parseable() {
     let rows = export_rows();
 
-    assert_eq!(rows.len(), 56);
+    assert_eq!(rows.len(), 57);
 
     for (name, role, domain) in [
         ("DoorAtlas", "supporting", "grid"),
@@ -182,6 +183,7 @@ fn public_surface_audit_export_shape_remains_parseable() {
         ("DepartureWindows", "supporting", "grid"),
         ("shortcut_waypoints", "supporting", "any-angle-grid"),
         ("reroute_after_closure", "supporting", "grid"),
+        ("RouteEdit", "supporting", "grid"),
         ("Polyanya", "primary", "exact-navmesh"),
         ("PolyanyaBuilder", "supporting", "prepared-navmesh"),
         ("TRAStarBuilder", "supporting", "prepared-navmesh"),

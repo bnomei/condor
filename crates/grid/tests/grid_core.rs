@@ -83,6 +83,48 @@ fn one_toll_can_remove_an_exact_fare_without_changing_the_cheapest_three_counts(
 }
 
 #[test]
+fn clearance_covers_both_shortest_orders_but_excludes_a_longer_detour() {
+    use condor_grid::BookingBlock::{Cell, Step};
+    use condor_grid::{Booking, RouteEdit, RouteEditLimits};
+
+    let grid = Grid::new(4, 3).unwrap();
+    let at = |i| grid.point_from_index(i);
+    let before = [0, 4, 8, 9, 10, 11].map(at); // DDRRR
+    let after = [0, 1, 2, 6, 10, 11].map(at); // RRDDR
+    let limits = RouteEditLimits {
+        ranks: 6,
+        edits: 4,
+        bookings: 3,
+    };
+    let pair = RouteEdit::prepare(&grid, &before, &after, limits).unwrap();
+    let book = |ticket, block| Booking {
+        ticket,
+        tick: 2,
+        block,
+    };
+    // Both shortest orders must use 5 -> 6. A longer script can also
+    // visit RRRDD, using 2 -> 3, before returning to RRDDR.
+    let plan = pair
+        .clearance(&[
+            book(8, Step(at(5), at(6))),
+            book(3, Step(at(2), at(3))),
+            book(2, Cell(at(5))),
+        ])
+        .unwrap();
+    assert_eq!(plan.edits, 4);
+    assert!(plan.original.is_empty() && plan.replacement.is_empty());
+    assert_eq!(plan.required, [2, 8]);
+
+    // Neither record from this new ticket appears on both walks, but its ID does.
+    let next = pair
+        .clearance(&[book(3, Cell(at(8))), book(3, Cell(at(2)))])
+        .unwrap();
+    assert_eq!(next.original, [3]);
+    assert_eq!(next.replacement, [3]);
+    assert_eq!(next.required, [3]);
+}
+
+#[test]
 fn cheapest_walks_validate_before_cap_and_stationary_shortcuts() {
     let grid = Grid::try_from_rows([".#"]).unwrap();
     let start = Point::new(0, 0);

@@ -36,6 +36,7 @@ pub(crate) mod edit_band;
 pub(crate) use fixed_goal_reverse_distance_field::door_pairs;
 pub(crate) mod posted_routes;
 pub(crate) mod route_pins;
+pub(crate) mod route_reservations;
 pub(crate) mod shortest_path_count;
 pub(crate) use shortest_path_count::{classes, detours, price_menu};
 pub(crate) mod turn_budget;

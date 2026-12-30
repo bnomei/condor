@@ -674,6 +674,10 @@ impl App {
             departure.detail()
         } else if let Decision::Reroute(closure) = &preview.decision {
             closure.detail()
+        } else if let Decision::Clearance(plan) = &preview.decision {
+            let [x, y] = plan.start;
+            self.workspace.cursor = (x as i64, y as i64);
+            "Original · pause all required IDs".into()
         } else if let Decision::Shortcut { result, .. } = &preview.decision {
             match result {
                 ShortcutResult::Found { kept_indices, .. } => {
@@ -705,6 +709,23 @@ impl App {
             Tone::Warning
         };
         self.solver.last_report = Some(report);
+    }
+
+    pub(crate) fn cycle_ticket(&mut self, forward: bool) {
+        let Some(crate::solver::AgentOutcome::Preview { preview, .. }) = self
+            .solver
+            .last_report
+            .as_mut()
+            .and_then(|r| r.agents.values_mut().next())
+        else {
+            return;
+        };
+        if let Decision::Clearance(plan) = &mut preview.decision {
+            let n = plan.required.len();
+            if n > 1 {
+                plan.ticket = (plan.ticket + if forward { 1 } else { n - 1 }) % n;
+            }
+        }
     }
 
     pub(crate) fn cycle_preview(&mut self, forward: bool) {
@@ -751,7 +772,21 @@ impl App {
             // Inspecting evidence only changes the selection in the header.
             return;
         }
-        self.workspace.status = format!("{} · {}", preview.summary(), preview.input);
+        self.workspace.status = if let Decision::Clearance(plan) = &preview.decision {
+            let t = plan.script[preview.selected - usize::from(forward)];
+            let (x, y) = route[t].as_grid_cell().unwrap();
+            self.workspace.cursor = (x as i64, y as i64);
+            let label = if preview.selected == plan.edits {
+                "Keep New paused"
+            } else if preview.selected == 0 {
+                "Original"
+            } else {
+                "Pause required"
+            };
+            format!("Corner {t} → ({x},{y}) · {label}")
+        } else {
+            format!("{} · {}", preview.summary(), preview.input)
+        };
         self.workspace.status_tone = Tone::Success;
         self.workspace.browser.path_step_nav.reset();
         if !route.is_empty() {

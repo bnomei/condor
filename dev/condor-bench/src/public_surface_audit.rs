@@ -25,8 +25,8 @@
 use crate::consumer_surface_index::{
     BACKUP_ROUTES, BAY_DELAYS, CANONICAL_ASTAR_FIELD, COUNT_ESCAPES, COURIER_WALKS,
     DEPARTURE_WINDOWS, DOOR_CUTS, DOOR_VISITS, EXACT_FARES, LOAD_SPLIT, MAPF_TARGET_ASSIGNMENT,
-    PATROL_ROUTES, REPAIRABLE_ASTAR_FIELD, REROUTE_AFTER_CLOSURE, ROUTE_CLASSES, ROUTE_PINS,
-    ROUTE_PREVIEWS, SHORTCUT_WAYPOINTS, TOLL_WINDOWS, TURN_BUDGET, TWO_STEP_DETOURS,
+    PATROL_ROUTES, REPAIRABLE_ASTAR_FIELD, REROUTE_AFTER_CLOSURE, ROUTE_CLASSES, ROUTE_CLEARANCE,
+    ROUTE_PINS, ROUTE_PREVIEWS, SHORTCUT_WAYPOINTS, TOLL_WINDOWS, TURN_BUDGET, TWO_STEP_DETOURS,
 };
 
 /// Category assigned to one audited public surface.
@@ -204,7 +204,7 @@ const fn grid_specialist(name: &'static str, command: &'static str) -> PublicSur
     }
 }
 
-const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 56] = [
+const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 57] = [
     PublicSurfaceAuditRow {
         surface_name: "Pathfinder",
         category: PublicSurfaceCategory::ProblemModelApi,
@@ -400,6 +400,7 @@ const PUBLIC_SURFACE_AUDIT_CATALOG: [PublicSurfaceAuditRow; 56] = [
         ..grid_specialist("shortcut_waypoints", SHORTCUT_WAYPOINTS)
     },
     grid_specialist("reroute_after_closure", REROUTE_AFTER_CLOSURE),
+    grid_specialist("RouteEdit", ROUTE_CLEARANCE),
     PublicSurfaceAuditRow {
         surface_name: "ThetaStar",
         category: PublicSurfaceCategory::DirectSolverEntrypoint,

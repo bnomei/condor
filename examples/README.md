@@ -13,6 +13,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [exact_fares.rs](exact_fares.rs): see which vouchers a courier can spend exactly before and after one toll changes
 - [patrol_routes.rs](patrol_routes.rs): rank loopless patrols with `YenKShortest` and rerank after a toll change
 - [route_classes.rs](route_classes.rs): reduce 18 cheapest warehouse walks to two choices and rebuild after a closure
+- [route_clearance.rs](route_clearance.rs): pause three tickets for four market edits even though both walks are clear
 - [two_step_detours.rs](two_step_detours.rs): play a four-turn ferry crossing and identify a player's walk by rank
 - [turn_budget.rs](turn_budget.rs): set the fruit cart's wallet to choose the fewest affordable bends
 - [backup_routes.rs](backup_routes.rs): print two courier cards and pick one after the north or south gate jams
@@ -54,6 +55,7 @@ cargo run --locked --no-default-features --features grid --example courier_walks
 cargo run --locked --no-default-features --features grid --example exact_fares
 cargo run --locked --no-default-features --features grid --example patrol_routes
 cargo run --locked --no-default-features --features grid --example route_classes
+cargo run --locked --no-default-features --features grid --example route_clearance
 cargo run --locked --no-default-features --features grid --example two_step_detours
 cargo run --locked --no-default-features --features grid --example turn_budget -- 7
 cargo run --locked --no-default-features --features grid --example backup_routes -- south

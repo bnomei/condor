@@ -24,7 +24,7 @@ fn condor_lab_model_groups_current_catalog_surfaces() {
     assert_eq!(sections[5].id(), "atlas-families");
     assert_eq!(sections[6].id(), "atlas-scenarios");
     assert_eq!(sections[0].rows().len(), 8);
-    assert_eq!(sections[1].rows().len(), 28);
+    assert_eq!(sections[1].rows().len(), 29);
 
     assert!(sections[0].rows().iter().any(|row| {
         row.title() == "exact-navmesh-routing"
@@ -272,6 +272,11 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
     app.select_last_row();
     for (name, example, limit) in [
         (
+            "RouteEdit",
+            "route_clearance",
+            "ranks, edits and raw bookings",
+        ),
+        (
             "reroute_after_closure",
             "reroute_after_closure",
             "≤64 couriers",
@@ -323,6 +328,18 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
             assert!(screen.contains("Checkout only"));
             assert!(screen.contains(limit));
             assert!(screen.contains(&format!("--example {example}")));
+            if name == "RouteEdit" {
+                for text in [
+                    "Which tickets must pause",
+                    "Only DifferentClass",
+                    "DDRR → RRDD",
+                    "Both walks are clear",
+                    "Pause 10, 20, 30",
+                    "just bench-grid-lab specialists -- --test",
+                ] {
+                    assert!(screen.contains(text) && summary.contains(text), "{screen}");
+                }
+            }
             if name == "FareMenu" {
                 for text in [
                     "Byte/work limit ≠ no route",

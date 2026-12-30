@@ -123,6 +123,10 @@ name = "exact_fares"
 required-features = ["grid"]
 
 [[example]]
+name = "route_clearance"
+required-features = ["grid"]
+
+[[example]]
 name = "door_cuts"
 required-features = ["grid"]
 

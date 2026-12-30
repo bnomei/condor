@@ -209,6 +209,9 @@ fn agent_profile(iid: &str, outcome: &AgentOutcome) -> AgentProfile {
         AgentOutcome::Preview { preview, .. } => {
             use crate::solver::preview::{Cheapest, Decision};
             let status = match &preview.decision {
+                Decision::Clearance(_) => "found",
+                Decision::Invalid { .. } => "error",
+                Decision::Impossible => "no_path",
                 Decision::Bay {
                     scheduled: false, ..
                 } => "assigned",

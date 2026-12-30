@@ -12,6 +12,8 @@ pub(crate) enum UiCommand {
     Preview,
     PreviousChoice,
     NextChoice,
+    PreviousTicket,
+    NextTicket,
     NextFocus,
     PreviousFocus,
     ToggleEdit,
@@ -131,6 +133,17 @@ pub(crate) const CHOICES: &[KeyBinding<UiCommand>] = &[
     KeyBinding::hidden(
         UiCommand::PreviousChoice,
         KeyMatch::Press(KeyCode::Char('<')),
+    ),
+    KeyBinding::visible(
+        UiCommand::NextTicket,
+        "clearance-ticket",
+        "Clearance ticket",
+        ", .",
+        KeyMatch::Press(KeyCode::Char('.')),
+    ),
+    KeyBinding::hidden(
+        UiCommand::PreviousTicket,
+        KeyMatch::Press(KeyCode::Char(',')),
     ),
 ];
 

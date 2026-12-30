@@ -21,6 +21,8 @@ use crate::{
 
 mod bays;
 pub use bays::{BAY_HELP, Bay, BayResult};
+mod clearance;
+pub use clearance::{CLEARANCE_HELP, TicketPlan};
 mod departures;
 pub use departures::{DEPART_HELP, Departure};
 mod menus;
@@ -42,7 +44,7 @@ doors 1,0=x 0,1=3   Door Atlas · unique gates
 visits 4 1,0=x      Door Visits · rank, edits
 band 0,1=x 0,1=3    Edit Band · last wins
 pins 1,1=SSSEEE     Route Pins · post=walk
-toll 1,0=2          Toll Windows · open cell
+toll 1,0=2  Toll Windows   clearance OLD NEW
 field  A* Field     split 46,0  Load Split
 repair 47,0=x;47,0=1  Repair A* Field
 One Agent: A or --agent · tiny-atlas-1
@@ -71,6 +73,7 @@ No collision avoidance. Space plays. R prices.";
 type Write = (Point, Option<NonZeroUsize>);
 
 pub(crate) enum Request<'a> {
+    Clearance(clearance::Query<'a>),
     Shortcut(Vec<Point2>),
     Assign,
     Delays(usize, Vec<usize>),
@@ -118,6 +121,9 @@ impl<'a> Request<'a> {
         }
         if budget.is_some() && kind != "visits" {
             return Err("only count, walks and visits accept --budget; use :set budget off".into());
+        }
+        if kind == "clearance" {
+            return clearance::parse(input);
         }
         if kind == "fares" {
             return match (parts.next(), parts.next()) {
@@ -331,7 +337,7 @@ impl<'a> Request<'a> {
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
             return Err(
-                "use shortcut, assign, delays, depart, reroute, fares, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+                "use clearance, shortcut, assign, delays, depart, reroute, fares, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
             );
         }
         match kind {
@@ -342,7 +348,7 @@ impl<'a> Request<'a> {
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
             _ => Err(
-                "expected shortcut, assign, delays, depart, reroute, fares, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                "expected clearance, shortcut, assign, delays, depart, reroute, fares, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
                     .into(),
             ),
         }
@@ -350,6 +356,7 @@ impl<'a> Request<'a> {
 
     pub(crate) fn id(&self) -> SolverId {
         SolverId(match self {
+            Self::Clearance(_) => "route-clearance",
             Self::Shortcut(_) => "shortcut-waypoints",
             Self::Assign => condor_grid::MapfTargetAssignment::NAME,
             Self::Delays(..) => "bay-delays",
@@ -472,6 +479,11 @@ pub enum Effect {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
+    Clearance(Box<TicketPlan>),
+    Impossible,
+    Invalid {
+        reason: String,
+    },
     Shortcut {
         original: Vec<[f64; 2]>,
         #[serde(flatten)]
@@ -584,6 +596,8 @@ pub enum Decision {
 impl Preview {
     pub fn quality(&self) -> RouteQuality {
         match &self.decision {
+            Decision::Clearance(_) => RouteQuality::Found,
+            Decision::Impossible => RouteQuality::NoPath,
             Decision::Shortcut {
                 result: ShortcutResult::Found { .. },
                 ..
@@ -629,6 +643,14 @@ impl Preview {
 
     pub fn summary(&self) -> String {
         let result = match &self.decision {
+            Decision::Clearance(plan) => format!(
+                "Edit {}/{} · pause {}",
+                self.selected,
+                plan.edits,
+                plan.required.len()
+            ),
+            Decision::Impossible => "impossible: no corner edit sequence".into(),
+            Decision::Invalid { reason } => format!("invalid: {reason}"),
             Decision::Shortcut { original, result } => match result {
                 ShortcutResult::Found {
                     kept_indices,
@@ -810,6 +832,9 @@ impl Preview {
     }
 
     pub(crate) fn cycle(&mut self, forward: bool, route: Option<&mut Vec<RoutePoint>>) -> bool {
+        if let Decision::Clearance(plan) = &self.decision {
+            return route.is_some_and(|route| plan.step(&mut self.selected, forward, route));
+        }
         if let Decision::Departures(d) = &mut self.decision {
             if !d.can_browse() {
                 return false;
@@ -1041,6 +1066,7 @@ pub(crate) fn run_preview(
     let menu = matches!(
         request,
         Request::Classes(_)
+            | Request::Clearance(_)
             | Request::Detours(..)
             | Request::Fares(_)
             | Request::Count(_)
@@ -1050,11 +1076,12 @@ pub(crate) fn run_preview(
     );
     // Ordinary A* can snap continuous endpoints or ignore joint traffic.
     // Neither is the requested single, cardinal trip.
-    if matches!(request, Request::Fares(_))
+    if matches!(request, Request::Fares(_) | Request::Clearance(_))
         && (super::effective_endpoint_space(surface) != crate::corpus::EndpointSpace::Cell
             || super::effective_execution_mode(surface) == crate::corpus::ExecutionMode::JointMapf)
     {
-        return Err("fares: one cell trip, no joint plans".into());
+        let kind = input.split_whitespace().next().unwrap();
+        return Err(format!("{kind}: one cell trip, no joint plans"));
     }
     let shortcut = matches!(request, Request::Shortcut(_));
     if shortcut
@@ -1359,6 +1386,7 @@ fn single_preview(
         | Request::Visits(..) => {
             unreachable!("batch preview")
         }
+        Request::Clearance(query) => query.run(grid, start, goal),
         Request::Classes(rank) => menus::classes(grid, start, goal, rank)?,
         Request::Detours(target, cap) => menus::detours(grid, start, goal, target, cap)?,
         Request::Fares(cap) => (menus::fares(grid, start, goal, cap)?, vec![]),

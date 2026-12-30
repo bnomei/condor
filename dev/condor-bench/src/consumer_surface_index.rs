@@ -178,6 +178,8 @@ pub(crate) const SHORTCUT_WAYPOINTS: &str =
     "cargo run --locked --no-default-features --features grid --example shortcut_waypoints";
 pub(crate) const REROUTE_AFTER_CLOSURE: &str =
     "cargo run --locked --no-default-features --features grid --example reroute_after_closure";
+pub(crate) const ROUTE_CLEARANCE: &str =
+    "cargo run --locked --no-default-features --features grid --example route_clearance";
 
 const fn specialist(
     packet_id: &'static str,
@@ -197,7 +199,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 28] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 29] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -401,6 +403,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 28] = [
         "reroute_after_closure",
         REROUTE_AFTER_CLOSURE,
         "Which couriers need new orders? Change the fewest. 0123/4567, H=2: close 4. One hit forces three changes: 045 211 322 → 015 221 332. Close 7 instead: none. Joint check: just bench-grid-lab specialists -- --test",
+    ),
+    specialist(
+        "route-clearance-v0",
+        "RouteEdit",
+        ROUTE_CLEARANCE,
+        "Which tickets must pause during a route edit? Market 3×3: DDRR → RRDD. Both walks are clear of bookings. Pause 10, 20, 30 for any shortest script (4 swaps). Check: just bench-grid-lab specialists -- --test",
     ),
 ];
 

@@ -15,6 +15,91 @@ fn corpus_grid() -> PathBuf {
 }
 
 #[test]
+fn clearance_groups_timed_tickets_and_returns_a_replayable_shortest_script() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["open-64-g0".into()],
+        agents: vec!["06c5b7cf".into()],
+        strict: true,
+        ..Default::default()
+    };
+    let row = |args: &mut RunArgs, input: &str, success| {
+        args.preview = Some(format!("clearance {input}"));
+        let run = execute_run(args).unwrap();
+        assert_eq!(!run.strict_failed, success, "{input}");
+        serde_json::to_value(&run.document.levels[0]).unwrap()
+    };
+    let found = row(
+        &mut args,
+        "NNEEEEE EENNEEE 30@2:28,33 10@1:27,33E 10@2:28,33N 30@2:28,33 20@1:28,34N 40@1:28,33W 40@8:28,33",
+        true,
+    );
+    let p = &found["preview"];
+    assert_eq!(p["decision"], "clearance");
+    assert_eq!(p["start"], serde_json::json!([27, 34]));
+    assert_eq!(p["original"], serde_json::json!([]));
+    assert_eq!(p["replacement"], serde_json::json!([]));
+    assert_eq!(p["required"], serde_json::json!([10, 20, 30]));
+    assert_eq!(p["edits"], 4);
+    assert_eq!(found["agents"][0]["steps"], 7);
+    let mut walk = *b"NNEEEEE";
+    let script = p["script"].as_array().unwrap();
+    assert_eq!(script.len(), 4);
+    for index in script {
+        let t = index.as_u64().unwrap() as usize;
+        assert_eq!(&walk[t - 1..=t], b"NE");
+        walk.swap(t - 1, t);
+    }
+    assert_eq!(&walk, b"EENNEEE");
+    args.project = fixtures().join("world.ldtk");
+    args.levels = vec!["0".into()];
+    args.agents = vec!["aaaa".into()];
+    let both = row(
+        &mut args,
+        "SSSEEEEENNN ESSSEEEENNN 2@0:1,1S 3@0:1,1E 4@99:6,1 5@11:6,1E",
+        true,
+    );
+    assert_eq!(both["preview"]["original"], serde_json::json!([2, 4]));
+    assert_eq!(both["preview"]["replacement"], serde_json::json!([3, 4]));
+    assert_eq!(both["preview"]["required"], serde_json::json!([2, 3, 4]));
+    for (input, decision, status) in [
+        ("SSSEEEEENNN WSSSEEEEEENNN", "impossible", "no_path"),
+        ("SNSSSEEEEENNN ESSSEEEENNN", "invalid", "error"),
+        ("SSSEEEEENNN WSSSEEEEEENNN 1@0:0,0W", "invalid", "error"),
+        ("SSSEEEEENNN ESSSEEEENNN 1@0:8,0", "invalid", "error"),
+        (
+            &format!("{} ESSSEEEENNN", "E".repeat(257)),
+            "refused",
+            "refused",
+        ),
+    ] {
+        let bad = row(&mut args, input, false);
+        assert_eq!(bad["preview"]["decision"], decision);
+        assert_eq!(bad["agents"][0]["status"], status);
+        assert!(bad["agents"][0]["steps"].is_null());
+        assert!(bad["preview"].get("required").is_none() && bad["preview"].get("script").is_none());
+    }
+    let same = row(&mut args, "SSSEEEEENNN SSSEEEEENNN", true);
+    assert_eq!(same["preview"]["script"], serde_json::json!([]));
+    assert_eq!(same["preview"]["required"], serde_json::json!([]));
+    for bad in [
+        "N",
+        "N .",
+        "N N +1@0:0,0",
+        "N N 1@0:0,0EE",
+        "N N 1@0:0,0🦀",
+        "N N 1@-1:0,0",
+        &format!("N N{}", " 1@0:1,1".repeat(65)),
+    ] {
+        args.preview = Some(format!("clearance {bad}"));
+        assert!(execute_run(&args).is_err(), "{bad}");
+    }
+    args.preview = Some("clearance SSSEEEEENNN SSSEEEEENNN".into());
+    args.budget_expansions = Some(0);
+    assert!(execute_run(&args).is_err());
+}
+
+#[test]
 fn shortcut_profiles_identify_original_occurrences_without_dumping_a_second_path() {
     let mut args = RunArgs {
         project: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/any-angle/world.ldtk"),

@@ -19,9 +19,9 @@ use crate::{
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
     solver::preview::{
-        BACKUP_HELP, BAY_HELP, Cheapest, DEPART_HELP, Decision, EDIT_HELP, Effect, FARE_HELP,
-        HELP as PREVIEW_HELP, MENU_HELP, REROUTE_HELP, SHARED_HELP, SHORTCUT_HELP, ShortcutResult,
-        TURN_HELP, WALK_HELP,
+        BACKUP_HELP, BAY_HELP, CLEARANCE_HELP, Cheapest, DEPART_HELP, Decision, EDIT_HELP, Effect,
+        FARE_HELP, HELP as PREVIEW_HELP, MENU_HELP, REROUTE_HELP, SHARED_HELP, SHORTCUT_HELP,
+        ShortcutResult, TURN_HELP, WALK_HELP,
     },
 };
 
@@ -315,6 +315,48 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             "Tab to Timeline"
         };
         let trip = match &preview.decision {
+            Decision::Clearance(plan) => {
+                let edit = preview.selected;
+                let play = if matches!(focus, PathFocus::Canvas | PathFocus::Timeline)
+                    && app.playback.clock == TurnClock::Playing
+                {
+                    "Space pause"
+                } else {
+                    play
+                };
+                let mut title = format!("Edit {edit}/{} · < > edit · {play}", plan.edits);
+                let mut hits = format!("Old {:?}  New {:?}", plan.original, plan.replacement);
+                let mut pause = format!("Pause {:?}", plan.required);
+                let width = usize::from(area.width);
+                if hits.len().max(pause.len()) > width
+                    && let Some(id) = plan.required.get(plan.ticket)
+                {
+                    // A ticket can occur on both endpoints. Page by required ID,
+                    // never by the number of digits that happen to fit.
+                    let hit = |set: &[usize]| if set.contains(id) { "yes" } else { "no" };
+                    hits = format!(
+                        "Old {}  New {}  [,] [.] IDs",
+                        hit(&plan.original),
+                        hit(&plan.replacement)
+                    );
+                    pause = format!("Pause {}/{}: {id}", plan.ticket + 1, plan.required.len());
+                }
+                let context = format!(" · {mode}{dirty} · {agent:.8}");
+                if title.chars().count() + context.chars().count() <= width {
+                    title.push_str(&context);
+                }
+                Some((title, hits, pause))
+            }
+            Decision::Impossible | Decision::Invalid { .. } => Some((
+                "Clearance · no script".into(),
+                preview.summary(),
+                format!("P retry · {mode}{dirty}"),
+            )),
+            Decision::Refused { reason } if preview.input.starts_with("clearance") => Some((
+                "Clearance refused".into(),
+                reason.clone(),
+                format!("P retry · {mode}{dirty}"),
+            )),
             Decision::Fares { fares, cap } => {
                 let i = preview.selected;
                 let mut title = preview.summary();
@@ -603,6 +645,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         preview.map(|p| &p.decision),
         Some(Decision::Shortcut { .. })
     );
+    let clearance = matches!(preview.map(|p| &p.decision), Some(Decision::Clearance(_)));
     let bay = preview
         .and_then(|p| p.selected_bay())
         .map(|(_, bay, _)| bay);
@@ -625,6 +668,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         .is_some_and(|r| r.shared_preview.is_some());
     let pending = if shared
         || shortcut
+        || clearance
         || preview.is_some_and(|p| {
             matches!(
                 p.decision,
@@ -744,6 +788,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                     // The usual hashed Agent letters include X and M, both
                     // reserved for monitor evidence on shared-goal walks.
                     glyph = if shortcut
+                        || clearance
                         || bay_agent == Some(agent)
                         || courier == Some(agent)
                         || reroute.is_some_and(|(_, order)| &order.iid == agent)
@@ -935,6 +980,17 @@ fn render_timeline(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) 
     let metrics = app.solver.last_report.as_ref().map_or_else(
         || "! no result".into(),
         |report| {
+            if let Some(Decision::Clearance(_)) = report.preview().map(|p| &p.decision)
+                && let Some(timeline) = &app.playback.timeline
+                && let Some((x, y)) = timeline.agents[0].points[turn].as_grid_cell()
+            {
+                let state = if turn == final_turn {
+                    "parked"
+                } else {
+                    "courier"
+                };
+                return format!("@ {state} ({x},{y}) · tick {turn}");
+            }
             if let Some(Decision::Shortcut {
                 result: ShortcutResult::Found { kept_indices, .. },
                 ..
@@ -1195,6 +1251,7 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
                 frame.set_cursor_position((input.x + (edit.cursor() + 1 - offset) as u16, input.y));
             }
             let help = match edit.text().split_whitespace().nth(1) {
+                Some("clearance") => Paragraph::new(CLEARANCE_HELP),
                 Some("shortcut") => Paragraph::new(SHORTCUT_HELP),
                 Some("depart") => Paragraph::new(DEPART_HELP),
                 Some("reroute") => Paragraph::new(REROUTE_HELP),
@@ -1302,6 +1359,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
         ),
     ]);
     lines.extend(preview_help());
+    lines.extend(CLEARANCE_HELP.lines().map(Line::from));
     lines.extend(SHORTCUT_HELP.lines().map(Line::from));
     lines.extend(WALK_HELP.lines().map(Line::from));
     lines.extend(MENU_HELP.lines().map(Line::from));

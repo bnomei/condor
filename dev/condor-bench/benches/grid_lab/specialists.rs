@@ -14,6 +14,8 @@ use condor::{
 };
 use criterion::Criterion;
 
+#[path = "clearance.rs"]
+mod clearance;
 #[path = "mapf.rs"]
 mod mapf;
 #[path = "shortcuts.rs"]
@@ -35,6 +37,7 @@ pub(super) fn run(c: &mut Criterion) {
     two_step_detours(c);
     mapf::run(c);
     shortcuts::run(c);
+    clearance::run(c);
 }
 
 fn prepared<T>(c: &mut Criterion, name: &str, build: impl Fn() -> T, batch: impl Fn(&mut T)) {

@@ -44,6 +44,7 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
             && matches!(
                 preview.decision,
                 crate::solver::preview::Decision::Ranked { .. }
+                    | crate::solver::preview::Decision::Clearance(_)
                     | crate::solver::preview::Decision::Shortcut { .. }
                     | crate::solver::preview::Decision::Turns { .. }
                     | crate::solver::preview::Decision::Backups { .. }
@@ -252,6 +253,9 @@ fn dispatch(app: &mut App, command: UiCommand) -> bool {
         }
         UiCommand::PreviousChoice => app.cycle_preview(false),
         UiCommand::NextChoice => app.cycle_preview(true),
+        UiCommand::PreviousTicket | UiCommand::NextTicket => {
+            app.cycle_ticket(command == UiCommand::NextTicket);
+        }
         UiCommand::NextFocus => {
             app.workspace.focus.next_focus();
         }

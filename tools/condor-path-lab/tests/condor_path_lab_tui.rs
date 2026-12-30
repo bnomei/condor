@@ -71,6 +71,76 @@ fn type_keys(app: &mut App, input: &str) {
 }
 
 #[test]
+fn clearance_steps_one_corner_at_a_time_and_forgets_stale_scripts() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/open-64-g0\n\nA/06c5b7cf\n\nPclearance ");
+    let help = rendered_text(&mut app, 40, 12);
+    assert!(
+        help.contains("ID@T:X,Y") && help.contains("Park at Goal"),
+        "{help}"
+    );
+    let solver = app.solver.descriptor().id;
+    type_keys(&mut app, "NNEEEEE EENNEEE 30@2:28,33\n ");
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 2);
+    let view = rendered_text(&mut app, 40, 12);
+    assert!(
+        view.contains("Old []  New []") && view.contains("Pause [30]"),
+        "{view}"
+    );
+    let points = |app: &App| {
+        app.playback.timeline.as_ref().unwrap().agents[0]
+            .points
+            .clone()
+    };
+    let original = points(&app);
+    for step in 1..=4 {
+        let before = points(&app);
+        type_keys(&mut app, ">");
+        let after = points(&app);
+        assert_eq!(before.iter().zip(&after).filter(|(a, b)| a != b).count(), 1);
+        assert_eq!(app.playback.turn, 0);
+        assert!(rendered_text(&mut app, 40, 12).contains(&format!("Edit {step}/4")));
+    }
+    type_keys(&mut app, ">");
+    assert_eq!(points(&app)[2].as_grid_cell(), Some((29, 34)));
+    type_keys(&mut app, "<<<<<");
+    assert_eq!(points(&app), original);
+    type_keys(
+        &mut app,
+        "Pclearance NNEEEEE EENNEEE 101@0:27,34N 102@0:27,34E 103@8:32,32 1234567890@2:28,33 2345678901@2:28,33\n",
+    );
+    for expected in [
+        "Old yes  New no",
+        "Old no  New yes",
+        "Old yes  New yes",
+        "Old no  New no",
+    ] {
+        let page = rendered_text(&mut app, 40, 12);
+        assert!(page.contains(expected), "{page}");
+        type_keys(&mut app, ".");
+    }
+    assert!(rendered_text(&mut app, 40, 12).contains("Pause 5/5: 2345678901"));
+    assert!(!app.world.is_dirty());
+    type_keys(&mut app, "e");
+    app.workspace.cursor = (28, 33);
+    type_keys(&mut app, "x");
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    type_keys(&mut app, "Pclearance NNEEEEE EENNEEE\n");
+    assert!(rendered_text(&mut app, 40, 12).contains("impossible"));
+    assert!(app.playback.timeline.is_none());
+    type_keys(&mut app, "u");
+    assert!(app.solver.last_report.is_none());
+    type_keys(&mut app, "Pclearance NNEEEEE EENNEEE\n");
+    assert!(rendered_text(&mut app, 100, 30).contains("Pause []"));
+    type_keys(&mut app, "Pclear\n");
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    assert_eq!(app.solver.descriptor().id, solver);
+}
+
+#[test]
 fn shortcut_inspection_is_independent_of_playback_and_rechecks_original_legs() {
     let mut app =
         App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/any-angle/world.ldtk"))
@@ -394,8 +464,11 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
                     app.playback.timeline.is_none()
                         && app.workspace.status.contains("Cheapest walks")
                 ),
-                ":preview walks 2" | ":preview classes 0" | ":preview turns 100"
-                | ":preview backups" => {
+                ":preview walks 2"
+                | ":preview classes 0"
+                | ":preview turns 100"
+                | ":preview backups"
+                | ":preview clearance SSSEEEEENNN ESSSEEEENNN 8@2:1,3" => {
                     assert_eq!(app.playback.final_turn(), 11)
                 }
                 ":preview detours 0" => assert_eq!(app.playback.final_turn(), 13),
@@ -414,6 +487,10 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
                 assert!(
                     app.playback.timeline.is_none()
                         && app.workspace.status.contains("no backup pair")
+                );
+            } else if input.starts_with(":preview clearance") {
+                assert!(
+                    app.playback.timeline.is_none() && app.workspace.status.contains("invalid")
                 );
             } else if matches!(
                 input,
@@ -450,6 +527,7 @@ fn proposed_edits_never_reach_saves_or_survive_authored_changes() {
             ":preview walks 2",
             ":preview turns 100",
             ":preview backups",
+            ":preview clearance SSSEEEEENNN ESSSEEEENNN 8@2:1,3",
         ] {
             assert_eq!(save(seed, Some(input)), authored_only);
         }

@@ -77,6 +77,7 @@ trip. The workflows below are available in source, ahead of a release.
 | Which exact fares can I spend without revisiting a tile? | [`FareMenu`](#count-routes-by-exact-fare) for the minimum through eight credits more |
 | Which routes could a patrol take, including more expensive ones? | [`YenKShortest`](#rank-patrols) for up to `k` loopless routes |
 | Which cheapest choices remain after grouping corner swaps? | [`RouteClasses`](#browse-cheapest-route-classes) for many starts and one goal |
+| Which bookings must pause while I edit a delivery route? | [`RouteEdit`](#pause-bookings-during-a-route-edit) for two fixed walks and changing bookings |
 | Can I arrive exactly two turns later without repeating a tile? | [`TwoStepDetours`](#take-a-two-step-detour) for one unit-cost trip |
 | How few direction changes can I afford? | [`TurnBudget`](#spend-fewer-turns) for one trip and many wallets |
 | Which two routes should I print before a gate jams? | [`BackupRoutes`](#print-two-backup-routes) for a minimum combined fare |
@@ -481,6 +482,68 @@ Endpoint checks come first. Counting and out-of-range ranks never allocate.
 
 ```sh
 cargo run --locked --no-default-features --features grid --example route_classes
+```
+
+### Pause bookings during a route edit
+
+In the [market](examples/route_clearance.rs), number the stalls by row:
+`012 / 345 / 678`. A courier wants to change `DDRR` to `RRDD`. **Both walks
+are clear, yet tickets 10, 20 and 30 must pause for four edits.** The first
+edit alone sends the courier through the center at tick two.
+
+| Ticket | What it forbids the courier to do | Action |
+| --- | --- | --- |
+| 10 | Leave 3 for 4 at tick 1 or 4 for 7 at tick 2 | Pause |
+| 20 | Leave 1 for 4 at tick 1 or 4 for 5 at tick 2 | Pause |
+| 30 | Occupy 4 at tick 2, booked twice | Pause once |
+| 40 | Leave 4 for 3 at tick 1 or occupy 4 at tick 5 | Leave active |
+
+`RouteEdit::prepare(&grid, &original, &replacement, limits)?` borrows two
+nonempty slices of `Point` on a fixed positive-cost four-way grid. Neither
+walk needs to be cheapest. Each edit swaps two consecutive perpendicular
+steps. The opposite corner must be open, unused on the current walk and
+priced like the corner it replaces. A walk cannot wait or revisit a cell.
+
+Each `Booking { ticket, tick, block }` names an ID and a **walk index**,
+starting at zero. `BookingBlock::Cell(p)` forbids occupancy at that tick.
+`BookingBlock::Step(p, q)` forbids departure from `p` to `q` then. To block
+a head-on swap, reverse the other actor's step. Book its cells separately.
+The courier parks at the goal forever. To model another actor holding a
+cell, book each tick from the hold through arrival under one ID, or just
+the first held tick if it starts later.
+
+Call `pair.clearance(&bookings)?` with a fresh complete batch. `original`
+and `replacement` list all ticket IDs hit on each walk. An ID can appear
+in both. `required` includes both sets and all unavoidable intermediate
+hits. Each list is sorted and unique. Every script needs those pauses,
+and they suffice for **every shortest script**. Longer scripts can hit
+more tickets. Condor checks discrete walks, not animation or live traffic.
+
+`edits` gives the minimum count. For playback, obtain `pair.script()?`
+before pausing anything. Pause every record under each required ID. On a
+copy of the original, replace the cell at each returned index with the
+other common neighbor of its two flanks. One order is `2, 3, 1, 2`:
+`DDRR → DRDR → DRRD → RDRD → RRDD`. Restore the tickets you paused except
+those in `replacement`. Here you can restore all three. If bookings change,
+query again. If either walk or the grid changes, prepare again.
+
+`RouteEditLimits { ranks: 5, edits: 4, bookings: 8 }` fits this example
+exactly. The inclusive limits count cells per walk including the start,
+edits even without playback, and records per batch including duplicates.
+They do not bound bytes or elapsed time. Preparation uses linear space in
+walk length but can take quadratic time. Queries store hits before removing
+duplicates. Playback needs linear scratch plus one `usize` per edit.
+
+`RouteEditError::InvalidRoute` and `InvalidBooking` mean bad input. Only
+`DifferentClass` proves that no edits can connect the walks, even without
+bookings. `Limit` can precede validation or that proof. Prepare again with
+larger limits if affordable. `DistanceOverflow` means the edit count bound
+exceeds `usize::MAX`. `Capacity` means storage could not be reserved, even
+for a script whose count fits. No error gives a partial answer. After a
+failed query or playback, retry on the same pair when resources allow.
+
+```sh
+cargo run --locked --no-default-features --features grid --example route_clearance
 ```
 
 ### Take a two-step detour
@@ -1157,6 +1220,7 @@ preferred external entrypoints for their stated problem models:
 - [Cheapest walks](#count-and-play-cheapest-walks): `ShortestPathCount`, `OptimalPathCount`, `OptimalPathCountResult`, `AllOptimalPaths` and `AllOptimalPathsResult`.
 - [Exact fares](#count-routes-by-exact-fare) (checkout only): `FareMenu`, `FareCount`, `FareLimits` and `FareError`.
 - [Route menus](#browse-cheapest-route-classes): `RouteClasses`, `RouteClassCount`, `RouteClassError`, [`TwoStepDetours`](#take-a-two-step-detour), `DetourCount`, `DetourRank` and `DetourError`.
+- [Route edit clearance](#pause-bookings-during-a-route-edit) (checkout only): `RouteEdit`, `RouteEditLimits`, `RouteEditError`, `Booking`, `BookingBlock` and `Clearance`.
 - [Turn budgets](#spend-fewer-turns): `TurnBudget` and `TurnBudgetError`.
 - [Backup routes](#print-two-backup-routes): `BackupRoutes` and `BackupRoutesError`.
 - [Grid editor workflows](#grid-editor-workflows-checkout-only): `YenKShortest`, `KShortestPathsResult`, `DoorCuts`, `DoorAtlas`, `DoorVisits`, `DoorVisitQuote`, `DoorVisitsError`, `EditBand`, `RoutePins` and `TollWindows`.
@@ -1203,7 +1267,8 @@ surfaces.
 
 The caller-owned examples live under
 [`examples/`](examples/README.md): grid and weighted search, ranked patrols,
-exact fares, route classes, two-step detours, turn budgets, backup routes, door cuts, route previews,
+exact fares, route classes, route edit clearance, two-step detours, turn budgets,
+backup routes, door cuts, route previews,
 door visits, player choices, toll changes, shared-goal repairs, preprocessed and
 any-angle grids, polygonal and fixed-source polygonal queries, exact navmesh
 routing, dynamic navmesh updates, and solver selection.
@@ -1325,6 +1390,10 @@ necessary, so it serves as a control only.
 `exact-fares` checks all nine counts against a fresh A* minimum followed by
 one search per price. On the ring only fares 2 and 10 work. Counting walks
 that revisit the start would incorrectly allow fare 4.
+`clearance` compares a prepared route pair with breadth-first search over
+legal corner edits. `session` includes preparation; `reuse` starts with the
+pair or a shortest chain. On the weighted stalls, checking just the old and
+new walks misses ticket 40. Keeping it active blocks every chain.
 
 The report capture tool at
 [`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
@@ -1366,6 +1435,8 @@ solver picks, consumer surfaces, benchmark coverage, benchmark progress,
 stability rows, and community atlas families and scenarios.
 Open **Consumer Surfaces** for the grid editor examples and their limits.
 They leave the recommendations in **Solver Picks** unchanged.
+For example, select **RouteEdit** to find the command that plays the
+[market edit](#pause-bookings-during-a-route-edit).
 
 Run the full-screen TUI:
 
@@ -1406,6 +1477,7 @@ uses the current map without writing to it. Coordinates start at the top left.
 | `walks 3` | Play `EEESSS`, `EESESS` and `EESSES`. Try `walks 10` to see all eight without the two pricier patrols. |
 | `fares 8` | Exactly eight routes cost 6, none cost 7 and more than eight cost 8. Use `<` and `>` to inspect each price. |
 | `classes 0` | Those eight cheapest patrols form two groups. Play `SSSEEE`, then press `>` to try `EESSSE` at the same price. |
+| `clearance SSSEEE SSEEES 9@3:1,2S` | Both walks are clear. Press `>` once: the courier now steps south from `(1,2)` at tick 3. Pause ticket 9 for the three edits. |
 | `detours 9` | The last of ten simple eight-step walks is `SSSENESE`. Press `>` to wrap to rank zero. |
 | `detours SSEENESS 6` | The walk has rank 5. Change the cap to 5 to see a valid walk outside the menu. Change its last step to `N` to see an invalid walk. |
 | `turns 6` | Six coins buy a walk with one bend. Try `turns 5` to see the minimum fare without a playable route. |
@@ -1450,6 +1522,15 @@ on a grid of at most 16,384 cells. `classes` groups equal-toll corner swaps.
 `detours` requires unit costs. Its optional last number limits the menu to
 that many choices. Use `<` and `>` to rebuild the next choice and Space to
 play it. After an edit, check the walk again because its rank can change.
+
+For `clearance OLD NEW [ID@T:X,Y[DIR] ...]`, write two simple `NESW` walks
+from one Agent to its Goal (`-` for a stationary trip). Each ticket forbids
+the cell at tick `T` or, with a direction, the step leaving it then. Use
+unsigned decimal numbers. Press `<` or `>` to undo or apply one corner edit,
+Space to play the current walk, and `,` or `.` to browse IDs on narrow screens.
+Try `clearance SSSEEE EESSSE`: the blocked post separates the two classes.
+Path Lab allows 16,384 cells, 256 moves per walk, 64 records including repeats,
+1,024 edits and 8,192 input bytes. Turn off the expansion budget first.
 
 On `weighted-detour-7x3`, try `turns 10`. The cart spends 8 coins and bends
 twice. Press `>` to inspect the next threshold without changing the wallet.
@@ -1518,6 +1599,9 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'classes 0'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --strict --level open-64-g0 --agent 06c5b7cf \
+  --preview 'clearance NNEEEEE EENNEEE 10@1:27,33E 10@2:28,33N 20@1:28,34N 20@2:28,33E 30@2:28,33 30@2:28,33 40@1:28,33W 40@8:28,33'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'detours SSEENESS 6'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-detour-7x3 --preview 'turns 10'
@@ -1550,6 +1634,10 @@ disconnection.
 For `classes` and `detours`, `count`, `rank` and any `cap` are decimal strings.
 `bound` distinguishes `exact`, `at_least` (class count may have saturated)
 and `more_than` (more detours exist). Only `selected` includes a rank and walk.
+For `clearance`, the example above returns empty `original` and `replacement`
+lists, `required` IDs `[10,20,30]`, `edits` of 4 and a shortest `script` of
+zero-based corner indices. `invalid`, `impossible` and `refused` fail `--strict`
+without a script. Only `impossible` proves that the walks cannot be connected.
 For `turns`, check `wallet`, `label_limit`, `thresholds` and `result`.
 Only `selected` includes a `fare`, `bends` and `walk`. `unaffordable` means
 the wallet falls short. `no_path` means no representable route exists.

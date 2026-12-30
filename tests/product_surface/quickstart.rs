@@ -88,6 +88,35 @@ fn exact_fares_preserve_grid_owner_types() -> Result<(), Box<dyn Error>> {
 }
 
 #[test]
+fn route_clearance_preserves_grid_owner_types() -> Result<(), Box<dyn Error>> {
+    use condor::{Booking, BookingBlock, Clearance, RouteEdit, RouteEditError, RouteEditLimits};
+
+    let grid = condor::grid!["..", ".."]?;
+    let (start, goal) = (Point::new(0, 0), Point::new(1, 1));
+    let before = [start, Point::new(0, 1), goal];
+    let after = [start, Point::new(1, 0), goal];
+    let limits: condor_grid::RouteEditLimits = RouteEditLimits {
+        ranks: 3,
+        edits: 1,
+        bookings: 1,
+    };
+    let pair: condor_grid::RouteEdit<'_> = RouteEdit::prepare(&grid, &before, &after, limits)?;
+    let block: condor_grid::BookingBlock = BookingBlock::Step(start, after[1]);
+    let booking: condor_grid::Booking = Booking {
+        ticket: 9,
+        tick: 0,
+        block,
+    };
+    let result: Result<condor_grid::Clearance, condor_grid::RouteEditError> =
+        pair.clearance(&[booking]);
+    let plan: Clearance = result?;
+    assert_eq!(plan.replacement, [9]);
+    assert_eq!(pair.script()?, [1]);
+    assert_eq!(pair.clearance(&[booking; 2]), Err(RouteEditError::Limit));
+    Ok(())
+}
+
+#[test]
 fn route_menus_preserve_grid_owner_types() -> Result<(), Box<dyn Error>> {
     use condor::{
         DetourCount, DetourError, DetourRank, GridSearchError, RouteClassCount, RouteClassError,

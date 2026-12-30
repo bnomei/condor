@@ -117,6 +117,19 @@
 //! results. [`FareLimits`] bounds scratch and search work, not elapsed time.
 //! Rerun after edits. See `examples/exact_fares.rs`.
 //!
+//! ## Pause bookings during a route edit (`grid`, checkout only)
+//!
+//! [`RouteEdit::prepare`] checks whether equal-toll corner swaps connect two
+//! simple four-way walks, even if neither is cheapest. [`RouteEdit::clearance`]
+//! checks a fresh slice of [`Booking`] records against the fixed pair. Each
+//! [`BookingBlock`] forbids this courier's cell or directed departure at a
+//! zero-based walk tick. The courier parks at the goal. [`Clearance`] reports
+//! both walks' hits, the least set to pause for every shortest script and the
+//! edit count. Request [`RouteEdit::script`] only for playback. Afterward,
+//! keep replacement hits paused. [`RouteEditLimits`] bounds walk lengths,
+//! edits and records. Only [`RouteEditError::DifferentClass`] proves that no
+//! script exists. See `examples/route_clearance.rs`.
+//!
 //! ## Rank patrols (`grid`, checkout only)
 //!
 //! [`YenKShortest::k_shortest`] returns up to `k` distinct loopless routes
@@ -451,6 +464,10 @@ pub use condor_grid::{
 };
 #[cfg(feature = "grid")]
 pub use condor_grid::{BackupRoutes, BackupRoutesError};
+#[cfg(feature = "grid")]
+pub use condor_grid::{
+    Booking, BookingBlock, Clearance, RouteEdit, RouteEditError, RouteEditLimits,
+};
 #[cfg(feature = "grid")]
 pub use condor_grid::{
     CanonicalAStarField, LoadSplit, LoadSplitError, LoadSplitPlan, RepairableAStarField,
