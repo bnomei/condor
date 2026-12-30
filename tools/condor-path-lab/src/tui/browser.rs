@@ -814,6 +814,14 @@ fn point_text(point: RoutePoint) -> String {
 }
 fn outcome_summary(o: &AgentOutcome) -> String {
     match o {
+        AgentOutcome::Preview { preview, .. }
+            if matches!(
+                preview.decision,
+                crate::solver::preview::Decision::Timed { .. }
+            ) =>
+        {
+            preview.summary()
+        }
         AgentOutcome::Preview { preview, .. } => {
             format!("{} · {}", preview.summary(), preview.input)
         }

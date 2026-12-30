@@ -1,5 +1,5 @@
-//! Two different orders: match interchangeable goals, or schedule dated bays.
-//! Only the latter must return a collision-free witness at minimum movement.
+//! Match interchangeable goals, schedule dated bays, or find a spawn time
+//! without changing any existing orders.
 
 use std::hint::black_box;
 
@@ -10,7 +10,11 @@ use condor::{
 use condor_harness::mapf::load_mapf_fixture_pack;
 use criterion::Criterion;
 
+#[path = "departures.rs"]
+mod departures;
+
 pub(super) fn run(c: &mut Criterion) {
+    departures::run(c);
     let pack = load_mapf_fixture_pack().unwrap();
     for (case, id, minimum) in [
         ("swap", "starter-edge-swap-conflict", 0),

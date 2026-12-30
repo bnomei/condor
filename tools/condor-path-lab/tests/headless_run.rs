@@ -15,6 +15,79 @@ fn corpus_grid() -> PathBuf {
 }
 
 #[test]
+fn departure_filter_keeps_named_traffic_and_distinguishes_unknown_from_miss() {
+    let mut args = RunArgs {
+        project: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"),
+        levels: vec!["starter-wait-required".into()],
+        agents: vec!["f62044a8".into()],
+        preview: Some("depart 4 0".into()),
+        strict: true,
+        ..Default::default()
+    };
+    let row = |args: &RunArgs, success| {
+        let run = execute_run(args).unwrap();
+        assert_eq!(!run.strict_failed, success);
+        serde_json::to_value(&run.document.levels[0]).unwrap()
+    };
+    let found = row(&args, true);
+    let p = &found["preview"];
+    assert_eq!(
+        p["courier"]["goal_iid"],
+        "7ffa8d16-d21e-4639-a5ca-1919cf6588bc"
+    );
+    assert_eq!(p["fixed"][0]["iid"], "5ed5fab0-a49f-4005-a365-c98f80586e0a");
+    assert_eq!(p["fixed"][0]["walk"], "EE");
+    assert_eq!(p["walk"], ".N");
+    assert_eq!(p["arrival"], 2);
+    assert_eq!(
+        p["bands"],
+        serde_json::json!([{"first":0,"last":3,"floor":2,"moves":1}])
+    );
+    args.preview = Some("depart 4 3".into());
+    let last = row(&args, true);
+    assert_eq!(last["preview"]["fixed"], p["fixed"]);
+    assert_eq!(last["preview"]["arrival"], 4);
+    assert_eq!(last["agents"][1]["steps"], 1);
+    args.preview = Some("depart 4 4".into());
+    let miss = row(&args, false);
+    assert_eq!(miss["preview"]["result"], "miss");
+    assert_eq!(miss["preview"]["bands"], p["bands"]);
+    assert_eq!(miss["agents"][1]["status"], "no_path");
+    assert!(miss["preview"].get("walk").is_none());
+    for (h, result) in [(1, "fixed_failed"), (usize::MAX, "refused")] {
+        args.preview = Some(format!("depart {h} 0"));
+        let failed = row(&args, false);
+        assert_eq!(failed["preview"]["result"], result);
+        assert!(failed["preview"].get("bands").is_none());
+        assert_eq!(failed["agents"][0]["status"], "refused");
+    }
+    for input in [
+        "depart",
+        "depart 4",
+        "depart 3 4",
+        "depart -1 0",
+        "depart 4 0 1",
+    ] {
+        args.preview = Some(input.into());
+        assert!(execute_run(&args).is_err(), "{input}");
+    }
+    args.preview = Some("depart 4 0".into());
+    args.budget_expansions = Some(10);
+    assert!(execute_run(&args).is_err());
+    args.budget_expansions = None;
+    args.agents.push("5ed5fab0".into());
+    assert_eq!(row(&args, false)["outcome"], "incompatible");
+    args.agents.clear();
+    assert_eq!(row(&args, false)["outcome"], "incompatible");
+    args.levels = vec!["starter-edge-swap-conflict".into()];
+    args.agents = vec!["30f4bd58".into()];
+    let swap = row(&args, false);
+    assert_eq!(swap["preview"]["result"], "miss");
+    assert_eq!(swap["preview"]["bands"], serde_json::json!([]));
+    assert_eq!(swap["preview"]["fixed"][0]["walk"], "W");
+}
+
+#[test]
 fn interchangeable_goals_separate_the_bound_from_a_dated_walk() {
     let mut args = RunArgs {
         project: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"),

@@ -202,6 +202,35 @@ fn shared_goal_exports_keep_owner_identity_and_allow_different_ties() -> Result<
 }
 
 #[test]
+fn departure_windows_preserve_owner_types_and_play_from_spawn() -> Result<(), Box<dyn Error>> {
+    use condor::{DepartureError, DepartureRange, DepartureWindows, MapfAgentPath, mapf};
+
+    let grid = condor::grid!["..."]?;
+    let [goal, start, end] = [0, 1, 2].map(|x| Point::new(x, 0));
+    let van = MapfAgentPath::new("van", vec![goal, start, end]);
+    let book: mapf::DepartureWindows = DepartureWindows::prepare(&grid, &[van], start, goal, 5)?;
+    let owner: condor_grid::DepartureWindows = book;
+    let range: mapf::DepartureRange = owner.ranges().next().unwrap();
+    let range: condor_grid::DepartureRange = range;
+    let DepartureRange {
+        first,
+        last,
+        floor,
+        moves,
+    } = range;
+    assert_eq!((first, last), (2, 4));
+    for t in first..=last {
+        assert_eq!(owner.arrival(t)?, Some(floor.max(t + moves)));
+    }
+    let path: Vec<Point> = owner.path(first)?.unwrap();
+    assert_eq!(path, [start, goal]);
+    let error: mapf::DepartureError = owner.arrival(6).unwrap_err();
+    let error: condor_grid::DepartureError = error;
+    assert_eq!(error, DepartureError::Horizon);
+    Ok(())
+}
+
+#[test]
 fn interchangeable_bays_use_the_same_mapf_types_at_both_paths() -> Result<(), Box<dyn Error>> {
     use condor::{
         BayDelayError, BayDelays, BayRescue, MapfTargetAssignment, TargetAssignment,

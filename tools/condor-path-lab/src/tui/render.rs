@@ -19,8 +19,8 @@ use crate::{
     document::TerrainKind,
     playback::{RoutePoint, RouteQuality, RouteTimeline, TurnClock},
     solver::preview::{
-        BACKUP_HELP, BAY_HELP, Cheapest, Decision, EDIT_HELP, Effect, HELP as PREVIEW_HELP,
-        MENU_HELP, SHARED_HELP, TURN_HELP, WALK_HELP,
+        BACKUP_HELP, BAY_HELP, Cheapest, DEPART_HELP, Decision, EDIT_HELP, Effect,
+        HELP as PREVIEW_HELP, MENU_HELP, SHARED_HELP, TURN_HELP, WALK_HELP,
     },
 };
 
@@ -115,6 +115,31 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
             Tone::Warning
         };
         if report.shared_preview.is_some() {
+            if let Decision::Departures(d) = &preview.decision {
+                let len = if area.width >= 80 { 36 } else { 8 };
+                let timing = format!("spawn {}/{} · {}", d.spawn, d.horizon, d.summary());
+                let role = if timing.chars().count() + len + 13 <= usize::from(area.width) {
+                    "@ courier"
+                } else {
+                    "@"
+                };
+                let title = format!("{role} {:.len$} · {timing}", d.iid());
+                let browse = if d.can_browse() { "< > spawn · " } else { "" };
+                let controls = if app.playback.timeline.is_some() {
+                    "Space play · R tracks"
+                } else {
+                    "P retry"
+                };
+                frame.render_widget(
+                    Paragraph::new(vec![
+                        Line::styled(title, tone_name_style(tone, true)),
+                        Line::from(d.traffic()),
+                        Line::from(format!("{browse}{controls} · {mode}{dirty}")),
+                    ]),
+                    area,
+                );
+                return;
+            }
             let mut lines = vec![Line::styled(preview.summary(), tone_name_style(tone, true))];
             if let Some((index, bay, charged)) = preview.selected_bay() {
                 let [x, y] = bay.cell;
@@ -471,6 +496,10 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
         .and_then(|p| p.selected_bay())
         .map(|(_, bay, _)| bay);
     let bay_agent = bay.and_then(|bay| bay.agent_iid.as_deref());
+    let courier = match preview.map(|p| &p.decision) {
+        Some(Decision::Departures(d)) => Some(d.iid()),
+        _ => None,
+    };
     let cut = preview.and_then(|p| p.selected_cut());
     let marker = preview.and_then(|p| p.round()).and_then(|r| r.marker());
     let edits: BTreeMap<_, _> = preview.into_iter().flat_map(|p| p.edited_cells()).collect();
@@ -550,7 +579,8 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                     continue;
                 }
                 if entity.identifier == app.world.assignment.config.agent_identifier
-                    && moving.contains(entity.iid.as_str())
+                    && (moving.contains(entity.iid.as_str())
+                        || courier == Some(entity.iid.as_str()))
                 {
                     continue;
                 }
@@ -591,7 +621,7 @@ fn render_canvas(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) {
                 {
                     // The usual hashed Agent letters include X and M, both
                     // reserved for monitor evidence on shared-goal walks.
-                    glyph = if bay_agent == Some(agent) {
+                    glyph = if bay_agent == Some(agent) || courier == Some(agent) {
                         "@"
                     } else if shared {
                         "●"
@@ -769,6 +799,27 @@ fn render_timeline(frame: &mut Frame<'_>, area: Rect, app: &App, focused: bool) 
     let metrics = app.solver.last_report.as_ref().map_or_else(
         || "! no result".into(),
         |report| {
+            if let Some(Decision::Departures(d)) = report.preview().map(|p| &p.decision) {
+                let state = match report.agents[d.iid()].route() {
+                    None => "absent",
+                    Some(_) if turn < d.spawn => "absent",
+                    Some(route) if turn >= route.last().unwrap().turn() => "parked",
+                    Some(_) if turn == d.spawn => "spawn",
+                    Some(route) => {
+                        let i = turn - d.spawn;
+                        if route[i].as_grid_cell() == route[i - 1].as_grid_cell() {
+                            "wait"
+                        } else {
+                            "move"
+                        }
+                    }
+                };
+                return if report.agents[d.iid()].route().is_some() {
+                    format!("@ {state} · hold through {final_turn}")
+                } else {
+                    "@ absent · fixed traffic only".into()
+                };
+            }
             if report.preview().is_some() {
                 return format!(
                     "{} · {final_turn} steps · {:.2} ms",
@@ -976,13 +1027,14 @@ fn render_overlay(frame: &mut Frame<'_>, screen: Rect, app: &mut App, overlay: O
                 frame.set_cursor_position((input.x + (edit.cursor() + 1 - offset) as u16, input.y));
             }
             let help = match edit.text().split_whitespace().nth(1) {
+                Some("depart") => Paragraph::new(DEPART_HELP),
                 Some("assign" | "delays") => Paragraph::new(BAY_HELP),
                 None if app.world.active_surface().is_ok_and(|surface| {
                     crate::solver::effective_execution_mode(&surface)
                         == crate::corpus::ExecutionMode::JointMapf
                 }) =>
                 {
-                    Paragraph::new(BAY_HELP)
+                    Paragraph::new(format!("depart H T · named courier (A)\n{BAY_HELP}"))
                 }
                 Some("count" | "walks") => Paragraph::new(WALK_HELP),
                 Some("turns") => Paragraph::new(TURN_HELP),
@@ -1073,6 +1125,7 @@ fn render_help(frame: &mut Frame<'_>, area: Rect, scroll: usize) {
     lines.extend(MENU_HELP.lines().map(Line::from));
     lines.extend(SHARED_HELP.lines().map(Line::from));
     lines.extend(EDIT_HELP.lines().map(Line::from));
+    lines.extend(DEPART_HELP.lines().map(Line::from));
     lines.extend(BAY_HELP.lines().map(Line::from));
     frame.render_widget(
         Paragraph::new(lines)
@@ -1143,6 +1196,9 @@ fn rasterize_routes(
 ) -> BTreeMap<(usize, usize), RouteCell> {
     let mut connections = RouteConnections::new();
     for agent in &timeline.agents {
+        if agent.points.first().is_some_and(|p| p.turn() > turn) {
+            continue;
+        }
         let selected = selected_agent == Some(agent.agent_iid.as_str());
         for point in &agent.points {
             if let Some(cell) = route_cell(*point, grid_size, layer_offset) {

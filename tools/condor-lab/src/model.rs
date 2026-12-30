@@ -231,6 +231,7 @@ fn consumer_surface_section() -> CondorLabSection {
                     "TwoStepDetours" => "Checkout only. LRUD ranks from 0. Rebuild on edits.",
                     "MapfTargetAssignment" => "Checkout only. Cells and start-goal pairs ≤ 2^24.",
                     "BayDelays" => "Checkout only. ≤256 couriers, cells × (H+1) ≤ 131072.",
+                    "DepartureWindows" => "Checkout only. H ≤ 2^20. Budget is not a miss.",
                     _ => "Checkout only. No budgets or visit counts.",
                 };
                 metadata.push(("packet", entry.packet_id().to_owned()));

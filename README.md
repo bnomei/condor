@@ -88,6 +88,7 @@ trip. The workflows below are available in source, ahead of a release.
 | Which exact A* walks lead to one depot? | [`CanonicalAStarField`](#route-many-orders-to-one-depot) for many starts on a static weighted map |
 | Which walks should I issue after each batch of edits? | [`RepairableAStarField`](#route-many-orders-to-one-depot) for a fixed depot on a changing map |
 | Can we spread deliveries without charging more? | [`LoadSplit`](#route-many-orders-to-one-depot) for a batch and a set of watched tiles |
+| When can a courier spawn without moving anyone else? | [`DepartureWindows`](#choose-a-spawn-around-fixed-traffic) for earliest arrivals and playable paths |
 | Which interchangeable bay should each courier use? | [`MapfTargetAssignment`](#assign-interchangeable-bays) for a minimum hop count |
 | Which bays need one extra tick? | [`BayDelays`](#reschedule-bay-deadlines) for a collision-free schedule at minimum movement |
 
@@ -729,6 +730,48 @@ For any positive peak, more than `(peak - 1) * cut.len()` orders must touch
 the cut on every cheapest walk. A zero peak has an empty cut, including for
 an empty batch.
 
+### Choose a spawn around fixed traffic
+
+In the [van example](examples/departure_windows.rs), a van crosses the top row
+of `.../.#./...` from left to right and parks. A courier needs to go from the
+top middle to the top left by tick 8. Spawn at 0 and the courier must go the
+long way around, arriving at 7. At 1 the van occupies the start. **Spawn at
+2 and arrive at 3.** The courier is absent before spawn, so it can miss the
+van entirely.
+
+With `grid` in this checkout, call
+`let book = DepartureWindows::prepare(&grid, &fixed, start, goal, horizon)?;`.
+Pass other couriers' `MapfAgentPath` tracks, or `&[]` for a quiet map. Only
+positions matter. Each track starts at tick zero and holds its last cell
+from first arrival through the inclusive horizon, even if the track ends
+early. A cardinal step or wait takes one tick regardless of toll. Following
+is legal, sharing a cell or swapping across an edge is not. Nobody changes
+destinations. Keep `MapfStarterPlanner` for planning named orders from zero.
+
+- `book.ranges()` yields sorted, disjoint `DepartureRange` values. For each
+  `t` in `first..=last`, the earliest arrival is `floor.max(t + moves)`.
+  The example gives `0..=0` and `2..=7`. Empty ranges rule out all spawns.
+- `book.arrival(t)?` gives the earliest absolute tick without allocating.
+  `book.path(t)?` gives one owned `Vec<Point>` from spawn through first
+  arrival, including waits. Play index `i` at tick `t + i`, then hold the
+  goal through the horizon. Ties may differ from the starter. Both calls
+  return `None` for a gap, including when the courier cannot stay parked.
+- `DepartureError::Invalid` means unusable endpoints, an empty or illegal
+  track, or conflicting traffic. `Horizon` rejects horizons over 1,048,576,
+  tracks longer than `horizon + 1` and queries past the horizon. `Budget`
+  limits cells including walls, tracks, runs of one cell and retained routes
+  to 262,144 each, and explicit positions and search work to 8,388,608 each.
+  Fragmented traffic can exhaust the budget even on a small map. `Allocation`
+  means storage was refused. No error returns a partial answer. Free memory
+  and retry preparation or ask the same snapshot for the path again.
+
+**Rebuild after editing the grid, tracks, trip or horizon.** Even if every
+arrival stays the same, an old path may now collide with a van.
+
+```sh
+cargo run --locked --no-default-features --features grid --example departure_windows
+```
+
 ### Assign interchangeable bays
 
 If each courier has a **named destination**, keep that order and use
@@ -940,6 +983,7 @@ preferred external entrypoints for their stated problem models:
 - **Grid and dynamic-grid pathfinding:** `Grid`, `Point`, `SearchRequest`, `Pathfinder`, `AStar`, `Dijkstra`, `Bfs`, `BidirectionalBfs`, `JumpPointSearch`, `RectangularSymmetryReduction`, `GridReplanner`, and `DStarLite`.
 - **Preprocessed static grids:** `PreprocessedGridBuilder`, `PreparedGridSearch`, and `StaticPreparedGridBuilder`.
 - **MAPF planning and validation:** `MapfProblem`, `MapfStarterPlanner`, `MapfPlan`, `MapfConflict` and `MapfPlanMetrics`.
+- [Fixed traffic](#choose-a-spawn-around-fixed-traffic) (checkout only): `DepartureWindows`, `DepartureRange` and `DepartureError` at the root and in `condor::mapf`.
 - [Interchangeable bays](#assign-interchangeable-bays) (checkout only): `MapfTargetAssignment`, `TargetAssignment`, `TargetAssignmentError`, [`BayDelays`](#reschedule-bay-deadlines), `BayRescue` and `BayDelayError`.
 - **Any-angle grid paths:** `AnyAnglePathfinder`, `ThetaStar`, `LazyThetaStar`, and `Anya`.
 - **Polygonal scenes:** `Point2`, `PolygonScene`, `PolygonSearchRequest`, `PolygonPathfinder`, `VisibilityGraph`, and `ContinuousShortestPathMap`.
@@ -1367,6 +1411,29 @@ Read `levels[].preview.bays` for Goal identifiers and positions. `bound_only`
 reports assignments. `scheduled` adds a `walk` per bay (`.` means wait) and
 lists zero-based bay indices in `delayed`. `no_rescue` rules out a schedule
 at the minimum hop count with these dates and horizon.
+
+### Try departure times in Path Lab
+
+On `starter-wait-required`, press `A` and select `f62044a8`. Press `P` and
+enter `depart 4 0` to spawn at tick 0 and play through tick 4. The starter
+plans the other courier's trip first. Press Space to watch your courier
+wait one tick, move north and park at tick 2. Use `<` and `>` to change
+the spawn without rerouting the other courier. Starting at 1 still arrives
+at 2, but now the courier is absent at tick 0. Starting at 4 is too late.
+
+```sh
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/mapf/world.ldtk \
+  --run --level starter-wait-required --agent f62044a8 --preview 'depart 4 0'
+```
+
+`depart H T` keeps named Goals. Use one complete `JointMapf` case with
+explicit Goal links, 2–64 Agents, at most 64 Goals, 16,384 cells and
+131,072 cell-ticks including tick zero. Select one Agent and omit `--budget`.
+In `levels[].preview`, `fixed` shows traffic from tick zero and `bands`
+lists [inclusive departure ranges](#choose-a-spawn-around-fixed-traffic).
+`arrived` includes the earliest arrival and a walk starting at `T`.
+`miss` rules out that tick for this traffic. `fixed_failed` and `refused`
+leave the answer unknown.
 
 ## Useful Commands
 

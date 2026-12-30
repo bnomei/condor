@@ -87,6 +87,14 @@ impl RouteTimeline {
         if let Some(makespan) = report.mapf_makespan {
             final_turn = final_turn.max(makespan);
         }
+        // The shift continues after every first arrival. Do not pad the walks
+        // or count parking ticks as steps in the runner.
+        if let Some(crate::solver::preview::Decision::Departures(d)) =
+            report.preview().map(|p| &p.decision)
+            && agents.iter().any(|a| a.hold_at_goal)
+        {
+            final_turn = d.horizon;
+        }
         Self {
             agents,
             final_turn,

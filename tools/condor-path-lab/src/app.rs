@@ -660,6 +660,8 @@ impl App {
                 self.workspace.cursor = (x as i64, y as i64);
             }
             format!("{} · {}", round.label(), preview.summary())
+        } else if let Decision::Departures(departure) = &preview.decision {
+            departure.detail()
         } else if matches!(preview.decision, Decision::Interchangeable { .. }) {
             format!("Preview · {} · links unchanged", preview.input)
         } else if matches!(
@@ -692,8 +694,11 @@ impl App {
             if !shared.cycle(forward, None) {
                 return;
             }
-            if let Some(round) = shared.round() {
-                let selected = round.report(report.solver);
+            let selected = match &shared.decision {
+                Decision::Departures(d) => Some(d.report(report.solver)),
+                _ => shared.round().map(|round| round.report(report.solver)),
+            };
+            if let Some(selected) = selected {
                 report.agents = selected.agents;
                 report.outcome = selected.outcome;
                 let report = self.solver.last_report.take().expect("current preview");

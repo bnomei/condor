@@ -170,6 +170,8 @@ pub(crate) const MAPF_TARGET_ASSIGNMENT: &str =
     "cargo run --locked --no-default-features --features grid --example mapf_target_assignment";
 pub(crate) const BAY_DELAYS: &str =
     "cargo run --locked --no-default-features --features grid --example bay_delays";
+pub(crate) const DEPARTURE_WINDOWS: &str =
+    "cargo run --locked --no-default-features --features grid --example departure_windows";
 
 const fn specialist(
     packet_id: &'static str,
@@ -189,7 +191,7 @@ const fn specialist(
     }
 }
 
-const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 24] = [
+const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 25] = [
     ConsumerSurfaceEntry {
         packet_id: "solver-portfolio-api-v0",
         domain: ConsumerSurfaceDomain::SolverPortfolio,
@@ -369,6 +371,12 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 24] = [
         "BayDelays",
         BAY_DELAYS,
         "Which interchangeable bays need one extra tick? Delay the fewest final occupants at minimum moves. Joint plan: [east, center] due [1,1] delays east.",
+    ),
+    specialist(
+        "departure-windows-v0",
+        "DepartureWindows",
+        DEPARTURE_WINDOWS,
+        "When can I spawn in fixed traffic and park through H? Spawn → arrival: 0→7, 1 misses, 2→3. Rebuild on edits. Compare: just bench-grid-lab specialists -- --test",
     ),
 ];
 

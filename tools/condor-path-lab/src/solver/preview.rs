@@ -21,6 +21,8 @@ use crate::{
 
 mod bays;
 pub use bays::{BAY_HELP, Bay, BayResult};
+mod departures;
+pub use departures::{DEPART_HELP, Departure};
 mod menus;
 pub use menus::{Cheapest, MENU_HELP, Menu, WALK_HELP};
 mod rounds;
@@ -67,6 +69,7 @@ type Write = (Point, Option<NonZeroUsize>);
 pub(crate) enum Request<'a> {
     Assign,
     Delays(usize, Vec<usize>),
+    Depart(usize, usize),
     Count(Option<usize>),
     Walks(usize, Option<usize>),
     Turns(usize, usize),
@@ -111,6 +114,22 @@ impl<'a> Request<'a> {
         }
         if matches!(kind, "assign" | "delays") {
             return bays::parse(kind, parts);
+        }
+        if kind == "depart" {
+            let usage = "expected depart H T (unsigned horizon and spawn, T ≤ H)";
+            let mut tick = || {
+                parts
+                    .next()
+                    .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
+                    .and_then(|s| s.parse::<usize>().ok())
+                    .ok_or(usage)
+            };
+            let horizon = tick()?;
+            let spawn = tick()?;
+            if spawn > horizon || parts.next().is_some() {
+                return Err(usage.into());
+            }
+            return Ok(Self::Depart(horizon, spawn));
         }
         if matches!(kind, "classes" | "detours") {
             return menus::parse(kind, parts);
@@ -268,7 +287,7 @@ impl<'a> Request<'a> {
         let writes = parts.map(write).collect::<Result<Vec<Write>, String>>()?;
         if writes.is_empty() {
             return Err(
-                "use assign, delays, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
+                "use assign, delays, depart, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll".into(),
             );
         }
         match kind {
@@ -279,7 +298,7 @@ impl<'a> Request<'a> {
                 _ => Err("toll needs one open cell and a positive price".into()),
             },
             _ => Err(
-                "expected assign, delays, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
+                "expected assign, delays, depart, count, walks, turns, backups, classes, detours, field, repair, split, yen, cuts, doors, visits, band, pins or toll"
                     .into(),
             ),
         }
@@ -289,6 +308,7 @@ impl<'a> Request<'a> {
         SolverId(match self {
             Self::Assign => condor_grid::MapfTargetAssignment::NAME,
             Self::Delays(..) => "bay-delays",
+            Self::Depart(..) => "departure-windows",
             Self::Count(_) => condor_grid::ShortestPathCount::NAME,
             Self::Walks(..) => condor_grid::AllOptimalPaths::NAME,
             Self::Turns(..) => "turn-budget",
@@ -405,6 +425,12 @@ pub enum Effect {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
+    Departures(Box<Departure>),
+    Timed {
+        fixed: bool,
+        spawn: usize,
+        arrival: usize,
+    },
     Interchangeable {
         hop_bound: usize,
         bays: Vec<Bay>,
@@ -497,6 +523,8 @@ pub enum Decision {
 impl Preview {
     pub fn quality(&self) -> RouteQuality {
         match &self.decision {
+            Decision::Departures(d) => d.quality(),
+            Decision::Timed { .. } => RouteQuality::Found,
             Decision::Interchangeable {
                 result: BayResult::NoRescue { .. },
                 ..
@@ -534,6 +562,15 @@ impl Preview {
 
     pub fn summary(&self) -> String {
         let result = match &self.decision {
+            Decision::Departures(d) => d.summary(),
+            Decision::Timed {
+                fixed,
+                spawn,
+                arrival,
+            } => {
+                let role = if *fixed { "● fixed" } else { "@ courier" };
+                format!("{role} · spawn {spawn} → arrive {arrival}")
+            }
             Decision::Interchangeable {
                 hop_bound, result, ..
             } => match result {
@@ -677,6 +714,14 @@ impl Preview {
     }
 
     pub(crate) fn cycle(&mut self, forward: bool, route: Option<&mut Vec<RoutePoint>>) -> bool {
+        if let Decision::Departures(d) = &mut self.decision {
+            if !d.can_browse() {
+                return false;
+            }
+            d.cycle(forward);
+            self.input = format!("depart {} {}", d.horizon, d.spawn);
+            return true;
+        }
         let mut walks = None;
         let count = match &self.decision {
             Decision::Interchangeable { bays, .. } => bays.len(),
@@ -949,6 +994,19 @@ pub(crate) fn run_preview(
     }
     let grid = project_grid(surface).map_err(|e| e.to_string())?.grid;
     let mut report = match &request {
+        Request::Depart(horizon, spawn) => {
+            // The filter identifies the late courier. It must never remove traffic.
+            let mut all = world.assignment.clone();
+            let filter = all.participant_filter.take();
+            bays::check_level(surface, &all, &selection)?;
+            let courier = match (selected, &filter) {
+                (Some(iid), None) => iid,
+                (None, Some(ids)) if ids.len() == 1 => ids.first().unwrap(),
+                _ => return Err("select one courier with A or --agent".into()),
+            };
+            let pairs = collect_pairs_for_case(surface, &all, &selection);
+            departures::run(grid, pairs, &all, courier, *horizon, *spawn, request.id())?
+        }
         Request::Assign | Request::Delays(..) => {
             bays::run(&grid, surface, &world.assignment, input, &request)?
         }
@@ -1148,6 +1206,7 @@ fn single_preview(
     let (decision, route) = match request {
         Request::Assign
         | Request::Delays(..)
+        | Request::Depart(..)
         | Request::Field
         | Request::Split(_)
         | Request::Repair(_)

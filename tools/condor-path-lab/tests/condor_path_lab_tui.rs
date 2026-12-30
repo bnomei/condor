@@ -71,6 +71,70 @@ fn type_keys(app: &mut App, input: &str) {
 }
 
 #[test]
+fn spawn_browsing_rewinds_fixed_traffic_and_never_draws_an_absent_courier() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/starter-wait-required\n\nA/f62044a8\n\n");
+    let links = app.world.assignment.resolved.clone();
+    let solver = app.solver.descriptor().id;
+    let courier = "f62044a8-b245-4a87-a500-c3b29d18213d";
+    let fixed = "5ed5fab0-a49f-4005-a365-c98f80586e0a";
+    type_keys(&mut app, "Pdepart 4 0\n ");
+    app.playback.tick(250.0);
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("@ wait") && view.contains("spawn 0/4 · arrive 2"),
+        "{view}"
+    );
+    type_keys(&mut app, ">");
+    assert_eq!(app.playback.turn, 0);
+    let view = rendered_text(&mut app, 48, 15);
+    assert!(
+        view.contains("@ absent") && view.contains("1 fixed 5ed5fab0"),
+        "{view}"
+    );
+    assert!(view.lines().nth(5).unwrap().contains("···"), "{view}");
+    let shift = app.playback.timeline.as_ref().unwrap();
+    assert_eq!(shift.final_turn, 4);
+    assert_eq!(shift.position_at(courier, 0), None);
+    for (iid, turn, cell) in [
+        (courier, 1, (1, 1)),
+        (courier, 4, (1, 0)),
+        (fixed, 0, (0, 0)),
+        (fixed, 4, (2, 0)),
+    ] {
+        assert_eq!(
+            shift.position_at(iid, turn).unwrap().as_grid_cell(),
+            Some(cell)
+        );
+    }
+    type_keys(&mut app, " ");
+    app.playback.tick(1000.0);
+    assert!(rendered_text(&mut app, 100, 30).contains("@ parked"));
+    type_keys(&mut app, "<<");
+    let view = rendered_text(&mut app, 40, 12);
+    assert!(view.contains("spawn 4/4 · miss"), "{view}");
+    let shift = app.playback.timeline.as_ref().unwrap();
+    assert_eq!(shift.positions_at(4).len(), 1);
+    assert_eq!(shift.position_at(courier, 4), None);
+    type_keys(&mut app, ">e");
+    app.workspace.cursor = (2, 0);
+    type_keys(&mut app, "x");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    type_keys(&mut app, "Pdepart 4 0\n");
+    assert!(rendered_text(&mut app, 48, 15).contains("starter failed"));
+    assert!(app.playback.timeline.is_none());
+    type_keys(&mut app, "uPdepart 4 0\n");
+    assert!(rendered_text(&mut app, 48, 15).contains("arrive 2"));
+    assert_eq!(app.world.assignment.resolved, links);
+    assert_eq!(app.solver.descriptor().id, solver);
+    type_keys(&mut app, ":set budget 1\nPdepart 4 0\n");
+    assert!(app.solver.last_report.is_none() && app.playback.timeline.is_none());
+    assert!(app.workspace.status.contains("budget"));
+}
+
+#[test]
 fn joint_previews_replace_playback_without_replacing_named_orders() {
     let mut app =
         App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/mapf/world.ldtk"))

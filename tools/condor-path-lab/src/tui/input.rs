@@ -48,6 +48,7 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
                     | crate::solver::preview::Decision::Backups { .. }
                     | crate::solver::preview::Decision::Cheapest { .. }
                     | crate::solver::preview::Decision::Interchangeable { .. }
+                    | crate::solver::preview::Decision::Departures(_)
                     | crate::solver::preview::Decision::Classes { .. }
                     | crate::solver::preview::Decision::Detours { .. }
                     | crate::solver::preview::Decision::Repair { .. }

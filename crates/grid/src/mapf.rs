@@ -4,6 +4,8 @@
 //! costs. [`MapfProblem::validate_plan`] checks path structure, shared vertices
 //! and edge swaps. [`MapfStarterPlanner`] reserves paths in fixed agent order;
 //! it guarantees neither optimality nor a solution for every solvable problem.
+//! For a courier absent until spawn, [`DepartureWindows`] finds all departure
+//! times and earliest arrivals around fixed traffic.
 //! Only when goals are interchangeable, use [`MapfTargetAssignment`] to bound
 //! movement or [`BayDelays`] to schedule the final occupants of dated bays.
 //! Use [`crate::flow_field`] for independent routes to a shared goal.
@@ -11,6 +13,9 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
+
+mod departures;
+pub use departures::{DepartureError, DepartureRange, DepartureWindows};
 
 pub use crate::mapf_target_assignment::{
     BayDelayError, BayDelays, BayRescue, MapfTargetAssignment, TargetAssignment,

@@ -35,6 +35,7 @@
 //! | Spread cheapest routes across watched tiles | [`LoadSplit`] for orders sharing one depot |
 //! | Changing costs or blocked cells | [`GridReplanner`] / [`InterpolatedGridReplanner`] |
 //! | Multiple agents with fixed goals | [`MapfStarterPlanner`] |
+//! | One new trip around fixed traffic | [`DepartureWindows`] for spawn times and earliest routes |
 //! | Interchangeable goals | [`MapfTargetAssignment`] for hops, [`BayDelays`] for dated schedules |
 //!
 //! # Example
@@ -132,10 +133,11 @@ pub use hierarchical::{
     HierarchicalGridBuildError, HierarchicalGridBuilder, PreparedHierarchicalGrid,
 };
 pub use mapf::{
-    BayDelayError, BayDelays, BayRescue, MapfAgent, MapfAgentPath, MapfConflict, MapfObjective,
-    MapfPlan, MapfPlanMetrics, MapfProblem, MapfStarterPlanner, MapfStarterPlannerFailure,
-    MapfStarterPlannerOutcome, MapfStarterPlannerResult, MapfTargetAssignment,
-    MapfValidationReport, TargetAssignment, TargetAssignmentError,
+    BayDelayError, BayDelays, BayRescue, DepartureError, DepartureRange, DepartureWindows,
+    MapfAgent, MapfAgentPath, MapfConflict, MapfObjective, MapfPlan, MapfPlanMetrics, MapfProblem,
+    MapfStarterPlanner, MapfStarterPlannerFailure, MapfStarterPlannerOutcome,
+    MapfStarterPlannerResult, MapfTargetAssignment, MapfValidationReport, TargetAssignment,
+    TargetAssignmentError,
 };
 pub use path::{Path, PathBuildError};
 pub use point::Point;

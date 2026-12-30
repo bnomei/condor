@@ -26,7 +26,7 @@ struct ConsumerSurfaceIndexRow {
 #[test]
 fn consumer_surface_index_covers_current_packet_set() {
     let catalog = ConsumerSurfaceIndex::catalog();
-    assert_eq!(catalog.len(), 24);
+    assert_eq!(catalog.len(), 25);
 
     let solver_portfolio_rows = catalog
         .iter()
@@ -80,6 +80,11 @@ fn consumer_surface_index_covers_current_packet_set() {
             "mapf_target_assignment",
         ),
         ("bay-delays-v0", "BayDelays", "bay_delays"),
+        (
+            "departure-windows-v0",
+            "DepartureWindows",
+            "departure_windows",
+        ),
     ] {
         let entry = catalog.iter().find(|row| row.packet_id() == id).unwrap();
         assert_eq!(entry.domain(), ConsumerSurfaceDomain::Grid);

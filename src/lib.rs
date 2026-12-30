@@ -240,6 +240,19 @@
 //! give `Ok(None)` for a field query or [`LoadSplitError::NoRepresentableRoute`]
 //! for a batch. None accepts a search budget or reports visits.
 //!
+//! ## Choose a spawn around fixed traffic (`grid`, checkout only)
+//!
+//! [`DepartureWindows::prepare`] takes a grid, fixed [`MapfAgentPath`] tracks,
+//! start, goal and inclusive horizon. The new courier is absent before spawn.
+//! Every step or wait costs one tick. All couriers park from first arrival
+//! through the horizon. For each [`DepartureRange`] from [`DepartureWindows::ranges`],
+//! expand `t` in `first..=last` as `floor.max(t + moves)`. Or call
+//! [`DepartureWindows::arrival`] for the earliest absolute tick and
+//! [`DepartureWindows::path`] for owned positions from spawn through arrival.
+//! A gap gives `Ok(None)`; [`DepartureError`] distinguishes a refusal.
+//! Rebuild on edits: even equal arrival times can hide newly illegal paths.
+//! See `examples/departure_windows.rs` for a later spawn that arrives sooner.
+//!
 //! ## Dispatch to interchangeable bays (`grid`, checkout only)
 //!
 //! Keep named goals with [`MapfStarterPlanner`]. Only if reassignment is allowed:

@@ -1,8 +1,9 @@
 //! Fixture-free direct MAPF planning and dispatch contracts.
 
 use condor_grid::{
-    BayDelayError, BayDelays, Grid, MapfAgent, MapfObjective, MapfProblem, MapfStarterPlanner,
-    MapfTargetAssignment, Point, TargetAssignmentError,
+    BayDelayError, BayDelays, DepartureError, DepartureWindows, Grid, MapfAgent, MapfAgentPath,
+    MapfObjective, MapfProblem, MapfStarterPlanner, MapfTargetAssignment, Point,
+    TargetAssignmentError,
 };
 
 #[test]
@@ -22,6 +23,77 @@ fn starter_planner_builds_a_bounded_single_agent_plan() {
             .validation_report()
             .is_some_and(|report| report.valid)
     );
+}
+
+#[test]
+fn departures_distinguish_swapping_from_following_with_identical_occupied_cells() {
+    let grid = Grid::try_from_rows(["9.", ".."]).unwrap();
+    let [a, b, c, d] = [
+        Point::new(0, 0),
+        Point::new(1, 0),
+        Point::new(0, 1),
+        Point::new(1, 1),
+    ];
+    let prepare = |left, right| {
+        // IDs are labels, even if repeated. Only the directed moves change.
+        let fixed = [
+            MapfAgentPath::new("van", vec![a, left]),
+            MapfAgentPath::new("van", vec![d, right]),
+        ];
+        DepartureWindows::prepare(&grid, &fixed, b, a, 1).unwrap()
+    };
+    let swap = prepare(b, c);
+    assert_eq!(swap.ranges().len(), 0);
+    assert_eq!(swap.path(0), Ok(None));
+    let follow = prepare(c, b);
+    assert_eq!(follow.path(0), Ok(Some(vec![b, a])));
+    assert_eq!(follow.arrival(0), Ok(Some(1)));
+    assert_eq!(follow.path(1), Ok(None));
+    assert_eq!(follow.path(usize::MAX), Err(DepartureError::Horizon));
+}
+
+#[test]
+fn departures_validate_traffic_even_when_the_goal_is_held() {
+    let grid = Grid::new(3, 1).unwrap();
+    let [a, b, c] = [0, 1, 2].map(|x| Point::new(x, 0));
+    let prepare = |first, second| {
+        let fixed = [
+            MapfAgentPath::new("one", first),
+            MapfAgentPath::new("two", second),
+        ];
+        DepartureWindows::prepare(&grid, &fixed, c, a, 2)
+    };
+    for (first, second) in [
+        (vec![a], vec![]),
+        (vec![a], vec![b, c, b]), // left its final cell
+        (vec![a], vec![c, a]),    // jumped
+        (vec![a], vec![c, b, a]), // collided with the implicit hold
+        (vec![b, a], vec![a, b]), // swapped
+        (vec![a], vec![Point::new(usize::MAX, 0)]),
+    ] {
+        assert_eq!(prepare(first, second).unwrap_err(), DepartureError::Invalid);
+    }
+    assert_eq!(
+        prepare(vec![a], vec![b; 4]).unwrap_err(),
+        DepartureError::Horizon
+    );
+    assert_eq!(prepare(vec![a], vec![b]).unwrap().ranges().len(), 0);
+}
+
+#[test]
+fn rebuilding_after_an_edit_can_change_the_path_at_every_unchanged_arrival() {
+    let grid = Grid::try_from_rows(["...", ".#.", "..."]).unwrap();
+    let prepare = |y| {
+        let van = MapfAgentPath::new("van", vec![Point::new(1, y)]);
+        DepartureWindows::prepare(&grid, &[van], Point::new(0, 1), Point::new(2, 1), 6).unwrap()
+    };
+    let before = prepare(2);
+    let after = prepare(0);
+    assert!(before.ranges().eq(after.ranges()));
+    for t in 0..=2 {
+        assert_eq!(before.path(t).unwrap().unwrap()[2], Point::new(1, 0));
+        assert_eq!(after.path(t).unwrap().unwrap()[2], Point::new(1, 2));
+    }
 }
 
 #[test]
