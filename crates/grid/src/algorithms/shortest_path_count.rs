@@ -81,6 +81,32 @@ pub(super) fn reserved<T>(len: usize) -> Result<Vec<T>, GridSearchError> {
     Ok(out)
 }
 
+// Incoming edges share a toll. Only the first offer queues the cell;
+// equal offers contribute additional walks before it settles.
+#[inline(always)]
+fn discover(
+    costs: &mut [Option<usize>],
+    counts: Option<&mut [u64]>,
+    index: usize,
+    next: usize,
+    price: usize,
+) -> bool {
+    if let Some(best) = costs[next] {
+        if best == price
+            && let Some(paths) = counts
+        {
+            paths[next] = paths[next].saturating_add(paths[index]);
+        }
+        false
+    } else {
+        costs[next] = Some(price);
+        if let Some(paths) = counts {
+            paths[next] = paths[index];
+        }
+        true
+    }
+}
+
 /// Dijkstra for validated moving trips. Positive tolls put every optimal
 /// predecessor strictly before its successor, so both queries can stop at goal.
 pub(super) fn settle(
@@ -101,39 +127,82 @@ pub(super) fn settle(
         paths[start] = 1;
     }
 
+    let mut counts = counts.map(Vec::as_mut_slice);
+    let limited = watch.has_limits();
+    let mut visited_nodes = 0;
+    let mut reached_goal = |index| -> Result<bool, GridSearchError> {
+        visited_nodes += 1;
+        if index == goal {
+            return Ok(true);
+        }
+        if limited {
+            watch
+                .check(visited_nodes)
+                .map_err(crate::search::budget_error)?;
+        }
+        Ok(false)
+    };
+
+    if grid.is_unit_cost() {
+        // Every new label belongs to the next price. Sort that layer once
+        // to settle ties in the same row-major order as the heap.
+        let capacity = grid.width().min(grid.height()).clamp(4, 64);
+        let mut layer = reserved(capacity)?;
+        layer.push(start);
+        let mut following = reserved(capacity)?;
+        let mut price = 0;
+        while !layer.is_empty() {
+            // Each layer settles a distinct cell, so even the final
+            // proposed unit price is at most the grid's cell count.
+            price += 1;
+            for &index in &layer {
+                if reached_goal(index)? {
+                    return Ok((costs, SearchStats { visited_nodes }));
+                }
+                following
+                    .try_reserve(4)
+                    .map_err(|_| GridSearchError::Capacity)?;
+                grid.for_each_neighbor4(
+                    grid.point_from_index(index),
+                    #[inline(always)]
+                    |_, next| {
+                        if discover(&mut costs, counts.as_deref_mut(), index, next, price) {
+                            following.push(next);
+                        }
+                    },
+                );
+            }
+            layer.clear();
+            following.sort_unstable();
+            std::mem::swap(&mut layer, &mut following);
+        }
+        return Ok((costs, SearchStats { visited_nodes }));
+    }
+
     let mut frontier = BinaryHeap::new();
     frontier
         .try_reserve(1)
         .map_err(|_| GridSearchError::Capacity)?;
     frontier.push(Reverse((0usize, start)));
-    let mut visited_nodes = 0;
     while let Some(Reverse((cost, index))) = frontier.pop() {
-        visited_nodes += 1;
-        if index == goal {
+        if reached_goal(index)? {
             break;
         }
-        watch
-            .check(visited_nodes)
-            .map_err(crate::search::budget_error)?;
         frontier
             .try_reserve(4)
             .map_err(|_| GridSearchError::Capacity)?;
-        grid.for_each_neighbor4(grid.point_from_index(index), |_, next| {
-            let Some(price) = cost.checked_add(grid.traversal_costs()[next]) else {
-                return;
-            };
-            // Every incoming edge pays the same toll. The first settled
-            // neighbor sets the minimum; later ones can only tie or lose.
-            if costs[next].is_none() {
-                costs[next] = Some(price);
-                frontier.push(Reverse((price, next)));
-            }
-            if costs[next] == Some(price)
-                && let Some(paths) = &mut counts
-            {
-                paths[next] = paths[next].saturating_add(paths[index]);
-            }
-        });
+        grid.for_each_neighbor4(
+            grid.point_from_index(index),
+            #[inline(always)]
+            |_, next| {
+                let Some(price) = cost.checked_add(grid.traversal_costs()[next]) else {
+                    return;
+                };
+                if discover(&mut costs, counts.as_deref_mut(), index, next, price) {
+                    frontier.push(Reverse((price, next)));
+                }
+            },
+        );
     }
     Ok((costs, SearchStats { visited_nodes }))
 }

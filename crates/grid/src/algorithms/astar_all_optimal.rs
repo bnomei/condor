@@ -74,56 +74,74 @@ impl AllOptimalPaths {
 
         // A moving trip reached the goal, so zero cannot hit the expansion
         // cap. Keep polling the same deadline during traversal and copying.
-        let check_time = || watch.check(0).map_err(budget_error);
+        let timed = request.budget.max_duration.is_some();
+        let check_time = || {
+            if timed {
+                watch.check(0).map_err(budget_error)?;
+            }
+            Ok(())
+        };
+
         let mut paths = Vec::new();
-        let mut stack = reserved(1)?;
-        stack.push((goal, optimal_predecessors(grid, &costs, goal)));
-        while let Some((index, choices)) = stack.last_mut() {
+        // This lower bound on the number of points fits in the grid area.
+        let dx = request.start.x.abs_diff(request.goal.x);
+        let dy = request.start.y.abs_diff(request.goal.y);
+        let mut suffix = reserved(dx + dy + 1)?;
+        let mut pending = Vec::new();
+        let mut point = request.goal;
+        loop {
             check_time()?;
-            if costs[*index] == Some(0) {
-                let mut steps = reserved(stack.len())?;
-                for &(cell, _) in stack.iter().rev() {
-                    check_time()?;
-                    steps.push(grid.point_from_index(cell));
+            suffix
+                .try_reserve(1)
+                .map_err(|_| GridSearchError::Capacity)?;
+            suffix.push(point);
+            if point == request.start {
+                let mut steps = reserved(suffix.len())?;
+                if timed {
+                    for &cell in suffix.iter().rev() {
+                        check_time()?;
+                        steps.push(cell);
+                    }
+                } else {
+                    steps.extend(suffix.iter().rev().copied());
                 }
                 paths
                     .try_reserve(1)
                     .map_err(|_| GridSearchError::Capacity)?;
-                paths.push(Path::from_steps_with_cost(steps, price).expect("nonempty stack"));
+                paths.push(Path::from_steps_with_cost(steps, price).expect("nonempty suffix"));
                 if paths.len() == self.max_paths {
                     break;
                 }
-                stack.pop();
-            } else if let Some(next) = choices.next() {
-                stack
-                    .try_reserve(1)
-                    .map_err(|_| GridSearchError::Capacity)?;
-                stack.push((next, optimal_predecessors(grid, &costs, next)));
-            } else {
-                stack.pop();
+                let Some((next, depth)) = pending.pop() else {
+                    break;
+                };
+                // Siblings share the part from the goal down to their fork.
+                suffix.truncate(depth);
+                point = next;
+                continue;
             }
+
+            // Every arrival paid the same toll, including at usize::MAX.
+            let index = grid.index_of(point).expect("in-bounds point");
+            let before = costs[index].expect("reached point") - grid.traversal_costs()[index];
+            // Reverse neighbor order: follow the last match immediately,
+            // saving the displaced matches (at most three) for backtracking.
+            let mut next = None;
+            pending
+                .try_reserve(3)
+                .map_err(|_| GridSearchError::Capacity)?;
+            grid.for_each_neighbor4(point, |prev, other| {
+                if costs[other] == Some(before)
+                    && let Some(later) = next.replace(prev)
+                {
+                    pending.push((later, suffix.len()));
+                }
+            });
+            point = next.expect("reachable non-start has a predecessor");
         }
         check_time()?;
         Ok(SearchOutcome::found(paths, stats))
     }
-}
-
-/// Preserve reverse neighbor order without a heap allocation per depth.
-fn optimal_predecessors(
-    grid: &Grid,
-    costs: &[Option<usize>],
-    index: usize,
-) -> impl Iterator<Item = usize> {
-    let mut choices = [0; 4];
-    let mut len = 0;
-    let toll = grid.traversal_costs()[index];
-    grid.for_each_neighbor4(grid.point_from_index(index), |_, other| {
-        if costs[other].and_then(|cost| cost.checked_add(toll)) == costs[index] {
-            choices[len] = other;
-            len += 1;
-        }
-    });
-    choices.into_iter().take(len).rev()
 }
 
 #[cfg(test)]
@@ -165,6 +183,31 @@ mod tests {
             )
             .expect("endpoints are walkable");
         assert_eq!(outcome.path().map(Vec::len), Some(3));
+    }
+
+    #[test]
+    fn four_tied_approaches_alternate_long_and_short_walks_in_order() {
+        let grid = Grid::try_from_rows([".....", ".#5#.", ".5...", ".#.#.", "....."]).unwrap();
+        let trip = SearchRequest::new(Point::new(0, 0), Point::new(2, 2));
+        let outcome = AllOptimalPaths::default().enumerate(&grid, trip).unwrap();
+        let paths = outcome.path().unwrap();
+        // Both short approaches pay a toll of five instead of going around.
+        let expected: &[&[usize]] = &[
+            &[0, 5, 10, 15, 20, 21, 22, 17, 12],
+            &[0, 1, 2, 7, 12],
+            &[0, 1, 2, 3, 4, 9, 14, 13, 12],
+            &[0, 5, 10, 11, 12],
+        ];
+        assert_eq!(paths.len(), expected.len());
+        for (path, indices) in paths.iter().zip(expected) {
+            assert_eq!(path.cost(), 8);
+            assert!(
+                path.steps()
+                    .iter()
+                    .copied()
+                    .eq(indices.iter().map(|&i| grid.point_from_index(i)))
+            );
+        }
     }
 
     #[test]
