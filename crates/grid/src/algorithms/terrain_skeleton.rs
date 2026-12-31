@@ -195,40 +195,51 @@ impl<'a> TerrainSkeleton<'a> {
         if !grid.is_reachable(start, goal) {
             return Ok(None);
         }
-        if start == goal {
-            return Ok(Some(Path::from_steps(vec![start]).expect("single cell")));
+        // At unit price a step toward the goal keeps the initial estimate and
+        // beats every waiting cell on distance. A* breaks the remaining tie by
+        // row, then column. Only allocate if this first descent reaches the goal.
+        let descent = std::iter::successors(Some(start), |&p| {
+            let unit = |to| (grid.traversal_cost(to) == Some(1)).then_some(to);
+            if p.y > goal.y
+                && let Some(up) = unit(Point::new(p.x, p.y - 1))
+            {
+                return Some(up);
+            }
+            if p.x != goal.x {
+                let x = if p.x < goal.x { p.x + 1 } else { p.x - 1 };
+                if let Some(side) = unit(Point::new(x, p.y)) {
+                    return Some(side);
+                }
+            }
+            if p.y < goal.y {
+                unit(Point::new(p.x, p.y + 1))
+            } else {
+                None
+            }
+        });
+        if grid.is_all_open() && grid.is_unit_cost() || descent.clone().last() == Some(goal) {
+            let mut steps = Vec::with_capacity(distance(start, goal) + 1);
+            steps.extend(descent);
+            return Ok(Some(Path::from_steps(steps).expect("includes start")));
         }
-        let near = |p: usize, a: usize, b: usize| p.abs_diff(a) <= 1 || p.abs_diff(b) <= 1;
         let digits = packed_digits(grid);
-        // A short trip needs no more than the lines around it. It must still be
-        // sure that the board has a line to leave out, as below.
+        // A certified window already skips at least seven eighths of the board.
+        // Breaks outside it cannot affect any cheapest route or A*'s ties.
         if self.faces.get().is_none()
             && digits.is_some()
             // Many trips pay for the index. It takes less time for a cell.
             && self.spent.load(Relaxed) < grid.cell_count() / 4
             && let Some([xs, ys]) = window(grid, start, goal)
         {
-            let width = grid.width();
-            // Stops at the first block that differs from the next row.
-            let repeats = |y: usize| {
-                (y * width..(y + 1) * width).step_by(BLOCK).all(|first| {
-                    let last = (first + BLOCK).min((y + 1) * width);
-                    same(grid, first..last, first + width..last + width)
-                })
-            };
-            if (1..grid.height() - 1)
-                .any(|y| !near(y, start.y, goal.y) && repeats(y - 1) && repeats(y))
-            {
-                let cells = xs.len() * ys.len() + 2 * width;
-                self.spent.fetch_add(cells, Relaxed);
-                let faces = find_faces(grid, [xs.clone(), ys.clone()]);
-                return Ok(self.search([xs, ys], &faces, start, goal, digits));
-            }
+            self.spent.fetch_add(xs.len() * ys.len(), Relaxed);
+            let faces = find_faces(grid, [xs.clone(), ys.clone()]);
+            return Ok(self.search([xs, ys], &faces, start, goal, digits));
         }
         let all = [0..grid.width(), 0..grid.height()];
         let faces = self.faces.get_or_init(|| find_faces(grid, all.clone()));
         // Leave a board to ordinary A* if each of its lines is a break, an edge
         // or within a step of an endpoint.
+        let near = |p: usize, a: usize, b: usize| p.abs_diff(a) <= 1 || p.abs_diff(b) <= 1;
         let full = |faces: &[usize], size: usize, a: usize, b: usize| {
             faces.len() == size
                 || faces.len() + 8 >= size

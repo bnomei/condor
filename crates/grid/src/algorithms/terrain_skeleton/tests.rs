@@ -39,6 +39,18 @@ fn repeated_rows_keep_the_ordered_turns_and_charge_only_entered_cells() {
 }
 
 #[test]
+fn unit_steps_keep_astar_ties_even_when_the_first_descent_stalls() {
+    let grid = Grid::try_from_rows(["....", "9...", "...."]).unwrap();
+    let plan = TerrainSkeleton::new(&grid);
+    // Going up, take the first possible turn. Coming back, A* tries the
+    // top-left corner first but leaves it behind rather than pay nine.
+    let up = [(0, 2), (1, 2), (1, 1), (1, 0), (2, 0), (3, 0)];
+    let down = [(3, 0), (2, 0), (1, 0), (1, 1), (1, 2), (0, 2)];
+    assert_route(&plan, &up.map(Point::from), 5);
+    assert_route(&plan, &down.map(Point::from), 5);
+}
+
+#[test]
 fn short_trip_keeps_the_direct_tie_then_escapes_to_the_upper_rim() {
     let mut grid = Grid::new(81, 64).unwrap();
     for y in 29..=35 {
