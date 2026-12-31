@@ -8,9 +8,18 @@ const LIMITS: FareLimits = FareLimits {
 #[test]
 fn includes_last_credit_and_clips_only_above_the_cap() {
     let grid = Grid::new(4, 4).unwrap();
-    let menu = FareMenu::count(&grid, Point::new(0, 0), Point::new(3, 3), 36, LIMITS)
-        .unwrap()
-        .unwrap();
+    let count = |cap, work| {
+        FareMenu::count(
+            &grid,
+            Point::new(0, 0),
+            Point::new(3, 3),
+            cap,
+            FareLimits { work, ..LIMITS },
+        )
+    };
+    // 16 queue pops and 1,142 local prefixes, including the last-credit tails.
+    assert_eq!(count(0, 1_157), Err(FareError::Work));
+    let menu = count(36, 1_158).unwrap().unwrap();
     assert_eq!(menu.cheapest, 6);
     assert_eq!(
         menu.routes,

@@ -114,7 +114,7 @@ impl FareMenu {
             }));
         }
 
-        let (h, order) = remaining_prices(grid, start, goal, &mut budget)?;
+        let (mut h, order) = remaining_prices(grid, start, goal, &mut budget)?;
         let cheapest = h[start];
         if cheapest == u128::MAX {
             return Ok(None);
@@ -136,7 +136,7 @@ impl FareMenu {
         pending.resize_with(n, Vec::new);
         let mut blocks = Blocks {
             grid,
-            h: &h,
+            h: &mut h,
             pending,
             rows_left: spare_bytes / size_of::<Row>(),
             budget,
@@ -152,14 +152,13 @@ impl FareMenu {
                     .iter()
                     .position(|&c| c != FareCount::Exact(0))
                     .unwrap();
-                let mut path = [x; STEPS + 1];
                 blocks.extend(
                     &row.routes[first..],
-                    &mut path,
+                    x,
                     Prefix {
                         len: 0,
-                        ceiling: h[x] + row.gap as u128,
-                        low: h[x],
+                        ceiling: blocks.h[x] + row.gap as u128,
+                        low: blocks.h[x],
                         close: 0,
                     },
                 )?;
@@ -254,7 +253,7 @@ struct Prefix {
 
 struct Blocks<'a> {
     grid: &'a Grid,
-    h: &'a [u128],
+    h: &'a mut [u128],
     pending: Vec<Vec<Row>>,
     rows_left: usize,
     budget: FareLimits,
@@ -288,27 +287,64 @@ impl Blocks<'_> {
     /// tails cost at least D by the reverse-edge inequality, paid inside the
     /// block. Thus b extra buys at most b+k steps and 2k <= b. In particular
     /// recursion never follows the full trip, even in a very long corridor.
-    fn extend(
-        &mut self,
-        routes: &[FareCount],
-        path: &mut [usize; STEPS + 1],
-        p: Prefix,
-    ) -> Result<(), FareError> {
+    fn extend(&mut self, routes: &[FareCount], u: usize, p: Prefix) -> Result<(), FareError> {
         self.budget.charge()?;
-        let u = path[p.len];
-        if self.h[u] == 0 {
+        let here = self.h[u];
+        if here == 0 {
             deposit(&mut self.totals, routes, self.cap);
             return Ok(());
         }
 
-        for v in neighbors(self.grid, u) {
+        // Blocked cells already have infinite price. Map missing neighbors
+        // to this cell, keeping the same left/right/up/down order.
+        let w = self.grid.width();
+        let x = u % w;
+        let adjacent = [
+            if x > 0 { u - 1 } else { u },
+            if x + 1 < w { u + 1 } else { u },
+            if u >= w { u - w } else { u },
+            if u + w < self.h.len() { u + w } else { u },
+        ];
+
+        // With no spare credits, only shortest steps remain. Prices strictly
+        // decrease, so no more marks are needed and a new low must separate.
+        if let [count] = routes {
+            debug_assert_eq!(p.close, 0);
+            for v in adjacent {
+                let next = self.h[v];
+                if next >= here || next + self.grid.traversal_costs()[v] as u128 != here {
+                    continue;
+                }
+                if next < p.low {
+                    let gap = (p.low - next).min(SPARE as u128) as usize;
+                    let cap = self.cap;
+                    self.row(v, gap)?.routes[SPARE].add(*count, cap);
+                } else if p.len < STEPS {
+                    self.extend(
+                        routes,
+                        v,
+                        Prefix {
+                            len: p.len + 1,
+                            ..p
+                        },
+                    )?;
+                }
+            }
+            return Ok(());
+        }
+
+        // Hide this prefix from descendants. A repeated tile could never be
+        // a strict new low, so rejecting it before deposits is equivalent.
+        // On error the entire price table is discarded.
+        self.h[u] = u128::MAX;
+        for v in adjacent {
             let next = self.h[v];
             if next >= p.ceiling {
                 continue;
             }
             // Nonnegative and telescoping: at the goal these charges sum to
             // exactly the route price minus h(start).
-            let charge = next + self.grid.traversal_costs()[v] as u128 - self.h[u];
+            let charge = next + self.grid.traversal_costs()[v] as u128 - here;
             if charge >= routes.len() as u128 {
                 continue;
             }
@@ -341,20 +377,18 @@ impl Blocks<'_> {
             } else {
                 0
             };
-            if !path[..=p.len].contains(&v) {
-                path[p.len + 1] = v;
-                self.extend(
-                    arrivals,
-                    path,
-                    Prefix {
-                        len: p.len + 1,
-                        low: p.low.min(next),
-                        close,
-                        ..p
-                    },
-                )?;
-            }
+            self.extend(
+                arrivals,
+                v,
+                Prefix {
+                    len: p.len + 1,
+                    low: p.low.min(next),
+                    close,
+                    ..p
+                },
+            )?;
         }
+        self.h[u] = here;
         Ok(())
     }
 }
