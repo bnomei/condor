@@ -97,7 +97,8 @@ trip. The workflows below are available in source, ahead of a release.
 | Which stops can I skip without adding a new bend? | [`shortcut_waypoints`](#skip-optional-waypoints-in-order) for an ordered route of grid vertices |
 
 Try [grid previews](#try-grid-previews-in-path-lab),
-[interchangeable bays](#try-interchangeable-bays-in-path-lab) or
+[interchangeable bays](#try-interchangeable-bays-in-path-lab),
+[a closure](#try-a-closure-in-path-lab) or
 [waypoint shortcuts](#try-waypoint-shortcuts-in-path-lab) in Path Lab.
 
 ### Exact Polygonal Scenes (`PolygonPathfinder`)
@@ -972,6 +973,11 @@ orders or alters the inputs. Freeing memory can help after `Allocation`.
 Even two couriers on six cells can exhaust the search. Run this outside the
 frame loop. If any valid plan will do, try `MapfStarterPlanner` on the edited
 grid instead.
+
+In Condor Lab, open **Consumer Surfaces → reroute_after_closure** for the
+example and comparison commands. In [Path Lab](#try-a-closure-in-path-lab),
+change the deadline to see the difference between a refusal and an impossible
+repair.
 
 ```sh
 cargo run --locked --no-default-features --features grid --example reroute_after_closure

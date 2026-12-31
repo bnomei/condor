@@ -113,7 +113,7 @@ pub fn reroute_after_closure(
         tracks.push(cells);
         paths.push(i);
     }
-    if conflict(&tracks, &paths, horizon).is_some() {
+    if conflict(&tracks, &paths, horizon, grid.cell_count()).is_some() {
         return Err(Invalid);
     }
     let closed = grid.index_of(closed).ok_or(Invalid)?;
@@ -161,17 +161,19 @@ fn copy_id(id: &str) -> Result<String, RerouteError> {
     Ok(copy)
 }
 
-// Cell and tick bounds keep each stored constraint small. Any origin is
-// forbidden for a shared vertex; a swap only forbids one directed edge.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-struct Ban {
-    who: u8,
-    tick: u16,
-    to: u32,
-    from: Option<u32>,
+// Store the sorted bans as words so the set can hash the entire slice at once.
+// The high half orders by courier then time-cell (64 × 2^20 slots). The low
+// half is zero for a vertex ban, or the origin plus one for a directed swap.
+fn ban(who: usize, slot: usize, from: Option<usize>) -> u64 {
+    ((who * MAX_SLOTS + slot) as u64) << 32 | from.map_or(0, |c| c + 1) as u64
 }
 
-fn conflict(tracks: &[Vec<usize>], paths: &[usize], horizon: usize) -> Option<[Ban; 2]> {
+fn conflict(
+    tracks: &[Vec<usize>],
+    paths: &[usize],
+    horizon: usize,
+    cells: usize,
+) -> Option<[(usize, u64); 2]> {
     for t in 0..=horizon {
         for (a, &i) in paths.iter().enumerate() {
             let x = &tracks[i];
@@ -179,11 +181,12 @@ fn conflict(tracks: &[Vec<usize>], paths: &[usize], horizon: usize) -> Option<[B
                 let y = &tracks[j];
                 let vertex = x[t] == y[t];
                 if vertex || (t > 0 && x[t - 1] == y[t] && y[t - 1] == x[t]) {
-                    return Some([a, b].map(|who| Ban {
-                        who: who as u8,
-                        tick: t as u16,
-                        to: tracks[paths[who]][t] as u32,
-                        from: (!vertex).then(|| tracks[paths[who]][t - 1] as u32),
+                    return Some([a, b].map(|who| {
+                        let row = &tracks[paths[who]];
+                        (
+                            who,
+                            ban(who, t * cells + row[t], (!vertex).then(|| row[t - 1])),
+                        )
                     }));
                 }
             }
@@ -199,7 +202,7 @@ struct Node {
     price: Reverse<usize>,
     depth: usize,
     serial: Reverse<usize>,
-    bans: Vec<Ban>,
+    bans: Vec<u64>,
     // Indices share immutable tracks across branches without allocating Rc.
     // The first N entries of the arena are always the original orders.
     paths: Vec<usize>,
@@ -221,7 +224,7 @@ fn search(
         parent: buffer(slots)?,
         queue: buffer(slots)?,
     };
-    router.parent.resize(slots, usize::MAX);
+    router.parent.resize(slots, 0);
     let mut hits = 0;
     for (i, index) in paths.iter_mut().enumerate() {
         if tracks[i].contains(&closed) {
@@ -247,7 +250,7 @@ fn search(
     let mut remaining = MAX_NODES;
     while let Some(node) = open.pop() {
         remaining = remaining.checked_sub(1).ok_or(RerouteError::Limit)?;
-        let Some(split) = conflict(tracks, &node.paths, horizon) else {
+        let Some(split) = conflict(tracks, &node.paths, horizon, grid.cell_count()) else {
             return Ok(Some(node.paths));
         };
         if node.depth == MAX_DEPTH {
@@ -255,7 +258,7 @@ fn search(
         }
         // Every legal joint schedule avoids at least one side. The same set
         // of bans defines the same subproblem regardless of insertion order.
-        for ban in split {
+        for (who, ban) in split {
             let mut bans = buffer(node.depth + 1)?;
             bans.extend_from_slice(&node.bans);
             bans.insert(bans.partition_point(|b| *b < ban), ban);
@@ -266,7 +269,6 @@ fn search(
             key.extend_from_slice(&bans);
             seen.try_reserve(1)?;
             seen.insert(key);
-            let who = ban.who as usize;
             let Some(row) = router.route(who, &tracks[who], &bans)? else {
                 continue;
             };
@@ -297,8 +299,8 @@ struct Router<'a> {
     closed: usize,
     horizon: usize,
     remaining: usize,
-    parent: Vec<usize>,
-    queue: Vec<usize>,
+    parent: Vec<u32>,
+    queue: Vec<u32>,
 }
 
 impl Router<'_> {
@@ -308,8 +310,12 @@ impl Router<'_> {
         &mut self,
         who: usize,
         old: &[usize],
-        bans: &[Ban],
+        bans: &[u64],
     ) -> Result<Option<Vec<usize>>, RerouteError> {
+        // Give each search its own range of parent values instead of clearing
+        // every slot. Zero and older parents are below base; base + any cell
+        // fits in the 2^28 slots charged across all routes, even on 32-bit.
+        let base = (MAX_ROUTE_SLOTS - self.remaining + 1) as u32;
         self.remaining = self
             .remaining
             .checked_sub(self.parent.len())
@@ -317,51 +323,55 @@ impl Router<'_> {
         let n = self.grid.cell_count();
         let goal = old[self.horizon];
         let destination = self.grid.point_from_index(goal);
-        let target = self.horizon * n + goal;
-        self.parent.fill(usize::MAX);
         self.queue.clear();
-        self.queue.push(old[0]);
+        self.queue.push(old[0] as u32);
         let mut head = 0;
-        while let Some(&slot) = self.queue.get(head) {
-            head += 1;
-            if slot == target {
-                let mut row = buffer(self.horizon + 1)?;
-                let mut at = slot;
-                for _ in 0..=self.horizon {
-                    row.push(at % n);
-                    at = self.parent[at];
+        // Walk the sorted constraints alongside the FIFO layers. Each step
+        // needs only this courier's bans on the arriving tick.
+        let mut pending = &bans[bans.partition_point(|&b| b < ban(who, 0, None))..];
+        for tick in 1..=self.horizon {
+            let end = self.queue.len();
+            let until = ban(who, (tick + 1) * n, None);
+            let count = pending.iter().take_while(|&&b| b < until).count();
+            let (active, rest) = pending.split_at(count);
+            pending = rest;
+            for i in head..end {
+                let from = self.queue[i] as usize;
+                let mut step = |p, to| {
+                    let next = tick * n + to;
+                    if to == self.closed
+                        || self.parent[next] >= base
+                        || manhattan_distance(p, destination) > self.horizon - tick
+                        || active
+                            .iter()
+                            .any(|&b| b == ban(who, next, None) || b == ban(who, next, Some(from)))
+                    {
+                        return;
+                    }
+                    self.parent[next] = base + from as u32;
+                    self.queue.push(to as u32);
+                };
+                let p = self.grid.point_from_index(from);
+                if from != goal {
+                    self.grid.for_each_neighbor4(p, &mut step);
                 }
-                row.reverse();
-                return Ok(Some(row));
+                // First arrival commits even at tick zero. Later bans can still rule out a hold.
+                step(p, from);
             }
-            let from = slot % n;
-            let tick = slot / n + 1;
-            // The distance check below admits only the goal at the deadline.
-            let mut step = |p, to| {
-                let next = tick * n + to;
-                if to == self.closed
-                    || self.parent[next] != usize::MAX
-                    || manhattan_distance(p, destination) > self.horizon - tick
-                    || bans.iter().any(|b| {
-                        b.who as usize == who
-                            && b.tick as usize == tick
-                            && b.to as usize == to
-                            && b.from.is_none_or(|x| x as usize == from)
-                    })
-                {
-                    return;
-                }
-                self.parent[next] = slot;
-                self.queue.push(next);
-            };
-            let p = self.grid.point_from_index(from);
-            if from != goal {
-                self.grid.for_each_neighbor4(p, &mut step);
+            head = end;
+            if head == self.queue.len() {
+                return Ok(None);
             }
-            // First arrival commits even at tick zero. Later bans can still
-            // rule out a hold, so search all the way to the deadline.
-            step(p, from);
         }
-        Ok(None)
+        // The distance check admits only the goal at the deadline.
+        let mut row = buffer(self.horizon + 1)?;
+        let mut at = goal;
+        for tick in (1..=self.horizon).rev() {
+            row.push(at);
+            at = (self.parent[tick * n + at] - base) as usize;
+        }
+        row.push(at);
+        row.reverse();
+        Ok(Some(row))
     }
 }

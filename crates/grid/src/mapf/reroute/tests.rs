@@ -82,6 +82,24 @@ fn one_collision_can_reach_every_follower_in_two_ticks() {
 }
 
 #[test]
+fn a_longer_deadline_can_exhaust_the_conflict_depth() {
+    // Rider 1 parks on the only remaining exit. Every tick that rider 0
+    // can delay leaving produces another conflict before both orders change.
+    let (mut problem, plan) = line(2);
+    let closed = Point::new(0, 1);
+    assert_eq!(
+        reroute_after_closure(&problem, &plan, 65, closed),
+        Err(RerouteError::Limit)
+    );
+    let repair = reroute_after_closure(&problem, &plan, 64, closed)
+        .unwrap()
+        .unwrap();
+    assert_eq!(repair.changed_ids, ["rider-0", "rider-1"]);
+    problem.grid.set_cell(closed, crate::Cell::Blocked).unwrap();
+    assert!(problem.validate_plan(&repair.plan).valid);
+}
+
+#[test]
 fn even_an_unused_closure_requires_valid_named_orders() {
     let (mut problem, mut plan) = issue(Grid::new(3, 2).unwrap(), &[&[0, 1], &[2, 5]]);
     let closed = Point::new(0, 1);
