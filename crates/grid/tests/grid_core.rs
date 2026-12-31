@@ -267,24 +267,42 @@ fn backup_routes_validate_the_first_bad_offset_even_without_a_crossing() {
 
     let grid = Grid::try_from_rows(["..#."]).unwrap();
     let [start, gate, wall, goal, outside] = [0, 1, 2, 3, 4].map(|x| Point::new(x, 0));
-    assert_eq!(
+    for result in [
         BackupRoutes::find(&grid, wall, outside, &[wall]),
-        Err(BackupRoutesError::Endpoint(GridSearchError::InvalidStart {
-            point: wall
-        }))
-    );
+        BackupRoutes::find_capped(&grid, wall, outside, &[wall], 0, 0),
+    ] {
+        assert_eq!(
+            result,
+            Err(BackupRoutesError::Endpoint(GridSearchError::InvalidStart {
+                point: wall
+            }))
+        );
+    }
     for (point, error) in [
         (outside, BackupRoutesError::InvalidDoor(1)),
         (goal, BackupRoutesError::EndpointDoor(1)),
         (wall, BackupRoutesError::UnavailableDoor(1)),
         (gate, BackupRoutesError::DuplicateDoor(1)),
     ] {
+        let doors = [gate, point, start];
         assert_eq!(
-            BackupRoutes::find(&grid, start, goal, &[gate, point, start]),
-            Err(error)
+            BackupRoutes::find(&grid, start, goal, &doors).unwrap_err(),
+            error
+        );
+        assert_eq!(
+            BackupRoutes::find_capped(&grid, start, goal, &doors, 0, 0).unwrap_err(),
+            error
         );
     }
     assert_eq!(BackupRoutes::find(&grid, start, goal, &[gate]), Ok(None));
+    assert_eq!(
+        BackupRoutes::find_capped(&grid, start, goal, &[gate], u128::MAX, 1),
+        Ok(None)
+    );
+    assert_eq!(
+        BackupRoutes::find_capped(&grid, start, start, &[gate], 0, 0),
+        Err(BackupRoutesError::NodeLimit)
+    );
 }
 
 #[test]

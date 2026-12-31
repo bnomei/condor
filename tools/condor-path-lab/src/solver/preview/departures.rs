@@ -173,12 +173,10 @@ impl Departure {
             agents.insert(
                 iid.to_owned(),
                 AgentOutcome::Preview {
-                    preview: Preview {
-                        input: format!("depart {} {}", self.horizon, self.spawn),
-                        inclusive_window: None,
+                    preview: Preview::new(
+                        format!("depart {} {}", self.horizon, self.spawn),
                         decision,
-                        selected: 0,
-                    },
+                    ),
                     route: (spawn..)
                         .zip(points)
                         .map(|(t, p)| RoutePoint::grid(t, p.x, p.y))
@@ -350,11 +348,9 @@ pub(super) fn run(
         choice,
     };
     let mut report = departure.report(solver);
-    report.shared_preview = Some(Preview {
-        input: format!("depart {horizon} {spawn}"),
-        inclusive_window: None,
-        decision: Decision::Departures(Box::new(departure)),
-        selected: 0,
-    });
+    report.shared_preview = Some(Preview::new(
+        format!("depart {horizon} {spawn}"),
+        Decision::Departures(Box::new(departure)),
+    ));
     Ok(report)
 }

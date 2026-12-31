@@ -172,8 +172,12 @@
 //! one listed door fails. Supply distinct open doors off both endpoints.
 //! Only these doors are exclusive: the walks can share all other cells.
 //! Each fare and the total use `u128`. Choose a surviving walk after the
-//! closure. `None` proves no pair exists. [`BackupRoutesError`] reports bad
-//! input or storage failure. Recompute for a new map, trip or list.
+//! closure. [`BackupRoutes::find_capped`] minimizes the sum subject to the
+//! same inclusive ceiling on each fare. Its search can take exponential time
+//! in the door count. Set a node allowance and retry with more on
+//! [`BackupRoutesError::NodeLimit`]. Only `Ok(None)` proves no pair fits.
+//! Both queries report invalid input and storage failure separately.
+//! Recompute for a new map, trip or list.
 //! See `examples/backup_routes.rs`.
 //!
 //! ## Plan door repairs (`grid`, checkout only)

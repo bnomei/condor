@@ -701,7 +701,7 @@ impl App {
                 preview.summary()
             }
         } else {
-            format!("{} · {}", preview.summary(), preview.input)
+            preview.status()
         };
         self.workspace.status_tone = if accepted {
             Tone::Success
@@ -785,7 +785,7 @@ impl App {
             };
             format!("Corner {t} → ({x},{y}) · {label}")
         } else {
-            format!("{} · {}", preview.summary(), preview.input)
+            preview.status()
         };
         self.workspace.status_tone = Tone::Success;
         self.workspace.browser.path_step_nav.reset();

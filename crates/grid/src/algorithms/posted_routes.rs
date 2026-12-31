@@ -1,6 +1,8 @@
 //! A minimum-sum pair of posted routes surviving any one designated door outage.
-//! Only doors have unit capacity. A second unit of flow may cancel parts of the
-//! first, so neither posted path has to be an individually cheapest route.
+//! Only doors have unit capacity. Without a cap, a second unit of flow may
+//! cancel parts of the first. With a cap, split on doors the walks share.
+
+mod capped;
 
 use super::UNSEEN;
 use crate::{Grid, GridSearchError, Point, SearchRequest, search::validate_request};
@@ -21,7 +23,7 @@ pub struct BackupRoutes {
     pub total: u128,
 }
 
-/// Why [`BackupRoutes::find`] could not answer. Door offsets are zero-based.
+/// Why a [`BackupRoutes`] query could not answer. Door offsets are zero-based.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum BackupRoutesError {
@@ -40,6 +42,9 @@ pub enum BackupRoutesError {
     /// This door already appeared earlier in the list.
     #[error("duplicate door at offset {0}")]
     DuplicateDoor(usize),
+    /// [`BackupRoutes::find_capped`] needs more nodes to certify an answer.
+    #[error("backup route search exhausted its node allowance")]
+    NodeLimit,
     /// Working or output storage could not be reserved.
     #[error("could not reserve space for backup routes")]
     Capacity,
@@ -156,33 +161,17 @@ impl Price for Wide {
 }
 
 impl BackupRoutes {
-    /// Plans both routes before any one listed door fails. Pick a surviving
-    /// route after the failure. Only listed doors are exclusive: ordinary
-    /// cells and even an entire door-free route can be shared. Each walk pays
-    /// for every entered cell except its start. Staying put costs zero twice.
-    ///
-    /// `Ok(None)` proves no pair exists, including when there is no walk.
-    /// Ties and route order are unspecified. There is no per-route ceiling,
-    /// simultaneous traffic guarantee or protection against two failures.
-    /// Rerun after editing the map, endpoints or list.
-    ///
-    /// # Errors
-    /// Checks start then goal, then each door in order, even on disconnected
-    /// or stationary trips. Doors must be distinct, open, in bounds and off
-    /// both endpoints. An empty list is valid. Invalid input or a failed
-    /// reservation returns a [`BackupRoutesError`] without partial results.
-    pub fn find(
+    fn validate(
         grid: &Grid,
         start: Point,
         goal: Point,
         doors: &[Point],
-    ) -> Result<Option<Self>, BackupRoutesError> {
+    ) -> Result<(usize, usize, Vec<Flow>), BackupRoutesError> {
         validate_request(grid, SearchRequest::new(start, goal))
             .map_err(BackupRoutesError::Endpoint)?;
-        let n = grid.cell_count();
         let s = grid.index_of(start).expect("validated start");
         let t = grid.index_of(goal).expect("validated goal");
-        let mut out = filled(n, Flow(0))?;
+        let mut out = filled(grid.cell_count(), Flow(0))?;
         for (i, &door) in doors.iter().enumerate() {
             let cell = grid
                 .index_of(door)
@@ -198,6 +187,33 @@ impl BackupRoutes {
             }
             out[cell] = Flow::DOOR;
         }
+        Ok((s, t, out))
+    }
+
+    /// Plans both routes before any one listed door fails. Pick a surviving
+    /// route after the failure. Only listed doors are exclusive: ordinary
+    /// cells and even an entire door-free route can be shared. Each walk pays
+    /// for every entered cell except its start. Staying put costs zero twice.
+    ///
+    /// `Ok(None)` proves no pair exists, including when there is no walk.
+    /// Ties and route order are unspecified. Use [`Self::find_capped`] to
+    /// limit each fare. Neither query guarantees simultaneous traffic or
+    /// protection against two failures.
+    /// Rerun after editing the map, endpoints or list.
+    ///
+    /// # Errors
+    /// Checks start then goal, then each door in order, even on disconnected
+    /// or stationary trips. Doors must be distinct, open, in bounds and off
+    /// both endpoints. An empty list is valid. Invalid input or a failed
+    /// reservation returns a [`BackupRoutesError`] without partial results.
+    pub fn find(
+        grid: &Grid,
+        start: Point,
+        goal: Point,
+        doors: &[Point],
+    ) -> Result<Option<Self>, BackupRoutesError> {
+        let (s, t, mut out) = Self::validate(grid, start, goal, doors)?;
+        let n = grid.cell_count();
 
         if (grid.is_unit_cost() && grid.is_all_open()) || s == t {
             return Self::open(grid, start, goal, &out);

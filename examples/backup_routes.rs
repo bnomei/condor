@@ -1,8 +1,31 @@
 //! Print two courier cards, then choose which gate jams: `north` (default) or `south`.
+//! Choose `ferry` to compare four inclusive ceilings on each card instead.
 
 use condor::{BackupRoutes, Cell, Point};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let jam = std::env::args().nth(1).unwrap_or_else(|| "north".into());
+    if jam == "ferry" {
+        let ferry = condor::grid!["1866", "8112", "3591"]?;
+        let doors = [4, 5, 6, 7, 8, 10].map(|i| ferry.point_from_index(i));
+        let (start, goal) = (Point::new(0, 0), Point::new(3, 2));
+        // Six doors need at most 2^6 search nodes. Propagate errors: only
+        // Ok(None) means there is no pair at this price.
+        for ceiling in [22, 23, 24, 26] {
+            let pair = BackupRoutes::find_capped(&ferry, start, goal, &doors, ceiling, 64)?;
+            let Some(pair) = pair else {
+                println!("Ferry at {ceiling} per card: no affordable pair");
+                continue;
+            };
+            println!("Ferry at {ceiling} per card: {} total", pair.total);
+            for (route, fare) in pair.routes.iter().zip(pair.fares) {
+                let cells: Vec<_> = route.iter().map(|&p| ferry.index_of(p).unwrap()).collect();
+                println!("  Fare {fare}: {cells:?}");
+            }
+        }
+        return Ok(());
+    }
+
     // The cheapest trip enters both gates and leaves no backup.
     let mut yard = condor::grid!["715", "412"]?;
     let gates = [Point::new(1, 0), Point::new(1, 1)];
@@ -14,11 +37,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Card {}: {cells:?}, fare {}", i + 1, pair.fares[i]);
     }
 
-    let jam = std::env::args().nth(1).unwrap_or_else(|| "north".into());
     let closed = match jam.as_str() {
         "north" => gates[0],
         "south" => gates[1],
-        _ => return Err("choose north or south".into()),
+        _ => return Err("choose north, south or ferry".into()),
     };
     yard.set_cell(closed, Cell::Blocked)?;
     let safe = pair

@@ -168,12 +168,7 @@ pub(super) fn run(
         objective: MapfObjective::SumOfCosts,
     };
     let input = format!("reroute {horizon} {},{}", closed.x, closed.y);
-    let preview = |decision| Preview {
-        input: input.clone(),
-        inclusive_window: None,
-        decision,
-        selected: 0,
-    };
+    let preview = |decision| Preview::new(&input, decision);
     let mut outcomes = BTreeMap::new();
     let mut orders = Vec::new();
     let mut direct_hits = None;

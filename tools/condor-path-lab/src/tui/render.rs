@@ -347,6 +347,17 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 }
                 Some((title, hits, pause))
             }
+            Decision::NoPair if preview.backup_cap.is_some() => Some((
+                "No affordable pair".into(),
+                "Check doors or raise the ceiling.".into(),
+                play.into(),
+            )),
+            Decision::Invalid { reason } if preview.backup_cap.is_some() => {
+                Some(("Invalid input".into(), reason.clone(), play.into()))
+            }
+            Decision::Refused { reason } if preview.backup_cap.is_some() => {
+                Some(("Refused".into(), reason.clone(), play.into()))
+            }
             Decision::Impossible | Decision::Invalid { .. } => Some((
                 "Clearance · no script".into(),
                 preview.summary(),
@@ -445,15 +456,41 @@ fn render_title(frame: &mut Frame<'_>, area: Rect, app: &App) {
                 if fares.len() + legend.chars().count() <= area.width as usize {
                     fares.push_str(legend);
                 }
+                let mut controls = format!("< > switch · {play}");
+                if preview.backup_cap.is_none() {
+                    controls.push_str(&format!(" · {mode}{dirty}"));
+                }
                 Some((
                     format!("Backup {}/2 · total {total}", preview.selected + 1),
                     fares,
-                    format!("< > switch · {play} · {mode}{dirty}"),
+                    controls,
                 ))
             }
             _ => None,
         };
-        if let Some((title, detail, hint)) = trip {
+        if let Some((mut title, detail, mut hint)) = trip {
+            if let Some(cap) = preview.backup_cap {
+                let width = usize::from(area.width);
+                let limit = format!(" · node limit {}", cap.node_limit);
+                if title.chars().count() + limit.chars().count() <= width {
+                    title.push_str(&limit);
+                } else {
+                    title.push_str(&format!(" · ≤{} nodes", cap.node_limit));
+                }
+                // Keep even the largest ceiling exact in 40 columns.
+                let each = format!("Each ≤{}", cap.ceiling);
+                hint = if each.chars().count() + 3 + hint.chars().count() <= width {
+                    format!("{each} · {hint}")
+                } else if each.chars().count() <= width {
+                    each
+                } else {
+                    fit_width(&format!("≤{}", cap.ceiling), width)
+                };
+                let context = format!(" · {mode}{dirty}");
+                if hint.chars().count() + context.chars().count() <= width {
+                    hint.push_str(&context);
+                }
+            }
             frame.render_widget(
                 Paragraph::new(vec![
                     Line::styled(title, tone_name_style(tone, true)),

@@ -294,7 +294,7 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
         ("RepairableAStarField", "repairable_astar_field", "rebuild"),
         ("LoadSplit", "load_split", "collision avoidance"),
         ("CanonicalAStarField", "canonical_astar_field", "Rebuild"),
-        ("BackupRoutes", "backup_routes", "One failure"),
+        ("BackupRoutes", "backup_routes -- ferry", "NodeLimit"),
         ("TurnBudget", "turn_budget", "LabelLimit"),
         ("DoorCuts", "door_cuts", "PairLimit"),
         ("YenKShortest", "patrol_routes", "Shared budget"),
@@ -328,6 +328,17 @@ fn grid_specialists_show_checkout_commands_and_limits_in_both_views() {
             assert!(screen.contains("Checkout only"));
             assert!(screen.contains(limit));
             assert!(screen.contains(&format!("--example {example}")));
+            if name == "BackupRoutes" {
+                for text in [
+                    "Each fare ≤ cap",
+                    "Only Ok(None)",
+                    "13 + 26 uncapped",
+                    "find_capped at 24 per route: 18 + 24 = 42",
+                    "just bench-grid-lab specialists -- --test",
+                ] {
+                    assert!(screen.contains(text) && summary.contains(text), "{screen}");
+                }
+            }
             if name == "RouteEdit" {
                 for text in [
                     "Which tickets must pause",

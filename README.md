@@ -80,7 +80,7 @@ trip. The workflows below are available in source, ahead of a release.
 | Which bookings must pause while I edit a delivery route? | [`RouteEdit`](#pause-bookings-during-a-route-edit) for two fixed walks and changing bookings |
 | Can I arrive exactly two turns later without repeating a tile? | [`TwoStepDetours`](#take-a-two-step-detour) for one unit-cost trip |
 | How few direction changes can I afford? | [`TurnBudget`](#spend-fewer-turns) for one trip and many wallets |
-| Which two routes should I print before a gate jams? | [`BackupRoutes`](#print-two-backup-routes) for a minimum combined fare |
+| Which two routes should I print before a gate jams? | [`BackupRoutes`](#print-two-backup-routes) for a minimum combined fare with an optional ceiling per route |
 | Which single gates or pairs would eliminate every cheapest route? | [`DoorCuts::find`](#plan-door-repairs) for one trip and a list of open gates |
 | Which route will A* take if several gates change? | [`DoorAtlas`](#preview-one-trip-in-a-game-editor) for one trip and a fixed list of gates |
 | Which tile will A* expand fifth? Will it finish within five visits? | [`DoorVisits`](#inspect-the-expansion-order-after-door-edits) for one trip with up to eight gates |
@@ -643,13 +643,37 @@ reservation, including for the door marks before validating the list.
 
 `YenKShortest` can return two routes sharing a gate. `DoorCuts` tells you
 which closures raise the cheapest price. Neither plans the two cards together.
-The pair has no promised order, tie choice, per-card ceiling, collision
+The pair has no promised order, tie choice, collision
 avoidance or protection against two failures. Recompute for a changed map,
 trip or door list. Both this query and `TurnBudget` need only `grid` in this
 checkout and are absent from the 0.7.2 release.
 
+If each ticket has its own wallet, use
+`BackupRoutes::find_capped(&grid, start, goal, &doors, ceiling, node_limit)?`.
+It minimizes the total among pairs where **both fares are at most `ceiling`**
+(`u128`). Zero buys only a stationary trip. On the Ferry map `1866/8112/3591`,
+travel from cell 0 to 11 with doors 4, 5, 6, 7, 8 and 10 (row-major from zero).
+At 24, rejecting the uncapped pair misses a solution. Choosing the pair with
+the lowest worst fare costs one coin extra.
+
+| Ceiling per ticket | Fares | Minimum total |
+| ---: | ---: | ---: |
+| 22 | No pair | |
+| 23 | 20 + 23 | 43 |
+| 24 | 18 + 24 | 42 |
+| 26 | 13 + 26 | 39 |
+
+Set `node_limit` (`usize`) to bound the work. Each node runs up to two
+shortest-path searches with different doors forbidden. The root counts even
+when staying put. With `k` doors the search can take `2^k` nodes and uses
+space linear in the grid size. After validation, zero nodes or exhaustion
+before proof returns `BackupRoutesError::NodeLimit`, even if the search found
+a playable pair. Retry from scratch with a larger allowance. Only `Ok(None)`
+rules out an affordable pair. Use `find` when there is no ceiling.
+
 ```sh
 cargo run --locked --no-default-features --features grid --example backup_routes -- south
+cargo run --locked --no-default-features --features grid --example backup_routes -- ferry
 ```
 
 ### Plan door repairs
@@ -1394,6 +1418,9 @@ that revisit the start would incorrectly allow fare 4.
 legal corner edits. `session` includes preparation; `reuse` starts with the
 pair or a shortest chain. On the weighted stalls, checking just the old and
 new walks misses ticket 40. Keeping it active blocks every chain.
+`backup-routes/capped` checks the minimum total against all affordable pairs
+of simple walks on tiny maps. It also checks that at least one card still
+works after each listed door closes on its own.
 
 The report capture tool at
 [`dev/condor-bench/examples/capture_benchmark_report.rs`](dev/condor-bench/examples/capture_benchmark_report.rs)
@@ -1482,6 +1509,7 @@ uses the current map without writing to it. Coordinates start at the top left.
 | `detours SSEENESS 6` | The walk has rank 5. Change the cap to 5 to see a valid walk outside the menu. Change its last step to `N` to see an invalid walk. |
 | `turns 6` | Six coins buy a walk with one bend. Try `turns 5` to see the minimum fare without a playable route. |
 | `backups 1,0 0,1` | Two routes cost 6 each and leave by different gates. Press `>` to switch routes and rewind. |
+| `backups cap 6 4 1,0 0,1` | Both fares fit. Lower the fare ceiling to 5 to rule out a pair, or keep it at 6 and lower the node limit to 1 to see a refusal. |
 | `cuts 4 1,0 0,1 2,0 0,2` | Four different pairs cut off the goal. Use `<` and `>` to inspect the marked cells. Try a limit of 3 to see the whole report refused. |
 | `doors 1,0=x 0,1=3` | Close the east gate and charge 3 at the south gate. The trip costs 8. |
 | `band 1,0=x 0,1=x 0,1=3` | Close both exits, then reopen the south exit in the same stroke. The last write wins. |
@@ -1543,6 +1571,13 @@ Each mark shows which route uses it: `1`, `2` or `–` for neither. If one
 marked door jams, play the route that avoids it. With no marks, the two
 routes may be identical. Both `turns` and `backups` require one Agent on a
 grid of at most 16,384 cells. Rerun after editing the map.
+
+Use `backups cap CEILING NODES [x,y ...]` to limit each fare. Give the
+search 0–256 nodes, including the root. Turn off `--budget` first. In the
+`weighted-comb-trap-20x10` example below, 75 per route buys no pair. At 76
+the two cards cost 74 and 76. Raising the ceiling to 81 **lowers the total
+from 150 to 134** because fares of 53 and 81 now fit. An uncapped pair can
+reach the same total with fares of 37 and 97, leaving one card over budget.
 
 To see why losing a price differs from losing a route, switch to
 `weighted-gap-wall-9x9` and try `cuts 0 1,4 4,4`. Closing `(1,4)` raises the
@@ -1608,6 +1643,9 @@ cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk 
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level tiny-atlas-1 --preview 'backups 1,0 0,1'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
+  --run --strict --level weighted-comb-trap-20x10 --agent bbb6b96c \
+  --preview 'backups cap 76 256 1,3 19,4 1,7 19,8 3,9 7,9 12,9 16,9'
+cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-gap-wall-9x9 --preview 'cuts 0 1,4 4,4'
 cargo run -q -p condor-path-lab -- tools/condor-path-lab/corpus/grid/world.ldtk \
   --run --level weighted-bands-48 --agent a2f6e758,99dc8491 --preview field
@@ -1643,7 +1681,10 @@ Only `selected` includes a `fare`, `bends` and `walk`. `unaffordable` means
 the wallet falls short. `no_path` means no representable route exists.
 For `backups`, read the `total` and both `routes`. Each gives a `fare`,
 `walk` and the listed doors it `uses`. `no_pair` means no two routes work.
-Either query can return `refused` with a reason and no partial answer.
+`backups cap` also reports `ceiling` as decimal text and `node_limit` as a
+number. `invalid` means a door needs correcting. Both `turns` and `backups`
+can return `refused` with a reason and no partial answer. If the search ran
+out of nodes, retry with more before ruling out a pair.
 For `visits`, each round reports the actual `visits` and a `source`.
 Only `quote` rounds include `total_visits`, `uncapped_price` and the selected
 `cell` (null past the end). An `astar_fallback` round still honors the cap.

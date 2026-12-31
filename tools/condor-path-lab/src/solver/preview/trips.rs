@@ -1,6 +1,6 @@
 //! One wallet-selected walk or two cards posted before a door closes.
 
-use condor_grid::{BackupRoutes, TurnBudget, TurnBudgetError};
+use condor_grid::{BackupRoutes, BackupRoutesError, TurnBudget, TurnBudgetError};
 
 use super::{
     Decision, Grid, Path, Point, RoutePoint, Serialize, grid_route_points, route_points,
@@ -20,14 +20,15 @@ One Agent: A or --agent · tiny-atlas-1
 16,384 cells. No expansion budget.";
 
 pub const BACKUP_HELP: &str = "backups 1,0 0,1   One door can close
+backups cap 6 8 1,0 0,1   tiny-atlas-1
+Each fare ≤ 6, at most 8 nodes (0–256)
+Up to two searches per node.
+Min total. Other cells may overlap.
 0–32 distinct open x,y. No endpoints.
-Minimize total fare. Other cells may
-overlap, even the entire walk.
 Door marks: 1 or 2 uses it, – neither.
-Choose a route that avoids the closure.
 < > switch and rewind · Space play
-One Agent: A or --agent · tiny-atlas-1
-16,384 cells. No expansion budget.";
+One Agent: A or --agent · 16,384 cells
+Node limit? Retry with more nodes.";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Threshold {
@@ -115,6 +116,17 @@ pub(super) fn turns(
     )
 }
 
+#[derive(Debug, Clone, Copy, Serialize)]
+pub(crate) struct BackupCap {
+    #[serde(serialize_with = "decimal")]
+    pub ceiling: u128,
+    pub node_limit: usize,
+}
+
+fn decimal<S: serde::Serializer>(value: &u128, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_str(value)
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct BackupCard {
     pub fare: String,
@@ -128,17 +140,38 @@ pub(super) fn backups(
     start: Point,
     goal: Point,
     doors: &[Point],
+    cap: Option<BackupCap>,
 ) -> (Decision, Vec<RoutePoint>) {
-    let pair = match BackupRoutes::find(grid, start, goal, doors) {
+    let result = match cap {
+        Some(cap) => {
+            BackupRoutes::find_capped(grid, start, goal, doors, cap.ceiling, cap.node_limit)
+        }
+        None => BackupRoutes::find(grid, start, goal, doors),
+    };
+    let pair = match result {
         Ok(Some(pair)) => pair,
         Ok(None) => return (Decision::NoPair, vec![]),
         Err(error) => {
-            return (
-                Decision::Refused {
+            let decision = match error {
+                BackupRoutesError::NodeLimit => Decision::Refused {
+                    reason: "node limit reached; no proof".into(),
+                },
+                BackupRoutesError::Endpoint(_)
+                | BackupRoutesError::InvalidDoor(_)
+                | BackupRoutesError::EndpointDoor(_)
+                | BackupRoutesError::UnavailableDoor(_)
+                | BackupRoutesError::DuplicateDoor(_)
+                    if cap.is_some() =>
+                {
+                    Decision::Invalid {
+                        reason: error.to_string(),
+                    }
+                }
+                _ => Decision::Refused {
                     reason: error.to_string(),
                 },
-                vec![],
-            );
+            };
+            return (decision, vec![]);
         }
     };
     let route = route_points(&pair.routes[0]);

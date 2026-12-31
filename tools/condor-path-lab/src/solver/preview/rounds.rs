@@ -210,12 +210,7 @@ impl Round {
                         vec![],
                     ),
                 };
-                let preview = Preview {
-                    input: input.clone(),
-                    decision,
-                    inclusive_window: None,
-                    selected: 0,
-                };
+                let preview = Preview::new(&input, decision);
                 (answer.iid.clone(), AgentOutcome::Preview { preview, route })
             })
             .collect();
@@ -244,12 +239,8 @@ impl Preview {
 }
 
 fn finish(id: SolverId, input: &str, decision: Decision, selected: usize) -> RunReport {
-    let preview = Preview {
-        input: input.into(),
-        inclusive_window: None,
-        decision,
-        selected,
-    };
+    let mut preview = Preview::new(input, decision);
+    preview.selected = selected;
     let mut report = preview.round().expect("final batch").report(id);
     report.shared_preview = Some(preview);
     report

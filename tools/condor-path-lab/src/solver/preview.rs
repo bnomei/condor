@@ -83,7 +83,7 @@ pub(crate) enum Request<'a> {
     Count(Option<usize>),
     Walks(usize, Option<usize>),
     Turns(usize, usize),
-    Backups(Vec<Point>),
+    Backups(Vec<Point>, Option<trips::BackupCap>),
     Classes(u64),
     Detours(menus::Target<'a>, Option<u64>),
     Field,
@@ -238,6 +238,28 @@ impl<'a> Request<'a> {
             return Ok(Self::Split(watches));
         }
         if matches!(kind, "cuts" | "backups") {
+            let cap = if kind == "backups" && parts.clone().next() == Some("cap") {
+                parts.next();
+                let mut decimal = || {
+                    parts
+                        .next()
+                        .filter(|s| s.bytes().all(|b| b.is_ascii_digit()))
+                };
+                let ceiling = decimal()
+                    .and_then(|s| s.parse().ok())
+                    .ok_or("backups cap needs an unsigned u128 ceiling and node limit")?;
+                // Even at 16,384 cells, two searches per node visit at most 8,388,608 cells.
+                let node_limit = decimal()
+                    .and_then(|s| s.parse().ok())
+                    .filter(|&n| n <= 256)
+                    .ok_or("backups cap needs a node limit from 0 to 256")?;
+                Some(trips::BackupCap {
+                    ceiling,
+                    node_limit,
+                })
+            } else {
+                None
+            };
             let limit = if kind == "cuts" {
                 Some(
                     parts
@@ -257,7 +279,7 @@ impl<'a> Request<'a> {
                 doors.push(point(word).ok_or("expected an open door x,y")?);
             }
             let Some(limit) = limit else {
-                return Ok(Self::Backups(doors));
+                return Ok(Self::Backups(doors, cap));
             };
             if doors.is_empty() {
                 return Err("cuts needs at least one door x,y".into());
@@ -366,7 +388,7 @@ impl<'a> Request<'a> {
             Self::Count(_) => condor_grid::ShortestPathCount::NAME,
             Self::Walks(..) => condor_grid::AllOptimalPaths::NAME,
             Self::Turns(..) => "turn-budget",
-            Self::Backups(_) => "backup-routes",
+            Self::Backups(..) => "backup-routes",
             Self::Classes(_) => "route-classes",
             Self::Detours(..) => "two-step-detours",
             Self::Field => "canonical-astar-field",
@@ -389,6 +411,8 @@ pub struct Preview {
     pub input: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inclusive_window: Option<[usize; 2]>,
+    #[serde(flatten)]
+    pub(crate) backup_cap: Option<trips::BackupCap>,
     #[serde(flatten)]
     pub decision: Decision,
     #[serde(skip)]
@@ -594,6 +618,16 @@ pub enum Decision {
 }
 
 impl Preview {
+    fn new(input: impl Into<String>, decision: Decision) -> Self {
+        Self {
+            input: input.into(),
+            inclusive_window: None,
+            backup_cap: None,
+            decision,
+            selected: 0,
+        }
+    }
+
     pub fn quality(&self) -> RouteQuality {
         match &self.decision {
             Decision::Clearance(_) => RouteQuality::Found,
@@ -716,6 +750,7 @@ impl Preview {
                 self.selected + 1,
                 routes[self.selected].fare
             ),
+            Decision::NoPair if self.backup_cap.is_some() => "no affordable pair".into(),
             Decision::NoPair => "no backup pair".into(),
             Decision::Fares { fares, .. } => {
                 let fare = &fares[self.selected];
@@ -810,6 +845,25 @@ impl Preview {
             Some([low, high]) => format!("{result} · A* {low}..={high}"),
             None => result,
         }
+    }
+
+    pub(crate) fn status(&self) -> String {
+        if self.backup_cap.is_none() {
+            return format!("{} · {}", self.summary(), self.input);
+        }
+        let Decision::Backups { routes, .. } = &self.decision else {
+            return self.summary();
+        };
+        let card = self.selected + 1;
+        let doors = &routes[self.selected].uses;
+        if doors.is_empty() {
+            return format!("Card {card} uses no listed doors");
+        }
+        let mut status = format!("Card {card} uses");
+        for [x, y] in doors {
+            status.push_str(&format!(" {x},{y}"));
+        }
+        status
     }
 
     pub(crate) fn selected_cut(&self) -> Option<(usize, &Cut)> {
@@ -1072,7 +1126,7 @@ pub(crate) fn run_preview(
             | Request::Count(_)
             | Request::Walks(..)
             | Request::Turns(..)
-            | Request::Backups(_)
+            | Request::Backups(..)
     );
     // Ordinary A* can snap continuous endpoints or ignore joint traffic.
     // Neither is the requested single, cardinal trip.
@@ -1246,12 +1300,7 @@ fn shared_preview(
     }
     let mut agents = BTreeMap::new();
     let mut routes = Vec::new();
-    let preview = |decision| Preview {
-        input: input.to_owned(),
-        inclusive_window: None,
-        decision,
-        selected: 0,
-    };
+    let preview = |decision| Preview::new(input, decision);
     let mut record = |index: usize, result: Result<Option<Path>, String>| {
         let (iid, start) = &starts[index];
         let (decision, route) = match result {
@@ -1374,6 +1423,7 @@ fn single_preview(
     let id = request.id();
     let mut input = input.to_owned();
     let mut inclusive_window = None;
+    let mut backup_cap = None;
     let (decision, route) = match request {
         Request::Shortcut(_)
         | Request::Assign
@@ -1393,7 +1443,10 @@ fn single_preview(
         Request::Count(budget) => menus::cheapest(grid, start, goal, None, budget)?,
         Request::Walks(cap, budget) => menus::cheapest(grid, start, goal, Some(cap), budget)?,
         Request::Turns(wallet, limit) => trips::turns(grid, start, goal, wallet, limit),
-        Request::Backups(doors) => trips::backups(grid, start, goal, &doors),
+        Request::Backups(doors, cap) => {
+            backup_cap = cap;
+            trips::backups(grid, start, goal, &doors, cap)
+        }
         Request::Yen(k) => {
             let request = SearchRequest::new(start, goal)
                 .with_budget(SearchBudget::max_expansions(8_388_608));
@@ -1507,6 +1560,7 @@ fn single_preview(
     let preview = Preview {
         input,
         inclusive_window,
+        backup_cap,
         decision,
         selected,
     };

@@ -223,7 +223,7 @@ fn consumer_surface_section() -> CondorLabSection {
                 let scope = match name {
                     "YenKShortest" => "Checkout only. Shared budget; no partial ranks.",
                     "TurnBudget" => "Checkout only. Label cap includes seed and goals.",
-                    "BackupRoutes" => "Checkout only. One failure, no per-route cap.",
+                    "BackupRoutes" => "Checkout only. Each fare ≤ cap. Retry NodeLimit with more nodes. Only Ok(None) rules out a pair.",
                     "DoorVisits" => "Checkout only. Small caps may favor fresh A*.",
                     "ShortestPathCount" => "Checkout only. Dijkstra gives one walk instead.",
                     "FareMenu" => "Checkout only. Free start. Byte/work limit ≠ no route. AboveCap means > cap. Only Exact(0) rules a fare out.",
@@ -243,7 +243,7 @@ fn consumer_surface_section() -> CondorLabSection {
                 metadata.push(("use", entry.rationale().to_owned()));
                 // Long worked examples and both commands need all nine lines at 80×24.
                 let gap = match name {
-                    "FareMenu" | "shortcut_waypoints" | "reroute_after_closure" | "RouteEdit" => "",
+                    "BackupRoutes" | "FareMenu" | "shortcut_waypoints" | "reroute_after_closure" | "RouteEdit" => "",
                     _ => "\n",
                 };
                 return CondorLabRow::new(

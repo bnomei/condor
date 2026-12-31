@@ -219,6 +219,12 @@ fn backup_routes_expose_both_cards_and_wide_fares() -> Result<(), Box<dyn Error>
     assert_eq!(total, 15_u128);
     assert_eq!(fares.iter().sum::<u128>(), total);
     assert!(routes.iter().all(|route| grid.path_is_walkable(route)));
+    let capped =
+        |nodes: usize| BackupRoutes::find_capped(&grid, start, goal, &gates, 8_u128, nodes);
+    let refused: condor_grid::BackupRoutesError = capped(0).unwrap_err();
+    assert_eq!(refused, BackupRoutesError::NodeLimit);
+    let affordable: condor_grid::BackupRoutes = capped(4)?.unwrap();
+    assert_eq!(affordable.total, total);
     Ok(())
 }
 

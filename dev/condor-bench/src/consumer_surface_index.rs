@@ -149,7 +149,7 @@ pub(crate) const DOOR_CUTS: &str =
 pub(crate) const TURN_BUDGET: &str =
     "cargo run --locked --no-default-features --features grid --example turn_budget";
 pub(crate) const BACKUP_ROUTES: &str =
-    "cargo run --locked --no-default-features --features grid --example backup_routes";
+    "cargo run --locked --no-default-features --features grid --example backup_routes -- ferry";
 pub(crate) const CANONICAL_ASTAR_FIELD: &str =
     "cargo run --locked --no-default-features --features grid --example canonical_astar_field";
 pub(crate) const LOAD_SPLIT: &str =
@@ -318,7 +318,7 @@ const CONSUMER_SURFACE_INDEX: [ConsumerSurfaceEntry; 29] = [
         "backup-routes-v0",
         "BackupRoutes",
         BACKUP_ROUTES,
-        "Minimize the u128 sum for two routes before one listed door closes. Only listed doors are exclusive. Door-free routes may be identical.",
+        "Minimize the sum for one door loss. Share only unlisted cells. Ferry: 13 + 26 uncapped. Use find_capped at 24 per route: 18 + 24 = 42. Compare: just bench-grid-lab specialists -- --test",
     ),
     specialist(
         "canonical-astar-field-v0",

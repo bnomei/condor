@@ -716,7 +716,76 @@ fn backup_cards_identify_the_survivor_and_distinguish_impossible_from_invalid() 
         assert_eq!(row["agents"][0]["status"], status);
         assert_eq!(row["preview"]["decision"], decision);
         assert_eq!(row["preview"].get("routes").is_some(), status == "found");
+        assert!(row["preview"].get("ceiling").is_none());
+        assert!(row["preview"].get("node_limit").is_none());
     }
+}
+
+#[test]
+fn capped_backups_price_both_cards_and_never_post_uncertified_walks() {
+    let mut args = RunArgs {
+        project: corpus_grid(),
+        levels: vec!["weighted-comb-trap-20x10".into()],
+        agents: vec!["bbb6b96c".into()],
+        strict: true,
+        ..Default::default()
+    };
+    let mut check = |ceiling: u128, nodes, doors, decision, status| {
+        args.preview = Some(format!("backups cap {ceiling} {nodes} {doors}"));
+        let run = execute_run(&args).unwrap();
+        assert_eq!(run.strict_failed, status != "found");
+        let row = serde_json::to_value(&run.document.levels[0]).unwrap();
+        let preview = &row["preview"];
+        assert_eq!(preview["ceiling"], ceiling.to_string());
+        assert_eq!(preview["node_limit"], nodes);
+        assert_eq!(preview["decision"], decision);
+        assert_eq!(row["agents"][0]["status"], status);
+        if run.strict_failed {
+            assert_eq!(row["outcome"], "all_failed");
+            assert!(row["agents"][0]["steps"].is_null());
+            assert!(preview.get("routes").is_none() && preview.get("total").is_none());
+        }
+        row
+    };
+    let doors = "1,8 10,9 19,9";
+    check(75, 8, doors, "no_pair", "no_path");
+    check(76, 1, doors, "refused", "refused");
+    check(76, 0, "1,8 1,8", "invalid", "error");
+    check(76, 0, "", "refused", "refused");
+    let row = check(76, 8, doors, "backups", "found");
+    let p = &row["preview"];
+    assert_eq!(p["total"], "127");
+    let cards = p["routes"].as_array().unwrap();
+    assert_eq!(cards.len(), 2);
+    assert_eq!(
+        row["agents"][0]["steps"],
+        cards[0]["walk"].as_str().unwrap().len()
+    );
+    for (fare, uses) in [("51", vec![[10, 9]]), ("76", vec![[1, 8], [19, 9]])] {
+        let card = cards.iter().find(|c| c["fare"] == fare).unwrap();
+        assert_eq!(card["uses"], serde_json::json!(uses));
+    }
+    let open = check(u128::MAX, 256, "", "backups", "found");
+    assert_eq!(open["preview"]["total"], "74");
+    args.project = fixtures().join("world.ldtk");
+    args.levels = vec!["0".into()];
+    args.agents = vec!["aaaaaaaa".into()];
+    for bad in [
+        "cap",
+        "cap 76",
+        "cap +76 8",
+        "cap 76 -1",
+        "cap 76 257",
+        "cap 76 8 1,",
+        &format!("cap {}0 8", u128::MAX),
+        &format!("cap 76 8{}", " 1,8".repeat(33)),
+    ] {
+        args.preview = Some(format!("backups {bad}"));
+        assert!(execute_run(&args).is_err(), "{bad}");
+    }
+    args.preview = Some("backups cap 76 8".into());
+    args.budget_expansions = Some(1);
+    assert!(execute_run(&args).is_err());
 }
 
 #[test]

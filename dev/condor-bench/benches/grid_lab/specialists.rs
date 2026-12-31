@@ -418,6 +418,110 @@ fn backup_routes(c: &mut Criterion) {
         })
     });
     c.bench_function("backup-routes/door-cuts", |b| b.iter(cuts));
+
+    let ferry = condor::grid!["1866", "8112", "3591"].unwrap();
+    let gates = [4, 5, 6, 7, 8, 10].map(|i| ferry.point_from_index(i));
+    let port = Point::new(3, 2);
+    // Filtering the cheapest uncapped pair rejects it at 24. Minimizing
+    // the worse fare instead buys the 43-coin pair when 42 suffices.
+    let uncapped = BackupRoutes::find(&ferry, start, port, &gates)
+        .unwrap()
+        .unwrap();
+    assert_eq!(uncapped.total, 39);
+    assert!(uncapped.fares.contains(&26));
+    let retry =
+        |nodes| BackupRoutes::find_capped(black_box(&ferry), start, port, &gates, 24, nodes);
+    for nodes in [0, 1] {
+        assert_eq!(retry(nodes), Err(BackupRoutesError::NodeLimit));
+    }
+    c.bench_function("backup-routes/capped/limit-retry", |b| {
+        b.iter(|| {
+            black_box(retry(1).unwrap_err());
+            show_pair(retry(64).unwrap());
+        })
+    });
+
+    let square = Grid::new(3, 3).unwrap();
+    let exits = [Point::new(1, 0), Point::new(0, 1)];
+    let unused = [Point::new(2, 0)];
+    for (case, map, end, marked, cap, total) in [
+        ("ferry-22", &ferry, port, &gates[..], 22, None),
+        ("ferry-23", &ferry, port, &gates, 23, Some(43)),
+        ("ferry-24", &ferry, port, &gates, 24, Some(42)),
+        ("ferry-26", &ferry, port, &gates, 26, Some(39)),
+        ("ties", &square, Point::new(2, 2), &exits, 4, Some(8)),
+        ("identical", &grid, goal, &unused, 4, Some(8)),
+        ("no-pair", &blocked, goal, &doors, 8, None),
+        ("stationary", &grid, start, &doors, 0, Some(0)),
+    ] {
+        let capped = || {
+            BackupRoutes::find_capped(
+                black_box(map),
+                start,
+                end,
+                black_box(marked),
+                black_box(cap as u128),
+                64,
+            )
+            .unwrap()
+        };
+        // Positive tolls make cycles unnecessary. Enumerate every affordable
+        // simple walk once, including self-pairs for door-free walks.
+        let exhaustive = || {
+            let mut cards = Vec::new();
+            let cap = black_box(cap);
+            walks_within(
+                black_box(map),
+                end,
+                cap,
+                &mut vec![start],
+                &mut |steps, left| {
+                    cards.push(((cap - left) as u128, steps.to_vec()));
+                    false
+                },
+            );
+            let marked = black_box(marked);
+            let mut best: Option<BackupRoutes> = None;
+            for (i, (a, first)) in cards.iter().enumerate() {
+                for (b, second) in &cards[i..] {
+                    if best.as_ref().is_none_or(|p| a + b < p.total)
+                        && marked
+                            .iter()
+                            .all(|p| !first.contains(p) || !second.contains(p))
+                    {
+                        best = Some(BackupRoutes {
+                            routes: [first.clone(), second.clone()],
+                            fares: [*a, *b],
+                            total: a + b,
+                        });
+                    }
+                }
+            }
+            best
+        };
+        // Ties need not pick the same walks or assign them to the same card.
+        for (name, solve) in [
+            ("find", &capped as &dyn Fn() -> _),
+            ("all-pairs", &exhaustive),
+        ] {
+            let answer = solve();
+            assert_eq!(answer.as_ref().map(|p| p.total), total, "{case}/{name}");
+            if let Some(pair) = answer {
+                assert_eq!(pair.total, pair.fares[0] + pair.fares[1]);
+                for (fare, route) in pair.fares.into_iter().zip(&pair.routes) {
+                    assert_eq!(checked_fare(map, start, end, route), fare);
+                    assert!(fare <= cap as u128);
+                }
+                for &door in marked {
+                    let closed = trial(map, [(door, None)]);
+                    assert!(pair.routes.iter().any(|r| closed.path_is_walkable(r)));
+                }
+            }
+            c.bench_function(&format!("backup-routes/capped/{case}/{name}"), |b| {
+                b.iter(|| show_pair(solve()))
+            });
+        }
+    }
 }
 
 fn crossings(c: &mut Criterion) {
@@ -891,8 +995,7 @@ fn door_visits(c: &mut Criterion) {
     });
 }
 
-// Small authored maps only. Stream simple walks in LRUD order, pruning by
-// remaining fare. Stop as soon as the caller has seen enough of the prefix.
+// Exact-price callers only accept walks that spent the entire allowance.
 fn walks(
     grid: &Grid,
     goal: Point,
@@ -900,9 +1003,23 @@ fn walks(
     steps: &mut Vec<Point>,
     stop: &mut impl FnMut(&[Point]) -> bool,
 ) -> bool {
+    walks_within(grid, goal, left, steps, &mut |route, spare| {
+        spare == 0 && stop(route)
+    })
+}
+
+// Small authored maps only. Stream simple walks in LRUD order, pruning by
+// remaining fare. Stop as soon as the caller has seen enough of the prefix.
+fn walks_within(
+    grid: &Grid,
+    goal: Point,
+    left: usize,
+    steps: &mut Vec<Point>,
+    stop: &mut impl FnMut(&[Point], usize) -> bool,
+) -> bool {
     let at = *steps.last().unwrap();
     if at == goal {
-        return left == 0 && stop(steps);
+        return stop(steps, left);
     }
     if at.x.abs_diff(goal.x) + at.y.abs_diff(goal.y) > left {
         return false;
@@ -911,7 +1028,7 @@ fn walks(
         let toll = grid.traversal_cost(next).unwrap();
         if toll <= left && !steps.contains(&next) {
             steps.push(next);
-            let done = walks(grid, goal, left - toll, steps, stop);
+            let done = walks_within(grid, goal, left - toll, steps, stop);
             steps.pop();
             if done {
                 return true;

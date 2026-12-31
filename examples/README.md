@@ -16,7 +16,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [route_clearance.rs](route_clearance.rs): pause three tickets for four market edits even though both walks are clear
 - [two_step_detours.rs](two_step_detours.rs): play a four-turn ferry crossing and identify a player's walk by rank
 - [turn_budget.rs](turn_budget.rs): set the fruit cart's wallet to choose the fewest affordable bends
-- [backup_routes.rs](backup_routes.rs): print two courier cards and pick one after the north or south gate jams
+- [backup_routes.rs](backup_routes.rs): pick a card after a gate jams or compare four per-ticket ceilings on the Ferry trip
 - [door_cuts.rs](door_cuts.rs): use `DoorCuts` to spot gate repairs that raise the fare or block a trip
 - **[route_previews.rs](route_previews.rs)** — compare a courier's gate settings and proposed map edits with `DoorAtlas` and `EditBand`
 - [door_visits.rs](door_visits.rs): inspect A* expansion ranks, cap a trip and fall back to fresh search on the edited grid
@@ -59,6 +59,7 @@ cargo run --locked --no-default-features --features grid --example route_clearan
 cargo run --locked --no-default-features --features grid --example two_step_detours
 cargo run --locked --no-default-features --features grid --example turn_budget -- 7
 cargo run --locked --no-default-features --features grid --example backup_routes -- south
+cargo run --locked --no-default-features --features grid --example backup_routes -- ferry
 cargo run --locked --no-default-features --features grid --example door_cuts
 cargo run --locked --no-default-features --features grid --example route_previews
 cargo run --locked --no-default-features --features grid --example door_visits

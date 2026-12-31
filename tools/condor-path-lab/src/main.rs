@@ -60,6 +60,11 @@ HEADLESS RUN:
                              turns WALLET [LABELS]: thresholds and selected fare, bends, NESW walk
                              backups [x,y ...]: total and two routes with fare, NESW walk and
                              uses (listed doors crossed). If a door shuts, pick a route omitting it.
+                             backups cap CEILING NODES [x,y ...]: minimum total with both fares
+                             at most CEILING (u128). NODES: 0–256, including root, not --budget.
+                             Each node runs up to two shortest-path searches. Only no_pair rules
+                             out a pair. Invalid input: invalid. Refused: no proof, no cards.
+                             All capped decisions include decimal ceiling and numeric node_limit.
                              classes / detours: decimal count, rank and optional cap;
                              bound exact, at_least or more_than; selected walk in NESW
                              Yen: alternatives with rank, price and NESW walk

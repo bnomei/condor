@@ -53,7 +53,7 @@ fn consumer_surface_index_covers_current_packet_set() {
         ("yen-k-shortest-v0", "YenKShortest", "patrol_routes"),
         ("door-cuts-v0", "DoorCuts", "door_cuts"),
         ("turn-budget-v0", "TurnBudget", "turn_budget"),
-        ("backup-routes-v0", "BackupRoutes", "backup_routes"),
+        ("backup-routes-v0", "BackupRoutes", "backup_routes -- ferry"),
         (
             "canonical-astar-field-v0",
             "CanonicalAStarField",

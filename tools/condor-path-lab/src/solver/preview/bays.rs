@@ -165,12 +165,7 @@ pub(super) fn run(
             walk: None,
         })
         .collect();
-    let preview = |decision| Preview {
-        input: input.into(),
-        inclusive_window: None,
-        decision,
-        selected: 0,
-    };
+    let preview = |decision| Preview::new(input, decision);
     let mut agents = BTreeMap::new();
     let mut record = |row: usize, index: usize, bay: &mut Bay, points: &[Point]| {
         let iid = &ids[row];

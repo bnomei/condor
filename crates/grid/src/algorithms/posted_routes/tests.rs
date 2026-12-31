@@ -93,6 +93,83 @@ fn night_shift() {
 }
 
 #[test]
+fn ferry_tickets_minimize_the_sum_within_each_wallet() {
+    let mut grid = Grid::try_from_rows(["1866", "8112", "3591"]).unwrap();
+    let doors = [4, 5, 6, 7, 8, 10].map(|i| grid.point_from_index(i));
+    let (s, t) = ((0, 0).into(), (3, 2).into());
+    assert_eq!(
+        BackupRoutes::find_capped(&grid, s, t, &doors, 22, 64),
+        Ok(None)
+    );
+    // At 24 neither the cheapest uncapped pair nor the best-balanced pair wins.
+    for (cap, expected) in [
+        (23, [20, 23]),
+        (24, [18, 24]),
+        (25, [18, 24]),
+        (26, [13, 26]),
+    ] {
+        let pair = BackupRoutes::find_capped(&grid, s, t, &doors, cap, 64)
+            .unwrap()
+            .unwrap();
+        let mut paid = play(&grid, &doors, s, t, &pair);
+        paid.sort_unstable();
+        assert_eq!(paid, expected);
+        for door in doors {
+            grid.set_cell(door, Cell::Blocked).unwrap();
+            assert!(pair.routes.iter().any(|route| grid.path_is_walkable(route)));
+            grid.set_cell(door, Cell::Open).unwrap();
+        }
+    }
+}
+
+#[test]
+fn capped_fares_can_exceed_a_word_and_reverse_asymmetrically() {
+    let (mut grid, _) = board("711");
+    let (s, t) = ((0, 0).into(), (2, 0).into());
+    let max = usize::MAX as u128;
+    grid.set_traversal_cost(t, usize::MAX).unwrap();
+    assert_eq!(
+        BackupRoutes::find_capped(&grid, s, t, &[], max, 1),
+        Ok(None)
+    );
+    for (from, to, cap, fare) in [
+        (s, t, max + 1, max + 1),
+        (s, t, u128::MAX, max + 1),
+        (t, s, 8, 8),
+        (t, t, 0, 0),
+    ] {
+        let pair = BackupRoutes::find_capped(&grid, from, to, &[], cap, 1)
+            .unwrap()
+            .unwrap();
+        assert_eq!(play(&grid, &[], from, to, &pair), [fare; 2]);
+        assert_eq!(pair.routes[0], pair.routes[1]);
+    }
+}
+
+#[test]
+fn an_uncertified_pair_is_not_a_capped_answer() {
+    let (grid, doors) = board("111#111/1A111A1");
+    let (s, t) = ((0, 1).into(), (6, 1).into());
+    // Each bypass adds two. After finding 10 + 6, the search still has
+    // to check the branch that puts one bypass on each card.
+    for nodes in [1, 3] {
+        assert_eq!(
+            BackupRoutes::find_capped(&grid, s, t, &doors, 10, nodes),
+            Err(BackupRoutesError::NodeLimit)
+        );
+    }
+    let pair = BackupRoutes::find_capped(&grid, s, t, &doors, 10, 4)
+        .unwrap()
+        .unwrap();
+    play(&grid, &doors, s, t, &pair);
+    assert_eq!(pair.total, 16);
+    let balanced = BackupRoutes::find_capped(&grid, s, t, &doors, 8, 4)
+        .unwrap()
+        .unwrap();
+    assert_eq!(play(&grid, &doors, s, t, &balanced), [8, 8]);
+}
+
+#[test]
 fn ordinary_throat_can_be_shared_but_a_marked_one_cannot() {
     let (mut grid, mut doors) = board("##1A1/111#1/##1A1");
     let s = (0, 1).into();

@@ -21,7 +21,7 @@
 //! | Count simple routes at each fare from the cheapest through eight more | [`FareMenu::count`] |
 //! | Several loopless routes in price order | [`YenKShortest::k_shortest`] |
 //! | Which door closures eliminate every cheapest route? | [`DoorCuts::find`] |
-//! | Prepare two routes before one listed door fails | [`BackupRoutes::find`] |
+//! | Prepare two routes before one listed door fails | [`BackupRoutes::find`] or [`BackupRoutes::find_capped`] for a ceiling per route |
 //! | Minimize direction changes at different fares | [`TurnBudget::build`] |
 //! | Straight-line paths through a grid | [`AnyAnglePathfinder`] implementations |
 //! | Many queries over one static grid | [`PreprocessedGridBuilder`] or a domain-specific prepared builder |

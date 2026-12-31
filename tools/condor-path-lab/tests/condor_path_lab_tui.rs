@@ -730,6 +730,59 @@ fn inspecting_thresholds_keeps_the_walk_but_switching_backups_rewinds() {
 }
 
 #[test]
+fn capped_cards_show_limits_and_clear_stale_walks_on_a_narrow_terminal() {
+    let mut app =
+        App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))
+            .unwrap();
+    type_keys(&mut app, "L/weighted-comb-trap-20x10\n\nPbackups ");
+    assert!(rendered_text(&mut app, 40, 12).contains("backups cap"));
+    let solver = app.solver.descriptor().id;
+    type_keys(&mut app, "cap 76 8 1,8 10,9 19,9\n ");
+    app.playback.tick(500.0);
+    assert_eq!(app.playback.turn, 2);
+    let first = app.playback.final_turn();
+    type_keys(&mut app, ">");
+    assert_eq!(app.playback.turn, 0);
+    assert_ne!(app.playback.final_turn(), first);
+    let view = rendered_text(&mut app, 40, 12);
+    for label in [
+        "Backup 2/2",
+        "total 127",
+        "node limit 8",
+        "Each ≤76",
+        ":51",
+        ":76",
+    ] {
+        assert!(view.contains(label), "{view}");
+    }
+    type_keys(&mut app, "<");
+    assert_eq!(app.playback.final_turn(), first);
+    assert!(app.workspace.status.contains("Card 1 uses"));
+    assert_ne!(app.workspace.status.contains("10,9"), view.contains("10,9"));
+    for (args, label) in [
+        ("76 1 1,8 10,9 19,9", "Refused"),
+        ("76 0 0,0", "Invalid input"),
+        ("75 8 1,8 10,9 19,9", "No affordable pair"),
+    ] {
+        type_keys(&mut app, &format!("Pbackups cap {args}\n"));
+        let view = rendered_text(&mut app, 40, 10);
+        assert!(view.contains(label) && !view.contains("Fares 1:"), "{view}");
+        assert!(app.playback.timeline.is_none());
+    }
+    type_keys(&mut app, &format!("Pbackups cap {} 256\n", u128::MAX));
+    assert!(rendered_text(&mut app, 40, 10).contains(&u128::MAX.to_string()));
+    type_keys(&mut app, "Pclear\n");
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    type_keys(&mut app, "Pbackups cap 76 8 1,8 10,9 19,9\ne");
+    app.workspace.cursor = (1, 8);
+    app.toggle_blocked();
+    assert!(app.playback.timeline.is_none() && app.solver.last_report.is_none());
+    type_keys(&mut app, "Pbackups cap 76 8 1,8 10,9 19,9\n");
+    assert!(app.workspace.status.contains("blocked door"));
+    assert_eq!(app.solver.descriptor().id, solver);
+}
+
+#[test]
 fn fares_browse_all_nine_prices_without_playback_and_expire_on_edits() {
     let mut app =
         App::open(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("corpus/grid/world.ldtk"))

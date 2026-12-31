@@ -73,15 +73,14 @@ pub(super) fn run(
             )
         }
     };
-    let preview = Preview {
-        input: input.into(),
-        inclusive_window: None,
-        decision: Decision::Shortcut {
+    let mut preview = Preview::new(
+        input,
+        Decision::Shortcut {
             original: stops.iter().map(|p| [p.x, p.y]).collect(),
             result,
         },
-        selected,
-    };
+    );
+    preview.selected = selected;
     let outcome = AgentOutcome::Preview { preview, route };
     Ok(batch_from_agents(id, [(agent, outcome)].into(), vec![]))
 }
