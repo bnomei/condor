@@ -1087,6 +1087,10 @@ Storage grows linearly with stop count. The call can check quadratically many
 pairs, and long sight lines and close comparisons add work. No search budget
 applies. For long routes, run it after edits, outside the frame loop.
 
+In Condor Lab, open **Consumer Surfaces → shortcut_waypoints** for the example
+and comparison commands. In [Path Lab](#try-waypoint-shortcuts-in-path-lab),
+repeat a stop to see which visit the shortcut keeps.
+
 ```sh
 cargo run --locked --no-default-features --features grid --example shortcut_waypoints
 ```

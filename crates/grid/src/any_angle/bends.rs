@@ -1,9 +1,9 @@
 //! Ordered waypoint deletion on a single grid snapshot.
 
 use super::geometry::{
-    parse_grid_vertex, sampling_vertex_segment_is_legal, vertex_segment_is_legal,
+    canonicalize_grid_vertex, sampling_vertex_segment_is_legal, vertex_segment_is_legal,
 };
-use crate::{AnyAnglePath, Grid, Point2};
+use crate::{AnyAnglePath, Grid, Point, Point2};
 use std::cmp::Ordering;
 
 const MAX_STOPS: usize = 4096;
@@ -79,17 +79,25 @@ fn validate(grid: &Grid, input: &[Point2]) -> Result<Vec<Point2>, ShortcutError>
     // Validate even over-limit routes without allocating proportional storage.
     let oversized = input.len() > MAX_STOPS;
     let mut points = storage(if oversized { 0 } else { input.len() })?;
+    let mut penultimate = None;
     let mut previous = None;
     let mut bad_leg = None;
+    let (width, height) = (grid.width() as f64, grid.height() as f64);
     for (i, &point) in input.iter().enumerate() {
-        let (x, y) = parse_grid_vertex(point)
-            .filter(|&(x, y)| x <= grid.width() && y <= grid.height())
+        let v = canonicalize_grid_vertex(point)
+            .filter(|v| v.x <= width && v.y <= height)
             .ok_or(ShortcutError::InvalidWaypoint(i))?;
-        let vertex = Point2::new(x as f64, y as f64);
-        if bad_leg.is_none() && previous.is_some_and(|a| !vertex_segment_is_legal(grid, a, vertex))
+        // Canonical coordinates are nonnegative. Normalize signed zero.
+        let vertex = Point2::new(v.x.abs(), v.y.abs());
+        // The reverse of the preceding legal leg is legal on this snapshot.
+        if !grid.is_all_open()
+            && bad_leg.is_none()
+            && penultimate != Some(vertex)
+            && previous.is_some_and(|a| !vertex_segment_is_legal(grid, a, vertex))
         {
             bad_leg = Some(i - 1);
         }
+        penultimate = previous;
         previous = Some(vertex);
         if !oversized {
             points.push(vertex);
@@ -108,7 +116,9 @@ fn validate(grid: &Grid, input: &[Point2]) -> Result<Vec<Point2>, ShortcutError>
 // q·2^24 and q·2^88 fit u64 and u128, respectively. At most 4095 legs
 // per route put their scaled sums below 2^43 and 2^75 respectively.
 fn square(a: Point2, b: Point2) -> u64 {
-    (a.x as u64).abs_diff(b.x as u64).pow(2) + (a.y as u64).abs_diff(b.y as u64).pow(2)
+    // All intermediates are integers exactly representable in f64.
+    let (dx, dy) = (a.x - b.x, a.y - b.y);
+    (dx * dx + dy * dy) as u64
 }
 
 #[derive(Clone, Copy, Default, Debug, Eq, PartialEq)]
@@ -201,6 +211,13 @@ fn difference(
         }))
 }
 
+fn reserve_delta(delta: &mut Vec<(u64, i64)>, legs: usize) -> Result<(), ShortcutError> {
+    delta.clear();
+    delta
+        .try_reserve(legs)
+        .map_err(|_| ShortcutError::AllocationFailed)
+}
+
 fn compare(
     points: &[Point2],
     labels: &[Label],
@@ -237,10 +254,7 @@ fn compare(
         }
         // Equality of complete radical coefficients suffices. A different
         // signature is NOT an ordering proof. Zero-length legs add nothing.
-        delta.clear();
-        delta
-            .try_reserve(a.legs + b.legs)
-            .map_err(|_| ShortcutError::AllocationFailed)?;
+        reserve_delta(delta, a.legs + b.legs)?;
         for (mut q, mut count) in difference(points, labels, i, a.next, b.next) {
             if q == 0 {
                 continue;
@@ -294,7 +308,7 @@ pub fn shortcut_waypoints(
 ) -> Result<WaypointShortcut, ShortcutError> {
     let p = validate(grid, input)?;
     let end = p.len() - 1;
-    if end <= 1 || vertex_segment_is_legal(grid, p[0], p[end]) {
+    if end <= 1 || grid.is_all_open() || vertex_segment_is_legal(grid, p[0], p[end]) {
         let mut kept = storage(2)?;
         kept.push(0);
         if end != 0 {
@@ -313,11 +327,37 @@ pub fn shortcut_waypoints(
     let mut covered = storage(p.len())?;
     covered.resize(p.len(), false);
     let mut delta = Vec::new();
-    for i in (0..end).rev() {
+    // The last original leg was validated. Keep the goal even if coincident.
+    labels[end - 1] = Label::extend(&labels, end, square(p[end - 1], p[end]));
+    let (mut lo, mut hi) = (p[end], p[end]);
+    for i in (0..end - 1).rev() {
+        let a = p[i];
+        let v = p[i + 2];
+        lo = Point2::new(lo.x.min(v.x), lo.y.min(v.y));
+        hi = Point2::new(hi.x.max(v.x), hi.y.max(v.y));
+        // Same later choices as the next row. Keeping both occurrences
+        // would only add a zero-length leg.
+        if a == p[i + 1] {
+            labels[i] = labels[i + 1];
+            continue;
+        }
+        // If all stops beyond i+1 lie strictly in one quadrant, every
+        // shortcut must enter the same incident cell. Strict comparisons
+        // leave travel along grid lines to the search.
+        if (a.x < lo.x || a.x > hi.x)
+            && (a.y < lo.y || a.y > hi.y)
+            && !grid.is_walkable(Point::new(
+                a.x as usize - usize::from(a.x > hi.x),
+                a.y as usize - usize::from(a.y > hi.y),
+            ))
+        {
+            labels[i] = Label::extend(&labels, i + 1, square(a, p[i + 1]));
+            continue;
+        }
         // A legal direct leg wins even on a collinear tie. The first row's
         // endpoint probe already failed. Consecutive legs were validated.
-        if i + 1 == end || (i != 0 && vertex_segment_is_legal(grid, p[i], p[end])) {
-            labels[i] = Label::extend(&labels, end, square(p[i], p[end]));
+        if i != 0 && vertex_segment_is_legal(grid, a, p[end]) {
+            labels[i] = Label::extend(&labels, end, square(a, p[end]));
             continue;
         }
         let mut best: Option<Label> = None;
@@ -332,15 +372,25 @@ pub fn shortcut_waypoints(
             if covered[labels[j].next] {
                 continue;
             }
-            let q = square(p[i], p[j]);
-            if let Some(old) = best {
+            let q = square(a, p[j]);
+            if let Some(old) = &mut best {
                 let rest = labels[j].cost.lo;
                 if rest > old.cost.hi || u128::from(old.cost.hi - rest).pow(2) < u128::from(q) << 24
                 {
                     continue;
                 }
+                // Same bend and same successor prove identical rays and suffix.
+                // Keep the earlier occurrence, including the fallible scratch
+                // reservation that comparing these tied chains would make.
+                if p[j] == p[old.next] && labels[j].next == labels[old.next].next {
+                    if old.cost.lo != old.cost.hi {
+                        reserve_delta(&mut delta, 2 * old.legs)?;
+                    }
+                    old.next = j;
+                    continue;
+                }
             }
-            if j != i + 1 && !vertex_segment_is_legal(grid, p[i], p[j]) {
+            if j != i + 1 && !vertex_segment_is_legal(grid, a, p[j]) {
                 covered[j] = false;
                 continue;
             }
@@ -370,7 +420,29 @@ pub fn shortcut_waypoints(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Cell, Point};
+    use crate::Cell;
+
+    #[test]
+    fn repeated_bends_can_have_different_onward_routes() {
+        let grid = crate::grid!["###", "###", "###", "###"].unwrap();
+        let stops = [
+            (0, 0),
+            (0, 1),
+            (1, 1),
+            (1, 0),
+            (1, 2),
+            (1, 0),
+            (1, 4),
+            (3, 4),
+            (3, 2),
+        ]
+        .map(|(x, y)| Point2::new(x.into(), y.into()));
+        // Both visits to (1, 0) are visible along the boundary despite the
+        // blocked corner. Only the first can take the shorter turn at (1, 2).
+        let route = shortcut_waypoints(&grid, &stops).unwrap();
+        assert_eq!(route.kept_indices(), [0, 3, 4, 8]);
+        assert_eq!(route.path().cost(), 5.0);
+    }
 
     #[test]
     fn competing_landings_require_more_than_a_display_cost() {
