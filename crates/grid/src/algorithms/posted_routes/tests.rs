@@ -144,6 +144,11 @@ fn capped_fares_can_exceed_a_word_and_reverse_asymmetrically() {
         assert_eq!(play(&grid, &[], from, to, &pair), [fare; 2]);
         assert_eq!(pair.routes[0], pair.routes[1]);
     }
+    grid.set_traversal_cost((1, 0).into(), usize::MAX).unwrap();
+    let query = |cap| BackupRoutes::find_capped(&grid, s, t, &[], cap, 1);
+    assert_eq!(query(2 * max - 1), Ok(None));
+    let pair = query(2 * max).unwrap().unwrap();
+    assert_eq!(play(&grid, &[], s, t, &pair), [2 * max; 2]);
 }
 
 #[test]
@@ -167,6 +172,54 @@ fn an_uncertified_pair_is_not_a_capped_answer() {
         .unwrap()
         .unwrap();
     assert_eq!(play(&grid, &doors, s, t, &balanced), [8, 8]);
+}
+
+#[test]
+fn a_tied_walk_through_a_door_still_needs_a_split() {
+    // Going right first can avoid A for the same fare. The selected root
+    // walk uses A, even when the wall forces it to enter A from below.
+    let (s, t) = ((0, 2).into(), (2, 0).into());
+    for rows in ["1A1/111/111", "1A1/#11/111"] {
+        let (grid, doors) = board(rows);
+        let query = |nodes| BackupRoutes::find_capped(&grid, s, t, &doors, 4, nodes);
+        assert_eq!(query(1), Err(BackupRoutesError::NodeLimit));
+        let pair = query(2).unwrap().unwrap();
+        assert_eq!(play(&grid, &doors, s, t, &pair), [4, 4]);
+        assert!(pair.routes[1].contains(&doors[0]));
+    }
+}
+
+#[test]
+fn a_wall_beside_the_endpoint_still_allows_a_door_bypass() {
+    let (grid, doors) = board("1#1111/111A11");
+    let (s, t) = ((0, 0).into(), (5, 1).into());
+    // The six-step walk needs A. The backup must leave the bottom row
+    // and come back, even when the first horizontal step is blocked.
+    for (from, to) in [(s, t), (t, s)] {
+        let query = |cap, nodes| BackupRoutes::find_capped(&grid, from, to, &doors, cap, nodes);
+        assert_eq!(query(7, 2), Ok(None));
+        assert_eq!(query(8, 1), Err(BackupRoutesError::NodeLimit));
+        let pair = query(8, 2).unwrap().unwrap();
+        assert_eq!(play(&grid, &doors, from, to, &pair), [8, 6]);
+    }
+}
+
+#[test]
+fn a_detour_can_cross_exactly_at_the_fare_limit() {
+    for (rows, s, t, fare) in [
+        ("11111/1#111/11#11", (0, 2), (4, 2), 8),
+        ("111/1#1/11#/111/111", (2, 0), (2, 4), 8),
+        // The only crossing lies below both endpoints, after a forced prefix.
+        ("1111#1111/###1#1111/###111###", (0, 0), (8, 1), 11),
+    ] {
+        let (grid, doors) = board(rows);
+        for (from, to) in [(s.into(), t.into()), (t.into(), s.into())] {
+            let query = |cap| BackupRoutes::find_capped(&grid, from, to, &doors, cap, 1);
+            assert_eq!(query(fare - 1), Ok(None));
+            let pair = query(fare).unwrap().unwrap();
+            assert_eq!(play(&grid, &doors, from, to, &pair), [fare; 2]);
+        }
+    }
 }
 
 #[test]
