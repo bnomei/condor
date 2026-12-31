@@ -114,6 +114,29 @@ fn buffer<T>(size: usize) -> Result<Vec<T>, RouteEditError> {
     Ok(v)
 }
 
+fn straight(axis: &[usize]) -> bool {
+    axis[0].abs_diff(axis[axis.len() - 1]) == axis.len() - 1
+}
+
+// For two in-bounds cells the sum is at most the grid's cell count minus one.
+fn distance(p: Point, q: Point) -> usize {
+    p.x.abs_diff(q.x) + p.y.abs_diff(q.y)
+}
+
+fn walkable(grid: &Grid, p: Point) -> bool {
+    if grid.is_all_open() {
+        grid.contains(p)
+    } else {
+        grid.is_walkable(p)
+    }
+}
+
+// Validated walks stay in bounds, including lifts that combine an x from
+// one rank with a y from another. Interior cells can still be blocked.
+fn index(grid: &Grid, p: Point) -> usize {
+    p.y * grid.width() + p.x
+}
+
 impl<'a> RouteEdit<'a> {
     /// Check two nonempty simple four-way walks, including their starts. Neither
     /// needs to be cheapest. Each edit swaps consecutive perpendicular moves,
@@ -136,7 +159,8 @@ impl<'a> RouteEdit<'a> {
         limits: RouteEditLimits,
     ) -> Result<Self, RouteEditError> {
         let pair = Self::read(grid, before, after, limits)?;
-        if pair.edits == 0 {
+        // A single swap lands directly on the other validated walk.
+        if pair.edits <= 1 {
             return Ok(pair);
         }
 
@@ -145,12 +169,20 @@ impl<'a> RouteEdit<'a> {
         // counts are nondecreasing, strictly so at reversals. Decrement to
         // the pointwise minimum from each side, left to right. This realizes
         // exactly the corridor if all its interior cells have the right toll.
-        let straight = |axis: &[usize]| axis[0].abs_diff(axis[axis.len() - 1]) == axis.len() - 1;
-        if straight(&pair.x) || straight(&pair.y) {
+        if straight(&pair.x) || straight(&pair.y) || pair.straight_changes() {
             if !(grid.is_all_open() && grid.is_unit_cost()) {
                 for (t, &(a, b)) in pair.counts.iter().enumerate() {
-                    for h in a.min(b) + 1..a.max(b) {
-                        if grid.traversal_cost(pair.lift(t, h)) != grid.traversal_cost(before[t]) {
+                    if a.abs_diff(b) < 2 {
+                        continue;
+                    }
+                    let toll = grid.traversal_cost_at_index(index(grid, before[t]));
+                    let (lo, hi) = (a.min(b), a.max(b));
+                    // The endpoints are validated. Inside, x advances as y
+                    // retreats: the progress counts always sum to t.
+                    let xs = &pair.x[lo + 1..hi];
+                    let ys = &pair.y[t - hi + 1..t - lo];
+                    for (&x, &y) in xs.iter().zip(ys.iter().rev()) {
+                        if grid.traversal_cost_at_index(index(grid, Point::new(x, y))) != toll {
                             return Err(RouteEditError::DifferentClass);
                         }
                     }
@@ -173,31 +205,62 @@ impl<'a> RouteEdit<'a> {
         if before.len().max(after.len()) > limits.ranks {
             return Err(RouteEditError::Limit);
         }
-        for route in [before, after] {
-            if route.is_empty()
-                || !grid.path_is_walkable(route)
-                || route.windows(2).any(|w| w[0] == w[1])
-            {
+        let bitset_bytes = grid.cells().len().div_ceil(8);
+        let validate = |route: &[Point]| {
+            if route.is_empty() || !walkable(grid, route[0]) {
                 return Err(RouteEditError::InvalidRoute);
+            }
+            let mut horizontal = 0;
+            for w in route.windows(2) {
+                if !walkable(grid, w[1]) || distance(w[0], w[1]) != 1 {
+                    return Err(RouteEditError::InvalidRoute);
+                }
+                horizontal += usize::from(w[0].x != w[1].x);
             }
             let p = route[0];
             let q = route[route.len() - 1];
-            if p.x.abs_diff(q.x) + p.y.abs_diff(q.y) != route.len() - 1 {
+            if distance(p, q) == route.len() - 1 {
+                return Ok(horizontal);
+            }
+            if p.x.abs_diff(q.x) == horizontal || p.y.abs_diff(q.y) == route.len() - 1 - horizontal
+            {
+                // A repeat cannot leave and reenter a line on the straight
+                // axis. Within that line a repeat requires an immediate U-turn.
+                if route.windows(3).any(|w| w[0] == w[2]) {
+                    return Err(RouteEditError::InvalidRoute);
+                }
+            } else if bitset_bytes <= size_of_val(route) {
+                // One bit per cell, capped at the bytes of the input walk.
+                let mut occupied = buffer(bitset_bytes)?;
+                occupied.resize(bitset_bytes, 0u8);
+                for &p in route {
+                    let i = index(grid, p);
+                    let byte = &mut occupied[i / 8];
+                    let mask = 1 << (i % 8);
+                    if *byte & mask != 0 {
+                        return Err(RouteEditError::InvalidRoute);
+                    }
+                    *byte |= mask;
+                }
+            } else {
                 let mut occupied = HashSet::new();
                 occupied
                     .try_reserve(route.len())
                     .map_err(|_| RouteEditError::Capacity)?;
-                if !route.iter().all(|&p| occupied.insert(p)) {
+                if !route.iter().all(|&p| occupied.insert(index(grid, p))) {
                     return Err(RouteEditError::InvalidRoute);
                 }
             }
-        }
+            Ok(horizontal)
+        };
+        let horizontal = validate(before)?;
+        validate(after)?;
         if before.len() != after.len() || before[0] != after[0] || before.last() != after.last() {
             return Err(RouteEditError::DifferentClass);
         }
         let n = before.len();
-        let mut x = buffer(n)?;
-        let mut y = buffer(n)?;
+        let mut x = buffer(horizontal + 1)?;
+        let mut y = buffer(n - horizontal)?;
         x.push(before[0].x);
         y.push(before[0].y);
         for w in before.windows(2) {
@@ -216,7 +279,9 @@ impl<'a> RouteEdit<'a> {
             b += usize::from(after[t].x != after[t - 1].x);
             if x.get(b) != Some(&after[t].x)
                 || y.get(t - b) != Some(&after[t].y)
-                || grid.traversal_cost(before[t]) != grid.traversal_cost(after[t])
+                || (!grid.is_unit_cost()
+                    && grid.traversal_costs()[index(grid, before[t])]
+                        != grid.traversal_costs()[index(grid, after[t])])
             {
                 return Err(RouteEditError::DifferentClass);
             }
@@ -244,16 +309,38 @@ impl<'a> RouteEdit<'a> {
         Point::new(self.x[h], self.y[t - h])
     }
 
+    // Common tails can reverse on either axis. They cannot affect a straight
+    // sweep between the two unchanged anchors if they stay outside its box.
+    // Only called for a nonempty set of edits.
+    fn straight_changes(&self) -> bool {
+        let start = self.counts.iter().position(|&(a, b)| a != b).unwrap() - 1;
+        let end = self.counts.iter().rposition(|&(a, b)| a != b).unwrap() + 1;
+        let p = self.before[start];
+        let q = self.before[end];
+        distance(p, q) == end - start
+            && self.before[..start]
+                .iter()
+                .chain(&self.before[end + 1..])
+                .all(|v| {
+                    !(p.x.min(q.x)..=p.x.max(q.x)).contains(&v.x)
+                        || !(p.y.min(q.y)..=p.y.max(q.y)).contains(&v.y)
+                })
+    }
+
     // A shortest script crosses each differing labeled pair exactly once.
     // At rank t every count between a and b is forced, even on longer scripts.
     // At least one signed track is straight on this span: otherwise both
     // contain an inverse pair and the two routes reverse their locked order.
     // Thus Chebyshev distance fixes the only possible offset. Check the other
-    // coordinate too; that track can double back.
-    fn forced(&self, booking: Booking) -> bool {
+    // coordinate too; that track can double back. For a forced event, the
+    // same unique counts also tell us which endpoint walks hit it.
+    fn forced(&self, booking: Booking) -> Option<(bool, bool)> {
         let t = booking.tick;
-        if t >= self.before.len() - 1 {
-            return booking.hits(self.before);
+        if t >= self.before.len() - 1 || self.edits == 0 {
+            return booking.hits(self.before).then_some((true, true));
+        }
+        if booking.hits(self.before) {
+            return Some((true, booking.hits(self.after)));
         }
         let p = match booking.block {
             BookingBlock::Cell(p) | BookingBlock::Step(p, _) => p,
@@ -262,21 +349,22 @@ impl<'a> RouteEdit<'a> {
         let start = self.before[t];
         let offset = start.x.abs_diff(p.x).max(start.y.abs_diff(p.y));
         if offset > a.abs_diff(b) {
-            return false;
+            return None;
         }
         let h = if a <= b { a + offset } else { a - offset };
         if self.lift(t, h) != p {
-            return false;
+            return None;
         }
         match booking.block {
-            BookingBlock::Cell(_) => true,
+            BookingBlock::Cell(_) => Some((false, h == b)),
             BookingBlock::Step(_, q) => {
                 // The adjacent progress sum crosses every intermediate integer.
                 // Its two halves are forced by increments of zero or one. So
                 // the compatible successor need only lie in the next span.
                 let next = h + usize::from(p.x != q.x);
                 let (c, d) = self.counts[t + 1];
-                (c.min(d)..=c.max(d)).contains(&next) && self.lift(t + 1, next) == q
+                ((c.min(d)..=c.max(d)).contains(&next) && self.lift(t + 1, next) == q)
+                    .then_some((false, h == b && next == d))
             }
         }
     }
@@ -303,33 +391,44 @@ impl<'a> RouteEdit<'a> {
         };
         for &booking in bookings {
             let valid = match booking.block {
-                BookingBlock::Cell(p) => self.grid.is_walkable(p),
+                BookingBlock::Cell(p) => walkable(self.grid, p),
                 BookingBlock::Step(p, q) => {
-                    p != q
-                        && self.grid.contains(p)
-                        && self.grid.contains(q)
-                        && self.grid.segment_is_walkable(p, q)
+                    walkable(self.grid, p) && walkable(self.grid, q) && distance(p, q) == 1
                 }
             };
             if !valid {
                 return Err(RouteEditError::InvalidBooking);
             }
-            let first = booking.hits(self.before);
-            let last = booking.hits(self.after);
+            let Some((first, last)) = self.forced(booking) else {
+                continue;
+            };
             for (hit, ids) in [
                 (first, &mut out.original),
                 (last, &mut out.replacement),
-                (first || last || self.forced(booking), &mut out.required),
+                (true, &mut out.required),
             ] {
-                if hit {
+                if hit && ids.last() != Some(&booking.ticket) {
                     ids.try_reserve(1).map_err(|_| RouteEditError::Capacity)?;
                     ids.push(booking.ticket);
                 }
             }
         }
-        for ids in [&mut out.original, &mut out.replacement, &mut out.required] {
-            ids.sort_unstable();
-            ids.dedup();
+        // Each endpoint is a subsequence of required. If required is ordered,
+        // so are both endpoints, and adjacent duplicates never enter a list.
+        if !out.required.is_sorted() {
+            let len = out.required.len();
+            out.required.sort_unstable();
+            out.required.dedup();
+            for ids in [&mut out.original, &mut out.replacement] {
+                // An equal-length subsequence was the same list. Reuse its sort.
+                if ids.len() == len {
+                    ids.truncate(out.required.len());
+                    ids.copy_from_slice(&out.required);
+                } else if !ids.is_sorted() {
+                    ids.sort_unstable();
+                    ids.dedup();
+                }
+            }
         }
         Ok(out)
     }
@@ -345,7 +444,75 @@ impl<'a> RouteEdit<'a> {
     /// succeeded. No partial script escapes; retry or keep querying the pair.
     pub fn script(&self) -> Result<Vec<usize>, RouteEditError> {
         let mut ranks = buffer(self.edits)?;
-        self.play(|t| ranks.push(t))?;
+        if self.edits == 0 {
+            return Ok(ranks);
+        }
+        if self.edits == 1 {
+            let t = self.counts.iter().position(|&(a, b)| a != b).unwrap();
+            ranks.push(t);
+            return Ok(ranks);
+        }
+        let straight_x = straight(&self.x);
+        let straight_y = straight(&self.y);
+        if (straight_x && straight_y) || self.straight_changes() {
+            // Inside the sweep each cell belongs to one rank, so vacancies
+            // cannot block a swap. The stack visits starts from right to left
+            // and retries the right flank first. Each move going later thus
+            // crosses all intervening perpendicular moves in one run. Match
+            // moves by their preserved order on each axis, counting from the end.
+            let targets = self.after.windows(2).enumerate().rev();
+            let mut horizontal = targets.clone().filter(|(_, w)| w[0].x != w[1].x);
+            let mut vertical = targets.filter(|(_, w)| w[0].x == w[1].x);
+            for (i, w) in self.before.windows(2).enumerate().rev() {
+                let (j, _) = if w[0].x != w[1].x {
+                    horizontal.next()
+                } else {
+                    vertical.next()
+                }
+                .expect("matching signed moves");
+                ranks.extend(i + 1..=j);
+            }
+        } else if straight_x || straight_y {
+            // Each move on the reversing axis has a position in each walk.
+            // Positions stay ordered, with a separator between inverse moves.
+            let horizontal = straight_y;
+            let axis = if horizontal { &self.x } else { &self.y };
+            let moves = |walk: &'a [Point]| {
+                walk.windows(2)
+                    .enumerate()
+                    .filter_map(move |(i, w)| ((w[0].x != w[1].x) == horizontal).then_some(i + 1))
+            };
+            let mut positions = buffer(axis.len() - 1)?;
+            positions.extend(moves(self.before).zip(moves(self.after)));
+            for i in (0..positions.len()).rev() {
+                let (here, goal) = positions[i];
+                if here <= goal {
+                    // The suffix has already made room for all later shifts.
+                    ranks.extend(here..goal);
+                    continue;
+                }
+                let mut stop = goal;
+                if i > 0 {
+                    let gap = 1 + usize::from(axis[i - 1] == axis[i + 1]);
+                    stop = stop.max(positions[i - 1].0 + gap);
+                }
+                // Each earlier shift frees the next packed move. The stack
+                // retries it first, one rank on (two across a separator).
+                // Later moves are already at goal or packed against this one.
+                for _ in stop..here {
+                    for (at, target) in &mut positions[i..] {
+                        if *at <= *target {
+                            break;
+                        }
+                        *at -= 1;
+                        ranks.push(*at);
+                    }
+                }
+            }
+        } else {
+            self.play(|t| ranks.push(t))?;
+        }
+        debug_assert_eq!(ranks.len(), self.edits);
         Ok(ranks)
     }
 
@@ -353,13 +520,11 @@ impl<'a> RouteEdit<'a> {
     // first. Revisit only changed flanks and corners targeting the vacancy.
     // No history of routes or edits is retained by the connectivity pass.
     fn play(&self, mut emit: impl FnMut(usize)) -> Result<(), RouteEditError> {
-        if self.edits == 0 {
-            return Ok(());
-        }
         let n = self.before.len();
+        let index = |p| index(self.grid, p);
         let mut owner = HashMap::new();
         owner.try_reserve(n).map_err(|_| RouteEditError::Capacity)?;
-        owner.extend(self.before.iter().enumerate().map(|(i, &p)| (p, i)));
+        owner.extend(self.before.iter().enumerate().map(|(i, &p)| (index(p), i)));
         let mut h = buffer(n)?;
         h.extend(self.counts.iter().map(|&(a, _)| a));
         let mut stack = buffer(n)?;
@@ -384,13 +549,14 @@ impl<'a> RouteEdit<'a> {
                 continue;
             };
             let old = self.lift(t, here);
-            let new = self.lift(t, next);
-            if self.grid.traversal_cost(new) != self.grid.traversal_cost(old)
+            let new = index(self.lift(t, next));
+            if self.grid.traversal_cost_at_index(new)
+                != self.grid.traversal_cost_at_index(index(old))
                 || owner.contains_key(&new)
             {
                 continue;
             }
-            owner.remove(&old);
+            owner.remove(&index(old));
             owner.try_reserve(1).map_err(|_| RouteEditError::Capacity)?;
             owner.insert(new, t);
             h[t] = next;
@@ -408,8 +574,16 @@ impl<'a> RouteEdit<'a> {
                 }
             };
             changed_flank(t);
-            self.grid.for_each_neighbor4(old, |p, _| {
-                if let Some(&s) = owner.get(&p) {
+            // The two adjacent ranks still touch the vacancy. Keep the grid's
+            // visit order, but look up only the other neighbors.
+            let prev = index(self.lift(t - 1, h[t - 1]));
+            let following = index(self.lift(t + 1, h[t + 1]));
+            self.grid.for_each_neighbor4(old, |_, index| {
+                if index == prev {
+                    changed_flank(t - 1);
+                } else if index == following {
+                    changed_flank(t + 1);
+                } else if let Some(&s) = owner.get(&index) {
                     changed_flank(s);
                 }
             });

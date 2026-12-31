@@ -70,7 +70,8 @@ fn market_delivery() {
         }
     );
     let script = pair.script().unwrap();
-    assert_eq!(script.len(), result.edits);
+    // Either middle order is shortest, but playback visits the right flank first.
+    assert_eq!(script, [2, 3, 1, 2]);
     let mut path = p.clone();
     let mut touched = Vec::new();
     for t in std::iter::once(0).chain(script) {
@@ -100,6 +101,7 @@ fn separate_endpoints_swaps_and_parking() {
         book(1, 1, Step(at(4), at(3))),
         book(2, 2, Step(at(4), at(5))),
         book(8, 2, Step(at(4), at(7))),
+        book(9, usize::MAX, Cell(at(8))),
         book(6, 4, Cell(at(8))),
         book(9, usize::MAX, Cell(at(8))),
         book(1, usize::MAX, Step(at(8), at(7))),
@@ -112,6 +114,7 @@ fn separate_endpoints_swaps_and_parking() {
     let park = RouteEdit::prepare(&g, &q[4..], &q[4..], ROOM).unwrap();
     let answer = park.clearance(&tickets).unwrap();
     assert_eq!(answer.required, [6, 9]);
+    assert_eq!(answer.original, answer.required);
     assert_eq!(answer.original, answer.replacement);
     assert_eq!(answer.edits, 0);
     assert!(park.script().unwrap().is_empty());
@@ -124,8 +127,11 @@ fn signed_tracks_and_different_classes() {
     // Both endpoints at tick three are in column zero, but column one is forced.
     let p = route(o, "RDLDDD");
     let q = route(o, "DDDRDL");
-    for (a, b) in [(&p, &q), (&q, &p)] {
+    // Keep the down-step between R and L, including when the right flank
+    // takes priority across that separator on the return trip.
+    for (a, b, ranks) in [(&p, &q, [3, 4, 5, 1, 2, 3]), (&q, &p, [3, 5, 2, 4, 1, 3])] {
         let pair = RouteEdit::prepare(&g, a, b, ROOM).unwrap();
+        assert_eq!(pair.script().unwrap(), ranks);
         let c = Point::new(1, 2);
         let out = pair
             .clearance(&[
@@ -201,6 +207,7 @@ fn errors_are_not_impossibility() {
         vec![],
         vec![o, o],
         route(o, "RL"),
+        route(o, "RDLU"),
         vec![o, p[2]],
         vec![Point::new(3, 0)],
     ] {
