@@ -1,13 +1,31 @@
 # Examples
 
-User-facing example programs demonstrating CONDOR pathfinding capabilities.
+Run these programs from the repository root with Rust 1.93 or newer. Each
+uses the public `condor` crate and builds its own map. See the [quickstart](../README.md)
+to add Condor to your game or [choose a guide by task](../guides/README.md).
 
-## Examples in This Directory
+## Start with the release
 
-Each example is a complete, caller-owned demonstration of one public surface:
+```sh
+cargo run --locked --example grid_pathfinding
+```
 
-- **grid_pathfinding.rs** and **weighted_grid_pathfinding.rs** — basic grid search
-- **preprocessed_grid.rs** — build-once/query-many static grid workflow
+Expect `found=true` and a visit count. Replace `grid_pathfinding` with any
+of these example names, without the `.rs` extension:
+
+- [grid_pathfinding.rs](grid_pathfinding.rs) and [weighted_grid_pathfinding.rs](weighted_grid_pathfinding.rs): find a route on a uniform or weighted grid
+- [preprocessed_grid.rs](preprocessed_grid.rs): build a snapshot for repeated trips
+- [any_angle_pathfinding.rs](any_angle_pathfinding.rs): move at any angle on a grid
+- [polygonal_pathfinding.rs](polygonal_pathfinding.rs) and [fixed_source_polygonal.rs](fixed_source_polygonal.rs): route around polygons once or from a fixed start
+- [navmesh_pathfinding.rs](navmesh_pathfinding.rs): run exact online and prepared Polyanya queries
+- [dynamic_navmesh_updates.rs](dynamic_navmesh_updates.rs): rebuild after closing a portal
+- [solver_selection.rs](solver_selection.rs): look up a solver recommendation
+
+## Try workflows from this checkout
+
+These examples use exports that aren't in 0.7.2. See [running examples](#running-examples)
+for the arguments and feature flags.
+
 - [terrain_skeleton.rs](terrain_skeleton.rs): reuse one weighted map across trips, compare the exact walks with A* and rebuild after a toll change
 - [count_escapes.rs](count_escapes.rs): count cheapest escapes before and after a bridge toll increase
 - [courier_walks.rs](courier_walks.rs): preview two cheapest deliveries and check whether more walks tie
@@ -19,7 +37,7 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [turn_budget.rs](turn_budget.rs): set the fruit cart's wallet to choose the fewest affordable bends
 - [backup_routes.rs](backup_routes.rs): pick a card after a gate jams or compare four per-ticket ceilings on the Ferry trip
 - [door_cuts.rs](door_cuts.rs): use `DoorCuts` to spot gate repairs that raise the fare or block a trip
-- **[route_previews.rs](route_previews.rs)** — compare a courier's gate settings and proposed map edits with `DoorAtlas` and `EditBand`
+- [route_previews.rs](route_previews.rs): compare a courier's gate settings and proposed map edits with `DoorAtlas` and `EditBand`
 - [door_visits.rs](door_visits.rs): inspect A* expansion ranks, cap a trip and fall back to fresh search on the edited grid
 - [route_pins.rs](route_pins.rs): keep player choices around two towers or explain why they conflict
 - [toll_windows.rs](toll_windows.rs): reprice a ferry and find a courier who needs new orders
@@ -30,25 +48,11 @@ Each example is a complete, caller-owned demonstration of one public surface:
 - [reroute_after_closure.rs](reroute_after_closure.rs): replay three changed orders after just one courier loses a tile
 - [mapf_target_assignment.rs](mapf_target_assignment.rs): compare a named swap with a separately validated order when either bay will do
 - [bay_delays.rs](bay_delays.rs): find a one-tick postponement and retry changed deadlines on the same shift
-- **any_angle_pathfinding.rs** — any-angle grid search
 - [shortcut_waypoints.rs](shortcut_waypoints.rs): skip optional stops, compare the farthest visible stop and replay a map edit and undo
-- **polygonal_pathfinding.rs** and **fixed_source_polygonal.rs** — exact and repeated polygonal queries
-- **navmesh_pathfinding.rs** — exact online and prepared navmesh routing with Polyanya
-- **dynamic_navmesh_updates.rs** — rebuild prepared data after navmesh availability changes
-- **solver_selection.rs** — choose a current public entrypoint
 
-## Developer Tools
+## Running examples
 
-Development and infrastructure tools (capture, seed, analysis, evaluation) have been moved to:
-
-- **dev/condor-bench/examples/** — Governance, measurement, and analysis tools for CONDOR maintainers
-
-## Running Examples
-
-Each example can be run independently. Refer to the repository's main README for build and execution instructions.
-
-These examples use exports from this checkout that are absent from the
-0.7.2 release. They need only `grid`:
+Choose one command. Each of these examples needs only the `grid` feature:
 
 ```sh
 cargo run --locked --no-default-features --features grid --example terrain_skeleton
@@ -77,7 +81,9 @@ cargo run --locked --no-default-features --features grid --example bay_delays
 cargo run --locked --no-default-features --features grid --example shortcut_waypoints
 ```
 
-## Contributing Examples
+## Contributing examples
+
+Keep measurement and capture tools in [condor-bench](../guides/benchmarks.md).
 
 To add a new user example:
 

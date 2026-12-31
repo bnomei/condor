@@ -24,6 +24,7 @@ include = [
     "/LICENSE",
     "/README.md",
     "/examples/**",
+    "/guides/**",
     "/rust-toolchain.toml",
     "/scripts/**",
     "/src/**",

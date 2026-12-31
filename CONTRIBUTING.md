@@ -1,9 +1,9 @@
 # Contributing
 
-Condor keeps durable contributor guidance in this file, the root README, the
-`Justfile`, and the owning source. The ignored `docs/` directory is a local
-notebook for design exploration and is not required by a clean clone, package,
-build, test, example, catalog, or release workflow.
+Keep the [README](README.md) focused on installation and a first working trip.
+Put detailed usage, limits and comparisons in the [guides](guides/README.md)
+and link to [runnable examples](examples/README.md). The ignored `docs/`
+directory is a local design notebook. A clean clone must work without it.
 
 ## Working boundaries
 
@@ -29,6 +29,27 @@ cannot relax them.
 Runtime implementations belong to their domain crates under `crates/`.
 Shared fixture loaders and correctness corpora belong to `condor-harness`;
 benchmarks, reports, and catalogs belong to `condor-bench`.
+
+## Algorithm proposals
+
+The December 2026 research cycle is closed. The [24 new grid workflows](guides/README.md#grid-workflows)
+are public in this checkout. No further algorithms are queued for integration
+or export. Focus performance work on existing APIs and preserve their behavior.
+
+Broader community datasets, comparisons with database-backed grid searches
+and incremental navmesh repair remain deferred. The current [availability
+updates](guides/geometry.md#close-a-portal-and-rebuild) rebuild prepared data.
+
+Start with a reproducible game or editor workload. Show what the best existing
+public API cannot do, or where it misses the caller's time or memory budget.
+Prefer improving that API when its contract already fits. A research result
+alone is no reason to add a module, and a private module is no promise of a
+future public API.
+
+For a speed claim, compare equivalent answers over a whole session, including
+setup, edits and fallback. Report slow frames and peak memory alongside typical
+time. Include a case where the candidate loses and have someone independently
+reproduce the comparison before proposing integration.
 
 Algorithm candidates are ordinary private modules beside their mature family
 implementations. Keep them unreexported until an explicit promotion decision,
@@ -90,15 +111,17 @@ route. For explicit integration targets, use `just test-fast <target>` and
 `just test-product-surface`, `just clippy-target product_surface`, and, when
 feature exposure changes, `just check-root-lib-all-features`.
 
-Exact oracle, stress, full-suite, and benchmark measurement routes are opt-in.
-Do not substitute a broad raw Cargo command when a narrow checked-in route
-exists; see `just --list` for named commands.
+Use `just test-oracle <test-name>` for a named exact comparison and
+`just test-story-stress` for opt-in story stress. The `test-all`, `test-full`
+and `ci` recipes deliberately refuse workspace-wide runs. Use `just --list`
+for scoped targets and [benchmark recipes](guides/benchmarks.md#run-one-benchmark)
+for performance work.
 
-Before release or final migration handoff, run the repository's required
-formatting and full Clippy gates, the relevant owner tests, doctests, and the
-architecture check. Release readiness also requires reviewing the generated
-benchmark scorecard and stability matrix, confirming public examples, and
-regenerating the release-readiness catalog below `target/condor/`.
+Before release or final migration handoff, run `cargo fmt --all`,
+`cargo clippy --all-targets --all-features -- -D warnings`, the relevant
+owner tests and doctests, and `just architecture-check`. For release, also
+confirm the public examples, review the benchmark scorecard and stability
+matrix, and [regenerate the release-readiness catalog](guides/benchmarks.md#capture-reports).
 
 ## Dependencies and security
 
