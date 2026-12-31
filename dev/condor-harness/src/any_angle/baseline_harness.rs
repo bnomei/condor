@@ -9,8 +9,8 @@ use condor_grid::any_angle::exact_oracle_v0::{
     AnyAngleVisibilityGraphOracle, approximately_equal, segment_is_legal,
 };
 use condor_grid::{
-    AnyAnglePathfinder, AnyAngleSearchRequest, AnyAngleSearchResult, Anya, Cell, Grid,
-    LazyThetaStar, Point, ThetaStar,
+    AnyAnglePathfinder, AnyAngleSearchError, AnyAngleSearchRequest, AnyAngleSearchResult, Anya,
+    Cell, Grid, LazyThetaStar, Point, ThetaStar,
 };
 
 use super::{
@@ -109,8 +109,9 @@ impl BaselineCorpusId {
 
 /// One solver's result relative to the visibility graph oracle.
 ///
-/// A solver error counts as not found with zero visited nodes. Only returned
-/// segments are checked for legality, so an absent path sets `path_legal` to true.
+/// A solver error leaves reachability unknown and records zero visited nodes.
+/// Only returned segments are checked for legality, so an absent path sets
+/// `path_legal` to true.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OracleComparisonRecord {
     pub corpus: BaselineCorpusId,
@@ -118,6 +119,8 @@ pub struct OracleComparisonRecord {
     pub solver: BaselineSolverId,
     pub oracle_found: bool,
     pub solver_found: bool,
+    pub solver_error: Option<AnyAngleSearchError>,
+    /// Only completed searches can agree with the oracle on reachability.
     pub reachability_match: bool,
     pub path_legal: bool,
     pub oracle_cost: Option<f64>,
@@ -130,12 +133,11 @@ pub struct OracleComparisonRecord {
     pub path_point_count: Option<usize>,
     pub visited_nodes: usize,
     pub visited_nodes_label: &'static str,
-    /// Both results count as not found, or both paths have matching costs
+    /// Both searches returned `NoPath`, or both paths have matching costs
     /// within tolerance and the solver's segments are legal.
     pub exact_match: bool,
     pub suboptimal: bool,
-    /// Harness comparisons leave this false even when the solver misses a
-    /// route. Check `oracle_found && !solver_found` to detect that case.
+    /// The solver returned `NoPath` for a route the oracle found.
     pub false_no_path: bool,
     pub illegal_path: bool,
 }
@@ -147,7 +149,7 @@ pub struct BaselineExactnessSummary {
     pub exact_matches: usize,
     pub exact_mismatches: usize,
     pub suboptimal_results: usize,
-    /// Missed routes contribute to `reachability_mismatches` instead of this count.
+    /// Missed routes, including declared witnesses, also count in both mismatch totals.
     pub false_no_paths: usize,
     pub illegal_paths: usize,
     pub reachability_mismatches: usize,
@@ -164,14 +166,13 @@ impl BaselineExactnessSummary {
                 self.exact_matches += 1;
             } else if record.suboptimal {
                 self.suboptimal_results += 1;
-            } else if record.false_no_path {
-                self.false_no_paths += 1;
             } else if record.illegal_path {
                 self.illegal_paths += 1;
             } else {
                 self.exact_mismatches += 1;
             }
         } else {
+            self.false_no_paths += usize::from(record.false_no_path);
             self.reachability_mismatches += 1;
             self.exact_mismatches += 1;
         }
@@ -197,10 +198,11 @@ pub fn production_baseline_solvers() -> [BaselineSolverId; 3] {
 }
 
 /// Compares one solver with the oracle for the same grid and request.
+/// Solver errors are recorded separately from completed `NoPath` results.
 ///
 /// # Panics
 ///
-/// Panics if the oracle rejects the request. Solver errors count as not found.
+/// Panics if the oracle rejects the request.
 pub fn compare_solver_vs_oracle(
     corpus: BaselineCorpusId,
     scenario_label: &str,
@@ -257,11 +259,9 @@ fn build_record(
     grid: &Grid,
 ) -> OracleComparisonRecord {
     let oracle_found = oracle.is_found();
-    let solver_found = solver_result
-        .as_ref()
-        .map(SearchOutcome::is_found)
-        .unwrap_or(false);
-    let reachability_match = oracle_found == solver_found;
+    let solver_found = solver_result.as_ref().is_ok_and(SearchOutcome::is_found);
+    let solver_error = solver_result.as_ref().err().copied();
+    let reachability_match = solver_error.is_none() && oracle_found == solver_found;
 
     let oracle_cost = oracle.path().map(|path| path.cost());
     let solver_cost = solver_result
@@ -308,7 +308,7 @@ fn build_record(
             _ => false,
         };
 
-    let false_no_path = reachability_match && oracle_found && !solver_found;
+    let false_no_path = oracle_found && matches!(solver_result, Ok(SearchOutcome::NoPath { .. }));
     let illegal_path = solver_found && !path_legal;
 
     OracleComparisonRecord {
@@ -317,6 +317,7 @@ fn build_record(
         solver,
         oracle_found,
         solver_found,
+        solver_error,
         reachability_match,
         path_legal,
         oracle_cost,
@@ -709,6 +710,39 @@ fn seeded_grid(width: usize, height: usize, seed: u64) -> Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn solver_errors_are_neither_missed_routes_nor_exact_matches() {
+        let grid = Grid::new(1, 1).expect("grid");
+        let request = AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(1.0, 1.0));
+        let error =
+            AnyAngleSearchError::BudgetExhausted(condor_core::BudgetExhausted::Expansions {
+                limit: 0,
+                expansions: 0,
+            });
+        let mut summary = BaselineExactnessSummary::default();
+        for oracle in [
+            oracle_outcome(&grid, request),
+            SearchOutcome::no_path(Default::default()),
+        ] {
+            let record = build_record(
+                BaselineCorpusId::CorrectnessPackV0,
+                "budget exhausted",
+                BaselineSolverId::ThetaStar,
+                &oracle,
+                &Err(error),
+                &grid,
+            );
+            assert_eq!(record.solver_error, Some(error));
+            assert!(!record.false_no_path);
+            assert!(!record.exact_match);
+            assert!(!record.reachability_match);
+            summary.absorb(&record);
+        }
+        assert_eq!(summary.false_no_paths, 0);
+        assert_eq!(summary.exact_mismatches, 2);
+        assert_eq!(summary.reachability_mismatches, 2);
+    }
 
     #[test]
     fn correctness_pack_oracle_self_comparison_is_exact() {

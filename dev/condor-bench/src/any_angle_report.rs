@@ -206,7 +206,7 @@ pub fn point_report(point: Point2) -> AnyAngleV2PointReport {
     }
 }
 
-/// Corpus-declared reachability expectation for known no-path slices.
+/// The `v2-no-path` cases are Theta* misses on oracle-reachable routes.
 ///
 /// Returns `None` when the slice does not encode a fixed oracle expectation.
 #[must_use]
@@ -215,7 +215,7 @@ pub fn reachability_expectation_for_slice(
 ) -> Option<AnyAngleV2ReachabilityExpectation> {
     if slice == "v2-no-path" {
         return Some(AnyAngleV2ReachabilityExpectation {
-            oracle_expected_found: false,
+            oracle_expected_found: true,
             source: Some("v2-no-path-slice".to_string()),
         });
     }
@@ -377,9 +377,9 @@ mod tests {
     }
 
     #[test]
-    fn no_path_slice_carries_oracle_reachability_expectation() {
+    fn theta_star_misses_are_reachable_by_the_oracle() {
         let expectation = reachability_expectation_for_slice("v2-no-path").expect("expectation");
-        assert!(!expectation.oracle_expected_found);
+        assert!(expectation.oracle_expected_found);
         assert_eq!(expectation.source.as_deref(), Some("v2-no-path-slice"));
     }
 

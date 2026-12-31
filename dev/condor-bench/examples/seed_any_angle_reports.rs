@@ -61,7 +61,7 @@ Manifest: `fixtures/any-angle/hand-authored-benchmark.toml`\n\n\
 **Honesty:** timing slopes in the sibling JSON reports are synthetic placeholders.\n\
 Path costs and scenario identity come from live Anya/Theta* solvers.\n\
 Scorecard status remains **capture-only** until wall-clock\n\
-`cargo bench --bench baseline` + `capture_benchmark_report any-angle anya|theta-star`.\n\n\
+`just bench-any-angle any-angle` + `capture_benchmark_report any-angle anya|theta-star`.\n\n\
 Reports:\n\
 - `{}`\n\
 - `{}`\n",

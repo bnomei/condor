@@ -41,9 +41,15 @@ fn single_query_capture_is_self_describing() {
         .expect("preprocessed grid report capture should succeed");
 
     let generated_raw = fs::read_to_string(&output_path).expect("generated report should read");
-    let mut generated: Value = serde_json::from_str(&generated_raw).expect("generated JSON");
-    normalize_single_query_report(&mut generated);
-    assert_eq!(generated["algorithm"], "static-prepared-grid");
+    let generated: Value = serde_json::from_str(&generated_raw).expect("generated JSON");
+    assert_eq!(generated["algorithm"], "preprocessed-grid-foundation");
+    let baseline = generated["evidence_lanes"]
+        .as_array()
+        .expect("evidence lanes")
+        .iter()
+        .find(|lane| lane["evidence_lane"] == "pass-through-static-baseline")
+        .expect("static baseline");
+    assert_eq!(baseline["builder_name"], "static-prepared-grid");
     assert!(
         generated["scenarios"]
             .as_array()
@@ -51,17 +57,6 @@ fn single_query_capture_is_self_describing() {
     );
 
     fs::remove_file(output_path).expect("temporary report should be removable");
-}
-
-fn normalize_single_query_report(report: &mut Value) {
-    report["captured_at_epoch_seconds"] = Value::from(0);
-    for scenario in report["scenarios"]
-        .as_array_mut()
-        .expect("report scenarios should be an array")
-    {
-        scenario["build_timing_ns"] = Value::from(0);
-        scenario["query_timing_ns"] = Value::from(0);
-    }
 }
 
 #[test]

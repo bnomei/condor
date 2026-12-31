@@ -1,18 +1,20 @@
 //! Print any-angle oracle comparisons and summarize existing v2 timing reports.
-//! Failed exactness checks cause a nonzero exit. Missing reports and scenario
-//! count mismatches are advisory. Even a successful run reports `promotable: false`.
+//! Each standalone solver's missed routes must match the corpus witnesses.
+//! Solver errors and failed exactness checks cause a nonzero exit.
+//! Missing reports and scenario count mismatches are advisory.
+//! Even a successful run reports `promotable: false`.
 //!
 //! ```sh
 //! cargo run --example evaluate_any_angle_promotion
 //! ```
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::process::ExitCode;
 
 use condor_bench::{benchmark_report_support, output::report_output_path};
 use condor_harness::any_angle::{
     BaselineCorpusId, BaselineSolverId, evaluate_promotion_corpora,
-    load_any_angle_baseline_corpus_v2,
+    load_any_angle_baseline_corpus_v2, load_any_angle_correctness_pack,
 };
 
 const V2_PACK_ID: &str = "any-angle-promotion-corpus";
@@ -28,6 +30,8 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
+    let correctness_pack = load_any_angle_correctness_pack()
+        .map_err(|error| format!("failed to load correctness pack: {error}"))?;
     let v2_pack = load_any_angle_baseline_corpus_v2()
         .map_err(|error| format!("failed to load v2 baseline corpus: {error}"))?;
     let exactness = evaluate_promotion_corpora();
@@ -55,7 +59,7 @@ fn run() -> Result<(), String> {
             summary.false_no_paths,
             summary.illegal_paths
         );
-        if summary.illegal_paths > 0 || summary.false_no_paths > 0 {
+        if summary.illegal_paths > 0 {
             exactness_failures = true;
         }
         if *solver == BaselineSolverId::AnyaCertified
@@ -64,22 +68,42 @@ fn run() -> Result<(), String> {
             exactness_failures = true;
         }
     }
+
+    let mut expected_misses = HashSet::new();
+    for solver in [BaselineSolverId::ThetaStar, BaselineSolverId::LazyThetaStar] {
+        for scenario in &correctness_pack.scenarios {
+            if scenario.production_no_path {
+                expected_misses.insert((
+                    BaselineCorpusId::CorrectnessPackV0,
+                    solver,
+                    scenario.scenario_id.as_str(),
+                ));
+            }
+        }
+        for scenario in &v2_pack.scenarios {
+            if scenario.slice == "v2-no-path" {
+                expected_misses.insert((
+                    BaselineCorpusId::BaselineCorpusV2,
+                    solver,
+                    scenario.scenario_id.as_str(),
+                ));
+            }
+        }
+    }
     for record in &exactness.records {
-        if record.corpus != BaselineCorpusId::BaselineCorpusV2 {
-            continue;
-        }
-        if !matches!(
-            record.solver,
-            BaselineSolverId::ThetaStar | BaselineSolverId::LazyThetaStar
-        ) {
-            continue;
-        }
-        if record.scenario_label.starts_with("aa-v2-no-path-") {
-            continue;
-        }
-        if !record.reachability_match {
+        let key = (record.corpus, record.solver, record.scenario_label.as_str());
+        let expected_miss = record.false_no_path && expected_misses.remove(&key);
+        if let Some(error) = record.solver_error {
+            eprintln!("  {key:?}: solver error: {error}");
+            exactness_failures = true;
+        } else if !record.reachability_match && !expected_miss {
+            eprintln!("  {key:?}: unexpected reachability mismatch");
             exactness_failures = true;
         }
+    }
+    for key in expected_misses {
+        eprintln!("  {key:?}: missing declared no-path witness");
+        exactness_failures = true;
     }
     println!();
 
@@ -151,7 +175,7 @@ fn run() -> Result<(), String> {
 
     let mut blockers = Vec::new();
     if exactness_failures {
-        blockers.push("oracle exactness mismatches or illegal/false-no-path results");
+        blockers.push("solver errors, illegal paths, or unexpected oracle comparisons");
     }
     if !missing_captures.is_empty() {
         blockers.push("incomplete or missing v2 same-corpus timing captures");
@@ -180,7 +204,7 @@ fn run() -> Result<(), String> {
     );
 
     if exactness_failures {
-        return Err("exactness gate failed: oracle mismatches present".to_string());
+        return Err("exactness gate failed".to_string());
     }
 
     Ok(())

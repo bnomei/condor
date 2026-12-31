@@ -416,10 +416,8 @@ impl From<Point2> for PointReport {
 
 fn default_output_path(selection: PackSelection) -> PathBuf {
     let name = match selection {
-        PackSelection::Starter => "continuous-shortest-path-map-polygon-scene-pack-v0-alpha.json",
-        PackSelection::Stress => {
-            "continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha.json"
-        }
+        PackSelection::Starter => "continuous-shortest-path-map-polygon-scene-pack-v0-alpha",
+        PackSelection::Stress => "continuous-shortest-path-map-polygon-scene-stress-pack-v0-alpha",
     };
     condor_bench::output::report_output_path(name)
 }

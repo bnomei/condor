@@ -72,8 +72,9 @@ Manifests: `fixtures/grid/story/grid-lab.toml`, `fixtures/grid/story/weighted-la
 **Honesty:** timing slopes in the sibling JSON reports are synthetic placeholders for harness wiring.\n\
 Path costs, visited nodes, and scenario identity come from live solvers and are suitable for correctness / expansion portfolio checks.\n\
 Do **not** use seeded slopes for keep/revert latency claims until replaced by wall-clock\n\
-`cargo bench --bench baseline` + `cargo run --example capture_benchmark_report -- story-grid-lab astar`\n\
-(and story-weighted-lab dijkstra).\n\n\
+`CONDOR_STORY_STRESS=1 just bench-grid-lab story-grid,story-weighted` followed by\n\
+`cargo run -p condor-bench --example capture_benchmark_report -- story-grid-lab astar`\n\
+(repeat with `story-weighted-lab dijkstra`).\n\n\
 Reports:\n\
 - `{}`\n\
 - `{}`\n",

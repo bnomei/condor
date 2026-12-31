@@ -18,7 +18,7 @@ use condor_harness::benchmark_scenario_pack::{
 };
 use serde::{Deserialize, Serialize};
 
-const BENCHMARK_COMMAND: &str = "cargo bench --bench baseline";
+const BENCHMARK_COMMAND: &str = "just bench-grid-core atlas";
 const MANIFEST_PATH: &str = "fixtures/grid/moving-ai-atlas.toml";
 const CLUSTER_SIZE: usize = 10;
 
@@ -104,9 +104,9 @@ pub fn capture_report(criterion_root: &Path, output_path: &Path) -> Result<(), B
         .map(|scenario| preprocess_benchmark_id(scenario))
         .collect::<Vec<_>>();
 
-    let resolved_queries = resolve_estimate_coverage(criterion_root, "hpa-star", query_ids)?;
+    let resolved_queries = resolve_estimate_coverage(criterion_root, BENCHMARK_COMMAND, query_ids)?;
     let resolved_preprocess =
-        resolve_estimate_coverage(criterion_root, "hpa-star-preprocess", preprocess_ids)?;
+        resolve_estimate_coverage(criterion_root, BENCHMARK_COMMAND, preprocess_ids)?;
 
     let builder = HPAStarBuilder::new(CLUSTER_SIZE).expect("cluster size is positive");
     let scenarios = scenarios

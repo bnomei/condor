@@ -61,7 +61,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     fs::write(
         &cmp_out,
         format!(
-            "# Continuous stress seed note\n\nPack: `{}`\nLeft: `visibility-graph`\nRight: `topological-fracture-search`\nSeed command: `cargo run --example seed_continuous_stress_reports`\nManifest: `fixtures/polygon_scene_stress_pack_v0.toml`\n\n**Honesty:** timing slopes in the sibling JSON reports are synthetic placeholders for harness wiring.\nPath costs and scenario identity come from live solvers and are suitable for correctness portfolio checks.\nDo **not** use seeded slopes for keep/revert latency claims until replaced by wall-clock `cargo bench --bench baseline` + `capture_benchmark_report continuous-stress`.\n\nReports:\n- `{}`\n- `{}`\n",
+            "# Continuous stress seed note\n\nPack: `{}`\nLeft: `visibility-graph`\nRight: `topological-fracture-search`\nSeed command: `cargo run --example seed_continuous_stress_reports`\nManifest: `fixtures/polygon_scene_stress_pack_v0.toml`\n\n**Honesty:** timing slopes in the sibling JSON reports are synthetic placeholders for harness wiring.\nPath costs and scenario identity come from live solvers and are suitable for correctness portfolio checks.\nDo **not** use seeded slopes for keep/revert latency claims until replaced by wall-clock `just bench-continuous-stress` + `capture_benchmark_report continuous-stress`.\n\nReports:\n- `{}`\n- `{}`\n",
             pack.pack_id,
             vg_out.display(),
             tfs_out.display()

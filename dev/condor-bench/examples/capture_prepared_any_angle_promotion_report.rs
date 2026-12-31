@@ -29,6 +29,7 @@ use serde::{Deserialize, Serialize};
 const V2_MANIFEST_PATH: &str = "fixtures/any-angle/promotion-corpus.toml";
 const BATCH_QUERY_COUNT: usize = 32;
 const ALGORITHM: &str = "prepared-any-angle-grid";
+const BENCHMARK_COMMAND: &str = "just bench-prepared-any-angle-promotion";
 
 #[derive(Debug, Serialize)]
 struct PreparedAnyAngleV2Report {
@@ -246,7 +247,7 @@ pub fn capture_prepared_any_angle_promotion_report(
     let report = PreparedAnyAngleV2Report {
         format_version: ANY_ANGLE_V2_REPORT_FORMAT_VERSION,
         scenario_metadata_version: ANY_ANGLE_V2_SCENARIO_METADATA_VERSION,
-        benchmark_command: "cargo bench --bench prepared_any_angle_promotion".to_string(),
+        benchmark_command: BENCHMARK_COMMAND.to_string(),
         algorithm: ALGORITHM.to_string(),
         pack_id,
         manifest_path: V2_MANIFEST_PATH.to_string(),
@@ -287,7 +288,7 @@ fn load_prepared_measurements(
         .iter()
         .map(|(benchmark_id, _, _)| benchmark_id.clone())
         .collect::<Vec<_>>();
-    let resolved = resolve_estimate_coverage(criterion_root, ALGORITHM, benchmark_ids)?;
+    let resolved = resolve_estimate_coverage(criterion_root, BENCHMARK_COMMAND, benchmark_ids)?;
 
     let mut measurements = Vec::with_capacity(resolved.len());
     for (resolved_benchmark, (expected_id, query_mode, timing_phase)) in

@@ -2,14 +2,15 @@
 //!
 //! The default check fails on reachability or cost mismatches without writing.
 //! `--write` validates the original witnesses and the regenerated temporary
-//! file before replacing the checked-in harness manifest. Regeneration omits
-//! scenarios marked reachable for which the oracle returns no path.
+//! file before replacing the checked-in harness manifest. Regeneration must
+//! preserve the pack ID and ordered scenario IDs. Both modes fail if the
+//! oracle reports no path for a scenario marked reachable.
 
 use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use condor::{AnyAngleSearchRequest, Grid, Point, grid::Cell, polygonal::Point2};
+use condor::{AnyAnglePath, AnyAngleSearchRequest, Grid, Point, grid::Cell, polygonal::Point2};
 use condor_grid::any_angle::exact_oracle_v0::{AnyAngleVisibilityGraphOracle, approximately_equal};
 use condor_harness::any_angle::{
     AnyAngleOracleLevel, validate_any_angle_correctness_pack_manifest,
@@ -30,50 +31,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for scenario in &pack.scenarios {
         let result = oracle.search(&scenario.grid, scenario.request)?;
-        let found = result.is_found();
-        if scenario.expected_found != found {
+        let entry = capture_scenario(scenario, result.path())?;
+        if scenario.expected_found != entry.found {
             mismatches.push(format!(
-                "{}: manifest expected_found={}, oracle found={found}",
-                scenario.scenario_id, scenario.expected_found
+                "{}: manifest expected_found={}, oracle found={}",
+                scenario.scenario_id, scenario.expected_found, entry.found
             ));
         }
-        if scenario.expected_found {
-            let Some(cost) = result.path().map(|path| path.cost()) else {
-                mismatches.push(format!(
-                    "{}: oracle reported no path for reachable scenario",
-                    scenario.scenario_id
-                ));
-                continue;
-            };
-            if let Some(expected) = scenario.expected_cost
-                && !approximately_equal(cost, expected)
-            {
-                mismatches.push(format!(
-                    "{}: manifest cost {expected}, oracle cost {cost}",
-                    scenario.scenario_id
-                ));
-            }
-            captured.push(CapturedScenario {
-                spec: scenario,
-                found: true,
-                cost: Some(cost),
-                witness: result.path().map(|path| path.points().to_vec()),
-            });
-        } else if found {
-            captured.push(CapturedScenario {
-                spec: scenario,
-                found: true,
-                cost: result.path().map(|path| path.cost()),
-                witness: result.path().map(|path| path.points().to_vec()),
-            });
-        } else {
-            captured.push(CapturedScenario {
-                spec: scenario,
-                found: false,
-                cost: None,
-                witness: None,
-            });
+        if let (Some(expected), Some(cost)) = (scenario.expected_cost, entry.cost)
+            && !approximately_equal(cost, expected)
+        {
+            mismatches.push(format!(
+                "{}: manifest cost {expected}, oracle cost {cost}",
+                scenario.scenario_id
+            ));
         }
+        captured.push(entry);
     }
 
     if !mismatches.is_empty() && !write_mode {
@@ -88,7 +61,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let output = render_manifest(&pack.pack_id, &captured);
-    validate_any_angle_correctness_pack_manifest(&output)?;
+    validate_regenerated_manifest(&pack, &output)?;
     if write_mode {
         if !mismatches.is_empty() {
             eprintln!(
@@ -98,7 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let temp_path = manifest_path.with_extension("toml.tmp");
         fs::write(&temp_path, &output)?;
-        validate_any_angle_correctness_pack_manifest(&fs::read_to_string(&temp_path)?)?;
+        validate_regenerated_manifest(&pack, &fs::read_to_string(&temp_path)?)?;
         fs::rename(&temp_path, &manifest_path)?;
         println!(
             "wrote oracle-verified manifest to {}",
@@ -112,6 +85,34 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn validate_regenerated_manifest(
+    original: &CapturePack,
+    raw: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let regenerated = validate_any_angle_correctness_pack_manifest(raw)?;
+    if original.pack_id != regenerated.pack_id {
+        return Err(format!(
+            "regeneration changed pack ID from {:?} to {:?}",
+            original.pack_id, regenerated.pack_id
+        )
+        .into());
+    }
+    let expected: Vec<_> = original.scenarios.iter().map(|s| &s.scenario_id).collect();
+    let actual: Vec<_> = regenerated
+        .scenarios
+        .iter()
+        .map(|s| &s.scenario_id)
+        .collect();
+    if expected != actual {
+        return Err(format!(
+            "regeneration changed ordered scenario IDs: expected {expected:?}, got {actual:?}"
+        )
+        .into());
+    }
+    Ok(())
+}
+
+#[derive(Debug)]
 struct CapturedScenario<'a> {
     spec: &'a CaptureScenario,
     found: bool,
@@ -119,9 +120,35 @@ struct CapturedScenario<'a> {
     witness: Option<Vec<Point2>>,
 }
 
+fn capture_scenario<'a>(
+    spec: &'a CaptureScenario,
+    path: Option<&AnyAnglePath>,
+) -> Result<CapturedScenario<'a>, String> {
+    if spec.expected_found && path.is_none() {
+        return Err(format!(
+            "{}: oracle reported no path for reachable scenario; refusing to regenerate manifest",
+            spec.scenario_id
+        ));
+    }
+    Ok(CapturedScenario {
+        spec,
+        found: path.is_some(),
+        cost: path.map(AnyAnglePath::cost),
+        witness: path.map(|path| path.points().to_vec()),
+    })
+}
+
+fn toml_string(value: &str) -> String {
+    // The workspace enables only TOML parsing. serde_json's string escapes are
+    // valid in TOML basic strings, which additionally forbid an unescaped DEL.
+    serde_json::to_string(value)
+        .expect("serializing a string cannot fail")
+        .replace('\u{7f}', "\\u007F")
+}
+
 fn render_manifest(pack_id: &str, scenarios: &[CapturedScenario<'_>]) -> String {
     let mut lines = vec![
-        format!("pack_id = \"{pack_id}\""),
+        format!("pack_id = {}", toml_string(pack_id)),
         "format_version = 1".to_string(),
         String::new(),
     ];
@@ -129,11 +156,14 @@ fn render_manifest(pack_id: &str, scenarios: &[CapturedScenario<'_>]) -> String 
     for entry in scenarios {
         let scenario = entry.spec;
         lines.push("[[scenarios]]".to_string());
-        lines.push(format!("scenario_id = \"{}\"", scenario.scenario_id));
-        lines.push(format!("family = \"{}\"", scenario.family));
         lines.push(format!(
-            "oracle_level = \"{}\"",
-            oracle_level_name(scenario.oracle_level)
+            "scenario_id = {}",
+            toml_string(&scenario.scenario_id)
+        ));
+        lines.push(format!("family = {}", toml_string(&scenario.family)));
+        lines.push(format!(
+            "oracle_level = {}",
+            toml_string(oracle_level_name(scenario.oracle_level))
         ));
         lines.push(format!("width = {}", scenario.width));
         lines.push(format!("height = {}", scenario.height));
@@ -277,4 +307,70 @@ fn load_capture_pack(raw: &str) -> Result<CapturePack, Box<dyn std::error::Error
         pack_id: manifest.pack_id,
         scenarios,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_pack() -> CapturePack {
+        let scenarios = ["\"\"open", "wall\"\""].map(|id| CaptureScenario {
+            scenario_id: id.into(),
+            family: "family\n\"\\\u{7f}".into(),
+            oracle_level: AnyAngleOracleLevel::ExactCost,
+            width: 2,
+            height: 2,
+            grid: Grid::new(2, 2).unwrap(),
+            request: AnyAngleSearchRequest::new(Point2::new(0.0, 0.0), Point2::new(1.0, 0.0)),
+            expected_found: true,
+            production_no_path: false,
+            expected_cost: Some(2.0),
+            blocked_cells: Vec::new(),
+        });
+        CapturePack {
+            pack_id: "pack\"\\id".into(),
+            scenarios: scenarios.into(),
+        }
+    }
+
+    #[test]
+    fn no_path_for_a_reachable_case_names_the_scenario_and_stops_capture() {
+        let mut pack = sample_pack();
+        let spec = &mut pack.scenarios[0];
+        let error = capture_scenario(spec, None).unwrap_err();
+        assert!(error.contains(&spec.scenario_id));
+        assert!(error.contains("no path"));
+
+        spec.expected_found = false;
+        spec.expected_cost = None;
+        assert!(!capture_scenario(spec, None).unwrap().found);
+    }
+
+    #[test]
+    fn regeneration_round_trips_quoted_ids_and_allows_cost_updates_but_not_identity_changes() {
+        let pack = sample_pack();
+        let mut captured: Vec<_> = pack
+            .scenarios
+            .iter()
+            .map(|spec| {
+                let result = AnyAngleVisibilityGraphOracle
+                    .search(&spec.grid, spec.request)
+                    .unwrap();
+                capture_scenario(spec, result.path()).unwrap()
+            })
+            .collect();
+        let output = render_manifest(&pack.pack_id, &captured);
+        validate_regenerated_manifest(&pack, &output).unwrap();
+        let readback = load_capture_pack(&output).unwrap();
+        assert_eq!(readback.scenarios[0].family, pack.scenarios[0].family);
+        assert_eq!(readback.scenarios[0].expected_cost, Some(1.0));
+
+        let renamed = render_manifest("other", &captured);
+        assert!(validate_regenerated_manifest(&pack, &renamed).is_err());
+        let subset = render_manifest(&pack.pack_id, &captured[..1]);
+        assert!(validate_regenerated_manifest(&pack, &subset).is_err());
+        captured.reverse();
+        let reordered = render_manifest(&pack.pack_id, &captured);
+        assert!(validate_regenerated_manifest(&pack, &reordered).is_err());
+    }
 }

@@ -94,32 +94,34 @@ fn promotion_corpora_anya_certified_matches_oracle_on_v2_direct_los_slice() {
 }
 
 #[test]
-fn promotion_corpora_standalone_solvers_have_no_illegal_paths_on_correctness_pack() {
+fn promotion_corpora_standalone_solvers_miss_only_declared_correctness_routes() {
+    let pack = load_any_angle_correctness_pack().expect("correctness pack");
+    let expected_misses: HashSet<_> = pack
+        .scenarios
+        .iter()
+        .filter(|scenario| scenario.production_no_path)
+        .map(|scenario| scenario.scenario_id.as_str())
+        .collect();
+    assert!(!expected_misses.is_empty());
     let report = evaluate_correctness_pack_baseline();
-    for (corpus, solver, summary) in &report.summaries {
-        if *corpus != BaselineCorpusId::CorrectnessPackV0 {
-            continue;
-        }
-        if !matches!(
-            solver,
-            BaselineSolverId::ThetaStar | BaselineSolverId::LazyThetaStar
-        ) {
-            continue;
-        }
-        assert_eq!(
-            summary.illegal_paths,
-            0,
-            "{} illegal paths on {}",
-            solver.name(),
-            corpus.name()
-        );
-        assert_eq!(
-            summary.false_no_paths,
-            0,
-            "{} false no-paths on {}",
-            solver.name(),
-            corpus.name()
-        );
+    for solver in [BaselineSolverId::ThetaStar, BaselineSolverId::LazyThetaStar] {
+        let actual_misses: HashSet<_> = report
+            .records
+            .iter()
+            .filter(|record| record.solver == solver && record.false_no_path)
+            .map(|record| record.scenario_label.as_str())
+            .collect();
+        assert_eq!(actual_misses, expected_misses, "{} misses", solver.name());
+
+        let (_, _, summary) = report
+            .summaries
+            .iter()
+            .find(|(_, id, _)| *id == solver)
+            .expect("standalone correctness-pack summary");
+        assert_eq!(summary.illegal_paths, 0, "{} illegal paths", solver.name());
+        assert_eq!(summary.false_no_paths, expected_misses.len());
+        assert_eq!(summary.reachability_mismatches, expected_misses.len());
+        assert_eq!(summary.exact_mismatches, expected_misses.len());
     }
 }
 
@@ -170,7 +172,7 @@ fn promotion_corpora_v2_no_path_scenarios_are_oracle_reachable_production_no_pat
                 solver,
             );
             assert!(
-                !record.solver_found,
+                record.false_no_path,
                 "{} should report production no-path on {}",
                 solver.name(),
                 scenario.scenario_id

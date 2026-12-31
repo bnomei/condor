@@ -194,7 +194,7 @@ fn render_duplicate(estimates_path: &Path, benchmark_ids: &[String]) -> String {
 /// Checks the directory formed by replacing `/` with `_` in each ID, then
 /// scans the other immediate subdirectories of `criterion_root`. A second
 /// matching `full_id` with estimates makes the result ambiguous.
-/// `algorithm` supplies the rerun hint when multiple estimates are missing.
+/// `benchmark_command` selects the recipe and pack that register these IDs.
 ///
 /// # Errors
 ///
@@ -203,7 +203,7 @@ fn render_duplicate(estimates_path: &Path, benchmark_ids: &[String]) -> String {
 /// directory or a benchmark identity cannot be read or parsed.
 pub fn resolve_estimate_coverage(
     criterion_root: &Path,
-    algorithm: &str,
+    benchmark_command: &str,
     benchmark_ids: impl IntoIterator<Item = String>,
 ) -> Result<Vec<ResolvedCriterionBenchmark>, CriterionCoverageError> {
     let benchmark_ids = benchmark_ids.into_iter().collect::<Vec<_>>();
@@ -220,7 +220,7 @@ pub fn resolve_estimate_coverage(
 
         return Err(CriterionCoverageError::Missing {
             criterion_root: criterion_root.to_path_buf(),
-            rerun_hint: rerun_hint(algorithm, &missing),
+            rerun_hint: rerun_hint(benchmark_command, &missing),
             missing,
         });
     }
@@ -244,7 +244,7 @@ pub fn resolve_estimate_coverage(
     } else {
         Err(CriterionCoverageError::Missing {
             criterion_root: criterion_root.to_path_buf(),
-            rerun_hint: rerun_hint(algorithm, &missing),
+            rerun_hint: rerun_hint(benchmark_command, &missing),
             missing,
         })
     }
@@ -364,12 +364,33 @@ fn criterion_benchmark_identity_matches(
     Ok(identity.full_id == benchmark_id)
 }
 
-fn rerun_hint(algorithm: &str, missing: &[MissingCriterionArtifact]) -> String {
-    if missing.len() == 1 {
-        return format!("cargo bench --bench baseline '{}'", missing[0].benchmark_id);
+fn rerun_hint(command: &str, missing: &[MissingCriterionArtifact]) -> String {
+    let Some(first) = missing.first() else {
+        return command.to_owned();
+    };
+    let id = &first.benchmark_id;
+    if missing.len() == 1
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_./".contains(&b))
+    {
+        return format!("{command} -- --exact '{id}'");
     }
 
-    format!("cargo bench --bench baseline '{algorithm}/'")
+    // Prepared measurements can span several phase prefixes in the same lane.
+    if let Some(end) = id.find('/') {
+        let prefix = &id[..=end];
+        if prefix
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_/".contains(&b))
+            && missing
+                .iter()
+                .all(|item| item.benchmark_id.starts_with(prefix))
+        {
+            return format!("{command} -- '^{prefix}'");
+        }
+    }
+    command.to_owned()
 }
 
 #[cfg(test)]
@@ -383,6 +404,7 @@ mod tests {
     };
 
     static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(1);
+    const GRID: &str = "just bench-grid-core uniform";
 
     #[test]
     fn resolves_complete_coverage_in_input_order() {
@@ -392,7 +414,7 @@ mod tests {
 
         let resolved = resolve_estimate_coverage(
             &root,
-            "bfs",
+            GRID,
             vec!["bfs/corpus-a".to_string(), "bfs/corpus-b".to_string()],
         )
         .expect("coverage should resolve");
@@ -420,7 +442,7 @@ mod tests {
         let file = root.join("not-a-directory");
         fs::write(&file, "criterion root placeholder").expect("fixture file should be written");
 
-        let error = resolve_estimate_coverage(&file, "bfs", vec!["bfs/corpus-a".to_string()])
+        let error = resolve_estimate_coverage(&file, GRID, vec!["bfs/corpus-a".to_string()])
             .expect_err("a regular file cannot be scanned as a Criterion directory");
         assert!(error.source().is_some());
         match error {
@@ -447,7 +469,7 @@ mod tests {
             .expect("estimates fixture should be written");
         let identity_path = candidate.join("benchmark.json");
 
-        let error = resolve_estimate_coverage(&root, "bfs", vec!["bfs/corpus-a".to_string()])
+        let error = resolve_estimate_coverage(&root, GRID, vec!["bfs/corpus-a".to_string()])
             .expect_err("a directory cannot be read as a benchmark identity document");
         assert!(
             error
@@ -476,7 +498,7 @@ mod tests {
         fs::write(&identity_path, "{not-json")
             .expect("malformed identity fixture should be written");
 
-        let error = resolve_estimate_coverage(&root, "bfs", vec!["bfs/corpus-a".to_string()])
+        let error = resolve_estimate_coverage(&root, GRID, vec!["bfs/corpus-a".to_string()])
             .expect_err("malformed benchmark identity JSON must be reported");
         assert!(
             error
@@ -502,7 +524,7 @@ mod tests {
         fs::write(&identity_path, "{not-json")
             .expect("malformed exact identity fixture should be written");
 
-        let error = resolve_estimate_coverage(&root, "bfs", vec!["bfs/corpus-a".to_string()])
+        let error = resolve_estimate_coverage(&root, GRID, vec!["bfs/corpus-a".to_string()])
             .expect_err("malformed exact benchmark identity JSON must be reported");
 
         match error {
@@ -523,7 +545,7 @@ mod tests {
 
         let error = resolve_estimate_coverage(
             &root,
-            "bfs",
+            GRID,
             vec!["bfs/corpus-a".to_string(), "bfs/corpus-b".to_string()],
         )
         .expect_err("one benchmark should be missing");
@@ -541,7 +563,10 @@ mod tests {
                         .expected_path
                         .ends_with("bfs_corpus-b/new/estimates.json")
                 );
-                assert_eq!(rerun_hint, "cargo bench --bench baseline 'bfs/corpus-b'");
+                assert_eq!(
+                    rerun_hint,
+                    "just bench-grid-core uniform -- --exact 'bfs/corpus-b'"
+                );
             }
             other => panic!("expected missing coverage error, got {other:?}"),
         }
@@ -555,7 +580,7 @@ mod tests {
 
         let error = resolve_estimate_coverage(
             &root,
-            "jump-point-search",
+            GRID,
             vec![
                 "jump-point-search/corpus-a".to_string(),
                 "jump-point-search/corpus-b".to_string(),
@@ -572,7 +597,7 @@ mod tests {
                 assert_eq!(missing.len(), 2);
                 assert_eq!(
                     rerun_hint,
-                    "cargo bench --bench baseline 'jump-point-search/'"
+                    "just bench-grid-core uniform -- '^jump-point-search/'"
                 );
             }
             other => panic!("expected missing coverage error, got {other:?}"),
@@ -592,7 +617,7 @@ mod tests {
 
         let resolved = resolve_estimate_coverage(
             &root,
-            "rectangular-symmetry-reduction",
+            GRID,
             vec![
                 "rectangular-symmetry-reduction/corpus/synthetic-rooms/some-very-long-scenario-name"
                     .to_string(),
@@ -615,7 +640,7 @@ mod tests {
         let root = fresh_temp_dir("sanitized-directory-collision");
         write_estimates(&root, "a/b_c", None);
 
-        let error = resolve_estimate_coverage(&root, "a_b", vec!["a_b/c".to_string()])
+        let error = resolve_estimate_coverage(&root, GRID, vec!["a_b/c".to_string()])
             .expect_err("a colliding sanitized directory must not satisfy another benchmark id");
 
         match error {
@@ -640,7 +665,7 @@ mod tests {
         write_estimates(&root, "a/b_c", None);
         write_estimates(&root, "a_b/c", Some("a_b_c_2"));
 
-        let resolved = resolve_estimate_coverage(&root, "a_b", vec!["a_b/c".to_string()])
+        let resolved = resolve_estimate_coverage(&root, GRID, vec!["a_b/c".to_string()])
             .expect("a disambiguated directory with the matching full id should resolve");
 
         assert_eq!(resolved.len(), 1);
@@ -661,7 +686,7 @@ mod tests {
         write_estimates(&root, "a_b/c", Some("a_b_c_2"));
         write_estimates(&root, "a_b/c", Some("a_b_c_3"));
 
-        let error = resolve_estimate_coverage(&root, "a_b", vec!["a_b/c".to_string()])
+        let error = resolve_estimate_coverage(&root, GRID, vec!["a_b/c".to_string()])
             .expect_err("multiple matching disambiguated identities must be ambiguous");
 
         match error {
@@ -694,7 +719,7 @@ mod tests {
         write_estimates(&root, "a/b_c", None);
         write_estimates(&root, "a/b_c", Some("a_b_c_2"));
 
-        let error = resolve_estimate_coverage(&root, "a", vec!["a/b_c".to_string()])
+        let error = resolve_estimate_coverage(&root, GRID, vec!["a/b_c".to_string()])
             .expect_err("an exact and disambiguated match must be ambiguous");
 
         match error {
@@ -732,7 +757,7 @@ mod tests {
 
         let error = resolve_estimate_coverage(
             &root,
-            "rectangular-symmetry-reduction",
+            GRID,
             vec![
                 "rectangular-symmetry-reduction/corpus/synthetic-rooms/first-scenario".to_string(),
                 "rectangular-symmetry-reduction/corpus/synthetic-rooms/second-scenario".to_string(),
@@ -759,7 +784,7 @@ mod tests {
         let root = fresh_temp_dir("prefix-collision");
         write_estimates(&root, "bfs", None);
 
-        let error = resolve_estimate_coverage(&root, "bfs", vec!["bfs/corpus-a".to_string()])
+        let error = resolve_estimate_coverage(&root, GRID, vec!["bfs/corpus-a".to_string()])
             .expect_err("short group prefix must not satisfy coverage");
 
         match error {
@@ -780,7 +805,7 @@ mod tests {
 
         let error = resolve_estimate_coverage(
             &root,
-            "bfs",
+            GRID,
             vec!["bfs/corpus/synthetic-chokepoint/corpus-gap-wall-128".to_string()],
         )
         .expect_err("stale prefix directory must not satisfy coverage");

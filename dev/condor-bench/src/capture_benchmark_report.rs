@@ -65,7 +65,6 @@ use crate::{
     output::report_output_path,
 };
 
-const BENCHMARK_COMMAND: &str = "cargo bench --bench baseline";
 const UNIFORM_MANIFEST_PATH: &str = "fixtures/grid/baseline-benchmark.toml";
 const WEIGHTED_MANIFEST_PATH: &str = "fixtures/grid/weighted-conformance.toml";
 const COMMUNITY_DERIVED_MANIFEST_PATH: &str = "fixtures/grid/community-derived-benchmark.toml";
@@ -550,8 +549,8 @@ fn capture_grid_report_for_pack(
         .iter()
         .map(|scenario| scenario.benchmark_id(algorithm.name()))
         .collect::<Vec<_>>();
-    let resolved_estimates =
-        resolve_estimate_coverage(criterion_root, algorithm.name(), benchmark_ids)?;
+    let command = benchmark_command_for_pack_kind(pack_kind);
+    let resolved_estimates = resolve_estimate_coverage(criterion_root, command, benchmark_ids)?;
 
     let scenarios = pack
         .scenarios
@@ -593,7 +592,7 @@ fn capture_grid_report_for_pack(
     let report = BenchmarkReport {
         format_version: 1,
         scenario_metadata_version: None,
-        benchmark_command: benchmark_command_for_pack_kind(pack_kind).to_string(),
+        benchmark_command: command.to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id: pack.pack_id,
         manifest_path: manifest_path(pack_kind).to_string(),
@@ -627,8 +626,8 @@ fn capture_continuous_report_for_pack(
         .iter()
         .map(|fixture| fixture.benchmark_id(algorithm.name()))
         .collect::<Vec<_>>();
-    let resolved_estimates =
-        resolve_estimate_coverage(criterion_root, algorithm.name(), benchmark_ids)?;
+    let command = benchmark_command_for_pack_kind(pack_kind);
+    let resolved_estimates = resolve_estimate_coverage(criterion_root, command, benchmark_ids)?;
 
     let scenarios = pack
         .scenes
@@ -670,7 +669,7 @@ fn capture_continuous_report_for_pack(
     let report = BenchmarkReport {
         format_version: 1,
         scenario_metadata_version: None,
-        benchmark_command: benchmark_command_for_pack_kind(pack_kind).to_string(),
+        benchmark_command: command.to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id: pack.pack_id,
         manifest_path: manifest_path(pack_kind).to_string(),
@@ -705,8 +704,13 @@ fn capture_navmesh_report_for_pack(
         .iter()
         .map(|scenario| scenario.benchmark_id(algorithm.name()))
         .collect::<Vec<_>>();
-    let resolved_estimates =
-        resolve_estimate_coverage(criterion_root, algorithm.name(), benchmark_ids)?;
+    let command = match algorithm {
+        AlgorithmKind::Polyanya | AlgorithmKind::ChannelSearch | AlgorithmKind::TAStar => {
+            "just bench-navmesh-direct"
+        }
+        _ => "just bench-navmesh-prepared",
+    };
+    let resolved_estimates = resolve_estimate_coverage(criterion_root, command, benchmark_ids)?;
 
     let scenarios = pack
         .scenarios
@@ -748,7 +752,7 @@ fn capture_navmesh_report_for_pack(
     let report = BenchmarkReport {
         format_version: 1,
         scenario_metadata_version: None,
-        benchmark_command: BENCHMARK_COMMAND.to_string(),
+        benchmark_command: benchmark_command_for_pack_kind(PackKind::Navmesh).to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id: pack.pack_id,
         manifest_path: NAVMESH_MANIFEST_PATH.to_string(),
@@ -764,9 +768,19 @@ fn capture_navmesh_report_for_pack(
 
 fn benchmark_command_for_pack_kind(pack_kind: PackKind) -> &'static str {
     match pack_kind {
-        PackKind::AnyAngleBaselineV2 => "cargo bench --bench any_angle_promotion",
-        PackKind::AnyAngle | PackKind::AnyAngleV1 => "cargo bench --bench any_angle",
-        _ => BENCHMARK_COMMAND,
+        PackKind::Uniform => "just bench-grid-core uniform",
+        PackKind::Weighted => "just bench-grid-core weighted",
+        PackKind::CommunityDerived => "just bench-grid-core community",
+        PackKind::Atlas => "just bench-grid-core atlas",
+        PackKind::StoryGridLab => "CONDOR_STORY_STRESS=1 just bench-grid-lab story-grid",
+        PackKind::StoryWeightedLab => "just bench-grid-lab story-weighted",
+        PackKind::Continuous => "just bench-continuous-core",
+        PackKind::ContinuousStress => "just bench-continuous-stress",
+        // Portfolio comparisons require the same pack command across both binaries.
+        PackKind::Navmesh => "just bench-navmesh-direct && just bench-navmesh-prepared",
+        PackKind::AnyAngle => "just bench-any-angle any-angle",
+        PackKind::AnyAngleV1 => "just bench-any-angle any-angle-v1",
+        PackKind::AnyAngleBaselineV2 => "just bench-any-angle-promotion",
     }
 }
 
@@ -938,6 +952,13 @@ pub fn capture_any_angle_report_for_pack(
     }
 
     let v2_report = is_v2_baseline_pack(&pack.pack_id);
+    let benchmark_command = benchmark_command_for_pack_kind(if v2_report {
+        PackKind::AnyAngleBaselineV2
+    } else if pack.pack_id == "any-angle-generated-benchmark" {
+        PackKind::AnyAngleV1
+    } else {
+        PackKind::AnyAngle
+    });
     let pack_id = pack.pack_id.clone();
     let benchmark_ids = pack
         .scenarios
@@ -945,7 +966,7 @@ pub fn capture_any_angle_report_for_pack(
         .map(|scenario: &AnyAngleBenchmarkScenario| scenario.benchmark_id(algorithm.name()))
         .collect::<Vec<_>>();
     let resolved_estimates =
-        resolve_estimate_coverage(criterion_root, algorithm.name(), benchmark_ids)?;
+        resolve_estimate_coverage(criterion_root, benchmark_command, benchmark_ids)?;
 
     let scenarios = pack
         .scenarios
@@ -989,12 +1010,6 @@ pub fn capture_any_angle_report_for_pack(
         })
         .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
 
-    let benchmark_command = if v2_report {
-        benchmark_command_for_pack_kind(PackKind::AnyAngleBaselineV2).to_string()
-    } else {
-        benchmark_command_for_pack_kind(PackKind::AnyAngle).to_string()
-    };
-
     let environment = v2_report.then(|| capture_environment(&pack_id));
     let report = BenchmarkReport {
         format_version: if v2_report {
@@ -1003,7 +1018,7 @@ pub fn capture_any_angle_report_for_pack(
             1
         },
         scenario_metadata_version: v2_report.then_some(ANY_ANGLE_V2_SCENARIO_METADATA_VERSION),
-        benchmark_command,
+        benchmark_command: benchmark_command.to_string(),
         algorithm: algorithm.name().to_string(),
         pack_id,
         manifest_path: manifest_path.to_string(),
@@ -1144,9 +1159,8 @@ impl AlgorithmKind {
             PackKind::Weighted | PackKind::StoryWeightedLab => Self::Dijkstra,
             PackKind::Continuous | PackKind::ContinuousStress => Self::VisibilityGraph,
             PackKind::Navmesh => Self::Polyanya,
-            PackKind::AnyAngle | PackKind::AnyAngleV1 | PackKind::AnyAngleBaselineV2 => {
-                Self::ThetaStar
-            }
+            PackKind::AnyAngle | PackKind::AnyAngleBaselineV2 => Self::ThetaStar,
+            PackKind::AnyAngleV1 => Self::Anya,
         }
     }
 
@@ -1160,10 +1174,8 @@ impl AlgorithmKind {
     #[must_use]
     pub fn supports_pack(self, pack_kind: PackKind) -> bool {
         match pack_kind {
-            PackKind::Uniform
-            | PackKind::CommunityDerived
-            | PackKind::StoryGridLab
-            | PackKind::Atlas => matches!(
+            PackKind::Atlas => matches!(self, Self::Bfs | Self::AStar),
+            PackKind::Uniform | PackKind::CommunityDerived | PackKind::StoryGridLab => matches!(
                 self,
                 Self::Bfs
                     | Self::AStar
@@ -1197,7 +1209,8 @@ impl AlgorithmKind {
                         | Self::TRAStarWaypointDatabasePolicyProfileV1
                 )
             }
-            PackKind::AnyAngle | PackKind::AnyAngleV1 => {
+            PackKind::AnyAngleV1 => self == Self::Anya,
+            PackKind::AnyAngle => {
                 matches!(self, Self::ThetaStar | Self::LazyThetaStar | Self::Anya)
             }
             PackKind::AnyAngleBaselineV2 => matches!(
